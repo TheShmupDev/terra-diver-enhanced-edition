@@ -1,0 +1,2 @@
+# Preserve the upstream notice byte for byte.
+licenses/SDL3.txt -whitespace

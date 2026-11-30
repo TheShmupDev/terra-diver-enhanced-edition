@@ -1,0 +1,3 @@
+[submodule "vendor/saturn-recomp"]
+	path = vendor/saturn-recomp
+	url = https://github.com/callumjenkins/saturn-recomp.git

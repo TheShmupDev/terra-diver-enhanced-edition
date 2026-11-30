@@ -1,0 +1,60 @@
+[game]
+name = "Terra Diver (Soukyuu Gurentai, Japan Rev A)"
+seeds = "seeds.json"
+build = "build"
+
+[[module]]
+name = "SOQ"
+file = "private/modules/0SSSOQ.BIN"
+source = "/0SSSOQ.BIN"
+base = 0x06004000
+
+[[module]]
+name = "STG_A"
+file = "private/modules/STG_A.BIN"
+source = "/STG_A/STG_A.BIN"
+base = 0x060E0000
+callable_entry = true
+
+[[module]]
+name = "STG_B"
+file = "private/modules/STG_B.BIN"
+source = "/STG_B/STG_B.BIN"
+base = 0x060E0000
+callable_entry = true
+
+[[module]]
+name = "STG_C"
+file = "private/modules/STG_C.BIN"
+source = "/STG_C/STG_C.BIN"
+base = 0x060E0000
+callable_entry = true
+
+[[module]]
+name = "STG_E"
+file = "private/modules/STG_E.BIN"
+source = "/STG_E/STG_E.BIN"
+base = 0x060E0000
+callable_entry = true
+seeds = [0x060E3B1C]
+
+[[module]]
+name = "STG_L"
+file = "private/modules/STG_L.BIN"
+source = "/STG_L/STG_L.BIN"
+base = 0x060E0000
+callable_entry = true
+
+[[module]]
+name = "STG_O"
+file = "private/modules/STG_O.BIN"
+source = "/STG_O/STG_O.BIN"
+base = 0x060E0000
+callable_entry = true
+
+[[module]]
+name = "STG_S"
+file = "private/modules/STG_S.BIN"
+source = "/STG_S/STG_S.BIN"
+base = 0x060E0000
+callable_entry = true
