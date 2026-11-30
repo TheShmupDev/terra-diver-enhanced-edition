@@ -1,0 +1,731 @@
+{
+  "disc": "Soukyuu Gurentai (Japan) (Rev A), T-10616G V2.000",
+  "reference_core": "libretro/beetle-saturn-libretro@7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "conditions": "Single player, normal difficulty, matched stage-entry clock and per-update controller input. Both campaigns hold three spare lives after Stage 1 has begun.",
+  "stage_order": [
+    "STG_B",
+    "STG_O",
+    "STG_C",
+    "STG_A",
+    "STG_S",
+    "STG_L"
+  ],
+  "routes": {
+    "standard": {
+      "S.O.Q.-004": {
+        "compared_updates": 114617,
+        "stage_scores": [
+          603890,
+          1007170,
+          1544940,
+          1592860,
+          2296680,
+          3277630
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 0,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 110,
+        "differing_samples": {
+          "enemy_records": 19,
+          "field_interval": 99
+        },
+        "first_difference": {
+          "enemy_records": {
+            "stage": "STG_O",
+            "update": 4711
+          },
+          "field_interval": {
+            "stage": "STG_O",
+            "update": 4712
+          }
+        }
+      },
+      "S.O.Q.-010": {
+        "compared_updates": 115144,
+        "stage_scores": [
+          270290,
+          678970,
+          1410560,
+          1460910,
+          1711370,
+          2985150
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 0,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 175,
+        "differing_samples": {
+          "draw_count": 1,
+          "enemy_records": 7,
+          "field_interval": 159
+        },
+        "first_difference": {
+          "field_interval": {
+            "stage": "STG_O",
+            "update": 4692
+          },
+          "enemy_records": {
+            "stage": "STG_L",
+            "update": 20986
+          },
+          "draw_count": {
+            "stage": "STG_L",
+            "update": 29507
+          }
+        }
+      },
+      "S.O.Q.-025": {
+        "compared_updates": 118266,
+        "stage_scores": [
+          84660,
+          464930,
+          749120,
+          811810,
+          1208130,
+          1487250
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 6,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 141,
+        "differing_samples": {
+          "enemy_records": 9,
+          "field_interval": 98
+        },
+        "first_difference": {
+          "field_interval": {
+            "stage": "STG_O",
+            "update": 4749
+          },
+          "enemy_records": {
+            "stage": "STG_L",
+            "update": 22157
+          }
+        }
+      }
+    },
+    "alternate_weapons": {
+      "S.O.Q.-004": {
+        "compared_updates": 109759,
+        "stage_scores": [
+          363220,
+          587120,
+          887660,
+          936750,
+          1638590,
+          3587170
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 0,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 58,
+        "differing_samples": {
+          "enemy_records": 93,
+          "field_interval": 45
+        },
+        "first_difference": {
+          "field_interval": {
+            "stage": "STG_O",
+            "update": 4692
+          },
+          "enemy_records": {
+            "stage": "STG_C",
+            "update": 15711
+          }
+        }
+      },
+      "S.O.Q.-010": {
+        "compared_updates": 115411,
+        "stage_scores": [
+          191940,
+          607930,
+          947310,
+          1052970,
+          1271730,
+          1728490
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 2,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 37,
+        "differing_samples": {
+          "draw_count": 5,
+          "enemy_records": 3,
+          "field_interval": 31
+        },
+        "first_difference": {
+          "field_interval": {
+            "stage": "STG_S",
+            "update": 5171
+          },
+          "enemy_records": {
+            "stage": "STG_L",
+            "update": 20662
+          },
+          "draw_count": {
+            "stage": "STG_L",
+            "update": 43007
+          }
+        }
+      },
+      "S.O.Q.-025": {
+        "compared_updates": 110265,
+        "stage_scores": [
+          659530,
+          912100,
+          1027910,
+          1115080,
+          1565830,
+          2572990
+        ],
+        "mismatched_stage_scores": 0,
+        "unsampled_reference_updates": 5,
+        "extra_native_updates": 0,
+        "repeated_native_fields": 1,
+        "repeated_reference_fields": 118,
+        "differing_samples": {
+          "enemy_records": 43,
+          "field_interval": 101
+        },
+        "first_difference": {
+          "field_interval": {
+            "stage": "STG_O",
+            "update": 4702
+          },
+          "enemy_records": {
+            "stage": "STG_O",
+            "update": 4703
+          }
+        }
+      }
+    }
+  },
+  "enemy_audit_method": "On each machine, hash the occupied slot numbers and all 192 bytes of each record at the SH-2 instruction that advances the stage update counter (06013E82). Compare by stage and update.",
+  "completed_update_enemy_records": {
+    "standard": {
+      "S.O.Q.-004": {
+        "stage_updates": [
+          12394,
+          14268,
+          16940,
+          13508,
+          12813,
+          44694
+        ],
+        "differing_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-010": {
+        "stage_updates": [
+          12394,
+          14268,
+          17297,
+          13921,
+          13061,
+          44203
+        ],
+        "differing_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-025": {
+        "stage_updates": [
+          12394,
+          14268,
+          17137,
+          13705,
+          12954,
+          47814
+        ],
+        "differing_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "alternate_weapons": {
+      "S.O.Q.-004": {
+        "stage_updates": [
+          12393,
+          14268,
+          16031,
+          13655,
+          12923,
+          40489
+        ],
+        "differing_updates": [
+          0,
+          0,
+          1,
+          0,
+          92,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_differences": {
+          "STG_C": 15711,
+          "STG_S": 3436
+        }
+      },
+      "S.O.Q.-010": {
+        "stage_updates": [
+          12394,
+          14268,
+          17114,
+          13797,
+          12800,
+          45040
+        ],
+        "differing_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-025": {
+        "stage_updates": [
+          12394,
+          14268,
+          16323,
+          13761,
+          12869,
+          40655
+        ],
+        "differing_updates": [
+          0,
+          0,
+          0,
+          0,
+          18,
+          0
+        ],
+        "unpaired_updates": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_differences": {
+          "STG_S": 1918
+        }
+      }
+    }
+  },
+  "scores_between_refreshes": {
+    "standard": {
+      "S.O.Q.-025": [
+        {
+          "stage": "STG_L",
+          "update": 22162,
+          "native": 1372240,
+          "reference": 1372240
+        },
+        {
+          "stage": "STG_L",
+          "update": 22164,
+          "native": 1372240,
+          "reference": 1372240
+        },
+        {
+          "stage": "STG_L",
+          "update": 22166,
+          "native": 1372240,
+          "reference": 1372240
+        },
+        {
+          "stage": "STG_L",
+          "update": 22168,
+          "native": 1372240,
+          "reference": 1372240
+        },
+        {
+          "stage": "STG_L",
+          "update": 22170,
+          "native": 1372240,
+          "reference": 1372240
+        },
+        {
+          "stage": "STG_L",
+          "update": 22180,
+          "native": 1372240,
+          "reference": 1372240
+        }
+      ]
+    },
+    "alternate_weapons": {
+      "S.O.Q.-010": [
+        {
+          "stage": "STG_L",
+          "update": 20664,
+          "native": 1474850,
+          "reference": 1474850
+        },
+        {
+          "stage": "STG_L",
+          "update": 20666,
+          "native": 1474850,
+          "reference": 1474850
+        }
+      ],
+      "S.O.Q.-025": [
+        {
+          "stage": "STG_L",
+          "update": 23026,
+          "native": 1833280,
+          "reference": 1833280
+        },
+        {
+          "stage": "STG_L",
+          "update": 23028,
+          "native": 1833280,
+          "reference": 1833280
+        },
+        {
+          "stage": "STG_L",
+          "update": 23030,
+          "native": 1833280,
+          "reference": 1833280
+        },
+        {
+          "stage": "STG_L",
+          "update": 23032,
+          "native": 1833280,
+          "reference": 1833280
+        },
+        {
+          "stage": "STG_L",
+          "update": 23034,
+          "native": 1833280,
+          "reference": 1833280
+        }
+      ]
+    }
+  },
+  "targeting_differences": [
+    {
+      "route": "alternate_weapons",
+      "ship": "S.O.Q.-004",
+      "stage": "STG_C",
+      "updates_inclusive": [
+        15711,
+        15711
+      ],
+      "slot_numbers": [
+        31
+      ],
+      "table_index": -60,
+      "guest_word_address": "060FFE44",
+      "saturn_word": "0002",
+      "native_word": "060D"
+    },
+    {
+      "route": "alternate_weapons",
+      "ship": "S.O.Q.-004",
+      "stage": "STG_S",
+      "updates_inclusive": [
+        3436,
+        3436
+      ],
+      "slot_numbers": [
+        0
+      ],
+      "table_index": -33,
+      "guest_word_address": "060FFE6E",
+      "saturn_word": "0000",
+      "native_word": "000F"
+    },
+    {
+      "route": "alternate_weapons",
+      "ship": "S.O.Q.-004",
+      "stage": "STG_S",
+      "updates_inclusive": [
+        12749,
+        12839
+      ],
+      "slots_observed": [
+        29,
+        30
+      ],
+      "table_index": -48,
+      "guest_word_address": "060FFE6C",
+      "saturn_word": "0605",
+      "native_word": "0601"
+    },
+    {
+      "route": "alternate_weapons",
+      "ship": "S.O.Q.-025",
+      "stage": "STG_S",
+      "updates_inclusive": [
+        1918,
+        1935
+      ],
+      "slot_numbers": [
+        0
+      ],
+      "table_index": -39,
+      "guest_word_address": "060FFE62",
+      "saturn_word": "55B4",
+      "native_word": "0001"
+    }
+  ],
+  "targeting_note": "At long diagonals the original signed 32-bit angle calculation overflows and indexes below the 65-entry angle table on the guest stack. Direct captures identified different aim or rotation values in these four intervals.",
+  "runtime_commit": "3461d58",
+  "reference_hardware": "Japanese Rev A disc in Beetle Saturn with a Japanese 1.01 BIOS. No physical Saturn capture.",
+  "score_audit_method": "The field audit aligns the first sample of each observed game update and covers 13 additional between-refresh scores using the native counter hook. The instruction audit compares both machines at the update-counter store (06013E82), reading the current score before the next update begins. The final stage-end scores are checked separately.",
+  "totals": {
+    "stage_end_scores_compared": 36,
+    "stage_end_scores_different": 0,
+    "updates_observed_at_refresh": 683462,
+    "additional_scores_between_refreshes": 13,
+    "score_updates_different": 0,
+    "enemy_updates_compared_at_same_instruction": 683475,
+    "enemy_updates_different_at_same_instruction": 111,
+    "refresh_intervals_different": 533,
+    "repeated_native_fields": 6,
+    "repeated_reference_fields": 639,
+    "score_updates_compared_at_same_instruction": 683475,
+    "score_updates_different_at_same_instruction": 0
+  },
+  "instruction_boundary_scores": {
+    "standard": {
+      "S.O.Q.-004": {
+        "updates_by_stage": [
+          12394,
+          14268,
+          16940,
+          13508,
+          12813,
+          44694
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-010": {
+        "updates_by_stage": [
+          12394,
+          14268,
+          17297,
+          13921,
+          13061,
+          44203
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-025": {
+        "updates_by_stage": [
+          12394,
+          14268,
+          17137,
+          13705,
+          12954,
+          47814
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "alternate_weapons": {
+      "S.O.Q.-004": {
+        "updates_by_stage": [
+          12393,
+          14268,
+          16031,
+          13655,
+          12923,
+          40489
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-010": {
+        "updates_by_stage": [
+          12394,
+          14268,
+          17114,
+          13797,
+          12800,
+          45040
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "S.O.Q.-025": {
+        "updates_by_stage": [
+          12394,
+          14268,
+          16323,
+          13761,
+          12869,
+          40655
+        ],
+        "differing_scores_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "unassisted_credits": {
+    "S.O.Q.-004": {
+      "stage": "STG_B",
+      "matched_score_updates": 3806,
+      "final_score": 305140,
+      "reference_final_score": 305140,
+      "extra_native_updates_before_credit_reset": 13,
+      "unpaired_original_updates": 0,
+      "mismatches": {
+        "field_interval": {
+          "count": 4,
+          "tick": 2269,
+          "native_field": 6602,
+          "reference_field": 7551,
+          "native": 859,
+          "reference": 872
+        }
+      },
+      "repeated_native_fields": 1561,
+      "repeated_reference_fields": 1579
+    },
+    "S.O.Q.-010": {
+      "stage": "STG_B",
+      "matched_score_updates": 3784,
+      "final_score": 112820,
+      "reference_final_score": 112820,
+      "extra_native_updates_before_credit_reset": 10,
+      "unpaired_original_updates": 0,
+      "mismatches": {
+        "field_interval": {
+          "count": 4,
+          "tick": 2244,
+          "native_field": 6602,
+          "reference_field": 7548,
+          "native": 884,
+          "reference": 894
+        }
+      },
+      "repeated_native_fields": 1586,
+      "repeated_reference_fields": 1601
+    },
+    "S.O.Q.-025": {
+      "stage": "STG_B",
+      "matched_score_updates": 2570,
+      "final_score": 40760,
+      "reference_final_score": 40760,
+      "extra_native_updates_before_credit_reset": 0,
+      "unpaired_original_updates": 0,
+      "mismatches": {
+        "field_interval": {
+          "count": 1,
+          "tick": 1969,
+          "native_field": 6251,
+          "reference_field": 7191,
+          "native": 808,
+          "reference": 812
+        }
+      },
+      "repeated_native_fields": 807,
+      "repeated_reference_fields": 811
+    }
+  },
+  "unassisted_conditions": "A separate standard-route single credit with untouched spare lives for each ship. The controller was replayed by video field during and after combat. All three credits ended in Stage 1. The first pause after the last death ended 13, 10 and 4 native fields earlier respectively."
+}

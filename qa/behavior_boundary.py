@@ -1,4 +1,4 @@
-"""Build two offline QA probes or compare their completed-update enemy records."""
+"""Build offline QA probes and compare enemy records and scores from Saturn replays."""
 import argparse
 import json
 import os
@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGES = ('STG_B', 'STG_O', 'STG_C', 'STG_A', 'STG_S', 'STG_L')
-ROW = struct.Struct('<32sI32s')
+ENEMY_ROW = struct.Struct('<32sI32s')
+SCORE_ROW = struct.Struct('<32sI4s')
 
 
 def commands(args, cwd):
@@ -81,35 +82,46 @@ def build(native, core, out):
         os.replace(work / core_name, out / core_name)
 
 
-def load(path, overlays):
+def load(path, overlays, row_format):
     stages = {s: {} for s in STAGES}
     with path.open('rb') as rows:
-        while record := rows.read(ROW.size):
-            if len(record) != ROW.size:
+        while record := rows.read(row_format.size):
+            if len(record) != row_format.size:
                 raise ValueError(f'Truncated record in {path}.')
-            tag, tick, digest = ROW.unpack(record)
+            tag, tick, value = row_format.unpack(record)
             stage = overlays.get(tag)
             if stage is None:
                 continue
             if tick in stages[stage]:
                 raise ValueError(f'{path}: repeated {stage} update {tick}.')
-            stages[stage][tick] = digest
+            stages[stage][tick] = value
     return stages
 
 
-def compare(native, reference):
-    overlays = {(ROOT / 'private/modules' / (s + '.BIN')).read_bytes()[:32]: s for s in STAGES}
-    game, disc = load(native, overlays), load(reference, overlays)
+def stage_signatures():
+    return {(ROOT / 'private/modules' / (s + '.BIN')).read_bytes()[:32]: s for s in STAGES}
+
+
+def compare(native, reference, scores=False):
+    overlays = stage_signatures()
+    row_format = SCORE_ROW if scores else ENEMY_ROW
+    first_tick = 0 if scores else 1
+    game = load(native, overlays, row_format)
+    disc = load(reference, overlays, row_format)
     report = {}
     for stage in STAGES:
         a, b = game[stage], disc[stage]
-        if not b or set(b) != set(range(1, max(b) + 1)):
+        if not b or set(b) != set(range(first_tick, max(b) + 1)):
             raise ValueError(f'Incomplete original {stage} trace.')
         shared = a.keys() & b.keys()
         different = [tick for tick in shared if a[tick] != b[tick]]
+        first = min(different, default=None)
         report[stage] = dict(compared=len(shared), missing=len(b.keys() - a.keys()),
                              extra=len(a.keys() - b.keys()), different=len(different),
-                             first_difference=min(different, default=None))
+                             first_difference=first)
+        if scores and first is not None:
+            report[stage].update(native_score=int.from_bytes(a[first], 'big'),
+                                 reference_score=int.from_bytes(b[first], 'big'))
     return report
 
 
@@ -120,12 +132,13 @@ if __name__ == '__main__':
     for arg in ('native_build', 'reference_checkout', 'out'):
         builder.add_argument(arg, type=Path)
     check = modes.add_parser('compare')
+    check.add_argument('--scores', action='store_true', help='compare scores just before each update begins')
     for arg in ('native_trace', 'reference_trace'):
         check.add_argument(arg, type=Path)
     args = cli.parse_args()
     if args.mode == 'build':
         build(args.native_build.resolve(), args.reference_checkout.resolve(), args.out.resolve())
     else:
-        result = compare(args.native_trace, args.reference_trace)
+        result = compare(args.native_trace, args.reference_trace, args.scores)
         print(json.dumps(result, indent=2))
         raise SystemExit(int(any(r['missing'] or r['extra'] or r['different'] for r in result.values())))

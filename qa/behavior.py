@@ -21,6 +21,9 @@ MENU = {
 COLUMNS = ('field', 'stage', 'tick', 'clock', 'pad', 'ship', 'lives', 'bombs',
            'score', 'pos_x', 'pos_y', 'rng', 'draw_count', 'spawned', 'destroyed',
            'enemy_state', 'enemy_positions', 'enemy_damage', 'enemy_records', 'rank')
+BUTTONS = ((0x8000, 'RIGHT'), (0x4000, 'LEFT'), (0x2000, 'DOWN'), (0x1000, 'UP'),
+           (0x0800, 'START'), (0x0400, 'A'), (0x0200, 'C'), (0x0100, 'B'),
+           (0x0080, 'R'), (0x0040, 'X'), (0x0020, 'Y'), (0x0010, 'Z'), (0x0008, 'L'))
 
 
 def enemy_digests(pool):
@@ -59,42 +62,57 @@ def signatures():
             for name in (*STAGES, 'STG_E')}
 
 
-def record(core_file, bios, cue, ship, target, alternate_weapons=False):
+def credit_reset(previous_tick, previous_stock, stats):
+    # The game can start another credit in the same overlay after losing the last ship.
+    return bool(previous_tick) and previous_stock == 0 and stats[0x8c] > 0 and not any(stats[0xc:0x10])
+
+
+def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassisted=False):
     stage_ids = signatures()
     intro = presses(INTRO + (',' + MENU[ship] if MENU[ship] else ''))
     route = presses(campaign_input(alternate_weapons))
     stages_seen = []
     stage = None
+    previous_tick = previous_stock = None
     with tempfile.TemporaryDirectory() as saves, gzip.open(target, 'wt', newline='', compresslevel=2) as output:
         (Path(saves) / (cue.stem + '.smpc')).write_bytes(bytes.fromhex('01 19 97 21 28 11 59 33 00 00 00 00'))
         core = Core(str(core_file), str(bios), str(cue), options=dict(OPTIONS, beetle_saturn_autortc='disabled'), save_dir=saves)
         writer = csv.writer(output)
-        writer.writerow(COLUMNS)
+        writer.writerow(COLUMNS + (('controller',) if unassisted else ()))
         try:
             for field in range(1, 160001):
                 for port, buttons in (intro.get(field, ()) if field < 4871 else route.get(field - 1891, ())):
                     core.pads[port] = buttons
-                if field >= 4870:
+                if not unassisted and field >= 4870:
                     core.write(0x060C55AC, b'\x03')
                 core.run()
                 core.audio.clear()
                 if field < 3900:
                     continue
                 current = stage_ids.get(core.read(0x060E0000, 32))
-                if current == 'STG_E' and stages_seen == list(STAGES):
+                if current == 'STG_E' and stages_seen and (unassisted or stages_seen == list(STAGES)):
                     return
                 if current in STAGES and current != stage:
                     if current != STAGES[len(stages_seen)]:
                         raise RuntimeError(f'Unexpected stage {current} at field {field}.')
                     stage = current
+                    previous_tick = previous_stock = None
                     stages_seen.append(stage)
                     print(f'Ship {ship} entered {stage} at field {field}.', flush=True)
                 if stage is None:
                     continue
                 stats = core.read(0x060C5520, 0xa0)
+                if unassisted:
+                    if current == stage and credit_reset(previous_tick, previous_stock, stats):
+                        return
+                    previous_tick = int.from_bytes(stats[0xc:0x10], 'big')
+                    previous_stock = stats[0x8c]
                 if field == 4870 and (stats[0x56] != ship or int.from_bytes(stats[0x94:0x98], 'big') != 0):
                     raise RuntimeError('The original disc did not start the expected ship with zero score.')
-                writer.writerow(values(core.read, stats, field, stage))
+                sample = values(core.read, stats, field, stage)
+                if unassisted:
+                    sample += (sum(bit for bit, name in BUTTONS if name in core.pads[0]),)
+                writer.writerow(sample)
         finally:
             core.close()
     raise RuntimeError('The original replay did not reach the ending.')
@@ -107,13 +125,19 @@ def reference_stages(path):
     with gzip.open(path, 'rt', newline='') as source:
         reader = csv.reader(source)
         columns = tuple(next(reader))
+        has_controller = columns[-1:] == ('controller',)
+        if has_controller:
+            columns = columns[:-1]
         if columns not in (COLUMNS, COLUMNS[:-1]):
             raise ValueError('Unexpected reference trace header.')
         for stage, fields in groupby(reader, key=lambda row: row[1]):
             ticks = {}
             pads = {}
+            controller = {}
             seed = None
             for row in fields:
+                if has_controller:
+                    controller[int(row[0])] = int(row.pop())
                 sample = tuple(int(x) if (i < 15 and i != 1) or columns[i] == 'rank' else x for i, x in enumerate(row))
                 field, _, tick, clock, pad = sample[:5]
                 if seed is None and sample[11] == clock:
@@ -123,10 +147,10 @@ def reference_stages(path):
                     pads.setdefault(tick, pad)
             if seed is None or not ticks or set(ticks) != set(range(1, max(ticks) + 1)):
                 raise ValueError(f'Incomplete reference updates for {stage}.')
-            yield stage, seed, ticks, pads
+            yield stage, seed, ticks, pads, controller
 
 
-def compare(binary, cue, reference, ship, output):
+def compare(binary, cue, reference, ship, output, unassisted=False):
     from saturnrecomp import agent
 
     # Send ordinary controller transitions. The original menu selects the ship.
@@ -135,9 +159,6 @@ def compare(binary, cue, reference, ship, output):
               3: ['2008:RIGHT', '2015:', '2032:RIGHT', '2040:']}[ship]
     intro.extend(('2980:A', '2982:'))
     intro.sort(key=lambda s: int(s.partition(':')[0]))
-    names = ((0x8000, 'RIGHT'), (0x4000, 'LEFT'), (0x2000, 'DOWN'), (0x1000, 'UP'),
-             (0x0800, 'START'), (0x0400, 'A'), (0x0200, 'C'), (0x0100, 'B'),
-             (0x0080, 'R'), (0x0040, 'X'), (0x0020, 'Y'), (0x0010, 'Z'), (0x0008, 'L'))
     args = ['--headless', '--accurate-drive', '--cue', str(cue), '--save', '-',
             '--clock', '1997-01-28T11:59:48', '--input', ','.join(intro),
             '--settings', str(ROOT / 'qa/original-video.ini')]
@@ -146,13 +167,14 @@ def compare(binary, cue, reference, ship, output):
     stages = iter(reference_stages(reference))
     following = None
     current = None
+    previous_tick = previous_stock = None
     last_pad = None
     assisted = False
     with tempfile.TemporaryDirectory() as tmp, agent.start(str(binary), args, tmp) as run:
         def set_pad(pad):
             nonlocal last_pad
             if pad is not None and pad != last_pad:
-                run.pad('+'.join(name for bit, name in names if pad & bit))
+                run.pad('+'.join(name for bit, name in BUTTONS if pad & bit))
                 last_pad = pad
 
         run.step(3200 - run.vblank)
@@ -160,22 +182,34 @@ def compare(binary, cue, reference, ship, output):
             if run.vblank != field:
                 run.step()
             stage = stage_ids.get(run.read(0x060E0000, 32))
+            stats = None
+            if unassisted and current is not None and stage == current:
+                stats = run.read(0x060C5520, 0xa0)
+                if credit_reset(previous_tick, previous_stock, stats):
+                    stage = 'STG_E'
+            if stage == 'STG_E' and current is None:
+                continue
             if stage != current and stage in (*STAGES, 'STG_E'):
                 if current is not None:
                     missing = sorted(expected.keys() - seen)
                     report['missing_updates'] = len(missing)
                     if missing:
-                        report['missing_update_examples'] = missing[:16]
+                        report['missing_update_ids'] = missing
                     report['final_score'] = last_score
                     report['reference_final_score'] = expected[max(expected)][8]
                     output.write_text(json.dumps(reports, indent=2) + '\n')
                     print(f'Ship {ship} {current}: {len(seen):,} updates, score {last_score:,} '
                           f'(Saturn {report["reference_final_score"]:,}).', flush=True)
                 if stage == 'STG_E':
-                    if list(reports) != list(STAGES):
+                    if following is not None or next(stages, None) is not None:
+                        raise RuntimeError('Native run ended before the reference.')
+                    if not unassisted and list(reports) != list(STAGES):
                         raise RuntimeError('Ending reached before all six combat stages.')
                     break
-                label, seed, expected, pads = following or next(stages)
+                label, seed, expected, pads, controller = following or next(stages)
+                if unassisted and not controller:
+                    raise ValueError('Record with --unassisted to capture controller inputs during continues.')
+                field_offset = None
                 following = None
                 final_tick = max(expected)
                 if label != stage or expected[1][5] != ship:
@@ -191,7 +225,7 @@ def compare(binary, cue, reference, ship, output):
                 last_score = 0
                 report = reports[stage] = dict(updates=0, extra_updates=0, mismatches={},
                                                 repeated_fields=0, reference_repeated_fields=0)
-                previous_tick = None
+                previous_tick = previous_stock = None
                 previous_field = None
             if current is None:
                 continue
@@ -200,15 +234,25 @@ def compare(binary, cue, reference, ship, output):
                     run.write(clock_ptr, seed.to_bytes(4, 'little'))
                     continue
                 seeded = True
-            stats = run.read(0x060C5520, 0xa0)
+            if stats is None:
+                stats = run.read(0x060C5520, 0xa0)
+            previous_stock = stats[0x8c]
             tick = int.from_bytes(stats[0xc:0x10], 'big')
             pad = pads.get(tick + 2)
             if tick in (final_tick - 1, final_tick) and current != STAGES[-1]:
                 # The pad can stay latched across a disc load. Set the next
                 # stage's first input as soon as this stage consumes its last.
                 if following is None:
-                    following = next(stages)
-                pad = following[3][1]
+                    following = next(stages, None)
+                if following is not None:
+                    pad = following[3][1]
+            if unassisted:
+                # Gameplay stops advancing the counter on the continue screen. The
+                # controller still changes every field and can dismiss that screen.
+                if field_offset is None and tick in expected:
+                    field_offset = expected[tick][0] - field
+                if field_offset is not None:
+                    pad = controller.get(field + field_offset + 1, pad)
             set_pad(pad)
             if tick and tick not in seen:
                 seen.add(tick)
@@ -238,7 +282,7 @@ def compare(binary, cue, reference, ship, output):
                     previous_field, previous_tick = field, tick
             # Same test assistance on both machines, immediately before the
             # next field. No gameplay result is copied from the reference.
-            if current == STAGES[0] and tick >= 458:
+            if not unassisted and current == STAGES[0] and tick >= 458:
                 assisted = True
             if assisted:
                 run.write(0x060C55AC, b'\x03')
@@ -258,6 +302,8 @@ if __name__ == '__main__':
             parser.add_argument(file, type=Path)
         parser.add_argument('ship', type=int, choices=(1, 2, 3))
         parser.add_argument('output', type=Path)
+        parser.add_argument('--unassisted', action='store_true',
+                            help='use the normal life stock and follow the credit through game over or the ending')
         if mode == 'record':
             parser.add_argument('--alternate-weapons', action='store_true',
                                 help='also use the C button, move vertically and bomb throughout the run')
@@ -267,8 +313,9 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory(dir=args.output.parent) as work:
             capture = Path(work) / 'campaign.csv.gz'
             record(args.core.resolve(), args.bios.resolve(), args.cue.resolve(), args.ship, capture,
-                   args.alternate_weapons)
+                   args.alternate_weapons, args.unassisted)
             os.replace(capture, args.output)
     else:
-        if not compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.output):
+        if not compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.output,
+                       args.unassisted):
             raise SystemExit('Gameplay differences found. See ' + str(args.output))
