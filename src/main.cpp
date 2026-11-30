@@ -10,6 +10,10 @@
 
 int terra_saturn_main(int argc, char** argv);
 namespace fs = std::filesystem;
+namespace p_soq {
+// The translated ranking-screen loader also follows the selected loading speed.
+bool saturn_load_timing = true;
+}
 
 static fs::path find_disc(const fs::path& base) {
     // Portable builds keep the verified disc alongside the executable.
@@ -26,19 +30,18 @@ static fs::path find_disc(const fs::path& base) {
 int main(int argc, char** argv) {
     try {
         std::vector<char*> args{argv[0]};
-        bool accurate_drive = true;
         bool supplied_disc = false;
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg(argv[i]);
             if (arg == "--accurate-drive" || arg == "--fast-drive") {
-                accurate_drive = arg == "--accurate-drive";
+                p_soq::saturn_load_timing = arg == "--accurate-drive";
             } else {
                 supplied_disc |= arg == "--cue";
                 args.push_back(argv[i]);
             }
         }
         std::string drive_option = "--accurate-drive", cue_option = "--cue", cue;
-        if (accurate_drive) args.push_back(drive_option.data());
+        if (p_soq::saturn_load_timing) args.push_back(drive_option.data());
         if (!supplied_disc) {
             fs::path base = fs::absolute(argv[0]).parent_path();
 #ifdef TERRA_HAS_SDL

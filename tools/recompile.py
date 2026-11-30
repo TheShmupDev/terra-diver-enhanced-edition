@@ -25,7 +25,8 @@ class TerraBody(emit.Body):
         # Its wrapper saves the caller's PR on top of the guest stack before it
         # invokes the decoder. Observe that call chain before the decoder prologue.
         setup = [
-            "    const uint32_t caller = c.pr == 0x060117EEu ? ld32(c.r[15]) : 0;",
+            "    extern bool saturn_load_timing;",
+            "    const uint32_t caller = saturn_load_timing && c.pr == 0x060117EEu ? ld32(c.r[15]) : 0;",
             "    const bool ranking = caller == 0x0600B34Cu || caller == 0x0600B350u || caller == 0x0600B35Cu;",
             "    unsigned clocks = 0;",
             "    auto advance = [&](unsigned cost) {",
