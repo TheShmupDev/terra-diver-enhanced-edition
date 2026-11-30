@@ -534,7 +534,7 @@
     }
   ],
   "targeting_note": "At long diagonals the original signed 32-bit angle calculation overflows and indexes below the 65-entry angle table on the guest stack. Direct captures identified different aim or rotation values in these four intervals.",
-  "runtime_commit": "3461d58",
+  "runtime_commit": "5e84f5b",
   "reference_hardware": "Japanese Rev A disc in Beetle Saturn with a Japanese 1.01 BIOS. No physical Saturn capture.",
   "score_audit_method": "The field audit aligns the first sample of each observed game update and covers 13 additional between-refresh scores using the native counter hook. The instruction audit compares both machines at the update-counter store (06013E82), reading the current score before the next update begins. The final stage-end scores are checked separately.",
   "totals": {
@@ -671,40 +671,42 @@
       "matched_score_updates": 3806,
       "final_score": 305140,
       "reference_final_score": 305140,
-      "extra_native_updates_before_credit_reset": 13,
+      "extra_native_updates_before_credit_reset": 3,
       "unpaired_original_updates": 0,
       "mismatches": {
         "field_interval": {
           "count": 4,
           "tick": 2269,
-          "native_field": 6602,
+          "native_field": 6612,
           "reference_field": 7551,
-          "native": 859,
+          "native": 869,
           "reference": 872
         }
       },
-      "repeated_native_fields": 1561,
-      "repeated_reference_fields": 1579
+      "repeated_native_fields": 1571,
+      "repeated_reference_fields": 1579,
+      "first_post_combat_pause_early_fields": 3
     },
     "S.O.Q.-010": {
       "stage": "STG_B",
       "matched_score_updates": 3784,
       "final_score": 112820,
       "reference_final_score": 112820,
-      "extra_native_updates_before_credit_reset": 10,
+      "extra_native_updates_before_credit_reset": 0,
       "unpaired_original_updates": 0,
       "mismatches": {
         "field_interval": {
-          "count": 4,
-          "tick": 2244,
-          "native_field": 6602,
-          "reference_field": 7548,
-          "native": 884,
-          "reference": 894
+          "count": 2,
+          "tick": 2429,
+          "native_field": 6797,
+          "reference_field": 7734,
+          "native": 1,
+          "reference": 2
         }
       },
-      "repeated_native_fields": 1586,
-      "repeated_reference_fields": 1601
+      "repeated_native_fields": 1596,
+      "repeated_reference_fields": 1601,
+      "first_post_combat_pause_early_fields": 0
     },
     "S.O.Q.-025": {
       "stage": "STG_B",
@@ -724,8 +726,9 @@
         }
       },
       "repeated_native_fields": 807,
-      "repeated_reference_fields": 811
+      "repeated_reference_fields": 811,
+      "first_post_combat_pause_early_fields": 4
     }
   },
-  "unassisted_conditions": "A separate standard-route single credit with untouched spare lives for each ship. The controller was replayed by video field during and after combat. All three credits ended in Stage 1. The first pause after the last death ended 13, 10 and 4 native fields earlier respectively."
+  "unassisted_conditions": "A separate standard-route single credit with untouched spare lives for each ship. The controller was replayed by video field during and after combat. All three credits ended in Stage 1."
 }
