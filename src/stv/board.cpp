@@ -3,6 +3,7 @@
 #include "music.h"
 #include "special_rank.h"
 #include "cabinet_clock.h"
+#include "serial_eeprom.h"
 #include "host.h"
 #include "saturn.h"
 #include "sound.h"
@@ -11,7 +12,6 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <optional>
 #include <random>
 #include <vector>
 
@@ -20,11 +20,10 @@ uint8_t* terra_oubu_web_data();
 bool stv_oubu = false;
 namespace {
 std::vector<uint8_t> cartridge, firmware;
-std::array<uint8_t, 128> eeprom;
-std::array<uint8_t, 8> outputs;
+SerialEeprom eeprom;
 std::string save_path;
-uint8_t direction, sound_pins;
-bool dirty, backup_dirty;
+uint8_t sound_pins;
+bool eeprom_dirty, backup_dirty;
 std::array<uint8_t, 32768> backup;
 unsigned save_delay;
 CabinetClock cabinet_clock;
@@ -67,89 +66,6 @@ bool load(const fs::path& path, uint32_t size, uint32_t crc, std::vector<uint8_t
     data.resize(size);
     file.seekg(0);
     return file.read(reinterpret_cast<char*>(data.data()), size) && sh2_crc32(data.data(), size) == crc;
-}
-
-// Microwire 93C45, organized as 64 big-endian words.
-class SerialMemory {
-    enum Mode { command, reading, writing, complete } mode = command;
-    uint32_t bits = 0;
-    int count = 0, address = 0;
-    bool last_clock = false, enabled = false, write_all = false, dout = true;
-    void store(uint16_t value) {
-        if (!enabled) return;
-        for (int index = 0; index < 64; ++index) {
-            if (!write_all && index != address) continue;
-            eeprom[2 * index] = uint8_t(value >> 8);
-            eeprom[2 * index + 1] = uint8_t(value);
-        }
-        dirty = true;
-        save_delay = 2;
-    }
-  public:
-    void drive(uint8_t pins) {
-        bool cs = pins & 4, clock = pins & 8, input = pins & 16;
-        if (!cs) {
-            count = 0;
-            bits = 0;
-            mode = command;
-            dout = true;
-        } else if (clock && !last_clock) {
-            if (mode == reading) {
-                dout = (eeprom[address * 2 + count / 8] >> (7 - count % 8)) & 1;
-                if (++count == 16) { count = 0; address = (address + 1) & 63; }
-            } else if (mode == writing) {
-                bits = (bits << 1) | input;
-                if (++count == 16) { store(uint16_t(bits)); mode = complete; }
-            } else if (mode == command && (count || input)) {
-                bits = (bits << 1) | input;
-                if (++count == 9) {
-                    address = bits & 63;
-                    unsigned op = (bits >> 6) & 3;
-                    write_all = false;
-                    mode = complete;
-                    if (op == 2) { mode = reading; dout = false; }
-                    else if (op == 1) mode = writing;
-                    else if (op == 3) store(0xffff);
-                    else {
-                        switch (address >> 4) {
-                        case 0: enabled = false; break;
-                        case 1: write_all = true; mode = writing; break;
-                        case 2: write_all = true; store(0xffff); break;
-                        case 3: enabled = true; break;
-                        }
-                    }
-                    bits = count = 0;
-                }
-            }
-        }
-        last_clock = clock;
-    }
-    bool output() const { return dout; }
-} serial;
-
-// Z is the desktop autofire binding. Pulse the cabinet shot switch for two
-// fields on and two off, starting at each player's press. Multiple I/O reads
-// in one field see the same pulse, and holding A still gives a steady lock-on.
-std::array<std::optional<uint64_t>, 2> autofire_start{};
-
-uint8_t switches(unsigned player, uint16_t pad) {
-    auto& start = autofire_start[player];
-    if (pad & B_Z) {
-        const auto field = sat_vblanks();
-        if (!start || field < *start) start = field;
-        if ((field - *start) % 4 < 2) pad |= B_A;
-    } else {
-        start.reset();
-    }
-    uint8_t down = 0;
-    if (pad & 0x0400) down |= 0x01; // A
-    if (pad & 0x0100) down |= 0x02; // B
-    if (pad & 0x0200) down |= 0x04; // C
-    if (pad & 0x2000) down |= 0x10;
-    if (pad & 0x1000) down |= 0x20;
-    if (pad & 0x8000) down |= 0x40;
-    if (pad & 0x4000) down |= 0x80;
-    return uint8_t(~down);
 }
 }
 
@@ -212,8 +128,8 @@ bool stv_open(const std::string& name, std::string& error) {
         error = "The factory cabinet settings are missing or invalid. Run port.py prepare-stv again.";
         return false;
     }
-    std::copy(factory.begin(), factory.end(), eeprom.begin());
-    dirty = backup_dirty = false;
+    std::copy(factory.begin(), factory.end(), eeprom.bytes.begin());
+    eeprom_dirty = backup_dirty = false;
     cabinet_clock = {};
     clock_dirty = false;
     save_delay = 0;
@@ -225,7 +141,7 @@ bool stv_open(const std::string& name, std::string& error) {
                                          (stv_rank::enabled ? (stv_oubu ? "stv-oubu-special.eep" : "stv-special.eep") :
                                             (stv_oubu ? "stv-oubu.eep" : "stv.eep"))).string();
     if (save_path != "-") {
-        restore(fs::u8path(save_path), eeprom);
+        restore(fs::u8path(save_path), eeprom.bytes);
         restore(fs::u8path(save_path + ".bram"), backup);
         restore(fs::u8path(save_path + ".rtc"), cabinet_clock.bytes);
     }
@@ -234,7 +150,7 @@ bool stv_open(const std::string& name, std::string& error) {
 
 void stv_save() {
     if (save_path == "-") return;
-    persist(fs::u8path(save_path), eeprom, dirty);
+    persist(fs::u8path(save_path), eeprom.bytes, eeprom_dirty);
     persist(fs::u8path(save_path + ".bram"), backup, backup_dirty);
     persist(fs::u8path(save_path + ".rtc"), cabinet_clock.bytes, clock_dirty);
 }
@@ -254,7 +170,7 @@ void stv_backup_vblank() {
     --save_delay;
     if (save_delay == 0 && save_path != "-") {
         stv_save();
-        if (dirty || backup_dirty || clock_dirty) save_delay = 60;
+        if (eeprom_dirty || backup_dirty || clock_dirty) save_delay = 60;
     }
 }
 
@@ -263,9 +179,7 @@ void stv_boot(SH2Context& cpu) {
     extern void cd_power_on_signature();
     cd_power_on_signature();
     stv_timing::remainder_ns[0] = stv_timing::remainder_ns[1] = 0;
-    autofire_start = {};
-    direction = 0xff;
-    outputs.fill(0xff);
+    stv_reset_io();
     sound_pins = 0x18;
     sh2_activate(sh2_module("FIRMWARE"));
     sh2_activate(sh2_module("DIAGNOSTICS"));
@@ -337,54 +251,14 @@ void stv_backup_write(uint32_t address, uint32_t value, int size) {
     }
 }
 
-uint32_t stv_io_read(uint32_t address, int size) {
-    uint16_t held[2]{};
-    smpc_local_pads(held, 2);
-    uint32_t result = 0;
-    for (int i = 0; i < size; ++i, ++address) {
-        uint8_t value = 0xff;
-        if (address & 1) {
-            unsigned port = (address >> 1) & 63;
-            if (port == 8) value = direction;
-            else {
-                port &= 7;
-                if (port == 3) value = 0; // Unconnected output port, pulled low on the cabinet.
-                if (port < 2) value = switches(port, held[port]);
-                if (port == 2) {
-                    // The cabinet has one active-low operator panel shared by both players.
-                    const bool test = held[0] & 0x0008;
-                    const bool service = held[0] & 0x0080;
-                    if (test && service) value &= ~0x80;
-                    else if (test) value &= ~0x04;
-                    else if (service) value &= ~0x08;
-                    for (int player = 0; player < 2; ++player) {
-                        if (held[player] & 0x0800) value &= ~(0x10 << player);
-                        if (held[player] & 0x0040) value &= ~(1 << player); // X inserts a coin
-                    }
-                }
-                if (!(direction & (1 << port))) value &= outputs[port];
-            }
-        }
-        result = (result << 8) | value;
-    }
-    return result;
-}
-
-void stv_io_write(uint32_t address, uint32_t value, int size) {
-    for (int i = 0; i < size; ++i, ++address) {
-        if (!(address & 1)) continue;
-        unsigned port = (address >> 1) & 63;
-        uint8_t byte = uint8_t(value >> (8 * (size - 1 - i)));
-        if (port < 8) outputs[port] = byte;
-        if (port == 8) direction = byte;
-    }
-}
-
 uint8_t stv_pins(unsigned port, uint8_t output, uint8_t ddr) {
     uint8_t pins = (output | ~ddr) & 0x7f;
     uint8_t external = 0x7f;
     if (port == 0) {
-        serial.drive(pins);
+        if (eeprom.drive(pins)) {
+            eeprom_dirty = true;
+            save_delay = 2;
+        }
         external &= ~0x23;
     } else {
         uint8_t control = pins & 0x18;
@@ -394,7 +268,7 @@ uint8_t stv_pins(unsigned port, uint8_t output, uint8_t ddr) {
             sound_power(control == 0);
         }
         sound_pins = control;
-        external = 0x7e | serial.output();
+        external = 0x7e | eeprom.output();
     }
     return (output & ddr) | (external & ~ddr);
 }

@@ -81,6 +81,7 @@ def generate_game():
     stamp = GENERATED / "inputs.json"
     sources = recomp_build.inputs(game)
     sources["Terra Diver discovery"] = sha1(ROOT / "tools" / "recompile.py")
+    sources["Saturn routine names"] = sha1(ROOT / "tools" / "saturn_symbols.py")
     sources["Ōbu lock banks"] = sha1(ROOT / "tools" / "ship_codegen.py")
     inputs = json.dumps(sources, sort_keys=True).encode()
     if stamp.is_file() and stamp.read_bytes() == inputs and (GENERATED / "CMakeLists.txt").exists():

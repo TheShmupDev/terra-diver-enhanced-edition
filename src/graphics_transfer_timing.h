@@ -1,0 +1,79 @@
+#pragma once
+
+#include "saturn/sh2.h"
+
+namespace p_soq {
+extern bool saturn_load_timing;
+}
+
+namespace terra_timing {
+
+// Compressed sprite and tile uploads share the SH-2 with the video hardware.
+// Costs are in quarter clocks. The accumulator retains fractional poll costs
+// for the duration of one decoder call, including its delay-slot instructions.
+struct GraphicsTransfer {
+    bool timed;
+    unsigned memory_clocks;
+    unsigned input_clocks;
+    unsigned poll_threshold;
+    unsigned accumulated = 0;
+
+    void advance(SH2Context& cpu, unsigned cost) {
+        if (!timed)
+            return;
+        accumulated += cost * 5;
+        while (accumulated >= poll_threshold) {
+            accumulated -= poll_threshold;
+            SH2_POLL(cpu);
+        }
+    }
+};
+
+inline bool menu_overlay_loaded() {
+    // The menu, training and ending share STG_E. Combat stages reuse its address.
+    return ld32(0x060E0000u) == 0x2FE62FD6u && ld32(0x060E0004u) == 0x2FC62FB6u;
+}
+
+inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
+    const uint32_t return_pc = cpu.pr;
+    const uint32_t stack = cpu.r[15];
+    const bool sprite_list_format = return_pc == 0x0600DB94u || return_pc == 0x0600DC10u ||
+                                    return_pc == 0x0600DC3Au || return_pc == 0x0600DC60u;
+    const bool loading_sprite_list =
+        p_soq::saturn_load_timing && sprite_list_format && ld32(stack + 8) == 0x0600DD78u;
+    // Continue-screen tiles and the post-game initials load while a combat bank is resident.
+    const bool continue_tiles =
+        p_soq::saturn_load_timing && return_pc == 0x060118ECu && ld32(stack + 8) == 0x06023714u;
+    const bool timed =
+        continue_tiles ||
+        (loading_sprite_list &&
+         (menu_overlay_loaded() || (return_pc == 0x0600DC60u && ld32(stack + 40) == 0x0600DDC6u &&
+                                    ld32(stack + 64) == 0x06014872u)));
+    return {timed, continue_tiles ? 8u : 16u, 20, 220};
+}
+
+inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
+    const uint32_t return_pc = cpu.pr;
+    const uint32_t stack = cpu.r[15];
+    const bool upload = p_soq::saturn_load_timing &&
+                        (return_pc == 0x060117EEu || return_pc == 0x060119FEu || return_pc == 0x06051A04u);
+    // The blocking upload saves the calling routine's return address on the stack.
+    const uint32_t caller = upload && return_pc == 0x060117EEu ? ld32(stack) : 0;
+    const bool ranking = caller == 0x0600B34Cu || caller == 0x0600B350u || caller == 0x0600B35Cu;
+    const bool title_image = upload && return_pc == 0x060119FEu && ld32(stack + 4) == 0x06008804u;
+    const bool timed = upload && (ranking || title_image || menu_overlay_loaded());
+
+    // The training map and credit slides use a two-pass tile upload. The first
+    // slide comes through the shared image dispatcher. The demo has its own ranking caller.
+    const bool first_slide = caller == 0x06024F42u && ld32(stack + 24) == 0x0605D6D2u;
+    const bool map_tiles =
+        (first_slide || caller == 0x060E1532u || caller == 0x060E7F98u) && menu_overlay_loaded();
+    const bool attract_ranking = ranking && ld32(stack + 32) == 0x0600BFA8u;
+    const bool menu_tiles = map_tiles || attract_ranking || (ranking && menu_overlay_loaded());
+    const unsigned poll_threshold =
+        first_slide || caller == 0x060E1532u || (ranking && menu_overlay_loaded()) ? 224 : 220;
+    const unsigned memory_clocks = menu_tiles ? 8u : (ranking ? 9u : 16u);
+    return {timed, memory_clocks, menu_tiles ? 12u : 20u, poll_threshold};
+}
+
+} // namespace terra_timing

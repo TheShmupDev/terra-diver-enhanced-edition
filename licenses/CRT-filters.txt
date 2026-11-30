@@ -10,7 +10,7 @@ Copyright (C) 2014 TroggleMonkey (crt-royale)
 Copyright (C) 2020 Alex Gunter (crt-royale-reshade)
 https://github.com/akgunter/crt-royale-reshade
 
-The native Royale renderer in src/desktop/crt_filters.cpp specializes the
+The native Royale renderer in src/desktop/crt_royale.cpp specializes the
 ReShade passes to the test workstation Quake preset. The Saturn adaptation sets the beam
 and phosphor spacing from the game frame dimensions. The original preset
 uniforms are in src/desktop/quake-royale.ini. The installed full preset was named

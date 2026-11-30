@@ -17,7 +17,7 @@
 +    if (cpu == 0) {
 +        g_phi_div = 65;
 +        terra_timing::combat_active = false;
-+        terra_timing::remainder = 0;
++        terra_timing::pending_issue_units = 0;
 +    }
      for (auto& b : o.regs) b = 0;
      o.frc_t0 = sat_now();
@@ -60,9 +60,9 @@
 +void clock_state(State& s) {
 +    s(g_phi_div);
 +    if (!s.loading || s.pos < s.data.size()) {
-+        s(terra_timing::remainder), s(terra_timing::combat_active);
++        s(terra_timing::pending_issue_units), s(terra_timing::combat_active);
 +    } else {
-+        terra_timing::remainder = 0;
++        terra_timing::pending_issue_units = 0;
 +        terra_timing::combat_active = false;
 +    }
 +}

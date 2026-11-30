@@ -8,6 +8,7 @@ bool stv_open(const std::string& cartridge, std::string& error);
 extern bool stv_oubu;
 void stv_boot(SH2Context& cpu);
 uint32_t stv_rom_read(uint32_t address, int size);
+void stv_reset_io();
 uint32_t stv_io_read(uint32_t address, int size);
 uint32_t stv_backup_read(uint32_t address, int size);
 void stv_backup_write(uint32_t address, uint32_t value, int size);

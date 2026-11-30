@@ -138,6 +138,12 @@ python3 tools/package.py linux build/host/TerraDiver build/host/lib/libSDL3.so.0
 
 Without `--with-disc`, the package uses the absolute path of the imported disc on that machine. Disc images, any reference BIOS, generated game C++, compiled executables and test captures stay outside version control. The repository contains the importer, revision fingerprints, game-specific source and checks. The packages include the runtime and SDL3 notices, and the GPLv2 license for the Mednafen-derived VDP1 rasterizer enabled by this build. The Windows package also includes the NVIDIA NVAPI license.
 
+### Reading the Saturn source
+
+Start with `tools/saturn_symbols.py` for identified Rev A routines such as the player-input handler and web-lock allocator. Each generated name ends with its original SH-2 address, so you can match a debugger trace to a C++ function. `python3 port.py build` writes these functions under `build/generated`. Files starting with `p_soq_` contain the resident game program. The `p_stg_` files contain stage and menu overlays that the Saturn loads into the same address range. Each numbered file groups complete routines.
+
+`src/overlay.cpp` resolves calls into the currently loaded overlay. `src/combat_timing.h` models combat slowdown, and `src/graphics_transfer_timing.h` models sprite and tile upload timing. The code that samples live controls and presents frames is in `src/desktop/`.
+
 ## What has been verified
 
 - `qa/high_scores.py` enters initials for a qualifying score in each edition, force-quits both games, then cold-boots each one and checks the first-place entry and the HUD score. It uses a temporary player profile.

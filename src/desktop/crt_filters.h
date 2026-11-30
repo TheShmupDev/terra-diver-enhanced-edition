@@ -10,8 +10,8 @@ class Filter {
     Filter();
     ~Filter();
     // Input and output are XRGB8888. Pitch is in pixels.
-    void render(Mode mode, const uint32_t* source, int sw, int sh, uint32_t* output, int w, int h, int pitch,
-                bool integer_picture = false);
+    void render(Mode mode, const uint32_t* source, int source_width, int source_height, uint32_t* output,
+                int output_width, int output_height, int pitch, bool integer_picture = false);
 
   private:
     struct State;
