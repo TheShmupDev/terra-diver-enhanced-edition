@@ -1,0 +1,364 @@
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -13,6 +13,11 @@
+ ; win over this file.
+
+ [display]
++; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
++vsync = off
++reflex = boost
++; Show completed sprites one field earlier during automatic buffer swaps.
++early_sprites = true
+ fullscreen = false
+ ; the window is 320x240 times this
+ scale = 3
+@@ -81,6 +86,7 @@
+
+ // The values a word may take, by key.
+ static const struct { const char* key; const char* values[3]; } kChoices[] = {
++    {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
+     {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
+
+ // The range a number may take, by key.
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -188,6 +188,8 @@
+ static void sample_host() {
+     if (sat_vblanks() == g_host_vblank || !host_drives()) return;
+     g_host_vblank = sat_vblanks();
++    extern void terra_latch_inputs();
++    terra_latch_inputs();
+     for (int p = 0; p < kPads && p < kHostSlots; ++p) {
+         uint16_t h = host_pad(p);
+         if (h != g_host_pressed[p]) record_host(g_host_vblank, p, h | g_script_pressed[p]);
+@@ -217,6 +219,8 @@
+ }
+
+ void smpc_local_pads(uint16_t* out, int count) {
++    extern void terra_latch_inputs();
++    if (host_drives()) terra_latch_inputs();
+     advance_script();
+     for (int q = 0; q < count && q < kPads; ++q)
+         out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -53,6 +53,8 @@
+ enum { TVMR, FBCR, PTMR, EWDR, EWLR, EWRR, ENDR, EDSR = 8, LOPR, COPR, MODR };
+ static bool g_change_pending, g_erase_pending, g_erase_field;
+ static bool g_drawing;
++bool terra_early_sprites = true;
++static bool completed_list, show_draw_buffer;
+ static uint64_t g_draw_end, g_frame_changes, g_draws;
+
+ // the drawing state that outlives a draw
+@@ -301,7 +303,7 @@
+ uint16_t vdp1_dot(int x, int y, bool dd) {
+     if (x < 0 || y < 0) return 0;
+     if (g_show_ifb) return x < 512 && y < 256 ? g_ifb[y * 512 + x] : 0;
+-    int shown = g_draw_fb ^ 1;
++    int shown = show_draw_buffer ? g_draw_fb : (g_draw_fb ^ 1);
+     bool fb8 = g_reg[TVMR] & 1;
+     if (x >= (fb8 ? 1024 : 512)) return 0;
+     if (dd) {
+@@ -363,6 +365,7 @@
+         }
+         a &= 0x7FFFF;
+     }
++    completed_list = (vw(last) & 0x8000) != 0;
+     g_next_keys.clear();
+     g_reg[LOPR] = (uint16_t)(last >> 3);
+     g_reg[COPR] = (uint16_t)(last >> 3);
+@@ -571,6 +574,9 @@
+ // VBlank-IN, before VDP2 composes the field: the frame in between, if there is one
+ bool vdp1_interp_field(bool compose) {
+     ++g_fields;
++    // Read the current draw buffer only after its list has ended and its
++    // virtual drawing time is up. Manual swaps and interpolation own their field order.
++    show_draw_buffer = terra_early_sprites && completed_list && !g_drawing && !(g_reg[FBCR] & 2) && !g_cfg.interp;
+     g_show_ifb = false;
+     if (!g_cfg.interp || g_rec_prev.draws.empty() || g_rec_last.draws.empty()) return false;
+     uint64_t interval = g_rec_last.field - g_rec_prev.field;
+@@ -629,6 +635,7 @@
+     if (g_erase_pending) { g_erase_field = true; g_erase_pending = false; }
+     if (one_cycle || g_change_pending) {
+         g_change_pending = false;
++        completed_list = false;
+         g_draw_fb ^= 1;
+         ++g_frame_changes;
+         if (g_cfg.interp) {
+@@ -706,6 +713,7 @@
+     int8_t hi_target = g_hi_target == g_hi[0] ? 0 : g_hi_target == g_hi[1] ? 1 : -1;
+     s(target), s(hi_target);
+     if (s.loading) {
++        completed_list = show_draw_buffer = false;
+         if (target < 0) state_fail("VDP1 was drawing a frame in between");
+         g_target = g_fb[target];
+         g_hi_target = hi_target < 0 ? nullptr : g_hi[hi_target];
+--- a/host.cpp
++++ b/host.cpp
+@@ -32,6 +32,7 @@
+ #include "video.h"
+ #include "host.h"
+ #include "host_sdl.h"
++#include "reflex.h"
+ #include "online_card.h"
+ #include "pace.h"
+ #include "pad_slots.h"
+@@ -115,6 +116,10 @@
+ SDL_Window* host_sdl_window() { return g_win; }
+ SDL_Renderer* host_sdl_renderer() { return g_ren; }
+
++#include "display_modes.inc"
++
++static bool present_this_field = true;
++
+ bool host_window(const SaturnConfig& cfg) {
+     if (g_win) return true;
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) { sat_note("SDL: %s", SDL_GetError()); return false; }
+@@ -133,14 +138,24 @@
+     }
+     sat_note("SDL: drawing with %s", SDL_GetRendererName(g_ren));
+     ui_open(g_ren);
+-    // host_pace keeps real time; a present that waited for the display would stall the whole machine
+-    // whenever the compositor stops sending frames, as KWin does for a window that is out of sight
+-    SDL_SetRenderVSync(g_ren, 0);
++    setup_display_modes();
+     return true;
+ }
+
+ bool host_open() {
+-    if (g_cfg.headless) return true;
++    if (g_cfg.headless) {
++        if (!g_cfg.settings.empty() && g_cfg.settings != "-") {
++            bool found = false;
++            const auto text = settings_load(g_cfg.settings, found);
++            if (found) {
++                Settings settings;
++                std::vector<std::string> problems;
++                settings.read(text, problems);
++                terra_early_sprites = settings.flag("display", "early_sprites");
++            }
++        }
++        return true;
++    }
+     if (!host_window(g_cfg)) return false;
+     if (!g_cfg.virtual_input.empty()) virtual_open();
+     // Android stops SDL's event pump inside SDL_PollEvent while the app is in the background, before
+@@ -155,6 +170,7 @@
+     g_touchscreen = touch_devices > 0;
+     g_base = Clock::now();
+     g_paced = !g_cfg.realtime;
++    if (!sat_resuming()) { reflex::wait(); reflex::begin(); }
+     return true;
+ }
+
+@@ -195,6 +211,7 @@
+ }
+
+ void host_audio_report() {
++    reflex::close();
+     if (g_audio) std::fprintf(stderr, "  audio stream: %d times empty, %d chunks dropped\n", g_underruns, g_dropped);
+ }
+
+@@ -565,7 +582,7 @@
+ // by as long as it was, so the run is the same run with or without it. A panel of two columns where
+ // the screen is wide enough, the game's choices in one and the touch pad's in the other, each a row:
+ // an action, a choice of a few, a slider, or a switch.
+-enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
++enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
+ enum class Control { Action, Choice, Slider, Switch };
+ struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
+ struct MenuLayout { SDL_FRect panel; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
+@@ -583,10 +600,19 @@
+     host_settings_save();
+ }
+
+-static int choice_count(MenuId id) { return id == M_PAD ? 3 : 2; }
+-static const char* choice_name(MenuId id, int i) { return id == M_PAD ? kPadModeNames[i] : kStyleNames[i]; }
++static int choice_count(MenuId id) {
++    if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
++    return id == M_PAD || id == M_REFLEX ? 3 : 2;
++}
++static const char* choice_name(MenuId id, int i) {
++    if (id == M_VSYNC) return vsync_names[i];
++    if (id == M_REFLEX) return reflex_names[i];
++    return id == M_PAD ? kPadModeNames[i] : kStyleNames[i];
++}
+
+ static int choice_at(MenuId id) {
++    if (id == M_VSYNC) return active_vsync;
++    if (id == M_REFLEX) return int(reflex::mode());
+     std::string v = g_settings.get("touch", id == M_PAD ? "controls" : "style");
+     for (int i = 0; i < choice_count(id); ++i)
+         if (v == (id == M_PAD ? kPadModes[i] : kStyles[i])) return i;
+@@ -595,6 +621,17 @@
+
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_VSYNC || id == M_REFLEX) {
++        if (id == M_VSYNC) {
++            if (!set_vsync(i)) return;
++            g_settings.set("display", "vsync", vsync_values[i]);
++        } else {
++            if (!reflex::set_mode(static_cast<reflex::Mode>(i))) return;
++            g_settings.set("display", "reflex", reflex_values[i]);
++        }
++        host_settings_save();
++        return;
++    }
+     setting_change(id == M_PAD ? "controls" : "style", id == M_PAD ? kPadModes[i] : kStyles[i]);
+ }
+
+@@ -607,6 +644,9 @@
+ static const char* menu_label(MenuId id) {
+     switch (id) {
+     case M_RESUME: return "Resume";
++    case M_EARLY_SPRITES: return "Early sprites";
++    case M_VSYNC: return "VSync";
++    case M_REFLEX: return "NVIDIA Reflex";
+     case M_SAVES: return "Save files";
+     case M_QUIT: return "Quit";
+     case M_PAD: return "Show pad";
+@@ -619,6 +659,9 @@
+ static MenuLayout menu_layout() {
+     const float pad = 20, title = 56, section = 30, row = 52, gap = 6, column = 340, between = 24;
+     std::vector<std::pair<MenuId, Control>> game = {{M_RESUME, Control::Action}};
++    game.push_back({M_VSYNC, Control::Choice});
++    if (reflex::available()) game.push_back({M_REFLEX, Control::Choice});
++    game.push_back({M_EARLY_SPRITES, Control::Switch});
+     if (!g_cfg.after.empty()) game.push_back({M_SAVES, Control::Action});
+     game.push_back({M_QUIT, Control::Action});
+     const std::vector<std::pair<MenuId, Control>> touch = {
+@@ -695,20 +738,22 @@
+     case M_RESUME: menu_close(); break;
+     case M_SAVES: menu_quit(true); break;
+     case M_QUIT: menu_quit(false); break;
+-    case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
++    case M_VSYNC: case M_REFLEX: case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
+     case M_SIZE: {
+         int size = g_settings.number("touch", "size") + 10;
+         pad_size_set(size > 200 ? 50 : size);
+         break;
+     }
++    case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
+     case M_MENU_BUTTON: setting_change("menu_button", g_settings.flag("touch", "menu_button") ? "false" : "true"); break;
+     }
+ }
+
+ // Left and right: a step along a choice or the slider, a switch set off or on.
+ static void menu_adjust(MenuId id, int dir) {
+-    if (id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
++    if (id == M_VSYNC || id == M_REFLEX || id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
+     else if (id == M_SIZE) pad_size_set(g_settings.number("touch", "size") + 10 * dir);
++    else if (id == M_EARLY_SPRITES) set_early_sprites(dir > 0);
+     else if (id == M_MENU_BUTTON) setting_change("menu_button", dir > 0 ? "true" : "false");
+ }
+
+@@ -861,7 +906,6 @@
+     SDL_Event e;
+     HostCall in("SDL_PollEvent");
+     while (SDL_PollEvent(&e)) on_event(e);
+-    read_pads();
+ }
+
+ // ---- drawing ----------------------------------------------------------------------------------
+@@ -992,7 +1036,7 @@
+             break;
+         }
+         case Control::Switch: {
+-            bool on = g_settings.flag("touch", "menu_button");
++            bool on = r.id == M_EARLY_SPRITES ? terra_early_sprites : g_settings.flag("touch", "menu_button");
+             SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
+             ui_fill_rounded(p, 14 * u, on ? accent : off);
+             ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
+@@ -1054,7 +1098,8 @@
+ }
+
+ // The last picture and what goes over it.
+-static void draw() {
++static void draw(bool playing = false) {
++    if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) return;
+     SDL_GetCurrentRenderOutputSize(g_ren, &g_out_w, &g_out_h);
+     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
+     SDL_RenderClear(g_ren);
+@@ -1075,7 +1120,9 @@
+     }
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
+     HostCall in("SDL_RenderPresent");
++    if (playing) reflex::before_present(g_ren);
+     SDL_RenderPresent(g_ren);
++    if (playing) reflex::after_present();
+ }
+
+ // The menu, open until it is closed; the game waits.
+@@ -1099,13 +1146,25 @@
+     read_pads();
+ }
+
++// SMPC calls this once per field, immediately before latching all players.
++void terra_latch_inputs() {
++    if (!g_win) return;
++    tasks_on_thread_stack([](void*) {
++        events();
++        if (g_menu_open) menu_loop();
++        reflex::input();
++        read_pads();
++    }, nullptr);
++}
++
+ static void present(const Frame& f) {
+     g_last = &f;
+-    if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) {
++    if (!present_this_field || (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
+         events();
+         if (g_menu_open) menu_loop();
+         return;
+     }
++    reflex::submit();
+     if (f.w != g_tex_w || f.h != g_tex_h) {
+         if (g_tex) SDL_DestroyTexture(g_tex);
+         g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, f.w, f.h);
+@@ -1124,7 +1183,7 @@
+     int tv_lines = bios_pal() ? std::max(256, f.h) : f.h;
+     int ph = sh * f.h / tv_lines;
+     g_dst = {(float)((ww - sw) / 2), (float)((wh - ph) / 2), (float)sw, (float)ph};
+-    draw();
++    draw(true);
+     events();
+     if (g_menu_open) menu_loop();
+ }
+@@ -1137,14 +1196,31 @@
+ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
+
+ void host_pace(uint64_t now) {
+-    if (!g_win || !g_paced) return;
++    if (!g_win) return;
+     if (sat_resuming()) {
+         g_base = Clock::now() - std::chrono::nanoseconds(now);
+         return;
+     }
+-    auto wait = pace_wait(g_base, now, Clock::now());
++    // A slow synchronized display can show fewer frames than the game runs.
++    // Only skip presentation; the Saturn clock, audio, and input keep advancing.
++    present_this_field = true;
++    if (active_vsync) {
++        const auto* display = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_win));
++        static double phase = 0.0;
++        const double ratio = display ? display->refresh_rate * (video_frame_ns() * 1e-9) : 0.0;
++        if (ratio > 0.0 && ratio < 0.999) {
++            phase += ratio;
++            present_this_field = phase >= 1.0;
++            if (present_this_field) phase -= 1.0;
++        } else phase = 0.0;
++    }
++    const bool visible = !(SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
++    if (present_this_field && visible) reflex::wait();
++    else reflex::discard();
++    auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
+     if (wait > Clock::duration{}) {
+         HostCall in("SDL_DelayPrecise");
+         SDL_DelayPrecise((Uint64)std::chrono::duration_cast<std::chrono::nanoseconds>(wait).count());
+     }
+-}
++    if (present_this_field && visible) reflex::begin();
++}

@@ -18,8 +18,35 @@ These personal packages include the 52 verified tracks from the imported disc an
 | Start | Enter | Start / Menu |
 | Saturn A, B, C | Z, X, C | Left, bottom, right face buttons |
 | Full screen | F11 or Alt+Enter | |
+| Pause menu and display settings | Esc | Back / Guide |
 
 The Saturn options menu lets you adjust the game's controls and settings. The host keeps keyboard and controller mappings in `saturn-recomp/settings.ini` and the game's backup memory in `saturn-recomp/T-10616G_V2.000/backup.bin`. These paths are under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS and `$XDG_DATA_HOME` (default `~/.local/share`) on Linux.
+
+## Input latency and VSync
+
+For the lowest latency on test workstation, use **VSync Off**, **Early sprites On** and **NVIDIA Reflex Boost**. These are the defaults on its RTX 4060. Open the pause menu with **Esc** or the controller’s **Back / Guide** button. Use left and right to change a setting. It takes effect immediately and is saved for the next launch.
+
+| Setting | What it does |
+| --- | --- |
+| VSync Off | Requests immediate presentation. The display may tear, and a desktop compositor can still affect timing. |
+| VSync On | Synchronizes presentation with the display to prevent tearing. The game keeps its original speed on high-refresh displays. |
+| VSync Adaptive | Synchronizes while rendering keeps up and allows tearing when a frame misses refresh. The option appears on renderers that accept it. A saved Adaptive setting falls back to On when unavailable. |
+| Early sprites On / Off | On shows the completed sprite buffer as soon as it is ready for an automatic swap. Ships, bullets and other sprites can appear one field ahead of the scrolling background. Off reproduces the original Saturn layer timing. |
+| NVIDIA Reflex Off / On / Boost | On lets the NVIDIA driver schedule frame work. Boost also requests higher GPU clocks and can draw more power. The option appears on supported Windows Direct3D 11 and 12 devices. |
+
+All three platforms poll controls at the point the Saturn game reads them. CPU workers draw separate scanlines of the current frame. The Mac build uses two Metal drawables. On Windows, each measured Reflex frame carries input, simulation, render submission and presentation markers. [NVIDIA Direct3D latency API](https://docs.nvidia.com/nvapi/group__dx.html)
+
+In a paired Stage 1 replay, movement and firing first changed the picture **three fields after input** with Early sprites On and **four fields** with it Off. That saves **16.7 ms** in those scenes. Collision, enemy movement and scoring follow the same game code with either setting.
+
+In a Stage 1 Linux comparison, 160 injected key transitions took **18.15 ms median** to reach the game in the previous executable and **10.34 ms** in the shipped build. The 95th percentile fell from **27.61 to 16.64 ms**. On test workstation, the RTX 4060 reported run medians of **3.99 to 5.89 ms from the game’s input sample to GPU completion** with Boost and VSync Off. Timings overlapped across the three Reflex modes. The two tests cover different intervals. Physical controller, display scanout and panel response require a hardware measurement.
+
+To repeat the keyboard-to-game test on Linux, install Xvfb, xauth and python-xlib, then run this command on a private display. Use the same host and build configuration for a comparison.
+
+```sh
+xvfb-run -a python3 qa/input_latency.py build/host/TerraDiver "/path/to/game.cue"
+```
+
+The frame-response comparison runs on all three platforms with `python3 qa/sprite_response.py build/host/TerraDiver "/path/to/game.cue"`.
 
 ## Build from your disc
 
@@ -39,12 +66,12 @@ Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. 
 python3 tools/package.py linux build/host/TerraDiver build/host/lib/libSDL3.so.0 dist/TerraDiver-linux-x86_64 --with-disc
 ```
 
-Without `--with-disc`, the package uses the absolute path of the imported disc on that machine. Disc images, any reference BIOS, generated game C++, compiled executables and test captures stay outside version control. The repository contains the importer, revision fingerprints, game-specific source and checks. The package includes the runtime and SDL3 notices.
+Without `--with-disc`, the package uses the absolute path of the imported disc on that machine. Disc images, any reference BIOS, generated game C++, compiled executables and test captures stay outside version control. The repository contains the importer, revision fingerprints, game-specific source and checks. The packages include the runtime and SDL3 notices. The Windows package also includes the NVIDIA NVAPI license.
 
 ## What has been verified
 
-- A normal-life replay boots, selects a pilot and flies Stage 1. Eight screenshot checkpoints and 44.1 kHz stereo audio are checked. The Windows and Linux PCM match exactly. Of more than seven million interleaved samples, 36 differ by one unit on macOS.
-- A 180,000-VBlank replay exercises all eight compiled modules, reaches the final battle, ending and ranking, and collects 31 screenshots. The three operating systems produced identical campaign captures. The test holds the spare-life counter at three so scripted movement can finish the route. Normal launches use the game's original lives.
+- A normal-life replay boots, selects a pilot and flies Stage 1. Eight screenshot checkpoints use original sprite timing for comparison with the reference captures. The test also checks 44.1 kHz stereo audio. The Windows and Linux PCM match exactly. Of more than seven million interleaved samples, 36 differ by one unit on macOS.
+- A 180,000-VBlank replay exercises all eight compiled modules, reaches the final battle, ending and ranking, and collects 31 screenshots. All 31 captures matched across the three operating systems with Early sprites On. All 31 also matched across systems with original sprite timing. The test holds the spare-life counter at three so scripted movement can finish the route. Normal launches use the game's original lives.
 - All three pilots reached an ending on macOS. Two-player join and combat were checked in Stage 1. The options and training screens, a normal continue and battery-save persistence across cold boots were also checked.
 - Against the original disc in Beetle Saturn, the publisher screen and title match pixel for pixel. The VDP2 bitmap rotation layer restores the opening mist, and line scrolling reproduces the pilot-selection artwork more closely. During active play, sampled scores and some visual effects still diverge from the reference. Physical controller, speaker and display timing checks remain open.
 

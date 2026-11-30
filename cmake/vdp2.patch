@@ -1,13 +1,41 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -101,5 +101,5 @@
+@@ -30,4 +30,6 @@
+ #include "video.h"
+ #include <algorithm>
++#include <array>
++#include "scanlines.h"
+ #include <cstring>
+ #include <vector>
+@@ -101,5 +103,5 @@
  };
 
 -enum { L_SPRITE, L_NBG0, L_NBG1, L_NBG2, L_NBG3, L_COUNT };
 +enum { L_SPRITE, L_NBG0, L_NBG1, L_NBG2, L_NBG3, L_RBG0, L_COUNT };
 
  // ---- the scroll screens ---------------------------------------------------------------------
-@@ -267,4 +267,7 @@
+@@ -229,9 +231,9 @@
+     sy &= ph * 2 - 1;
+     int pl = (sy >= ph ? 2 : 0) + (sx >= pw ? 1 : 0);
+-    uint32_t ix = sx % pw, iy = sy % ph;
++    uint32_t ix = sx & (pw - 1), iy = sy & (ph - 1);
+     uint32_t page = (iy / 512) * (uint32_t)s.plane_w + ix / 512;
+-    int cs = s.cell2x2 ? 16 : 8;
+-    uint32_t cx = (ix % 512) / (uint32_t)cs, cy = (iy % 512) / (uint32_t)cs;
+-    uint32_t cpr = 512 / (uint32_t)cs;
++    int shift = s.cell2x2 ? 4 : 3, cs = 1 << shift;
++    uint32_t cx = (ix & 511) >> shift, cy = (iy & 511) >> shift;
++    uint32_t cpr = 512u >> shift;
+     uint32_t pnd_addr = s.plane[pl] + page * s.page_bytes + (cy * cpr + cx) * (s.word1 ? 2 : 4);
+     uint32_t chr, pal;
+@@ -259,5 +261,5 @@
+         chr = w1 & 0x7FFF;
+     }
+-    int px = (int)(ix % (uint32_t)cs), py = (int)(iy % (uint32_t)cs);
++    int px = int(ix) & (cs - 1), py = int(iy) & (cs - 1);
+     if (hf) px = cs - 1 - px;
+     if (vf) py = cs - 1 - py;
+@@ -267,4 +269,7 @@
      return dot(s, base, px & 7, py & 7, 8, pal, p);
  }
 +
@@ -15,14 +43,15 @@
 +#include "line_scroll.inc"
 
  // ---- the sprite layer -----------------------------------------------------------------------
-@@ -348,5 +351,5 @@
+@@ -348,5 +353,6 @@
  // Whether a layer's window control byte (WCTLA-D) makes dot x transparent: each enabled window's
  // area (bit 0 or 2: inside when clear, outside when set), joined by OR or by AND (bit 7).
 -static bool windowed(uint8_t ctl, const Win w[2], int x) {
 +static bool windowed(uint8_t ctl, const Win w[2], int x, bool sprite_mask) {
++    if (!(ctl & 0x2A)) return false;
      bool any = false, all = true, used = false;
      for (int i = 0; i < 2; ++i) {
-@@ -358,4 +361,10 @@
+@@ -358,4 +364,10 @@
          used = true;
      }
 +    if (ctl & 0x20) {
@@ -33,7 +62,7 @@
 +    }
      return used && (ctl & 0x80 ? all : any);
  }
-@@ -368,8 +377,8 @@
+@@ -368,8 +380,8 @@
          if (cond && !noted[i]) { noted[i] = fresh = true; sat_note("VDP2: %s (%04X) is not done", what, v); }
      };
 -    once(0, reg(0x20) & 0x30, "RBG0/RBG1", reg(0x20));
@@ -45,35 +74,67 @@
 +
      once(4, (reg(0xEC) & 0x8400) == 0x0400 && reg(0xEC) & 0x5F, "extended colour calculation (CCCTL)", reg(0xEC));
      once(8, reg(0xEC) & 0x8000 && (reg(0xEC) >> 12 & 7) == 1, "gradation of RBG0 (CCCTL)", reg(0xEC));
-@@ -404,6 +413,12 @@
+@@ -404,23 +416,33 @@
      if (!(tvmd & 0x8000)) return;                // display off
      note_unsupported();
+-    Nbg nbg[4];
+-    for (int n = 0; n < 4; ++n) setup_nbg(n, nbg[n]);
 +    const RotationBitmap rotation = rotation_bitmap();
 +    const uint16_t spctl = reg(0xE0);
 +    const int sprite_type = spctl & 15;
 +    const bool sprite_window = (spctl & 0x30) == 0x10 && sprite_type >= 2 && sprite_type <= 7;
-     Nbg nbg[4];
-     for (int n = 0; n < 4; ++n) setup_nbg(n, nbg[n]);
-+    const Nbg scroll_base[2] = {nbg[0], nbg[1]};
++    std::array<Nbg, 4> screens;
++    for (int n = 0; n < 4; ++n) setup_nbg(n, screens[n]);
++    int visible[5], count = 0;
++    // Preserve the hardware tie order: rotation, then the four normal planes.
++    if (rotation.texture.on && rotation.texture.prio) visible[count++] = 4;
++    for (int n = 0; n < 4; ++n)
++        if (screens[n].on && screens[n].prio) visible[count++] = n;
 +    const uint16_t scrctl = reg(0x9A);
      uint32_t bk = ((uint32_t)(reg(0xAC) & 7) << 16 | reg(0xAE)) * 2;
      bool bk_lines = reg(0xAC) & 0x8000;
-@@ -422,5 +437,5 @@
+     bool add = reg(0xEC) >> 8 & 1;
+     bool second_ratio = reg(0xEC) >> 9 & 1;      // CCRTMD: the ratio is the second image's
+-    Pix back{};
+-    back.offset = reg(0x110) >> 5 & 1;
+-    back.offset_b = reg(0x112) >> 5 & 1;
+-    back.ratio = (uint8_t)(reg(0x10E) >> 8 & 0x1F);
++    Pix back_settings{};
++    back_settings.offset = reg(0x110) >> 5 & 1;
++    back_settings.offset_b = reg(0x112) >> 5 & 1;
++    back_settings.ratio = (uint8_t)(reg(0x10E) >> 8 & 0x1F);
+     // the line colour screen: inserted as the second image under a top screen LNCLEN names
+     uint16_t lnclen = reg(0xE8);
+     uint32_t lc_table = ((uint32_t)(reg(0xA8) & 7) << 16 | reg(0xAA)) * 2;
+     bool lc_lines = reg(0xA8) & 0x8000;
+-    Pix line_colour{};
+-    line_colour.ratio = (uint8_t)(reg(0x10E) & 0x1F);
++    Pix line_settings{};
++    line_settings.ratio = (uint8_t)(reg(0x10E) & 0x1F);
      uint16_t sfprmd = reg(0xEA), sfccmd = reg(0xEE);
      uint8_t wctl[L_COUNT] = {(uint8_t)(reg(0xD4) >> 8), (uint8_t)reg(0xD0), (uint8_t)(reg(0xD0) >> 8),
 -                             (uint8_t)reg(0xD2), (uint8_t)(reg(0xD2) >> 8)};
 +                             (uint8_t)reg(0xD2), (uint8_t)(reg(0xD2) >> 8), (uint8_t)reg(0xD4)};
      uint8_t cc_wctl = (uint8_t)(reg(0xD6) >> 8);
      uint16_t sdctl = reg(0xE2);
-@@ -432,4 +447,7 @@
-     for (int y = 0; y < f.h; ++y) {
+@@ -429,7 +451,14 @@
+     static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
+     int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
+-    std::vector<uint32_t> blur(grad >= 0 ? f.w : 0);
+-    for (int y = 0; y < f.h; ++y) {
++    static ScanlineWorkers workers;
++    workers.render(f.h, [&](int from, int to) {
++      auto nbg = screens;
++      Pix back = back_settings, line_colour = line_settings;
++      std::array<uint32_t, 704> blur; // largest field width
++      for (int y = from; y < to; ++y) {
          int line = dd ? y >> 1 : y;
-+        set_line_scroll(nbg[0], scroll_base[0], 0, y, scrctl);
-+        set_line_scroll(nbg[1], scroll_base[1], 1, y, scrctl >> 8);
++        set_line_scroll(nbg[0], screens[0], 0, y, scrctl);
++        set_line_scroll(nbg[1], screens[1], 1, y, scrctl >> 8);
 +        RotationLine rotated = rotation_line(rotation, line);
          Win win[2] = {window_line(0, y, dd), window_line(1, y, dd)};
          back.rgb = rgb555(vw(bk + (bk_lines ? (uint32_t)line * 2 : 0)));
-@@ -462,6 +480,8 @@
+@@ -462,6 +491,8 @@
              l[L_SPRITE] = {};
              uint8_t shadow = 0;                  // the priority of a shadow dot here
 -            if (!windowed(wctl[L_SPRITE], win, x)) {
@@ -84,27 +145,34 @@
 +                switch (sprite_pixel(sprite, l[L_SPRITE])) {
                  case S_DOT: consider(L_SPRITE); break;
                  case S_SHADOW: shadow = l[L_SPRITE].prio; l[L_SPRITE] = {}; break;
-@@ -469,10 +489,12 @@
+@@ -469,10 +500,12 @@
                  }
              }
 -            for (int n = 0; n < 4; ++n) {
 +            // At equal priority, RBG0 is ahead of NBG0 through NBG3.
-+            for (int layer = 0; layer < 5; ++layer) {
-+                const int n = layer ? layer - 1 : 4;
++            for (int layer = 0; layer < count; ++layer) {
++                const int n = visible[layer];
                  Pix& p = l[L_NBG0 + n];
                  p = {};
 -                const Nbg& s = nbg[n];
 -                if (!s.on || !s.prio || windowed(wctl[L_NBG0 + n], win, x)) continue;
 -                if (!nbg_pixel(s, x, y, p)) continue;
 +                const Nbg& s = n == 4 ? rotation.texture : nbg[n];
-+                if (!s.on || !s.prio || windowed(wctl[L_NBG0 + n], win, x, sprite_mask)) continue;
++                if (windowed(wctl[L_NBG0 + n], win, x, sprite_mask)) continue;
 +                if (n == 4 ? !rotation_pixel(rotation, rotated, x, p) : !nbg_pixel(s, x, y, p)) continue;
                  p.prio = s.prio;
                  if ((sfprmd >> (n * 2) & 3) == 1) p.prio = (uint8_t)((s.prio & 6) | p.spr);
-@@ -491,5 +513,5 @@
+@@ -491,5 +524,5 @@
              if (grad >= 0 && (top == grad || second == grad)) u.rgb = blur[x];
              uint32_t rgb = t.rgb;
 -            if (top >= 0 && t.cc && !windowed(cc_wctl, win, x)) {
 +            if (top >= 0 && t.cc && !windowed(cc_wctl, win, x, sprite_mask)) {
                  uint32_t out = 0;
                  int ratio = second_ratio ? u.ratio : t.ratio;
+@@ -509,4 +542,5 @@
+             f.px[(size_t)y * f.w + x] = rgb;
+         }
+-    }
++      }
++    });
+ }

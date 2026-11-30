@@ -35,8 +35,9 @@ def run(binary, cue, out):
     out.mkdir(parents=True, exist_ok=True)
     replay = out / 'campaign.input'
     replay.write_text(campaign_input())
-    args = [str(binary), '--cue', str(cue), '--headless', '--save', '-', '--clock', '1997-01-28T12:00:00',
-            '--input', '@' + str(replay), '--cheat', 'SOQ:060C55AC=03', '--vblanks', str(LAST_FRAME),
+    settings = Path(__file__).with_name('original-video.ini').resolve()
+    args = [str(binary), '--cue', str(cue), '--headless', '--settings', str(settings), '--save', '-',
+            '--clock', '1997-01-28T12:00:00', '--input', '@' + str(replay), '--cheat', 'SOQ:060C55AC=03', '--vblanks', str(LAST_FRAME),
             '--out', str(out), '--shot', ','.join(map(str, CHECKPOINTS)), '--coverage', str(out / 'coverage.tsv')]
     with (out / 'log.txt').open('wb') as log:
         result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, timeout=1500)

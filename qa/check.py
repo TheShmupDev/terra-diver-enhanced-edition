@@ -16,7 +16,8 @@ FRAMES = (300, 1700, 2050, 2979, 3350, 3805, 4400, 4800)
 def verify(binary, cue, out):
     out.mkdir(exist_ok=True, parents=True)
     route = (HERE / 'stage1.input').resolve()
-    args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--headless', '--save', '-',
+    settings = Path(__file__).with_name('original-video.ini').resolve()
+    args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--headless', '--settings', str(settings), '--save', '-',
             '--clock', '1997-01-28T12:00:00', '--input', '@' + str(route), '--vblanks', '4800',
             '--shot', ','.join(map(str, FRAMES)), '--coverage', str(out / 'coverage.tsv'),
             '--wav', str(out / 'audio.wav'), '--out', str(out)]
