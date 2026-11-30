@@ -150,7 +150,7 @@ def reference_stages(path):
             yield stage, seed, ticks, pads, controller
 
 
-def compare(binary, cue, reference, ship, output, unassisted=False):
+def compare(binary, cue, reference, ship, output, unassisted=False, sample=None, on_ending=None):
     from saturnrecomp import agent
 
     # Send ordinary controller transitions. The original menu selects the ship.
@@ -205,6 +205,8 @@ def compare(binary, cue, reference, ship, output, unassisted=False):
                         raise RuntimeError('Native run ended before the reference.')
                     if not unassisted and list(reports) != list(STAGES):
                         raise RuntimeError('Ending reached before all six combat stages.')
+                    if on_ending is not None:
+                        on_ending(run)
                     break
                 label, seed, expected, pads, controller = following or next(stages)
                 if unassisted and not controller:
@@ -258,6 +260,8 @@ def compare(binary, cue, reference, ship, output, unassisted=False):
                 seen.add(tick)
                 obs = values(run.read, stats, field, stage)
                 last_score = obs[8]
+                if sample is not None:
+                    sample(stage, tick, run)
                 ref = expected.get(tick)
                 if ref is None:
                     report['extra_updates'] += 1

@@ -1,0 +1,62 @@
+diff --git a/runtime/src/memory.c b/runtime/src/memory.c
+index 88d8d93f..5ef335e6 100644
+--- a/runtime/src/memory.c
++++ b/runtime/src/memory.c
+@@ -1175,7 +1175,26 @@ void dirty_ram_text_guard_resync_after_restore(void) {
+     }
+ }
+ 
++/* SLPS-01172 stage one's boss reads a halfword at parent + 0xB0 even
++ * when parent is null. SCPH-5500 begins its B0 syscall vector with
++ * lui t0,0, so those flag bits read as zero. Encode the same first word
++ * while retaining OpenBIOS's own syscall handler at 0x2AA0. */
++static void terra_openbios_b0_vector(uint8_t *stub) {
++    static const uint8_t stock[16] = {
++        0xA0, 0x2A, 0x08, 0x24, 0x08, 0x00, 0x00, 0x01
++    };
++    static const uint8_t compatible[16] = {
++        0x00, 0x00, 0x08, 0x3C, 0xA0, 0x2A, 0x08, 0x25,
++        0x08, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00
++    };
++    if (psx_bios_image.image_crc32 == 0x9C1E9108u &&
++        memcmp(stub, stock, sizeof(stock)) == 0)
++        memcpy(stub, compatible, sizeof(compatible));
++}
++
+ void overlay_watch_invalidate_after_ram_restore(void) {
++    /* Boot caches and save states can contain the earlier stock vector. */
++    terra_openbios_b0_vector(ram + 0xB0);
+     for (uint32_t pg = 0; pg < DIRTY_RAM_PAGE_COUNT; pg++)
+         if (++overlay_page_gen[pg] == 0) ++text_validation_revision;
+     extern void overlay_loader_note_code_write(void);
+@@ -1471,6 +1490,9 @@ void memory_init(const char* bios_path) {
+     s_bios_checksum = 0;
+     for (uint32_t i = 0; i < BIOS_ROM_SIZE / 4; i++)
+         s_bios_checksum += ((const uint32_t*)bios_rom)[i];
++    /* Keep the on-disk BIOS identity for existing saves. The boot code
++     * copies this vector template into low RAM when installing syscalls. */
++    terra_openbios_b0_vector(bios_rom + 0x6970);
+ }
+ 
+ /* Unmapped-register access INSIDE the I/O window (0x1F801000..0x1F803FFF):
+diff --git a/runtime/src/openbios_read_job.c b/runtime/src/openbios_read_job.c
+index 990cf525..dfb2d32f 100644
+--- a/runtime/src/openbios_read_job.c
++++ b/runtime/src/openbios_read_job.c
+@@ -46,9 +46,13 @@ static int stock_event_poll(CPUState *cpu) {
+         0x3C080000u, 0x250849CCu, 0x00095080u, 0x01485020u,
+         0x8D4A0000u, 0x240800B0u, 0x01400008u, 0x00000000u
+     };
+-    if (cpu->read_word(0xB0u) != 0x24082AA0u ||
+-        cpu->read_word(0xB4u) != 0x01000008u ||
+-        cpu->read_word(0xB8u) != 0u ||
++    const uint32_t first = cpu->read_word(0xB0u);
++    const int stock = first == 0x24082AA0u &&
++        cpu->read_word(0xB4u) == 0x01000008u && cpu->read_word(0xB8u) == 0u;
++    const int compatible = first == 0x3C080000u &&
++        cpu->read_word(0xB4u) == 0x25082AA0u &&
++        cpu->read_word(0xB8u) == 0x01000008u && cpu->read_word(0xBCu) == 0u;
++    if ((!stock && !compatible) ||
+         (cpu->read_word(0x49F8u) & 0x1FFFFFFFu) != 0x1FC0574Cu)
+         return 0;
+     for (unsigned i = 0; i < sizeof(handler) / sizeof(handler[0]); ++i)

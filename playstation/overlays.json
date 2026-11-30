@@ -1,0 +1,75 @@
+{
+  "schema": "psxrecomp AOT methods v1",
+  "game_id": "SLPS-01172",
+  "static_output": "generated/overlays_static.c",
+  "disc_hashes": {
+    "sha1": "8e4df26bf94b5f9a2c29b95f5ea43ce7dec8a02c"
+  },
+  "expected_records": 11,
+  "strict_bounds": true,
+  "cross_image_call_roots": true,
+  "images": [
+    {
+      "method": "fixed_address_files",
+      "files": [
+        "BIN/AC.BIN"
+      ],
+      "load_addr": "0x800C66C0",
+      "entries": [
+        "0x800D6DCC",
+        "0x800D6E64",
+        "0x800D6E84",
+        "0x800D7024",
+        "0x800D715C",
+        "0x800D7194",
+        "0x800D9E68",
+        "0x800D9F2C",
+        "0x800F240C",
+        "0x800F2438",
+        "0x800F2464"
+      ],
+      "allow_missing": true
+    },
+    {
+      "method": "fixed_address_files",
+      "files": [
+        "BIN/AC1.BIN",
+        "BIN/AC2.BIN",
+        "BIN/AC3.BIN",
+        "BIN/AC4.BIN",
+        "BIN/AC5.BIN",
+        "BIN/AC6.BIN",
+        "BIN/AC7.BIN",
+        "BIN/AC8.BIN",
+        "BIN/TITSEC.BIN",
+        "BIN/SELE.BIN"
+      ],
+      "load_addr": "0x80155060",
+      "allow_missing": true
+    }
+  ],
+  "generic_exclude_files": [
+    {
+      "files": [
+        "SLPS_011.72",
+        "BIN/AC.BIN",
+        "BIN/AC1.BIN",
+        "BIN/AC2.BIN",
+        "BIN/AC3.BIN",
+        "BIN/AC4.BIN",
+        "BIN/AC5.BIN",
+        "BIN/AC6.BIN",
+        "BIN/AC7.BIN",
+        "BIN/AC8.BIN",
+        "BIN/TITSEC.BIN",
+        "BIN/SELE.BIN",
+        "BIN/HASSHIN.BIN",
+        "BIN/OPENING.BIN",
+        "BIN/ENDING.BIN",
+        "BIN/PASS.BIN",
+        "BIN/RANKING.BIN"
+      ],
+      "reason": "The main executable is already compiled. Fixed-address entries cover gameplay, stages, title and selection. Cinematics, ranking and password code use runtime dispatch."
+    }
+  ]
+}

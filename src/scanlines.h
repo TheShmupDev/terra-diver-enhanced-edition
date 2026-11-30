@@ -11,8 +11,8 @@
 // last stripe finishes, so workers see one immutable snapshot of video memory.
 class ScanlineWorkers {
 public:
-    ScanlineWorkers() {
-        const unsigned total = std::clamp(std::thread::hardware_concurrency(), 1u, 4u);
+    explicit ScanlineWorkers(unsigned limit = 4) {
+        const unsigned total = std::clamp(std::thread::hardware_concurrency(), 1u, std::max(1u, limit));
         workers.reserve(total - 1);
         for (unsigned i = 1; i < total; ++i) {
             try {
@@ -22,6 +22,8 @@ public:
             }
         }
     }
+
+    unsigned count() const { return unsigned(workers.size()) + 1; }
 
     ~ScanlineWorkers() {
         {

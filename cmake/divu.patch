@@ -1,14 +1,28 @@
 --- a/onchip.cpp
 +++ b/onchip.cpp
-@@ -15,6 +15,7 @@
+@@ -15,6 +15,8 @@
  // and VCRWDT's vector.
  #include "saturn.h"
  #include "state.h"
 +#include "division.h"
++#include "combat_timing.h"
 
  struct OnChip {
      uint8_t regs[0x200];
-@@ -160,21 +161,14 @@
+@@ -54,7 +56,11 @@
+
+ void onchip_reset(int cpu) {
+     OnChip& o = g_oc[cpu];
+-    if (cpu == 0) g_phi_div = 65;
++    if (cpu == 0) {
++        g_phi_div = 65;
++        terra_timing::combat_active = false;
++        terra_timing::remainder = 0;
++    }
+     for (auto& b : o.regs) b = 0;
+     o.frc_t0 = sat_now();
+     o.frc0 = 0;
+@@ -160,21 +166,14 @@
  }
 
  static void divide(OnChip& o, bool wide) {
@@ -38,3 +52,17 @@
      // the unit's registers are mirrored at +0x20
      for (uint32_t k = 0x100; k < 0x120; k += 4) wr(o, k + 0x20, rd(o, k, 4), 4);
  }
+@@ -300,4 +299,12 @@
+ }
+
+ void onchip_state(State& s) { s(g_oc); }
+-void clock_state(State& s) { s(g_phi_div); }
++void clock_state(State& s) {
++    s(g_phi_div);
++    if (!s.loading || s.pos < s.data.size()) {
++        s(terra_timing::remainder), s(terra_timing::combat_active);
++    } else {
++        terra_timing::remainder = 0;
++        terra_timing::combat_active = false;
++    }
++}

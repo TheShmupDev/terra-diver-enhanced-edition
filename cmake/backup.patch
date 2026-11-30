@@ -1,0 +1,88 @@
+--- a/bios.cpp
++++ b/bios.cpp
+@@ -492,6 +492,13 @@
+         if (g_bup.count(name) && r7 != 0) { c.r[0] = 6; return true; }   // exists, and r7 asks to keep it
+         b.data.resize(size);
+         for (uint32_t i = 0; i < size; ++i) b.data[i] = (uint8_t)ld8(r6 + i);
++        // The Japanese backup library walks the directory and allocation
++        // table, then copies the file through the byte-wide internal SRAM.
++        // Model its measured SH-2 work in guest time, including replacements.
++        const uint64_t count = blocks(size);
++        const uint64_t directory = g_bup.count(name) ? 171900 : 123000;
++        const uint64_t clocks = directory + 74ull * size + 42 * count * count / 5;
++        for (uint64_t slots = onchip_phi_ns(clocks) / 400; slots; --slots) SH2_POLL(c);
+         g_bup[name] = b;
+         sat_note("BUP: wrote %s (%u bytes)", name.c_str(), size);
+         g_bup_changed = true;
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -155,7 +155,10 @@
+     g_oreg[31] = 0x10;
+ }
+
++static uint64_t port_scan_end, reset_command_end;
++
+ void smpc_set_area(char symbol) {
++    port_scan_end = reset_command_end = 0;
+     static const char kSymbols[] = "JTUBKAEL";
+     static const uint8_t kCodes[] = {0x1, 0x2, 0x4, 0x5, 0x6, 0xA, 0xC, 0xD};
+     for (int i = 0; i < 8; ++i)
+@@ -332,6 +335,22 @@
+         break;
+     case 0x10: {                             // INTBACK
+         bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
++        if (peri) {
++            // An optimized INTBACK finishes its peripheral scan about 5,000
++            // SMPC clocks before VBlank-IN. Pad data and the SMPC's ability
++            // to accept a subsequent reset-control command are separate.
++            constexpr uint64_t smpc_clock_ns = 250;
++            const uint64_t now = sat_now(), frame = video_frame_ns();
++            const unsigned active_lines = ((g_vdp2_regs[1] >> 4) & 3) == 1 ? 240 : 224;
++            const uint64_t origin = now - now % frame;
++            if (g_ireg[1] & 2) {
++                const uint64_t active_end = origin + active_lines * (frame / 263);
++                port_scan_end = (now < active_end ? now : origin + frame) + 1430 * smpc_clock_ns;
++            } else {
++                port_scan_end = origin + active_lines * (frame / 263) - 5000 * smpc_clock_ns;
++                if (port_scan_end <= now) port_scan_end += frame;
++            }
++        }
+         g_peri.clear();
+         g_peri_pos = 0;
+         if (status) {
+@@ -349,7 +368,11 @@
+     case 0x16: sat_trace("SMPC SETTIME"); break;
+     case 0x17: for (int i = 0; i < 4; ++i) g_smem[i] = g_ireg[i]; break;
+     case 0x18: sat_trace("SMPC NMIREQ"); break;
+-    case 0x19: case 0x1A: break;             // RESENAB, RESDISA
++    case 0x19: case 0x1A:                      // RESENAB, RESDISA
++        reset_command_end = std::max(sat_now(), port_scan_end) + 92 * 250;
++        g_oreg[31] = cmd;
++        g_sf = 1;
++        return;
+     default: sat_fatal("SMPC command %02X", cmd);
+     }
+     if (!(cmd == 0x10 && g_oreg_peri)) g_oreg[31] = cmd;
+@@ -392,6 +415,10 @@
+ }
+
+ void smpc_tick() {
++    if (reset_command_end && sat_now() >= reset_command_end) {
++        g_sf = 0;
++        reset_command_end = 0;
++    }
+     if (g_irq) {
+         g_irq = false;
+         scu_raise(IRQ_SMPC);
+@@ -407,6 +434,11 @@
+     for (int p = 0; p < kPads; ++p) held[p] = g_script_pressed[p] | g_host_pressed[p], named[p] = g_script_names[p];
+     s(held), s(named);
+     s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
++    if (!s.loading || s.pos < s.data.size()) {
++        s(port_scan_end), s(reset_command_end);
++    } else {
++        port_scan_end = reset_command_end = 0;
++    }
+     if (!s.loading) return;
+     g_host_vblank = ~0ull;
+     for (int p = 0; p < kPads; ++p) {

@@ -1,0 +1,218 @@
+{
+  "reference": "Beetle Saturn 7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "cartridge": "JUET 960821",
+  "bios": "epr-20091.ic8",
+  "updates_per_ship": 1800,
+  "ships": {
+    "1": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 171
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 6786,
+        "field-1800": 0,
+        "field-2000": 0,
+        "field-2150": 0,
+        "field-2200": 0,
+        "field-2250": 0,
+        "field-2400": 0,
+        "field-2700": 664,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 0,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 313359,
+        "worst_update": 1492,
+        "worst_differing": 15458
+      }
+    },
+    "2": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 130
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 6786,
+        "field-1800": 0,
+        "field-2000": 0,
+        "field-2150": 0,
+        "field-2200": 0,
+        "field-2250": 0,
+        "field-2400": 0,
+        "field-2700": 664,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 0,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 161872,
+        "worst_update": 1238,
+        "worst_differing": 8101
+      }
+    },
+    "3": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 139
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 6786,
+        "field-1800": 0,
+        "field-2000": 0,
+        "field-2150": 0,
+        "field-2200": 0,
+        "field-2250": 0,
+        "field-2400": 0,
+        "field-2700": 752,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 42,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 236917,
+        "worst_update": 1492,
+        "worst_differing": 14990
+      }
+    }
+  },
+  "campaign": {
+    "native_refreshes": 180000,
+    "spare_lives": 3,
+    "native_overlay_fields": [
+      3000,
+      15480,
+      29764,
+      46806,
+      60817,
+      73759,
+      131741
+    ],
+    "reference_overlay_fields": [
+      3000,
+      15482,
+      29784,
+      46837,
+      60536,
+      73524,
+      132718
+    ],
+    "native_minus_reference": [
+      0,
+      -2,
+      -20,
+      -31,
+      281,
+      235,
+      -977
+    ],
+    "seventh_overlay": "post-credit attract demo",
+    "postgame_scene_ids": [
+      5,
+      11,
+      7,
+      2
+    ],
+    "native_postgame_fields": [
+      117915,
+      123316,
+      123582,
+      124513
+    ],
+    "reference_postgame_fields": [
+      118915,
+      124302,
+      124562,
+      125493
+    ],
+    "stage_1_first_update": {
+      "field": 3085,
+      "native_rng": 3057,
+      "reference_rng": 3057,
+      "first_different_score_update": 3256
+    },
+    "stage_1_first_different_timing_field": 6212
+  },
+  "platforms": {
+    "macos": "Apple Silicon",
+    "windows": "x64",
+    "linux": "x86_64",
+    "stage_1_identical_images_across_platforms": 5400
+  },
+  "briefing": {
+    "first_tick": 1,
+    "first_rng": 3057,
+    "bios_counter_sha256": "6804902b3a865a66113719369a9e3663e9054cb1239355b94776536996a350e5",
+    "stage_1_sha256": "00280499748a8fa131aebe0db09ae9fc1c811bea6c8d708596589b5e76e6f9d0"
+  }
+}

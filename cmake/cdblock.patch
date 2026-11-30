@@ -1,21 +1,140 @@
 --- a/cdblock.cpp
 +++ b/cdblock.cpp
-@@ -249,9 +249,12 @@
+@@ -108,10 +108,33 @@
+     return k + 1;
+ }
+
++// The drive checks the newly read subcode 17,712 CD clocks after each sector.
++// Data may already be in the selector while Get Status still reports SEEK.
++static constexpr uint64_t kIdleReportNs = 187065ull * 1000000000 / (44100 * 256);
++static constexpr uint64_t kSectorCheckNs = 17712ull * 1000000000 / (44100 * 256);
++
++static uint64_t last_sector_ns() {
++    const unsigned rate = g_audio_play ? 75 : 150;
++    return g_play_t0 + g_play_done * 1000000000ull / rate;
++}
++
++static bool at_play_end() {
++    return g_play_done && g_fad >= g_play_end && !g_repeat_left && g_repeat != 0xF;
++}
++
++static uint8_t position_status() {
++    if (g_status != ST_PLAY || !g_cfg.accurate_drive) return g_status;
++    const uint64_t check = last_sector_ns() + kSectorCheckNs;
++    const uint64_t now = sat_now();
++    if (!g_play_done || (g_play_done == 1 && now < check)) return ST_SEEK;
++    if (at_play_end() && now >= check) return ST_BUSY;
++    return ST_PLAY;
++}
++
+ static void report() {
+     uint32_t ctrladr;
+     int track = track_of(g_fad, &ctrladr);
+-    uint8_t st = g_status | (g_xfer != X_NONE ? ST_TRNS : 0);
++    uint8_t st = position_status() | (g_xfer != X_NONE ? ST_TRNS : 0);
+     g_out[0] = (uint16_t)(st << 8 | (g_is_cdrom ? 0x80 : 0) | (g_repeat & 0xF));
+     g_out[1] = (uint16_t)(ctrladr << 8 | track);
+     g_out[2] = (uint16_t)(1 << 8 | (g_fad >> 16 & 0xFF));
+@@ -122,7 +145,7 @@
+     g_out[0] = a; g_out[1] = b; g_out[2] = c; g_out[3] = d;
+ }
+
+-static uint16_t status_hi() { return (uint16_t)((g_status | (g_xfer != X_NONE ? ST_TRNS : 0)) << 8); }
++static uint16_t status_hi() { return (uint16_t)((position_status() | (g_xfer != X_NONE ? ST_TRNS : 0)) << 8); }
+
+ static uint32_t track_fad(int track, bool end) {
+     CdTrack t[99];
+@@ -231,8 +254,8 @@
+ // Mednafen's drive reads a sector at `t0` and every sector's time after, and checks its status 17 712 of
+ // its clocks after each read: the first check after `now`.
+ uint64_t cd_pause_ns(uint64_t now, uint64_t t0, int rate) {
+-    const uint64_t sector = 1000000000ull / (uint64_t)rate, check = 17712ull * 1000000000ull / (44100 * 256);
+-    uint64_t at = t0 + check;
++    const uint64_t sector = 1000000000ull / (uint64_t)rate;
++    uint64_t at = t0 + kSectorCheckNs;
+     if (now >= at) at += ((now - at) / sector + 1) * sector;
+     return at;
+ }
+@@ -249,9 +272,24 @@
      } else if (g_fs_done && now >= g_seek_from) {
          g_status = ST_SEEK;
      }
 -    if (g_pause_at && now >= g_pause_at) g_status = ST_PAUSE, g_pause_at = 0;
+     if (g_status == ST_BUSY && g_seek_until && now >= g_seek_from) g_status = ST_SEEK;
+-    if (g_status == ST_SEEK && g_seek_until && now >= g_seek_until) {
++    if (g_cfg.accurate_drive && g_pause_at && g_seek_until && g_status == ST_SEEK) {
++        // A positioned seek has an empty play range. Its first sector check
++        // enters BUSY. At the next check the pickup reports PAUSE.
++        const uint64_t sector_ns = 1000000000ull / (cdrom_is_audio(g_fad) ? 75 : 150);
++        const uint64_t first_check = g_pause_at - sector_ns;
++        if (now >= first_check) {
++            g_status = ST_BUSY;
++            g_seek_until = 0;
++            g_next_peri = first_check;
++        }
++    }
 +    if (g_pause_at && now >= g_pause_at) {
++        if (g_cfg.accurate_drive) g_next_peri = g_pause_at;
 +        g_status = ST_PAUSE;
 +        g_pause_at = g_seek_until = 0;
 +    }
-     if (g_status == ST_BUSY && g_seek_until && now >= g_seek_from) g_status = ST_SEEK;
--    if (g_status == ST_SEEK && g_seek_until && now >= g_seek_until) {
 +    if (g_status == ST_SEEK && g_seek_until && !g_pause_at && now >= g_seek_until) {
          g_status = ST_PLAY;
          g_play_t0 = now;
          g_seek_until = 0;
-@@ -458,8 +461,29 @@
+@@ -260,7 +298,14 @@
+         uint64_t rate = g_audio_play ? 75 : (uint64_t)cd_data_rate();
+         uint64_t due = (now - g_play_t0) * rate / 1000000000ull;
+         while (g_play_done < due && g_status == ST_PLAY) {
+-            if (g_fad >= g_play_end) { play_ended(); break; }
++            if (g_fad >= g_play_end) {
++                // The firmware raises PEND when the pickup reports PAUSE, two
++                // sector periods after the check that detected the end address.
++                if (!g_cfg.accurate_drive || !at_play_end() ||
++                    now >= last_sector_ns() + kSectorCheckNs + 2000000000ull / rate)
++                    play_ended();
++                break;
++            }
+             if (!g_audio_play && !deliver_sector()) {       // the buffer is full: wait
+                 g_play_t0 = now - g_play_done * 1000000000ull / rate;
+                 break;
+@@ -270,10 +315,18 @@
+                 for (int i = 0; i < 2352; i += 2) g_cdda.push_back((int16_t)(raw[i] | raw[i + 1] << 8));
+             ++g_fad;
+             ++g_play_done;
++            if (g_cfg.accurate_drive)
++                g_next_peri = last_sector_ns() + kSectorCheckNs;
+         }
+     }
+     if (now >= g_next_peri) {                   // the periodic report
+-        g_next_peri = now + 16666667;
++        if (g_cfg.accurate_drive) {
++            const bool rotating = !g_seek_until && (g_status == ST_PAUSE || g_status == ST_PLAY || g_pause_at);
++            const uint64_t period = rotating ? 1000000000ull / (g_audio_play ? 75 : 150) : kIdleReportNs;
++            g_next_peri += ((now - g_next_peri) / period + 1) * period;
++        } else {
++            g_next_peri = now + 16666667;
++        }
+         g_hirq |= SCDQ;
+         if (!g_cmd_busy) {
+             report();
+@@ -337,6 +390,7 @@
+     const uint64_t now = sat_now();
+     const uint32_t n = (size + 2047) / 2048;
+     uint64_t busy;
++    if (g_cfg.accurate_drive) g_next_peri = sat_now() + kIdleReportNs;
+     g_fs_done = now + cd_fs_read_ns(g_fad, fad, n, !g_root_known, &busy);
+     g_seek_from = now + busy;
+     g_seek_until = 0;
+@@ -356,6 +410,7 @@
+
+ // ---- commands -------------------------------------------------------------------------------
+ static void start_play(uint32_t start, uint32_t end, int mode) {
++    if (g_cfg.accurate_drive) g_next_peri = sat_now() + kIdleReportNs;
+     const uint32_t head = g_fad;
+     if (start != 0xFFFFFF) {
+         if (start & 0x800000) g_fad = start & 0x7FFFFF;
+@@ -458,8 +513,30 @@
              }
          } else {
              g_pause_at = 0;
@@ -34,6 +153,7 @@
 +                    // ends in PAUSE without delivering data or raising PEND.
 +                    const uint64_t now = sat_now();
 +                    const int rate = cdrom_is_audio(target) ? 75 : cd_data_rate();
++                    g_next_peri = now + kIdleReportNs;
 +                    uint64_t busy;
 +                    g_seek_until = now + cd_seek_ns(g_fad, target, rate, &busy);
 +                    g_seek_from = now + busy;
@@ -47,6 +167,16 @@
          }
          report();
          g_hirq |= CMOK;
+@@ -638,3 +715,9 @@
++// A cold BIOS reads all four result registers before the next periodic report.
++void cd_power_on_signature() {
++    g_cmd_busy = true;
++    answer(0x0043, 0x4442, 0x4C4F, 0x434B);
++}
++
+ void cd_init() {
+     reset_all();
+     g_cddev = 0;                                // as the BIOS leaves it after reading the boot files
 --- a/scu.cpp
 +++ b/scu.cpp
 @@ -102,7 +102,10 @@

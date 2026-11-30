@@ -27,7 +27,7 @@ def pack_disc(cue, destination):
     (destination / 'game.cue').write_text('\n'.join(lines) + '\n', encoding='ascii')
 
 
-def bundle(kind, executable, sdl, output, with_disc):
+def bundle(kind, executable, sdl, output, with_disc, stv_binary=None):
     if output.exists():
         raise ValueError(f'{output} exists. Pick a new output directory.')
     cue = Path((PRIVATE / 'disc-location.txt').read_text().strip())
@@ -65,6 +65,28 @@ def bundle(kind, executable, sdl, output, with_disc):
             (package / 'lib').mkdir()
             shutil.copy2(executable, package / 'TerraDiver')
             shutil.copy2(sdl, package / 'lib/libSDL3.so.0')
+        if stv_binary:
+            from tools.stv import ASSETS as stv_assets
+            name = 'TerraDiverSTV.exe' if kind == 'windows' else 'TerraDiverSTV'
+            companion = (bin_dir if kind == 'macos' else package) / name
+            shutil.copy2(stv_binary, companion)
+            if kind == 'macos':
+                deps = subprocess.check_output(['otool', '-L', str(companion)], text=True)
+                dependency = next(line.strip().split(' (')[0] for line in deps.splitlines() if 'libSDL3' in line)
+                subprocess.run(['install_name_tool', '-change', dependency,
+                                '@executable_path/../Frameworks/' + lib.name, str(companion)], check=True)
+            if with_disc:
+                target = assets / 'stv'
+                target.mkdir()
+                for filename in ('cartridge.bin', 'firmware.bin', 'cabinet.bin'):
+                    shutil.copyfile(stv_assets / filename, target / filename)
+                if (stv_assets / 'music/STG01.pcm').is_file():
+                    shutil.copytree(stv_assets / 'music', target / 'music', ignore=shutil.ignore_patterns('tmp*'))
+                if (stv_assets / 'special-rank.bin').is_file():
+                    shutil.copyfile(stv_assets / 'special-rank.bin', target / 'special-rank.bin')
+                if all((stv_assets / f).is_file() for f in ('oubu.bin', 'oubu-web.bin')):
+                    for filename in ('oubu.bin', 'oubu-web.bin'):
+                        shutil.copyfile(stv_assets / filename, target / filename)
         notices = assets / 'licenses'
         notices.mkdir()
         runtime = ROOT / 'vendor' / 'saturn-recomp'
@@ -72,6 +94,7 @@ def bundle(kind, executable, sdl, output, with_disc):
             shutil.copy2(runtime / name, notices / name)
         shutil.copy2(ROOT / 'licenses' / 'SDL3.txt', notices)
         shutil.copy2(ROOT / 'licenses' / 'Mednafen-GPL2.txt', notices)
+        shutil.copy2(ROOT / 'licenses' / 'CRT-filters.txt', notices)
         if kind == 'windows':
             shutil.copy2(ROOT / 'vendor' / 'nvapi' / 'License.txt', notices / 'NVIDIA-NVAPI.txt')
         for name in ('imgui/LICENSE.txt', 'inter/LICENSE.txt', 'rcheevos/LICENSE'):
@@ -79,6 +102,17 @@ def bundle(kind, executable, sdl, output, with_disc):
             shutil.copy2(origin, notices / (origin.parent.name + '.txt'))
         if with_disc:
             pack_disc(cue, assets / 'disc')
+            variant = PRIVATE / 'variants/saturn-oubu'
+            if all((variant / f).is_file() for f in ('oubu.cue', 'oubu.iso', 'oubu-web.bin')):
+                from tools.oubu import saturn_tables
+                folder = assets / 'saturn-oubu'
+                folder.mkdir()
+                shutil.copyfile(variant / 'oubu.iso', folder / 'oubu.iso')
+                layout = (assets / 'disc/game.cue').read_text(encoding='ascii')
+                layout = layout.replace('FILE "track', 'FILE "../disc/track')
+                layout = layout.replace('../disc/track01.bin', 'oubu.iso').replace('MODE1/2352', 'MODE1/2048')
+                (folder / 'game.cue').write_text(layout, encoding='ascii')
+                (folder / 'tables.txt').write_text(saturn_tables(variant / 'oubu.cue') + '\n', encoding='ascii')
         else:
             (assets / 'disc-location.txt').write_text(str(cue) + '\n', encoding='utf-8')
         if kind == 'macos':
@@ -93,8 +127,9 @@ if __name__ == '__main__':
     parser.add_argument('sdl', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--with-disc', action='store_true', help='include your verified game data for offline personal use')
+    parser.add_argument('--stv-binary', type=Path, help='include the native arcade executable built for this platform')
     args = parser.parse_args()
     try:
-        bundle(args.platform, args.binary, args.sdl, args.output.resolve(), args.with_disc)
+        bundle(args.platform, args.binary, args.sdl, args.output.resolve(), args.with_disc, args.stv_binary)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from error

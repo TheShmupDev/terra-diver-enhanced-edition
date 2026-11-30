@@ -1,0 +1,282 @@
+{
+  "date": "2026-11-30",
+  "game": "Saturn Japanese Rev A, NTSC",
+  "release_sha256": {
+    "macOS": {
+      "before": "ae3714329e68766b68a41e710764dc23dcde68f31e9475e14817194ce9b22ff7",
+      "after": "ef6e989e12982d282b7d7b44214b8ab85e188fe92c2de9ecde0796e1d068b4d2"
+    },
+    "Windows": {
+      "before": "094add7217156a19f22a23c6b0575fb2fc3d1ffe84e398a6f16a50c02cefb66b",
+      "after": "0e67707185d7132188c9ac9090fd0be0894fa99a4bb57f761708cb47928c0846"
+    },
+    "Linux": {
+      "before": "862c8448db8144d41d54e57bd3d95b03eca32a72305b88fd060abfce952e17cd",
+      "after": "1f5606b734f402c7750002a30c79a5f27fbe74c566b0d75cbb7f92244a276b4b"
+    }
+  },
+  "visible_response": {
+    "method": "Stage 1, same idle start and three-field input at refresh 3964. First rendered image that differs from the same ship at rest. No CRT or desktop compositor.",
+    "previous_linux_fields": {
+      "original": {
+        "S.O.Q.-004": {
+          "RIGHT": 4,
+          "A": 4
+        },
+        "S.O.Q.-010": {
+          "RIGHT": 4,
+          "A": 4
+        },
+        "S.O.Q.-025": {
+          "RIGHT": 4,
+          "A": 4
+        }
+      },
+      "responsive": {
+        "S.O.Q.-004": {
+          "RIGHT": 3,
+          "A": 3
+        },
+        "S.O.Q.-010": {
+          "RIGHT": 3,
+          "A": 3
+        },
+        "S.O.Q.-025": {
+          "RIGHT": 3,
+          "A": 3
+        }
+      }
+    },
+    "current_fields_on_macos_windows_linux": {
+      "original": {
+        "S.O.Q.-004": {
+          "RIGHT": 4,
+          "A": 4
+        },
+        "S.O.Q.-010": {
+          "RIGHT": 4,
+          "A": 4
+        },
+        "S.O.Q.-025": {
+          "RIGHT": 4,
+          "A": 4
+        }
+      },
+      "responsive": {
+        "S.O.Q.-004": {
+          "RIGHT": 2,
+          "A": 2
+        },
+        "S.O.Q.-010": {
+          "RIGHT": 2,
+          "A": 2
+        },
+        "S.O.Q.-025": {
+          "RIGHT": 2,
+          "A": 2
+        }
+      }
+    }
+  },
+  "x11_keyboard": {
+    "method": "Stage 1, Linux x86-64 on test workstation, independent Xvfb display, SDL software renderer, VSync Off. XTest press or release to input recorder and observed write of the player word at 060C55A0. Three paired runs of 160 transitions per build.",
+    "units": "milliseconds",
+    "trials": [
+      {
+        "build": "previous",
+        "pad_latch_ms": {
+          "median": 10.34,
+          "p95": 16.54,
+          "max": 17.53
+        },
+        "player_update_ms": {
+          "median": 27.03,
+          "p95": 33.51,
+          "max": 34.41
+        }
+      },
+      {
+        "build": "current",
+        "pad_latch_ms": {
+          "median": 10.35,
+          "p95": 16.53,
+          "max": 17.04
+        },
+        "player_update_ms": {
+          "median": 10.36,
+          "p95": 16.77,
+          "max": 17.2
+        }
+      },
+      {
+        "build": "current",
+        "pad_latch_ms": {
+          "median": 10.17,
+          "p95": 16.32,
+          "max": 17.07
+        },
+        "player_update_ms": {
+          "median": 10.44,
+          "p95": 16.6,
+          "max": 17.26
+        }
+      },
+      {
+        "build": "previous",
+        "pad_latch_ms": {
+          "median": 10.2,
+          "p95": 16.43,
+          "max": 16.96
+        },
+        "player_update_ms": {
+          "median": 26.99,
+          "p95": 33.37,
+          "max": 33.86
+        }
+      },
+      {
+        "build": "previous",
+        "pad_latch_ms": {
+          "median": 10.35,
+          "p95": 16.76,
+          "max": 16.95
+        },
+        "player_update_ms": {
+          "median": 27.26,
+          "p95": 33.55,
+          "max": 33.81
+        }
+      },
+      {
+        "build": "current",
+        "pad_latch_ms": {
+          "median": 10.38,
+          "p95": 16.44,
+          "max": 17.01
+        },
+        "player_update_ms": {
+          "median": 10.41,
+          "p95": 16.48,
+          "max": 17.32
+        }
+      }
+    ],
+    "previous_median_across_runs_ms": {
+      "median": 27.03,
+      "p95": 33.51
+    },
+    "current_median_across_runs_ms": {
+      "median": 10.41,
+      "p95": 16.6
+    },
+    "additional_player_call_site_check": {
+      "previous": {
+        "transitions": 64,
+        "median_ms": 26.8,
+        "p95_ms": 33.47
+      },
+      "current": {
+        "transitions": 64,
+        "median_ms": 10.19,
+        "p95_ms": 16.75
+      }
+    }
+  },
+  "short_taps": {
+    "duration_ms": 2,
+    "paired_keyboard": {
+      "attempts_per_build": 80,
+      "previous_presses": 5,
+      "previous_releases": 5,
+      "current_presses": 80,
+      "current_releases": 80
+    },
+    "recording_test": {
+      "remapped_keyboard_presses_and_releases": 80,
+      "sdl_virtual_gamepad_presses_and_releases": 80,
+      "exact_player_updates_on_replay": 611
+    }
+  },
+  "direct_ports": {
+    "method": "Simultaneous Right on port one and A on port two. Both decoded words matched on every refresh from 3963 through 3970, including releases.",
+    "responsive_first_press": 3964,
+    "original_first_press": 3965
+  },
+  "windows_reflex": {
+    "hardware": "test workstation, GeForce RTX 4060, Direct3D 11, Stage 1, Reflex Boost",
+    "interval": "Driver input marker to GPU completion",
+    "marked_presentations_per_run": 360,
+    "most_recent_driver_reports_per_run": 64,
+    "previous_vsync_off_median_ms": 3.18,
+    "current_vsync_off_median_ms": 3.16,
+    "current_vsync_on_median_ms": 14.69
+  },
+  "limits": "These tests do not measure a physical controller, display scanout or panel response.",
+  "pause_menu": {
+    "saved_and_applied_during_stage_1": true,
+    "refreshes_from_pad_sample_to_player": {
+      "off": 1,
+      "on": 0
+    }
+  },
+  "original_timing_ordinary_credits": {
+    "S.O.Q.-004": {
+      "updates": 3806,
+      "final_score": 305140,
+      "all_checked_fields_match_reference": true
+    },
+    "S.O.Q.-010": {
+      "updates": 3784,
+      "final_score": 112820,
+      "all_checked_fields_match_reference": true
+    },
+    "S.O.Q.-025": {
+      "updates": 2570,
+      "final_score": 40760,
+      "all_checked_fields_match_reference": true
+    }
+  },
+  "responsive_campaign_smoke": {
+    "platform": "Linux",
+    "refreshes_per_ship": 180000,
+    "confirmed_ships": 3,
+    "combat_stages_executed_per_ship": 6,
+    "conditions": "Unlimited lives test with the regular campaign controller tape. Checks module coverage and completion of the run."
+  },
+  "original_timing_regression": {
+    "reference": "Previous native Saturn fidelity macOS release. Each trace row compares stage, update, refresh, dimensions and SHA-256 of full RGB. Stage behavior reports also compared in full.",
+    "total_frames": 683472,
+    "campaigns": {
+      "main-1": {
+        "frames": 114616,
+        "uncompressed_trace_sha256": "8c9ae270904e45a39c1f16324efbbb5af572a1bcbcd5c862aa46bb6f29a33bdf",
+        "stages_with_identical_behavior_reports": 6
+      },
+      "main-2": {
+        "frames": 115144,
+        "uncompressed_trace_sha256": "1bcc1c2b64cf4dc541496d79b2c2de7298ba7b598a8131de4c13b8fbda941e7b",
+        "stages_with_identical_behavior_reports": 6
+      },
+      "main-3": {
+        "frames": 118271,
+        "uncompressed_trace_sha256": "99c009148f832e879715a276cdca451247e00e7bd90b1b934ff2979a7a42eff2",
+        "stages_with_identical_behavior_reports": 6
+      },
+      "alt-1": {
+        "frames": 109759,
+        "uncompressed_trace_sha256": "20392ee3633835bb28abf14cf8fa918489da0028583aadd534256352484229b4",
+        "stages_with_identical_behavior_reports": 6
+      },
+      "alt-2": {
+        "frames": 115413,
+        "uncompressed_trace_sha256": "ed939b3afadd95f4c85e67d0cc1a1f0bec601310c7acfa04fac96e5d45a499c9",
+        "stages_with_identical_behavior_reports": 6
+      },
+      "alt-3": {
+        "frames": 110269,
+        "uncompressed_trace_sha256": "563550d39509cdffff80f47dd846f214e8304961d97cd580d63c959a3c878031",
+        "stages_with_identical_behavior_reports": 6
+      }
+    }
+  }
+}

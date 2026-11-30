@@ -5,14 +5,30 @@ set_target_properties(saturn PROPERTIES OUTPUT_NAME TerraDiver)
 if(SDL3_FOUND)
     target_compile_definitions(saturn PRIVATE TERRA_HAS_SDL)
     target_link_libraries(saturn SDL3::SDL3)
+    target_include_directories(saturn PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts")
+    add_executable(terra_check_edition_controller EXCLUDE_FROM_ALL
+        "${CMAKE_CURRENT_LIST_DIR}/../qa/edition_controller.cpp"
+        "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts/inter_regular.h")
+    target_include_directories(terra_check_edition_controller PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}/../src" "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts")
+    target_link_libraries(terra_check_edition_controller PRIVATE saturn_imgui Threads::Threads)
+    if(MINGW)
+        target_link_options(terra_check_edition_controller PRIVATE -static)
+    endif()
 endif()
 # Stage code is banked into one address range. Resolve register-indirect calls
 # made by translated code against the stage image currently present in RAM.
 target_compile_definitions(recomp PRIVATE sh2_call=terra_call)
+target_include_directories(recomp PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 foreach(target saturn selftest)
     target_sources(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/overlay.cpp")
     target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}")
 endforeach()
+add_executable(terra_check_oubu EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/oubu_locks.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/../src/overlay.cpp")
+target_include_directories(terra_check_oubu PRIVATE "${CMAKE_SOURCE_DIR}")
+target_link_libraries(terra_check_oubu PRIVATE saturn_core saturn_stub recomp)
 if(UNIX AND NOT APPLE)
     set_target_properties(saturn PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
 endif()
@@ -36,7 +52,11 @@ function(terra_patch_runtime patch_name)
         string(REPLACE "|" ";" parts "${entry}")
         list(GET parts 0 target)
         list(GET parts 1 relative)
-        set(original "${SATURN_RUNTIME}/src/${relative}")
+        if(IS_ABSOLUTE "${relative}")
+            set(original "${relative}")
+        else()
+            set(original "${SATURN_RUNTIME}/src/${relative}")
+        endif()
         get_filename_component(name "${relative}" NAME)
         configure_file("${original}" "${staging}/${name}" COPYONLY)
         get_target_property(sources ${target} SOURCES)
@@ -48,15 +68,26 @@ function(terra_patch_runtime patch_name)
                     WORKING_DIRECTORY "${staging}" COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 
+terra_patch_runtime(oubu "saturn_core|core/core.cpp" "saturn_machine|machine/state.cpp")
+target_include_directories(saturn_core PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 terra_patch_runtime(bios "saturn_machine|machine/bios.cpp")
 terra_patch_runtime(cdblock "saturn_machine|machine/cdblock.cpp" "saturn_machine|machine/scu.cpp")
 terra_patch_runtime(divu "saturn_machine|machine/onchip.cpp")
 terra_patch_runtime(vdp2 "saturn_machine|video/vdp2.cpp")
 target_include_directories(saturn_machine PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 if(SDL3_FOUND)
-    terra_patch_runtime(desktop "saturn_host|host/host.cpp" "saturn_host|host/settings.cpp" "saturn_machine|machine/smpc.cpp" "saturn_machine|video/vdp1.cpp")
+    terra_patch_runtime(desktop "saturn_machine|machine/machine.cpp" "saturn_host|host/host.cpp" "saturn_host|host/settings.cpp" "saturn_machine|machine/smpc.cpp" "saturn_machine|video/vdp1.cpp" "saturn_machine|video/video.cpp")
     set(terra_desktop "${CMAKE_CURRENT_LIST_DIR}/../src/desktop")
-    target_include_directories(saturn_host PRIVATE "${terra_desktop}")
+    include("${CMAKE_CURRENT_LIST_DIR}/crt-preset.cmake")
+    target_sources(saturn_host PRIVATE "${terra_desktop}/crt_filters.cpp")
+    target_include_directories(saturn_host PRIVATE "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")
+    add_executable(terra_check_crt EXCLUDE_FROM_ALL
+        "${CMAKE_CURRENT_LIST_DIR}/../qa/crt_filters.cpp" "${terra_desktop}/crt_filters.cpp")
+    target_include_directories(terra_check_crt PRIVATE "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(terra_check_crt PRIVATE Threads::Threads)
+    if(MINGW)
+        target_link_options(terra_check_crt PRIVATE -static)
+    endif()
     if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
         target_sources(saturn_host PRIVATE "${terra_desktop}/reflex.cpp")
         target_include_directories(saturn_host SYSTEM PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../vendor/nvapi")
@@ -74,6 +105,20 @@ add_executable(terra_compare_layers EXCLUDE_FROM_ALL
 target_include_directories(terra_compare_layers PRIVATE
     "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 target_link_libraries(terra_compare_layers PRIVATE Threads::Threads)
+if(NOT terra_arcade)
+    set(smpc_source "machine/smpc.cpp")
+    if(SDL3_FOUND)
+        set(smpc_source "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/smpc.cpp")
+    endif()
+    terra_patch_runtime(backup "saturn_machine|${smpc_source}"
+        "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-bios/bios.cpp")
+endif()
+
+add_executable(terra_check_cd_drive EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/cd_drive.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/cdblock.cpp")
+target_include_directories(terra_check_cd_drive PRIVATE
+    "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 add_executable(terra_check_cd_dma EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/cd_dma.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp")

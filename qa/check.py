@@ -11,24 +11,45 @@ import wave
 
 HERE = Path(__file__).resolve().parent
 PILOT_FIELDS = (1950, 1980, 2000, 2020, 2040, 2050)
-STAGE_FIELDS = (2979, 2984, 3000, 3020, 3080, 3082, 3150, 3250, 3350, 3805, 4400, 4800)
+# The controller tape and the original pixel budgets share the timeline of the
+# recording. Anchor combat to the first Stage 1 update after the boot-time save.
+RECORDED_STAGE_ENTRY = 2522
+NATIVE_STAGE_ENTRY = 2523
+
+
+def replay_field(field, source, target):
+    return field + target - source if field >= source else field
+
+
+STAGE_FIELDS = tuple(replay_field(n, RECORDED_STAGE_ENTRY, NATIVE_STAGE_ENTRY) for n in
+                     (2979, 2984, 3000, 3020, 3080, 3082, 3150, 3250, 3350, 3805, 4400, 4800))
 FRAMES = (300, 1700, *PILOT_FIELDS, *STAGE_FIELDS)
 
 
 def verify(binary, cue, out, capture_all=False):
     out.mkdir(exist_ok=True, parents=True)
-    route = (HERE / 'stage1.input').resolve()
+    events = []
+    for event in (HERE / 'stage1.input').read_text().strip().split(','):
+        field, buttons = event.split(':', 1)
+        events.append(f'{replay_field(int(field), RECORDED_STAGE_ENTRY, NATIVE_STAGE_ENTRY)}:{buttons}')
+    route = (out / 'stage1-replay.input').resolve()
+    route.write_text(','.join(events))
     settings = Path(__file__).with_name('original-video.ini').resolve()
     captures = (*FRAMES[:2], *PILOT_FIELDS, *range(STAGE_FIELDS[0], STAGE_FIELDS[-1] + 1)) if capture_all else FRAMES
     args = [str(binary.resolve()), '--fast-drive', '--cue', str(cue.resolve()), '--headless', '--settings', str(settings), '--save', '-',
-            '--clock', '1997-01-28T12:00:00', '--input', '@' + str(route), '--vblanks', '4800',
+            '--clock', '1997-01-28T12:00:00', '--input', '@' + str(route), '--vblanks', str(STAGE_FIELDS[-1]),
+            '--watch', '060C552C:060C552F', '--watch-vblanks', f'{NATIVE_STAGE_ENTRY - 1}:{NATIVE_STAGE_ENTRY - 1}',
             '--shot', ','.join(map(str, captures)), '--coverage', str(out / 'coverage.tsv'),
             '--wav', str(out / 'audio.wav'), '--out', str(out)]
     proc = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
     log = proc.stdout.decode(errors='replace')
     (out / 'log.txt').write_text(log, encoding='utf-8')
-    if proc.returncode or 'after 4800 VBlanks' not in log or 'FATAL' in log:
+    if proc.returncode or f'after {STAGE_FIELDS[-1]} VBlanks' not in log or 'FATAL' in log:
         raise RuntimeError(log[-1800:])
+    # The game increments its counter before the VBlank that exposes the picture.
+    if not any('store32 060C552C = 00000001 ' in line and f'VBlank {NATIVE_STAGE_ENTRY - 1})' in line
+               for line in log.splitlines()):
+        raise RuntimeError('The first combat update moved relative to the Stage 1 recording.')
     covered = {}
     for line in (out / 'coverage.tsv').read_text().splitlines():
         module, _, _, ran = line.split()

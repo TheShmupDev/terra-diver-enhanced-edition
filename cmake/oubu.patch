@@ -1,0 +1,54 @@
+--- a/core.cpp
++++ b/core.cpp
+@@ -3,6 +3,7 @@
+ // active modules (one per address range: the resident programs and the one
+ // swapped in).
+ #include "saturn/sh2.h"
++#include "oubu_banks.h"
+ #include <cstdio>
+ #include <cstring>
+ 
+@@ -21,7 +22,12 @@
+     return v;
+ }
+ 
++uint8_t* terra_oubu_web_data() { return oubu::webs.data(); }
++uint8_t* terra_lock_state() { return oubu::extra.data(); }
++bool terra_has_lock_state() { return ld16(oubu::capacity) == 9; }
++
+ uint32_t sh2_io_read(uint32_t a, int size) {
++    if (oubu::mapped(a)) return oubu::read(a, size);
+     uint32_t area = a >> 29;
+     if (area <= 1) {
+         uint32_t p = a & 0x07FFFFFFu;
+@@ -33,6 +39,7 @@
+ }
+ 
+ void sh2_io_write(uint32_t a, uint32_t v, int size) {
++    if (oubu::mapped(a)) { oubu::write(a, v, size); return; }
+     uint32_t area = a >> 29;
+     if (area <= 1) {
+         uint32_t p = a & 0x07FFFFFFu;
+--- a/state.cpp
++++ b/state.cpp
+@@ -43,6 +43,9 @@
+     sat_fatal("state %s: %s", g_loading_path.empty() ? "dump" : g_loading_path.c_str(), what);
+ }
+ 
++uint8_t* terra_lock_state();
++bool terra_has_lock_state();
++
+ void core_state(State& s) {
+     s.raw(g_wram_l, 0x100000);
+     s.raw(g_wram_h, 0x100000);
+@@ -57,6 +60,10 @@
+         if (!name.empty() && !m) state_fail(("no module " + name + " in this build").c_str());
+         sh2_set_active_slot(i, m);
+     }
++    // Stock dumps and older eight-lock conversions end at the module list.
++    constexpr size_t lock_bytes = 2 * (8 + 96);
++    if (s.loading && s.pos == s.data.size()) std::memset(terra_lock_state(), 0, lock_bytes);
++    else if (s.loading || terra_has_lock_state()) s.raw(terra_lock_state(), lock_bytes);
+ }
+ 
+ // ---- writing --------------------------------------------------------------------------------

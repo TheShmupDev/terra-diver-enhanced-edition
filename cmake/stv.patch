@@ -1,0 +1,494 @@
+--- a/bios.cpp
++++ b/bios.cpp
+@@ -1,3 +1,4 @@
++#include "board.h"
+ // saturn-recomp runtime — the BIOS, high level: the boot and the services.
+ //
+ // The boot does what the BIOS does before it jumps to a game: IP.BIN to
+@@ -45,7 +46,7 @@
+ static uint32_t g_uipr[0x20];                        // SYS_CHGUIPR's table: the SCU mask while 0x40+i runs
+ static uint8_t g_sem[0x100];
+ 
+-uint32_t bios_first_read() { return g_first_read; }
++uint32_t bios_first_read() { return 0x200; }
+ bool bios_pal() { return g_pal; }
+ 
+ // ---- the boot ------------------------------------------------------------------------
+@@ -110,9 +111,9 @@
+     (void)sstack;
+ }
+ 
+-void bios_boot() { boot(true); }
+-
+-void bios_reboot() { boot(false); }
++void bios_boot() { stv_boot(g_master); }
++
++void bios_reboot() { stv_boot(g_master); }
+ 
+ // ---- the services ---------------------------------------------------------------------
+ static const char* slot_name(uint32_t p) {
+@@ -143,7 +144,7 @@
+ static bool bup_call(SH2Context& c, uint32_t k);
+ 
+ bool bios_is_dispatcher(uint32_t vec, uint32_t target) {
+-    return vec >= 0x40 && vec < 0x80 && target == kSlotBase + vec * 4;
++    return false; // ST-V installs its own native firmware interrupt handlers.
+ }
+ 
+ // While an SCU interrupt's handler runs, the BIOS masks the SCU sources its
+@@ -191,7 +192,9 @@
+     return v;
+ }
+ 
+-bool bios_call(SH2Context& c, uint32_t addr) {
++bool bios_call(SH2Context&, uint32_t) { return false; }
++
++[[maybe_unused]] static bool disc_bios_call(SH2Context& c, uint32_t addr) {
+     addr &= 0x1FFFFFFFu;
+     if (addr == kRomLogo + 0x5E4 || addr == kRomLogo + 0x5E8) {
+         sat_trace("BIOS ROM routine at %03X: the logo, not drawn", addr - kRomLogo);
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -1,3 +1,4 @@
++#include "board.h"
+ // saturn-recomp runtime — the machine: the run loop, time, interrupts taken by a
+ // CPU, the slave SH-2, and program starts.
+ //
+@@ -32,6 +33,7 @@
+ // entry on a fresh host stack: the old program's C++ frames do not pile up
+ // under the new one.
+ #include "saturn.h"
++#include "sound.h"
+ #include "achievements.h"
+ #include "modem.h"
+ #include "host.h"
+@@ -642,6 +644,18 @@
+     throw ProgramStart{addr};
+ }
+ 
++void stv_system_reset() {
++    slave_off();
++    sound_power(false);
++    scsp_reset();
++    video_reboot();
++    onchip_reset(0);
++    g_master = SH2Context{};
++    g_master.budget = slice(g_vtime);
++    bios_boot();
++    throw ProgramStart{bios_first_read()};
++}
++
+ int saturn_main(const SaturnConfig& cfg) {
+     g_cfg = cfg;
+     g_t0 = std::chrono::steady_clock::now();
+@@ -657,7 +671,8 @@
+     parse_writes(cfg.writes);
+     parse_cheats(cfg.cheats);
+     parse_keep(cfg.progress_keep);
+-    if (!cdrom_open(cfg.cue)) { std::fprintf(stderr, "cannot open the disc %s\n", cfg.cue.c_str()); return 2; }
++    std::string error;
++    if (!stv_open(cfg.cue, error)) { std::fprintf(stderr, "%s\n", error.c_str()); return 2; }
+     if (!cfg.other_disc.empty()) {
+         std::string error;
+         if (!cdrom_borrow(cfg.other_disc, cfg.from_other, cfg.tracks_from_other, error)) {
+@@ -687,7 +702,7 @@
+         return 2;
+     }
+     uint32_t entry = bios_first_read();
+-    const SH2Module* m = sh2_identify(entry);
++    const SH2Module* m = sh2_module("FIRMWARE");
+     if (!m) { std::fprintf(stderr, "no module matches the 1st read file at %08X\n", entry); return 2; }
+     sh2_activate(m);
+     sat_note("boot: %s at %08X", m->name, entry);
+@@ -743,7 +758,7 @@
+     sound_close();
+     movie_finish();
+     mmio_log_write(cfg.out + "/hw-log.txt");
+-    bios_save();
++    stv_save();
+     state_finish();
+     online_finish();
+     std::fflush(stderr);
+--- a/mmio.cpp
++++ b/mmio.cpp
+@@ -1,3 +1,4 @@
++#include "board.h"
+ // saturn-recomp runtime — the address map outside the work RAMs, and a log of
+ // every access to it.
+ //
+@@ -133,9 +134,14 @@
+     uint32_t area = a >> 29;
+     if (area == 6) { log_area("cache data array", a, 'R'); return mem_rd(g_cache[g_cpu->cpu], a & 0xFFF, size); }
+     if (area != 0) { log_area("cache address array", a, 'R'); return 0; }
++    if (a >= 0x05800000 && a < 0x05900000 && (a & 0x7fff) < 0x1000)
++        return cd_read(0x90000 | (a & 0x3f), size); // A-bus CS2 result-register mirrors
++    if (a < 0x00080000 || (a >= 0x02000000 && a < 0x05900000)) return stv_rom_read(a, size);
++    if (a >= 0x00200000 && a < 0x00400000) return mem_rd(g_wram_l, a & 0xfffff, size);
++    if (a >= 0x00400000 && a < 0x00400080) return stv_io_read(a, size);
+     if (const char* n = area_of(a)) {
+         log_area(n, a, 'R');
+-        if (a >= 0x00180000u && a < 0x00190000u) return mem_rd(g_backup, a & 0xFFFF, size);
++        if (a >= 0x00180000u && a < 0x00190000u) return stv_backup_read(a, size);
+         if (video_owns(a)) return video_read(a, size);
+         if (a >= 0x02000000u && a < 0x05000000u) return size == 1 ? 0xFF : size == 2 ? 0xFFFF : 0xFFFFFFFFu;
+         return bios_rom_read(a, size);          // the BIOS ROM is not here
+@@ -162,9 +168,16 @@
+     uint32_t area = a >> 29;
+     if (area == 6) { log_area("cache data array", a, 'W'); mem_wr(g_cache[g_cpu->cpu], a & 0xFFF, v, size); return; }
+     if (area != 0) { log_area(area == 2 ? "cache purge" : "cache address array", a, 'W'); return; }
++    if (a >= 0x05800000 && a < 0x05900000 && (a & 0x7fff) < 0x1000) {
++        cd_write(0x90000 | (a & 0x3f), v, size);
++        return;
++    }
++    if (a >= 0x05000000 && a < 0x05900000) return;
++    if (a >= 0x00200000 && a < 0x00400000) { mem_wr(g_wram_l, a & 0xfffff, v, size); return; }
++    if (a >= 0x00400000 && a < 0x00400080) { stv_io_write(a, v, size); return; }
+     if (const char* n = area_of(a)) {
+         log_area(n, a, 'W');
+-        if (a >= 0x00180000u && a < 0x00190000u) { mem_wr(g_backup, a & 0xFFFF, v, size); return; }
++        if (a >= 0x00180000u && a < 0x00190000u) { stv_backup_write(a, v, size); return; }
+         if (video_owns(a)) { video_write(a, v, size); return; }
+         return;                                 // ROM, no cartridge
+     }
+--- a/core.cpp
++++ b/core.cpp
+@@ -56,6 +56,6 @@
+     a &= 0x1FFFFFFFu;
+     if (a >= 0x06000000u && a < 0x08000000u) return g_wram_h + (a & 0xFFFFFu);
+-    if (a >= 0x00200000u && a < 0x00300000u) return g_wram_l + (a & 0xFFFFFu);
++    if (a >= 0x00200000u && a < 0x00400000u) return g_wram_l + (a & 0xFFFFFu);
+     return nullptr;
+ }
+ 
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -1,3 +1,4 @@
++#include "board.h"
+ // saturn-recomp runtime — the SMPC: its commands, INTBACK and the pads.
+ //
+ // Registers are bytes at odd addresses (IREG0-6 0x01-0x0D, COMREG 0x1F,
+@@ -40,6 +41,7 @@
+ static uint8_t g_ireg[7], g_oreg[32], g_sr, g_sf, g_port[16];
+ static uint8_t g_smem[4];
+ static bool g_irq, g_peri_pending;
++static uint64_t reset_field;
+ static uint8_t g_area = 0x0C;              // the disc's area (smpc_set_area); TV timing is NTSC (video.cpp)
+ static const int kPads = 12;               // two multitaps' worth
+ static uint16_t g_script_pressed[kPads];  // what the script holds now, per pad
+@@ -147,6 +149,7 @@
+     g_oreg[5] = bcd(tm->tm_hour);
+     g_oreg[6] = bcd(tm->tm_min);
+     g_oreg[7] = bcd(tm->tm_sec);
++    stv_clock_read(g_oreg + 1);
+     g_oreg[8] = 0;                           // cartridge code
+     g_oreg[9] = g_area;
+     g_oreg[10] = 0x34 | 0x02;                // system status 1: bits as an emulator sets them (not checked)
+@@ -337,7 +340,9 @@
+     case 0x08: sat_trace("SMPC CDON"); break;
+     case 0x09: sat_trace("SMPC CDOFF"); break;
+     case 0x0A: case 0x0B: sat_trace("SMPC NETLINK%s", cmd == 0x0A ? "ON" : "OFF"); break;
+-    case 0x0D: sat_stop("SMPC SYSRES: the program reset the system");
++    case 0x0D:
++        reset_field = sat_vblanks() + 1;
++        return;
+     case 0x0E: case 0x0F:
+         sat_trace("SMPC CKCHG%s", cmd == 0x0E ? "352" : "320");
+         onchip_set_clock(cmd == 0x0E);
+@@ -358,7 +363,7 @@
+         g_irq = true;
+         break;
+     }
+-    case 0x16: sat_trace("SMPC SETTIME"); break;
++    case 0x16: stv_clock_set(g_ireg); break;
+     case 0x17: for (int i = 0; i < 4; ++i) g_smem[i] = g_ireg[i]; break;
+     case 0x18: sat_trace("SMPC NMIREQ"); break;
+     case 0x19: case 0x1A: break;             // RESENAB, RESDISA
+@@ -374,8 +379,8 @@
+     switch (off) {
+     case 0x61: return g_sr;
+     case 0x63: return g_sf;
+-    case 0x75: return (g_port[0xD] & 1) ? pdr1_direct() : 0xFF;   // PDR1: direct mode when IOSEL1 is set
+-    case 0x77: return 0xFF;                  // PDR2: nothing pulled low
++    case 0x75: return stv_pins(0, g_port[5], g_port[9]);   // PDR1: direct mode when IOSEL1 is set
++    case 0x77: return stv_pins(1, g_port[7], g_port[11]);                  // PDR2: nothing pulled low
+     }
+     if (off >= 0x70) return g_port[off & 0xF];
+     return 0;
+@@ -400,10 +405,26 @@
+     case 0x1F: command((uint8_t)v); return;
+     case 0x63: g_sf = (uint8_t)v; return;
+     }
+-    if (off >= 0x70) g_port[off & 0xF] = (uint8_t)v;
++    if (off >= 0x70) {
++        g_port[off & 0xF] = uint8_t(v);
++        if (off == 0x75 || off == 0x79) stv_pins(0, g_port[5], g_port[9]);
++        if (off == 0x77 || off == 0x7B) stv_pins(1, g_port[7], g_port[11]);
++    }
+ }
+ 
+ void smpc_tick() {
++    // The reset firmware checks OREG31, issues SYSRES and waits for a reset.
++    // Restart it at the next field boundary with the completed command code.
++    if (reset_field && sat_vblanks() >= reset_field && !(ld16(0x25f80004) & 8)) {
++        reset_field = 0;
++        std::memset(g_ireg, 0, sizeof g_ireg);
++        std::memset(g_oreg, 0, sizeof g_oreg);
++        std::memset(g_port, 0, sizeof g_port);
++        g_sr = g_sf = 0;
++        g_irq = g_peri_pending = g_oreg_peri = false;
++        g_oreg[31] = 0x0D;
++        stv_system_reset();
++    }
+     if (g_irq) {
+         g_irq = false;
+         scu_raise(IRQ_SMPC);
+@@ -419,6 +440,8 @@
+     for (int p = 0; p < kPads; ++p) held[p] = g_script_pressed[p] | g_host_pressed[p], named[p] = g_script_names[p];
+     s(held), s(named);
+     s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
++    if (!s.loading || s.pos < s.data.size()) s(reset_field);
++    else reset_field = 0;
+     if (!s.loading) return;
+     g_host_vblank = ~0ull;
+     for (int p = 0; p < kPads; ++p) {
+--- a/video.cpp
++++ b/video.cpp
+@@ -12,11 +12,13 @@
+ // VDP1 is vdp1.cpp, VDP2's picture vdp2.cpp; VDP2's registers, VRAM and
+ // colour RAM keep what is written.
+ #include "saturn.h"
++#include "board.h"
+ #include "achievements.h"
+ #include "state.h"
+ #include "video.h"
+ #include "host.h"
+ #include <algorithm>
++#include <array>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -38,6 +40,18 @@
+ 
+ static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
+ static void set16(uint8_t* r, uint32_t o, uint16_t v) { r[o] = v >> 8; r[o + 1] = (uint8_t)v; }
++
++// VDP2 has already displayed the preceding lines when the CPU changes a colour.
++struct RasterPalette {
++    uint16_t last_line;
++    std::array<uint8_t, sizeof g_vdp2_cram> colours;
++};
++static std::vector<RasterPalette> field_palettes;
++const uint8_t* stv_palette_at_line(int line) {
++    const auto it = std::lower_bound(field_palettes.begin(), field_palettes.end(), line,
++        [](const RasterPalette& p, int y) { return p.last_line < y; });
++    return it == field_palettes.end() ? g_vdp2_cram : it->colours.data();
++}
+ 
+ void video_init() {
+     vdp1_init();
+@@ -73,6 +87,7 @@
+ 
+ static void vblank_in(uint64_t now) {
+     ++g_vblanks;
++    stv_backup_vblank();
+     achievements_frame();
+     std::string n = std::to_string(g_vblanks);
+     if (listed(g_cfg.dump, n)) dump("", g_vblanks);
+@@ -109,17 +124,37 @@
+     return m * kLineNs;
+ }
+ 
++// While sync is lost, wall time continues and the VDP emits no raster IRQs.
++static uint64_t sync_resumes;
++void stv_video_clock_reset(uint64_t resume_at) {
++    sync_resumes = resume_at;
++    video_reboot();
++}
++
++uint64_t stv_video_next_vsync() {
++    const unsigned line = g_line_abs % kLines;
++    if (line >= 237 && line < 240) return sat_now();
++    const unsigned distance = (237 + kLines - line) % kLines;
++    return (g_line_abs + distance) * kLineNs;
++}
++
+ void video_tick(uint64_t now) {
+     uint64_t target = now / kLineNs;
+     while (g_line_abs < target) {
+         ++g_line_abs;
++        if (g_line_abs * kLineNs < sync_resumes) continue;
+         int line = (int)(g_line_abs % kLines);
+-        if (line == 0) { scu_raise(IRQ_VBLANK_OUT); scu_frame_event(1); }
+-        if (line == 1) vdp1_vblank_out();       // the first HBlank after VBlank-OUT, as Mednafen decides
++        if (line == 0) {
++            field_palettes.clear();
++            scu_raise(IRQ_VBLANK_OUT);
++            scu_frame_event(1);
++            // On JUET, the new command list starts on raster line zero.
++            vdp1_vblank_out();
++        }
+         if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
+         scu_raise(IRQ_HBLANK_IN);
+         scu_line(line);
+-        if (line == 0) break;                   // VBlank-OUT's handler runs before line 1 comes
++        if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
+     }
+     vdp1_tick(now);
+ }
+@@ -164,10 +199,34 @@
+         vdp1_before_cpu_write();
+     }
+     uint32_t off;
+-    if (uint8_t* p = area(a, off)) { mem_wr(p, off, v, size); return; }
++    if (uint8_t* p = area(a, off)) {
++        if (p == g_vdp2_cram) {
++            const unsigned line = g_line_abs % kLines;
++            if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
++                    && mem_rd(p, off, size) != v) {
++                auto& palette = field_palettes.emplace_back();
++                palette.last_line = uint16_t(line);
++                std::copy_n(p, palette.colours.size(), palette.colours.begin());
++            }
++        }
++        mem_wr(p, off, v, size);
++        return;
++    }
+     if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
+     if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
+     mem_wr(g_vdp2_regs, a & 0x1FF, v, size);
+ }
+ 
+-void video_state(State& s) { s(g_line_abs), s(g_vblanks); }
++void video_state(State& s) {
++    s(g_line_abs), s(g_vblanks);
++    if (s.loading) { sync_resumes = 0; field_palettes.clear(); }
++    if (s.loading && s.pos == s.data.size()) return;
++    s(sync_resumes);
++    uint16_t count = uint16_t(field_palettes.size());
++    s(count);
++    if (count > 256) state_fail("invalid number of colour RAM changes");
++    if (s.loading) field_palettes.resize(count);
++    for (auto& palette : field_palettes) {
++        s(palette.last_line), s(palette.colours);
++    }
++}
+--- a/sound.cpp
++++ b/sound.cpp
+@@ -24,6 +24,7 @@
+ #include "saturn.h"
+ #include "state.h"
+ #include "sound.h"
++#include "music.h"
+ #include "host.h"
+ #include "video.h"
+ #include <algorithm>
+@@ -58,6 +59,7 @@
+         return v;
+     }
+     if (a < 0x200000) return scsp_read(a & 0xFFF, size);
++    if (a < 0x800000) return size == 1 ? 0xffu : size == 2 ? 0xffffu : 0xffffffffu; // Open bus.
+     return 0;
+ }
+ 
+@@ -135,6 +137,7 @@
+ }
+ 
+ void sound_tick() {
++    if (stv_arranged_music) stv_music_commands(g_sound_ram);
+     uint64_t due = sat_now() * 441 / 10000000;   // samples at 44 100 Hz
+     while (g_samples < due) {
+         if (g_on) {
+@@ -144,6 +147,7 @@
+         int16_t cd[2], s[2];
+         cd_audio_sample(cd);
+         scsp_sample(cd[0], cd[1], s);
++        if (stv_arranged_music) stv_music_mix(s);
+         if (s[0] | s[1]) ++g_peak_frames;
+         g_out.push_back(s[0]);
+         g_out.push_back(s[1]);
+@@ -191,6 +195,7 @@
+ }
+ 
+ void sound_write(uint32_t a, uint32_t v, int size) {
++    if (stv_arranged_music) stv_music_write(a, v);
+     if (a < 0x05B00000u) { mem_wr(g_sound_ram, a & 0x7FFFF, v, size); return; }
+     scsp_write(a & 0xFFF, v, size);
+ }
+@@ -202,6 +207,7 @@
+     std::vector<uint8_t> cpu(m68k_state_size());
+     m68k_state_get(cpu.data());
+     s.vec(cpu);
++    stv_music_state(s);
+     if (!s.loading) return;
+     if (cpu.size() != m68k_state_size()) state_fail("the 68000's registers are another size");
+     m68k_state_set(cpu.data());
+--- a/runtime_main.cpp
++++ b/runtime_main.cpp
+@@ -1,7 +1,7 @@
+ // saturn-recomp runtime — boots a disc into the recompiled programs of this
+ // build and runs it, in a window or headless.
+ //
+-//     saturn --cue GAME.cue [--out DIR] [--headless] [--fullscreen] [--scale N]
++//     saturn --cartridge cartridge.bin [--out DIR] [--headless] [--fullscreen] [--scale N]
+ //            [--vblanks N] [--starts N] [--trace] [--realtime] [--accurate-drive] [--input VBLANK:BUTTONS,...|@FILE]
+ //            [--record-input FILE] [--resume N] [--shot N,...] [--dump N,...] [--peek ADDR[:WORDS],...] [--watch LO:HI]
+ //            [--watch-vblanks FROM:TO] [--wav FILE] [--interp] [--hook ADDR:rN=VALUE ...]
+@@ -125,7 +125,7 @@
+     for (int i = 1; i < argc; ++i) {
+         const char* a = argv[i];
+         bool more = i + 1 < argc;
+-        if (!std::strcmp(a, "--cue") && more) cfg.cue = argv[++i];
++        if (!std::strcmp(a, "--cartridge") && more) cfg.cue = argv[++i];
+         else if (!std::strcmp(a, "--out") && more) cfg.out = argv[++i];
+         else if (!std::strcmp(a, "--save") && more) cfg.save = argv[++i];
+         else if (!std::strcmp(a, "--vblanks") && more) cfg.stop_vblanks = std::strtoull(argv[++i], nullptr, 10);
+@@ -226,7 +226,7 @@
+             cfg.hooks = true;
+         }
+         else {
+-            std::fprintf(stderr, "usage: saturn --cue GAME.cue [--out DIR] [--headless] [--fullscreen] [--scale N] [--settings FILE]\n"
++            std::fprintf(stderr, "usage: saturn --cartridge cartridge.bin [--out DIR] [--headless] [--fullscreen] [--scale N] [--settings FILE]\n"
+                                  "             [--vblanks N] [--starts N] [--trace] [--realtime] [--accurate-drive] [--input VBLANK:BUTTONS,...|@FILE]\n"
+                                  "             [--record-input FILE] [--resume N] [--shot N,...] [--dump N,...] [--peek ADDR[:WORDS],...] [--watch LO:HI]\n"
+                                  "             [--wav FILE] [--hook ADDR:rN=VALUE ...] [--tasks SETJMP:LONGJMP] [--multitap N]\n"
+@@ -246,7 +246,7 @@
+     SaturnConfig cfg;
+     bool launcher = false;
+     if (int bad = parse_args(cfg, launcher, argc, argv)) return bad;
+-    if (cfg.cue.empty()) { std::fprintf(stderr, "saturn: --cue is required\n"); return 2; }
++    if (cfg.cue.empty()) { std::fprintf(stderr, "saturn: --cartridge is required\n"); return 2; }
+     if (launcher && !cfg.headless) {
+         if (!host_launch(cfg)) return host_wants_frame() ? 0 : 2;       // closed, or no window to show it in
+         std::vector<char*> extra{argv[0]};
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -72,15 +72,19 @@
+ static int cram_mode() { return reg(0x0E) >> 12 & 3; }
+ 
+ // A colour RAM entry as 0x00RRGGBB, and its MSB (the colour calculation bit).
++// Each scanline worker reads an immutable palette for the whole output row.
++extern const uint8_t* stv_palette_at_line(int line);
++static thread_local const uint8_t* scanline_colours = g_vdp2_cram;
++
+ static uint32_t cram(uint32_t i, bool* msb) {
+     if (cram_mode() == 2) {
+         uint32_t a = (i & 0x3FF) * 4;
+-        uint32_t v = (uint32_t)g_vdp2_cram[a] << 24 | g_vdp2_cram[a + 1] << 16 | g_vdp2_cram[a + 2] << 8 | g_vdp2_cram[a + 3];
++        uint32_t v = (uint32_t)scanline_colours[a] << 24 | scanline_colours[a + 1] << 16 | scanline_colours[a + 2] << 8 | scanline_colours[a + 3];
+         if (msb) *msb = v >> 31;
+         return (v & 0xFF) << 16 | (v & 0xFF00) | (v >> 16 & 0xFF);
+     }
+     uint32_t a = (i & (cram_mode() == 1 ? 0x7FF : 0x3FF)) * 2;
+-    uint16_t v = (uint16_t)(g_vdp2_cram[a] << 8 | g_vdp2_cram[a + 1]);
++    uint16_t v = (uint16_t)(scanline_colours[a] << 8 | scanline_colours[a + 1]);
+     if (msb) *msb = v >> 15;
+     return (uint32_t)((v & 0x1F) << 3) << 16 | ((v >> 5 & 0x1F) << 3) << 8 | ((v >> 10 & 0x1F) << 3);
+ }
+@@ -457,6 +461,7 @@
+       std::array<uint32_t, 704> blur; // largest field width
+       for (int y = from; y < to; ++y) {
+         int line = dd ? y >> 1 : y;
++        scanline_colours = stv_palette_at_line(line);
+         set_line_scroll(nbg[0], screens[0], 0, y, scrctl);
+         set_line_scroll(nbg[1], screens[1], 1, y, scrctl >> 8);
+         RotationLine rotated = rotation_line(rotation, line);

@@ -6,12 +6,14 @@
 #include <vector>
 #ifdef TERRA_HAS_SDL
 #include <SDL3/SDL_filesystem.h>
+#include "stv/chooser.h"
 #endif
 
 int terra_saturn_main(int argc, char** argv);
+std::string sat_data_dir();
 namespace fs = std::filesystem;
 namespace p_soq {
-// The translated ranking-screen loader also follows the selected loading speed.
+// The translated screen graphics loaders follow the selected drive timing.
 bool saturn_load_timing = true;
 }
 
@@ -30,24 +32,76 @@ static fs::path find_disc(const fs::path& base) {
 int main(int argc, char** argv) {
     try {
         std::vector<char*> args{argv[0]};
-        bool supplied_disc = false;
+        bool supplied_disc = false, supplied_save = false;
+        fs::path base = fs::absolute(argv[0]).parent_path();
+#ifdef TERRA_HAS_SDL
+        if (const char* location = SDL_GetBasePath()) base = fs::u8path(location);
+#endif
+        std::string_view edition;
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg(argv[i]);
-            if (arg == "--accurate-drive" || arg == "--fast-drive") {
+            if (arg == "--edition") {
+                if (++i >= argc) return 2;
+                edition = argv[i];
+                if (edition != "saturn" && edition != "saturn-oubu" && edition != "stv" &&
+                    edition != "stv-oubu" && edition != "stv-music" && edition != "stv-oubu-music" && edition != "stv-ps-rules") {
+                    std::fprintf(stderr, "Unknown edition %s.\n", argv[i]);
+                    return 2;
+                }
+            } else if (arg == "--accurate-drive" || arg == "--fast-drive") {
                 p_soq::saturn_load_timing = arg == "--accurate-drive";
             } else {
                 supplied_disc |= arg == "--cue";
+                supplied_save |= arg == "--save";
                 args.push_back(argv[i]);
             }
         }
+#ifdef TERRA_HAS_SDL
+        if (argc == 2 && std::string_view(argv[1]) == "--choose-edition") return terra_edition::choose_source();
+        const bool graphical_choice = argc == 1;
+        if (graphical_choice) {
+            const auto choices = terra_edition::packaged(base);
+            const int choice = terra_edition::choose(choices.data(), int(choices.size()));
+            if (choice < 0) return choice == -2 ? 2 : 0;
+            edition = choices[choice].id;
+        }
+        if (edition.starts_with("stv")) {
+            std::string ship_option = "--oubu", music_option = "--arranged-music", rank_option = "--special-rank";
+            const bool ps_rules = edition == "stv-ps-rules";
+            if (ps_rules) args.push_back(rank_option.data());
+            if (ps_rules || edition.starts_with("stv-oubu")) args.push_back(ship_option.data());
+            if (ps_rules || edition.ends_with("-music")) args.push_back(music_option.data());
+            fs::path folder = fs::absolute(argv[0]).parent_path();
+            if (const char* base = SDL_GetBasePath()) {
+                fs::path resolved = fs::u8path(base);
+#ifdef __APPLE__
+                if (resolved.filename().empty()) resolved = resolved.parent_path();
+                if (resolved.filename() == "Resources") resolved = resolved.parent_path() / "MacOS";
+#endif
+                folder = resolved.lexically_normal();
+                if (folder.filename().empty()) folder = folder.parent_path();
+            }
+            return terra_edition::arcade(folder, args, graphical_choice);
+        }
+#endif
         std::string drive_option = "--accurate-drive", cue_option = "--cue", cue;
         if (p_soq::saturn_load_timing) args.push_back(drive_option.data());
+        std::string cheat_option = "--cheat", tables, save_option = "--save", save;
+        const bool yellow = edition == "saturn-oubu";
+        if (yellow) {
+            std::ifstream file(base / "saturn-oubu/tables.txt");
+            if (!std::getline(file, tables)) {
+                std::fprintf(stderr, "The Saturn Ōbu conversion is missing from this package.\n");
+                return 2;
+            }
+            args.insert(args.end(), {cheat_option.data(), tables.data()});
+            if (!supplied_save) {
+                save = (fs::u8path(sat_data_dir()) / "TerraDiver/saturn-oubu.bup").string();
+                args.insert(args.end(), {save_option.data(), save.data()});
+            }
+        }
         if (!supplied_disc) {
-            fs::path base = fs::absolute(argv[0]).parent_path();
-#ifdef TERRA_HAS_SDL
-            if (const char* executable_dir = SDL_GetBasePath()) base = fs::u8path(executable_dir);
-#endif
-            const fs::path disc = find_disc(base);
+            const fs::path disc = yellow ? base / "saturn-oubu/game.cue" : find_disc(base);
             if (disc.empty()) {
                 std::fprintf(stderr, "Terra Diver needs the Japanese Rev A disc. Import it with port.py prepare or pass --cue followed by its path.\n");
                 return 2;

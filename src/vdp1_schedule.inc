@@ -65,3 +65,9 @@ static void advance_commands(uint64_t now) {
         g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
     }
 }
+
+void vdp1_before_cpu_write() {
+    if (!g_drawing || command_address == list_done) return;
+    extern uint64_t vdp1_bus_time();
+    advance_commands(vdp1_bus_time());
+}

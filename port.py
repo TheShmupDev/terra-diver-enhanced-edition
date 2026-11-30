@@ -81,6 +81,7 @@ def generate_game():
     stamp = GENERATED / "inputs.json"
     sources = recomp_build.inputs(game)
     sources["Terra Diver discovery"] = sha1(ROOT / "tools" / "recompile.py")
+    sources["Ōbu lock banks"] = sha1(ROOT / "tools" / "ship_codegen.py")
     inputs = json.dumps(sources, sort_keys=True).encode()
     if stamp.is_file() and stamp.read_bytes() == inputs and (GENERATED / "CMakeLists.txt").exists():
         return
@@ -103,10 +104,23 @@ def build_game(args):
 
 
 def main():
+    from tools import editions
     cli = argparse.ArgumentParser(description=__doc__)
     actions = cli.add_subparsers(dest="action", required=True)
     importer = actions.add_parser("prepare", help="verify all tracks and extract the game program locally")
     importer.add_argument("cue", type=Path)
+    arcade = actions.add_parser("prepare-stv", help="verify and recompile the Japanese arcade cartridge and cabinet BIOS")
+    arcade.add_argument("cartridge", type=Path, help="sokyugrt.zip")
+    arcade.add_argument("bios", type=Path, help="stvbios.zip with epr-20091.ic8")
+    arcade.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1))
+    arcade.add_argument("--output", type=Path, default=ROOT / "build" / "stv")
+    arcade.add_argument("cmake", nargs="*", help="additional CMake definitions after --")
+    ps = actions.add_parser("prepare-playstation", help="build Special Mode and import Ōbu for Saturn")
+    ps.add_argument("disc", type=Path, help="SLPS-01172 split-track CUE or CHD")
+    ps.add_argument("--jobs", type=int, default=2)
+    player = actions.add_parser("play", help="choose the original Saturn game, Ōbu, or Special Mode")
+    player.add_argument("edition", choices=editions.EDITIONS, nargs="?")
+    player.add_argument("options", nargs=argparse.REMAINDER, help="native runtime options after --")
     actions.add_parser("generate", help="translate the game to C++")
     builder = actions.add_parser("build", help="compile the native SDL3 executable")
     builder.add_argument("--output", type=Path, default=ROOT / "build" / "host")
@@ -115,6 +129,14 @@ def main():
     args = cli.parse_args()
     if args.action == "prepare":
         prepare(args.cue)
+    elif args.action == "prepare-stv":
+        from tools import stv
+        stv.prepare(args.cartridge, args.bios, args.jobs, args.output.resolve(), args.cmake)
+    elif args.action == "prepare-playstation":
+        editions.prepare(args.disc, args.jobs)
+    elif args.action == "play":
+        options = args.options[1:] if args.options[:1] == ["--"] else args.options
+        raise SystemExit(editions.play(args.edition, options))
     elif args.action == "generate":
         generate_game()
     else:

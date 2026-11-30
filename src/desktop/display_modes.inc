@@ -4,9 +4,16 @@ static const char* const vsync_names[] = {"Off", "On", "Adaptive"};
 static const char* const reflex_values[] = {"off", "on", "boost"};
 static const char* const reflex_names[] = {"Off", "On", "Boost"};
 extern bool terra_early_sprites;
+#ifdef TERRA_STV
+static constexpr const char* early_sprite_setting = "arcade_early_sprites";
+static constexpr const char* early_lag_label = "Reduce sprite lag";
+#else
+static constexpr const char* early_sprite_setting = "early_sprites";
+static constexpr const char* early_lag_label = "Reduce input lag";
+#endif
 static void set_early_sprites(bool enabled) {
     terra_early_sprites = enabled;
-    g_settings.set("display", "early_sprites", enabled ? "true" : "false");
+    g_settings.set("display", early_sprite_setting, enabled ? "true" : "false");
     host_settings_save();
 }
 static bool integer_picture;
@@ -58,9 +65,12 @@ static bool set_vsync(int index) {
     return true;
 }
 
+#include "crt_display.inc"
+
 static void setup_display_modes() {
+    active_crt = mode_index(crt_values, g_settings.get("display", "crt_filter"));
     integer_picture = g_settings.get("display", "picture_scale") == "integer";
-    terra_early_sprites = g_settings.flag("display", "early_sprites");
+    terra_early_sprites = g_settings.flag("display", early_sprite_setting);
     adaptive_vsync = SDL_SetRenderVSync(g_ren, SDL_RENDERER_VSYNC_ADAPTIVE);
     int requested = mode_index(vsync_values, g_settings.get("display", "vsync"));
     if (requested == 2 && !adaptive_vsync) {

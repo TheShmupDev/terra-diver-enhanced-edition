@@ -6,28 +6,31 @@ import sys
 import tempfile
 
 from PIL import Image, ImageChops, ImageStat
-from check import PILOT_FIELDS, STAGE_FIELDS
+from check import NATIVE_STAGE_ENTRY, PILOT_FIELDS, RECORDED_STAGE_ENTRY, STAGE_FIELDS, replay_field
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'vendor' / 'saturn-recomp' / 'src'))
 from saturnrecomp.reference import Core, OPTIONS, presses
 
 # The full BIOS and drive add different delays to the title, menu and stage loads.
+SATURN_STAGE_ENTRY = 4412
 CAPTURES = {952: 300, 2816: 1700,
             **{n + 1349: n for n in PILOT_FIELDS},
-            **{n + 1890: n for n in STAGE_FIELDS}}
+            **{replay_field(n, NATIVE_STAGE_ENTRY, SATURN_STAGE_ENTRY): n for n in STAGE_FIELDS}}
 INTRO = '2100:START,2110:,2800:START,2810:,3120:START,3130:,3430:A,3440:,3660:A,3670:,3900:A,3910:'
 
 
 def compare(core_file, bios, cue, shots, all_fields=False):
     captures = dict(CAPTURES)
     if all_fields:
-        captures.update({n + 1890: n for n in range(STAGE_FIELDS[0], STAGE_FIELDS[-1] + 1)})
+        captures.update({replay_field(n, NATIVE_STAGE_ENTRY, SATURN_STAGE_ENTRY): n
+                         for n in range(STAGE_FIELDS[0], STAGE_FIELDS[-1] + 1)})
     inputs = presses(INTRO)
     route = presses(Path(__file__).with_name('stage1.input').read_text().strip())
     # libretro receives pad changes before running a field. The native script
     # applies them at the VBlank boundary within its iteration.
-    inputs.update({n + 1891: buttons for n, buttons in route.items() if n >= 2980})
+    inputs.update({replay_field(n, RECORDED_STAGE_ENTRY, SATURN_STAGE_ENTRY) + 1: buttons
+                   for n, buttons in route.items() if n >= RECORDED_STAGE_ENTRY})
     differences = {}
     changed = pixels = 0
     worst = (0, None)
@@ -44,6 +47,9 @@ def compare(core_file, bios, cue, shots, all_fields=False):
                 core.run()
                 if field == 4410 and core.read32(0x0607AD6C) != 0x28120038:
                     raise RuntimeError('Stage 1 did not use the expected Saturn clock seed.')
+                if field in (SATURN_STAGE_ENTRY - 1, SATURN_STAGE_ENTRY):
+                    if core.read32(0x060C552C) != field - SATURN_STAGE_ENTRY + 1:
+                        raise RuntimeError('The first Saturn combat update moved relative to the recording.')
                 if field not in captures:
                     continue
                 native_field = captures[field]
@@ -95,7 +101,8 @@ if __name__ == '__main__':
     if args.check_baseline:
         limits = json.loads(Path(__file__).with_name('reference-differences.json').read_text())
         for field, count in differences.items():
-            limit = limits.get(str(field), 0)
+            recorded = replay_field(field, NATIVE_STAGE_ENTRY, RECORDED_STAGE_ENTRY)
+            limit = limits.get(str(recorded), 0)
             if count > limit:
                 sys.exit(f'Native field {field} exceeds its pixel difference limit ({count} > {limit}).')
         print('All compared fields meet or improve their original-disc baseline.')

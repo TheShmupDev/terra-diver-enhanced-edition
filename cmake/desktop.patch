@@ -1,27 +1,48 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -13,6 +13,13 @@
+@@ -13,6 +13,20 @@
  ; win over this file.
 
++[game]
++language = japanese
++
  [display]
++rank_hud = off
 +; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
 +vsync = off
 +reflex = boost
-+; Show completed sprites one field earlier during automatic buffer swaps.
-+early_sprites = false
++; Reduce input lag: show completed sprites early and sample digital pads at the Saturn combat read.
++early_sprites = true
++arcade_early_sprites = false
 +; tv keeps the Saturn 4:3 picture, integer uses whole output pixels.
 +picture_scale = tv
++; Gameplay CRT filter: off, lottes-fast, royale.
++crt_filter = off
  fullscreen = false
  ; the window is 320x240 times this
  scale = 3
-@@ -81,6 +88,7 @@
+@@ -80,7 +94,11 @@
+ )";
 
  // The values a word may take, by key.
- static const struct { const char* key; const char* values[3]; } kChoices[] = {
+-static const struct { const char* key; const char* values[3]; } kChoices[] = {
++static const struct { const char* key; const char* values[4]; } kChoices[] = {
++    {"crt_filter", {"off", "lottes-fast", "royale"}},
 +    {"picture_scale", {"tv", "integer", nullptr}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
++    {"language", {"japanese", "english"}},
++    {"rank_hud", {"off", "number", "graph", "both"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
 
  // The range a number may take, by key.
+@@ -196,7 +214,7 @@
+     for (auto& [name, keys] : values_) {
+         std::string added;
+         for (auto& key : order_.at(name))
+-            if (!written[name][key] && keys.at(key) != defaults.get(name, key))
++            if (!written[name][key] && keys.at(key) != (kind_of(name) == name ? defaults.get(name, key) : get(kind_of(name), key)))
+                 added += key + " = " + keys.at(key) + "\n";
+         if (added.empty()) continue;
+         auto end = section_end.find(name);
 --- a/smpc.cpp
 +++ b/smpc.cpp
 @@ -188,6 +188,8 @@
@@ -42,6 +63,21 @@
      advance_script();
      for (int q = 0; q < count && q < kPads; ++q)
          out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
+@@ -249,6 +253,14 @@
+     advance_script();
+     sample_host();
+     return (uint16_t)~(g_script_pressed[p] | g_host_pressed[p]) | 0x0007;
++}
++
++// A local Saturn combat update can consume the digital pad before the next
++// INTBACK report. Use the same per-field sample as recording and both ports.
++uint16_t terra_combat_pad(unsigned port, uint16_t buffered) {
++    extern bool terra_low_lag_combat();
++    if (!terra_low_lag_combat()) return buffered;
++    return pad_now(port);
+ }
+
+ // the first player on each port
 --- a/vdp1.cpp
 +++ b/vdp1.cpp
 @@ -2,12 +2,8 @@
@@ -63,7 +99,7 @@
  enum { TVMR, FBCR, PTMR, EWDR, EWLR, EWRR, ENDR, EDSR = 8, LOPR, COPR, MODR };
  static bool g_change_pending, g_erase_pending, g_erase_field;
  static bool g_drawing;
-+bool terra_early_sprites = false;
++bool terra_early_sprites = true;
 +static bool completed_list, show_draw_buffer;
  static uint64_t g_draw_end, g_frame_changes, g_draws;
 
@@ -207,6 +243,15 @@
 +}
 --- a/host.cpp
 +++ b/host.cpp
+@@ -18,7 +18,7 @@
+ // unless the settings (settings.h) bind them otherwise.
+ // The touchscreen has a Saturn pad of its own for player 1 (touch_pad.h). Android's Back, Escape, a
+ // gamepad's Back or Guide, or the menu button at the top of a touchscreen opens a menu that pauses
+-// the game, sets the touch pad, and quits. F12 saves the picture (out/shot-VBLANK.png); F11 or Alt+Enter switches
++// the game and offers display settings and input bindings. F12 saves the picture (out/shot-VBLANK.png); F11 or Alt+Enter switches
+ // fullscreen. Closing the window, or Quit in the menu, ends the run. Until --resume's VBlank the run
+ // goes as fast as it can, without sound, dimmed under a card saying how far it has got.
+ //
 @@ -32,6 +32,7 @@
  #include "video.h"
  #include "host.h"
@@ -215,18 +260,28 @@
  #include "online_card.h"
  #include "pace.h"
  #include "pad_slots.h"
-@@ -115,6 +116,10 @@
+@@ -115,6 +116,12 @@
  SDL_Window* host_sdl_window() { return g_win; }
  SDL_Renderer* host_sdl_renderer() { return g_ren; }
 
 +#include "display_modes.inc"
++#include "rank_hud.inc"
++#include "game_language.inc"
 +
 +static bool present_this_field = true;
 +
  bool host_window(const SaturnConfig& cfg) {
      if (g_win) return true;
      if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) { sat_note("SDL: %s", SDL_GetError()); return false; }
-@@ -133,14 +138,24 @@
+@@ -126,21 +133,32 @@
+     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+     full = true;
+ #endif
+-    if (!SDL_CreateWindowAndRenderer("saturn-recomp", 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
++    if (!SDL_CreateWindowAndRenderer("Terra Diver", 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                      (full ? SDL_WINDOW_FULLSCREEN : 0), &g_win, &g_ren)) {
+         sat_note("SDL: %s", SDL_GetError());
+         return false;
      }
      sat_note("SDL: drawing with %s", SDL_GetRendererName(g_ren));
      ui_open(g_ren);
@@ -234,28 +289,29 @@
 -    // whenever the compositor stops sending frames, as KWin does for a window that is out of sight
 -    SDL_SetRenderVSync(g_ren, 0);
 +    setup_display_modes();
++    load_rank_display();
++    load_game_language(g_settings);
      return true;
  }
 
  bool host_open() {
 -    if (g_cfg.headless) return true;
 +    if (g_cfg.headless) {
++        Settings settings;
 +        if (!g_cfg.settings.empty() && g_cfg.settings != "-") {
 +            bool found = false;
 +            const auto text = settings_load(g_cfg.settings, found);
-+            if (found) {
-+                Settings settings;
-+                std::vector<std::string> problems;
-+                settings.read(text, problems);
-+                terra_early_sprites = settings.flag("display", "early_sprites");
-+            }
++            std::vector<std::string> problems;
++            if (found) settings.read(text, problems);
 +        }
++        load_game_language(settings);
++        terra_early_sprites = settings.flag("display", early_sprite_setting);
 +        return true;
 +    }
      if (!host_window(g_cfg)) return false;
      if (!g_cfg.virtual_input.empty()) virtual_open();
      // Android stops SDL's event pump inside SDL_PollEvent while the app is in the background, before
-@@ -155,6 +170,7 @@
+@@ -155,6 +173,7 @@
      g_touchscreen = touch_devices > 0;
      g_base = Clock::now();
      g_paced = !g_cfg.realtime;
@@ -263,7 +319,7 @@
      return true;
  }
 
-@@ -195,6 +211,7 @@
+@@ -195,6 +214,7 @@
  }
 
  void host_audio_report() {
@@ -271,45 +327,134 @@
      if (g_audio) std::fprintf(stderr, "  audio stream: %d times empty, %d chunks dropped\n", g_underruns, g_dropped);
  }
 
-@@ -565,7 +582,7 @@
- // by as long as it was, so the run is the same run with or without it. A panel of two columns where
- // the screen is wide enough, the game's choices in one and the touch pad's in the other, each a row:
- // an action, a choice of a few, a slider, or a switch.
--enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
-+enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PICTURE_SCALE, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
- enum class Control { Action, Choice, Slider, Switch };
- struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
- struct MenuLayout { SDL_FRect panel; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
-@@ -583,10 +600,21 @@
-     host_settings_save();
+@@ -228,11 +248,15 @@
+
+ static std::vector<std::pair<SDL_Scancode, uint16_t>> g_keys;
+
++static SDL_Scancode keyboard_scancode(const std::string& name) {
++    return name == "Comma" ? SDL_SCANCODE_COMMA : SDL_GetScancodeFromName(name.c_str());
++}
++
+ static void bind_keyboard() {
+     g_keys.clear();
+     for (auto& b : kSaturn)
+         for (int k : names(g_settings, "keyboard", b.name, [](const std::string& n) {
+-                 SDL_Scancode c = SDL_GetScancodeFromName(n.c_str());
++                 SDL_Scancode c = keyboard_scancode(n);
+                  return c == SDL_SCANCODE_UNKNOWN ? -1 : (int)c;
+              }))
+             g_keys.push_back({(SDL_Scancode)k, b.bit});
+@@ -274,6 +298,8 @@
+     return b;
  }
 
++#include "combat_input.inc"
++
+ static uint16_t g_held_over[kHostSlots];        // held as the menu closed: ignored until let go
+ static uint16_t touch_read();
+
+@@ -289,6 +315,7 @@
+         if (s >= 0) b[s] |= gamepad_buttons(p.pad, p.map);
+     }
+     for (int s = 0; s < kHostSlots; ++s) {
++        b[s] = apply_combat_presses(s, b[s]);
+         if ((b[s] & (B_LEFT | B_RIGHT)) == (B_LEFT | B_RIGHT)) b[s] &= (uint16_t)~(B_LEFT | B_RIGHT);   // not on a real pad
+         if ((b[s] & (B_UP | B_DOWN)) == (B_UP | B_DOWN)) b[s] &= (uint16_t)~(B_UP | B_DOWN);
+         g_held_over[s] &= b[s];
+@@ -326,6 +353,7 @@
+     for (size_t i = 0; i < g_pads.size(); ++i)
+         if (g_pads[i].id == id) {
+             int s = g_slots.disconnect(id);
++            if (s >= 0) pending_presses[s] = 0;
+             sat_note("gamepad: %s gone, player %d free", SDL_GetGamepadName(g_pads[i].pad), s + 1);
+             SDL_CloseGamepad(g_pads[i].pad);
+             g_pads.erase(g_pads.begin() + (std::ptrdiff_t)i);
+@@ -563,71 +591,114 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it. A panel of two columns where
+-// the screen is wide enough, the game's choices in one and the touch pad's in the other, each a row:
+-// an action, a choice of a few, a slider, or a switch.
+-enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
+-enum class Control { Action, Choice, Slider, Switch };
++// the screen is wide enough keeps keyboard and controller setup beside the game settings.
++enum MenuId { M_CONTROLS, M_RESUME, M_SAVES, M_QUIT, M_LANGUAGE, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum class Control { Action, Choice, Switch };
+ struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
+-struct MenuLayout { SDL_FRect panel; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
++struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
+
+ static bool g_menu_open, g_quitting;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+-static SDL_FingerID g_slider_finger;            // the finger moving the size slider, or 0
+-static const char* const kPadModes[] = {"auto", "on", "off"};
+-static const char* const kPadModeNames[] = {"Auto", "On", "Off"};
+-static const char* const kStyles[] = {"western", "japanese"};
+-static const char* const kStyleNames[] = {"Western", "Japanese"};
+-
+-static void setting_change(const char* key, const char* value) {
+-    g_settings.set("touch", key, value);
+-    host_settings_save();
+-}
+-
 -static int choice_count(MenuId id) { return id == M_PAD ? 3 : 2; }
 -static const char* choice_name(MenuId id, int i) { return id == M_PAD ? kPadModeNames[i] : kStyleNames[i]; }
++
 +static int choice_count(MenuId id) {
++    if (id == M_RANK) return 4;
 +    if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
-+    return id == M_PAD || id == M_REFLEX ? 3 : 2;
++    return id == M_CRT || id == M_REFLEX ? 3 : 2;
 +}
 +static const char* choice_name(MenuId id, int i) {
++    if (id == M_LANGUAGE) return i ? "English" : "Japanese";
++    if (id == M_RANK) return rank_names[i];
++    if (id == M_CRT) return crt_names[i];
 +    if (id == M_PICTURE_SCALE) return i ? "Integer" : "4:3";
 +    if (id == M_VSYNC) return vsync_names[i];
 +    if (id == M_REFLEX) return reflex_names[i];
-+    return id == M_PAD ? kPadModeNames[i] : kStyleNames[i];
++    return "";
 +}
 
  static int choice_at(MenuId id) {
+-    std::string v = g_settings.get("touch", id == M_PAD ? "controls" : "style");
+-    for (int i = 0; i < choice_count(id); ++i)
+-        if (v == (id == M_PAD ? kPadModes[i] : kStyles[i])) return i;
++    if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
++    if (id == M_RANK) return int(rank_display);
++    if (id == M_CRT) return active_crt;
 +    if (id == M_PICTURE_SCALE) return integer_picture;
 +    if (id == M_VSYNC) return active_vsync;
 +    if (id == M_REFLEX) return int(reflex::mode());
-     std::string v = g_settings.get("touch", id == M_PAD ? "controls" : "style");
-     for (int i = 0; i < choice_count(id); ++i)
-         if (v == (id == M_PAD ? kPadModes[i] : kStyles[i])) return i;
-@@ -595,6 +623,24 @@
+     return 0;
+ }
 
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
+-    setting_change(id == M_PAD ? "controls" : "style", id == M_PAD ? kPadModes[i] : kStyles[i]);
+-}
+-
+-// The pad's size in percent, from half to twice its default, a tenth at a time.
+-static void pad_size_set(int size) {
+-    size = std::clamp((size + 5) / 10 * 10, 50, 200);
+-    setting_change("size", std::to_string(size).c_str());
+-}
++    if (id == M_LANGUAGE) {
++        const auto previous = g_settings.get("game", "language");
++        g_settings.set("game", "language", i ? "english" : "japanese");
++        if (!host_settings_save()) {
++            g_settings.set("game", "language", previous);
++            host_notify("Language could not be saved", "Check write access to the settings file.");
++        }
++        return;
++    }
++    if (id == M_RANK) { set_rank_display(i); return; }
++    if (id == M_CRT) {
++        set_crt(i);
++        return;
++    }
 +    if (id == M_PICTURE_SCALE) {
 +        integer_picture = i != 0;
++        crt_dirty = true;
 +        if (g_tex) set_picture_filter(g_tex);
 +        g_settings.set("display", "picture_scale", integer_picture ? "integer" : "tv");
 +        host_settings_save();
@@ -326,21 +471,32 @@
 +        host_settings_save();
 +        return;
 +    }
-     setting_change(id == M_PAD ? "controls" : "style", id == M_PAD ? kPadModes[i] : kStyles[i]);
- }
++}
++
++#include "controls.inc"
 
-@@ -607,6 +653,10 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
++    case M_CONTROLS: return "Keyboard & controller";
      case M_RESUME: return "Resume";
-+    case M_EARLY_SPRITES: return "Early sprites";
++    case M_EARLY_SPRITES: return early_lag_label;
++    case M_CRT: return "CRT filter";
++    case M_RANK: return "Rank HUD";
++    case M_LANGUAGE: return "Language on launch";
 +    case M_PICTURE_SCALE: return "Picture scale";
 +    case M_VSYNC: return "VSync";
 +    case M_REFLEX: return "NVIDIA Reflex";
      case M_SAVES: return "Save files";
      case M_QUIT: return "Quit";
-     case M_PAD: return "Show pad";
-@@ -619,6 +669,10 @@
+-    case M_PAD: return "Show pad";
+-    case M_SIZE: return "Size";
+-    case M_STYLE: return "Style";
+-    default: return "Menu button";
+-    }
++    }
++    return "";
+ }
+
  static MenuLayout menu_layout() {
      const float pad = 20, title = 56, section = 30, row = 52, gap = 6, column = 340, between = 24;
      std::vector<std::pair<MenuId, Control>> game = {{M_RESUME, Control::Action}};
@@ -348,35 +504,233 @@
 +    if (reflex::available()) game.push_back({M_REFLEX, Control::Choice});
 +    game.push_back({M_EARLY_SPRITES, Control::Switch});
 +    game.push_back({M_PICTURE_SCALE, Control::Choice});
++    game.push_back({M_CRT, Control::Choice});
++    game.push_back({M_RANK, Control::Choice});
++    game.push_back({M_LANGUAGE, Control::Choice});
      if (!g_cfg.after.empty()) game.push_back({M_SAVES, Control::Action});
      game.push_back({M_QUIT, Control::Action});
-     const std::vector<std::pair<MenuId, Control>> touch = {
-@@ -695,20 +749,22 @@
+-    const std::vector<std::pair<MenuId, Control>> touch = {
+-        {M_PAD, Control::Choice}, {M_SIZE, Control::Slider}, {M_STYLE, Control::Choice}, {M_MENU_BUTTON, Control::Switch}};
+-    float tall = (float)std::max(game.size(), touch.size());
++    const std::vector<std::pair<MenuId, Control>> controls = {{M_CONTROLS, Control::Action}};
++    float tall = (float)std::max(game.size(), controls.size());
+     // two columns, or one, whichever is drawn bigger; never bigger than density-independent pixels make it
+     float dp = display_scale(), w = 0.94f * g_out_w, h = 0.94f * g_out_h;
+     float w2 = 2 * pad + 2 * column + between, h2 = 2 * pad + title + section + tall * (row + gap);
+-    float w1 = 2 * pad + column, h1 = 2 * pad + title + 2 * section + (float)(game.size() + touch.size()) * (row + gap) + gap;
++    float w1 = 2 * pad + column, h1 = 2 * pad + title + 2 * section + (float)(game.size() + controls.size()) * (row + gap) + gap;
+     float k2 = std::min({dp, w / w2, h / h2}), k1 = std::min({dp, w / w1, h / h1});
+     bool two = k2 >= k1;
+     float u = two ? k2 : k1;
+@@ -636,9 +707,10 @@
+     float pw = (two ? w2 : w1) * u, ph = (two ? h2 : h1) * u;
+     l.panel = {(g_out_w - pw) / 2, (g_out_h - ph) / 2, pw, ph};
+     l.title_y = l.panel.y + (pad + title / 2) * u;
++    l.back_button = {l.panel.x + pw - (pad + 128) * u, l.title_y - 20 * u, 128 * u, 40 * u};
+     float top = l.panel.y + (pad + title) * u;
+     for (int c = 0; c < 2; ++c) {
+-        auto& items = c == 0 ? game : touch;
++        auto& items = c == 0 ? game : controls;
+         float x = l.panel.x + (pad + (two ? c * (column + between) : 0)) * u;
+         float y = two || c == 0 ? top : top + (section + (float)game.size() * (row + gap) + gap) * u;
+         l.column_x[c] = x;
+@@ -652,9 +724,9 @@
+     return l;
+ }
+
+-// The parts of a row's control: a choice's segments, or a slider's minus, track and plus.
+ static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
+-    float w = r.control == Control::Switch ? 52 * l.u : 0.58f * r.r.w;
++    float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK) ? 0.70f : 0.58f) * r.r.w;
++    if (r.id == M_LANGUAGE) w = 0.49f * r.r.w;
+     return {r.r.x + r.r.w - w - 10 * l.u, r.r.y + 9 * l.u, w, r.r.h - 18 * l.u};
+ }
+
+@@ -664,16 +736,11 @@
+     return {a.x + i * w, a.y, w, a.h};
+ }
+
+-static SDL_FRect slider_track(const MenuLayout& l, const MenuRow& r) {
+-    SDL_FRect a = control_area(l, r);
+-    return {a.x + a.h + 10 * l.u, a.y, a.w - 2 * (a.h + 10 * l.u), a.h};
+-}
+-
+ static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+
+ static void menu_close() {
++    controls::active = false;
+     g_menu_open = false;
+-    g_slider_finger = 0;
+     for (auto& h : g_held_over) h = 0xFFFF;
+ }
+
+@@ -692,34 +759,21 @@
+ // Enter, A, or a tap on the row's label: an action acts, and the rest move on a step.
+ static void menu_activate(MenuId id) {
+     switch (id) {
++    case M_CONTROLS: controls::open(); break;
      case M_RESUME: menu_close(); break;
      case M_SAVES: menu_quit(true); break;
      case M_QUIT: menu_quit(false); break;
 -    case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
-+    case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
-     case M_SIZE: {
-         int size = g_settings.number("touch", "size") + 10;
-         pad_size_set(size > 200 ? 50 : size);
+-    case M_SIZE: {
+-        int size = g_settings.number("touch", "size") + 10;
+-        pad_size_set(size > 200 ? 50 : size);
+-        break;
+-    }
+-    case M_MENU_BUTTON: setting_change("menu_button", g_settings.flag("touch", "menu_button") ? "false" : "true"); break;
+-    }
+-}
+-
+-// Left and right: a step along a choice or the slider, a switch set off or on.
+-static void menu_adjust(MenuId id, int dir) {
+-    if (id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
+-    else if (id == M_SIZE) pad_size_set(g_settings.number("touch", "size") + 10 * dir);
+-    else if (id == M_MENU_BUTTON) setting_change("menu_button", dir > 0 ? "true" : "false");
+-}
+-
+-static void slide(const MenuLayout& l, const MenuRow& r, float x) {
+-    SDL_FRect t = slider_track(l, r);
+-    pad_size_set(50 + (int)std::lround(std::clamp((x - t.x) / t.w, 0.0f, 1.0f) * 150));
+-}
+-
+-// A tap or click at (x, y), from `finger` (0 for the mouse).
+-static void menu_tap(float x, float y, SDL_FingerID finger) {
++    case M_LANGUAGE: case M_RANK: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
++    }
++}
++
++static void menu_tap(float x, float y) {
+     MenuLayout l = menu_layout();
++    if (inside(l.back_button, x, y)) {
++        menu_activate(M_RESUME);
++        return;
++    }
+     for (size_t i = 0; i < l.rows.size(); ++i) {
+         const MenuRow& r = l.rows[i];
+         if (!inside(r.r, x, y)) continue;
+@@ -728,21 +782,16 @@
+         if (r.control == Control::Choice && inside(a, x, y)) {
+             for (int k = 0; k < choice_count(r.id); ++k)
+                 if (inside(segment(l, r, k), x, y)) choose(r.id, k);
+-        } else if (r.control == Control::Slider && inside(a, x, y)) {
+-            if (x < a.x + a.h + 5 * l.u) menu_adjust(r.id, -1);
+-            else if (x > a.x + a.w - a.h - 5 * l.u) menu_adjust(r.id, 1);
+-            else {
+-                slide(l, r, x);
+-                g_slider_finger = finger;
+-            }
+         } else menu_activate(r.id);
+         return;
+     }
+ }
+
+ static void menu_open() {
++    std::fill_n(pending_presses, kHostSlots, 0);
+     if (g_menu_open || g_quitting) return;
+     g_menu_open = true;
++    for (auto& axes : controls::stick_direction) axes[0] = axes[1] = 0;
+     g_menu_at = 0;
+     g_fingers.clear();
+     g_lifted.clear();
+@@ -764,7 +813,8 @@
+     const MenuRow& r = l.rows[g_menu_at];
+     if (back) menu_close();
+     else if (activate) menu_activate(r.id);
+-    else if (dx && r.control != Control::Action) menu_adjust(r.id, dx);
++    else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+     else if (dx) {
+         for (int i = 0; i < n; ++i)
+             if (l.rows[i].column != r.column) { g_menu_at = i; break; }
+@@ -772,10 +822,22 @@
+ }
+
+ static void on_event(const SDL_Event& e) {
++    if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
++        int dx, dy;
++        if (controls::stick_step(e.gaxis, dx, dy)) {
++            if (controls::active) controls::navigate(dy, dx, false);
++            else on_menu_key(dy, false, false, dx);
++            return;
++        }
++    }
++    if (g_menu_open && controls::active && controls::event(e)) return;
+     switch (e.type) {
+     case SDL_EVENT_QUIT:
+         menu_close();
+         state_stop("the window was closed");
++        break;
++    case SDL_EVENT_WINDOW_FOCUS_LOST:
++        std::fill_n(pending_presses, kHostSlots, 0);
+         break;
+     case SDL_EVENT_GAMEPAD_ADDED:
+         pad_added(e.gdevice.which);
+@@ -785,14 +847,16 @@
+         break;
+     case SDL_EVENT_KEY_DOWN: {
+         SDL_Scancode k = e.key.scancode;
++        controls::last_pad = 0;
+         if (k == SDL_SCANCODE_F12 && !e.key.repeat) save_shot();
+         if ((k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) && !e.key.repeat) {
+             SDL_SetWindowFullscreen(g_win, !(SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN));
+             break;
+         }
+-        bool back = k == SDL_SCANCODE_AC_BACK || (k == SDL_SCANCODE_ESCAPE && !escape_is_a_button());
++        bool back = k == SDL_SCANCODE_AC_BACK || (k == SDL_SCANCODE_ESCAPE && (!escape_is_a_button() || (e.key.mod & SDL_KMOD_SHIFT)));
+         if (!g_menu_open) {
+             if (back && !e.key.repeat) menu_open();
++            else if (!back) remember_combat_press(e);
+             break;
+         }
+         on_menu_key(k == SDL_SCANCODE_UP ? -1 : k == SDL_SCANCODE_DOWN ? 1 : 0,
+@@ -802,8 +866,10 @@
+     }
+     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
+         int b = e.gbutton.button;
++        controls::last_pad = e.gbutton.which;
+         if (!g_menu_open) {
+             if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) menu_open();
++            else remember_combat_press(e);
+             break;
+         }
+         on_menu_key(b == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0,
+@@ -814,9 +880,10 @@
+     }
+     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+         if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
++            controls::last_pad = 0;
+             float x = e.button.x, y = e.button.y;
+             SDL_RenderCoordinatesFromWindow(g_ren, e.button.x, e.button.y, &x, &y);
+-            menu_tap(x, y, 0);
++            menu_tap(x, y);
+         }
+         break;
+     case SDL_EVENT_FINGER_DOWN:
+@@ -824,12 +891,7 @@
+         g_touchscreen = true;
+         float x = e.tfinger.x * g_out_w, y = e.tfinger.y * g_out_h;
+         if (g_menu_open) {
+-            if (e.type == SDL_EVENT_FINGER_DOWN) menu_tap(x, y, e.tfinger.fingerID);
+-            else if (g_slider_finger && e.tfinger.fingerID == g_slider_finger) {
+-                MenuLayout l = menu_layout();
+-                for (auto& r : l.rows)
+-                    if (r.id == M_SIZE) slide(l, r, x);
+-            }
++            if (e.type == SDL_EVENT_FINGER_DOWN) menu_tap(x, y);
+             break;
+         }
+         TouchLayout l = pad_layout();
+@@ -851,7 +913,6 @@
+     case SDL_EVENT_FINGER_CANCELED:
+         if (e.type == SDL_EVENT_FINGER_UP && g_unread.count(e.tfinger.fingerID)) g_lifted.push_back(e.tfinger.fingerID);
+         else g_fingers.erase(e.tfinger.fingerID);
+-        if (e.tfinger.fingerID == g_slider_finger) g_slider_finger = 0;
          break;
      }
-+    case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
-     case M_MENU_BUTTON: setting_change("menu_button", g_settings.flag("touch", "menu_button") ? "false" : "true"); break;
-     }
  }
-
- // Left and right: a step along a choice or the slider, a switch set off or on.
- static void menu_adjust(MenuId id, int dir) {
--    if (id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
-+    if (id == M_PICTURE_SCALE || id == M_VSYNC || id == M_REFLEX || id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
-     else if (id == M_SIZE) pad_size_set(g_settings.number("touch", "size") + 10 * dir);
-+    else if (id == M_EARLY_SPRITES) set_early_sprites(dir > 0);
-     else if (id == M_MENU_BUTTON) setting_change("menu_button", dir > 0 ? "true" : "false");
- }
-
-@@ -861,7 +917,6 @@
+@@ -861,7 +922,6 @@
      SDL_Event e;
      HostCall in("SDL_PollEvent");
      while (SDL_PollEvent(&e)) on_event(e);
@@ -384,16 +738,63 @@
  }
 
  // ---- drawing ----------------------------------------------------------------------------------
-@@ -992,7 +1047,7 @@
+@@ -939,6 +999,7 @@
+ }
+
+ static void draw_menu() {
++    if (controls::active) { controls::draw(); return; }
+     const SDL_FColor panel = rgba(0.09f, 0.1f, 0.13f, 0.97f), row = rgba(0.15f, 0.16f, 0.2f, 1), well = rgba(0.1f, 0.11f, 0.14f, 1);
+     const SDL_FColor accent = rgba(0.27f, 0.47f, 0.95f, 1), ring = rgba(0.6f, 0.74f, 1, 1), text = rgba(0.95f, 0.96f, 0.98f, 1);
+     const SDL_FColor muted = rgba(0.6f, 0.63f, 0.69f, 1), knob = rgba(0.97f, 0.97f, 0.99f, 1), off = rgba(0.3f, 0.31f, 0.36f, 1);
+@@ -949,9 +1010,10 @@
+     float u = l.u;
+     ui_fill_rounded(l.panel, 22 * u, panel);
+     ui_text(l.panel.x + 20 * u, l.title_y, 26 * u, "Paused", text, true, UiAlign::Left);
+-    ui_text(l.panel.x + l.panel.w - 20 * u, l.title_y, 13 * u, "Back to resume", muted, false, UiAlign::Right);
++    ui_fill_rounded(l.back_button, 10 * u, row);
++    ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back to game", text, true);
+     for (int c = 0; c < 2; ++c)
+-        ui_text(l.column_x[c], l.section_y[c], 12 * u, c == 0 ? "GAME" : "TOUCH CONTROLS", muted, true, UiAlign::Left);
++        ui_text(l.column_x[c], l.section_y[c], 12 * u, c == 0 ? "GAME" : "CONTROLS", muted, true, UiAlign::Left);
+     g_menu_at = std::clamp(g_menu_at, 0, (int)l.rows.size() - 1);
+     for (size_t i = 0; i < l.rows.size(); ++i) {
+         const MenuRow& r = l.rows[i];
+@@ -963,7 +1025,7 @@
+         SDL_FRect a = control_area(l, r);
+         switch (r.control) {
+         case Control::Action:
+-            if (r.id == M_SAVES) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
++            if (r.id == M_SAVES || r.id == M_CONTROLS) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
+             break;
+         case Control::Choice: {
+             ui_fill_rounded(a, a.h / 2, well);
+@@ -975,24 +1037,8 @@
+             }
              break;
          }
+-        case Control::Slider: {
+-            int size = g_settings.number("touch", "size");
+-            float label_w = ui_text_width(16 * u, menu_label(r.id), true);
+-            ui_text(r.r.x + 16 * u + label_w + 10 * u, cy, 14 * u, std::to_string(size) + "%", muted, false, UiAlign::Left);
+-            float b = a.h / 2;
+-            ui_fill_circle(a.x + b, cy, b, well);
+-            ui_fill_circle(a.x + a.w - b, cy, b, well);
+-            ui_text(a.x + b, cy, 18 * u, "−", text, true);
+-            ui_text(a.x + a.w - b, cy, 18 * u, "+", text, true);
+-            SDL_FRect t = slider_track(l, r);
+-            float f = (size - 50) / 150.0f, x = t.x + f * t.w;
+-            ui_fill_rounded({t.x, cy - 3 * u, t.w, 6 * u}, 3 * u, off);
+-            ui_fill_rounded({t.x, cy - 3 * u, x - t.x, 6 * u}, 3 * u, accent);
+-            ui_fill_circle(x, cy, 10 * u, knob);
+-            break;
+-        }
          case Control::Switch: {
 -            bool on = g_settings.flag("touch", "menu_button");
-+            bool on = r.id == M_EARLY_SPRITES ? terra_early_sprites : g_settings.flag("touch", "menu_button");
++            bool on = terra_early_sprites;
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1002,7 +1057,6 @@
+@@ -1002,7 +1048,6 @@
      }
  }
 
@@ -401,7 +802,7 @@
 
  // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
  // run is getting to and how far it has got.
-@@ -1054,12 +1108,16 @@
+@@ -1054,12 +1099,16 @@
  }
 
  // The last picture and what goes over it.
@@ -415,12 +816,12 @@
 -    if (g_tex) SDL_RenderTexture(g_ren, g_tex, nullptr, &g_dst);
 +    if (g_tex) {
 +        SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), integer_picture);
-+        SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++        if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
 +    }
      if (sat_resuming()) draw_catching_up();
      else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
      if (g_menu_open) draw_menu();
-@@ -1075,7 +1133,9 @@
+@@ -1075,7 +1124,9 @@
      }
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
@@ -430,7 +831,7 @@
  }
 
  // The menu, open until it is closed; the game waits.
-@@ -1099,32 +1159,35 @@
+@@ -1099,32 +1150,36 @@
      read_pads();
  }
 
@@ -448,6 +849,7 @@
  static void present(const Frame& f) {
      g_last = &f;
 -    if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) {
++    crt_dirty = true;
 +    if (!present_this_field || (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
          events();
          if (g_menu_open) menu_loop();
@@ -463,7 +865,7 @@
          g_tex_w = f.w;
          g_tex_h = f.h;
      }
-     SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);
+-    SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);
 -    int ww = 0, wh = 0;
 -    SDL_GetCurrentRenderOutputSize(g_ren, &ww, &wh);
 -    // the TV's 4:3 screen, as large as the window allows, centred; a PAL TV
@@ -474,11 +876,12 @@
 -    int ph = sh * f.h / tv_lines;
 -    g_dst = {(float)((ww - sw) / 2), (float)((wh - ph) / 2), (float)sw, (float)ph};
 -    draw();
++    if (!active_crt) SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);
 +    draw(true);
      events();
      if (g_menu_open) menu_loop();
  }
-@@ -1137,14 +1200,31 @@
+@@ -1137,14 +1192,31 @@
  void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
 
  void host_pace(uint64_t now) {
@@ -513,3 +916,43 @@
 -}
 +    if (present_this_field && visible) reflex::begin();
 +}
+--- a/video.cpp
++++ b/video.cpp
+@@ -93,6 +93,8 @@
+     if (shot) write_png(g_cfg.out + "/shot-" + n + ".png", g_frame);
+     if (show) {
+         movie_frame(g_frame);
++        extern void terra_rank_field(Frame&);
++        terra_rank_field(g_frame);
+         host_present(g_frame);
+     }
+     scu_raise(IRQ_VBLANK_IN);
+@@ -157,6 +157,10 @@
+
+ void video_write(uint32_t a, uint32_t v, int size) {
+     if (a < 0x05B01000u) { sound_write(a, v, size); return; }
++    if (a >= 0x05C00000u && a < 0x05C80000u) {
++        extern void vdp1_before_cpu_write();
++        vdp1_before_cpu_write();
++    }
+     uint32_t off;
+     if (uint8_t* p = area(a, off)) { mem_wr(p, off, v, size); return; }
+     if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -82,6 +82,15 @@
+     return g_vtime;
+ }
+
++// Include the master CPU work issued since the last device poll. A texture
++// write can land between fetches in a command list within that interval.
++uint64_t vdp1_bus_time() {
++    if (g_cfg.realtime) return sat_now();
++    if (g_master.budget < 0 || g_cpu != &g_master) return g_vtime;
++    const int issued = slice(g_vtime) - g_master.budget;
++    return g_vtime + (issued > 0 ? issued * kNsPerSafePoint : 0);
++}
++
+ static void vprint(const char* tag, const char* fmt, va_list ap) {
+     std::fprintf(stderr, "[%8.3f %s] ", sat_now() / 1e9, tag);
+     std::vfprintf(stderr, fmt, ap);
