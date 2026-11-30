@@ -1,12 +1,40 @@
 --- a/onchip.cpp
 +++ b/onchip.cpp
-@@ -175,6 +175,9 @@
-     }
-     wr(o, 0x104, (uint32_t)q, 4); wr(o, 0x114, (uint32_t)q, 4);
-     wr(o, 0x110, (uint32_t)r, 4);
-+    // The game reads these independently writable result shadows during vector normalization.
-+    wr(o, 0x118, (uint32_t)r, 4);
-+    wr(o, 0x11C, (uint32_t)q, 4);
+@@ -15,6 +15,7 @@
+ // and VCRWDT's vector.
+ #include "saturn.h"
+ #include "state.h"
++#include "division.h"
+
+ struct OnChip {
+     uint8_t regs[0x200];
+@@ -160,21 +161,14 @@
+ }
+
+ static void divide(OnChip& o, bool wide) {
+-    int32_t dvsr = (int32_t)rd(o, 0x100, 4);
+-    int64_t n = wide ? (int64_t)((uint64_t)rd(o, 0x110, 4) << 32 | rd(o, 0x114, 4)) : (int32_t)rd(o, 0x104, 4);
+-    int64_t q, r;
+-    bool ovf = dvsr == 0;
+-    if (!ovf) {
+-        q = n / dvsr; r = n % dvsr;
+-        ovf = q > INT32_MAX || q < INT32_MIN;
+-    }
+-    if (ovf) {
+-        wr(o, 0x108, rd(o, 0x108, 4) | 1, 4);
+-        q = ((n < 0) != (dvsr < 0)) ? INT32_MIN : INT32_MAX;
+-        r = 0;
+-    }
+-    wr(o, 0x104, (uint32_t)q, 4); wr(o, 0x114, (uint32_t)q, 4);
+-    wr(o, 0x110, (uint32_t)r, 4);
++    const auto result = terra_divide(rd(o, 0x110, 4), rd(o, 0x114, 4),
++                                     int32_t(rd(o, 0x100, 4)), wide, (rd(o, 0x108, 4) & 2) != 0);
++    if (result.overflow) wr(o, 0x108, rd(o, 0x108, 4) | 1, 4);
++    wr(o, 0x104, result.quotient, 4);
++    wr(o, 0x114, result.quotient, 4);
++    wr(o, 0x110, result.remainder, 4);
++    wr(o, 0x118, result.remainder, 4);
++    wr(o, 0x11C, result.quotient, 4);
      // the unit's registers are mirrored at +0x20
      for (uint32_t k = 0x100; k < 0x120; k += 4) wr(o, k + 0x20, rd(o, k, 4), 4);
  }

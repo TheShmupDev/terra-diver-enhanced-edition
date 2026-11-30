@@ -24,24 +24,38 @@ static fs::path find_disc(const fs::path& base) {
 }
 
 int main(int argc, char** argv) {
-    for (int i = 1; i < argc; ++i)
-        if (std::string_view(argv[i]) == "--cue") return terra_saturn_main(argc, argv);
     try {
-        fs::path base = fs::absolute(argv[0]).parent_path();
-#ifdef TERRA_HAS_SDL
-        if (const char* executable_dir = SDL_GetBasePath()) base = fs::u8path(executable_dir);
-#endif
-        fs::path disc = find_disc(base);
-        if (disc.empty()) {
-            std::fprintf(stderr, "Terra Diver needs the Japanese Rev A disc. Import it with port.py prepare or pass --cue followed by its path.\n");
-            return 2;
+        std::vector<char*> args{argv[0]};
+        bool accurate_drive = true;
+        bool supplied_disc = false;
+        for (int i = 1; i < argc; ++i) {
+            const std::string_view arg(argv[i]);
+            if (arg == "--accurate-drive" || arg == "--fast-drive") {
+                accurate_drive = arg == "--accurate-drive";
+            } else {
+                supplied_disc |= arg == "--cue";
+                args.push_back(argv[i]);
+            }
         }
-        std::string option = "--cue", cue = disc.string();
-        std::vector<char*> args(argv, argv + argc);
-        args.push_back(option.data());
-        args.push_back(cue.data());
+        std::string drive_option = "--accurate-drive", cue_option = "--cue", cue;
+        if (accurate_drive) args.push_back(drive_option.data());
+        if (!supplied_disc) {
+            fs::path base = fs::absolute(argv[0]).parent_path();
+#ifdef TERRA_HAS_SDL
+            if (const char* executable_dir = SDL_GetBasePath()) base = fs::u8path(executable_dir);
+#endif
+            const fs::path disc = find_disc(base);
+            if (disc.empty()) {
+                std::fprintf(stderr, "Terra Diver needs the Japanese Rev A disc. Import it with port.py prepare or pass --cue followed by its path.\n");
+                return 2;
+            }
+            cue = disc.string();
+            args.push_back(cue_option.data());
+            args.push_back(cue.data());
+        }
+        const int count = static_cast<int>(args.size());
         args.push_back(nullptr);
-        return terra_saturn_main(argc + 2, args.data());
+        return terra_saturn_main(count, args.data());
     } catch (const fs::filesystem_error& error) {
         std::fprintf(stderr, "Terra Diver: %s\n", error.what());
         return 2;

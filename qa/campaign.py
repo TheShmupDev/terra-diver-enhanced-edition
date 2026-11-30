@@ -10,7 +10,7 @@ CHECKPOINTS = (10000, 22000, 34000, 46000, 58000, 70000, 82000, 94000, 106000,
                *range(116000, 152001, 2000), 160000, 170000, LAST_FRAME)
 
 
-def campaign_input():
+def campaign_input(alternate_weapons=False):
     events = {1450: 'START', 1460: '', 1670: 'START', 1680: '', 1850: 'A', 1860: '',
               2050: 'A', 2060: '', 2290: 'A', 2300: ''}
     last = ''
@@ -24,7 +24,17 @@ def campaign_input():
         pulse = (frame - 2980) % 200
         fire = 'A' if pulse < 120 or pulse % 30 < 10 else ''
         bomb = 'B' if frame in (3800, 5800, 8200) else ''
-        buttons = '+'.join(k for k in (move, fire, bomb) if k)
+        vertical = switch = ''
+        if alternate_weapons:
+            y_phase = (frame - 2980) % 720
+            if y_phase < 80:
+                vertical = 'UP'
+            elif 360 <= y_phase < 440:
+                vertical = 'DOWN'
+            switch = 'C' if (frame - 3120) % 1000 == 0 else ''
+            if (frame - 5800) % 3200 == 0:
+                bomb = 'B'
+        buttons = '+'.join(k for k in (move, vertical, fire, switch, bomb) if k)
         if buttons != last:
             events[frame] = buttons
             last = buttons
@@ -36,7 +46,7 @@ def run(binary, cue, out):
     replay = out / 'campaign.input'
     replay.write_text(campaign_input())
     settings = Path(__file__).with_name('original-video.ini').resolve()
-    args = [str(binary), '--cue', str(cue), '--headless', '--settings', str(settings), '--save', '-',
+    args = [str(binary), '--fast-drive', '--cue', str(cue), '--headless', '--settings', str(settings), '--save', '-',
             '--clock', '1997-01-28T12:00:00', '--input', '@' + str(replay), '--cheat', 'SOQ:060C55AC=03', '--vblanks', str(LAST_FRAME),
             '--out', str(out), '--shot', ','.join(map(str, CHECKPOINTS)), '--coverage', str(out / 'coverage.tsv')]
     with (out / 'log.txt').open('wb') as log:

@@ -1,0 +1,33 @@
+--- a/bios.cpp
++++ b/bios.cpp
+@@ -169,15 +169,26 @@
+ // IP.BIN's 1st read address, with its master stack, without the area check.
+ static const uint32_t kRomLogo = 0x00002000;
+
+-// The ROM starts with the power-on and then the manual reset vectors, each a PC then an SP.
+-static const uint8_t kResetVectors[16] = {0x20, 0x00, 0x02, 0x00, 0x06, 0x00, 0x20, 0x00,
+-                                          0x20, 0x00, 0x02, 0x00, 0x06, 0x00, 0x20, 0x00};
++// Japanese Saturn 1.01 exception-vector addresses. The game reads the
++// low half of a default vector while initializing a new enemy's rotation.
++static uint8_t exception_vector_byte(uint32_t address) {
++    if (address >= 0x200) return 0;
++    uint32_t handler;
++    switch (address / 4) {
++    case 0: case 2: handler = 0x20000200; break;
++    case 1: case 3: handler = 0x06002000; break;
++    case 4: case 6: case 9: case 10: handler = 0x20000222; break;
++    case 11: handler = 0x20000534; break;
++    default: handler = 0x20000226; break;
++    }
++    return uint8_t(handler >> (8 * (3 - (address & 3))));
++}
+
+ uint32_t bios_rom_read(uint32_t a, int size) {
+     if (size == 4 && (a == 0x5E4 || a == 0x5E8 || a == 0x5EC)) return kRomLogo + a;
+     uint32_t v = 0;
+-    for (int i = 0; i < size; ++i) v = v << 8 | (a + i < sizeof kResetVectors ? kResetVectors[a + i] : 0);
++    for (int i = 0; i < size; ++i) v = v << 8 | exception_vector_byte(a + i);
+     return v;
+ }
+
+ bool bios_call(SH2Context& c, uint32_t addr) {

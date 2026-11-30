@@ -59,7 +59,7 @@ python3 port.py prepare "/path/to/Soukyuu Gurentai (Japan) (Rev A).cue"
 python3 port.py build
 ```
 
-Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. The supported disc identifies itself as `T-10616G V2.000`. Keep the CUE and its BIN files together. The first build generates the game code and writes the executable to `build/host/TerraDiver` (or `TerraDiver.exe` on Windows). It opens the registered disc automatically. You can pass `--cue "/path/to/disc.cue"` to choose another copy of the same revision. The optional `--accurate-drive` switch enables double-speed Saturn data reads and seek delays. It changes when scripted button presses reach menus. A separate 180,000-field macOS replay with this switch reached the ending and ranking screens and exercised all eight modules. The standard launch uses accelerated loading. If SDL3 is installed outside CMake's search path, append `-- -DSDL3_DIR=/path/to/lib/cmake/SDL3` to the build command.
+Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. The supported disc identifies itself as `T-10616G V2.000`. Keep the CUE and its BIN files together. The first build generates the game code and writes the executable to `build/host/TerraDiver` (or `TerraDiver.exe` on Windows). It opens the registered disc automatically. You can pass `--cue "/path/to/disc.cue"` to choose another copy of the same revision. The standard launch uses Saturn double-speed data reads and seek delays. The game reads its battery clock at stage entry, and streams data during the final stage. The optional `--fast-drive` switch accelerates reads and skips seeks, changing menu timing, random seeds and some final-stage encounters. The historical fixed-field screenshot and host-input tests explicitly select the accelerated mode. The visible-response test runs at Saturn drive speed. If SDL3 is installed outside CMake's search path, append `-- -DSDL3_DIR=/path/to/lib/cmake/SDL3` to the build command.
 
 `tools/package.py` creates the application or portable folder from a built executable and its matching SDL3 shared library. Run it on macOS when creating the signed Mac app. For example, on Linux:
 
@@ -98,6 +98,34 @@ To compare the native background and sprite composition across the campaign usin
 cmake --build build/host --target terra_compare_layers
 python3 qa/reference_layers.py record /path/to/mednafen_saturn_libretro.so /path/to/bios "/path/to/game.cue" private/reference-layers
 python3 qa/reference_layers.py check build/host/terra_compare_layers private/reference-layers
+```
+
+## Compare scoring and boss behavior
+
+The gameplay replay runs each ship from a clean boot through the six combat stages and into the ending. The reference plays the Japanese Rev A disc in Beetle Saturn. Both sides use three spare lives during this campaign. Movement, weapon inputs and bombs go through the controller. The native comparison supplies the clock value read at each stage entry so each side starts that stage with the same random sequence.
+
+The comparison checks score, player position, spare lives, bomb stock, difficulty rank, random state, spawn and destruction counts, draw count and every byte of each occupied enemy record. It samples at video refreshes and aligns the samples by the game's own update counter. The JSON report identifies the first difference, the number of affected updates and the number of refreshes spent on each update. The strict comparison exits with a failure when any measurement differs. The native QA controller runs on macOS or Linux.
+
+Add `--alternate-weapons` to the recording command for a second route with vertical movement, repeated bombs and C-button switches between the wide and focused targeting webs. The comparison reads the actual controller inputs from the recording. [Japanese Saturn instruction manual, controls on page 5](https://bdjogos.com.br/manuais/244-sokyugurentai-sega-saturn-manual-jpn.pdf)
+
+```sh
+for ship in 1 2 3; do
+    python3 qa/behavior.py record /path/to/mednafen_saturn_libretro.so /path/to/bios "/path/to/game.cue" "$ship" "private/ship-$ship.csv.gz"
+    python3 qa/behavior.py compare build/host/TerraDiver "/path/to/game.cue" "private/ship-$ship.csv.gz" "$ship" "private/ship-$ship.json"
+done
+c++ -std=c++17 qa/division.cpp -o private/check-division && private/check-division
+cmake --build build/host --target terra_check_cd_dma && build/host/terra_check_cd_dma
+```
+
+For an instruction-level comparison, build diagnostic copies from the existing Ninja game build and the built reference checkout. The command below uses the macOS core filename. Both probes capture a SHA-256 of the occupied enemy slots at the instruction that advances the stage counter. This samples the same point in an update even when the machines reach video refresh at different points in that update. The probes write to the path in `TERRA_BOUNDARY_LOG`.
+
+```sh
+python3 qa/behavior_boundary.py build build/host /path/to/beetle-saturn-libretro private/probes
+TERRA_BOUNDARY_LOG="$PWD/private/original-enemies.bin" python3 qa/behavior.py record \
+    private/probes/mednafen_saturn_libretro.dylib /path/to/bios "/path/to/game.cue" 1 private/ship-1.csv.gz
+TERRA_BOUNDARY_LOG="$PWD/private/native-enemies.bin" python3 qa/behavior.py compare \
+    private/probes/TerraDiver "/path/to/game.cue" private/ship-1.csv.gz 1 private/ship-1.json
+python3 qa/behavior_boundary.py compare private/native-enemies.bin private/original-enemies.bin
 ```
 
 The original implementation milestones and reference criteria are in the [porting plan](PORTING_PLAN.md).

@@ -20,7 +20,7 @@ def verify(binary, cue, out, capture_all=False):
     route = (HERE / 'stage1.input').resolve()
     settings = Path(__file__).with_name('original-video.ini').resolve()
     captures = (*FRAMES[:2], *PILOT_FIELDS, *range(STAGE_FIELDS[0], STAGE_FIELDS[-1] + 1)) if capture_all else FRAMES
-    args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--headless', '--settings', str(settings), '--save', '-',
+    args = [str(binary.resolve()), '--fast-drive', '--cue', str(cue.resolve()), '--headless', '--settings', str(settings), '--save', '-',
             '--clock', '1997-01-28T12:00:00', '--input', '@' + str(route), '--vblanks', '4800',
             '--shot', ','.join(map(str, captures)), '--coverage', str(out / 'coverage.tsv'),
             '--wav', str(out / 'audio.wav'), '--out', str(out)]

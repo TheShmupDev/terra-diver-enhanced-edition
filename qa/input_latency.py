@@ -33,7 +33,7 @@ def measure(binary, cue, count):
         work = Path(tmp)
         record, log = work / 'input.txt', work / 'run.log'
         replay = Path(__file__).with_name('stage1.input').resolve()
-        args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--save', '-', '--settings', '-',
+        args = [str(binary.resolve()), '--fast-drive', '--cue', str(cue.resolve()), '--save', '-', '--settings', '-',
                 '--clock', '1997-01-28T12:00:00', '--input', '@' + str(replay), '--resume', '2980',
                 '--record-input', str(record), '--scale', '1', '--out', str(work)]
         with log.open('wb') as stream, subprocess.Popen(args, stdout=stream, stderr=stream,

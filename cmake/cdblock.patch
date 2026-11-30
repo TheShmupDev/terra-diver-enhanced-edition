@@ -1,0 +1,118 @@
+--- a/cdblock.cpp
++++ b/cdblock.cpp
+@@ -249,9 +249,12 @@
+     } else if (g_fs_done && now >= g_seek_from) {
+         g_status = ST_SEEK;
+     }
+-    if (g_pause_at && now >= g_pause_at) g_status = ST_PAUSE, g_pause_at = 0;
++    if (g_pause_at && now >= g_pause_at) {
++        g_status = ST_PAUSE;
++        g_pause_at = g_seek_until = 0;
++    }
+     if (g_status == ST_BUSY && g_seek_until && now >= g_seek_from) g_status = ST_SEEK;
+-    if (g_status == ST_SEEK && g_seek_until && now >= g_seek_until) {
++    if (g_status == ST_SEEK && g_seek_until && !g_pause_at && now >= g_seek_until) {
+         g_status = ST_PLAY;
+         g_play_t0 = now;
+         g_seek_until = 0;
+@@ -458,8 +461,29 @@
+             }
+         } else {
+             g_pause_at = 0;
+-            if (pos == 0) g_status = ST_STANDBY, g_is_cdrom = true, g_cdrom_clear_at = 0;
+-            else g_fad = pos & 0x800000 ? pos & 0x7FFFFF : track_fad(pos >> 8, false), g_status = ST_PAUSE;
++            g_seek_until = 0;
++            if (pos == 0) {
++                g_status = ST_STANDBY;
++                g_is_cdrom = true;
++                g_cdrom_clear_at = 0;
++            } else {
++                const uint32_t target = pos & 0x800000 ? pos & 0x7FFFFF : track_fad(pos >> 8, false);
++                if (g_cfg.accurate_drive) {
++                    // A positioned Seek Disc runs the pickup even when the next
++                    // Play Disc starts at the same FAD. Its empty play range
++                    // ends in PAUSE without delivering data or raising PEND.
++                    const uint64_t now = sat_now();
++                    const int rate = cdrom_is_audio(target) ? 75 : cd_data_rate();
++                    uint64_t busy;
++                    g_seek_until = now + cd_seek_ns(g_fad, target, rate, &busy);
++                    g_seek_from = now + busy;
++                    g_pause_at = cd_pause_ns(g_seek_until, g_seek_until, rate) + 1000000000ull / rate;
++                    g_status = ST_BUSY;
++                } else {
++                    g_status = ST_PAUSE;
++                }
++                g_fad = target;
++            }
+         }
+         report();
+         g_hirq |= CMOK;
+--- a/scu.cpp
++++ b/scu.cpp
+@@ -102,7 +102,10 @@
+     }
+ }
+
++#include "cd_dma.inc"
++
+ static void dma_run(int lvl) {
++    if (cd_dma[lvl].remaining) return;
+     Dma& d = g_dma[lvl];
+     uint32_t radd = (d.ad >> 8 & 1) ? 4 : 0;
+     uint32_t wadd = (d.ad & 7) ? 1u << (d.ad & 7) : 0;
+@@ -122,6 +125,14 @@
+         uint32_t cnt = d.c & (lvl ? 0xFFF : 0xFFFFF);
+         if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
+         uint32_t src = d.r, dst = d.w;
++        const bool cd_port = src == 0x05818000u || src == 0x05898000u;
++        if (g_cfg.accurate_drive && cd_port && !radd) {
++            cd_dma_tick();
++            if (!cd_dma_active) cd_dma_time = sat_now();
++            cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
++            cd_dma_active |= 0x10u << (4 * lvl);
++            return;
++        }
+         copy(src, dst, cnt, radd, wadd);
+         sat_trace("SCU DMA %d: %X bytes %08X -> %08X", lvl, cnt, d.r, d.w);
+         if (d.md >> 16 & 1) d.r = src;
+@@ -140,6 +151,7 @@
+ // interrupt raised again before it is taken is one interrupt, so at the
+ // runtime's poll rate timer 1 comes about once a poll.
+ void scu_line(int line) {
++    cd_dma_tick();
+     if (!(g_t1md & 1)) return;
+     bool t0 = line == (int)(g_t0c & 0x3FF);
+     if (t0) scu_raise(IRQ_TIMER0);
+@@ -164,7 +176,7 @@
+         }
+     }
+     switch (off) {
+-    case 0x7C: return 0;                        // DSTA: nothing in progress
++    case 0x7C: return cd_dma_status();
+     case 0x80: case 0x84: case 0x88: case 0x8C: return scu_dsp_read(off);
+     case 0x90: return g_t0c;
+     case 0x94: return g_t1s;
+@@ -201,6 +213,11 @@
+     }
+     switch (off) {
+     case 0x60:                                  // DSTP: stop
++        if (v & 1) {
++            cd_dma_tick();
++            for (auto& transfer : cd_dma) transfer = {};
++            cd_dma_active = 0;
++        }
+         return;
+     case 0x90: g_t0c = v; return;
+     case 0x94: g_t1s = v; return;
+@@ -219,4 +236,10 @@
+
+ void scu_state(State& s) {
+     s(g_ist), s(g_ims), s(g_t0c), s(g_t1s), s(g_t1md), s(g_regs), s(g_dma);
+-}
++    if (!s.loading || s.pos < s.data.size()) {
++        s(cd_dma), s(cd_dma_time), s(cd_dma_active);
++    } else {
++        for (auto& transfer : cd_dma) transfer = {};
++        cd_dma_active = 0;
++    }
++}

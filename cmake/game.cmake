@@ -48,6 +48,8 @@ function(terra_patch_runtime patch_name)
                     WORKING_DIRECTORY "${staging}" COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 
+terra_patch_runtime(bios "saturn_machine|machine/bios.cpp")
+terra_patch_runtime(cdblock "saturn_machine|machine/cdblock.cpp" "saturn_machine|machine/scu.cpp")
 terra_patch_runtime(divu "saturn_machine|machine/onchip.cpp")
 terra_patch_runtime(vdp2 "saturn_machine|video/vdp2.cpp")
 target_include_directories(saturn_machine PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
@@ -72,6 +74,11 @@ add_executable(terra_compare_layers EXCLUDE_FROM_ALL
 target_include_directories(terra_compare_layers PRIVATE
     "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 target_link_libraries(terra_compare_layers PRIVATE Threads::Threads)
+add_executable(terra_check_cd_dma EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/cd_dma.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp")
+target_include_directories(terra_check_cd_dma PRIVATE
+    "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 if(MINGW)
     foreach(target saturn terra_compare_layers)
         target_link_options(${target} PRIVATE -static-libgcc -static-libstdc++ -static)

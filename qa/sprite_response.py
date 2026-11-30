@@ -5,14 +5,15 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-PRESS = 3350
+PRESS = 4305
 FIELDS = range(PRESS - 1, PRESS + 7)
 
 
 def capture(binary, cue, out, action, original):
     out.mkdir()
+    # Confirm the stage in the menu, then let the Saturn-speed load complete.
     steps = [s for s in (HERE / 'stage1.input').read_text().strip().split(',')
-             if int(s.split(':')[0]) < PRESS - 90]
+             if int(s.split(':')[0]) < 3200]
     steps.extend([f'{PRESS - 90}:', f'{PRESS}:{action}'])
     command = [str(binary), '--cue', str(cue), '--headless', '--save', '-',
                '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps),
