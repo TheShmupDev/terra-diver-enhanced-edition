@@ -6,10 +6,6 @@ if(SDL3_FOUND)
     target_compile_definitions(saturn PRIVATE TERRA_HAS_SDL)
     target_link_libraries(saturn SDL3::SDL3)
 endif()
-if(MINGW)
-    target_link_options(saturn PRIVATE -static-libgcc -static-libstdc++ -static)
-endif()
-
 # Stage code is banked into one address range. Resolve register-indirect calls
 # made by translated code against the stage image currently present in RAM.
 target_compile_definitions(recomp PRIVATE sh2_call=terra_call)
@@ -52,6 +48,7 @@ function(terra_patch_runtime patch_name)
                     WORKING_DIRECTORY "${staging}" COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 
+terra_patch_runtime(divu "saturn_machine|machine/onchip.cpp")
 terra_patch_runtime(vdp2 "saturn_machine|video/vdp2.cpp")
 target_include_directories(saturn_machine PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 if(SDL3_FOUND)
@@ -66,4 +63,17 @@ if(SDL3_FOUND)
         target_sources(saturn_host PRIVATE "${terra_desktop}/metal_queue.mm")
         target_link_libraries(saturn "-framework QuartzCore" "-framework Foundation")
     endif()
+endif()
+
+# Optional original-disc QA, linked against the same compositor as the game.
+add_executable(terra_compare_layers EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/compose_snapshot.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-vdp2/vdp2.cpp")
+target_include_directories(terra_compare_layers PRIVATE
+    "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
+target_link_libraries(terra_compare_layers PRIVATE Threads::Threads)
+if(MINGW)
+    foreach(target saturn terra_compare_layers)
+        target_link_options(${target} PRIVATE -static-libgcc -static-libstdc++ -static)
+    endforeach()
 endif()

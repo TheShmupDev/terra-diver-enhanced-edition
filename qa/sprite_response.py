@@ -17,8 +17,11 @@ def capture(binary, cue, out, action, original):
     command = [str(binary), '--cue', str(cue), '--headless', '--save', '-',
                '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps),
                '--shot', ','.join(map(str, FIELDS)), '--vblanks', str(max(FIELDS)), '--out', str(out)]
-    if original:
-        command.extend(['--settings', str(HERE / 'original-video.ini')])
+    settings = HERE / 'original-video.ini'
+    if not original:
+        settings = out / 'early.ini'
+        settings.write_text('[display]\nearly_sprites = true\n')
+    command.extend(['--settings', str(settings)])
     log = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
     if log.returncode:
         raise RuntimeError(log.stdout.decode(errors='replace')[-1200:])

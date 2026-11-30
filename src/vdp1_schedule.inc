@@ -1,0 +1,67 @@
+// Advance the command list on the VDP1 clock. The CPU streams sprite textures
+// during active display, so each command must see VRAM at its own fetch time.
+static constexpr uint32_t list_done = 0x80000;
+static uint32_t command_address = list_done, return_address, commands_fetched;
+static uint64_t draw_start;
+
+static void draw() {
+    g_reg[EDSR] = uint16_t((g_reg[EDSR] >> 1) & 1);
+    if ((g_reg[TVMR] & 3) == 3) sat_fatal("VDP1: unsupported TVMR %04X", g_reg[TVMR]);
+    g_fb8 = g_reg[TVMR] & 1;
+    g_target = g_fb[g_draw_fb];
+    g_hi_on[g_draw_fb] = g_reg[FBCR] & 8;
+    g_hi_target = g_hi_on[g_draw_fb] ? g_hi[g_draw_fb] : nullptr;
+    g_dil = (g_reg[FBCR] >> 2) & 1;
+    if (g_cfg.interp)
+        g_rec_cur.draws.push_back({g_sys_x, g_sys_y, g_ux0, g_uy0, g_ux1, g_uy1, g_local_x, g_local_y, {}});
+    command_address = commands_fetched = 0;
+    return_address = list_done;
+    g_draw_steps = g_draw_cycles = g_dta = 0;
+    draw_start = g_draw_end = sat_now();
+    completed_list = false;
+    g_drawing = true;
+    ++g_draws;
+}
+
+static void advance_commands(uint64_t now) {
+    while (command_address != list_done && now >= g_draw_end) {
+        const uint32_t address = command_address;
+        const uint16_t control = vw(address);
+        g_reg[COPR] = uint16_t(address >> 3);
+        g_draw_cycles += 16;
+        ++commands_fetched;
+        if ((control & 0x8000) || commands_fetched >= 20000 || g_draw_steps >= kDrawSteps) {
+            completed_list = (control & 0x8000) != 0;
+            command_address = list_done;
+            g_reg[LOPR] = g_reg[COPR];
+            g_next_keys.clear();
+        } else {
+            const uint8_t* bytes = g_vdp1_vram + address;
+            if (!(control & 0x4000)) {
+                command(bytes, address);
+                if (g_cfg.interp && !g_rec_cur.draws.empty()) {
+                    RecCmd rc{};
+                    rc.addr = address;
+                    rc.key = address / 32 < g_next_keys.size() ? g_next_keys[address / 32] : 0;
+                    std::copy_n(bytes, 32, rc.b);
+                    g_rec_cur.draws.back().cmds.push_back(rc);
+                }
+            }
+            const uint32_t link = (uint32_t(vw(address + 2)) << 3) & 0x7FFE0;
+            switch ((control >> 12) & 3) {
+            case 0: command_address = address + 32; break;
+            case 1: command_address = link; break;
+            case 2:
+                if (return_address == list_done) return_address = (address + 32) & 0x7FFE0;
+                command_address = link;
+                break;
+            case 3:
+                command_address = return_address == list_done ? address + 32 : return_address;
+                return_address = list_done;
+                break;
+            }
+            command_address &= 0x7FFE0;
+        }
+        g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
+    }
+}

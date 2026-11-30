@@ -10,16 +10,19 @@ import tempfile
 import wave
 
 HERE = Path(__file__).resolve().parent
-FRAMES = (300, 1700, 2050, 2979, 3350, 3805, 4400, 4800)
+PILOT_FIELDS = (1950, 1980, 2000, 2020, 2040, 2050)
+STAGE_FIELDS = (2979, 2984, 3000, 3020, 3080, 3082, 3150, 3250, 3350, 3805, 4400, 4800)
+FRAMES = (300, 1700, *PILOT_FIELDS, *STAGE_FIELDS)
 
 
-def verify(binary, cue, out):
+def verify(binary, cue, out, capture_all=False):
     out.mkdir(exist_ok=True, parents=True)
     route = (HERE / 'stage1.input').resolve()
     settings = Path(__file__).with_name('original-video.ini').resolve()
+    captures = (*FRAMES[:2], *PILOT_FIELDS, *range(STAGE_FIELDS[0], STAGE_FIELDS[-1] + 1)) if capture_all else FRAMES
     args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--headless', '--settings', str(settings), '--save', '-',
             '--clock', '1997-01-28T12:00:00', '--input', '@' + str(route), '--vblanks', '4800',
-            '--shot', ','.join(map(str, FRAMES)), '--coverage', str(out / 'coverage.tsv'),
+            '--shot', ','.join(map(str, captures)), '--coverage', str(out / 'coverage.tsv'),
             '--wav', str(out / 'audio.wav'), '--out', str(out)]
     proc = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
     log = proc.stdout.decode(errors='replace')
@@ -46,9 +49,12 @@ if __name__ == '__main__':
     parser.add_argument('binary', type=Path)
     parser.add_argument('cue', type=Path)
     parser.add_argument('--out', type=Path, help='keep local screenshots, audio and coverage')
+    parser.add_argument('--all-fields', action='store_true', help='also capture every field of the Stage 1 replay')
     args = parser.parse_args()
+    if args.all_fields and not args.out:
+        parser.error('--all-fields requires --out to retain the captures')
     with tempfile.TemporaryDirectory() as tmp:
-        result = verify(args.binary, args.cue, args.out.resolve() if args.out else Path(tmp))
+        result = verify(args.binary, args.cue, args.out.resolve() if args.out else Path(tmp), args.all_fields)
     print(json.dumps(result, indent=2))
     expected = json.loads((HERE / 'stage1-checkpoints.json').read_text())
     host = f'{sys.platform}-{platform.machine().lower()}'

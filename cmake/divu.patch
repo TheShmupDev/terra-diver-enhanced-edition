@@ -1,0 +1,12 @@
+--- a/onchip.cpp
++++ b/onchip.cpp
+@@ -175,6 +175,9 @@
+     }
+     wr(o, 0x104, (uint32_t)q, 4); wr(o, 0x114, (uint32_t)q, 4);
+     wr(o, 0x110, (uint32_t)r, 4);
++    // The game reads these independently writable result shadows during vector normalization.
++    wr(o, 0x118, (uint32_t)r, 4);
++    wr(o, 0x11C, (uint32_t)q, 4);
+     // the unit's registers are mirrored at +0x20
+     for (uint32_t k = 0x100; k < 0x120; k += 4) wr(o, k + 0x20, rd(o, k, 4), 4);
+ }

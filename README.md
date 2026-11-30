@@ -24,21 +24,22 @@ The Saturn options menu lets you adjust the game's controls and settings. The ho
 
 ## Input latency and VSync
 
-For the lowest latency on test workstation, use **VSync Off**, **Early sprites On** and **NVIDIA Reflex Boost**. These are the defaults on its RTX 4060. Open the pause menu with **Esc** or the controller’s **Back / Guide** button. Use left and right to change a setting. It takes effect immediately and is saved for the next launch.
+The default picture uses the original Saturn sprite timing and 4:3 aspect ratio. On the test workstation RTX 4060, VSync defaults to **Off** and NVIDIA Reflex to **Boost**. For the earliest visible movement and firing, turn **Early sprites On**. Existing display preferences carry over when upgrading. Open the pause menu with **Esc** or the controller’s **Back / Guide** button. Use left and right to change a setting. It takes effect immediately and is saved for the next launch.
 
 | Setting | What it does |
 | --- | --- |
+| Picture scale | **4:3** fits the Saturn TV aspect ratio with pixel-art scaling. **Integer** centers the active picture and repeats source pixels by whole numbers wherever they fit. It accounts for the change between 224-line gameplay and the 448-line title. |
 | VSync Off | Requests immediate presentation. The display may tear, and a desktop compositor can still affect timing. |
 | VSync On | Synchronizes presentation with the display to prevent tearing. The game keeps its original speed on high-refresh displays. |
 | VSync Adaptive | Synchronizes while rendering keeps up and allows tearing when a frame misses refresh. The option appears on renderers that accept it. A saved Adaptive setting falls back to On when unavailable. |
-| Early sprites On / Off | On shows the completed sprite buffer as soon as it is ready for an automatic swap. Ships, bullets and other sprites can appear one field ahead of the scrolling background. Off reproduces the original Saturn layer timing. |
+| Early sprites On / Off | Off is the default. On shows the completed sprite buffer as soon as it is ready for an automatic swap. Ships, bullets and other sprites can appear one field ahead of the scrolling background. Off reproduces the original Saturn layer timing. |
 | NVIDIA Reflex Off / On / Boost | On lets the NVIDIA driver schedule frame work. Boost also requests higher GPU clocks and can draw more power. The option appears on supported Windows Direct3D 11 and 12 devices. |
 
 All three platforms poll controls at the point the Saturn game reads them. CPU workers draw separate scanlines of the current frame. The Mac build uses two Metal drawables. On Windows, each measured Reflex frame carries input, simulation, render submission and presentation markers. [NVIDIA Direct3D latency API](https://docs.nvidia.com/nvapi/group__dx.html)
 
-In a paired Stage 1 replay, movement and firing first changed the picture **three fields after input** with Early sprites On and **four fields** with it Off. That saves **16.7 ms** in those scenes. Collision, enemy movement and scoring follow the same game code with either setting.
+In a paired Stage 1 replay, movement and firing first changed the picture **three fields after input** with Early sprites On and **four fields** with it Off. With Early sprites Off, both responses appear on the same field as on the original disc in Beetle. Early sprites On saves **16.7 ms** in those scenes. Collision, enemy movement and scoring follow the same game code with either setting.
 
-In a Stage 1 Linux comparison, 160 injected key transitions took **18.15 ms median** to reach the game in the previous executable and **10.34 ms** in the shipped build. The 95th percentile fell from **27.61 to 16.64 ms**. On test workstation, the RTX 4060 reported run medians of **3.99 to 5.89 ms from the game’s input sample to GPU completion** with Boost and VSync Off. Timings overlapped across the three Reflex modes. The two tests cover different intervals. Physical controller, display scanout and panel response require a hardware measurement.
+On a private Linux Stage 1 run, 160 injected key transitions took **9.84 ms median** and **16.47 ms at the 95th percentile** to reach the game. On the test workstation RTX 4060 with VSync Off and Reflex Boost, the driver confirmed 360 marked presentations. Its median input-sample-to-GPU-completion time was **4.20 ms** over the latest 64 reports. These measurements end before display scanout and panel response.
 
 To repeat the keyboard-to-game test on Linux, install Xvfb, xauth and python-xlib, then run this command on a private display. Use the same host and build configuration for a comparison.
 
@@ -58,7 +59,7 @@ python3 port.py prepare "/path/to/Soukyuu Gurentai (Japan) (Rev A).cue"
 python3 port.py build
 ```
 
-Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. The supported disc identifies itself as `T-10616G V2.000`. Keep the CUE and its BIN files together. The first build generates the game code and writes the executable to `build/host/TerraDiver` (or `TerraDiver.exe` on Windows). It opens the registered disc automatically. You can pass `--cue "/path/to/disc.cue"` to choose another copy of the same revision. If SDL3 is installed outside CMake's search path, append `-- -DSDL3_DIR=/path/to/lib/cmake/SDL3` to the build command.
+Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. The supported disc identifies itself as `T-10616G V2.000`. Keep the CUE and its BIN files together. The first build generates the game code and writes the executable to `build/host/TerraDiver` (or `TerraDiver.exe` on Windows). It opens the registered disc automatically. You can pass `--cue "/path/to/disc.cue"` to choose another copy of the same revision. The optional `--accurate-drive` switch enables double-speed Saturn data reads and seek delays. It changes when scripted button presses reach menus. A separate 180,000-field macOS replay with this switch reached the ending and ranking screens and exercised all eight modules. The standard launch uses accelerated loading. If SDL3 is installed outside CMake's search path, append `-- -DSDL3_DIR=/path/to/lib/cmake/SDL3` to the build command.
 
 `tools/package.py` creates the application or portable folder from a built executable and its matching SDL3 shared library. Run it on macOS when creating the signed Mac app. For example, on Linux:
 
@@ -66,14 +67,15 @@ Preparation checks the layout and SHA-1 of every BIN against `disc-rev-a.json`. 
 python3 tools/package.py linux build/host/TerraDiver build/host/lib/libSDL3.so.0 dist/TerraDiver-linux-x86_64 --with-disc
 ```
 
-Without `--with-disc`, the package uses the absolute path of the imported disc on that machine. Disc images, any reference BIOS, generated game C++, compiled executables and test captures stay outside version control. The repository contains the importer, revision fingerprints, game-specific source and checks. The packages include the runtime and SDL3 notices. The Windows package also includes the NVIDIA NVAPI license.
+Without `--with-disc`, the package uses the absolute path of the imported disc on that machine. Disc images, any reference BIOS, generated game C++, compiled executables and test captures stay outside version control. The repository contains the importer, revision fingerprints, game-specific source and checks. The packages include the runtime and SDL3 notices, and the GPLv2 license for the Mednafen-derived VDP1 rasterizer enabled by this build. The Windows package also includes the NVIDIA NVAPI license.
 
 ## What has been verified
 
-- A normal-life replay boots, selects a pilot and flies Stage 1. Eight screenshot checkpoints use original sprite timing for comparison with the reference captures. The test also checks 44.1 kHz stereo audio. The Windows and Linux PCM match exactly. Of more than seven million interleaved samples, 36 differ by one unit on macOS.
-- A 180,000-VBlank replay exercises all eight compiled modules, reaches the final battle, ending and ranking, and collects 31 screenshots. All 31 captures matched across the three operating systems with Early sprites On. All 31 also matched across systems with original sprite timing. The test holds the spare-life counter at three so scripted movement can finish the route. Normal launches use the game's original lives.
-- All three pilots reached an ending on macOS. Two-player join and combat were checked in Stage 1. The options and training screens, a normal continue and battery-save persistence across cold boots were also checked.
-- Against the original disc in Beetle Saturn, the publisher screen and title match pixel for pixel. The VDP2 bitmap rotation layer restores the opening mist, and line scrolling reproduces the pilot-selection artwork more closely. During active play, sampled scores and some visual effects still diverge from the reference. Physical controller, speaker and display timing checks remain open.
+- In a cold boot of the Japanese Rev A disc in Beetle Saturn, **1,561 of 1,830 fields** matched every visible RGB pixel. The test covers the publisher, 448-line title, six pilot-selection fields, and **every field from 2,979 through 4,800** in Stage 1. **144,192,597 of 144,370,688 pixels matched (99.8766%)**. The worst field was 3,846 during the bomb effect, with 12,507 of 78,848 pixels different. During a separate check, all 101 consecutive pilot-selection fields from 1,950 through 2,050 matched. The remaining visible differences include the field when a ship banking texture or bomb animation first appears.
+- The recompiler now supplies the SH-2 division result registers used by the game's vector math. The VDP1 renderer follows the command list as the Saturn clock advances, allowing uploads to change a texture between two draw commands. Matching the game clock at stage entry reproduces the enemy sequence in the normal-life reference replay.
+- A 180,000-field assisted campaign on Windows, macOS and Linux reaches the final battle, ending and ranking. All 31 screenshots match across the three native builds. The eight compiled modules execute. This test holds spare lives at three. The 20 normal-life screenshot checkpoints also match across platforms. Windows and Linux produce identical stereo PCM. Of 7,076,344 channel samples, 25 differ by one unit on macOS.
+- In a separate renderer check, the Windows, macOS and Linux VDP2 compositors each reproduced every visible pixel in **55 of 55 sampled fields** across all seven stage overlays and the subsequent attract screens. Each received the completed sprite framebuffer from the reference, then the background video memory, palette and registers just after the last visible line. A 15 × 7 area of the HUD changes between those sampling points in two of the captures. A full independently played campaign can diverge in loading, clock seeds and gameplay. Later-stage gameplay and physical Saturn output remain unverified for pixel parity.
+- On a private Linux display, integer scaling reproduced every output pixel of the 352 × 224 publisher screen and 352 × 448 title at 704 × 448. Earlier checks exercised all three pilots, two-player join and combat, the Saturn options and training screens, a normal continue and backup memory.
 
 Run the repeatable checks from the repository root, substituting the paths for the host:
 
@@ -82,10 +84,20 @@ python3 qa/check.py build/host/TerraDiver "/path/to/game.cue" --out private/stag
 python3 qa/campaign.py build/host/TerraDiver "/path/to/game.cue" private/campaign-check
 ```
 
-For the original-versus-native comparison, install Pillow and supply a Beetle Saturn libretro core and a directory containing your Japanese `sega_101.bin`. The verified reference core was built from revision `7126d65b83b65b4316736434ecca2f5ff4f1a3dd`. The comparison creates fresh temporary save memory and sets the clock. [Beetle Saturn reference source](https://github.com/libretro/beetle-saturn-libretro/tree/7126d65b83b65b4316736434ecca2f5ff4f1a3dd)
+For the original-versus-native comparison, install Pillow and supply a Beetle Saturn libretro core and a directory containing your Japanese `sega_101.bin`. The verified reference core was built from revision `7126d65b83b65b4316736434ecca2f5ff4f1a3dd`. The comparison creates fresh temporary backup memory, accounts for the BIOS and disc delays at boot, and checks the Stage 1 random seed. The command returns a failure if any compared pixel differs. Add `--report-only` to collect the measurements while differences remain. [Beetle Saturn reference source](https://github.com/libretro/beetle-saturn-libretro/tree/7126d65b83b65b4316736434ecca2f5ff4f1a3dd)
 
 ```sh
 python3 qa/reference.py /path/to/mednafen_saturn_libretro.so /path/to/bios "/path/to/game.cue" private/stage1-check
+```
+
+For the continuous comparison above, add `--all-fields` to both the capture and the reference commands. Keep the capture directory on a volume with at least 500 MB free. Use `--check-baseline` on the reference command to fail if any field gains even one differing pixel over the recorded build. Every currently exact field has a zero-pixel limit.
+
+To compare the native background and sprite composition across the campaign using captured video memory, build the optional QA executable and run these commands. Recording takes 185,000 Saturn fields and needs about 60 MB for the captured video memory and reference images. Use a separate empty directory for each recording.
+
+```sh
+cmake --build build/host --target terra_compare_layers
+python3 qa/reference_layers.py record /path/to/mednafen_saturn_libretro.so /path/to/bios "/path/to/game.cue" private/reference-layers
+python3 qa/reference_layers.py check build/host/terra_compare_layers private/reference-layers
 ```
 
 The original implementation milestones and reference criteria are in the [porting plan](PORTING_PLAN.md).

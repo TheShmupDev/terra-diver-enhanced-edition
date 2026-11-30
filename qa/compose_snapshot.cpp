@@ -1,0 +1,52 @@
+// Test the native compositor with the completed 16-bit progressive sprite plane
+// from an original-disc replay. The input arrays use Saturn bus byte order.
+#include "video.h"
+#include <cstdarg>
+#include <cstdlib>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+static uint8_t sprite_plane[512 * 256 * 2];
+
+uint32_t vdp1_reg_read(uint32_t, int) { return 0; }
+
+uint16_t vdp1_dot(int x, int y, bool double_density) {
+    if (double_density || unsigned(x) >= 512 || unsigned(y) >= 256) return 0;
+    const auto offset = 2 * (y * 512 + x);
+    return uint16_t(sprite_plane[offset] << 8 | sprite_plane[offset + 1]);
+}
+
+void sat_note(const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    std::vfprintf(stderr, format, args);
+    va_end(args);
+    std::fputc('\n', stderr);
+}
+
+[[noreturn]] void state_fail(const char* message) {
+    sat_note("%s", message);
+    std::exit(2);
+}
+
+int main() {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    auto read = [](auto& bytes) { return std::fread(bytes, 1, sizeof bytes, stdin) == sizeof bytes; };
+    if (!read(sprite_plane) || !read(g_vdp2_vram) || !read(g_vdp2_cram) || !read(g_vdp2_regs)) return 2;
+    Frame frame;
+    vdp2_compose(frame);
+    std::printf("P6\n%d %d\n255\n", frame.w, frame.h);
+    std::vector<uint8_t> rgb;
+    rgb.reserve(frame.px.size() * 3);
+    for (auto color : frame.px) {
+        rgb.push_back(uint8_t(color >> 16));
+        rgb.push_back(uint8_t(color >> 8));
+        rgb.push_back(uint8_t(color));
+    }
+    return std::fwrite(rgb.data(), 1, rgb.size(), stdout) == rgb.size() ? 0 : 2;
+}

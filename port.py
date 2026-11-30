@@ -95,7 +95,7 @@ def build_game(args):
     subprocess.run(["cmake", "-S", str(GENERATED), "-B", str(output), "-G", "Ninja",
                     "-DCMAKE_BUILD_TYPE=Release", f"-DSATURN_RUNTIME={VENDOR / 'runtime'}",
                     f"-DSATURN_EXTRA={ROOT / 'cmake' / 'game.cmake'}", "-DSATURN_NO_NET=ON",
-                    "-DSATURN_REQUIRE_SDL=ON", *args.cmake], check=True)
+                    "-DSATURN_REQUIRE_SDL=ON", "-DSATURN_VDP1_GPL=ON", *args.cmake], check=True)
     subprocess.run(["cmake", "--build", str(output), "--target", "saturn",
                     "--parallel", str(args.jobs)], check=True)
     write_changed(output / "disc-location.txt", (PRIVATE / "disc-location.txt").read_bytes())

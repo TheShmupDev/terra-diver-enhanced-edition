@@ -9,6 +9,36 @@ static void set_early_sprites(bool enabled) {
     g_settings.set("display", "early_sprites", enabled ? "true" : "false");
     host_settings_save();
 }
+static bool integer_picture;
+
+static void set_picture_filter(SDL_Texture* texture) {
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (!integer_picture && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
+#endif
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+}
+
+static SDL_FRect picture_rect(int width, int height, int dots, int lines, bool pal, bool integer) {
+    const int tv_lines = pal ? std::max(lines, lines > 256 ? 512 : 256) : lines;
+    int w = width, h = width * 3 / 4;
+    if (h > height) { h = height; w = height * 4 / 3; }
+    h = h * lines / tv_lines;
+    if (integer) {
+        // An interlaced field has twice the lines, a high-resolution field twice the dots.
+        const int source_w = dots * (dots <= 352 && lines > 256 ? 2 : 1);
+        const int source_h = tv_lines * (dots > 352 && lines <= 256 ? 2 : 1);
+        const int scale = std::min(width / source_w, height / source_h);
+        if (scale) { w = source_w * scale; h = source_h * scale; }
+        else {
+            w = width;
+            h = w * source_h / source_w;
+            if (h > height) { h = height; w = h * source_w / source_h; }
+        }
+        h = h * lines / tv_lines;
+    }
+    return {float((width - w) / 2), float((height - h) / 2), float(w), float(h)};
+}
+
 static int active_vsync;
 static bool adaptive_vsync;
 
@@ -29,6 +59,7 @@ static bool set_vsync(int index) {
 }
 
 static void setup_display_modes() {
+    integer_picture = g_settings.get("display", "picture_scale") == "integer";
     terra_early_sprites = g_settings.flag("display", "early_sprites");
     adaptive_vsync = SDL_SetRenderVSync(g_ren, SDL_RENDERER_VSYNC_ADAPTIVE);
     int requested = mode_index(vsync_values, g_settings.get("display", "vsync"));

@@ -1,6 +1,6 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -13,6 +13,11 @@
+@@ -13,6 +13,13 @@
  ; win over this file.
 
  [display]
@@ -8,15 +8,17 @@
 +vsync = off
 +reflex = boost
 +; Show completed sprites one field earlier during automatic buffer swaps.
-+early_sprites = true
++early_sprites = false
++; tv keeps the Saturn 4:3 picture, integer uses whole output pixels.
++picture_scale = tv
  fullscreen = false
  ; the window is 320x240 times this
  scale = 3
-@@ -81,6 +86,7 @@
+@@ -81,6 +88,7 @@
 
  // The values a word may take, by key.
  static const struct { const char* key; const char* values[3]; } kChoices[] = {
-+    {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
++    {"picture_scale", {"tv", "integer", nullptr}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
 
  // The range a number may take, by key.
@@ -42,16 +44,31 @@
          out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
 --- a/vdp1.cpp
 +++ b/vdp1.cpp
-@@ -53,6 +53,8 @@
+@@ -2,12 +2,8 @@
+ // framebuffers, the frame change and the erase.
+ //
+ // A draw starts when PTMR is written with 1, or at a frame change with
+-// PTMR 2. Its pixels are done at once, when it starts: the command table as it is at
+-// that moment, from address 0, through the jumps (next, assign, call,
+-// return, and their skips) to the END bit. The sprite-draw-end interrupt
+-// comes when the chip would have finished, after the cycles of the SH-2's
+-// clock its commands cost, and the game waits for it before it touches the
+-// table again. System clipping, user clipping and the local
++// PTMR 2. Each command fetches the current texture when the VDP1 clock
++// reaches it. The draw-end interrupt follows the final command. Clipping and local
+ // coordinates stay from one draw to the next, as on the chip.
+ //
+ // Shapes become pixels in vdp1_raster.inc, or with SATURN_VDP1_GPL in
+@@ -53,6 +49,8 @@
  enum { TVMR, FBCR, PTMR, EWDR, EWLR, EWRR, ENDR, EDSR = 8, LOPR, COPR, MODR };
  static bool g_change_pending, g_erase_pending, g_erase_field;
  static bool g_drawing;
-+bool terra_early_sprites = true;
++bool terra_early_sprites = false;
 +static bool completed_list, show_draw_buffer;
  static uint64_t g_draw_end, g_frame_changes, g_draws;
 
  // the drawing state that outlives a draw
-@@ -301,7 +303,7 @@
+@@ -301,7 +299,7 @@
  uint16_t vdp1_dot(int x, int y, bool dd) {
      if (x < 0 || y < 0) return 0;
      if (g_show_ifb) return x < 512 && y < 256 ? g_ifb[y * 512 + x] : 0;
@@ -60,15 +77,72 @@
      bool fb8 = g_reg[TVMR] & 1;
      if (x >= (fb8 ? 1024 : 512)) return 0;
      if (dd) {
-@@ -363,6 +365,7 @@
-         }
-         a &= 0x7FFFF;
-     }
-+    completed_list = (vw(last) & 0x8000) != 0;
-     g_next_keys.clear();
-     g_reg[LOPR] = (uint16_t)(last >> 3);
-     g_reg[COPR] = (uint16_t)(last >> 3);
-@@ -571,6 +574,9 @@
+@@ -315,63 +313,7 @@
+     return x & 1 ? w & 0xFF : w >> 8;
+ }
+
+-static void draw() {
+-    g_reg[EDSR] = (uint16_t)(g_reg[EDSR] >> 1 & 1);   // BEF <- CEF, CEF <- 0
+-    if ((g_reg[TVMR] & 3) == 3) sat_fatal("VDP1: TVMR %04X (8-bit rotation) is not done", g_reg[TVMR]);
+-    g_fb8 = g_reg[TVMR] & 1;
+-    g_target = g_fb[g_draw_fb];
+-    g_hi_on[g_draw_fb] = g_reg[FBCR] & 8;
+-    g_hi_target = g_hi_on[g_draw_fb] ? g_hi[g_draw_fb] : nullptr;
+-    g_dil = g_reg[FBCR] >> 2 & 1;
+-    RecDraw* rec = nullptr;
+-    if (g_cfg.interp) {
+-        g_rec_cur.draws.push_back({g_sys_x, g_sys_y, g_ux0, g_uy0, g_ux1, g_uy1, g_local_x, g_local_y, {}});
+-        rec = &g_rec_cur.draws.back();
+-    }
+-    uint32_t a = 0, ret = 0, last = 0;
+-    int n = 0;
+-    g_draw_steps = 0;
+-    g_draw_cycles = 0;
+-    g_dta = 0;
+-    for (int guard = 0; guard < 20000; ++guard) {
+-        if (g_draw_steps >= kDrawSteps) {
+-            static bool told;
+-            if (!told) sat_note("VDP1: a draw ran out of time after %d commands and was cut short", n);
+-            told = true;
+-            break;
+-        }
+-        uint16_t ctrl = vw(a);
+-        last = a;
+-        g_draw_cycles += 16;                    // the fetch, of every command the walk reaches
+-        if (ctrl & 0x8000) break;
+-        int jp = ctrl >> 12 & 7;
+-        if (!(jp & 4)) {
+-            RecCmd rc;
+-            rc.addr = a;
+-            rc.key = a / 32 < g_next_keys.size() ? g_next_keys[a / 32] : 0;
+-            for (int i = 0; i < 32; ++i) rc.b[i] = g_vdp1_vram[(a + i) & 0x7FFFF];
+-            command(rc.b, a);
+-            if (rec) rec->cmds.push_back(rc);
+-            ++n;
+-        }
+-        uint32_t link = (uint32_t)vw(a + 2) * 8 & 0x7FFFF;
+-        switch (jp & 3) {
+-        case 0: a += 0x20; break;
+-        case 1: a = link; break;
+-        case 2: ret = a + 0x20; a = link; break;
+-        case 3: a = ret; break;
+-        }
+-        a &= 0x7FFFF;
+-    }
+-    g_next_keys.clear();
+-    g_reg[LOPR] = (uint16_t)(last >> 3);
+-    g_reg[COPR] = (uint16_t)(last >> 3);
+-    ++g_draws;
+-    g_drawing = true;
+-    g_draw_end = sat_now() + onchip_phi_ns(g_draw_cycles);
+-    sat_trace("VDP1 draw %llu: %d commands, %llu cycles", (unsigned long long)g_draws, n,
+-              (unsigned long long)g_draw_cycles);
+-}
++#include "vdp1_schedule.inc"
+
+ static bool matchable(const uint8_t* b) { return (cw(b, 0) & 0xF) <= 7; }
+ static uint64_t signature(const uint8_t* b) {
+@@ -571,6 +513,9 @@
  // VBlank-IN, before VDP2 composes the field: the frame in between, if there is one
  bool vdp1_interp_field(bool compose) {
      ++g_fields;
@@ -78,7 +152,31 @@
      g_show_ifb = false;
      if (!g_cfg.interp || g_rec_prev.draws.empty() || g_rec_last.draws.empty()) return false;
      uint64_t interval = g_rec_last.field - g_rec_prev.field;
-@@ -629,6 +635,7 @@
+@@ -578,7 +523,12 @@
+     if (interval < 2 || interval > 8 || m >= interval) return false;
+     g_alpha = (float)m / (float)interval;
+     if (compose) {
++        const auto steps = g_draw_steps, cycles = g_draw_cycles;
++        const auto fraction = g_dta;
+         draw_between(g_alpha);
++        g_draw_steps = steps;
++        g_draw_cycles = cycles;
++        g_dta = fraction;
+         g_show_ifb = true;
+     }
+     return true;
+@@ -600,7 +550,9 @@
+ }
+
+ void vdp1_tick(uint64_t now) {
+-    if (g_drawing && now >= g_draw_end) {
++    if (!g_drawing || now < g_draw_end) return;
++    advance_commands(now);
++    if (command_address == list_done && now >= g_draw_end) {
+         g_drawing = false;
+         g_reg[EDSR] |= 2;                        // CEF
+         scu_raise(IRQ_SPRITE_END);
+@@ -629,6 +581,7 @@
      if (g_erase_pending) { g_erase_field = true; g_erase_pending = false; }
      if (one_cycle || g_change_pending) {
          g_change_pending = false;
@@ -86,7 +184,7 @@
          g_draw_fb ^= 1;
          ++g_frame_changes;
          if (g_cfg.interp) {
-@@ -706,6 +713,7 @@
+@@ -706,6 +659,7 @@
      int8_t hi_target = g_hi_target == g_hi[0] ? 0 : g_hi_target == g_hi[1] ? 1 : -1;
      s(target), s(hi_target);
      if (s.loading) {
@@ -94,6 +192,19 @@
          if (target < 0) state_fail("VDP1 was drawing a frame in between");
          g_target = g_fb[target];
          g_hi_target = hi_target < 0 ? nullptr : g_hi[hi_target];
+@@ -714,4 +668,11 @@
+     s(g_dil), s(g_draw_fb), s(g_reg), s(g_change_pending), s(g_erase_pending), s(g_erase_field), s(g_drawing);
+     s(g_draw_end), s(g_frame_changes), s(g_draws);
+     s(g_sys_x), s(g_sys_y), s(g_ux0), s(g_uy0), s(g_ux1), s(g_uy1), s(g_local_x), s(g_local_y), s(g_fb8);
+-}
++    if (!s.loading || s.pos < s.data.size()) {
++        s(command_address), s(return_address), s(commands_fetched), s(draw_start);
++        s(g_draw_steps), s(g_draw_cycles), s(g_dta), s(completed_list);
++    } else {
++        // Earlier versions completed all commands before saving the pending end interrupt.
++        command_address = list_done;
++    }
++}
 --- a/host.cpp
 +++ b/host.cpp
 @@ -32,6 +32,7 @@
@@ -165,11 +276,11 @@
  // the screen is wide enough, the game's choices in one and the touch pad's in the other, each a row:
  // an action, a choice of a few, a slider, or a switch.
 -enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
-+enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
++enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PICTURE_SCALE, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
  enum class Control { Action, Choice, Slider, Switch };
  struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
  struct MenuLayout { SDL_FRect panel; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
-@@ -583,10 +600,19 @@
+@@ -583,10 +600,21 @@
      host_settings_save();
  }
 
@@ -180,21 +291,30 @@
 +    return id == M_PAD || id == M_REFLEX ? 3 : 2;
 +}
 +static const char* choice_name(MenuId id, int i) {
++    if (id == M_PICTURE_SCALE) return i ? "Integer" : "4:3";
 +    if (id == M_VSYNC) return vsync_names[i];
 +    if (id == M_REFLEX) return reflex_names[i];
 +    return id == M_PAD ? kPadModeNames[i] : kStyleNames[i];
 +}
 
  static int choice_at(MenuId id) {
++    if (id == M_PICTURE_SCALE) return integer_picture;
 +    if (id == M_VSYNC) return active_vsync;
 +    if (id == M_REFLEX) return int(reflex::mode());
      std::string v = g_settings.get("touch", id == M_PAD ? "controls" : "style");
      for (int i = 0; i < choice_count(id); ++i)
          if (v == (id == M_PAD ? kPadModes[i] : kStyles[i])) return i;
-@@ -595,6 +621,17 @@
+@@ -595,6 +623,24 @@
 
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_PICTURE_SCALE) {
++        integer_picture = i != 0;
++        if (g_tex) set_picture_filter(g_tex);
++        g_settings.set("display", "picture_scale", integer_picture ? "integer" : "tv");
++        host_settings_save();
++        return;
++    }
 +    if (id == M_VSYNC || id == M_REFLEX) {
 +        if (id == M_VSYNC) {
 +            if (!set_vsync(i)) return;
@@ -209,32 +329,34 @@
      setting_change(id == M_PAD ? "controls" : "style", id == M_PAD ? kPadModes[i] : kStyles[i]);
  }
 
-@@ -607,6 +644,9 @@
+@@ -607,6 +653,10 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
      case M_RESUME: return "Resume";
 +    case M_EARLY_SPRITES: return "Early sprites";
++    case M_PICTURE_SCALE: return "Picture scale";
 +    case M_VSYNC: return "VSync";
 +    case M_REFLEX: return "NVIDIA Reflex";
      case M_SAVES: return "Save files";
      case M_QUIT: return "Quit";
      case M_PAD: return "Show pad";
-@@ -619,6 +659,9 @@
+@@ -619,6 +669,10 @@
  static MenuLayout menu_layout() {
      const float pad = 20, title = 56, section = 30, row = 52, gap = 6, column = 340, between = 24;
      std::vector<std::pair<MenuId, Control>> game = {{M_RESUME, Control::Action}};
 +    game.push_back({M_VSYNC, Control::Choice});
 +    if (reflex::available()) game.push_back({M_REFLEX, Control::Choice});
 +    game.push_back({M_EARLY_SPRITES, Control::Switch});
++    game.push_back({M_PICTURE_SCALE, Control::Choice});
      if (!g_cfg.after.empty()) game.push_back({M_SAVES, Control::Action});
      game.push_back({M_QUIT, Control::Action});
      const std::vector<std::pair<MenuId, Control>> touch = {
-@@ -695,20 +738,22 @@
+@@ -695,20 +749,22 @@
      case M_RESUME: menu_close(); break;
      case M_SAVES: menu_quit(true); break;
      case M_QUIT: menu_quit(false); break;
 -    case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
-+    case M_VSYNC: case M_REFLEX: case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
++    case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: case M_PAD: case M_STYLE: choose(id, choice_at(id) + 1); break;
      case M_SIZE: {
          int size = g_settings.number("touch", "size") + 10;
          pad_size_set(size > 200 ? 50 : size);
@@ -248,13 +370,13 @@
  // Left and right: a step along a choice or the slider, a switch set off or on.
  static void menu_adjust(MenuId id, int dir) {
 -    if (id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
-+    if (id == M_VSYNC || id == M_REFLEX || id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
++    if (id == M_PICTURE_SCALE || id == M_VSYNC || id == M_REFLEX || id == M_PAD || id == M_STYLE) choose(id, choice_at(id) + dir);
      else if (id == M_SIZE) pad_size_set(g_settings.number("touch", "size") + 10 * dir);
 +    else if (id == M_EARLY_SPRITES) set_early_sprites(dir > 0);
      else if (id == M_MENU_BUTTON) setting_change("menu_button", dir > 0 ? "true" : "false");
  }
 
-@@ -861,7 +906,6 @@
+@@ -861,7 +917,6 @@
      SDL_Event e;
      HostCall in("SDL_PollEvent");
      while (SDL_PollEvent(&e)) on_event(e);
@@ -262,7 +384,7 @@
  }
 
  // ---- drawing ----------------------------------------------------------------------------------
-@@ -992,7 +1036,7 @@
+@@ -992,7 +1047,7 @@
              break;
          }
          case Control::Switch: {
@@ -271,7 +393,15 @@
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1054,7 +1098,8 @@
+@@ -1002,7 +1057,6 @@
+     }
+ }
+
+-static SDL_FRect g_dst;                         // where the picture goes
+
+ // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
+ // run is getting to and how far it has got.
+@@ -1054,12 +1108,16 @@
  }
 
  // The last picture and what goes over it.
@@ -281,7 +411,16 @@
      SDL_GetCurrentRenderOutputSize(g_ren, &g_out_w, &g_out_h);
      SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
      SDL_RenderClear(g_ren);
-@@ -1075,7 +1120,9 @@
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
+-    if (g_tex) SDL_RenderTexture(g_ren, g_tex, nullptr, &g_dst);
++    if (g_tex) {
++        SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), integer_picture);
++        SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++    }
+     if (sat_resuming()) draw_catching_up();
+     else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
+     if (g_menu_open) draw_menu();
+@@ -1075,7 +1133,9 @@
      }
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
@@ -291,7 +430,7 @@
  }
 
  // The menu, open until it is closed; the game waits.
-@@ -1099,13 +1146,25 @@
+@@ -1099,32 +1159,35 @@
      read_pads();
  }
 
@@ -318,16 +457,28 @@
      if (f.w != g_tex_w || f.h != g_tex_h) {
          if (g_tex) SDL_DestroyTexture(g_tex);
          g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, f.w, f.h);
-@@ -1124,7 +1183,7 @@
-     int tv_lines = bios_pal() ? std::max(256, f.h) : f.h;
-     int ph = sh * f.h / tv_lines;
-     g_dst = {(float)((ww - sw) / 2), (float)((wh - ph) / 2), (float)sw, (float)ph};
+         if (!g_tex) sat_fatal("SDL: no %dx%d texture: %s", f.w, f.h, SDL_GetError());
+-        SDL_SetTextureScaleMode(g_tex, SDL_SCALEMODE_LINEAR);
++        set_picture_filter(g_tex);
+         g_tex_w = f.w;
+         g_tex_h = f.h;
+     }
+     SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);
+-    int ww = 0, wh = 0;
+-    SDL_GetCurrentRenderOutputSize(g_ren, &ww, &wh);
+-    // the TV's 4:3 screen, as large as the window allows, centred; a PAL TV
+-    // shows 256 lines, and a 224-line picture has a border above and below
+-    int sw = ww, sh = ww * 3 / 4;
+-    if (sh > wh) { sh = wh; sw = wh * 4 / 3; }
+-    int tv_lines = bios_pal() ? std::max(256, f.h) : f.h;
+-    int ph = sh * f.h / tv_lines;
+-    g_dst = {(float)((ww - sw) / 2), (float)((wh - ph) / 2), (float)sw, (float)ph};
 -    draw();
 +    draw(true);
      events();
      if (g_menu_open) menu_loop();
  }
-@@ -1137,14 +1196,31 @@
+@@ -1137,14 +1200,31 @@
  void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
 
  void host_pace(uint64_t now) {
