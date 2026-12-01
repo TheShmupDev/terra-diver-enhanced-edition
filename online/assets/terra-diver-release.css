@@ -1,0 +1,11 @@
+.release-story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+.release-story img { display: block; width: 100%; max-width: 352px; height: auto; }
+.release-story p:first-child { margin-top: 0; }
+@media (max-width: 600px) {
+    .release-story { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

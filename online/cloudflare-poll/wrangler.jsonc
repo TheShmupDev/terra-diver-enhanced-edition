@@ -13,5 +13,5 @@
   },
   "durable_objects": { "bindings": [{ "name": "BALLOTS", "class_name": "BallotBox" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BallotBox"] }],
-  "rules": [{ "type": "Text", "globs": ["**/*.client.txt"], "fallthrough": false }]
+  "rules": [{ "type": "Text", "globs": ["**/*.client.txt", "**/terra-diver-release.html", "**/terra-diver-release.css"], "fallthrough": false }]
 }

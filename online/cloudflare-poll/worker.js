@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import client from './poll.client.txt';
+import releaseStory from '../terra-diver-release.html';
+import releaseStyle from '../assets/terra-diver-release.css';
 
 const path = '/polls/after-mars-matrix/vote';
 const script = '/polls/check.js';
@@ -117,6 +119,9 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
+        if (url.pathname === '/assets/terra-diver-release.css') {
+            return new Response(request.method === 'HEAD' ? null : releaseStyle, {headers: {'Content-Type': 'text/css'}});
+        }
         if (url.pathname === script) return new Response(client, {headers:{'Content-Type':'text/javascript'}});
         const isVote = url.pathname === path || url.pathname === path + '/confirm';
         if (!isVote && !['/', '/poll', '/privacy'].includes(url.pathname)) return fetch(request);
@@ -195,7 +200,8 @@ export default {
             .on('header.mast nav a[href="/"]', {element(el) { el.setInnerContent('Home'); }})
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
         if (home) {
-            rewriter.on('main > h1', {element(el) { el.setInnerContent('Home'); }})
+            rewriter.on('article#terra-diver-rankings', {element(el) { el.replace(releaseStory, {html: true}); }})
+                .on('main > h1', {element(el) { el.setInnerContent('Home'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
         }
         return rewriter.transform(response);

@@ -9,6 +9,7 @@ import poll
 ROOT = Path(__file__).parent
 SAMPLE_ID = "e3b7d71bafeb6f34aedfb9797fb44730"
 ASSETS = {
+    "/assets/terra-diver-release.css": "text/css",
     "/assets/terra-diver.webp": "image/webp",
     "/assets/arcade-replay.webp": "image/webp",
     "/assets/rank-stage2.png": "image/png",
@@ -140,4 +141,5 @@ def terra_diver(db, query):
 
 
 def homepage(db, voter):
-    return page("News", (ROOT / "home.html").read_text() + poll.section(db, voter))
+    home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", (ROOT / "terra-diver-release.html").read_text())
+    return page("News", home + poll.section(db, voter))

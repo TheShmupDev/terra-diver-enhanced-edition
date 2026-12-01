@@ -6,7 +6,9 @@ const folder = __dirname;
 const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
 const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
-  modules:[{type:'ESModule',path:'worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:'poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')}],
+  modulesRoot: folder+'/..',
+  modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
+    ...['../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
@@ -29,7 +31,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert(html.includes(route === '/poll' ? '<title>Community poll · ShmupDev</title>' : '<title>ShmupDev</title>'));
      assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('TheShmupDev'));
      assert(html.includes('<a href="/">Home</a>') && !html.includes('<a href="/poll">Vote</a>'));
-     if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-rankings"'));
+     if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('src="/assets/arcade-replay.webp"') && !html.includes('id="terra-diver-rankings"'));
      assert(html.includes('Just show me results') && !html.includes('total vote'));
      assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
    }
