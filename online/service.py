@@ -230,7 +230,7 @@ def app(env, start):
             if path == "/games/terra-diver":
                 return reply(start, "200 OK", frontend.terra_diver(db, query), "text/html; charset=utf-8")
             if path == "/leaderboard":
-                return reply(start, "200 OK", frontend.page("Terra Diver leaderboard", frontend.rankings(db, query)),
+                return reply(start, "200 OK", frontend.page(f"{frontend.GAME_TITLE} leaderboard", frontend.rankings(db, query)),
                              "text/html; charset=utf-8")
             if path == "/api/leaderboard":
                 filters = parse_qs(query)

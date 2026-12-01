@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/app_identity.h"
 #include "wizard_widgets.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -14,7 +15,7 @@ int main(int argc, char **argv) {
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
-        SDL_Window *window = SDL_CreateWindow("Terra Diver", 680, 520,
+        SDL_Window *window = SDL_CreateWindow(terra_game_title, 680, 520,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window)
             throw std::runtime_error("The setup window could not open.");

@@ -1,12 +1,5 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -142,5 +142,5 @@
-     full = true;
- #endif
--    std::string title = terra_game_title;
-+    std::string title = enhanced::active ? "Terra Diver - Enhanced Edition" : terra_game_title;
-     if (terra_replay::mode == terra_replay::Mode::Record) title += " - Recording replay";
-     if (terra_replay::mode == terra_replay::Mode::Play) title += " - Replay playback";
 @@ -632,5 +632,7 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.

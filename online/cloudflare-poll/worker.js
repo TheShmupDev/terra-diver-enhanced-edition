@@ -192,6 +192,9 @@ export default {
         if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
         const pathname = new URL(request.url).pathname;
         const home = pathname === '/';
+        const game = pathname === '/games/terra-diver';
+        const gameTitle = 'Terra Diver Enhanced Edition';
+        const setText = value => ({element(el) { el.setInnerContent(value); }});
         let title = '';
         const rewriter = new HTMLRewriter()
             .on('head', {element(head) {
@@ -200,7 +203,8 @@ export default {
             .on('title', {text(chunk) {
                 title += chunk.text;
                 if (chunk.lastInTextNode) {
-                    chunk.replace(home ? 'ShmupDev' : title.replace(/TheShmupDev$/, 'ShmupDev'), {html: true});
+                    const pageTitle = game ? gameTitle : title.replace(/TheShmupDev$/, 'ShmupDev');
+                    chunk.replace(home ? 'ShmupDev' : pageTitle, {html: true});
                     title = '';
                 } else {
                     chunk.remove();
@@ -208,14 +212,24 @@ export default {
             }})
             .on('header.mast .site-name', {element(el) { el.setInnerContent('ShmupDev'); }})
             .on('header.mast nav a[href="/"]', {element(el) { el.setInnerContent('Home'); }})
+            .on('header.mast nav a[href="/games/terra-diver"]', setText(gameTitle))
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
         if (home) {
             rewriter.on('article#terra-diver-rankings', {element(el) { el.replace(releaseStory, {html: true}); }})
                 .on('main > h1', {element(el) { el.setInnerContent('Home'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
         }
-        if (pathname === '/games/terra-diver') {
-            rewriter.on('#setup .panel > ol', {element(steps) {
+        if (pathname === '/leaderboard') {
+            rewriter.on('main > h1', setText(gameTitle + ' leaderboard'))
+                .on('title', setText(gameTitle + ' leaderboard · ShmupDev'));
+        }
+        if (game) {
+            rewriter.on('main > h1', setText(gameTitle))
+                .on('#setup > h2', setText('Download and set up ' + gameTitle))
+                .on('#setup .download', setText('Download ' + gameTitle + ' (native)'))
+                .on('#setup a[href="#faq"]', setText(gameTitle + ' FAQ'))
+                .on('#faq > h2', setText(gameTitle + ' FAQ'))
+                .on('#setup .panel > ol', {element(steps) {
                 steps.before('<link rel="stylesheet" href="/assets/terra-diver-release.css"><div class="release-story">', {html: true});
                 steps.after('<img src="/assets/terra-diver.webp" width="352" height="224" loading="lazy" alt="A player ship fires at a broad-winged enemy aircraft in Terra Diver."></div>', {html: true});
             }}).on('section#features', {element(el) { el.replace(gameFeatures, {html: true}); }});

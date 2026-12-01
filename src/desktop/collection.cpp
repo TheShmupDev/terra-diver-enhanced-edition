@@ -1,4 +1,5 @@
 #include "collection.h"
+#include "app_identity.h"
 #include <SDL3/SDL.h>
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -164,8 +165,8 @@ int terra_media_library(const std::filesystem::path& folder) {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     const auto flags = SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
-    const char* title = "Terra Diver · Saturn disc audio";
-    if (!SDL_Init(flags) || !SDL_CreateWindowAndRenderer(title, 900, 540,
+    const std::string title = std::string(terra_game_title) + " · Saturn disc audio";
+    if (!SDL_Init(flags) || !SDL_CreateWindowAndRenderer(title.c_str(), 900, 540,
             SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::fprintf(stderr, "Media library: %s\n", SDL_GetError());
         SDL_QuitSubSystem(flags);

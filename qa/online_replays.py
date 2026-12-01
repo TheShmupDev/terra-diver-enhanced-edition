@@ -127,7 +127,9 @@ def check():
     query = 'edition=saturn&ship=hoga'
     for filters in ('', query):
         game = call('/games/terra-diver', QUERY_STRING=filters)[1]
-        assert '<h1>Terra Diver / <span lang="ja">蒼穹紅蓮隊</span></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
+        assert b'<title>Terra Diver Enhanced Edition</title>' in game
+        assert b'<a href="/games/terra-diver">Terra Diver Enhanced Edition</a>' in news
+        assert '<h1>Terra Diver Enhanced Edition</h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
         assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]

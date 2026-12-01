@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlencode
 import poll
 
 ROOT = Path(__file__).parent
+GAME_TITLE = "Terra Diver Enhanced Edition"
 SAMPLE_ID = "e3b7d71bafeb6f34aedfb9797fb44730"
 ASSETS = {
     "/assets/rank-hud.css": "text/css",
@@ -24,15 +25,16 @@ ASSETS = {
 
 def page(title, body):
     label = html.escape(title)
-    heading = label.replace("蒼穹紅蓮隊", '<span lang="ja">蒼穹紅蓮隊</span>')
     browser_title = "ShmupDev" if title == "Home" else f"{label} · ShmupDev"
+    if title == GAME_TITLE:
+        browser_title = label
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{browser_title}</title><link rel="stylesheet" href="/style.css"></head><body>
 <a href="#main" class="skip">Skip to content</a>
 <header class="mast"><a href="/" class="site-name">ShmupDev</a>
-<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver">Terra Diver</a></nav></header>
-<main id="main" tabindex="-1"><h1>{heading}</h1>{body}</main>
+<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver">{GAME_TITLE}</a></nav></header>
+<main id="main" tabindex="-1"><h1>{label}</h1>{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
 
@@ -137,7 +139,7 @@ def sample_replay(db):
 
 
 def terra_diver(db, query):
-    return page("Terra Diver / 蒼穹紅蓮隊", rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
+    return page(GAME_TITLE, rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
                 + sample_replay(db) + (ROOT / "features.html").read_text())
 
 

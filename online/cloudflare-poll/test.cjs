@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const site = 'https://shmupdev.com';
 const folder = __dirname;
 const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
-const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
+const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a><a href="/games/terra-diver">Terra Diver</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
@@ -35,6 +35,11 @@ async function submit(choice,proof,cookie='',confirm=false) {
      if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('src="/assets/arcade-replay.webp"') && !html.includes('id="terra-diver-rankings"'));
      assert(html.includes('Just show me results') && !html.includes('total vote'));
      assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
+   }
+   const gameTitle='Terra Diver Enhanced Edition';
+   const gamePage=await (await mf.dispatchFetch(site+'/games/terra-diver?edition=stv')).text();
+   for (const fragment of [`<title>${gameTitle}</title>`, `<h1>${gameTitle}</h1>`, `<a href="/games/terra-diver">${gameTitle}</a>`]) {
+     assert(gamePage.includes(fragment));
    }
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
