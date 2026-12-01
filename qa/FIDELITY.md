@@ -2,7 +2,39 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Current six-stage comparison, 1 December 2026
+## Six-stage score verification, 1 December 2026
+
+All nine stock-ship campaigns reached the ending on Normal difficulty. With the original button schedule and natural stage seeds, Saturn matched 9 of 36 stage-end scores and ST-V matched 3 of 18. All nine final scores still differ. Both the originals and the ports held three spare lives throughout these campaigns. Saturn aligned once at the first playable update. ST-V used the original schedule from boot.
+
+| Edition | Ship | Weapons | Stage-end scores matched | Original final score | Port final score | First differing score |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| Saturn | S.O.Q.-004 | Primary | 1/6 | 3,277,630 | 2,677,850 | Stage 2, update 4,832 |
+| Saturn | S.O.Q.-010 | Primary | 3/6 | 2,985,150 | 2,775,340 | Stage 4, update 561 |
+| Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,520,380 | Stage 2, update 913 |
+| Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 3,040,310 | Stage 2, update 4,824 |
+| Saturn | S.O.Q.-010 | Alternate | 2/6 | 1,728,490 | 2,344,620 | Stage 3, update 895 |
+| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 3,880,330 | Stage 2, update 822 |
+| ST-V | S.O.Q.-004 | Primary | 1/6 | 2,724,830 | 2,293,280 | Stage 2, update 7,582 |
+| ST-V | S.O.Q.-010 | Primary | 1/6 | 3,075,130 | 2,507,620 | Stage 2, update 4,759 |
+| ST-V | S.O.Q.-025 | Primary | 1/6 | 4,254,650 | 2,864,760 | Stage 2, update 4,765 |
+
+Saturn S.O.Q.-010 primary matched all 43,959 updates through Stage 3, including the buttons, update refreshes and scores. Stage 3 ended at 1,410,560. With the same seed as the original, Stage 4 started one refresh late. At update 561 the port still showed 1,410,560 and the original showed 1,410,570. S.O.Q.-010 alternate matched through Stage 2. Both S.O.Q.-025 routes now enter Stage 2 one refresh early, moving their first scoring differences earlier than on the preceding build.
+
+During the S.O.Q.-010 transition from Stage 2 to Stage 3, the original issued 11 CD Play commands in the same order on both weapon routes. The first-to-last command took 7,718.0 ms on primary and 7,718.1 ms on alternate. The port took 7,728.4 ms and 7,742.5 ms respectively. At sector address `0x0579`, the interval from the last delivered sector to the next Play command was 15.2 ms on both original routes, 1.7 ms on native primary and 15.2 ms on native alternate.
+
+On ST-V S.O.Q.-025 the original held Stage 2 update 4,663 for an extra refresh. At update 4,765 the port scored 624,990 and the original scored 624,980. The current nine-route test records both scores, both update counts and the first score difference for every stage. [Download the score comparisons](six-stage-scores.json)
+
+As a separate check, aligning buttons to gameplay updates and supplying the recorded initial seed for each stage matched **all 683,475 Saturn and 339,373 ST-V scores**, with zero extra or missing gameplay updates. That includes all 54 stage-end scores and all nine final scores. The three separate Saturn normal-lives replays also matched all 10,160 updates through game over on their original button schedule.
+
+The Saturn changes cover CD command replies, drive command latency, SH-2 execution during stage loads, decoder timing and the game-over sprite upload. The battery clock now supports fractional seconds at power-on. The score gate uses the measured initial phase and leaves the clock running for the full campaign.
+
+Run the fixed-refresh score check on both builds with the six Rev A and three JUET recordings. It writes results for all nine routes and returns a failure if any score or stage update count differs.
+
+```sh
+python3 qa/six_stage_scores.py SATURN_BINARY CUE SATURN_RECORDINGS STV_BINARY CARTRIDGE STV_RECORDINGS results.json
+```
+
+## Earlier six-stage picture and timing comparison, 1 December 2026
 
 All nine recorded routes reached the ending. The tests used the original picture settings, Normal difficulty, and three spare lives held throughout. The fixed-refresh tests replayed buttons on their original refreshes and let the game generate each stage seed. Saturn used one startup offset at the first playable update. ST-V replayed from boot. The aligned tests supplied the recorded stage seed and applied buttons on the matching gameplay update.
 

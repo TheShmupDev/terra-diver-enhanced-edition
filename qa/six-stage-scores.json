@@ -1,0 +1,778 @@
+{
+  "controller_schedule": "original_refresh",
+  "stage_seeds": "natural",
+  "spare_lives_held": 3,
+  "saturn_clock": "1997-01-28T11:59:48.329069778",
+  "all_scores_matched": false,
+  "routes": [
+    {
+      "edition": "Saturn",
+      "ship": 1,
+      "weapons": "primary",
+      "recording_sha256": "dba0d02c8d5413e17d4bfc64fa49ef77bdf33a4ba982184fdc26cfe1bab7ea2f",
+      "stages": [
+        {
+          "original": 603890,
+          "native": 603890,
+          "original_updates": 12394,
+          "native_updates": 12394,
+          "matched_updates": 12394,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 1007170,
+          "native": 881980,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 4831,
+          "first_score_difference": {
+            "tick": 4832,
+            "native": 762720,
+            "reference": 762710
+          },
+          "exact": false
+        },
+        {
+          "original": 1544940,
+          "native": 1560060,
+          "original_updates": 16940,
+          "native_updates": 17092,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 881980,
+            "reference": 1007170
+          },
+          "exact": false
+        },
+        {
+          "original": 1592860,
+          "native": 1680570,
+          "original_updates": 13508,
+          "native_updates": 13885,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1560060,
+            "reference": 1544940
+          },
+          "exact": false
+        },
+        {
+          "original": 2296680,
+          "native": 2158440,
+          "original_updates": 12813,
+          "native_updates": 12743,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1680570,
+            "reference": 1592860
+          },
+          "exact": false
+        },
+        {
+          "original": 3277630,
+          "native": 2677850,
+          "original_updates": 44694,
+          "native_updates": 44525,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 2158440,
+            "reference": 2296680
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "Saturn",
+      "ship": 2,
+      "weapons": "primary",
+      "recording_sha256": "cda7d64a6800aba1ca656194d241a0cf707a331dac85f868983c4cd961bdabd5",
+      "stages": [
+        {
+          "original": 270290,
+          "native": 270290,
+          "original_updates": 12394,
+          "native_updates": 12394,
+          "matched_updates": 12394,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 678970,
+          "native": 678970,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 14268,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 1410560,
+          "native": 1410560,
+          "original_updates": 17297,
+          "native_updates": 17297,
+          "matched_updates": 17297,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 1460910,
+          "native": 1485100,
+          "original_updates": 13921,
+          "native_updates": 13778,
+          "matched_updates": 563,
+          "first_score_difference": {
+            "tick": 561,
+            "native": 1410560,
+            "reference": 1410570
+          },
+          "exact": false
+        },
+        {
+          "original": 1711370,
+          "native": 1726500,
+          "original_updates": 13061,
+          "native_updates": 12816,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1485100,
+            "reference": 1460910
+          },
+          "exact": false
+        },
+        {
+          "original": 2985150,
+          "native": 2775340,
+          "original_updates": 44203,
+          "native_updates": 44616,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1726500,
+            "reference": 1711370
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "Saturn",
+      "ship": 3,
+      "weapons": "primary",
+      "recording_sha256": "7cc3a02f560bc55d3dfeab0de1b925e178dc609643f9f5de6ee40df658e1f1bf",
+      "stages": [
+        {
+          "original": 84660,
+          "native": 84660,
+          "original_updates": 12394,
+          "native_updates": 12394,
+          "matched_updates": 12394,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 464930,
+          "native": 318060,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 1058,
+          "first_score_difference": {
+            "tick": 913,
+            "native": 85660,
+            "reference": 86660
+          },
+          "exact": false
+        },
+        {
+          "original": 749120,
+          "native": 632580,
+          "original_updates": 17137,
+          "native_updates": 16793,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 318060,
+            "reference": 464930
+          },
+          "exact": false
+        },
+        {
+          "original": 811810,
+          "native": 730370,
+          "original_updates": 13705,
+          "native_updates": 13608,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 632580,
+            "reference": 749120
+          },
+          "exact": false
+        },
+        {
+          "original": 1208130,
+          "native": 881850,
+          "original_updates": 12954,
+          "native_updates": 12749,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 730370,
+            "reference": 811810
+          },
+          "exact": false
+        },
+        {
+          "original": 1487250,
+          "native": 1520380,
+          "original_updates": 47814,
+          "native_updates": 44554,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 881850,
+            "reference": 1208130
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "Saturn",
+      "ship": 1,
+      "weapons": "alternate",
+      "recording_sha256": "6552889c99ba95807e767d90826f522973240b59f2a1122437c0e3a2e2c24d65",
+      "stages": [
+        {
+          "original": 363220,
+          "native": 363220,
+          "original_updates": 12393,
+          "native_updates": 12393,
+          "matched_updates": 12393,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 587120,
+          "native": 594120,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 4836,
+          "first_score_difference": {
+            "tick": 4824,
+            "native": 461680,
+            "reference": 458680
+          },
+          "exact": false
+        },
+        {
+          "original": 887660,
+          "native": 955580,
+          "original_updates": 16031,
+          "native_updates": 16867,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 594120,
+            "reference": 587120
+          },
+          "exact": false
+        },
+        {
+          "original": 936750,
+          "native": 999660,
+          "original_updates": 13655,
+          "native_updates": 13778,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 955580,
+            "reference": 887660
+          },
+          "exact": false
+        },
+        {
+          "original": 1638590,
+          "native": 1619280,
+          "original_updates": 12923,
+          "native_updates": 12885,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 999660,
+            "reference": 936750
+          },
+          "exact": false
+        },
+        {
+          "original": 3587170,
+          "native": 3040310,
+          "original_updates": 40489,
+          "native_updates": 43255,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1619280,
+            "reference": 1638590
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "Saturn",
+      "ship": 2,
+      "weapons": "alternate",
+      "recording_sha256": "e8f4c56c551b6007a82c650c3c805d0abe838985c23c330792c25d0a4d56aaac",
+      "stages": [
+        {
+          "original": 191940,
+          "native": 191940,
+          "original_updates": 12394,
+          "native_updates": 12394,
+          "matched_updates": 12394,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 607930,
+          "native": 607930,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 14268,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 947310,
+          "native": 1039780,
+          "original_updates": 17114,
+          "native_updates": 16897,
+          "matched_updates": 894,
+          "first_score_difference": {
+            "tick": 895,
+            "native": 608430,
+            "reference": 607930
+          },
+          "exact": false
+        },
+        {
+          "original": 1052970,
+          "native": 1150130,
+          "original_updates": 13797,
+          "native_updates": 13889,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1039780,
+            "reference": 947310
+          },
+          "exact": false
+        },
+        {
+          "original": 1271730,
+          "native": 1437690,
+          "original_updates": 12800,
+          "native_updates": 12661,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1150130,
+            "reference": 1052970
+          },
+          "exact": false
+        },
+        {
+          "original": 1728490,
+          "native": 2344620,
+          "original_updates": 45040,
+          "native_updates": 42161,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1437690,
+            "reference": 1271730
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "Saturn",
+      "ship": 3,
+      "weapons": "alternate",
+      "recording_sha256": "547f87fd686a717940b20702387877510f843c140e2241c3a5833652363ff1d5",
+      "stages": [
+        {
+          "original": 659530,
+          "native": 659530,
+          "original_updates": 12394,
+          "native_updates": 12394,
+          "matched_updates": 12394,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 912100,
+          "native": 815930,
+          "original_updates": 14268,
+          "native_updates": 14268,
+          "matched_updates": 1000,
+          "first_score_difference": {
+            "tick": 822,
+            "native": 660030,
+            "reference": 659530
+          },
+          "exact": false
+        },
+        {
+          "original": 1027910,
+          "native": 1170820,
+          "original_updates": 16323,
+          "native_updates": 16390,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 815930,
+            "reference": 912100
+          },
+          "exact": false
+        },
+        {
+          "original": 1115080,
+          "native": 1366850,
+          "original_updates": 13761,
+          "native_updates": 13965,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1170820,
+            "reference": 1027910
+          },
+          "exact": false
+        },
+        {
+          "original": 1565830,
+          "native": 2673510,
+          "original_updates": 12869,
+          "native_updates": 12757,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1366850,
+            "reference": 1115080
+          },
+          "exact": false
+        },
+        {
+          "original": 2572990,
+          "native": 3880330,
+          "original_updates": 40655,
+          "native_updates": 43716,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 2673510,
+            "reference": 1565830
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "ST-V",
+      "ship": 1,
+      "weapons": "primary",
+      "recording_sha256": "1be0c458c2fa6b4dfcfb1da5515f2365488a364aaf6bafd734048fca2af39315",
+      "stages": [
+        {
+          "original": 492650,
+          "native": 492650,
+          "original_updates": 12396,
+          "native_updates": 12396,
+          "matched_updates": 12396,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 821120,
+          "native": 800930,
+          "original_updates": 14208,
+          "native_updates": 14208,
+          "matched_updates": 8748,
+          "first_score_difference": {
+            "tick": 7582,
+            "native": 753470,
+            "original": 753480
+          },
+          "exact": false
+        },
+        {
+          "original": 1305250,
+          "native": 1116030,
+          "original_updates": 16938,
+          "native_updates": 16487,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 800930,
+            "original": 821120
+          },
+          "exact": false
+        },
+        {
+          "original": 1346670,
+          "native": 1229910,
+          "original_updates": 13624,
+          "native_updates": 13735,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1116030,
+            "original": 1305250
+          },
+          "exact": false
+        },
+        {
+          "original": 1756170,
+          "native": 1455440,
+          "original_updates": 12905,
+          "native_updates": 12744,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1229910,
+            "original": 1346670
+          },
+          "exact": false
+        },
+        {
+          "original": 2724830,
+          "native": 2293280,
+          "original_updates": 45166,
+          "native_updates": 44954,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1455440,
+            "original": 1756170
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "ST-V",
+      "ship": 2,
+      "weapons": "primary",
+      "recording_sha256": "d3574229194764b9d1e11921c0db419b75ed3b24f75205e6e07618fc73bdcb5b",
+      "stages": [
+        {
+          "original": 399030,
+          "native": 399030,
+          "original_updates": 12395,
+          "native_updates": 12395,
+          "matched_updates": 12395,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 613270,
+          "native": 643980,
+          "original_updates": 14208,
+          "native_updates": 14208,
+          "matched_updates": 4771,
+          "first_score_difference": {
+            "tick": 4759,
+            "native": 569020,
+            "original": 569010
+          },
+          "exact": false
+        },
+        {
+          "original": 1087740,
+          "native": 1272540,
+          "original_updates": 16928,
+          "native_updates": 17096,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 643980,
+            "original": 613270
+          },
+          "exact": false
+        },
+        {
+          "original": 1232040,
+          "native": 1566780,
+          "original_updates": 13695,
+          "native_updates": 13525,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1272540,
+            "original": 1087740
+          },
+          "exact": false
+        },
+        {
+          "original": 1629980,
+          "native": 1968610,
+          "original_updates": 12941,
+          "native_updates": 12979,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1566780,
+            "original": 1232040
+          },
+          "exact": false
+        },
+        {
+          "original": 3075130,
+          "native": 2507620,
+          "original_updates": 42042,
+          "native_updates": 44242,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1968610,
+            "original": 1629980
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    },
+    {
+      "edition": "ST-V",
+      "ship": 3,
+      "weapons": "primary",
+      "recording_sha256": "1ed526a485e7537b5ef0f42657d079275ae265cc85809047f75fac3b4a1bd8c3",
+      "stages": [
+        {
+          "original": 527750,
+          "native": 527750,
+          "original_updates": 12392,
+          "native_updates": 12392,
+          "matched_updates": 12392,
+          "first_score_difference": null,
+          "exact": true
+        },
+        {
+          "original": 703680,
+          "native": 667790,
+          "original_updates": 14208,
+          "native_updates": 14208,
+          "matched_updates": 4768,
+          "first_score_difference": {
+            "tick": 4765,
+            "native": 624990,
+            "original": 624980
+          },
+          "exact": false
+        },
+        {
+          "original": 1067020,
+          "native": 1074680,
+          "original_updates": 17092,
+          "native_updates": 17254,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 667790,
+            "original": 703680
+          },
+          "exact": false
+        },
+        {
+          "original": 1189870,
+          "native": 1210210,
+          "original_updates": 13703,
+          "native_updates": 13567,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1074680,
+            "original": 1067020
+          },
+          "exact": false
+        },
+        {
+          "original": 2631020,
+          "native": 1969270,
+          "original_updates": 12876,
+          "native_updates": 12813,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1210210,
+            "original": 1189870
+          },
+          "exact": false
+        },
+        {
+          "original": 4254650,
+          "native": 2864760,
+          "original_updates": 41656,
+          "native_updates": 41298,
+          "matched_updates": 0,
+          "first_score_difference": {
+            "tick": 1,
+            "native": 1969270,
+            "original": 2631020
+          },
+          "exact": false
+        }
+      ],
+      "final_score_matched": false,
+      "all_scores_matched": false
+    }
+  ],
+  "binary_sha256": {
+    "Saturn": "69a93483849ec86c29d0b5c0609465c3f64da361efbbcb877f2fcbe60c92e480",
+    "ST-V": "7ebcd8d7a36287c73d42359484f943bb4859104f7c4a8e4eb05f13021d0708a5"
+  },
+  "tested_source_commit": "51bfc6d03254412f2a657001f207e6e29499d2bf",
+  "reference_core": "libretro/beetle-saturn-libretro@7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "originals": {
+    "saturn": "Japanese Rev A disc",
+    "stv": "JUET 960821 cartridge"
+  },
+  "platform": "macOS arm64",
+  "aligned_control": {
+    "Saturn": {
+      "matched_score_updates": 683475,
+      "original_updates": 683475,
+      "matched_stage_end_scores": 36,
+      "matched_final_scores": 6
+    },
+    "ST-V": {
+      "matched_score_updates": 339373,
+      "original_updates": 339373,
+      "matched_stage_end_scores": 18,
+      "matched_final_scores": 3
+    }
+  }
+}
