@@ -41,9 +41,13 @@ Saturn S.O.Q.-010 primary matched all 57,880 scores and update refreshes through
 
 The Saturn CD library now charges for copying each longword according to its destination. The measured intervals were 24 SH-2 clocks for high work RAM, 33 for low work RAM and 32 for sound RAM. The sprite decoder accounts for back-references on the same cache line. The sound-bank loader also spends time scanning sound RAM and polling the command mailbox. The SCU reads two halfwords even for a byte access. In the Stage 5 primary S.O.Q.-010 capture, the next CD Play command after the last sector of `SND_MP07.BIN` moved from 1.73 ms to 15.19 ms. The original interval was 15.19 ms.
 
+On that Stage 5 route, updating the objects at tick 5,155 took 12.345 ms on the original and 12.086 ms on the port. Setting up the next draw took 3.946 ms and 3.754 ms respectively. Submitting the sprite list took another 0.734 ms and 0.458 ms. The original crossed the refresh boundary during submission and spent 16.32 ms waiting for the following refresh. The port reached the wait earlier and resumed after 0.36 ms.
+
 On ST-V S.O.Q.-025 the original held Stage 2 update 4,663 for an extra refresh. The first score difference was ten points at update 4,765. On S.O.Q.-004 the first timing difference moved earlier, from update 7,142 to 5,763, while the first score difference stayed at 7,582. On S.O.Q.-010 the first score difference moved one update earlier. The ST-V entity update, sprite list submission and DMA interrupt timing still differ around the first missed refresh.
 
 The separate run that applies inputs by gameplay update and restores the recorded seed at each stage matched **683,475 of 683,475 Saturn scores** and **339,373 of 339,373 ST-V scores**. All 54 stage-end totals and all nine final scores matched in that test. The three Saturn normal-lives recordings also matched all 10,160 updates through game over on their original input schedule.
+
+The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 
 The score report records each ending refresh, both final scores, the stage totals, every stage's initial seed and the first differing update. It includes the hashes of both tested executables and all nine recordings. [Download the score comparisons](six-stage-scores.json)
 
