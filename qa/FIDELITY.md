@@ -156,7 +156,7 @@ python3 qa/sprite_response.py ARCADE_BINARY CARTRIDGE --enhanced
 
 The between-sample test queues a complete press and release before the next SDL sample. In Stage 1 of each edition, eight keyboard taps, eight gamepad button taps, eight remapped trigger taps and eight stick flicks each produced a single player update. The preceding build caught the Saturn keyboard and button cases and missed the other cases. The test also checks the two controller ports for a simultaneous press and release on consecutive fields. Run it with `python3 qa/combat_taps.py EDITION BINARY MEDIA`, where the edition is `saturn`, `stv` or `enhanced`.
 
-The shared background renderer now decodes each eight-pixel tile row once while adjacent pixels use it. Two sets of 55 captured video-memory snapshots reproduced the preceding renderer’s RGB output byte for byte. Across eight Apple Silicon scene benchmarks, the median of the scene composition times fell from 1.59 ms to 1.26 ms. Each scene used two pairs of 120 measured compositions after warm-up. The compositor benchmark can be repeated with `terra_compare_layers --benchmark < video-FIELD.bin > frame.ppm`.
+The shared background renderer now decodes each eight-pixel tile row once while adjacent pixels use it. All 55 distinct captured video-memory snapshots reproduced the preceding renderer’s RGB output byte for byte. Across eight Apple Silicon scene benchmarks, the median of the scene composition times fell from 1.59 ms to 1.26 ms. Each scene used two pairs of 120 measured compositions after warm-up. The compositor benchmark can be repeated with `terra_compare_layers --benchmark < video-FIELD.bin > frame.ppm`.
 
 ## Six stages on the original refresh schedule, 1 December 2026
 
