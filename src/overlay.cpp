@@ -9,13 +9,13 @@ uint64_t onchip_phi_ns(uint64_t clocks);
 
 uint32_t terra_cpu_io_read(uint32_t address, int size) {
 #ifdef TERRA_MACHINE_BUS
-    // The SCU B bus takes 24 SH-2 clocks per 16-bit SCSP read. A byte
-    // uses one transaction and a longword uses two. Both P0 and P1 mirror
-    // the physical address every 128 MiB.
+    // On an SH-2 read the SCU fills the entire 32-bit data bus, including
+    // for byte and word instructions. Each halfword from the SCSP takes
+    // 24 clocks. The stage sound-bank scan reads individual bytes this way.
     const uint32_t physical = address & 0x07ffffffu;
     if (address < 0x40000000u && physical >= 0x05a00000u && physical < 0x05b01000u &&
         terra_timing::combat_active && !g_cpu->cpu) {
-        const unsigned clocks = size == 4 ? 48 : 24;
+        constexpr unsigned clocks = 2 * 24;
         const unsigned units = (onchip_phi_ns(clocks) * terra_timing::units_per_slot + 200) / 400;
         terra_timing::advance(*g_cpu, units);
     }

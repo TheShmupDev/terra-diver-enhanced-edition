@@ -1,16 +1,18 @@
 // Exercise the CD block through its SH-2 command registers with a controlled clock.
 #include "saturn.h"
 #include "state.h"
-#include "cd_command_timing.h"
+#include "cd_copy_timing.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 SaturnConfig g_cfg;
 static uint64_t now;
 static unsigned sectors;
 
 uint64_t sat_now() { return now; }
+uint64_t onchip_phi_ns(uint64_t clocks) { return clocks * 61000000000ull / 1746818182u; }
 void sat_trace(const char*, ...) {}
 void sat_note(const char*, ...) {}
 [[noreturn]] void sat_fatal(const char*, ...) { std::abort(); }
@@ -204,6 +206,38 @@ static void stereo_audio(bool accurate) {
     check(!sample[0] && !sample[1], "audio after end of play range");
 }
 
+static void cpu_fifo_copy() {
+    cd_init();
+    State older;
+    cdpos_state(older);
+    {
+        terra_cd::TimedRequest request(true);
+        for (auto [destination, clocks] : {std::pair{0x00200000u, 33u}, {0x25a10000u, 32u}, {0x06080000u, 24u}}) {
+            terra_cd::copy_remainder = 0;
+            unsigned units = 0;
+            for (unsigned i = 0; i < 512; ++i)
+                units += terra_timing::cd_fifo_copy_units(0x25818000u, destination + 4 * i, 12);
+            const auto total = 512 * onchip_phi_ns(clocks) * terra_timing::units_per_slot;
+            check(units + 512 * terra_timing::units_per_slot == total / 400, "RAM copy charged the wrong slot count");
+            check(terra_cd::copy_remainder == total % 400, "RAM copy discarded fractional time");
+        }
+        check(terra_timing::cd_fifo_copy_units(0x06004000u, 0x00200000u, 12) == 12, "ordinary memory copy");
+    }
+    check(terra_timing::cd_fifo_copy_units(0x25818000u, 0x00200000u, 12) == 12, "untimed FIFO copy");
+    State saved;
+    const unsigned remainder = terra_cd::copy_remainder;
+    check(remainder != 0, "save test needs a partial issue unit");
+    cdpos_state(saved);
+    cd_init();
+    check(terra_cd::copy_remainder == 0, "power-on copy clock");
+    saved.loading = true;
+    cdpos_state(saved);
+    check(terra_cd::copy_remainder == remainder, "saved FIFO timing");
+    older.loading = true;
+    cdpos_state(older);
+    check(terra_cd::copy_remainder == 0, "legacy FIFO timing");
+}
+
 int main() {
     g_cfg.accurate_drive = true;
     positioned_seek();
@@ -216,4 +250,5 @@ int main() {
     timed_command();
     stereo_audio(true);
     stereo_audio(false);
+    cpu_fifo_copy();
 }

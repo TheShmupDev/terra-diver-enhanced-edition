@@ -41,6 +41,27 @@ class TerraBody(ShipBody):
         if self.img.base == 0x06004000 and 0x06063000 <= self.f.entry < 0x06067000:
             lines.insert(1, "    terra_timing::StageFileTiming file_timing(c);")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
+        if self.img.base == 0x06004000 and self.f.entry == 0x0604F438:
+            # The sound driver scans SCSP RAM and polls its command mailbox
+            # between CD reads. The last-life call loads the game-over bank
+            # while the outer scene is still reporting combat.
+            sound_timing = [
+                "    terra_timing::CombatLoop sound_work;",
+                "    if (terra_timing::loading_combat_stage()) sound_work.select(c, true);",
+                "    terra_cd::TimedRequest sound_read(saturn_load_timing && !c.cpu && c.pr == 0x0601B91Au);",
+            ]
+            lines[1:1] = sound_timing
+            self.locations = [(a, i + len(sound_timing), k) for a, i, k in self.locations]
+        if self.img.base == 0x06004000 and self.f.entry == 0x06065B96:
+            # GFS copies longwords from the fixed CD data port through R13
+            # into the advancing R14 destination. Bill the complete loop body.
+            address = 0x06065BB0
+            index = next(i for a, i, kind in self.locations if a == address and kind == "insn")
+            assert self.ops[address].text == "mov.l @r13,r2"
+            fixed = "terra_timing::advance(c, 12);"
+            assert fixed in lines[index]
+            cost = "terra_timing::cd_fifo_copy_units(c.r[13], c.r[14], 12)"
+            lines[index] = lines[index].replace(fixed, f"terra_timing::advance(c, {cost});", 1)
         if self.img.base == 0x06004000 and self.f.entry == 0x0601250E:
             # The stage loader selects /STG_L (directory 6) immediately before
             # arming the fade. Its SH-2 directory scan crosses VBlank on Rev A.
@@ -93,7 +114,9 @@ class TerraBody(ShipBody):
             if instruction.op.startswith('mov.') and '@' in instruction.text:
                 # R5 advances through the compressed input in low work RAM.
                 if decoder == 'tile_transfer' and instruction.text == 'mov.b @r5+,r3':
-                    return 'transfer.tile_literal_clocks(c.r[5])'
+                    return 'transfer.cached_read_clocks(c.r[5], transfer.input_clocks)'
+                if decoder == 'sprite_transfer' and instruction.text == 'mov.b @r2+,r3':
+                    return 'transfer.cached_read_clocks(c.r[2], transfer.memory_clocks)'
                 if instruction.text.startswith('mov.b @r5+,'):
                     return 'transfer.input_clocks'
                 return 'transfer.memory_clocks'
@@ -132,4 +155,4 @@ def generate_native(game, destination):
             if header.name == "p_soq_funcs.h":
                 contents = '#include "oubu_homing.h"\n#include "player_state.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
-                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"', 1))
+                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"', 1))

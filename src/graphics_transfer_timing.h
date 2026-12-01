@@ -20,19 +20,19 @@ struct GraphicsTransfer {
     unsigned poll_threshold;
     bool stage_load = false;
     unsigned accumulated = 0;
-    uint32_t previous_literal_line = ~0u;
+    uint32_t previous_read_line = ~0u;
 
     unsigned branch_clocks(bool taken) const {
         return stage_load ? (taken ? 12u : 4u) : 8u;
     }
 
-    unsigned tile_literal_clocks(uint32_t address) {
-        // Repeated literal reads from one 16-byte SH-2 data-cache line hit
+    unsigned cached_read_clocks(uint32_t address, unsigned miss_clocks) {
+        // Sequential literal and back-reference reads on one SH-2 cache line hit
         // after its first fetch. A decoder call starts with no assumed hit.
         const uint32_t line = address >> 4;
-        const bool hit = stage_load && line == previous_literal_line;
-        previous_literal_line = line;
-        return hit ? 4u : input_clocks;
+        const bool hit = stage_load && line == previous_read_line;
+        previous_read_line = line;
+        return hit ? 4u : miss_clocks;
     }
 
     void advance(SH2Context& cpu, unsigned cost) {
@@ -67,7 +67,8 @@ class StageFileTiming {
 
   public:
     explicit StageFileTiming(const SH2Context& cpu) {
-        if (!cpu.cpu && loading_combat_stage()) {
+        const uint16_t scene = ld16(0x0608ffb8u);
+        if (!cpu.cpu && p_soq::saturn_load_timing && (previous || scene == 0x0601 || scene == 0x0606)) {
             issue.select(cpu, true);
             terra_cd::timed_access = true;
         }

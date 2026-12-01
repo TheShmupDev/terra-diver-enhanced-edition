@@ -351,7 +351,7 @@
          g_hirq |= CMOK | DRDY;
          break;
      }
-@@ -635,7 +748,14 @@
+@@ -635,7 +748,15 @@
      return 0;
  }
 
@@ -363,10 +363,11 @@
 +
  void cd_init() {
 +    command_due = 0;
++    terra_cd::copy_remainder = 0;
      reset_all();
      g_cddev = 0;                                // as the BIOS leaves it after reading the boot files
      g_status = ST_PAUSE;
-@@ -655,6 +775,7 @@
+@@ -655,6 +776,7 @@
  }
 
  uint32_t cd_read(uint32_t off, int size) {
@@ -374,7 +375,7 @@
      if ((off & ~1u) == 0x18000 || (off & ~1u) == 0x98000) {     // the data port
          if (size == 4) { uint32_t hi = next_word(); return hi << 16 | next_word(); }
          uint16_t w = next_word();
-@@ -673,6 +794,7 @@
+@@ -673,6 +795,7 @@
  }
 
  void cd_write(uint32_t off, uint32_t v, int size) {
@@ -382,7 +383,7 @@
      (void)size;
      switch (off & ~3u) {
      case 0x90008: g_hirq &= (uint16_t)v; return;
-@@ -680,7 +802,18 @@
+@@ -680,7 +803,18 @@
      case 0x90018: g_cr[0] = (uint16_t)v; g_cmd_busy = true; return;
      case 0x9001C: g_cr[1] = (uint16_t)v; return;
      case 0x90020: g_cr[2] = (uint16_t)v; return;
@@ -402,7 +403,7 @@
      }
      sat_fatal("CD block write %05X = %X (%d bytes)", off, v, size);
  }
-@@ -703,7 +836,13 @@
+@@ -703,7 +837,18 @@
      for (auto& f : g_dir) s(f.fad), s(f.size), s(f.attr), s(f.fn), s.str(f.name);
  }
 
@@ -415,7 +416,13 @@
 +    }
 +}
  void cdfs_state(State& s) { s(g_fs_done), s(g_root_known); }
- void cdpos_state(State& s) { s(g_is_cdrom), s(g_cdrom_clear_at), s(g_fs_data_at); }
+-void cdpos_state(State& s) { s(g_is_cdrom), s(g_cdrom_clear_at), s(g_fs_data_at); }
++void cdpos_state(State& s) {
++    s(g_is_cdrom), s(g_cdrom_clear_at), s(g_fs_data_at);
++    if (s.loading) terra_cd::copy_remainder = 0;
++    if (s.loading ? s.pos < s.data.size() : terra_cd::copy_remainder != 0)
++        s(terra_cd::copy_remainder);
++}
  void cdpause_state(State& s) { s(g_pause_at); }
 --- a/scu.cpp
 +++ b/scu.cpp
