@@ -98,6 +98,7 @@ def capture(args):
 
 def read_trace(path):
     stages = {s: {} for s in STAGES}
+    stage_fields = {s: {} for s in STAGES}
     with gzip.open(path, 'rt', newline='') as file:
         for row in csv.DictReader(file):
             group = stages[row['stage']]
@@ -111,12 +112,21 @@ def read_trace(path):
             if tick in group:
                 raise ValueError(f'{path} has a duplicate update {tick}')
             group[tick] = (width, height, digest)
-    return stages
+            stage_fields[row['stage']][tick] = int(row['field'])
+    return stages, stage_fields
+
+
+def elapsed_fields(field, origin):
+    if field is not None and origin is not None:
+        return field - origin
+    return None
 
 
 def report(args):
-    ref, game = read_trace(args.original), read_trace(args.native)
+    ref, reference_fields = read_trace(args.original)
+    game, native_fields = read_trace(args.native)
     results = {}
+    previous_stage_end = None
     for stage in STAGES:
         a, b = ref[stage], game[stage]
         if not a or set(a) != set(range(1, max(a) + 1)):
@@ -127,6 +137,20 @@ def report(args):
                               different=len(different), first_difference=min(different, default=None),
                               matches_neighboring_update=sum(b[t] in (a.get(t - 1), a.get(t + 1)) for t in different),
                               missing_native=sorted(a.keys() - b.keys()), extra_native=sorted(b.keys() - a.keys()))
+        # Boot and ship selection take different amounts of time. Align once at
+        # the first playable update and retain all subsequent loads and pauses.
+        timing = {}
+        for name, fields in (('native', native_fields), ('reference', reference_fields)):
+            stage_start = fields[stage].get(1)
+            stage_end = fields[stage].get(max(a))
+            origin = fields[STAGES[0]].get(1)
+            timing[name] = dict(first_update_field=elapsed_fields(stage_start, origin),
+                                last_update_field=elapsed_fields(stage_end, origin))
+            if previous_stage_end:
+                previous_stage, last_tick = previous_stage_end
+                timing[name]['transition_fields'] = elapsed_fields(stage_start, fields[previous_stage].get(last_tick))
+        results[stage]['pace_since_first_gameplay_update'] = timing
+        previous_stage_end = stage, max(a)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2) + '\n')
     return any(v['different'] or v['missing_native'] or v['extra_native'] for v in results.values())
