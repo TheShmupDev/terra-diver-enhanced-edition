@@ -4,8 +4,8 @@
   "spare_lives_held": 3,
   "saturn_clock": "1997-01-28T11:59:48.329069778",
   "binary_sha256": {
-    "Saturn": "fd975b1a637058afd5a3e33d803d9fa9695600dde7c7e9435b18ceaa5401f36f",
-    "ST-V": "c41322dbaa1125760de553d0079339c4bd88edb543a71cf54d02fd4dcfc2e014"
+    "Saturn": "add15d96124a3e0351cd14f7ad0715328be8884c11066c97cdae75ba587e0f71",
+    "ST-V": "e0e792be688a6c3efe8844461eb19181e9a9bd80299f72ab070d1d39dc421fc0"
   },
   "all_scores_matched": false,
   "routes": [
@@ -37,9 +37,9 @@
           "matched_updates": 14268,
           "first_score_difference": null,
           "first_refresh_difference": {
-            "tick": 1,
-            "native": 17203,
-            "original": 17204
+            "tick": 4712,
+            "native": 21919,
+            "original": 21920
           },
           "original_seed_at_first_update": 672269331,
           "native_seed_at_first_update": 672269331,
@@ -55,7 +55,7 @@
           "first_score_difference": null,
           "first_refresh_difference": {
             "tick": 1,
-            "native": 31976,
+            "native": 31978,
             "original": 31979
           },
           "original_seed_at_first_update": 672270361,
@@ -72,7 +72,7 @@
           "first_score_difference": null,
           "first_refresh_difference": {
             "tick": 1,
-            "native": 49304,
+            "native": 49306,
             "original": 49307
           },
           "original_seed_at_first_update": 672273168,
@@ -89,7 +89,7 @@
           "first_score_difference": null,
           "first_refresh_difference": {
             "tick": 1,
-            "native": 63434,
+            "native": 63437,
             "original": 63438
           },
           "original_seed_at_first_update": 672274181,
@@ -106,7 +106,7 @@
           "first_score_difference": null,
           "first_refresh_difference": {
             "tick": 1,
-            "native": 76721,
+            "native": 76725,
             "original": 76730
           },
           "original_seed_at_first_update": 672276551,
@@ -116,7 +116,7 @@
       ],
       "ending": {
         "original_refresh": 121936,
-        "native_refresh": 121916,
+        "native_refresh": 121919,
         "original_score": 865800,
         "native_score": 865800
       },

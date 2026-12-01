@@ -1,10 +1,25 @@
 --- a/mmio.cpp
 +++ b/mmio.cpp
-@@ -47,7 +47,9 @@
+@@ -16,6 +16,7 @@
+ //     call TARGET FROM COUNT
+ //     modem R|W ADDR PR COUNT FIRST LAST [VALUES]
+ #include "saturn.h"
++#include "cd_copy_timing.h"
+ #include "modem.h"
+ #include "state.h"
+ #include <cstdio>
+@@ -47,7 +48,16 @@
  // device (a status register, the CD block's answers) lets time move on.
  static void log_reg(uint32_t a, int size, char rw) {
      ++g_regs[{a, size, rw}];
 -    --g_cpu->budget;
++    if (terra_cd::timed_access && !g_cpu->cpu) {
++        const unsigned clocks = terra_timing::cd_register_clocks(a, size, rw == 'R');
++        if (clocks) {
++            terra_timing::advance(*g_cpu, terra_timing::cd_bus_units(clocks));
++            return;
++        }
++    }
 +    // Zero already timestamps this access at the end of the pending slice.
 +    // The next translated safe point polls the devices and renews the budget.
 +    if (g_cpu->budget > 0) --g_cpu->budget;

@@ -182,6 +182,46 @@ static void timed_command() {
     check((cd_read(0x90008, 2) & 1) && cd_read(0x9001c, 2) == 200, "restored command and deadline");
 }
 
+static void selector_completion() {
+    check(terra_timing::cd_register_clocks(0x05890018, 2, true) == 16 &&
+          terra_timing::cd_register_clocks(0x05890018, 2, false) == 8 &&
+          terra_timing::cd_register_clocks(0x05890018, 4, false) == 16, "CD command-register bus width");
+    check(terra_timing::cd_register_clocks(0x05fe0000, 4, true) == 8 &&
+          terra_timing::cd_register_clocks(0x05fe0000, 4, false) == 4 &&
+          terra_timing::cd_register_clocks(0x05818000, 4, true) == 0, "SCU register and CD FIFO timing");
+    constexpr uint64_t response = 7441;  // 84 CD clocks, rounded up to nanoseconds
+    constexpr uint64_t selected = response + 8504;  // another 96 CD clocks
+    constexpr unsigned cmok = 1, esel = 0x40;
+    now = 0;
+    cd_init();
+    cd_write(0x90008, 0, 2);
+    terra_cd::timed_access = true;
+    command(0x3000);
+    advance(response);
+    check((cd_read(0x90008, 2) & (cmok | esel)) == cmok, "selector work finished with the command response");
+    cd_write(0x90008, 0, 2);
+    command(0x5000);
+    terra_cd::timed_access = false;
+    State saved;
+    cddrive_state(saved);
+    advance(selected - 1);
+    check(!(cd_read(0x90008, 2) & (cmok | esel)), "next response or selector interrupt arrived early");
+    advance(selected);
+    check((cd_read(0x90008, 2) & (cmok | esel)) == esel, "selector completion interrupted the next command");
+    advance(selected + response);
+    check((cd_read(0x90008, 2) & (cmok | esel)) == (cmok | esel), "missing queued response");
+
+    now = response;
+    cd_init();
+    cd_write(0x90008, 0, 2);
+    saved.loading = true;
+    saved.pos = 0;
+    cddrive_state(saved);
+    advance(selected + response + 1000);
+    check((cd_read(0x90008, 2) & (cmok | esel)) == (cmok | esel) && cd_read(0x9001c, 2) == 200,
+          "late polling lost restored selector work or the queued buffer-size response");
+}
+
 static void stereo_audio(bool accurate) {
     g_cfg.accurate_drive = accurate;
     now = 0;
@@ -248,6 +288,7 @@ int main() {
     selector_reports();
     fifo_counts();
     timed_command();
+    selector_completion();
     stereo_audio(true);
     stereo_audio(false);
     cpu_fifo_copy();

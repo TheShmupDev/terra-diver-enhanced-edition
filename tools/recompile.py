@@ -115,7 +115,9 @@ class TerraBody(ShipBody):
                 # R5 advances through the compressed input in low work RAM.
                 if decoder == 'tile_transfer' and instruction.text == 'mov.b @r5+,r3':
                     return 'transfer.cached_read_clocks(c.r[5], transfer.input_clocks)'
-                if decoder == 'sprite_transfer' and instruction.text == 'mov.b @r2+,r3':
+                # Both decoders copy back-references through R2. Bytes from
+                # the same work-RAM line reuse the first byte's cache fill.
+                if instruction.text == 'mov.b @r2+,r3':
                     return 'transfer.cached_read_clocks(c.r[2], transfer.memory_clocks)'
                 if instruction.text.startswith('mov.b @r5+,'):
                     return 'transfer.input_clocks'
