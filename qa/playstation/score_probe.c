@@ -27,8 +27,8 @@ int terra_score_vblank(const char *path) {
     static unsigned seeded;
     static unsigned next_stage, next_tick, next_pad;
     static int pending, held = 0xdfff;
-    /* The final pilot-select input ends at frame 1714. */
-    if (psx_capture_frame_index() <= 1714 || read_word(0x800d7194) != 0x3c038005) return 0;
+    /* The final pilot-select input ends at field 2154. */
+    if (psx_capture_frame_index() <= 2154 || read_word(0x800d7194) != 0x3c038005) return 0;
     if (!trace) {
         trace = fopen(path, "w");
         if (!trace) { perror(path); exit(2); }

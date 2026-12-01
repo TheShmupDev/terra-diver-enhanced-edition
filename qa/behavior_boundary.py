@@ -38,9 +38,13 @@ def build(native, core, out):
         includes = ['-I', str(Path(__file__).parent.resolve()), '-I', str(core),
                     '-I', str(core / 'libretro-common/include')]
         native_cmds = commands(['ninja', '-t', 'commands', 'TerraDiver'], native)
-        cc = next(c for c in native_cmds if '-c' in c and Path(c[c.index('-c') + 1]).name == 'p_soq_003.cpp')
+        # Generated source partitions can change when recovered functions gain names.
+        marker = 'st32(c.r[5], c.r[3]);  // 06013E82'
+        candidates = (c for c in native_cmds if '-c' in c and
+                      Path(c[c.index('-c') + 1]).name.startswith('p_soq_'))
+        cc, = (c for c in candidates if marker in (native / c[c.index('-c') + 1]).read_text())
         src = (native / cc[cc.index('-c') + 1]).resolve()
-        patched = probe(src, 'st32(c.r[5], c.r[3]);  // 06013E82',
+        patched = probe(src, marker,
                         'terra_capture_enemy_update(c.r[3], g_wram_h, 0); ', work)
         obj = work / 'native.o'
         cc[cc.index('-c') + 1] = str(patched)

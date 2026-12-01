@@ -1,0 +1,51 @@
+--- a/video.cpp
++++ b/video.cpp
+@@ -72,6 +72,8 @@
+     return elapsed >= sample_line - active;
+ }
+
++#include "saturn_scanout.inc"
++
+ static bool listed(const std::string& list, const std::string& item) {
+     return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
+ }
+@@ -149,6 +151,7 @@
+         if (g_line_abs * kLineNs < sync_resumes) continue;
+         int line = (int)(g_line_abs % kLines);
+         if (line == 0) {
++            scanned_lines = 0;
+             field_palettes.clear();
+             scu_raise(IRQ_VBLANK_OUT);
+             scu_frame_event(1);
+@@ -204,6 +207,7 @@
+     }
+     uint32_t off;
+     if (uint8_t* p = area(a, off)) {
++        if (a >= 0x05E00000u) before_display_write(p, off, v, size);
+         if (p == g_vdp2_cram) {
+             const unsigned line = g_line_abs % kLines;
+             if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
+@@ -218,12 +222,14 @@
+     }
+     if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
+     if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
+-    mem_wr(g_vdp2_regs, a & 0x1FF, v, size);
++    off = a & 0x1FF;
++    if (off < 2 || off >= 0x20) before_display_write(g_vdp2_regs, off, v, size);
++    mem_wr(g_vdp2_regs, off, v, size);
+ }
+
+ void video_state(State& s) {
+     s(g_line_abs), s(g_vblanks);
+-    if (s.loading) { sync_resumes = 0; field_palettes.clear(); }
++    if (s.loading) { sync_resumes = 0; scanned_lines = 0; field_palettes.clear(); }
+     if (s.loading && s.pos == s.data.size()) return;
+     s(sync_resumes);
+     uint16_t count = uint16_t(field_palettes.size());
+@@ -233,4 +239,5 @@
+     for (auto& palette : field_palettes) {
+         s(palette.last_line), s(palette.colours);
+     }
+-}
++    scanout_state(s);
++}

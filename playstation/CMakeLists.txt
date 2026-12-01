@@ -13,3 +13,8 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_FULL_GLOB "generated/SLPS_011.72_full_*.c"
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static.c"
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_target_properties(psx-runtime PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN")
+elseif(MINGW)
+    target_link_options(psx-runtime PRIVATE -static)
+endif()

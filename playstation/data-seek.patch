@@ -1,0 +1,46 @@
+--- a/runtime/src/cdrom.c
++++ b/runtime/src/cdrom.c
+@@ -1672,22 +1672,30 @@
+     last_sector_header_stale = 0;
+ }
+ 
+-/* The pickup is still at the audio track after Pause. SLPS-01172 reads a
+- * data bank while the stage simulation continues. Its sampled ReadN took
+- * about 15 additional NTSC fields for a 20,675-sector return seek. Use
+- * a distance-dependent sled travel time plus a deterministic settle time.
+- * cdda_lba is the next audio sector and is already part of the save state. */
+-static int audio_to_data_seek_cycles(void) {
+-    if (!setloc_pending || !cdda_lba) return 0;
+-    const int distance = abs(s_setloc_lba - (int)cdda_lba);
+-    if (distance < 7200) return 0;
+-    const int sector_period = CDROM_SINGLE_SPEED_SECTOR_CYCLES;
+-    const int sled_cycles = (75 * sector_period) / 7 + 64 * distance;
+-    return sled_cycles + 5 * sector_period;
++/* A Setloc followed directly by ReadN/ReadS moves the pickup too. The
++ * read cursor is the next sector after a data transfer or the destination
++ * of an explicit seek. CD-DA has its own cursor, retained across Pause. */
++static int implicit_read_seek_cycles(void) {
++    if (!setloc_pending) return 0;
++    const int head = cdda_lba ? (int)cdda_lba : msf_to_lba(read_min, read_sec, read_sect);
++    if (head < 0) return 0;
++    const int distance = abs(s_setloc_lba - head);
++    /* The disc replay took about 26 fields to travel 110,000 sectors and
++     * about five fields for short reads after Pause. Model the average
++     * rotational wait without injecting randomness into gameplay. */
++    const int period = CDROM_SINGLE_SPEED_SECTOR_CYCLES;
++    if (distance >= 7200) {
++        /* Returning from a playing audio track costs two more fields on
++         * the stage-clear bank reads than a seek within the data track. */
++        const int settle = cdda_lba ? 15 * (period / 2) : 5 * period;
++        return (75 * period) / 7 + 64 * distance + settle;
++    }
++    if (cdda_lba || distance == 0) return 0;
++    return 5 * period + distance * (period / 2000);
+ }
+ 
+ static void start_read_stream(uint8_t cmd) {
+-    const int seek_cycles = audio_to_data_seek_cycles();
++    const int seek_cycles = implicit_read_seek_cycles();
+     cdda_lba = 0;
+     cdda_playing = 0;
+     cdda_track = 0;

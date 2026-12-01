@@ -14,6 +14,9 @@ static void draw() {
     g_dil = (g_reg[FBCR] >> 2) & 1;
     if (g_cfg.interp)
         g_rec_cur.draws.push_back({g_sys_x, g_sys_y, g_ux0, g_uy0, g_ux1, g_uy1, g_local_x, g_local_y, {}});
+#ifdef TERRA_RASTER_ROWS
+    pending_quad.remaining = 0;
+#endif
     command_address = commands_fetched = 0;
     return_address = list_done;
     g_draw_steps = g_draw_cycles = g_dta = 0;
@@ -25,6 +28,13 @@ static void draw() {
 
 static void advance_commands(uint64_t now) {
     while (command_address != list_done && now >= g_draw_end) {
+#ifdef TERRA_RASTER_ROWS
+        if (pending_quad.remaining) {
+            pending_quad.draw_row();
+            g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
+            continue;
+        }
+#endif
         const uint32_t address = command_address;
         const uint16_t control = vw(address);
         g_reg[COPR] = uint16_t(address >> 3);
@@ -38,7 +48,13 @@ static void advance_commands(uint64_t now) {
         } else {
             const uint8_t* bytes = g_vdp1_vram + address;
             if (!(control & 0x4000)) {
+#ifdef TERRA_RASTER_ROWS
+                defer_sprite_rows = true;
+#endif
                 command(bytes, address);
+#ifdef TERRA_RASTER_ROWS
+                defer_sprite_rows = false;
+#endif
                 if (g_cfg.interp && !g_rec_cur.draws.empty()) {
                     RecCmd rc{};
                     rc.addr = address;

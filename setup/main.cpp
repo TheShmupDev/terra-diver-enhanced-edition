@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/playstation.h"
 #include "wizard_widgets.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -7,8 +8,16 @@
 
 using namespace setup;
 
-int main(int, char **) {
+int main(int argc, char **argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "--play-special") {
+            const auto paths = setup_paths();
+            const auto library = paths.home / "playstation";
+            if (Preferences(paths.home / "settings.ini").get("collection", "playstation", "false") != "true" ||
+                !disc::installed(library / "disc", disc::Version::PlayStation)) return 2;
+            fs::copy_file(paths.ps_package / "game.toml", library / "game.toml", fs::copy_options::update_existing);
+            return terra_play_special(library, {argv[0]}, paths.ps_package);
+        }
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");

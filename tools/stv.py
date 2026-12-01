@@ -13,7 +13,9 @@ from saturnrecomp.recomp.__main__ import generate
 from saturnrecomp.recomp import emit
 from saturnrecomp.sh2 import Image
 
+from .combat_codegen import charge_combat_blocks
 from .ship_codegen import ShipBody
+from .stv_overlays import stage_images
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "private" / "variants" / "stv"
@@ -132,16 +134,11 @@ def configuration(program, bios):
     callbacks = script_calls(resident)
     module("CARTRIDGE_BOOT", program[0x100:0x1000], base + 0x100, (base + 0xe00, base + 0xf00))
     signatures = []
-    for index, offset in enumerate((0x308, 0x198, 0x954, 0x1a2, 0x224, 0x1792, 0)):
-        table = 0x0605f93c - base + 16 * index
-        source, _, length, stage = struct.unpack_from(">4I", resident, table)
-        start = (source - 0x22000000) // 2
-        data = program[start:start + length]
-        if stage != 0x060e0000 or len(data) != length or not 0 < length <= 0x20000:
-            raise ValueError("Unexpected ST-V stage descriptor.")
+    stage_entries = (0x308, 0x198, 0x954, 0x1a2, 0x224, 0x1792, 0)
+    for index, ((stage, data), offset) in enumerate(zip(stage_images(program), stage_entries, strict=True)):
         calls = script_calls(data)
         callbacks.update(calls)
-        local = {target for target in calls if stage <= target < stage + length and target % 2 == 0}
+        local = {target for target in calls if stage <= target < stage + len(data) and target % 2 == 0}
         local.add(stage + offset)
         module(f"ARCADE_{index + 1}", data, stage, local)
         signatures.append(f"    {{0x{zlib.crc32(data[:64]):08X}u, 0x{zlib.crc32(data):08X}u}},\n")
@@ -191,13 +188,10 @@ class FirmwareBody(ShipBody):
     attract_transfer_costs = {0x0600474c: 140, 0x06004760: 600, 0x0600476a: 520,
                              0x06004800: 900, 0x06004856: 1410}
 
-    def emit(self):
-        lines = super().emit()
-        if self.img.base == 0x06004000 and self.f.entry in (0x0600472c, 0x06004790):
-            lines[1:1] = ["    const auto scene = ld8(0x0608DA80u);",
-                          "    const bool attract = scene == 7 || scene == 12 || scene == 14;"]
-            self.locations = [(a, i + 2, kind) for a, i, kind in self.locations]
-        return lines
+    # The stage loader decodes tile data into a work-RAM ring.
+    # JUET VBlank samples of the SH-2 and both byte paths give nearly equal
+    # costs here. Title and attract transfers run under different bus loads.
+    stage_ring_costs = {0x06004800: 1060, 0x06004856: 1150}
 
     # Extra ns per operation, above the translator's normal loop/call polls.
     # Estimated from the SH-2 PCs and transfer pointers on successive VBlanks.
@@ -221,10 +215,31 @@ class FirmwareBody(ShipBody):
         0x0600476a: ("mov.b", 630),   # next token
         0x06004800: ("mov.b", 1050),  # ring-buffer decoder, back reference
         0x06004856: ("mov.b", 1640),  # literal byte
-        0x06024472: ("mov.w", 3800),  # transform a tile and write both tilemaps
+        # Each transformed tile is written to both tilemaps. The JUET trace places
+        # the opening HUD write on scanline 4 with this transfer time.
+        0x06024472: ("mov.w", 3264),
         0x06053790: ("mov.b", 456),   # copy cartridge samples into sound RAM
         0x060537b0: ("mov.b", 456),
     }
+
+    def emit(self):
+        lines = super().emit()
+        if self.img.base not in (0x06004000, 0x060E0000):
+            return lines
+        if self.img.base == 0x06004000 and self.f.entry in (0x0600472c, 0x06004790):
+            lines[1:1] = ["    const auto scene = ld8(0x0608DA80u);",
+                          "    const bool attract = scene == 7 || scene == 12 || scene == 14;"]
+            self.locations = [(a, i + 2, kind) for a, i, kind in self.locations]
+        charge_combat_blocks(self, lines)
+        if self.img.base == 0x06004000 and self.f.entry == 0x06012206:
+            # JUET uses the same dispatcher for the introduction and live play.
+            # The stage counter becomes nonzero when the first update finishes.
+            index = next(i for a, i, kind in self.locations if a == 0x06012270 and kind == "insn")
+            lines[index] = ("    combat.select(c, c.r[0] == 2 && ld8(0x0608DA80) == 6"
+                            " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
+            lines.insert(1, "    terra_timing::CombatLoop combat;")
+            self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]
+        return lines
 
     def _timed_statement(self, ins):
         original = super()._stmt(ins)
@@ -247,6 +262,8 @@ class FirmwareBody(ShipBody):
         opcode, ns = self.transfer_costs[ins.pc]
         assert ins.op == opcode
         if ins.pc in self.attract_transfer_costs:
+            if ins.pc in self.stage_ring_costs:
+                ns = f"(scene == 6 ? {self.stage_ring_costs[ins.pc]} : {ns})"
             ns = f"attract ? {self.attract_transfer_costs[ins.pc]} : {ns}"
         charge = f"stv_timing::advance(c, {ns});"
         if ins.pc in (0x06053790, 0x060537b0):
@@ -314,6 +331,9 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for module in ("firmware", "stv", "diagnostics", "cabinet"):
             header = GENERATED / f"p_{module}_funcs.h"
             write(header, b'#include "stv/transfer_timing.h"\n' + header.read_bytes())
+        combat_headers = [GENERATED / "p_stv_funcs.h", *GENERATED.glob("p_arcade_*_funcs.h")]
+        for header in combat_headers:
+            write(header, b'#include "combat_timing.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
         source = header.read_text()
         header.write_text(source.replace('#include "saturn/sh2.h"',

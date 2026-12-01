@@ -5,6 +5,7 @@ from unittest.mock import patch
 from saturnrecomp import build
 from saturnrecomp.recomp import discover, emit
 from saturnrecomp.recomp.__main__ import generate
+from .combat_codegen import charge_combat_blocks
 from .ship_codegen import ShipBody
 from .saturn_symbols import function_name
 
@@ -18,23 +19,6 @@ class TerraProgram(discover.Program):
             first = address + 4
             return list(range(first, first + 6 * 128, 6)), 0, 0
         return super()._switch(address)
-
-
-CONTROL_TRANSFERS = {
-    "bra", "bsr", "rts", "jmp", "jsr", "braf", "bsrf", "rte", "bf", "bt", "bf/s", "bt/s",
-}
-
-
-def issue_cost(instruction):
-    """Work per instruction for the master SH-2 scheduling estimate."""
-    op = instruction.op
-    if op in CONTROL_TRANSFERS:
-        return 2
-    if op.startswith(("dmul", "mulu", "muls", "mul.", "mac.")):
-        return 3
-    if "@" in instruction.text and (op.startswith("mov.") or op in ("sts.l", "lds.l", "stc.l", "ldc.l")):
-        return 3
-    return 2 if op in ("ldc", "stc", "tas.b") else 1
 
 
 class TerraBody(ShipBody):
@@ -51,28 +35,18 @@ class TerraBody(ShipBody):
 
     def emit(self):
         lines = self._graphics_body()
-        # A label, a delay-slot branch, or a translated tail can end a block.
-        # Keep each instruction's original map index for the trace debugger.
-        block_start = previous_line = None
-        block_units = 0
-        for address, index, kind in self.locations:
-            if kind != "insn":
-                continue
-            if previous_line is None or index != previous_line + 1:
-                if block_units:
-                    lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
-                block_start, block_units = index, 0
-            instruction = self.ops[address]
-            block_units += issue_cost(instruction)
-            if instruction.delay:
-                block_units += issue_cost(self.img.insn(address + 2))
-            lines[index] = lines[index].replace("SH2_POLL(c);", "terra_timing::branch_poll(c);")
-            previous_line = index
-            if instruction.op in CONTROL_TRANSFERS or index - block_start >= 11:
-                lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
-                previous_line, block_units = None, 0
-        if block_units:
-            lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
+        charge_combat_blocks(self, lines)
+        if self.img.base == 0x06004000 and self.f.entry == 0x0601250E:
+            # The stage loader selects /STG_L (directory 6) immediately before
+            # arming the fade. Its SH-2 directory scan crosses VBlank on Rev A.
+            # Charge the executed instructions, including calls into the ISO reader.
+            setup = [
+                "    terra_timing::CombatLoop directory_timing;",
+                "    if (saturn_load_timing && c.pr == 0x06014C9Eu && (c.r[4] & 0xFFu) == 6)",
+                "        directory_timing.select(c, true);",
+            ]
+            lines[1:1] = setup
+            self.locations = [(a, i + len(setup), k) for a, i, k in self.locations]
         if self.img.base == 0x06004000 and self.f.entry == 0x06056D2C:
             # The byte-copy routine streams into the same VDP1 texture RAM
             # that the drawing processor is reading. Account for bus access
@@ -81,7 +55,7 @@ class TerraBody(ShipBody):
                 if kind == "insn" and address in (0x06056D44, 0x06056D66):
                     assert "st8(" in lines[index]
                     lines[index] = "    terra_timing::advance(c, texture_wait); " + lines[index].lstrip()
-            lines.insert(1, "    const unsigned texture_wait = (c.r[4] & 0x1FF80000u) == 0x05C00000u ? 13 : 0;")
+            lines.insert(1, "    const unsigned texture_wait = (c.r[4] & 0x1FF80000u) == 0x05C00000u ? 8 : 0;")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         if self.img.base == 0x06004000 and self.f.entry == 0x06013FC8:
             # The dispatcher uses state 2 for combat. Other states handle disc

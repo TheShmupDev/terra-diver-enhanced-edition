@@ -14,7 +14,9 @@ import tempfile
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'vendor/saturn-recomp/src'))
+from tools.stv_overlays import stage_images
 from saturnrecomp import agent
 from saturnrecomp.reference import Core, OPTIONS, PIXEL_XRGB8888, RETROPAD
 
@@ -83,7 +85,7 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
 
 
 @contextmanager
-def native(binary, cart, folder, *, hold_lives=False):
+def native(binary, cart, folder, *, hold_lives=False, field_end_from=None):
     args = ['--headless', '--settings', '-', '--save', '-', '--clock', CLOCK, '--cartridge', str(cart)]
     if hold_lives:
         args.extend(['--cheat', 'STV:060BDA28=03'])
@@ -92,7 +94,13 @@ def native(binary, cart, folder, *, hold_lives=False):
             f = game.frame()
             return Image.frombytes('RGB', (f.width, f.height), f.rgb)
 
-        yield lambda: game.step(1), game.read, lambda b: game.pad('X' if b == 'COIN' else b), frame
+        def step():
+            if field_end_from is not None and game.vblank + 1 == field_end_from:
+                # Compare at the reference core’s NTSC top-blanking boundary.
+                game._ask('sample-phase field-end')
+            game.step(1)
+
+        yield step, game.read, lambda b: game.pad('X' if b == 'COIN' else b), frame
 
 
 def replay(io, field, ship, save_image, visit_frame=None):
@@ -211,11 +219,13 @@ def compare(args):
             or any(diffs.values()) or any(pixels.values()))
 
 
-def campaign_buttons():
+def campaign_buttons(ship=1):
     from campaign import campaign_input
     buttons = ['1950:X', '1960:', '2050:START', '2060:', '2300:A', '2310:']
+    for field in (2180, 2210)[:ship - 1]:
+        buttons.extend((f'{field}:RIGHT', f'{field + 10}:'))
     buttons.extend(e for e in campaign_input(True).split(',') if int(e.split(':')[0]) >= 2980)
-    return buttons
+    return sorted(buttons, key=lambda event: int(event.partition(':')[0]))
 
 
 # After the last boss, JUET enters the ending, ranking and title before the
@@ -224,20 +234,27 @@ POSTGAME_SCENES = (5, 11, 7, 2)
 
 
 def stage_signatures(cartridge):
-    return {(cartridge.parent / 'modules' / f'ARCADE_{i}.bin').read_bytes()[:16]: i
-            for i in range(1, 8)}
+    # The importer mirrors the contiguous 1 MiB program at cartridge offset 0x200000.
+    with cartridge.open('rb') as image:
+        image.seek(0x200000)
+        program = image.read(0x100000)
+    return {data[:16]: index for index, (_, data) in enumerate(stage_images(program), 1)}
 
 
-# The first repeated update in the original longer-briefing route is on field 6212.
+# The original loads the next overlay on field 15482.
 BRIEFING_ENTRY = 3085
-BRIEFING_LAST = 6211
+STAGE_ONE_LAST = 15481
+STAGE_TWO_ENTRY = 15553
+# The next busy sequence first differs on refresh 21315.
+STAGE_TWO_CHECK_END = 21314
 
 
 class BriefingTrace:
     """Digest consecutive fields so a one-field seed or input error fails the replay."""
     def __init__(self):
         self.counter = hashlib.sha256()
-        self.game = hashlib.sha256()
+        self.stage_one = hashlib.sha256()
+        self.stage_two = hashlib.sha256()
         self.first_tick = None
         self.seed = None
 
@@ -245,20 +262,27 @@ class BriefingTrace:
         if 100 <= field <= 1100 or 1400 <= field <= 3084:
             # The BIOS advances this battery-backed counter in its VBlank-IN handler.
             self.counter.update(read(0x00180000, 8)[1::2])
-        if BRIEFING_ENTRY <= field <= BRIEFING_LAST:
-            stats = read(0x060bd9a8, 0x8c)
-            rng = read(0x06078834, 4)
-            if self.first_tick is None:
-                self.first_tick = int.from_bytes(stats[:4], 'big')
-                self.seed = int.from_bytes(rng, 'big')
-            for value in (stats[:4], stats[0x24:0x2c], stats[0x88:0x8c],
-                          read(0x0608dba4, 4), rng):
-                self.game.update(value)
+        if BRIEFING_ENTRY <= field <= STAGE_ONE_LAST:
+            digest = self.stage_one
+        elif STAGE_TWO_ENTRY <= field <= STAGE_TWO_CHECK_END:
+            digest = self.stage_two
+        else:
+            return
+
+        stats = read(0x060bd9a8, 0x8c)
+        rng = read(0x06078834, 4)
+        if self.first_tick is None:
+            self.first_tick = int.from_bytes(stats[:4], 'big')
+            self.seed = int.from_bytes(rng, 'big')
+        for value in (stats[:4], stats[0x24:0x2c], stats[0x88:0x8c],
+                      read(0x0608dba4, 4), rng):
+            digest.update(value)
 
     def result(self):
         return dict(first_tick=self.first_tick, first_rng=self.seed,
                     bios_counter_sha256=self.counter.hexdigest(),
-                    stage_1_sha256=self.game.hexdigest())
+                    stage_1_sha256=self.stage_one.hexdigest(),
+                    stage_2_opening_sha256=self.stage_two.hexdigest())
 
 
 def briefing(args):
@@ -267,8 +291,9 @@ def briefing(args):
                    for f, keys in (entry.split(':', 1) for entry in campaign_buttons()))
     trace = BriefingTrace()
     with tempfile.TemporaryDirectory() as tmp:
-        with native(args.binary, args.cartridge, Path(tmp), hold_lives=True) as (step, read, pad, _):
-            for field in range(1, BRIEFING_LAST + 1):
+        with native(args.binary, args.cartridge, Path(tmp), hold_lives=True,
+                    field_end_from=BRIEFING_ENTRY) as (step, read, pad, _):
+            for field in range(1, STAGE_TWO_CHECK_END + 1):
                 if field in buttons:
                     pad(buttons[field])
                 trace.sample(field, read)
@@ -276,16 +301,17 @@ def briefing(args):
     result = trace.result()
     if result != expected:
         raise ValueError(f'Longer briefing trace differs. Expected {expected}, got {result}')
-    fields = BRIEFING_LAST - BRIEFING_ENTRY + 1
-    print(f"BIOS counter and {fields:,} gameplay fields matched. First seed {result['first_rng']}.")
+    stage_one_fields = STAGE_ONE_LAST - BRIEFING_ENTRY + 1
+    stage_two_fields = STAGE_TWO_CHECK_END - STAGE_TWO_ENTRY + 1
+    print(f"BIOS counter, {stage_one_fields:,} Stage 1 fields and {stage_two_fields:,} Stage 2 fields matched.")
 
 
 def record_campaign(args):
     from campaign import LAST_FRAME
     signatures = stage_signatures(args.cartridge)
     buttons = {int(field): ('COIN' if keys == 'X' else keys) for field, keys
-               in (entry.split(':', 1) for entry in campaign_buttons())}
-    entries, scenes = [], []
+               in (entry.split(':', 1) for entry in campaign_buttons(args.ship))}
+    entries, scenes, stage_scores = [], [], []
     trace = BriefingTrace()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -297,38 +323,60 @@ def record_campaign(args):
                     pad(buttons[field])
                 trace.sample(field, read)
                 if field >= 2100 and signatures.get(read(0x060e0000, 16)) == len(entries) + 1:
+                    if len(entries) == 1 and read(0x060bd9f6, 1)[0] != args.ship:
+                        raise ValueError(f'The cartridge did not select pilot {args.ship}.')
+                    if 1 <= len(entries) <= 5:
+                        stage_scores.append(int.from_bytes(read(0x060bda30, 4), 'big'))
                     entries.append(field)
                     if len(entries) == 7:
                         break
                 if len(entries) == 6 and len(scenes) < len(POSTGAME_SCENES):
                     if read(0x0608da80, 1)[0] == POSTGAME_SCENES[len(scenes)]:
+                        if not scenes:
+                            stage_scores.append(int.from_bytes(read(0x060bda30, 4), 'big'))
                         scenes.append(field)
     if len(entries) != 7 or len(scenes) != len(POSTGAME_SCENES):
         raise ValueError(f'Incomplete original route. Overlays {entries}, post-game scenes {scenes}')
-    args.output.write_text(json.dumps({'overlay_fields': entries, 'postgame_fields': scenes,
-                                      'briefing': trace.result()}, indent=2) + '\n')
+    if len(stage_scores) != 6:
+        raise ValueError(f'Missing original stage scores: {stage_scores}')
+    args.output.write_text(json.dumps({'ship': args.ship, 'overlay_fields': entries, 'postgame_fields': scenes,
+                                      'stage_end_scores': stage_scores, 'briefing': trace.result()}, indent=2) + '\n')
 
 
 def campaign(args):
     from campaign import LAST_FRAME
+    if args.require_match and not args.reference:
+        raise ValueError('--require-match needs a campaign reference with stage-end scores.')
+    reference_data = json.loads(args.reference.read_text()) if args.reference else None
+    if reference_data and reference_data.get('ship', 1) != args.ship:
+        raise ValueError('Choose the ship used in the campaign reference.')
+    if args.require_match and 'stage_end_scores' not in reference_data:
+        raise ValueError('Record a new campaign reference to compare cumulative stage scores.')
     signatures = stage_signatures(args.cartridge)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        (folder / 'inputs').write_text(','.join(campaign_buttons()))
+        (folder / 'inputs').write_text(','.join(campaign_buttons(args.ship)))
         command = [args.binary, '--cartridge', args.cartridge, '--settings', '-', '--save', '-',
                    '--clock', CLOCK, '--headless', '--input', '@inputs', '--cheat', 'STV:060BDA28=03',
-                   '--progress', 'stages', '--progress-keep', '060e0000:16,0608da80:1',
+                   '--progress', 'stages', '--progress-keep', '060e0000:16,060bda30:4,060bd9f6:1',
                    '--watch', '0608da80:0608da80',
                    '--vblanks', str(LAST_FRAME), '--out', '.']
         with (folder / 'log').open('wb') as log:
             run = subprocess.run(command, cwd=folder, stdout=log, stderr=log)
         if run.returncode:
             raise RuntimeError((folder / 'log').read_text(errors='replace')[-1800:])
-        seen = []
+        seen, stage_scores = [], []
         for row in (folder / 'stages').read_text().splitlines():
-            field, signature, scene = row.split()
+            field, signature, score, pilot = row.split()
             stage = signatures.get(bytes.fromhex(signature))
+            if len(seen) == 6 and len(stage_scores) == 5 and stage in (1, 7):
+                # JUET keeps the final score in RAM through the first post-credit demo.
+                stage_scores.append(int(score, 16))
             if stage and stage == len(seen) + 1:
+                if stage == 2 and int(pilot, 16) != args.ship:
+                    raise ValueError(f'The native game did not select pilot {args.ship}.')
+                if 2 <= stage <= 6:
+                    stage_scores.append(int(score, 16))
                 seen.append((stage, int(field)))
         if len(seen) != 7:
             raise RuntimeError(f'Incomplete cartridge route. Stage overlays reached: {seen}')
@@ -345,8 +393,13 @@ def campaign(args):
         if len(scenes) != len(POSTGAME_SCENES):
             raise RuntimeError(f'Incomplete post-game scene sequence. Reached {scenes}')
     print(f'Completed {LAST_FRAME} fields. Overlay entry fields: {seen}. Ending to title: {scenes}')
-    if args.reference:
-        reference_data = json.loads(args.reference.read_text())
+    if len(stage_scores) != 6:
+        raise ValueError(f'Missing arcade stage scores: {stage_scores}')
+    print('Cumulative stage scores:', stage_scores)
+    if reference_data:
+        if 'stage_end_scores' in reference_data:
+            print('Native minus reference in points:',
+                  [score - ref for score, ref in zip(stage_scores, reference_data['stage_end_scores'], strict=True)])
         expected = reference_data['overlay_fields']
         if len(expected) != len(seen):
             raise ValueError('The reference must contain all seven overlays.')
@@ -354,6 +407,10 @@ def campaign(args):
               [field - ref for (_, field), ref in zip(seen, expected)])
         print('Ending, ranking and return-to-title differences:',
               [field - ref for field, ref in zip(scenes, reference_data['postgame_fields'], strict=True)])
+        if args.require_match and (stage_scores != reference_data['stage_end_scores']
+                                   or [field for _, field in seen] != expected
+                                   or scenes != reference_data['postgame_fields']):
+            raise ValueError('Arcade stage scores or refresh timing differ from the original.')
 
 
 if __name__ == '__main__':
@@ -365,6 +422,8 @@ if __name__ == '__main__':
                         ('campaign', ('binary', 'cartridge')),
                         ('briefing', ('binary', 'cartridge'))]:
         p = cmd.add_parser(mode)
+        if mode in ('record-campaign', 'campaign'):
+            p.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
         for name in paths:
             p.add_argument(name, type=lambda s: Path(s).resolve())
         if mode in ('record', 'record-campaign'):
@@ -379,6 +438,8 @@ if __name__ == '__main__':
             p.add_argument('--reference', type=Path, default=Path(__file__).with_name('stv_accuracy_results.json'))
         elif mode == 'campaign':
             p.add_argument('--reference', type=Path)
+            p.add_argument('--require-match', action='store_true',
+                           help='fail if a stage score, overlay entry or post-game scene differs')
         elif mode == 'compare':
             result_mode = p.add_mutually_exclusive_group()
             result_mode.add_argument('--report-only', action='store_true')

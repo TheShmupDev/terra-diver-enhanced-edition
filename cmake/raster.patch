@@ -1,0 +1,39 @@
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -675,4 +675,5 @@
+         // Earlier versions completed all commands before saving the pending end interrupt.
+         command_address = list_done;
+     }
+-}
++    quad_state(s);
++}
+--- a/vdp1_raster_gpl.inc
++++ b/vdp1_raster_gpl.inc
+@@ -306,6 +306,8 @@
+
+ uint16_t packed(const Rgb& g) { return (uint16_t)(g.r | g.g << 5 | g.b << 10); }
+
++#include "vdp1_quad_rows.inc"
++
+ // A sprite or polygon with corners p[0] A, p[1] B, p[2] C, p[3] D.
+ void raster_quad(const Cmd& c, const Vtx* p, bool textured) {
+     int32_t dmax = std::abs(s13(p[3].x - p[0].x));
+@@ -322,15 +324,9 @@
+         rows.setup((unsigned)dmax + 1, top, bottom);
+     }
+     const int32_t t0 = c.hflip ? (c.w ? c.w - 1 : 0) : 0, t1 = c.hflip ? 0 : (c.w ? c.w - 1 : 0);
+-    for (int32_t iter = dmax; iter >= 0 && g_draw_steps < kDrawSteps; --iter) {
+-        Vtx a = left.vertex(), b = right.vertex();
+-        a.t = t0;
+-        b.t = t1;
+-        int row = textured ? rows.prestep() : 0;
+-        raster_line(c, a, b, true, row, iter == 0);
+-        left.step();
+-        right.step();
+-    }
++    QuadRows quad{c, left, right, rows, t0, t1, dmax + 1};
++    if (defer_sprite_rows) pending_quad = quad;
++    else while (quad.remaining) quad.draw_row();
+ }
+
+ }  // namespace

@@ -918,7 +918,23 @@
 +}
 --- a/video.cpp
 +++ b/video.cpp
-@@ -93,6 +93,8 @@
+@@ -54,6 +54,15 @@
+     return vreso == 1 ? 240 : 224;
+ }
+
++bool video_at_reference_field_end() {
++    // Beetle returns at the last line of NTSC top blanking (VCounter 254
++    // for 224-line display and 262 for 240-line display).
++    const int active = display_lines();
++    const int elapsed = (int(g_line_abs % kLines) + kLines - active) % kLines;
++    const int sample_line = active == 240 ? 262 : 254;
++    return elapsed >= sample_line - active;
++}
++
+ static bool listed(const std::string& list, const std::string& item) {
+     return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
+ }
+@@ -93,6 +97,8 @@
      if (shot) write_png(g_cfg.out + "/shot-" + n + ".png", g_frame);
      if (show) {
          movie_frame(g_frame);
@@ -927,7 +943,7 @@
          host_present(g_frame);
      }
      scu_raise(IRQ_VBLANK_IN);
-@@ -157,6 +157,10 @@
+@@ -157,6 +163,10 @@
 
  void video_write(uint32_t a, uint32_t v, int size) {
      if (a < 0x05B01000u) { sound_write(a, v, size); return; }

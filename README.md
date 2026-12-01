@@ -1,5 +1,7 @@
 # Terra Diver native port
 
+The personal collection brings Saturn, ST-V Arcade and PlayStation Special Mode into one launcher. On first launch, choose **Include PlayStation content** or **Skip PlayStation content**. Change this later in **Manage content**. With PlayStation enabled, choose **Music & movies** to play the soundtracks and radio calls, browse the newspaper artwork or watch the opening, stage-clear scenes and endings. [Collection contents and import instructions](playstation/README.md#music--movies)
+
 Play the Japanese Sega Saturn Rev A edition of *Soukyuu Gurentai* on Windows, macOS or Linux. The build translates the game's SH-2 program and seven stage overlays into C++ and links them into a native executable. The runtime supplies the Saturn video, sound, CD and controller interfaces. The installed game runs offline, independently of RetroArch, FBNeo, test workstation and a Saturn BIOS.
 
 ## ST-V arcade edition
@@ -21,7 +23,7 @@ python3 port.py play stv
 
 This build supports the JUET 960821 cartridge and Japanese BIOS `epr-20091.ic8`. The importer verifies all five chips and the BIOS, then translates the SH-2 programs to C++. Cabinet settings and battery-backed memory are saved separately from the Saturn game. In a packaged dual-edition build, `--edition saturn` and `--edition stv` launch each version directly. Pass `--stv-binary` to `tools/package.py` to include the companion executable for the target platform. For a private package with the imported game data, add `--with-disc`.
 
-ST-V uses the arcade sprite-buffer timing by default. In a clean replay of each of the three ships, Stage 1 starts on refresh 2,805 in both the native build and the original cartridge running in Beetle Saturn. Timing, player position, ship, lives, bombs, score, difficulty rank and random state match through all 5,400 measured updates. Of those pictures, 4,960 match in full. Across the three ships, 99.8327% of 425,779,200 visible pixels match. Differences remain during attract mode and some combat effects. Later stage timings also diverge. These measurements use an emulator reference. [Results by ship](qa/stv_accuracy_results.json)
+ST-V uses the arcade sprite-buffer timing by default. In clean replays of the three ships, Stage 1 starts on refresh 2,805 in both builds. Timing, position, ship, lives, bombs, score, difficulty rank and random state match on all 5,400 tested updates. **5,013 pictures match every RGB pixel**, up from 4,960. Across 425,779,200 visible pixels, 273,753 differ (99.9357% match). The Mac, Windows and Linux builds agree on all 5,400 pictures. The first gameplay picture now matches on all three ships. Differences remain during flashes. [Results by ship](qa/stv_accuracy_results.json)
 
 To reproduce the comparison, install Pillow and use a separate reference directory for each ship. The replay inserts a coin and uses movement, shots, the targeting web and a bomb. The compare command fails on any difference by default. Use `--check-baseline` to detect regressions against the recorded results, or `--report-only` to print measurements. Recording with `--all-frames` also measures the total number of differing pixels.
 
@@ -30,9 +32,9 @@ python3 qa/stv_accuracy.py record /path/to/mednafen_saturn_libretro.so /path/to/
 python3 qa/stv_accuracy.py compare build/stv/TerraDiverSTV private/variants/stv/cartridge.bin private/stv-pilot-1 --check-baseline
 ```
 
-The longer test holds spare lives at three so one set of inputs reaches all six stages and the ending. It follows the native game through the staff roll and back to the title and attract demo, for 180,000 refreshes in total. On this route the ending begins on refresh 117,915 in the native build and 118,915 in the reference, about 16.7 seconds apart. Recording the same route in the emulator lets the test report when each stage loads.
+The longer arcade replay holds spare lives at three and plays fixed controller inputs through all six stages, the ending and the next attract demo. On the first ship, the final score is 2,085,910 in the native build and 2,724,830 on the original cartridge. The ending begins on refresh 115,155 versus 118,915, about 62.8 seconds early. The previous build finished 1,000 refreshes early on that route. All three ships match their original Stage 1 score. By the ending, the second ship scores 2,356,120 versus 3,075,130 and reaches it 2,176 refreshes late. The third scores 3,693,440 versus 4,254,650 and reaches it 629 refreshes late. Later differences include the effects of earlier input and random-state divergence.
 
-The longer route presses fire later during the briefing. Both games enter Stage 1 on refresh 3,085 with the same random seed of 3,057. The cabinet BIOS runs its cold reset and waits through the 100 ms clock change. The regression replay checks the BIOS counter before and after the switch, then compares every refresh through 6,211. The first timing difference is on refresh 6,212, when the original repeats gameplay update 3,127. Scores first differ at update 3,256. Physical ST-V board timing remains unverified. [Sega SMPC User’s Manual, section 2.4](https://antime.kapsi.fi/sega/files/ST-169-R1-072694.pdf#page=28)
+This route presses fire later during the briefing. Stage 1 starts on refresh 3,085 with random seed 3,057. The BIOS counter and every refresh through the Stage 1 boss match for update count, score, player position, rank and random state, including the repeated update. Both games finish that stage with 492,650 points. Stage 2 starts on refresh 15,553 with seed 15,561. Its first 5,762 refreshes match on the same measurements. The first timing difference occurs on refresh 21,315, and the first per-update score difference occurs on Stage 2 update 7,582. Physical ST-V board timing remains unverified.
 
 ```sh
 python3 qa/stv_accuracy.py briefing build/stv/TerraDiverSTV private/variants/stv/cartridge.bin
@@ -40,17 +42,19 @@ python3 qa/stv_accuracy.py record-campaign /path/to/mednafen_saturn_libretro.so 
 python3 qa/stv_accuracy.py campaign build/stv/TerraDiverSTV private/variants/stv/cartridge.bin --reference private/stv-campaign.json
 ```
 
+Use `--ship 2` or `--ship 3` with both campaign commands to replay that pilot. Add `--require-match` to the comparison to fail on any difference in cumulative stage scores, overlay entry refreshes or the ending, ranking and title timings.
+
 ## Playtest with other people
 
-Send `dist/Playtest/Terra-Diver-Playtest-Kit.zip`. Add **Saturn** (Japanese Rev A BIN folder), **ST-V Arcade** (`sokyugrt.zip` and `stvbios.zip`), or both. Set controls and sound once. Both games can launch from the same screen. [Build the kit](setup/README.md)
+Send `dist/Playtest/Terra-Diver-Playtest-Kit.zip`. Add any edition you own. Setup accepts the Japanese Rev A **Saturn** BIN folder, the **ST-V Arcade** ZIPs (`sokyugrt.zip` and `stvbios.zip`), and the optional Japanese **PlayStation Special Mode** disc (SLPS-01172, CHD or CUE/BIN). Continue with Saturn or arcade to skip PlayStation. Use **Manage games** to add it later or change **Show in Play** for an imported disc. [Build the kit](setup/README.md)
 
 ## Play your personal copy
 
 | Platform | Launch |
 | --- | --- |
-| Apple Silicon Mac | Open `dist/Saturn fidelity/Terra Diver.app`. The app and its SDL3 library target macOS 13 and later. Tested on macOS 26.5.2. |
-| Windows x64 | Open `dist/Saturn fidelity/TerraDiver-windows-x64` and double-click `TerraDiver.exe`. |
-| Linux x86-64 | Open `dist/Saturn fidelity/TerraDiver-linux-x86_64` and run `./TerraDiver`. Tested on Ubuntu 24.04. |
+| Apple Silicon Mac | Open `dist/Original timing/Terra Diver.app`. The app and its SDL3 library target macOS 13 and later. Tested on macOS 26.5.2. |
+| Windows x64 | Open `dist/Original timing/TerraDiver-windows-x64` and double-click `TerraDiver.exe`. |
+| Linux x86-64 | Open `dist/Original timing/TerraDiver-linux-x86_64` and run `./TerraDiver`. Tested on Ubuntu 24.04. |
 
 These personal packages include the 52 verified tracks from the imported disc and their SDL3 library. Keep the extracted folder together when moving the game.
 
@@ -99,7 +103,7 @@ Both CRT filters draw one scanline per Saturn image row and one phosphor group p
 
 In local Saturn combat, movement and weapons use the same fresh digital-pad sample. The next pad sample retains a press even if the mapped key or digital gamepad button was released between polls. Start follows its held state. Multitaps and network-synchronized play use the original controller sampling. On the Mac the renderer uses two Metal drawables. On supported Windows GPUs, Reflex marks input, simulation, rendering and presentation. [NVIDIA Direct3D latency API](https://docs.nvidia.com/nvapi/group__dx.html)
 
-In Stage 1, all three ships first moved or showed a shot **two refreshes after input** on Windows, macOS and Linux. The previous responsive build took **three refreshes**. Original timing takes **four**. Each refresh is about 16.7 ms. With **Reduce input lag** off, all 683,472 sampled pictures and their refresh numbers matched the previous native build across six full campaign replays.
+In Stage 1, all three ships first moved or showed a shot **two refreshes after input** on Windows, macOS and Linux. The previous responsive build took **three refreshes**. Original timing takes **four**. Each refresh is about 16.7 ms. Use **Reduce input lag Off** for the original sprite buffering in the comparisons below.
 
 On a private Linux display, the median time from an injected key transition to the player update fell from **27.03 to 10.41 ms**. The 95th percentile fell from **33.51 to 16.60 ms**. These are the medians of three paired runs per build, each with 160 transitions. The new build registered all 80 two-millisecond keyboard taps in a separate test, up from 5 of 80. It also registered all 80 SDL virtual gamepad taps in a recorded replay test. [Latency measurements](qa/input-latency-results.json)
 
@@ -147,7 +151,7 @@ Start with `tools/saturn_symbols.py` for identified Rev A routines such as the p
 ## What has been verified
 
 - `qa/high_scores.py` enters initials for a qualifying score in each edition, force-quits both games, then cold-boots each one and checks the first-place entry and the HUD score. It uses a temporary player profile.
-- In a cold boot of the Japanese Rev A disc in Beetle Saturn, **1,688 of 1,830 fields** matched every visible RGB pixel. This includes the publisher, title, six pilot-selection fields and every native field from 2,980 through 4,801 in Stage 1. **144,270,353 of 144,370,688 pixels matched (99.9305%)**. The largest difference was 10,769 pixels on field 4,791. At the same points in the original replay, 177 fields improved over the previous pixel baseline and seven became less accurate. The strict historical pixel check flags those seven fields.
+- In an earlier cold-boot comparison of the Japanese Rev A disc in Beetle Saturn, **1,688 of 1,830 fields** matched every visible RGB pixel. This includes the publisher, title, six pilot-selection fields and every native field from 2,980 through 4,801 in Stage 1. **144,270,353 of 144,370,688 pixels matched (99.9305%)**. The largest difference was 10,769 pixels on field 4,791. At the same points in the original replay, 177 fields improved over the previous pixel baseline and seven became less accurate. The strict historical pixel check flags those seven fields.
 - The recompiler now supplies the SH-2 division result registers used by the game's vector math. The VDP1 renderer follows the command list as the Saturn clock advances, allowing uploads to change a texture between two draw commands. Matching the game clock at stage entry reproduces the enemy sequence in the normal-life reference replay.
 - A 180,000-field assisted campaign on Windows, macOS and Linux reaches the final battle, ending and ranking. All 31 screenshots match across the three native builds. The eight compiled modules execute. This test holds spare lives at three. The 20 normal-life screenshot checkpoints also match across platforms. Windows and Linux produce identical stereo PCM. Of 7,077,818 channel samples, 19 differ by one unit on macOS.
 - In a separate renderer check, the Windows, macOS and Linux VDP2 compositors each reproduced every visible pixel in **55 of 55 sampled fields** across all seven stage overlays and the subsequent attract screens. Each received the completed sprite framebuffer from the reference, then the background video memory, palette and registers just after the last visible line. A 15 × 7 area of the HUD changes between those sampling points in two of the captures. The full-campaign comparison below uses the native sprite framebuffer and checks the composed picture during play. The reference is Beetle Saturn with a Japanese 1.01 BIOS.
@@ -190,11 +194,11 @@ On Normal difficulty, the two routes matched all 36 stage-end scores. The score 
 
 At the same instruction in both runs, every occupied enemy record matched on 683,384 of 683,475 updates. The remaining 91 updates are consecutive, from 12,749 to 12,839, on the alternate S.O.Q.-004 route against the Stage 5 boss. On a long diagonal, the original aiming routine reads below its lookup table into the SH-2 interrupt stack. Enemy positions, damage, destruction counts, player positions, bomb stock, difficulty rank and random state matched at every paired refresh.
 
-Across consecutive paired updates, the Saturn reference repeated 660 video fields and the native game repeated 479. The interval between updates differed 329 times, down from 533. The native master SH-2 scheduler now accounts for translated instruction work during combat. The CD model reports seek completion and end-of-play at the drive’s subcode checks.
+Across the six campaigns, the interval between updates differed **302 times**. The original repeated 663 fields and the native build repeated 535. A repeated field shows the preceding update again. The count includes the five original updates that the earlier native build missed between refresh samples.
 
 Three separate single-credit runs used normal life stock and ended in Stage 1. All 10,160 updates matched, including score, lives, enemy records and the number of refreshes between updates. After the last death, the ships resumed after 872, 894 and 812 refreshes respectively. Their game-over scores were 305,140, 112,820 and 40,760. The comparison covers graphics loading, ranking-screen saves and the credit reset. On a separate manual-initials replay the score digits matched on the three sampled refreshes. The first matching scenery samples arrived one, three and four refreshes late. On the first unattended ranking screen, 518 of 534 full pictures matched.
 
-The full RGB picture matched on **606,641 of 683,472 paired updates**. At least one pixel differed on 76,831 pictures, and 3 game updates occurred between native refreshes. The macOS and Linux builds produced identical pictures at every sampled update. In a separate count from 1,000 pictures across all six stages on the standard S.O.Q.-004 route, 99.8879% of individual pixels matched the Saturn reference. These comparisons use **Reduce input lag Off**. Physical Saturn video and other difficulty settings remain unverified.
+The full RGB picture matched on **619,069 of 683,475 gameplay updates**. The other 64,406 pictures have at least one differing pixel. All original updates appear in the native trace. The previous build matched 615,507 pictures and missed five updates between refreshes. These comparisons use **Reduce input lag Off**, the Japanese Rev A disc and a Beetle Saturn reference. Physical Saturn output, other difficulty settings and every possible input sequence remain unverified.
 
 The comparison checks score, player position, spare lives, bomb stock, difficulty rank, random state, spawn and destruction counts, draw count and every byte of each occupied enemy record. It samples at video refreshes and aligns the samples by the game's own update counter. The JSON report identifies the first difference, the number of affected updates and the number of refreshes spent on each update. The strict comparison exits with a failure when any measurement differs. The native QA controller runs on macOS or Linux.
 

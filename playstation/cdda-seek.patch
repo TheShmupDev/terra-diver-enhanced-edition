@@ -1,0 +1,53 @@
+diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
+index 921b6e01..1c20c4c5 100644
+--- a/runtime/src/cdrom.c
++++ b/runtime/src/cdrom.c
+@@ -1672,7 +1672,23 @@ static void read_seek_landed(void) {
+     last_sector_header_stale = 0;
+ }
+ 
++/* The pickup is still at the audio track after Pause. SLPS-01172 reads a
++ * data bank while the stage simulation continues. Its sampled ReadN took
++ * about 15 additional NTSC fields for a 20,675-sector return seek. Use
++ * a distance-dependent sled travel time plus a deterministic settle time.
++ * cdda_lba is the next audio sector and is already part of the save state. */
++static int audio_to_data_seek_cycles(void) {
++    if (!setloc_pending || !cdda_lba) return 0;
++    const int distance = abs(s_setloc_lba - (int)cdda_lba);
++    if (distance < 7200) return 0;
++    const int sector_period = CDROM_SINGLE_SPEED_SECTOR_CYCLES;
++    const int sled_cycles = (75 * sector_period) / 7 + 64 * distance;
++    return sled_cycles + 5 * sector_period;
++}
++
+ static void start_read_stream(uint8_t cmd) {
++    const int seek_cycles = audio_to_data_seek_cycles();
++    cdda_lba = 0;
+     cdda_playing = 0;
+     cdda_track = 0;
+     cdda_delay = 0;
+@@ -1699,6 +1715,8 @@ static void start_read_stream(uint8_t cmd) {
+     setloc_pending = 0;
+     read_cmd = cmd;
+     read_delay = initial_read_delay_cycles();
++    if (seek_cycles && !s_warm_route_active && g_disc_speed_divisor != 0)
++        read_delay += apply_read_speed(seek_cycles);
+     s_cd_probe_read_start_count++;
+     s_cd_probe_read_start_cycles += (uint64_t)read_delay;
+     s_cd_timing_next_due = psx_cycle_count + (uint64_t)read_delay;
+@@ -2581,6 +2599,7 @@ static void exec_command(uint8_t cmd) {
+         xa_reset_decode();
+         spu_cd_audio_reset();
+         stop_cdda_playback();
++        cdda_lba = 0; /* This explicit seek moves the head off the audio cursor. */
+         read_min = seek_min;
+         read_sec = seek_sec;
+         read_sect = seek_sect;
+@@ -3970,6 +3989,7 @@ int cdrom_snapshot_read(const uint8_t *p, uint32_t len) {
+  * as far as the guest is concerned. */
+ static void begin_tray_open_cycle(void) {
+     /* Stop the old transfer before exposing a physical tray-open event. */
++    cdda_lba = 0;
+     stop_read_stream();
+     stop_cdda_playback();
+     xa_reset_decode();

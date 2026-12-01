@@ -39,10 +39,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11493,
-            "different": 901,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11653,
+            "different": 741,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -86,10 +86,10 @@
           "reference_repeated_fields": 28,
           "video": {
             "paired": 14268,
-            "exact": 13714,
-            "different": 554,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 13776,
+            "different": 492,
+            "first_difference": 921,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -124,10 +124,10 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 16940,
-            "exact": 16058,
-            "different": 882,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 16121,
+            "different": 819,
+            "first_difference": 573,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -150,7 +150,7 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 4,
+            "count": 2,
             "tick": 1593,
             "native_field": 49923,
             "reference_field": 50922,
@@ -161,23 +161,21 @@
             "enemy_records": {
               "count": 1,
               "tick": 6505,
-              "native_field": 54840,
+              "native_field": 54841,
               "reference_field": 55840,
-              "native": "18e5d8defe90603e1cb68f824f52b596",
+              "native": "4202023d8605c826af193528e0637e51",
               "reference": "22c4989bdea34bca89e3483ff2335789"
             }
           },
-          "native_repeated_fields": 5,
-          "reference_repeated_fields": 9,
+          "native_repeated_fields": 8,
+          "reference_repeated_fields": 10,
           "video": {
-            "paired": 13507,
-            "exact": 12794,
-            "different": 713,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
-            "missing_native": [
-              7310
-            ],
+            "paired": 13508,
+            "exact": 12892,
+            "different": 616,
+            "first_difference": 184,
+            "matches_neighboring_update": 0,
+            "missing_native": [],
             "extra_native": []
           }
         },
@@ -201,7 +199,7 @@
           "first_field_interval_difference": {
             "count": 8,
             "tick": 5157,
-            "native_field": 67460,
+            "native_field": 67463,
             "reference_field": 68477,
             "native": 1,
             "reference": 2
@@ -211,10 +209,10 @@
           "reference_repeated_fields": 8,
           "video": {
             "paired": 12813,
-            "exact": 11820,
-            "different": 993,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12045,
+            "different": 768,
+            "first_difference": 36,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -237,31 +235,31 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 29,
+            "count": 28,
             "tick": 8695,
-            "native_field": 84275,
+            "native_field": 84278,
             "reference_field": 85322,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 6,
-              "tick": 21985,
+              "count": 9,
+              "tick": 21982,
               "native_field": 97566,
-              "reference_field": 98616,
-              "native": "167c6b538616184c40c26675bd7e5010",
-              "reference": "c236efb79cbd8f68489e6610d6e3b8f0"
+              "reference_field": 98612,
+              "native": "6733c1e8e506fe200cf6b10edb25a856",
+              "reference": "c12bcecdb2c675aee302d683f6c97da1"
             }
           },
-          "native_repeated_fields": 38,
+          "native_repeated_fields": 41,
           "reference_repeated_fields": 63,
           "video": {
             "paired": 44694,
-            "exact": 37980,
-            "different": 6714,
-            "first_difference": 1,
-            "matches_neighboring_update": 4,
+            "exact": 38366,
+            "different": 6328,
+            "first_difference": 486,
+            "matches_neighboring_update": 3,
             "missing_native": [],
             "extra_native": []
           }
@@ -291,10 +289,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11372,
-            "different": 1022,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11566,
+            "different": 828,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -316,23 +314,16 @@
             "different": 0,
             "first_difference": null
           },
-          "first_field_interval_difference": {
-            "count": 9,
-            "tick": 4692,
-            "native_field": 20943,
-            "reference_field": 21895,
-            "native": 1,
-            "reference": 2
-          },
+          "first_field_interval_difference": null,
           "refresh_differences": {},
-          "native_repeated_fields": 3,
+          "native_repeated_fields": 12,
           "reference_repeated_fields": 12,
           "video": {
             "paired": 14268,
-            "exact": 13574,
-            "different": 694,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 13696,
+            "different": 572,
+            "first_difference": 1014,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -360,10 +351,10 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 17297,
-            "exact": 16345,
-            "different": 952,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 16525,
+            "different": 772,
+            "first_difference": 554,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -391,10 +382,10 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13921,
-            "exact": 13293,
-            "different": 628,
-            "first_difference": 1,
-            "matches_neighboring_update": 2,
+            "exact": 13392,
+            "different": 529,
+            "first_difference": 427,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -417,22 +408,22 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 19,
+            "count": 16,
             "tick": 5157,
-            "native_field": 68207,
+            "native_field": 68216,
             "reference_field": 69222,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {},
-          "native_repeated_fields": 27,
+          "native_repeated_fields": 34,
           "reference_repeated_fields": 46,
           "video": {
             "paired": 13061,
-            "exact": 11987,
-            "different": 1074,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12315,
+            "different": 746,
+            "first_difference": 35,
+            "matches_neighboring_update": 2,
             "missing_native": [],
             "extra_native": []
           }
@@ -455,30 +446,30 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 64,
+            "count": 55,
             "tick": 19276,
-            "native_field": 95882,
+            "native_field": 95898,
             "reference_field": 96938,
             "native": 2,
             "reference": 3
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 8,
+              "count": 10,
               "tick": 19273,
-              "native_field": 95876,
+              "native_field": 95892,
               "reference_field": 96931,
               "native": "086e716b290b749577a48f1c1f7a7151",
               "reference": "612d060660e9f38f53a3f82b1237703d"
             }
           },
-          "native_repeated_fields": 77,
+          "native_repeated_fields": 88,
           "reference_repeated_fields": 115,
           "video": {
             "paired": 44203,
-            "exact": 35903,
-            "different": 8300,
-            "first_difference": 1,
+            "exact": 36711,
+            "different": 7492,
+            "first_difference": 486,
             "matches_neighboring_update": 6,
             "missing_native": [],
             "extra_native": []
@@ -509,10 +500,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11417,
-            "different": 977,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11561,
+            "different": 833,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -556,10 +547,10 @@
           "reference_repeated_fields": 7,
           "video": {
             "paired": 14268,
-            "exact": 13665,
-            "different": 603,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 13764,
+            "different": 504,
+            "first_difference": 921,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -587,10 +578,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 17137,
-            "exact": 16281,
-            "different": 856,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 16364,
+            "different": 773,
+            "first_difference": 554,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -621,17 +612,15 @@
             "reference": 2
           },
           "refresh_differences": {},
-          "native_repeated_fields": 0,
-          "reference_repeated_fields": 3,
+          "native_repeated_fields": 1,
+          "reference_repeated_fields": 4,
           "video": {
-            "paired": 13704,
-            "exact": 12874,
-            "different": 830,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
-            "missing_native": [
-              7310
-            ],
+            "paired": 13705,
+            "exact": 12959,
+            "different": 746,
+            "first_difference": 4,
+            "matches_neighboring_update": 0,
+            "missing_native": [],
             "extra_native": []
           }
         },
@@ -658,10 +647,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12954,
-            "exact": 12122,
-            "different": 832,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12324,
+            "different": 630,
+            "first_difference": 36,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -684,31 +673,31 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 76,
+            "count": 77,
             "tick": 19143,
-            "native_field": 95230,
+            "native_field": 95231,
             "reference_field": 96266,
             "native": 2,
             "reference": 1
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 11,
-              "tick": 22157,
-              "native_field": 98286,
-              "reference_field": 99327,
-              "native": "463d82d0ca8c9c3cf88a94445d7edf1a",
-              "reference": "611dc1a9ffdcd2afb1c61b2283ecfc03"
+              "count": 13,
+              "tick": 22120,
+              "native_field": 98243,
+              "reference_field": 99284,
+              "native": "2fdf0c6ed67dd386ec7ed1a768577a3a",
+              "reference": "fcf748affb0858e0ae18ff2d88548d45"
             }
           },
-          "native_repeated_fields": 130,
+          "native_repeated_fields": 129,
           "reference_repeated_fields": 142,
           "video": {
             "paired": 47814,
-            "exact": 39686,
-            "different": 8128,
-            "first_difference": 1,
-            "matches_neighboring_update": 4,
+            "exact": 40238,
+            "different": 7576,
+            "first_difference": 194,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -740,10 +729,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12393,
-            "exact": 11444,
-            "different": 949,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11565,
+            "different": 828,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -766,22 +755,22 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 19,
-            "tick": 4692,
-            "native_field": 20942,
-            "reference_field": 21894,
+            "count": 8,
+            "tick": 4694,
+            "native_field": 20945,
+            "reference_field": 21897,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {},
-          "native_repeated_fields": 0,
+          "native_repeated_fields": 11,
           "reference_repeated_fields": 19,
           "video": {
             "paired": 14268,
-            "exact": 13616,
-            "different": 652,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 13697,
+            "different": 571,
+            "first_difference": 1252,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -809,10 +798,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 16031,
-            "exact": 15225,
-            "different": 806,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 15256,
+            "different": 775,
+            "first_difference": 1054,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -840,10 +829,10 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13655,
-            "exact": 12959,
-            "different": 696,
-            "first_difference": 1,
-            "matches_neighboring_update": 2,
+            "exact": 13013,
+            "different": 642,
+            "first_difference": 184,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -870,7 +859,7 @@
             "enemy_records": {
               "count": 91,
               "tick": 12749,
-              "native_field": 74262,
+              "native_field": 74273,
               "reference_field": 75286,
               "native": "0b4dfa9b31df7ae1d61cee4ab2a491b2",
               "reference": "9b52d958de90ead37c6c889833f9de13"
@@ -880,10 +869,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12923,
-            "exact": 11879,
-            "different": 1044,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12088,
+            "different": 835,
+            "first_difference": 35,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -906,31 +895,31 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 9,
+            "count": 12,
             "tick": 8791,
-            "native_field": 83691,
+            "native_field": 83702,
             "reference_field": 84739,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 3,
-              "tick": 22465,
-              "native_field": 97386,
-              "reference_field": 98436,
-              "native": "d0494beff00f22010f6e1fb2ca42832a",
-              "reference": "e238282688fd7b19c8a61c90085829d8"
+              "count": 4,
+              "tick": 22451,
+              "native_field": 97373,
+              "reference_field": 98410,
+              "native": "45afe0d12ab414d8beb5516faddacb08",
+              "reference": "728f793470463e546dae65d4ca9291d1"
             }
           },
-          "native_repeated_fields": 33,
+          "native_repeated_fields": 34,
           "reference_repeated_fields": 38,
           "video": {
             "paired": 40489,
-            "exact": 31448,
-            "different": 9041,
-            "first_difference": 1,
-            "matches_neighboring_update": 4,
+            "exact": 31840,
+            "different": 8649,
+            "first_difference": 3,
+            "matches_neighboring_update": 2,
             "missing_native": [],
             "extra_native": []
           }
@@ -960,10 +949,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11420,
-            "different": 974,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11577,
+            "different": 817,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -991,10 +980,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 14268,
-            "exact": 13523,
-            "different": 745,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 13591,
+            "different": 677,
+            "first_difference": 1047,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1022,10 +1011,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 17114,
-            "exact": 16092,
-            "different": 1022,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 16337,
+            "different": 777,
+            "first_difference": 554,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1053,10 +1042,10 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13797,
-            "exact": 13201,
-            "different": 596,
-            "first_difference": 1,
-            "matches_neighboring_update": 2,
+            "exact": 13347,
+            "different": 450,
+            "first_difference": 484,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1091,10 +1080,10 @@
           "reference_repeated_fields": 3,
           "video": {
             "paired": 12800,
-            "exact": 11701,
-            "different": 1099,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12037,
+            "different": 763,
+            "first_difference": 35,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1138,10 +1127,10 @@
           "reference_repeated_fields": 36,
           "video": {
             "paired": 45040,
-            "exact": 34708,
-            "different": 10332,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 35442,
+            "different": 9598,
+            "first_difference": 486,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1171,10 +1160,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11348,
-            "different": 1046,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 11475,
+            "different": 919,
+            "first_difference": 124,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1197,7 +1186,7 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 14,
+            "count": 16,
             "tick": 4702,
             "native_field": 20953,
             "reference_field": 21905,
@@ -1218,10 +1207,10 @@
           "reference_repeated_fields": 32,
           "video": {
             "paired": 14268,
-            "exact": 13774,
-            "different": 494,
-            "first_difference": 1,
-            "matches_neighboring_update": 5,
+            "exact": 13821,
+            "different": 447,
+            "first_difference": 1038,
+            "matches_neighboring_update": 3,
             "missing_native": [],
             "extra_native": []
           }
@@ -1249,10 +1238,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 16323,
-            "exact": 15656,
-            "different": 667,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 15683,
+            "different": 640,
+            "first_difference": 554,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1276,17 +1265,15 @@
           },
           "first_field_interval_difference": null,
           "refresh_differences": {},
-          "native_repeated_fields": 0,
-          "reference_repeated_fields": 0,
+          "native_repeated_fields": 1,
+          "reference_repeated_fields": 1,
           "video": {
-            "paired": 13760,
-            "exact": 12985,
-            "different": 775,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
-            "missing_native": [
-              7310
-            ],
+            "paired": 13761,
+            "exact": 13076,
+            "different": 685,
+            "first_difference": 4,
+            "matches_neighboring_update": 0,
+            "missing_native": [],
             "extra_native": []
           }
         },
@@ -1313,10 +1300,10 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12869,
-            "exact": 11991,
-            "different": 878,
-            "first_difference": 1,
-            "matches_neighboring_update": 1,
+            "exact": 12200,
+            "different": 669,
+            "first_difference": 35,
+            "matches_neighboring_update": 0,
             "missing_native": [],
             "extra_native": []
           }
@@ -1339,9 +1326,9 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 43,
+            "count": 44,
             "tick": 20647,
-            "native_field": 95919,
+            "native_field": 95920,
             "reference_field": 96951,
             "native": 1,
             "reference": 2
@@ -1350,19 +1337,19 @@
             "enemy_records": {
               "count": 5,
               "tick": 20646,
-              "native_field": 95918,
+              "native_field": 95919,
               "reference_field": 96949,
               "native": "e0aa1b958e7ea8b057dfd40821358ddc",
               "reference": "111a573de0550568b97e118cdab71ac4"
             }
           },
-          "native_repeated_fields": 77,
+          "native_repeated_fields": 78,
           "reference_repeated_fields": 94,
           "video": {
             "paired": 40655,
-            "exact": 31293,
-            "different": 9362,
-            "first_difference": 1,
+            "exact": 31769,
+            "different": 8886,
+            "first_difference": 485,
             "matches_neighboring_update": 2,
             "missing_native": [],
             "extra_native": []
@@ -1381,13 +1368,13 @@
     "missing_enemy_updates": 0,
     "extra_enemy_updates": 0,
     "stage_end_scores_matched": 36,
-    "different_field_intervals": 329,
-    "native_repeated_fields": 479,
-    "reference_repeated_fields": 660,
-    "paired_pictures": 683472,
-    "identical_pictures": 606641,
-    "different_pictures": 76831,
-    "missing_pictures": 3,
+    "different_field_intervals": 301,
+    "native_repeated_fields": 526,
+    "reference_repeated_fields": 663,
+    "paired_pictures": 683475,
+    "identical_pictures": 614082,
+    "different_pictures": 69393,
+    "missing_pictures": 0,
     "extra_pictures": 0
   },
   "by_stage": {
@@ -1405,8 +1392,8 @@
       "native_repeated_fields": 0,
       "reference_repeated_fields": 0,
       "paired_pictures": 74363,
-      "identical_pictures": 68494,
-      "different_pictures": 5869,
+      "identical_pictures": 69397,
+      "different_pictures": 4966,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1420,12 +1407,12 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 54,
-      "native_repeated_fields": 58,
+      "different_field_intervals": 36,
+      "native_repeated_fields": 78,
       "reference_repeated_fields": 98,
       "paired_pictures": 85608,
-      "identical_pictures": 81866,
-      "different_pictures": 3742,
+      "identical_pictures": 82345,
+      "different_pictures": 3263,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1443,8 +1430,8 @@
       "native_repeated_fields": 1,
       "reference_repeated_fields": 2,
       "paired_pictures": 100842,
-      "identical_pictures": 95657,
-      "different_pictures": 5185,
+      "identical_pictures": 96286,
+      "different_pictures": 4556,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1458,13 +1445,13 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 7,
-      "native_repeated_fields": 8,
-      "reference_repeated_fields": 15,
-      "paired_pictures": 82344,
-      "identical_pictures": 78106,
-      "different_pictures": 4238,
-      "missing_pictures": 3,
+      "different_field_intervals": 5,
+      "native_repeated_fields": 13,
+      "reference_repeated_fields": 18,
+      "paired_pictures": 82347,
+      "identical_pictures": 78679,
+      "different_pictures": 3668,
+      "missing_pictures": 0,
       "extra_pictures": 0
     },
     "STG_S": {
@@ -1477,12 +1464,12 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 30,
-      "native_repeated_fields": 27,
+      "different_field_intervals": 27,
+      "native_repeated_fields": 34,
       "reference_repeated_fields": 57,
       "paired_pictures": 77420,
-      "identical_pictures": 71500,
-      "different_pictures": 5920,
+      "identical_pictures": 73009,
+      "different_pictures": 4411,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1496,12 +1483,12 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 237,
-      "native_repeated_fields": 385,
+      "different_field_intervals": 232,
+      "native_repeated_fields": 400,
       "reference_repeated_fields": 488,
       "paired_pictures": 262895,
-      "identical_pictures": 211018,
-      "different_pictures": 51877,
+      "identical_pictures": 214366,
+      "different_pictures": 48529,
       "missing_pictures": 0,
       "extra_pictures": 0
     }
@@ -1580,241 +1567,261 @@
     "guest_address_read": "0x060FFE6C",
     "details": "The original angle routine reaches below its lookup table on a long diagonal. Its input there is the high word of the 0x06057ACA return address left on the SH-2 stack by a prior SMPC interrupt."
   },
-  "backup_memory_measurements": {
-    "reference": "Japanese 1.01 BIOS on the same Beetle Saturn revision",
-    "operation": "Internal backup-memory writes. The reference begins the ranking save on scanline 205 following an optimized INTBACK peripheral scan.",
-    "file_bytes": 1580,
-    "approximate_overwrite_cpu_clocks": 295000,
-    "approximate_new_file_cpu_clocks": 246000,
-    "second_boot_file_bytes": 3848,
-    "approximate_second_new_file_cpu_clocks": 454000
+  "previous_readability_build": {
+    "commit": "f2d390b",
+    "paired_pictures": 683470,
+    "identical_pictures": 615507,
+    "missing_pictures": 5
+  },
+  "historical_checks": {
+    "tested_builds": {
+      "macOS": {
+        "sha256_packaged_executable": "ae3714329e68766b68a41e710764dc23dcde68f31e9475e14817194ce9b22ff7"
+      },
+      "Linux": {
+        "sha256_packaged_executable": "862c8448db8144d41d54e57bd3d95b03eca32a72305b88fd060abfce952e17cd"
+      },
+      "Windows": {
+        "sha256_packaged_executable": "094add7217156a19f22a23c6b0575fb2fc3d1ffe84e398a6f16a50c02cefb66b"
+      }
+    },
+    "manual_initials": {
+      "method": "Manual S.O.Q.-004 score entry with the controller in qa/menu_timing.py. Offset is in displayed refreshes relative to the three original samples.",
+      "reference_fields_after_stage_start": [
+        4558,
+        4648,
+        4918
+      ],
+      "score_digit_offsets": [
+        0,
+        0,
+        0
+      ],
+      "first_matching_scenery_offsets": [
+        1,
+        3,
+        4
+      ],
+      "test_tolerance_fields": 2,
+      "passed": false
+    },
+    "sparse_pixel_counts": {
+      "route": "standard",
+      "ship": "S.O.Q.-004",
+      "method": "On each paired qa/campaign_pixels.py sample, count RGB pixels that differ. Fully transparent, inactive or blank regions are part of the original viewport.",
+      "by_stage": {
+        "STG_B": {
+          "sampled_pictures": 108,
+          "different_pixels": 3978,
+          "total_pixels": 8515584,
+          "largest_difference": {
+            "update": 10800,
+            "different_pixels": 1644
+          }
+        },
+        "STG_O": {
+          "sampled_pictures": 126,
+          "different_pixels": 1080,
+          "total_pixels": 9934848,
+          "largest_difference": {
+            "update": 2880,
+            "different_pixels": 662
+          }
+        },
+        "STG_C": {
+          "sampled_pictures": 151,
+          "different_pixels": 663,
+          "total_pixels": 11906048,
+          "largest_difference": {
+            "update": 1,
+            "different_pixels": 417
+          }
+        },
+        "STG_A": {
+          "sampled_pictures": 120,
+          "different_pixels": 19074,
+          "total_pixels": 9461760,
+          "largest_difference": {
+            "update": 13200,
+            "different_pixels": 15210
+          }
+        },
+        "STG_S": {
+          "sampled_pictures": 113,
+          "different_pixels": 6033,
+          "total_pixels": 8909824,
+          "largest_difference": {
+            "update": 3480,
+            "different_pixels": 5418
+          }
+        },
+        "STG_L": {
+          "sampled_pictures": 382,
+          "different_pixels": 57568,
+          "total_pixels": 30119936,
+          "largest_difference": {
+            "update": 11640,
+            "different_pixels": 14605
+          }
+        }
+      },
+      "sampled_pictures": 1000,
+      "different_pixels": 88396,
+      "total_pixels": 78848000,
+      "identical_pixels": 78759604
+    },
+    "cross_platform_campaign": {
+      "builds": [
+        "macOS arm64",
+        "Linux x86_64"
+      ],
+      "compared": [
+        "stage",
+        "update",
+        "video field",
+        "width",
+        "height",
+        "SHA-256 of every RGB byte"
+      ],
+      "paired": 683472,
+      "different": 0,
+      "by_route_and_pilot": {
+        "standard": {
+          "S.O.Q.-004": 114616,
+          "S.O.Q.-010": 115144,
+          "S.O.Q.-025": 118271
+        },
+        "alternate_weapons": {
+          "S.O.Q.-004": 109759,
+          "S.O.Q.-010": 115413,
+          "S.O.Q.-025": 110269
+        }
+      }
+    },
+    "attract_ranking": {
+      "method": "First unattended ranking from a cold boot. Full RGB images on corresponding refreshes, compared to the original disc.",
+      "original_fields": [
+        7773,
+        8306
+      ],
+      "compared": 534,
+      "identical": 518,
+      "different": 16,
+      "passed": false
+    },
+    "cross_platform_checkpoints": {
+      "builds": [
+        "Windows",
+        "macOS",
+        "Linux"
+      ],
+      "drive": "fast",
+      "refreshes": 180000,
+      "settings": "qa/original-video.ini",
+      "controller": "qa/campaign.py standard assisted tape",
+      "modules_executed": [
+        "SOQ",
+        "STG_A",
+        "STG_B",
+        "STG_C",
+        "STG_E",
+        "STG_L",
+        "STG_O",
+        "STG_S"
+      ],
+      "matched_full_pictures": 31,
+      "native_picture_hashes": "qa/campaign-checkpoints.json",
+      "reference": "Native builds compared with each other on this separate tape."
+    },
+    "native_stage1_checkpoints": {
+      "matched_full_pictures": 20,
+      "builds": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ],
+      "hashes": "qa/stage1-checkpoints.json",
+      "stereo_channel_samples": 7077818,
+      "macOS_vs_Linux_different_samples": 19,
+      "macOS_vs_Linux_max_sample_difference": 1,
+      "Windows_vs_Linux_different_samples": 0,
+      "first_combat_update_field": {
+        "native_fast_drive": 2523,
+        "reference": 4412
+      }
+    },
+    "stage1_cold_boot_pixels": {
+      "reference": "Same Rev A disc and BIOS. Original controller timeline and clock seed preserved. Accelerated native drive.",
+      "fields_compared": 1830,
+      "fields_identical": 1688,
+      "stage1_native_fields": [
+        2980,
+        4801
+      ],
+      "pixels_compared": 144370688,
+      "identical_pixels": 144270353,
+      "worst_native_field": 4791,
+      "worst_different_pixels": 10769,
+      "fields_better_than_prior": 177,
+      "fields_worse_than_prior": [
+        {
+          "native_field": 3346,
+          "previous_pixels": 24,
+          "different_pixels": 5989
+        },
+        {
+          "native_field": 3364,
+          "previous_pixels": 4045,
+          "different_pixels": 9282
+        },
+        {
+          "native_field": 3376,
+          "previous_pixels": 483,
+          "different_pixels": 758
+        },
+        {
+          "native_field": 3382,
+          "previous_pixels": 25,
+          "different_pixels": 119
+        },
+        {
+          "native_field": 4734,
+          "previous_pixels": 14,
+          "different_pixels": 43
+        },
+        {
+          "native_field": 4742,
+          "previous_pixels": 0,
+          "different_pixels": 646
+        },
+        {
+          "native_field": 4782,
+          "previous_pixels": 43,
+          "different_pixels": 44
+        }
+      ],
+      "prior_pixel_limits": "qa/reference-differences.json"
+    },
+    "backup_memory_measurements": {
+      "reference": "Japanese 1.01 BIOS on the same Beetle Saturn revision",
+      "operation": "Internal backup-memory writes. The reference begins the ranking save on scanline 205 following an optimized INTBACK peripheral scan.",
+      "file_bytes": 1580,
+      "approximate_overwrite_cpu_clocks": 295000,
+      "approximate_new_file_cpu_clocks": 246000,
+      "second_boot_file_bytes": 3848,
+      "approximate_second_new_file_cpu_clocks": 454000
+    },
+    "note": "Earlier comparison builds. Executable hashes in this section identify those builds."
   },
   "tested_builds": {
     "macOS": {
-      "sha256_packaged_executable": "ae3714329e68766b68a41e710764dc23dcde68f31e9475e14817194ce9b22ff7"
+      "sha256_packaged_executable": "a495768fbb589defac689ac963937dfc93a6c574bf7f78cb5407685687f786ac"
     },
     "Linux": {
-      "sha256_packaged_executable": "862c8448db8144d41d54e57bd3d95b03eca32a72305b88fd060abfce952e17cd"
+      "sha256_packaged_executable": "cd0a8650f90838c9cc9e31560b2e76ed07083c4658b86f72d71ab87dd408e8f6"
     },
     "Windows": {
-      "sha256_packaged_executable": "094add7217156a19f22a23c6b0575fb2fc3d1ffe84e398a6f16a50c02cefb66b"
+      "sha256_packaged_executable": "e97abe6c91081d7808d8bcd88b5d5ac582021a49c467b0be7794406dcb3ed29e"
     }
-  },
-  "manual_initials": {
-    "method": "Manual S.O.Q.-004 score entry with the controller in qa/menu_timing.py. Offset is in displayed refreshes relative to the three original samples.",
-    "reference_fields_after_stage_start": [
-      4558,
-      4648,
-      4918
-    ],
-    "score_digit_offsets": [
-      0,
-      0,
-      0
-    ],
-    "first_matching_scenery_offsets": [
-      1,
-      3,
-      4
-    ],
-    "test_tolerance_fields": 2,
-    "passed": false
-  },
-  "sparse_pixel_counts": {
-    "route": "standard",
-    "ship": "S.O.Q.-004",
-    "method": "On each paired qa/campaign_pixels.py sample, count RGB pixels that differ. Fully transparent, inactive or blank regions are part of the original viewport.",
-    "by_stage": {
-      "STG_B": {
-        "sampled_pictures": 108,
-        "different_pixels": 3978,
-        "total_pixels": 8515584,
-        "largest_difference": {
-          "update": 10800,
-          "different_pixels": 1644
-        }
-      },
-      "STG_O": {
-        "sampled_pictures": 126,
-        "different_pixels": 1080,
-        "total_pixels": 9934848,
-        "largest_difference": {
-          "update": 2880,
-          "different_pixels": 662
-        }
-      },
-      "STG_C": {
-        "sampled_pictures": 151,
-        "different_pixels": 663,
-        "total_pixels": 11906048,
-        "largest_difference": {
-          "update": 1,
-          "different_pixels": 417
-        }
-      },
-      "STG_A": {
-        "sampled_pictures": 120,
-        "different_pixels": 19074,
-        "total_pixels": 9461760,
-        "largest_difference": {
-          "update": 13200,
-          "different_pixels": 15210
-        }
-      },
-      "STG_S": {
-        "sampled_pictures": 113,
-        "different_pixels": 6033,
-        "total_pixels": 8909824,
-        "largest_difference": {
-          "update": 3480,
-          "different_pixels": 5418
-        }
-      },
-      "STG_L": {
-        "sampled_pictures": 382,
-        "different_pixels": 57568,
-        "total_pixels": 30119936,
-        "largest_difference": {
-          "update": 11640,
-          "different_pixels": 14605
-        }
-      }
-    },
-    "sampled_pictures": 1000,
-    "different_pixels": 88396,
-    "total_pixels": 78848000,
-    "identical_pixels": 78759604
-  },
-  "cross_platform_campaign": {
-    "builds": [
-      "macOS arm64",
-      "Linux x86_64"
-    ],
-    "compared": [
-      "stage",
-      "update",
-      "video field",
-      "width",
-      "height",
-      "SHA-256 of every RGB byte"
-    ],
-    "paired": 683472,
-    "different": 0,
-    "by_route_and_pilot": {
-      "standard": {
-        "S.O.Q.-004": 114616,
-        "S.O.Q.-010": 115144,
-        "S.O.Q.-025": 118271
-      },
-      "alternate_weapons": {
-        "S.O.Q.-004": 109759,
-        "S.O.Q.-010": 115413,
-        "S.O.Q.-025": 110269
-      }
-    }
-  },
-  "attract_ranking": {
-    "method": "First unattended ranking from a cold boot. Full RGB images on corresponding refreshes, compared to the original disc.",
-    "original_fields": [
-      7773,
-      8306
-    ],
-    "compared": 534,
-    "identical": 518,
-    "different": 16,
-    "passed": false
-  },
-  "cross_platform_checkpoints": {
-    "builds": [
-      "Windows",
-      "macOS",
-      "Linux"
-    ],
-    "drive": "fast",
-    "refreshes": 180000,
-    "settings": "qa/original-video.ini",
-    "controller": "qa/campaign.py standard assisted tape",
-    "modules_executed": [
-      "SOQ",
-      "STG_A",
-      "STG_B",
-      "STG_C",
-      "STG_E",
-      "STG_L",
-      "STG_O",
-      "STG_S"
-    ],
-    "matched_full_pictures": 31,
-    "native_picture_hashes": "qa/campaign-checkpoints.json",
-    "reference": "Native builds compared with each other on this separate tape."
-  },
-  "native_stage1_checkpoints": {
-    "matched_full_pictures": 20,
-    "builds": [
-      "macOS",
-      "Windows",
-      "Linux"
-    ],
-    "hashes": "qa/stage1-checkpoints.json",
-    "stereo_channel_samples": 7077818,
-    "macOS_vs_Linux_different_samples": 19,
-    "macOS_vs_Linux_max_sample_difference": 1,
-    "Windows_vs_Linux_different_samples": 0,
-    "first_combat_update_field": {
-      "native_fast_drive": 2523,
-      "reference": 4412
-    }
-  },
-  "stage1_cold_boot_pixels": {
-    "reference": "Same Rev A disc and BIOS. Original controller timeline and clock seed preserved. Accelerated native drive.",
-    "fields_compared": 1830,
-    "fields_identical": 1688,
-    "stage1_native_fields": [
-      2980,
-      4801
-    ],
-    "pixels_compared": 144370688,
-    "identical_pixels": 144270353,
-    "worst_native_field": 4791,
-    "worst_different_pixels": 10769,
-    "fields_better_than_prior": 177,
-    "fields_worse_than_prior": [
-      {
-        "native_field": 3346,
-        "previous_pixels": 24,
-        "different_pixels": 5989
-      },
-      {
-        "native_field": 3364,
-        "previous_pixels": 4045,
-        "different_pixels": 9282
-      },
-      {
-        "native_field": 3376,
-        "previous_pixels": 483,
-        "different_pixels": 758
-      },
-      {
-        "native_field": 3382,
-        "previous_pixels": 25,
-        "different_pixels": 119
-      },
-      {
-        "native_field": 4734,
-        "previous_pixels": 14,
-        "different_pixels": 43
-      },
-      {
-        "native_field": 4742,
-        "previous_pixels": 0,
-        "different_pixels": 646
-      },
-      {
-        "native_field": 4782,
-        "previous_pixels": 43,
-        "different_pixels": 44
-      }
-    ],
-    "prior_pixel_limits": "qa/reference-differences.json"
   }
 }

@@ -10,6 +10,8 @@ uint32_t g_sh2_watch_lo, g_sh2_watch_len;
 static uint64_t clocks;
 static uint32_t reads;
 static constexpr uint32_t fifo = 0x05818000, dest = 0x06000000;
+static constexpr uint32_t sprite_texture = 0x05c518c0;
+static uint16_t texels[2];
 
 static void check(bool ok, const char* message) {
     if (!ok) {
@@ -25,7 +27,11 @@ uint32_t sh2_io_read(uint32_t addr, int size) {
     check(addr == fifo && size == 4, "unexpected FIFO access");
     return ++reads;
 }
-void sh2_io_write(uint32_t, uint32_t, int) { std::abort(); }
+void sh2_io_write(uint32_t addr, uint32_t value, int size) {
+    check(size == 2 && (addr == sprite_texture || addr == sprite_texture + 2),
+          "unexpected sprite memory access");
+    texels[(addr - sprite_texture) / 2] = uint16_t(value);
+}
 void sh2_watch_store(uint32_t, uint32_t, int) { std::abort(); }
 void sat_interrupt(SH2Context&, uint32_t, uint32_t) { std::abort(); }
 uint32_t scu_dsp_read(uint32_t) { std::abort(); }
@@ -72,5 +78,26 @@ int main() {
     clocks = 64;
     check(scu_read(0x7c, 4) == 0 && ld32(dest + 0x100) == 4, "queued transfer did not complete");
     check(scu_read(0xa4, 4) == ((1u << IRQ_DMA0) | (1u << IRQ_DMA1)), "second interrupt missing");
+
+    // Start a sprite upload on the same level while a CD sector is in flight.
+    start(0, dest, 8);
+    st32(dest + 0x200, 0x12345678);
+    scu_write(0x00, dest + 0x200, 4);
+    scu_write(0x04, sprite_texture, 4);
+    scu_write(0x08, 4, 4);
+    scu_write(0x0c, 0x101, 4);  // advance the source by four and B-bus destination by two
+    scu_write(0x14, 7, 4);     // keep the programmed addresses when the sector completes
+    scu_write(0x10, 0x101, 4);
+    clocks += 16;
+    check(scu_read(0x7c, 4) == 0x10 && texels[0] == 0, "sprite upload interrupted the sector");
+    State pending;
+    scu_state(pending);
+    scu_write(0x60, 1, 4);
+    clocks += 16;
+    check(scu_read(0x7c, 4) == 0 && texels[0] == 0, "stopped request still ran");
+    pending.loading = true;
+    scu_state(pending);
+    check(scu_read(0x7c, 4) == 0 && reads == 6, "restored sector did not finish");
+    check(texels[0] == 0x1234 && texels[1] == 0x5678, "pending sprite upload lost on completion");
     return 0;
 }

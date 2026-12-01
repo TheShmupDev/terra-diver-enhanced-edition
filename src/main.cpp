@@ -7,6 +7,8 @@
 #ifdef TERRA_HAS_SDL
 #include <SDL3/SDL_filesystem.h>
 #include "stv/chooser.h"
+#include "desktop/collection.h"
+#include "desktop/playstation.h"
 #endif
 
 int terra_saturn_main(int argc, char** argv);
@@ -38,13 +40,18 @@ int main(int argc, char** argv) {
         if (const char* location = SDL_GetBasePath()) base = fs::u8path(location);
 #endif
         std::string_view edition;
+#ifdef TERRA_HAS_SDL
+        if (argc == 3 && std::string_view(argv[1]) == "--media-library")
+            return terra_media_library(fs::u8path(argv[2]));
+#endif
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg(argv[i]);
             if (arg == "--edition") {
                 if (++i >= argc) return 2;
                 edition = argv[i];
                 if (edition != "saturn" && edition != "saturn-oubu" && edition != "stv" &&
-                    edition != "stv-oubu" && edition != "stv-music" && edition != "stv-oubu-music" && edition != "stv-ps-rules") {
+                    edition != "stv-oubu" && edition != "stv-music" && edition != "stv-oubu-music" && edition != "stv-ps-rules" &&
+                    edition != "media" && edition != "playstation") {
                     std::fprintf(stderr, "Unknown edition %s.\n", argv[i]);
                     return 2;
                 }
@@ -57,14 +64,19 @@ int main(int argc, char** argv) {
             }
         }
 #ifdef TERRA_HAS_SDL
-        if (argc == 2 && std::string_view(argv[1]) == "--choose-edition") return terra_edition::choose_source();
+        if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed")) return terra_edition::choose_source(argc, argv);
         const bool graphical_choice = argc == 1;
-        if (graphical_choice) {
-            const auto choices = terra_edition::packaged(base);
-            const int choice = terra_edition::choose(choices.data(), int(choices.size()));
+        std::string selection;
+        while (graphical_choice) {
+            const int choice = terra_edition::choose_content([&](bool ps) { return terra_edition::packaged(base, ps); },
+                terra_has_ps_media(base / "collection"), selection);
             if (choice < 0) return choice == -2 ? 2 : 0;
-            edition = choices[choice].id;
+            edition = selection;
+            if (edition != "media") break;
+            if (const int status = terra_media_library(base / "collection")) return status;
         }
+        if (edition == "media") return terra_media_library(base / "collection");
+        if (edition == "playstation") return terra_play_special(base / "playstation", args, base / "playstation");
         if (edition.starts_with("stv")) {
             std::string ship_option = "--oubu", music_option = "--arranged-music", rank_option = "--special-rank";
             const bool ps_rules = edition == "stv-ps-rules";

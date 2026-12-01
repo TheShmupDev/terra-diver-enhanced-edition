@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'vendor/saturn-recomp/src'))
 from saturnrecomp.disc import ISO9660
 from tools.oubu import PlayStationTrack
+from replay_inputs import menu
 
 STAGE, DIFFICULTY, COLUMN = 0x8004e180, 0x8004e2c8, 0x8004e1a4
 SCENE, TIMER, ACCUMULATED = 0x8004e178, 0x8004e19c, 0x8004e1e0
@@ -186,12 +187,11 @@ def main():
         # From a clean boot, join Special Mode and let the shared gameplay
         # overlay load before running the cases on this disposable process.
         pads = work / 'pad.txt'
-        pads.write_text('280 START\n284 NONE\n480 START\n484 NONE\n680 START\n684 NONE\n'
-                        '1160 START\n1164 NONE\n1650 LEFT\n1654 NONE\n1710 CIRCLE\n1714 NONE\n')
+        pads.write_text(''.join(f'{f} {key}\n' for f, key in sorted(menu(1, native=True).items())))
         run = subprocess.run([qa_executable(args.binary, work), '--game', config, '--no-launcher', '--disc', cue,
                               '--hidden-window', '--renderer', 'software', '--capture-size', '320x240',
                               '--memcard-dir', work / 'saves', '--input-script', pads,
-                              '--exit-at-frame', '2450'], cwd=work, capture_output=True, text=True,
+                              '--exit-at-frame', '3100'], cwd=work, capture_output=True, text=True,
                              env={**os.environ, 'SDL_AUDIODRIVER': 'dummy', 'TERRA_RANK_CASES': str(cases)})
         expected = f'PlayStation rank: {oracle.cases} cases, {oracle.checks} matching reads'
         if run.returncode or expected not in run.stdout.splitlines():

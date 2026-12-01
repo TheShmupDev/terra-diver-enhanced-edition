@@ -1,11 +1,13 @@
 """Assemble a private playable folder from a native build and the imported Rev A disc."""
 import argparse
+import hashlib
 from pathlib import Path
 import plistlib
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -27,7 +29,60 @@ def pack_disc(cue, destination):
     (destination / 'game.cue').write_text('\n'.join(lines) + '\n', encoding='ascii')
 
 
-def bundle(kind, executable, sdl, output, with_disc, stv_binary=None):
+def pack_playstation(kind, binary, sdl, destination, notices):
+    from tools.editions import FRAMEWORK, PROJECT, playstation_disc, verify_cue
+    cue = playstation_disc()
+    verify_cue(cue)
+    name = 'TerraDiverSpecial.exe' if kind == 'windows' else 'TerraDiverSpecial'
+    runtime = destination / 'runtime'
+    runtime.mkdir(parents=True)
+    game = runtime / name
+    shutil.copy2(binary, game)
+    for entry in ('assets', 'bios', 'mods/bundled'):
+        shutil.copytree(binary.parent / entry, runtime / entry)
+    shutil.copy2(binary.with_suffix('.execution.json'), runtime)
+    if kind == 'macos':
+        deps = subprocess.check_output(['otool', '-L', game], text=True).splitlines()[1:]
+        for line in deps:
+            dependency = line.strip().split(' (')[0]
+            if dependency.startswith(('/usr/lib/', '/System/Library/')):
+                continue
+            src = Path(dependency)
+            if src.name.startswith('libSDL3'):
+                src = sdl
+            shutil.copy2(src, runtime / src.name)
+            subprocess.run(['install_name_tool', '-change', dependency, '@loader_path/' + src.name, game], check=True)
+            subprocess.run(['codesign', '--force', '--sign', '-', runtime / src.name], check=True)
+            if src.name.startswith('libcrypto'):
+                shutil.copy2(src.parents[1] / 'LICENSE.txt', notices / 'OpenSSL.txt')
+        subprocess.run(['codesign', '--force', '--sign', '-', game], check=True)
+    else:
+        shutil.copy2(sdl, runtime / ('SDL3.dll' if kind == 'windows' else 'libSDL3.so.0'))
+        for pattern in (('*.dll',) if kind == 'windows' else ('*.so*',)):
+            for dep in binary.parent.glob(pattern):
+                if dep.is_file():
+                    shutil.copy2(dep, runtime)
+    for name in ('LICENSE', 'THIRD_PARTY_ATTRIBUTION.md'):
+        shutil.copy2(FRAMEWORK / name, notices / ('PlayStation-' + name))
+    pack_disc(cue, destination / 'disc')
+    config = (PROJECT / 'game.toml').read_text(encoding='utf-8')
+    exe = tomllib.loads(config)['game']['exe']
+    shutil.copy2(PROJECT / exe, destination / exe)
+    config = '\n'.join('disc = "disc/game.cue"' if line.startswith('disc = ') else line
+                       for line in config.splitlines()) + '\n'
+    (destination / 'game.toml').write_text(config, encoding='utf-8')
+    digest = hashlib.sha256()
+    for path in sorted(runtime.rglob('*')):
+        if path.is_file():
+            digest.update(path.relative_to(runtime).as_posix().encode())
+            with path.open('rb') as stream:
+                digest.update(hashlib.file_digest(stream, 'sha256').digest())
+    (destination / 'runtime-id.txt').write_text(digest.hexdigest() + '\n', encoding='ascii')
+
+
+def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media=False, ps_binary=None):
+    if (with_media or ps_binary) and not with_disc:
+        raise ValueError('Personal media and PlayStation builds require --with-disc.')
     if output.exists():
         raise ValueError(f'{output} exists. Pick a new output directory.')
     cue = Path((PRIVATE / 'disc-location.txt').read_text().strip())
@@ -101,6 +156,24 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None):
             origin = runtime / 'runtime' / 'third_party' / name
             shutil.copy2(origin, notices / (origin.parent.name + '.txt'))
         if with_disc:
+            if with_media:
+                from tools.collection import LIBRARY
+                index = LIBRARY / 'index.tsv'
+                if not index.is_file():
+                    raise ValueError('Import the music and movies with port.py prepare-media first.')
+                rows = index.read_text(encoding='utf-8').splitlines()
+                target = assets / 'collection'
+                target.mkdir()
+                for row in rows:
+                    _, _, stem, width, _, *media_type = row.split('\t')
+                    files = ('.bmp',) if media_type == ['still'] else (('.wav', '.yuv') if int(width) else ('.wav',))
+                    for extension in files:
+                        name = Path(stem + extension)
+                        (target / name.parent).mkdir(exist_ok=True)
+                        shutil.copyfile(LIBRARY / name, target / name)
+                shutil.copy2(index, target / index.name)
+            if ps_binary:
+                pack_playstation(kind, ps_binary, sdl, assets / 'playstation', notices)
             pack_disc(cue, assets / 'disc')
             variant = PRIVATE / 'variants/saturn-oubu'
             if all((variant / f).is_file() for f in ('oubu.cue', 'oubu.iso', 'oubu-web.bin')):
@@ -117,6 +190,7 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None):
             (assets / 'disc-location.txt').write_text(str(cue) + '\n', encoding='utf-8')
         if kind == 'macos':
             subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(package)], check=True)
+            subprocess.run(['codesign', '--verify', '--deep', '--strict', str(package)], check=True)
         package.rename(output)
 
 
@@ -128,8 +202,11 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--with-disc', action='store_true', help='include your verified game data for offline personal use')
     parser.add_argument('--stv-binary', type=Path, help='include the native arcade executable built for this platform')
+    parser.add_argument('--with-media', action='store_true', help='include the prepared offline music and movies')
+    parser.add_argument('--playstation-binary', type=Path, help='include the native Special Mode build and its disc')
     args = parser.parse_args()
     try:
-        bundle(args.platform, args.binary, args.sdl, args.output.resolve(), args.with_disc, args.stv_binary)
+        bundle(args.platform, args.binary, args.sdl, args.output.resolve(), args.with_disc, args.stv_binary,
+               args.with_media, args.playstation_binary)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from error

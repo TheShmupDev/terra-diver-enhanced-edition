@@ -16,21 +16,25 @@ Paths setup_paths() {
     fs::path home = fs::u8path(pref), root = fs::u8path(base);
     SDL_free(pref);
 #ifdef __APPLE__
-    return {home, root / ".." / "MacOS" / "TerraDiver", root / "Inter-Regular.ttf"};
+    return {home, root / ".." / "MacOS" / "TerraDiver", root / "Inter-Regular.ttf", root / "playstation"};
 #elif defined(_WIN32)
-    return {home, root / "Game" / "TerraDiver.exe", root / "Inter-Regular.ttf"};
+    return {home, root / "Game" / "TerraDiver.exe", root / "Inter-Regular.ttf", root / "playstation"};
 #else
-    return {home, root / "Game" / "TerraDiver", root / "Inter-Regular.ttf"};
+    return {home, root / "Game" / "TerraDiver", root / "Inter-Regular.ttf", root / "playstation"};
 #endif
 }
 
 void Wizard::refresh_games() {
+    ps_supported = fs::is_regular_file(files.ps_package / "runtime-id.txt") &&
+                   fs::is_regular_file(files.ps_package / "game.toml") &&
+                   fs::is_regular_file(files.ps_package / "runtime" / ("TerraDiverSpecial" + files.engine.extension().string()));
+    has_ps = ps_supported && disc::installed(files.home / "playstation/disc", disc::Version::PlayStation);
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
 }
 
-void Wizard::edit_files(bool arcade) {
-    importing_arcade = arcade;
+void Wizard::edit_files(Game game) {
+    importing = game;
     editing_files = true;
     path_input[0] = 0;
     show_path = false;
@@ -63,7 +67,8 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
     refresh_games();
-    bool completed = (has_saturn && fs::exists(files.home / "setup-complete")) ||
+    ps_enabled = has_ps && preferences.get("collection", "playstation", "true") == "true";
+    bool completed = (ps_enabled && fs::exists(files.home / "ps-setup-complete")) || (has_saturn && fs::exists(files.home / "setup-complete")) ||
                      (has_arcade && fs::exists(files.home / "stv-setup-complete"));
     show_page(completed ? Page::Ready : Page::Disc);
     load_choices();
@@ -139,11 +144,15 @@ void Wizard::finish_setup() {
     preferences.set("display", "fullscreen", fullscreen ? "true" : "false");
     preferences.set("audio", "volume", std::to_string(volume));
     try {
+        preferences.set("collection", "playstation", ps_enabled && has_ps ? "true" : "false");
         preferences.save();
+        if (ps_enabled && has_ps)
+            write_settings_file(files.home / "ps-setup-complete", "1\n");
         if (has_saturn)
             write_settings_file(files.home / "setup-complete", "1\n");
         if (has_arcade)
             write_settings_file(files.home / "stv-setup-complete", "1\n");
+        managing_games = false;
         show_page(Page::Ready);
     } catch (const std::exception &e) {
         error_message = e.what();
@@ -169,15 +178,21 @@ bool Wizard::poll_running_game() {
     return false;
 }
 
-void Wizard::launch(bool arcade) {
+void Wizard::launch(Game edition) {
     refresh_games();
-    if (!(arcade ? has_arcade : has_saturn)) {
-        edit_files(arcade);
+    const bool arcade = edition == Game::Arcade, ps = edition == Game::PlayStation;
+    if (!(ps ? has_ps && ps_enabled : arcade ? has_arcade : has_saturn)) {
+        edit_files(edition);
         error_message = "Game files missing. Add them again.";
         return;
     }
     auto game = files.engine;
-    if (arcade)
+    if (ps) {
+        game = files.engine.parent_path() / ("TerraDiverSetup" + files.engine.extension().string());
+#ifndef __APPLE__
+        game = files.font.parent_path() / ("Terra Diver" + files.engine.extension().string());
+#endif
+    } else if (arcade)
         game.replace_filename("TerraDiverSTV" + game.extension().string());
     if (!fs::is_regular_file(game)) {
         error_message = "Game program missing. Reinstall the playtest.";
@@ -192,8 +207,9 @@ void Wizard::launch(bool arcade) {
                           "--save",
                           arcade ? "stv.eep" : "backup.bin",
                           nullptr};
+    const char *ps_argv[] = {engine.c_str(), "--play-special", nullptr};
     auto props = SDL_CreateProperties();
-    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv);
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, ps ? ps_argv : argv);
     SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, cwd.c_str());
     // The engine loads relative ASCII paths, including under a Unicode Windows user name.
     auto logfile = files.home / "last-game.log";

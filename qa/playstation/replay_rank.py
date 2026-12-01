@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 
+from replay_inputs import menu
 from rank import ROOT, SCENE, STAGE, DIFFICULTY, TIMER, ACCUMULATED, BASE, POWER, FINAL, LEVELS, ACTIVE, qa_executable
 from saturnrecomp.reference import Core, DEVICE_JOYPAD, MEMORY_SYSTEM_RAM
 
@@ -37,22 +38,6 @@ class PlayStation(Core):
         pass
 
 
-def menu(stage):
-    presses = {280: 'START', 480: 'START', 680: 'START'}
-    if stage == 1:
-        presses.update({1160: 'START', 1650: 'LEFT', 1710: 'CIRCLE'})
-    else:
-        presses[1160] = 'SELECT'
-        sequence = ['DOWN'] * 2 + ['LEFT'] * 3 + ['RIGHT'] * 8 + ['LEFT'] * 5 + ['RIGHT'] * 7 + ['LEFT'] * 4
-        presses.update((1220 + i * 16, key) for i, key in enumerate(sequence))
-        # The original stage-select code leaves the cursor on stage seven.
-        steps = 7 - stage
-        presses.update((1700 + i * 16, 'LEFT') for i in range(steps))
-        offset = steps * 16
-        presses.update({1744 + offset: 'CIRCLE', 2200 + offset: 'LEFT', 2260 + offset: 'CIRCLE'})
-    return {**presses, **{frame + 4: 'NONE' for frame in presses}}
-
-
 def compare(stage, native, original):
     last = max(original)
     if min(last, max(native)) < 1024 or native[max(native)][8] or original[last][8]:
@@ -73,7 +58,7 @@ def replay_sample(stage, difficulty, column, values):
 
 
 def run_stage(stage, binary, config, cue, core_path, bios_dir, work, beetle=False):
-    events = menu(stage)
+    events = menu(stage, native=True)
     pad = work / 'pad.txt'
     pad.write_text(''.join(f'{f} {key}\n' for f, key in sorted(events.items())))
     trace = work / 'native.csv'
@@ -81,7 +66,8 @@ def run_stage(stage, binary, config, cue, core_path, bios_dir, work, beetle=Fals
         run = subprocess.run([qa_executable(binary, work), '--game', config, '--disc', cue, '--no-launcher', '--hidden-window',
                         '--renderer', 'software', '--memcard-dir', work / 'saves', '--input-script', pad,
                         '--exit-at-frame', '7500'], cwd=work, stdout=log, stderr=subprocess.STDOUT,
-                       env={**os.environ, 'TERRA_RANK_CSV': str(trace), 'SDL_AUDIODRIVER': 'dummy'})
+                       env={**os.environ, 'TERRA_RANK_CSV': str(trace), 'TERRA_RANK_REPLAY_STAGE': str(stage),
+                            'SDL_AUDIODRIVER': 'dummy'})
     if run.returncode:
         raise RuntimeError((work / 'native.log').read_text(errors='replace')[-1500:])
     native = {}
@@ -98,6 +84,8 @@ def run_stage(stage, binary, config, cue, core_path, bios_dir, work, beetle=Fals
                 native.setdefault(tick, replay_sample(stage, difficulty, column, values))
     if seeds is None or not native or len(native) != max(native):
         raise RuntimeError(f'Stage {stage} native run has missing game ticks or initial RNG state.')
+    events = menu(stage)
+    last_press = max(events)
     if beetle:
         # The two cores reach the title and pilot screens on different VBlanks.
         presses = {280: 'START', 480: 'START', 680: 'START', 1160: 'START',

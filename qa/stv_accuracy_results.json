@@ -15,7 +15,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 171
+        "picture": 133
       },
       "differing_pixels": {
         "field-800": 0,
@@ -46,9 +46,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 313359,
-        "worst_update": 1492,
-        "worst_differing": 15458
+        "differing": 99150,
+        "worst_update": 1214,
+        "worst_differing": 4718
       }
     },
     "2": {
@@ -62,7 +62,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 130
+        "picture": 120
       },
       "differing_pixels": {
         "field-800": 0,
@@ -93,9 +93,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 161872,
-        "worst_update": 1238,
-        "worst_differing": 8101
+        "differing": 67580,
+        "worst_update": 1216,
+        "worst_differing": 5081
       }
     },
     "3": {
@@ -109,7 +109,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 139
+        "picture": 134
       },
       "differing_pixels": {
         "field-800": 0,
@@ -129,7 +129,7 @@
         "update-600": 0,
         "update-720": 0,
         "update-840": 0,
-        "update-960": 42,
+        "update-960": 109,
         "update-1080": 0,
         "update-1200": 0,
         "update-1320": 0,
@@ -140,9 +140,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 236917,
-        "worst_update": 1492,
-        "worst_differing": 14990
+        "differing": 107023,
+        "worst_update": 1214,
+        "worst_differing": 5790
       }
     }
   },
@@ -151,12 +151,12 @@
     "spare_lives": 3,
     "native_overlay_fields": [
       3000,
-      15480,
-      29764,
-      46806,
-      60817,
-      73759,
-      131741
+      15482,
+      29763,
+      46333,
+      60143,
+      72971,
+      129000
     ],
     "reference_overlay_fields": [
       3000,
@@ -169,12 +169,12 @@
     ],
     "native_minus_reference": [
       0,
-      -2,
-      -20,
-      -31,
-      281,
-      235,
-      -977
+      0,
+      -21,
+      -504,
+      -393,
+      -553,
+      -3718
     ],
     "seventh_overlay": "post-credit attract demo",
     "postgame_scene_ids": [
@@ -184,10 +184,10 @@
       2
     ],
     "native_postgame_fields": [
-      117915,
-      123316,
-      123582,
-      124513
+      115155,
+      120556,
+      120841,
+      121772
     ],
     "reference_postgame_fields": [
       118915,
@@ -199,20 +199,704 @@
       "field": 3085,
       "native_rng": 3057,
       "reference_rng": 3057,
-      "first_different_score_update": 3256
+      "first_different_score_update": null
     },
-    "stage_1_first_different_timing_field": 6212
+    "stage_1_first_different_timing_field": null,
+    "native_stage_end_scores": [
+      492650,
+      800930,
+      1116030,
+      1229910,
+      1455440,
+      2085910
+    ],
+    "reference_stage_end_scores": [
+      492650,
+      821120,
+      1305250,
+      1346670,
+      1756170,
+      2724830
+    ],
+    "stage_1_checked_fields": [
+      3085,
+      15481
+    ],
+    "stage_2_checked_fields": [
+      15553,
+      21314
+    ],
+    "stage_2_first_different_timing_field": 21315,
+    "stage_2_first_different_score_update": 7582,
+    "stage_2_first_update_rng": 15561,
+    "previous_ending_lead_fields": 1000,
+    "all_ships": {
+      "1": {
+        "native_overlay_fields": [
+          3000,
+          15482,
+          29763,
+          46333,
+          60143,
+          72971,
+          129000
+        ],
+        "reference_overlay_fields": [
+          3000,
+          15482,
+          29784,
+          46837,
+          60536,
+          73524,
+          132718
+        ],
+        "native_postgame_fields": [
+          115155,
+          120556,
+          120841,
+          121772
+        ],
+        "reference_postgame_fields": [
+          118915,
+          124302,
+          124562,
+          125493
+        ],
+        "native_stage_end_scores": [
+          492650,
+          800930,
+          1116030,
+          1229910,
+          1455440,
+          2085910
+        ],
+        "reference_stage_end_scores": [
+          492650,
+          821120,
+          1305250,
+          1346670,
+          1756170,
+          2724830
+        ],
+        "first_different_gameplay_field": 21315,
+        "stages": {
+          "1": {
+            "paired_updates": 12396,
+            "first_differences": {}
+          },
+          "2": {
+            "paired_updates": 14208,
+            "first_differences": {
+              "field": {
+                "tick": 5763,
+                "native": "21316",
+                "original": "21315"
+              },
+              "score": {
+                "tick": 7582,
+                "native": "753470",
+                "original": "753480"
+              },
+              "position": {
+                "tick": 7296,
+                "native": "004f368000900000",
+                "original": "004b530000900000"
+              },
+              "rank": {
+                "tick": 9636,
+                "native": "44",
+                "original": "40"
+              },
+              "rng": {
+                "tick": 7376,
+                "native": "855381415",
+                "original": "4276920758"
+              }
+            }
+          },
+          "3": {
+            "paired_updates": 16487,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "29846",
+                "original": "29869"
+              },
+              "score": {
+                "tick": 1,
+                "native": "800930",
+                "original": "821120"
+              },
+              "position": {
+                "tick": 1,
+                "native": "00d29750ff7250b0",
+                "original": "005f1750ff7250b0"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "64",
+                "original": "56"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "29895",
+                "original": "29916"
+              }
+            }
+          },
+          "4": {
+            "paired_updates": 13624,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "46406",
+                "original": "46910"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1116030",
+                "original": "1305250"
+              },
+              "position": {
+                "tick": 1,
+                "native": "ffa8c638ff700000",
+                "original": "0138f90000900000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "73",
+                "original": "77"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "46500",
+                "original": "47007"
+              }
+            }
+          },
+          "5": {
+            "paired_updates": 12744,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "60226",
+                "original": "60619"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1229910",
+                "original": "1346670"
+              },
+              "position": {
+                "tick": 1,
+                "native": "ffa87000ffa80000",
+                "original": "ff09a000005c0000"
+              },
+              "rank": {
+                "tick": 228,
+                "native": "92",
+                "original": "93"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "60360",
+                "original": "60753"
+              }
+            }
+          },
+          "6": {
+            "paired_updates": 41999,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "73055",
+                "original": "73610"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1455440",
+                "original": "1756170"
+              },
+              "position": {
+                "tick": 1,
+                "native": "00a69750ff700000",
+                "original": "00bfc80000900000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "112",
+                "original": "117"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "73224",
+                "original": "73779"
+              }
+            }
+          }
+        },
+        "ending_difference_fields": -3760
+      },
+      "2": {
+        "native_overlay_fields": [
+          3000,
+          15481,
+          29761,
+          46884,
+          60752,
+          73509,
+          131800
+        ],
+        "reference_overlay_fields": [
+          3000,
+          15481,
+          29836,
+          46857,
+          60627,
+          73652,
+          129597
+        ],
+        "native_postgame_fields": [
+          118061,
+          123462,
+          123641,
+          124572
+        ],
+        "reference_postgame_fields": [
+          115885,
+          121270,
+          121441,
+          122372
+        ],
+        "native_stage_end_scores": [
+          399030,
+          590800,
+          1031580,
+          1130410,
+          1439750,
+          2356120
+        ],
+        "reference_stage_end_scores": [
+          399030,
+          613270,
+          1087740,
+          1232040,
+          1629980,
+          3075130
+        ],
+        "first_different_gameplay_field": 20217,
+        "stages": {
+          "1": {
+            "paired_updates": 12395,
+            "first_differences": {}
+          },
+          "2": {
+            "paired_updates": 14208,
+            "first_differences": {
+              "field": {
+                "tick": 4666,
+                "native": "20217",
+                "original": "20218"
+              },
+              "score": {
+                "tick": 4765,
+                "native": "569010",
+                "original": "569020"
+              },
+              "position": {
+                "tick": 4757,
+                "native": "00230000000f0000",
+                "original": "0029000000150000"
+              },
+              "rank": {
+                "tick": 4772,
+                "native": "40",
+                "original": "44"
+              },
+              "rng": {
+                "tick": 4764,
+                "native": "3351490315",
+                "original": "3872563370"
+              }
+            }
+          },
+          "3": {
+            "paired_updates": 16928,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "29844",
+                "original": "29921"
+              },
+              "score": {
+                "tick": 1,
+                "native": "590800",
+                "original": "613270"
+              },
+              "position": {
+                "tick": 1,
+                "native": "0112df50ff700000",
+                "original": "ff50df50ff700000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "68",
+                "original": "56"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "29892",
+                "original": "29970"
+              }
+            }
+          },
+          "4": {
+            "paired_updates": 13695,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "46957",
+                "original": "46930"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1031580",
+                "original": "1087740"
+              },
+              "position": {
+                "tick": 1,
+                "native": "00c8a00000900000",
+                "original": "0148000000900000"
+              },
+              "rank": {
+                "tick": 420,
+                "native": "74",
+                "original": "73"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "47055",
+                "original": "47025"
+              }
+            }
+          },
+          "5": {
+            "paired_updates": 12674,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "60835",
+                "original": "60709"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1130410",
+                "original": "1232040"
+              },
+              "position": {
+                "tick": 1,
+                "native": "ff465800ffa80000",
+                "original": "00e24400ffa80000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "89",
+                "original": "88"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "60972",
+                "original": "60843"
+              }
+            }
+          },
+          "6": {
+            "paired_updates": 42042,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "73593",
+                "original": "73738"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1439750",
+                "original": "1629980"
+              },
+              "position": {
+                "tick": 1,
+                "native": "009f100000900000",
+                "original": "ff8f7800ff700000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "113",
+                "original": "112"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "73764",
+                "original": "73908"
+              }
+            }
+          }
+        },
+        "ending_difference_fields": 2176
+      },
+      "3": {
+        "native_overlay_fields": [
+          3000,
+          15478,
+          29758,
+          46675,
+          60596,
+          73597,
+          130200
+        ],
+        "reference_overlay_fields": [
+          3000,
+          15478,
+          29829,
+          47007,
+          60792,
+          73752,
+          129519
+        ],
+        "native_postgame_fields": [
+          116337,
+          121740,
+          122041,
+          122972
+        ],
+        "reference_postgame_fields": [
+          115708,
+          121098,
+          121362,
+          122293
+        ],
+        "native_stage_end_scores": [
+          527750,
+          654080,
+          922270,
+          1029120,
+          1451320,
+          3693440
+        ],
+        "reference_stage_end_scores": [
+          527750,
+          703680,
+          1067020,
+          1189870,
+          2631020,
+          4254650
+        ],
+        "first_different_gameplay_field": 20212,
+        "stages": {
+          "1": {
+            "paired_updates": 12392,
+            "first_differences": {}
+          },
+          "2": {
+            "paired_updates": 14208,
+            "first_differences": {
+              "field": {
+                "tick": 4664,
+                "native": "20212",
+                "original": "20213"
+              },
+              "score": {
+                "tick": 4768,
+                "native": "624980",
+                "original": "624990"
+              },
+              "position": {
+                "tick": 4763,
+                "native": "0018000000100000",
+                "original": "001d000000150000"
+              },
+              "rank": {
+                "tick": 4772,
+                "native": "40",
+                "original": "44"
+              },
+              "rng": {
+                "tick": 4767,
+                "native": "2074231253",
+                "original": "1781235356"
+              }
+            }
+          },
+          "3": {
+            "paired_updates": 16834,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "29841",
+                "original": "29914"
+              },
+              "score": {
+                "tick": 1,
+                "native": "654080",
+                "original": "703680"
+              },
+              "position": {
+                "tick": 1,
+                "native": "00a84f50ff8e98b0",
+                "original": "ff544f50ff8e98b0"
+              },
+              "rank": {
+                "tick": 1316,
+                "native": "58",
+                "original": "56"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "29889",
+                "original": "29961"
+              }
+            }
+          },
+          "4": {
+            "paired_updates": 13703,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "46748",
+                "original": "47080"
+              },
+              "score": {
+                "tick": 1,
+                "native": "922270",
+                "original": "1067020"
+              },
+              "position": {
+                "tick": 1,
+                "native": "ff2be60000900000",
+                "original": "ff218ff8ff7d07f8"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "73",
+                "original": "72"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "46845",
+                "original": "47175"
+              }
+            }
+          },
+          "5": {
+            "paired_updates": 12876,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "60679",
+                "original": "60874"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1029120",
+                "original": "1189870"
+              },
+              "position": {
+                "tick": 1,
+                "native": "001827000026f900",
+                "original": "feb80000ffa80000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "88",
+                "original": "89"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "60813",
+                "original": "61008"
+              }
+            }
+          },
+          "6": {
+            "paired_updates": 41656,
+            "first_differences": {
+              "field": {
+                "tick": 1,
+                "native": "73681",
+                "original": "73838"
+              },
+              "score": {
+                "tick": 1,
+                "native": "1451320",
+                "original": "2631020"
+              },
+              "position": {
+                "tick": 1,
+                "native": "00850e00ff700000",
+                "original": "ff97f400ff700000"
+              },
+              "rank": {
+                "tick": 1,
+                "native": "112",
+                "original": "116"
+              },
+              "rng": {
+                "tick": 1,
+                "native": "73854",
+                "original": "74010"
+              }
+            }
+          }
+        },
+        "ending_difference_fields": 629
+      }
+    }
   },
   "platforms": {
-    "macos": "Apple Silicon",
-    "windows": "x64",
-    "linux": "x86_64",
-    "stage_1_identical_images_across_platforms": 5400
+    "short_replay_images_and_gameplay_identical": [
+      "macOS arm64",
+      "Linux x86_64"
+    ],
+    "short_replay_images_identical": [
+      "macOS arm64",
+      "Linux x86_64",
+      "Windows x86_64"
+    ],
+    "updates_compared": 5400,
+    "native_replay_sha256_by_ship": [
+      "53bcecca75200d4214aed34e7e77d6033a7a27547c2dbe2b82294c8d20968f40",
+      "4822515265ee5508a94526c856829cc7112b25e5cb7c5559c385561a048602ac",
+      "b696b4b7ef6fcb9696eccee94a8eaf6e2f2568f35422fa3f1cb2dfdb21e07cd4"
+    ]
   },
   "briefing": {
     "first_tick": 1,
     "first_rng": 3057,
     "bios_counter_sha256": "6804902b3a865a66113719369a9e3663e9054cb1239355b94776536996a350e5",
-    "stage_1_sha256": "00280499748a8fa131aebe0db09ae9fc1c811bea6c8d708596589b5e76e6f9d0"
+    "stage_1_sha256": "1b76fef35547a484e12a34044987274a94cabbbcdd530dd60ec3772589a847c7",
+    "stage_2_opening_sha256": "c877e8ee343c8f5aa0b2fd71f46ca5ba71a87c7f69859d319ff333f51f703d6f"
+  },
+  "previous_short_replay": {
+    "commit": "f2d390b",
+    "exact_pictures": 4960,
+    "differing_pixels": 712148,
+    "sample_regressions": [
+      "On ship three, update 960 has 109 different pixels. The earlier build had 42."
+    ]
+  },
+  "opening_hud": {
+    "address": "VDP2 VRAM offset 0x72108",
+    "reference_scanline": 4,
+    "native_scanline": 4,
+    "previous_native_scanline": 73,
+    "ships_with_exact_first_update": [
+      1,
+      2,
+      3
+    ]
+  },
+  "tested_executables_sha256": {
+    "macOS": "5ae57dedbbccb6c6aa8f0516842547a72eecd03529fbfe5942a52779e088cd3d",
+    "Linux": "68dc7ed6165fde3953facb83a5adcbaf2b8ab9e267400b5e41bebf13d61012c6",
+    "Windows": "51577130c8206dfbd9caf489c3fc9dd0eddd9ecd4ec53f31178c99d048a55909"
   }
 }

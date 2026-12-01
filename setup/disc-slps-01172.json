@@ -1,0 +1,226 @@
+[
+  {
+    "number": 1,
+    "bytes": 274511328,
+    "mode": "MODE2/2352",
+    "index": 0,
+    "sha1": "8e4df26bf94b5f9a2c29b95f5ea43ce7dec8a02c"
+  },
+  {
+    "number": 2,
+    "bytes": 3142272,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "92bcc9930dc9325d1ec6d763bdeae98a51dfabfa"
+  },
+  {
+    "number": 3,
+    "bytes": 1434720,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "18b6b2122b5673268c14df2a89026b4571b7fe7b"
+  },
+  {
+    "number": 4,
+    "bytes": 1458240,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "3735b7eb891b2fbabf2808872ea78f0739265ba6"
+  },
+  {
+    "number": 5,
+    "bytes": 1378272,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "becb26650b1f5c7e7fd15da10b614df7db01d98e"
+  },
+  {
+    "number": 6,
+    "bytes": 6028176,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "33d218d7be4c3b420cc2c760cc6e8eeb2d3bcf7a"
+  },
+  {
+    "number": 7,
+    "bytes": 1514688,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "10c8141ce467a87b94dd51355d8694342d136c47"
+  },
+  {
+    "number": 8,
+    "bytes": 1648752,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "6c739e899264470bbc469a823b1af2837f5d1742"
+  },
+  {
+    "number": 9,
+    "bytes": 1462944,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "28a963412ea336583b10ea7d34080508acc4bff5"
+  },
+  {
+    "number": 10,
+    "bytes": 5233200,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "045c9ca7335623b623c44c3ed933f3e8945ec2f1"
+  },
+  {
+    "number": 11,
+    "bytes": 1470000,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "7d60dfa98780635c8a37f74ce8679817205b3d3b"
+  },
+  {
+    "number": 12,
+    "bytes": 1451184,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "3e02acb588b89b50f9de5dc85996448d270b07df"
+  },
+  {
+    "number": 13,
+    "bytes": 1547616,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "f63c4699e01caacb5ab7eb0f05c841fcc83a2071"
+  },
+  {
+    "number": 14,
+    "bytes": 4188912,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "39850c7e99721a0dd4d825b9d31a979bbe86d034"
+  },
+  {
+    "number": 15,
+    "bytes": 1474704,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "c221abfdeb5a219cac89dcfee8ff05eb107d9031"
+  },
+  {
+    "number": 16,
+    "bytes": 1255968,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "4c2bf60ed270373bb6858d3592684b12f53fbe6e"
+  },
+  {
+    "number": 17,
+    "bytes": 1439424,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "ea58864618b6f94af84657c5c6cac8ed65ad4339"
+  },
+  {
+    "number": 18,
+    "bytes": 5705952,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "0ae6a554421efd350f869795e5be84734a7d9bf4"
+  },
+  {
+    "number": 19,
+    "bytes": 1453536,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "e60132bc278d70fdfabc7f8fc3e33e1dcf766214"
+  },
+  {
+    "number": 20,
+    "bytes": 1479408,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "f5c4fb18ef4b82c3ec44cddc8350ac6fb12d1f6e"
+  },
+  {
+    "number": 21,
+    "bytes": 1622880,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "ea6bea5b7b223962f349eb6d0347ccd8ff0bee82"
+  },
+  {
+    "number": 22,
+    "bytes": 9019920,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "2f9ebe08f46704cf845ca59bb17aba8c8b21bf64"
+  },
+  {
+    "number": 23,
+    "bytes": 4878048,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "49ee74cd680639beb3fa3b4a79eb4978197b23f0"
+  },
+  {
+    "number": 24,
+    "bytes": 1519392,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "73e5135549d5aa70b82b07a5fe636706c79402c7"
+  },
+  {
+    "number": 25,
+    "bytes": 1415904,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "60a99c60d6cbf6641a273c6aae6f06f82e05cce9"
+  },
+  {
+    "number": 26,
+    "bytes": 1439424,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "6c78830932ea64687c777914a33fc7e1eb234030"
+  },
+  {
+    "number": 27,
+    "bytes": 1453536,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "61707f8fa083b382a7af692c6b0c3f31c86c82d4"
+  },
+  {
+    "number": 28,
+    "bytes": 1552320,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "aee4c2d5b05b87f7579c1e916c67f7a4bb197dea"
+  },
+  {
+    "number": 29,
+    "bytes": 3610320,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "8d830e87357a001d2c5edfa3c345b27c726f8e7b"
+  },
+  {
+    "number": 30,
+    "bytes": 1432368,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "97a732eb9afc84133e7818280a6e7e5c9580146c"
+  },
+  {
+    "number": 31,
+    "bytes": 1738128,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "28919e3127ed5eb92ab73acecc76fb2d03c954b7"
+  },
+  {
+    "number": 32,
+    "bytes": 31810800,
+    "mode": "AUDIO",
+    "index": 150,
+    "sha1": "45db5441784074c0a519f3407055bc436d8e18be"
+  }
+]

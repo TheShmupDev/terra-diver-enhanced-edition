@@ -43,7 +43,7 @@ void Wizard::draw() {
     ImGui::SameLine();
     ImGui::TextDisabled(" /  Setup");
     ImGui::Spacing();
-    if (page != Page::Ready) {
+    if (page != Page::Ready && !(page == Page::Disc && managing_games)) {
         const int current_step = int(page);
         body_text("Step " + std::to_string(current_step + 1) + " of 3", muted);
         const auto position = ImGui::GetCursorScreenPos();
@@ -86,15 +86,16 @@ void Wizard::draw() {
             ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - 150);
         else
             ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 150);
-        ImGui::BeginDisabled((!has_saturn && !has_arcade) || import_job.valid() || !dropped_paths.empty() ||
+        ImGui::BeginDisabled((!has_saturn && !has_arcade && !(has_ps && ps_enabled)) || import_job.valid() || !dropped_paths.empty() ||
                              dialog_open());
-        if (ImGui::Button(page == Page::Picture ? "Done" : "Continue", {150, 40})) {
-            if (page == Page::Disc)
+        bool finish = page == Page::Picture || (page == Page::Disc && (managing_games || (!has_saturn && !has_arcade && ps_enabled)));
+        if (ImGui::Button(finish ? "Done" : "Continue", {150, 40})) {
+            if (finish)
+                finish_setup();
+            else if (page == Page::Disc)
                 show_page(Page::Controls);
             else if (page == Page::Controls)
                 show_page(Page::Picture);
-            else
-                finish_setup();
         }
         ImGui::EndDisabled();
         if (focus_next) {

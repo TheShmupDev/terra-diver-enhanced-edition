@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Playtest'
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 DOWNLOADS = ('Terra-Diver-Playtest-Windows-x64.exe', 'Terra-Diver-Playtest-Mac-Apple-Silicon.dmg',
              'Terra-Diver-Playtest-Linux-x64.deb', 'Terra-Diver-Playtest-Linux-x64.tar.gz')
 
@@ -26,12 +26,16 @@ GUIDES = {
 }
 
 
-def guide(platform=None):
+def guide(platform=None, playstation=True):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
+    ps_line = ('PlayStation (optional): Select your SLPS-01172 CHD or CUE/BIN. Allow 450 MB.\n'
+               'Continue with any one edition. Manage games lets you add or hide PlayStation later.\n\n'
+               if playstation else 'Continue with either edition. Manage games lets you add the other later.\n\n')
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Add one or both games\n'
+            '2. Add the editions you want\n'
             'Saturn: Choose your Japanese Rev A BIN folder (T-10616G V2.000). Allow 650 MB.\n'
-            'ST-V Arcade: Choose sokyugrt.zip and stvbios.zip. Keep them zipped. Allow 25 MB.\n\n'
+            'ST-V Arcade: Choose sokyugrt.zip and stvbios.zip. Keep them zipped. Allow 25 MB.\n'
+            f'{ps_line}'
             '3. Play\nSet controls and sound once. Select Done, then the game to play. Esc pauses.\n'
             'Arcade defaults: A adds a coin. Enter starts.\n')
 
@@ -40,7 +44,7 @@ def make_kit(output):
     missing = [name for name in DOWNLOADS if not (output / name).is_file()]
     if missing:
         raise SystemExit('Build each platform first. Missing: ' + ', '.join(missing))
-    instructions = guide()
+    instructions = guide().replace("PlayStation (optional):", "If your installer lists PlayStation (optional):")
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         work = Path(scratch)
         guide_file = work / 'Start Here.txt'
@@ -76,7 +80,21 @@ def notices(target, windows):
         shutil.copyfile(source, target / name)
 
 
-def mac_bundle(work, output, engine, arcade, wizard, sdl):
+def ps_runtime(source, destination, licenses, platform):
+    # Only ship the native runtime. The installer extracts the boot program,
+    # audio and game data from the disc supplied by the player.
+    name = 'TerraDiverSpecial.exe' if platform == 'windows' else 'TerraDiverSpecial'
+    if not (source / 'runtime' / name).is_file():
+        raise ValueError(f'Missing {platform} PlayStation runtime in {source}')
+    shutil.copytree(source / 'runtime', destination / 'runtime')
+    for name in ('runtime-id.txt', 'game.toml'):
+        shutil.copy2(source / name, destination / name)
+    for name in ('PlayStation-LICENSE', 'PlayStation-THIRD_PARTY_ATTRIBUTION.md'):
+        shutil.copy2(source.parent / 'licenses' / name, licenses / name)
+    shutil.copy2(ROOT / 'licenses/libchdr.txt', licenses)
+
+
+def mac_bundle(work, output, engine, arcade, wizard, sdl, playstation=None):
     volume = work / 'volume'
     app = volume / (TITLE + '.app')
     contents = app / 'Contents'
@@ -95,8 +113,10 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
     make_icon(assets / 'Playtest.icns')
     notices(assets / 'licenses', False)
+    if playstation:
+        ps_runtime(playstation, assets / 'playstation', assets / 'licenses', 'macos')
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
-                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='2',
+                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='3',
                 CFBundleShortVersionString=VERSION, CFBundleIconFile='Playtest.icns', LSMinimumSystemVersion='13.0',
                 NSHighResolutionCapable=True)
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
@@ -104,13 +124,13 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
         subprocess.run(['codesign', '--force', '--sign', '-', item], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
     (volume / 'Applications').symlink_to('/Applications')
-    (volume / 'Start Here.txt').write_text(guide('macos'))
+    (volume / 'Start Here.txt').write_text(guide('macos', bool(playstation)))
     artifact = work / 'Terra-Diver-Playtest-Mac-Apple-Silicon.dmg'
     subprocess.run(['hdiutil', 'create', '-quiet', '-srcfolder', volume, '-volname', TITLE, '-format', 'UDZO', artifact], check=True)
     os.replace(artifact, output / artifact.name)
 
 
-def payload(work, platform, engine, arcade, wizard, sdl):
+def payload(work, platform, engine, arcade, wizard, sdl, playstation=None):
     root = work / TITLE
     game = root / 'Game'
     game.mkdir(parents=True)
@@ -126,8 +146,10 @@ def payload(work, platform, engine, arcade, wizard, sdl):
         shutil.copy2(sdl, game / 'lib/libSDL3.so.0')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', root)
     notices(root / 'licenses', windows)
+    if playstation:
+        ps_runtime(playstation, root / 'playstation', root / 'licenses', platform)
     make_icon(root / ('Playtest.ico' if windows else 'Playtest.png'))
-    (root / 'Start Here.txt').write_text(guide(platform), encoding='utf-8')
+    (root / 'Start Here.txt').write_text(guide(platform, bool(playstation)), encoding='utf-8')
     return root
 
 
@@ -164,6 +186,7 @@ def main():
     sub = cli.add_subparsers(dest='platform', required=True)
     for platform in ('macos', 'windows', 'linux'):
         cmd = sub.add_parser(platform)
+        cmd.add_argument('--playstation', type=Path, help='optional platform-specific prepared playstation directory')
         for arg in ('engine', 'arcade', 'wizard', 'sdl', 'output'):
             cmd.add_argument(arg, type=Path)
     sub.add_parser('kit', help='combine the finished installers and tester guide').add_argument('output', type=Path)
@@ -175,9 +198,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.output) as scratch:
         work = Path(scratch).resolve()
         if args.platform == 'macos':
-            mac_bundle(work, args.output, args.engine, args.arcade, args.wizard, args.sdl)
+            mac_bundle(work, args.output, args.engine, args.arcade, args.wizard, args.sdl, args.playstation)
         else:
-            root = payload(work, args.platform, args.engine, args.arcade, args.wizard, args.sdl)
+            root = payload(work, args.platform, args.engine, args.arcade, args.wizard, args.sdl, args.playstation)
             if args.platform == 'linux':
                 linux_packages(work, args.output, root)
             else:

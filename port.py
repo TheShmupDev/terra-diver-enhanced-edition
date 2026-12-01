@@ -81,6 +81,7 @@ def generate_game():
     stamp = GENERATED / "inputs.json"
     sources = recomp_build.inputs(game)
     sources["Terra Diver discovery"] = sha1(ROOT / "tools" / "recompile.py")
+    sources["Combat scheduler"] = sha1(ROOT / "tools" / "combat_codegen.py")
     sources["Saturn routine names"] = sha1(ROOT / "tools" / "saturn_symbols.py")
     sources["Ōbu lock banks"] = sha1(ROOT / "tools" / "ship_codegen.py")
     inputs = json.dumps(sources, sort_keys=True).encode()
@@ -119,6 +120,10 @@ def main():
     ps = actions.add_parser("prepare-playstation", help="build Special Mode and import Ōbu for Saturn")
     ps.add_argument("disc", type=Path, help="SLPS-01172 split-track CUE or CHD")
     ps.add_argument("--jobs", type=int, default=2)
+    media = actions.add_parser("prepare-media", help="import the collection's music, radio and movies")
+    media.add_argument("--ffmpeg", type=Path, help="FFmpeg executable for movie import")
+    media.add_argument("--core", type=Path, help="PCSX ReARMed library for missing sequenced music")
+    media.add_argument("--bios", type=Path, help="Japanese SCPH-5500 BIOS for music import")
     player = actions.add_parser("play", help="choose the original Saturn game, Ōbu, or Special Mode")
     player.add_argument("edition", choices=editions.EDITIONS, nargs="?")
     player.add_argument("options", nargs=argparse.REMAINDER, help="native runtime options after --")
@@ -135,6 +140,9 @@ def main():
         stv.prepare(args.cartridge, args.bios, args.jobs, args.output.resolve(), args.cmake)
     elif args.action == "prepare-playstation":
         editions.prepare(args.disc, args.jobs)
+    elif args.action == "prepare-media":
+        from tools import collection
+        collection.prepare(args.ffmpeg, args.core, args.bios)
     elif args.action == "play":
         options = args.options[1:] if args.options[:1] == ["--"] else args.options
         raise SystemExit(editions.play(args.edition, options))

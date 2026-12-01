@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 #include "chooser.h"
+#include "../desktop/collection.h"
 #include "board.h"
 #include "music.h"
 #include "special_rank.h"
@@ -13,7 +14,9 @@
 int terra_saturn_main(int argc, char** argv);
 
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string_view(argv[1]) == "--choose-edition") return terra_edition::choose_source();
+    if (argc == 3 && std::string_view(argv[1]) == "--media-library")
+        return terra_media_library(std::filesystem::u8path(argv[2]));
+    if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed")) return terra_edition::choose_source(argc, argv);
     std::vector<char*> args{argv[0]};
     std::string flag = "--cartridge", image;
     bool supplied = false;

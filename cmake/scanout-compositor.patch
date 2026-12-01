@@ -1,0 +1,47 @@
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -405,15 +405,21 @@
+     return (uint32_t)out;
+ }
+
+-void vdp2_compose(Frame& f) {
++void vdp2_compose_lines(Frame& f, int first_line, int end_line) {
+     uint16_t tvmd = reg(0x00);
+     static const int kWidths[4] = {320, 352, 640, 704};
+     int hreso = tvmd & 7;
+     f.w = kWidths[hreso < 4 ? hreso : hreso & 1];
+     bool dd = (tvmd >> 6 & 3) == 3;              // double-density interlace
+     f.h = vdp2_lines() * (dd ? 2 : 1);
+-    f.px.assign((size_t)f.w * f.h, 0);
+-    if (!(tvmd & 0x8000)) return;                // display off
++    f.px.resize(size_t(f.w) * f.h);
++    const int first = first_line * (dd ? 2 : 1);
++    const int end = std::min(f.h, end_line * (dd ? 2 : 1));
++    if (first >= end) return;
++    if (!(tvmd & 0x8000)) {
++        std::fill(f.px.begin() + first * f.w, f.px.begin() + end * f.w, 0);
++        return;
++    }
+     note_unsupported();
+     const RotationBitmap rotation = rotation_bitmap();
+     const uint16_t spctl = reg(0xE0);
+@@ -451,7 +457,7 @@
+     static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
+     int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
+     static ScanlineWorkers workers;
+-    workers.render(f.h, [&](int from, int to) {
++    auto draw_rows = [&](int from, int to) {
+       auto nbg = screens;
+       Pix back = back_settings, line_colour = line_settings;
+       std::array<uint32_t, 704> blur; // largest field width
+@@ -542,7 +548,9 @@
+             f.px[(size_t)y * f.w + x] = rgb;
+         }
+       }
+-    });
++    };
++    if (end - first < 32) draw_rows(first, end);
++    else workers.render(end - first, [&](int from, int to) { draw_rows(first + from, first + to); });
+ }
+
+ void vdp2_state(State& s) { s(g_vdp2_vram), s(g_vdp2_cram), s(g_vdp2_regs); }

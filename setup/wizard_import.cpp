@@ -21,15 +21,16 @@ bool Wizard::dialog_open() {
     return selection.open;
 }
 
-void Wizard::browse(bool zip) {
+void Wizard::browse(bool select_file) {
     {
         std::lock_guard<std::mutex> l(selection.mutex);
         if (selection.open)
             return;
         selection.open = true;
     }
-    static const SDL_DialogFileFilter filter{"Arcade ZIP", "zip"};
-    if (zip)
+    static const SDL_DialogFileFilter arcade_filter{"Arcade ZIP", "zip"}, ps_filter{"PlayStation disc", "chd;cue;bin;img"};
+    const auto &filter = importing == Game::PlayStation ? ps_filter : arcade_filter;
+    if (select_file)
         SDL_ShowOpenFileDialog(picked, &selection, window, &filter, 1, nullptr, false);
     else
         SDL_ShowOpenFolderDialog(picked, &selection, window, nullptr, false);
@@ -48,14 +49,18 @@ void Wizard::start_import(std::string path) {
         std::transform(name.begin(), name.end(), name.begin(),
                        [](unsigned char c) { return char(std::tolower(c)); });
         if (name == "stvbios.zip" || name == "sokyugrt.zip")
-            importing_arcade = true;
-        else if (source.extension() == ".cue" || (!editing_files && source.extension() == ".bin"))
-            importing_arcade = false;
-        else if (!editing_files && fs::is_directory(source))
-            importing_arcade = fs::exists(source / "sokyugrt.zip") || fs::exists(source / "stvbios.zip") ||
-                               arcade::installed(source);
+            importing = Game::Arcade;
+        else if (!editing_files) {
+            if (fs::is_directory(source) && (fs::exists(source / "sokyugrt.zip") ||
+                fs::exists(source / "stvbios.zip") || arcade::installed(source)))
+                importing = Game::Arcade;
+            else
+                importing = disc::looks_like_playstation(source) ? Game::PlayStation : Game::Saturn;
+        }
         editing_files = true;
-        if (importing_arcade) {
+        if (importing == Game::PlayStation && !ps_supported)
+            throw std::runtime_error("This installer needs the PlayStation runtime. Install the current playtest.");
+        if (importing == Game::Arcade) {
             arcade_files.select(source);
             if (!arcade_files.complete()) {
                 feedback = arcade_files.game.empty() ? "BIOS ready. Choose sokyugrt.zip."
@@ -73,10 +78,12 @@ void Wizard::start_import(std::string path) {
     progress.cancel = false;
     progress.tracks = 0;
     import_job =
-        std::async(std::launch::async, [this, source, arcade_mode = importing_arcade, zips = arcade_files] {
+        std::async(std::launch::async, [this, source, game = importing, zips = arcade_files] {
             try {
-                if (arcade_mode)
+                if (game == Game::Arcade)
                     arcade::import(zips, files.home / "stv", progress);
+                else if (game == Game::PlayStation)
+                    disc::import(source, files.home / "playstation/disc", progress, disc::Version::PlayStation);
                 else
                     disc::import(source, files.home / "disc", progress);
                 return std::string{};
@@ -105,6 +112,7 @@ void Wizard::poll_import() {
         error_message = import_job.get();
         if (error_message.empty()) {
             refresh_games();
+            if (importing == Game::PlayStation) ps_enabled = has_ps;
             editing_files = false;
             show_path = false;
             path_input[0] = 0;

@@ -7,14 +7,20 @@ struct CdDma {
 static CdDma cd_dma[3]{};
 static uint64_t cd_dma_time;
 static uint32_t cd_dma_active;
+// A start request on a busy level stays latched until the current transfer ends.
+// Stage 6 uploads turret textures while the same level streams background tiles.
+static bool pending_dma_start[3]{};
+static void dma_start(int level, uint64_t start_time);
 
 static void cd_dma_tick() {
     if (!cd_dma_active) return;
     const uint64_t now = sat_now();
     uint64_t words = onchip_phi_clocks(now - cd_dma_time) / 16;
-    for (unsigned level = 0; words && level < 3; ++level) {
+    while (words && cd_dma_active) {
+        unsigned level = 0;
+        while (level < 3 && !cd_dma[level].remaining) ++level;
+        if (level == 3) break;
         auto& transfer = cd_dma[level];
-        if (!transfer.remaining) continue;
         const uint64_t needed = (transfer.remaining + 3u) / 4u;
         const uint32_t units = uint32_t(words < needed ? words : needed);
         const uint32_t bytes = units == needed ? transfer.remaining : units * 4u;
@@ -23,9 +29,13 @@ static void cd_dma_tick() {
         words -= units;
         cd_dma_time += onchip_phi_ns(uint64_t(units) * 16);
         if (!transfer.remaining) {
-            if (transfer.mode & (1u << 8)) g_dma[level].w = transfer.dest;
+            if (g_dma[level].md & (1u << 8)) g_dma[level].w = transfer.dest;
             cd_dma_active &= ~(0x10u << (level * 4));
             scu_raise(level == 0 ? IRQ_DMA0 : level == 1 ? IRQ_DMA1 : IRQ_DMA2);
+            if (pending_dma_start[level]) {
+                pending_dma_start[level] = false;
+                dma_start(level, cd_dma_time);
+            }
         }
     }
 }

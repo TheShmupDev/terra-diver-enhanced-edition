@@ -18,10 +18,11 @@ struct Selection {
 };
 
 struct Paths {
-    fs::path home, engine, font;
+    fs::path home, engine, font, ps_package;
 };
 Paths setup_paths();
 
+enum class Game { Saturn, Arcade, PlayStation };
 enum class Page { Disc, Controls, Picture, Ready };
 
 struct Wizard {
@@ -34,7 +35,8 @@ struct Wizard {
     Page page;
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
-    bool importing_arcade = false;
+    Game importing = Game::Saturn;
+    bool ps_supported = false, has_ps = false, ps_enabled = false, managing_games = false;
     bool has_saturn = false, has_arcade = false, editing_files = false;
     bool quit_requested = false, show_path = false;
     char path_input[2048]{};
@@ -68,20 +70,20 @@ struct Wizard {
     static int pad_input(const std::string &name);
     bool conflicts(bool pad, SDL_JoystickID id, int candidate) const;
     void refresh_games();
-    void edit_files(bool arcade);
+    void edit_files(Game game);
     void load_choices();
     explicit Wizard(SDL_Window *setup_window, Paths paths);
     ~Wizard();
     void open_controller(SDL_JoystickID id);
     void show_page(Page next_page);
     bool dialog_open();
-    void browse(bool zip = false);
+    void browse(bool select_file = false);
     void start_import(std::string path);
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();
     void finish_setup();
-    void launch(bool arcade);
+    void launch(Game game);
     bool poll_running_game();
     void files_page();
     void controls_page();

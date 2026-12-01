@@ -23,22 +23,26 @@ static std::string folder_url(const fs::path &path) {
 
 void Wizard::files_page() {
     title("Your games");
-    body_text("Add one or both.", muted);
+    body_text("Add the versions you want to play. You can add more later.", muted);
     ImGui::BeginDisabled(import_job.valid() || dialog_open());
     if (ImGui::BeginTable("games", 3, ImGuiTableFlags_SizingStretchProp)) {
-        for (int row = 0; row < 2; ++row) {
-            bool arcade = row == 1, present = arcade ? has_arcade : has_saturn;
+        for (int row = 0; row < (ps_supported ? 3 : 2); ++row) {
+            Game game = row == 2 ? Game::PlayStation : row == 1 ? Game::Arcade : Game::Saturn;
+            bool ps = game == Game::PlayStation, present = ps ? has_ps : row == 1 ? has_arcade : has_saturn;
             ImGui::PushID(row);
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(arcade ? "ST-V Arcade" : "Saturn");
+            ImGui::TextUnformatted(ps ? "PlayStation" : row == 1 ? "ST-V Arcade" : "Saturn");
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            body_text(present ? "Ready" : "Needs files", present ? mint : muted);
+            if (ps && present)
+                ImGui::Checkbox("Show in Play", &ps_enabled);
+            else
+                body_text(present ? "Ready" : ps ? "Optional" : "Needs files", present ? mint : muted);
             ImGui::TableNextColumn();
             if (ImGui::Button(present ? "Replace files" : "Add files"))
-                edit_files(arcade);
+                edit_files(game);
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -47,7 +51,9 @@ void Wizard::files_page() {
     if (!editing_files)
         return;
     ImGui::Spacing();
-    body_text(importing_arcade
+    const bool ps = importing == Game::PlayStation, arcade = importing == Game::Arcade;
+    body_text(ps ? "Choose your Japanese PlayStation disc (SLPS-01172) as a CHD or a CUE with its BIN tracks." :
+              arcade
                   ? "Choose the folder with sokyugrt.zip and stvbios.zip, or drop the ZIPs here."
                   : "Choose or drop your Saturn BIN folder (Japanese Rev A, T-10616G V2.000).",
               muted);
@@ -55,20 +61,26 @@ void Wizard::files_page() {
         body_text(feedback, mint);
     if (import_job.valid()) {
         int n = progress.tracks.load();
-        int total = importing_arcade ? 3 : 52;
+        int total = ps ? 32 : arcade ? 3 : 52;
         auto msg = "Checking " + std::to_string(n) + " / " + std::to_string(total);
         ImGui::ProgressBar(float(n) / total, ImVec2(-1, 24), msg.c_str());
         if (button("Cancel import"))
             progress.cancel = true;
     } else {
-        if (button("Choose folder", true))
-            browse();
+        if (button(ps ? "Choose disc" : "Choose folder", true))
+            browse(ps);
         ImGui::SameLine();
-        if (importing_arcade) {
+        if (arcade) {
             if (button("Choose ZIP"))
                 browse(true);
             ImGui::SameLine();
         }
+        if (ps && button("Skip PlayStation")) {
+            editing_files = false;
+            ps_enabled = false;
+            show_page(Page::Disc);
+        }
+        if (ps) ImGui::SameLine();
         if (button("Paste path"))
             show_path = !show_path;
         if (show_path) {
@@ -156,8 +168,8 @@ void Wizard::picture_page() {
     title("Picture & sound");
     ImGui::Checkbox("Full screen", &fullscreen);
     ImGui::Checkbox("Integer scaling", &integer_scaling);
-    ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
-    ImGui::Checkbox("Reduce sprite lag (ST-V Arcade)", &reduce_arcade_sprite_lag);
+    if (has_saturn) ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
+    if (has_arcade) ImGui::Checkbox("Reduce sprite lag (ST-V Arcade)", &reduce_arcade_sprite_lag);
     const char *sync[] = {"Off  /  quickest response", "On  /  smooth picture",
                           "Adaptive  /  when supported"};
     ImGui::SetNextItemWidth(292);
@@ -189,47 +201,52 @@ void Wizard::picture_page() {
 void Wizard::ready_page() {
     title("Play");
     if (has_saturn && button("Play Saturn", true))
-        launch(false);
+        launch(Game::Saturn);
     if (has_saturn && has_arcade)
         ImGui::SameLine();
     if (has_arcade && button("Play ST-V Arcade", true))
-        launch(true);
-    const char *languages[] = {"Japanese", "English (basic)"};
-    int language = preferences.get("game", "language", "japanese") == "english";
-    ImGui::SetNextItemWidth(180);
-    if (ImGui::Combo("Game language", &language, languages, 2)) {
-        preferences.set("game", "language", language ? "english" : "japanese");
-        try {
-            preferences.save();
-        } catch (const std::exception &e) {
-            error_message = e.what();
-            preferences = Preferences(files.home / "settings.ini");
+        launch(Game::Arcade);
+    if (has_ps && ps_enabled && button("Play PlayStation Special Mode", true))
+        launch(Game::PlayStation);
+    if (has_saturn || has_arcade) {
+        const char *languages[] = {"Japanese", "English (basic)"};
+        int language = preferences.get("game", "language", "japanese") == "english";
+        ImGui::SetNextItemWidth(180);
+        if (ImGui::Combo("Game language", &language, languages, 2)) {
+            preferences.set("game", "language", language ? "english" : "japanese");
+            try {
+                preferences.save();
+            } catch (const std::exception &e) {
+                error_message = e.what();
+                preferences = Preferences(files.home / "settings.ini");
+            }
         }
+        auto start = preferences.get("keyboard", "start", "Return");
+        if (start == "Return")
+            start = "Enter";
+        auto pad = controllers.empty() ? std::string("Start")
+                                       : friendly_pad(controllers.begin()->second,
+                                                      gamepad_binding(controllers.begin()->first, 0));
+        body_text("Start: " + start + " / " + pad, muted);
+        if (has_arcade) {
+            auto key = preferences.get("keyboard", "x", "A");
+            auto button_name =
+                controllers.empty()
+                    ? std::string("top face button")
+                    : friendly_pad(controllers.begin()->second, gamepad_binding(controllers.begin()->first, 8));
+            body_text("Arcade coin: " + key + " / " + button_name, muted);
+        }
+        ImGui::Spacing();
+        if (button("Controls"))
+            show_page(Page::Controls);
+        ImGui::SameLine();
+        if (button("Picture & sound"))
+            show_page(Page::Picture);
+        ImGui::Spacing();
     }
-    auto start = preferences.get("keyboard", "start", "Return");
-    if (start == "Return")
-        start = "Enter";
-    auto pad = controllers.empty() ? std::string("Start")
-                                   : friendly_pad(controllers.begin()->second,
-                                                  gamepad_binding(controllers.begin()->first, 0));
-    body_text("Start: " + start + " / " + pad, muted);
-    if (has_arcade) {
-        auto key = preferences.get("keyboard", "x", "A");
-        auto button_name =
-            controllers.empty()
-                ? std::string("top face button")
-                : friendly_pad(controllers.begin()->second, gamepad_binding(controllers.begin()->first, 8));
-        body_text("Arcade coin: " + key + " / " + button_name, muted);
-    }
-    ImGui::Spacing();
-    if (button("Controls"))
-        show_page(Page::Controls);
-    ImGui::SameLine();
-    if (button("Picture & sound"))
-        show_page(Page::Picture);
-    ImGui::Spacing();
     if (ImGui::SmallButton("Manage games")) {
         editing_files = false;
+        managing_games = true;
         show_page(Page::Disc);
     }
     ImGui::SameLine();

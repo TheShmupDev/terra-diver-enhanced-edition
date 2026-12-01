@@ -18,7 +18,7 @@ static uint32_t peek(uint32_t address) {
     return value;
 }
 
-static void call_rank_routine(uint32_t address, const uint32_t args[4]) {
+static void call_game_routine(uint32_t address, const uint32_t args[4]) {
     CPUState cpu = {0};
     cpu.read_word = psx_read_word;
     cpu.read_half = psx_read_half;
@@ -35,12 +35,12 @@ static void call_rank_routine(uint32_t address, const uint32_t args[4]) {
         if (!psx_overlay_dispatch(&cpu, cpu.pc)) break;
         if (cpu.pc == return_pc) return;
     }
-    fprintf(stderr, "Rank routine %08x did not return through native dispatch (PC %08x)\n",
+    fprintf(stderr, "Gameplay routine %08x did not return through native dispatch (PC %08x)\n",
             address, cpu.pc);
     exit(2);
 }
 
-static void check_cases(const char *path) {
+static void check_cases(const char *path, const char *label) {
     FILE *input = fopen(path, "r");
     if (!input) { perror(path); exit(2); }
     unsigned cases = 0, checks = 0, address, value;
@@ -56,11 +56,11 @@ static void check_cases(const char *path) {
             if (address >= 4) exit(2);
             args[address] = value;
             break;
-        case 'C': call_rank_routine(address, args); break;
+        case 'C': call_game_routine(address, args); break;
         case 'R': {
             uint32_t actual = peek(address);
             if (actual != value) {
-                fprintf(stderr, "Rank case %u at %08x: expected %u, got %u\n", cases, address, value, actual);
+                fprintf(stderr, "%s case %u at %08x: expected %u, got %u\n", label, cases, address, value, actual);
                 exit(1);
             }
             ++checks;
@@ -71,20 +71,40 @@ static void check_cases(const char *path) {
     }
     if (ferror(input) || !cases || !checks) exit(2);
     fclose(input);
-    printf("PlayStation rank: %u cases, %u matching reads\n", cases, checks);
+    printf("PlayStation %s: %u cases, %u matching reads\n", label, cases, checks);
 }
 
 int psx_capture_vblank(void) {
     int done = terra_original_capture_vblank();
     if (!psx_capture_active()) return done;
     const char *scores = getenv("TERRA_SCORE_CSV");
-    if (scores && terra_score_vblank(scores)) return 1;
+    if (scores && terra_score_vblank(scores)) done = 1;
     const char *path = getenv("TERRA_RANK_CSV");
     if (path) {
         static FILE *trace;
+        static unsigned replay_stage;
+        /* Seeds at the seven pilot entries in the original last-loss replays.
+           The BIOS advances rand during loading, before the first game tick. */
+        static const uint32_t seeds[7][2] = {
+            {17947, 1176224989u}, {1516, 99405071u}, {30714, 2012880415u},
+            {7274, 2624195375u}, {23837, 1562219583u}, {31157, 4189436239u},
+            {6035, 395541087u}
+        };
         if (!trace) {
             trace = fopen(path, "w");
             if (!trace) { perror(path); exit(2); }
+            const char *stage = getenv("TERRA_RANK_REPLAY_STAGE");
+            if (stage) {
+                replay_stage = (unsigned)atoi(stage);
+                if (replay_stage < 1 || replay_stage > 7) exit(2);
+            }
+        }
+        if (replay_stage && psx_capture_frame_index() > 2150 &&
+            peek(0x800d7194) == 0x3c038005 && (peek(0x8004e178) & 255) == 6 &&
+            peek(0x8004e180) == replay_stage - 1 && !peek(0x8004e010) && peek(0x80115d70)) {
+            psx_host_write_word(0x80115d70, seeds[replay_stage - 1][0]);
+            psx_host_write_word(0x80008548, seeds[replay_stage - 1][1]);
+            replay_stage = 0;
         }
         /* SLPS-01172: overlay signature, scene, stage, difficulty, secondary
            table index, game tick, timer, accumulated/base/power/final rank,
@@ -99,6 +119,8 @@ int psx_capture_vblank(void) {
         fputc('\n', trace);
     }
     const char *cases = getenv("TERRA_RANK_CASES");
-    if (done && cases) check_cases(cases);
+    if (done && cases) check_cases(cases, "rank");
+    const char *awards = getenv("TERRA_SCORE_CASES");
+    if (done && awards) check_cases(awards, "score");
     return done;
 }

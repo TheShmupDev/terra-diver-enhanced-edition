@@ -179,25 +179,24 @@
      g_cddev = 0;                                // as the BIOS leaves it after reading the boot files
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -102,7 +102,10 @@
+@@ -102,7 +102,9 @@
      }
  }
-
+ 
+-static void dma_run(int lvl) {
 +#include "cd_dma.inc"
 +
- static void dma_run(int lvl) {
-+    if (cd_dma[lvl].remaining) return;
++static void dma_start(int lvl, uint64_t start_time) {
      Dma& d = g_dma[lvl];
      uint32_t radd = (d.ad >> 8 & 1) ? 4 : 0;
      uint32_t wadd = (d.ad & 7) ? 1u << (d.ad & 7) : 0;
-@@ -122,6 +125,14 @@
+@@ -122,12 +124,27 @@
          uint32_t cnt = d.c & (lvl ? 0xFFF : 0xFFFFF);
          if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
          uint32_t src = d.r, dst = d.w;
 +        const bool cd_port = src == 0x05818000u || src == 0x05898000u;
 +        if (g_cfg.accurate_drive && cd_port && !radd) {
-+            cd_dma_tick();
-+            if (!cd_dma_active) cd_dma_time = sat_now();
++            if (!cd_dma_active) cd_dma_time = start_time;
 +            cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
 +            cd_dma_active |= 0x10u << (4 * lvl);
 +            return;
@@ -205,7 +204,21 @@
          copy(src, dst, cnt, radd, wadd);
          sat_trace("SCU DMA %d: %X bytes %08X -> %08X", lvl, cnt, d.r, d.w);
          if (d.md >> 16 & 1) d.r = src;
-@@ -140,6 +151,7 @@
+         if (d.md >> 8 & 1) d.w = dst;
+     }
+     scu_raise(lvl == 0 ? IRQ_DMA0 : lvl == 1 ? IRQ_DMA1 : IRQ_DMA2);
++}
++
++static void dma_run(int level) {
++    cd_dma_tick();
++    if (cd_dma[level].remaining)
++        pending_dma_start[level] = true;
++    else
++        dma_start(level, sat_now());
+ }
+ 
+ void scu_frame_event(int what) {
+@@ -140,6 +157,7 @@
  // interrupt raised again before it is taken is one interrupt, so at the
  // runtime's poll rate timer 1 comes about once a poll.
  void scu_line(int line) {
@@ -213,7 +226,7 @@
      if (!(g_t1md & 1)) return;
      bool t0 = line == (int)(g_t0c & 0x3FF);
      if (t0) scu_raise(IRQ_TIMER0);
-@@ -164,7 +176,7 @@
+@@ -164,7 +182,7 @@
          }
      }
      switch (off) {
@@ -222,7 +235,7 @@
      case 0x80: case 0x84: case 0x88: case 0x8C: return scu_dsp_read(off);
      case 0x90: return g_t0c;
      case 0x94: return g_t1s;
-@@ -201,6 +213,11 @@
+@@ -201,6 +219,12 @@
      }
      switch (off) {
      case 0x60:                                  // DSTP: stop
@@ -230,12 +243,13 @@
 +            cd_dma_tick();
 +            for (auto& transfer : cd_dma) transfer = {};
 +            cd_dma_active = 0;
++            for (bool& pending : pending_dma_start) pending = false;
 +        }
          return;
      case 0x90: g_t0c = v; return;
      case 0x94: g_t1s = v; return;
-@@ -219,4 +236,10 @@
-
+@@ -219,4 +243,14 @@
+ 
  void scu_state(State& s) {
      s(g_ist), s(g_ims), s(g_t0c), s(g_t1s), s(g_t1md), s(g_regs), s(g_dma);
 -}
@@ -245,4 +259,8 @@
 +        for (auto& transfer : cd_dma) transfer = {};
 +        cd_dma_active = 0;
 +    }
++    if (!s.loading || s.pos < s.data.size())
++        s(pending_dma_start);
++    else
++        for (bool& pending : pending_dma_start) pending = false;
 +}
