@@ -1,0 +1,14 @@
+diff --git a/mmio.cpp b/mmio.cpp
+--- a/mmio.cpp
++++ b/mmio.cpp
+@@ -47,7 +47,9 @@
+ // device (a status register, the CD block's answers) lets time move on.
+ static void log_reg(uint32_t a, int size, char rw) {
+     ++g_regs[{a, size, rw}];
+-    --g_cpu->budget;
++    // Zero already timestamps this access at the end of the pending slice.
++    // The next translated safe point polls the devices and renews the budget.
++    if (g_cpu->budget > 0) --g_cpu->budget;
+ }
+ // --watch LO:HI: every address in the range, one by one
+ static std::map<std::pair<uint32_t, char>, uint64_t> g_watch;

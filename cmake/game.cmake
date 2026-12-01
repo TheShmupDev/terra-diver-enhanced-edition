@@ -82,6 +82,7 @@ target_include_directories(saturn_core PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src
 terra_patch_runtime(bios "saturn_machine|machine/bios.cpp")
 terra_patch_runtime(cdblock "saturn_machine|machine/cdblock.cpp" "saturn_machine|machine/scu.cpp")
 terra_patch_runtime(divu "saturn_machine|machine/onchip.cpp")
+terra_patch_runtime(mmio-time "saturn_machine|machine/mmio.cpp")
 terra_patch_runtime(vdp2 "saturn_machine|video/vdp2.cpp")
 target_include_directories(saturn_machine PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 if(SDL3_FOUND)

@@ -18,7 +18,7 @@ stv_source(saturn_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/smpc.cpp" s
 stv_source(saturn_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/video.cpp" video.cpp)
 stv_source(saturn_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-vdp2/vdp2.cpp" vdp2.cpp)
 stv_source(saturn_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/machine.cpp" machine.cpp)
-stv_source(saturn_machine "${SATURN_RUNTIME}/src/machine/mmio.cpp" mmio.cpp)
+stv_source(saturn_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-mmio-time/mmio.cpp" mmio.cpp)
 stv_source(saturn_core "${CMAKE_CURRENT_BINARY_DIR}/terra-oubu/core.cpp" core.cpp)
 stv_source(saturn_machine "${SATURN_RUNTIME}/src/sound/sound.cpp" sound.cpp)
 stv_source(saturn "${SATURN_RUNTIME}/src/app/main.cpp" runtime_main.cpp)

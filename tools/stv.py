@@ -269,6 +269,11 @@ class FirmwareBody(ShipBody):
             if ins.pc in self.stage_ring_costs:
                 ns = f"(scene == 6 ? {self.stage_ring_costs[ins.pc]} : {ns})"
             ns = f"attract ? {self.attract_transfer_costs[ins.pc]} : {ns}"
+        if ins.pc == 0x06024472:
+            # Each transformed tile already incurs 60 issue units (1,600 ns)
+            # in the timed combat loop. JUET writes successive map words about
+            # 3.84 us apart. Charging the full transfer again gives 5.52 us.
+            ns = f"terra_timing::combat_active && !c.cpu ? 1600 : {ns}"
         charge = f"stv_timing::advance(c, {ns});"
         if ins.pc in (0x06053790, 0x060537b0):
             charge = f"if (stv_timing::cartridge_to_sound_ram(c)) {charge}"

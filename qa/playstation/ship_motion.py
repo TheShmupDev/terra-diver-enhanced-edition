@@ -147,18 +147,22 @@ def sega(binary, data, arcade, work, power, bomb, tracking=None):
         clock, position, capacity = 0x060bd9a8, 0x060bd9cc, 0x060c1076
         pool, callback, level = 0x0607b9c0, 0x06016efa, 0x060bd9f2
         callbacks, rng = (0x060182fa, 0x06017b56), 0x06078834
+        homing_callback, beam_callback = 0x0601d4fc, 0x0601c506
     else:
         args = ['--cue', str(data), '--cheat', saturn_tables(data), '--fast-drive']
         replay = '1450:START,1517:,1670:START,1680:,1850:A,1860:,1970:RIGHT,1980:,2050:A,2060:,2290:A,2300:'
         clock, position, capacity = 0x060c552c, 0x060c554c, 0x060c8bfa
         pool, callback, level = 0x0607def8, 0x060192a8, 0x060c5572
         callbacks, rng = (0x0601a6f2, 0x06019f18), 0x0607ad6c
+        homing_callback, beam_callback = 0x060205bc, 0x0601f5ca
     args += ['--input', replay, '--headless', '--settings', '-', '--save', '-', '--clock', '1997-01-28T12:00:00']
     positions = {}
     with agent.start(str(binary.resolve()), args, str(work)) as game:
         game.step(2400)
         beam = tracking == 'beam'
-        end = LAUNCH + (32 if beam else 155) if tracking else (350 if bomb else 275)
+        end = 350 if bomb else 275
+        if tracking:
+            end = LAUNCH + (32 if beam else 155)
         for _ in range(2500):
             game.step()
             tick = game.read32(clock)
@@ -169,7 +173,7 @@ def sega(binary, data, arcade, work, power, bomb, tracking=None):
                     if tick == 220:
                         game.pad('A')
                     if tick == LAUNCH:
-                        web = (0x0601c506 if arcade else 0x0601f5ca) if beam else (0x0601d4fc if arcade else 0x060205bc)
+                        web = beam_callback if beam else homing_callback
                         address, target = start_tracking(game, pool, callback, web, beam)
                         game.pad('')
                     if tick >= LAUNCH:
