@@ -1,19 +1,35 @@
-# Terra Diver
+# Terra Diver / 蒼穹紅蓮隊
 
-Play the original **ST-V arcade game** and **Sega Saturn edition** natively on Windows, Mac and Linux.
+Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows x64, Apple Silicon Macs and Linux x64. The ShmupDev launcher includes both the Sega Saturn and ST-V arcade editions.
 
-- **Low input lag.** Compared with the port’s original-timing settings, the defaults cut Saturn input delay from 4 frames to 1 (**3 frames saved**, about 50 ms) and ST-V Arcade from 3 frames to 1 (**2 frames saved**, about 33 ms). We measured from sampled input to the first visible movement or shot in Stage 1 with all three original ships. [Input timing results](qa/FIDELITY.md#stage-1-combat-input-response-1-december-2026)
-- **[Hardware accuracy](qa/FIDELITY.md).** Both ports model the original machines, including slowdown during busy fights.
-- **Live rank graph.** See how the game's hidden difficulty changes over time.
-- **CRT filters.** Lottes and Royale draw one scanline per game-image row at the final display resolution. The phosphor mask keeps its physical pixel spacing as the picture changes size.
+[Download the playtest kit](https://shmupdev.com/downloads/Terra-Diver-Playtest-Kit.zip) · [GitHub release](https://github.com/TheShmupDev/terra-diver-recomp/releases/tag/playtest-2026-12-01) · [Terra Diver FAQ](https://shmupdev.com/games/terra-diver#faq) · [ShmupDev home](https://shmupdev.com/)
 
-Both editions enable lag reduction and **Preview combat sprites** by default. In the pause menu under **Picture**, turn preview off for a two-refresh response while keeping lag reduction on. The preview uses the newest sprite positions with the artwork currently in video memory, so a ship can start moving one refresh before its banking animation catches up. Original game speed and slowdown are preserved.
+![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
-Both editions offer rapid fire, custom controls, English briefings and saved high scores.
+## Getting started
 
-- To unlock Ōbu, tick **Include Obu ship (PS1, 232 MiB)** during setup or add it later under **Options → Manage downloads**. In either game, open the Escape menu and turn on **Fourth ship (Obu)**. Cycle past the third pilot to choose Ōbu. Each edition remembers its own setting and starts with the three original pilots.
+1. Unzip the playtest kit. On Windows, run the launcher’s `.exe`. On macOS 13 or later, open the `.dmg` and drag **Terra Diver Playtest** to Applications. On Ubuntu 24.04 or a compatible distribution, install the `.deb` or extract the `.tar.gz`.
+2. Open the launcher and choose **Start download** to install the Saturn and ST-V editions. For the optional PlayStation ship, Ōbu, tick **Include Obu ship** first. To use your own game files, choose **Advanced → Use local files**.
+3. Choose **Play Saturn** or **Play ST-V Arcade**. In the arcade edition, press **A** to insert a coin, then **Enter** to start.
+
+## Our recomp ethos
+
+- **Arcade and console accuracy.** Preserve each edition’s timing, including the slowdown you feel during busy fights. [Fidelity notes](qa/FIDELITY.md)
+- **Responsive controls.** Reduce the delay between pressing a button and seeing your ship move or fire.
+- **Practise and save states.** Retry a difficult stage or boss, then return to your run. Each edition and ship variant has 100 save slots.
+- **Controls and display.** Remap your keyboard or controller, set up rapid fire and choose a Lottes or Royale CRT filter.
+- **Visible rank graphs.** Turn on the live graph in **Picture** settings to see how the game’s hidden difficulty changes as you play.
+- **Verifiable scores.** Download the replay beside any public leaderboard score to watch the run. [Terra Diver leaderboard](https://shmupdev.com/games/terra-diver#rankings)
+
+<img src="online/assets/terra-diver-rank-hud.png" width="360" alt="The Terra Diver HUD shows RANK 21 beside its live difficulty graph.">
+
+## Picture settings and the bonus ship
+
+Both editions enable **Reduce sprite lag** and **Preview combat sprites** by default. In the pause menu under **Picture**, you can turn preview off while keeping lag reduction on. With preview enabled, a ship can start moving before its banking animation changes.
 
 In **Video options → Picture size**, **4:3 Fit** gives the largest 4:3 picture. **4:3 Integer** keeps that shape and uses a whole number of display rows per source scanline. **Square Pixels** scales the native pixel grid in whole steps. If the window is too small for 1×, the picture shrinks to fit.
+
+Both editions offer English briefings and saved high scores. If you installed Ōbu, press **Esc**, enable **Fourth ship (Obu)** and cycle past the third pilot. Each edition remembers its own setting. You can also install the ship later under **Options → Manage downloads**.
 
 ## In-game leaderboards
 
@@ -23,7 +39,7 @@ After initials entry and during attract mode, the ranking screen alternates betw
 
 Open **Replays** in the playtest launcher and choose **Record Saturn** or **Record ST-V Arcade**. Quit through the pause menu or close the game window to save the recording. Select a run and choose **Export replay** to share its `.tdr` file. To watch one, choose **Import replay** or drop the file onto the Replays page, then choose **Play replay**.
 
-Select a recording and choose **Share & copy link**. Paste the link into a message, or use **Import copied link** in another launcher. The recipient can also download the original file in a browser. Uploads become downloadable after the verifier plays the entire replay. For a public score, select **Submit my score to the public leaderboard**. Keep the suggested pilot name or edit it. The launcher remembers your name for the [online leaderboard](https://shmupdev.com/leaderboard), where scores are checked by replaying the recording. The [replay website](https://shmupdev.com/) also accepts files exported by older launchers.
+Select a recording and choose **Share & copy link**. Paste the link into a message, or use **Import copied link** in another launcher. The recipient can also download the original file in a browser. Uploads become downloadable after the verifier plays the entire replay. For a public score, select **Submit my score to the public leaderboard**. Keep the suggested pilot name or edit it. The launcher remembers your pilot name. You can also upload files exported by older launchers. [Share a replay](https://shmupdev.com/share)
 
 Recordings start from fresh game memory and a fixed clock. Your normal scores stay in your regular save. The file stores both players’ controls, the edition, Ōbu selection, language and lag setting. Playback uses your locally installed game files and ends at the recorded duration. One recording can hold up to six hours.
 
@@ -44,4 +60,4 @@ Practise attempts leave your regular high scores intact. After loading a slot, s
 
 ## How it runs natively
 
-The build tools translate the game code from the Saturn disc or ST-V cartridge into C++, then compile it into a program your computer runs directly. The port handles graphics, sound and controls. Choose **Start download** in the playtest wizard to install both Sega editions. Local imports are under **Advanced → Use local files**. The optional PlayStation disc unlocks Ōbu in both editions.
+The build tools translate the game code from the Saturn disc or ST-V cartridge into C++, then compile it into a program your computer runs directly. The port handles graphics, sound and controls.
