@@ -6,9 +6,6 @@
 #include <cstdlib>
 #include <stdexcept>
 
-namespace p_soq { bool saturn_load_timing = true; }
-void stv_firmware_clock(SH2Context&) { std::abort(); } // no BIOS calls in these routines
-
 namespace {
 #ifdef TERRA_STV
 constexpr char module[] = "STV";

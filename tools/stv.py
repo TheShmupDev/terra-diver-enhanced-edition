@@ -15,7 +15,7 @@ from saturnrecomp.sh2 import Image
 
 from .combat_codegen import add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
-from .stv_issue import decode_table, time_body
+from .sh2_issue import decode_table, time_body
 from .stv_overlays import stage_images
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -344,11 +344,11 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for module in ("firmware", "stv", "diagnostics", "cabinet"):
             header = GENERATED / f"p_{module}_funcs.h"
             write(header, b'#include "stv/transfer_timing.h"\n' + header.read_bytes())
-        write(GENERATED / "stv-issue-table.inc", decode_table())
+        write(GENERATED / "sh2-issue-table.inc", decode_table())
         combat_headers = [GENERATED / f"p_{name}_funcs.h" for name in ("services", "firmware", "stv")]
         combat_headers.extend(GENERATED.glob("p_arcade_*_funcs.h"))
         for header in combat_headers:
-            write(header, b'#include "stv/issue_timing.h"\n' + header.read_bytes())
+            write(header, b'#include "sh2_issue.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
         header.write_text('#include "oubu_homing.h"\n#include "player_state.h"\n' + header.read_text())
     finally:

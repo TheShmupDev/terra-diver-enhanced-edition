@@ -2,8 +2,6 @@
 set(terra_arcade TRUE)
 include("${CMAKE_CURRENT_LIST_DIR}/game.cmake")
 set(stv_src "${CMAKE_CURRENT_LIST_DIR}/../src/stv")
-target_sources(recomp PRIVATE "${stv_src}/issue_timing.cpp")
-target_include_directories(recomp PRIVATE "${CMAKE_SOURCE_DIR}")
 set(stv_patch "${CMAKE_CURRENT_LIST_DIR}/stv.patch")
 set(stv_dir "${CMAKE_CURRENT_BINARY_DIR}/stv-runtime")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${stv_patch}")

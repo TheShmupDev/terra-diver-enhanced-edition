@@ -1,5 +1,5 @@
 #include "board.h"
-#include "issue_timing.h"
+#include "sh2_issue.h"
 #include "../oubu_library.h"
 #include "state.h"
 #include "../player_state.h"
@@ -168,7 +168,7 @@ void stv_boot(SH2Context& cpu) {
     cd_power_on_signature();
     stv_timing::remainder_ns[0] = stv_timing::remainder_ns[1] = 0;
     stv_timing::bus_remainder_ns = 0;
-    stv_issue::reset();
+    sh2_issue::reset();
     stv_reset_io();
     sound_pins = 0x18;
     sh2_activate(sh2_module("FIRMWARE"));
@@ -271,15 +271,13 @@ void stv_board_state(State& state) {
     state(stv_timing::remainder_ns);
     stv_io_state(state);
     if (state.loading && state.pos == state.data.size()) {
-        stv_issue::reset();
+        sh2_issue::reset();
         stv_timing::bus_remainder_ns = 0;
         return;
     }
-    auto& p = stv_issue::timing_state();
-    state(p.clock), state(p.memory), state(p.write_end), state(p.bus), state(p.writeback);
-    state(p.sdram), state(p.multiply), state(p.divide), state(p.last_bus);
-    state(p.last_address), state(p.last_read), state(p.tags), state(p.committed), state(p.fraction);
-    state(p.next_pc), state(p.return_pc), state(stv_timing::bus_remainder_ns);
+    auto& p = sh2_issue::timing_state();
+    p.serialize_pipeline(state);
+    state(stv_timing::bus_remainder_ns);
     if (!state.loading || state.pos < state.data.size()) state(p.inhibit_interrupt);
     else p.inhibit_interrupt = false;
 }

@@ -6,6 +6,7 @@ from saturnrecomp import build
 from saturnrecomp.recomp import discover, emit
 from saturnrecomp.recomp.__main__ import generate
 from .combat_codegen import add_state_continuations, charge_combat_blocks
+from .sh2_issue import decode_table, time_body
 from .ship_codegen import ShipBody
 from .saturn_symbols import function_name
 from .saturn_sprite import sprite_issue
@@ -108,6 +109,7 @@ class TerraBody(ShipBody):
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         add_state_continuations(self, lines, False)
+        time_body(self, lines, saturn=True)
         return lines
 
     def _graphics_body(self):
@@ -178,9 +180,10 @@ def generate_native(game, destination):
         generate(build.specs(game), str(destination), per_file=INSTRUCTIONS_PER_FILE, title=game.name,
                  hooks={"SOQ": (0x06007834, 0x060091AC, 0x06037664, 0x0603A15C)},
                  callable_entries={module.name for module in game.modules if module.callable_entry})
+        (Path(destination) / "sh2-issue-table.inc").write_bytes(decode_table())
         for header in Path(destination).glob("p_*_funcs.h"):
             contents = header.read_text()
             if header.name == "p_soq_funcs.h":
                 contents = '#include "oubu_homing.h"\n#include "player_state.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
-                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"', 1))
+                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"\n#include "saturn_combat.h"', 1))

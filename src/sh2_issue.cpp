@@ -1,12 +1,16 @@
-#include "issue_timing.h"
+#include "sh2_issue.h"
 
 #include <algorithm>
 #include <bit>
 #include <iterator>
 
+#ifdef TERRA_SATURN_COMBAT
+void saturn_check_combat_interrupt(SH2Context& cpu);
+#else
 void stv_check_interrupt(SH2Context& cpu);
+#endif
 
-namespace stv_issue {
+namespace sh2_issue {
 
 enum class Op : uint8_t {
     issue, jump, conditional, conditional_delay, long_multiply, word_multiply, control_memory
@@ -22,7 +26,7 @@ struct Instruction {
 };
 
 static constexpr Instruction instructions[] = {
-#include "stv-issue-table.inc"
+#include "sh2-issue-table.inc"
 };
 static_assert(sizeof(instructions) / sizeof(*instructions) == 65536);
 
@@ -75,10 +79,14 @@ struct Pipeline : TimingState {
     void fetch(uint32_t pc, bool refill = false) {
         if (refill || !(pc & 2)) {
             clock = std::max(clock, memory);
+            // The Rev A disc recordings use SH-2 data-cache timing. The
+            // JUET reference also incurs instruction fetch cache misses.
+#ifndef TERRA_SATURN_COMBAT
             if (cache_miss(pc & ~3u, false)) {
                 transfer(pc, 4, false, true);
                 clock = bus;
             }
+#endif
         }
         ++clock;
     }
@@ -145,7 +153,11 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
         master.next_pc = pc - 4;
         const uint32_t previous_pc = exception_pc;
         exception_pc = master.next_pc;
+#ifdef TERRA_SATURN_COMBAT
+        if (!inhibited) saturn_check_combat_interrupt(cpu);
+#else
         if (!inhibited) stv_check_interrupt(cpu);
+#endif
         exception_pc = previous_pc;
         in_group = true;
     }
@@ -160,6 +172,17 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
         master.fetch(target, true);
         return;
     }
+#ifdef TERRA_SATURN_COMBAT
+    if ((opcode & 0xb00f) == 0x000f) {  // MAC.L / MAC.W read both post-increment operands.
+        const unsigned width = opcode & 0x4000 ? 2 : 4;
+        const unsigned m = (opcode >> 4) & 15, n = (opcode >> 8) & 15;
+        master.fetch(pc);
+        master.access(cpu.r[m], width, false, 16);
+        master.access(cpu.r[n] + (m == n ? width : 0), width, false, 16);
+        ++master.clock;
+        return;
+    }
+#endif
     const Instruction& ins = instructions[opcode];
     const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
     const auto operand = [&] {
@@ -203,7 +226,7 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
 }
 
 void commit(SH2Context& cpu) {
-    // JUET combat uses 352-dot NTSC video. At 315/11 MHz one SH-2
+    // Both games use 352-dot NTSC video during combat. At 315/11 MHz one SH-2
     // clock is 55/42 of the scheduler’s 15 issue units per 400 ns.
     const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
     master.committed = master.clock;
@@ -222,4 +245,4 @@ void reset() {
 
 TimingState& timing_state() { return master; }
 
-} // namespace stv_issue
+} // namespace sh2_issue

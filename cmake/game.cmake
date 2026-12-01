@@ -28,7 +28,11 @@ endif()
 # share the underlying device implementation and keep their own clocks.
 target_compile_definitions(recomp PRIVATE sh2_call=terra_call sh2_io_read=terra_cpu_io_read)
 target_compile_definitions(saturn PRIVATE TERRA_MACHINE_BUS)
-target_include_directories(recomp PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
+target_sources(recomp PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/sh2_issue.cpp")
+target_include_directories(recomp PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src" "${CMAKE_SOURCE_DIR}")
+if(NOT terra_arcade)
+    target_compile_definitions(recomp PRIVATE TERRA_SATURN_COMBAT)
+endif()
 foreach(target saturn selftest)
     target_sources(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/overlay.cpp" "${CMAKE_CURRENT_LIST_DIR}/../src/oubu_homing.cpp")
     target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -38,6 +42,9 @@ add_executable(terra_check_oubu EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../src/overlay.cpp" "${CMAKE_CURRENT_LIST_DIR}/../src/oubu_homing.cpp")
 target_include_directories(terra_check_oubu PRIVATE "${CMAKE_SOURCE_DIR}")
 target_link_libraries(terra_check_oubu PRIVATE saturn_core saturn_stub recomp)
+foreach(target selftest terra_check_oubu)
+    target_sources(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../qa/stub_timing.cpp")
+endforeach()
 if(UNIX AND NOT APPLE)
     set_target_properties(saturn PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
 endif()
@@ -154,6 +161,8 @@ if(NOT terra_arcade)
         set(load_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/machine.cpp")
     endif()
     terra_patch_runtime(saturn-load "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-backup/smpc.cpp"
+        "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-mmio-time/mmio.cpp"
+        "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-divu/onchip.cpp"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
         "saturn_machine|${load_video}" "saturn_machine|${load_machine}")
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/terra-backup/main.cpp"

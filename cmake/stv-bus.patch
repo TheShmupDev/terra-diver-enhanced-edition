@@ -66,16 +66,16 @@
      master_poll_devices();
      c.budget = slice(g_vtime);
 -    scu_deliver(c);
-+    if (!stv_issue::retiring()) scu_deliver(c);
++    if (!sh2_issue::retiring()) scu_deliver(c);
      onchip_deliver(c);
  }
 
 @@ -603,15 +603,17 @@
      SH2Context saved = c;
      uint32_t target = ld32(c.vbr + vec * 4);
-     stv_issue::Interrupt irq(c, vec, target);
-+    const uint32_t pc = !c.cpu && terra_timing::combat_active && stv_issue::exception_address()
-+                        ? stv_issue::exception_address() : kIntPC;
+     sh2_issue::Interrupt irq(c, vec, target);
++    const uint32_t pc = !c.cpu && terra_timing::combat_active && sh2_issue::exception_address()
++                        ? sh2_issue::exception_address() : kIntPC;
      c.r[15] -= 4; st32(c.r[15], sh2_get_sr(c));
 -    c.r[15] -= 4; st32(c.r[15], kIntPC);
 +    c.r[15] -= 4; st32(c.r[15], pc);

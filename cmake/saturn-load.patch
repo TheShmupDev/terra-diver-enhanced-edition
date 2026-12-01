@@ -1,12 +1,16 @@
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -68,4 +68,8 @@
+@@ -68,4 +68,12 @@
          any = true;
      }
 +}
 +
 +void saturn_check_load_dma(SH2Context& cpu) {
 +    if ((g_ist & ~g_ims & 0x0e00) && cpu.imask < 7) scu_deliver(cpu);
++}
++
++void saturn_check_combat_interrupt(SH2Context& cpu) {
++    if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
  }
 
 @@ -104,4 +108,7 @@
@@ -17,12 +21,13 @@
 +
 
  static void dma_start(int lvl, uint64_t start_time) {
-@@ -132,4 +139,13 @@
+@@ -132,4 +139,14 @@
              return;
          }
-+        // Stage-load C-bus reads overlap pairs of B-bus writes. SDRAM refresh
++        // C-bus reads overlap pairs of B-bus writes. SDRAM refresh
 +        // adds four clocks after each group of 31 longwords.
-+        if (g_cfg.accurate_drive && !g_cpu->cpu && ld16(0x0608ffb8) == 0x0601 &&
++        const auto scene = ld16(0x0608ffb8);
++        if (g_cfg.accurate_drive && !g_cpu->cpu && (scene == 0x0601 || scene == 0x0602) &&
 +            src >= 0x06000000 && src < 0x07000000 && dst >= 0x05c00000 && dst < 0x05fc0000) {
 +            const unsigned words = (cnt + 3) / 4;
 +            const unsigned phase = stage_sdram_phase + words;
@@ -46,6 +51,12 @@
 +}
 --- a/machine.cpp
 +++ b/machine.cpp
+@@ -33,4 +33,5 @@
+ // under the new one.
+ #include "saturn.h"
++#include "sh2_issue.h"
+ #include "achievements.h"
+ #include "modem.h"
 @@ -553,4 +553,24 @@
  }
 
@@ -71,6 +82,14 @@
 +
  void sh2_poll(SH2Context& c) {
      if (c.cpu == 1) {
+@@ -566,5 +587,6 @@
+     master_poll_devices();
+     c.budget = slice(g_vtime);
+-    scu_deliver(c);
++    // Deliver a pending interrupt between retired instructions, including delay slots.
++    if (!sh2_issue::retiring()) scu_deliver(c);
+     onchip_deliver(c);
+ }
 --- a/video.cpp
 +++ b/video.cpp
 @@ -124,3 +124,21 @@
@@ -147,3 +166,51 @@
 +    case 0x63: g_sf = g_cfg.accurate_drive ? 1 : uint8_t(v); return;
      }
      if (off >= 0x70) g_port[off & 0xF] = (uint8_t)v;
+--- a/mmio.cpp
++++ b/mmio.cpp
+@@ -17,6 +17,7 @@
+ //     modem R|W ADDR PR COUNT FIRST LAST [VALUES]
+ #include "saturn.h"
+ #include "cd_copy_timing.h"
++#include "saturn_combat.h"
+ #include "modem.h"
+ #include "state.h"
+ #include <cstdio>
+@@ -48,6 +49,7 @@
+ // device (a status register, the CD block's answers) lets time move on.
+ static void log_reg(uint32_t a, int size, char rw) {
+     ++g_regs[{a, size, rw}];
++    if (terra_timing::saturn_combat_issue(*g_cpu)) return; // The translated instruction bills this access.
+     if (terra_cd::timed_access && !g_cpu->cpu) {
+         const unsigned clocks = terra_timing::cd_register_clocks(a, size, rw == 'R');
+         if (clocks) {
+--- a/onchip.cpp
++++ b/onchip.cpp
+@@ -17,6 +17,7 @@
+ #include "state.h"
+ #include "division.h"
+ #include "combat_timing.h"
++#include "sh2_issue.h"
+
+ struct OnChip {
+     uint8_t regs[0x200];
+@@ -58,6 +59,7 @@
+     OnChip& o = g_oc[cpu];
+     if (cpu == 0) {
+         g_phi_div = 65;
++        sh2_issue::reset();
+         terra_timing::combat_active = false;
+         terra_timing::pending_issue_units = 0;
+     }
+@@ -307,4 +309,10 @@
+         terra_timing::pending_issue_units = 0;
+         terra_timing::combat_active = false;
+     }
+-}
++    if (s.loading) sh2_issue::reset();
++    if (!s.loading || s.pos < s.data.size()) {
++        auto& p = sh2_issue::timing_state();
++        p.serialize_pipeline(s);
++        s(p.inhibit_interrupt);
++    }
++}

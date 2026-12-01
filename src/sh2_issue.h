@@ -2,7 +2,7 @@
 
 #include "combat_timing.h"
 
-namespace stv_issue {
+namespace sh2_issue {
 
 // A delayed branch and its slot retire together before the next device poll.
 void step(SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
@@ -30,8 +30,16 @@ struct TimingState {
     unsigned fraction{};
     uint32_t next_pc{}, return_pc{};
     bool inhibit_interrupt{};
+
+    // The arcade format stores a bus remainder before the interrupt flag.
+    // Both save formats use this same ordering for the pipeline itself.
+    template<class State> void serialize_pipeline(State& state) {
+        state(clock), state(memory), state(write_end), state(bus), state(writeback);
+        state(sdram), state(multiply), state(divide), state(last_bus), state(last_address), state(last_read);
+        state(tags), state(committed), state(fraction), state(next_pc), state(return_pc);
+    }
 };
 
 TimingState& timing_state();
 
-} // namespace stv_issue
+} // namespace sh2_issue

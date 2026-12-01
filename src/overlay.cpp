@@ -2,8 +2,7 @@
 #include <array>
 
 #if defined(TERRA_MACHINE_BUS) && !defined(TERRA_STV)
-#include "combat_timing.h"
-namespace p_soq { extern bool saturn_load_timing; }
+#include "saturn_combat.h"
 extern SH2Context* g_cpu;
 uint64_t onchip_phi_ns(uint64_t clocks);
 #endif
@@ -15,7 +14,7 @@ uint32_t terra_cpu_io_read(uint32_t address, int size) {
     // 24 clocks. The stage sound-bank scan reads individual bytes this way.
     const uint32_t physical = address & 0x07ffffffu;
     if (address < 0x40000000u && physical >= 0x05a00000u && physical < 0x05b01000u &&
-        terra_timing::combat_active && !g_cpu->cpu) {
+        terra_timing::combat_active && !g_cpu->cpu && !terra_timing::saturn_combat_issue(*g_cpu)) {
         // Keep the shorter transfers used by recordings made with --fast-drive.
         const unsigned clocks = (p_soq::saturn_load_timing || size == 4) ? 2 * 24 : 24;
         const unsigned units = (onchip_phi_ns(clocks) * terra_timing::units_per_slot + 200) / 400;

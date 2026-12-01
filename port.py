@@ -82,6 +82,7 @@ def generate_game():
     sources = recomp_build.inputs(game)
     sources["Terra Diver discovery"] = sha1(ROOT / "tools" / "recompile.py")
     sources["Combat scheduler"] = sha1(ROOT / "tools" / "combat_codegen.py")
+    sources["SH-2 instruction timing"] = sha1(ROOT / "tools" / "sh2_issue.py")
     sources["Saturn sprite decoder timing"] = sha1(ROOT / "tools" / "saturn_sprite.py")
     sources["Saturn routine names"] = sha1(ROOT / "tools" / "saturn_symbols.py")
     sources["Ōbu lock banks"] = sha1(ROOT / "tools" / "ship_codegen.py")

@@ -1,4 +1,4 @@
-"""Emit timing for the master SH-2 during JUET combat."""
+"""Emit master SH-2 instruction and bus timing for the two Sega releases."""
 import re
 
 from saturnrecomp.sh2 import decode
@@ -59,29 +59,43 @@ def target(ins):
     if ins.op in ("bsrf", "braf"):
         return f"(0x{ins.pc + 4:08X}u + c.r[{ins.n}])"
     if ins.op == "rte":
-        return "stv_issue::interrupt_return_pc()"
+        return "sh2_issue::interrupt_return_pc()"
     return "c.pr" if ins.op == "rts" else "0"
 
 
-def time_body(body, lines):
+def time_body(body, lines, *, saturn=False):
+    charges = ("terra_timing::advance(c,", "terra_timing::byte_copy_wait(c,") if saturn else (
+        "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
+
     for pc, i, kind in body.locations:
         if kind != "insn":
             continue
         ins = body.ops[pc]
-        dest = target(ins)
+        dest = "ld32(c.r[15])" if saturn and ins.op == "rte" else target(ins)
         prefetch = f"0x{pc + 4:08X}u"
-        calls = [f"stv_issue::step(c, 0x{ins.word:04X}, {prefetch}, {dest});"]
+        calls = [f"sh2_issue::step(c, 0x{ins.word:04X}, {prefetch}, {dest});"]
         if ins.delay:
             taken = f"({dest} + 2)"
             if ins.op in ("bt/s", "bf/s"):
                 test = "c.t" if ins.op == "bt/s" else "!c.t"
                 taken = f"({test} ? {taken} : 0x{pc + 6:08X}u)"
             slot = body.img.insn(pc + 2)
-            calls.append(f"stv_issue::step(c, 0x{slot.word:04X}, {taken}, 0);")
+            calls.append(f"sh2_issue::step(c, 0x{slot.word:04X}, {taken}, 0);")
         code = lines[i].lstrip()
         # Outside combat the existing boot, menu and transfer timings apply.
-        for charge in ("terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);"):
+        for charge in charges:
             code = code.replace(charge, "if (!count_cycles) " + charge)
-        lines[i] = "    if (count_cycles) { " + " ".join(calls) + " stv_issue::commit(c); } " + code
-    lines.insert(1, "    const bool count_cycles = terra_timing::combat_active && !c.cpu;")
-    body.locations = [(pc, i + 1, kind) for pc, i, kind in body.locations]
+        lines[i] = "    if (count_cycles) { " + " ".join(calls) + " sh2_issue::commit(c); } " + code
+    setup = []
+    if saturn:
+        if body.img.base == 0x06004000:
+            # Update objects, transform geometry, submit sprites, wait for display.
+            work = {0x06007F28: True, 0x060107F4: True, 0x0605C0FC: True, 0x0606116E: False}
+            if body.f.entry in work:
+                active = "true" if work[body.f.entry] else "false"
+                setup.append(f"    terra_timing::SaturnCombatWork work({active});")
+        setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
+    else:
+        setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")
+    lines[1:1] = setup
+    body.locations = [(pc, i + len(setup), kind) for pc, i, kind in body.locations]

@@ -60,7 +60,7 @@
  // under the new one.
  #include "saturn.h"
 +#include "stv/transfer_timing.h"
-+#include "stv/issue_timing.h"
++#include "sh2_issue.h"
  #include "sound.h"
  #include "achievements.h"
  #include "modem.h"
@@ -96,7 +96,7 @@
      ++g_ints[vec & 0x7F];
      SH2Context saved = c;
      uint32_t target = ld32(c.vbr + vec * 4);
-+    stv_issue::Interrupt irq(c, vec, target);
++    sh2_issue::Interrupt irq(c, vec, target);
      c.r[15] -= 4; st32(c.r[15], sh2_get_sr(c));
      c.r[15] -= 4; st32(c.r[15], kIntPC);
      c.imask = level;
