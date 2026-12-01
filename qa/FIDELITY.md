@@ -74,6 +74,8 @@ Saturn matched all 115,149 score samples and reached the ending 20 refreshes ear
 
 In that ST-V run the first Stage 2 refresh difference was at update 4,692. On the preceding frame, the object update took 12.033 ms on the original and 10.648 ms on the port. Preparing the draw took 3.902 ms and 3.243 ms respectively. Submitting it took 0.710 ms and 0.339 ms. The original then spent 16.783 ms in the wait before the next object update. The port spent 2.486 ms there.
 
+A separate ST-V replay restored the original seed at each stage. A stayed held throughout combat on both machines. Stages 1 and 2 already had the correct seeds. Restoring the seeds in Stages 3–6 reproduced all 114,860 score samples and the original final score of 863,800. The ending still arrived 138 refreshes early. The fixed-refresh result above uses the game's own seeds.
+
 To reproduce the test, record ship 1 with `--steady-fire` in `qa/behavior.py record` and `qa/stv_score_replay.py record`. Name the recordings `steady-saturn-original.csv.gz` and `steady-stv-original.csv.gz`. Run the six-stage command above with those recording directories and `--steady-fire`.
 
 ## Earlier six-stage picture and timing comparison, 1 December 2026
