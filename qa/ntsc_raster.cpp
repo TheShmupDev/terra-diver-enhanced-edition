@@ -1,0 +1,26 @@
+// Check the NTSC scanline scheduler over a full credit and across legacy saves.
+#include "../src/ntsc_raster.h"
+#include <cstdio>
+#include <initializer_list>
+
+int main() {
+    ntsc_raster::Clock clock;
+    const uint64_t last_line = 145000u * 263u;
+    for (uint64_t line = 0; line <= last_line; ++line) {
+        const auto begin = clock.line_time(line);
+        const auto next = clock.line_time(line + 1);
+        if (clock.line_number(begin) != line || clock.line_number(next - 1) != line ||
+            next - begin < 63555 || next - begin > 63556) return 1;
+    }
+    for (const unsigned dots : {427u, 455u}) {
+        const uint64_t first_pixel = (80 * 572000 + 9 * dots - 1) / (9 * dots);
+        if (ntsc_raster::dots_since_hsync(first_pixel - 1, dots) != 79 ||
+            ntsc_raster::dots_since_hsync(first_pixel, dots) != 80) return 1;
+    }
+    clock.restore_rounded_clock(last_line);
+    const auto old_boundary = last_line * 63556;
+    if (clock.elapsed_in_line(0) || clock.line_time(last_line) != old_boundary ||
+        clock.line_number(old_boundary + 35000) != last_line ||
+        clock.elapsed_in_line(old_boundary + 35000) != 35000) return 1;
+    std::puts("NTSC line boundaries, visible dot timing and legacy save phase matched.");
+}

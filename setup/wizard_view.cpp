@@ -86,9 +86,9 @@ void Wizard::draw() {
             ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - 150);
         else
             ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 150);
-        ImGui::BeginDisabled((!has_saturn && !has_arcade && !(has_ps && ps_enabled)) || import_job.valid() || !dropped_paths.empty() ||
+        ImGui::BeginDisabled((!has_saturn && !has_arcade) || import_job.valid() || !dropped_paths.empty() ||
                              dialog_open());
-        bool finish = page == Page::Picture || (page == Page::Disc && (managing_games || (!has_saturn && !has_arcade && ps_enabled)));
+        bool finish = page == Page::Picture || (page == Page::Disc && managing_games);
         if (ImGui::Button(finish ? "Done" : "Continue", {150, 40})) {
             if (finish)
                 finish_setup();

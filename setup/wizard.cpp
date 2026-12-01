@@ -1,4 +1,8 @@
 #include "wizard.h"
+#include "oubu.h"
+#include "../src/desktop/oubu_choice.h"
+#include <fstream>
+#include <vector>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -16,19 +20,15 @@ Paths setup_paths() {
     fs::path home = fs::u8path(pref), root = fs::u8path(base);
     SDL_free(pref);
 #ifdef __APPLE__
-    return {home, root / ".." / "MacOS" / "TerraDiver", root / "Inter-Regular.ttf", root / "playstation"};
+    return {home, root / ".." / "MacOS" / "TerraDiver", root / "Inter-Regular.ttf"};
 #elif defined(_WIN32)
-    return {home, root / "Game" / "TerraDiver.exe", root / "Inter-Regular.ttf", root / "playstation"};
+    return {home, root / "Game" / "TerraDiver.exe", root / "Inter-Regular.ttf"};
 #else
-    return {home, root / "Game" / "TerraDiver", root / "Inter-Regular.ttf", root / "playstation"};
+    return {home, root / "Game" / "TerraDiver", root / "Inter-Regular.ttf"};
 #endif
 }
 
 void Wizard::refresh_games() {
-    ps_supported = fs::is_regular_file(files.ps_package / "runtime-id.txt") &&
-                   fs::is_regular_file(files.ps_package / "game.toml") &&
-                   fs::is_regular_file(files.ps_package / "runtime" / ("TerraDiverSpecial" + files.engine.extension().string()));
-    has_ps = ps_supported && disc::installed(files.home / "playstation/disc", disc::Version::PlayStation);
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
 }
@@ -42,7 +42,8 @@ void Wizard::edit_files(Game game) {
 }
 
 void Wizard::load_choices() {
-    fullscreen = preferences.get("display", "fullscreen", "false") == "true";
+    window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
+                                              preferences.get("display", "exclusive_fullscreen", "false") == "true");
     reduce_saturn_input_lag = preferences.get("display", "early_sprites", "true") == "true";
     reduce_arcade_sprite_lag = preferences.get("display", "arcade_early_sprites", "false") == "true";
     integer_scaling = preferences.get("display", "picture_scale", "tv") == "integer";
@@ -66,9 +67,9 @@ void Wizard::load_choices() {
 
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
+    use_oubu = terra_oubu::enabled(files.home);
     refresh_games();
-    ps_enabled = has_ps && preferences.get("collection", "playstation", "true") == "true";
-    bool completed = (ps_enabled && fs::exists(files.home / "ps-setup-complete")) || (has_saturn && fs::exists(files.home / "setup-complete")) ||
+    bool completed = (has_saturn && fs::exists(files.home / "setup-complete")) ||
                      (has_arcade && fs::exists(files.home / "stv-setup-complete"));
     show_page(completed ? Page::Ready : Page::Disc);
     load_choices();
@@ -141,13 +142,12 @@ void Wizard::finish_setup() {
     preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
     preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
     preferences.set("display", "picture_scale", integer_scaling ? "integer" : "tv");
-    preferences.set("display", "fullscreen", fullscreen ? "true" : "false");
+    preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
+    if (window_mode != terra_window::Windowed)
+        preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
     preferences.set("audio", "volume", std::to_string(volume));
     try {
-        preferences.set("collection", "playstation", ps_enabled && has_ps ? "true" : "false");
         preferences.save();
-        if (ps_enabled && has_ps)
-            write_settings_file(files.home / "ps-setup-complete", "1\n");
         if (has_saturn)
             write_settings_file(files.home / "setup-complete", "1\n");
         if (has_arcade)
@@ -178,38 +178,51 @@ bool Wizard::poll_running_game() {
     return false;
 }
 
-void Wizard::launch(Game edition) {
+void Wizard::launch(Game edition, bool ship) {
     refresh_games();
-    const bool arcade = edition == Game::Arcade, ps = edition == Game::PlayStation;
-    if (!(ps ? has_ps && ps_enabled : arcade ? has_arcade : has_saturn)) {
+    const bool arcade = edition == Game::Arcade;
+    if (!(arcade ? has_arcade : has_saturn)) {
         edit_files(edition);
         error_message = "Game files missing. Add them again.";
         return;
     }
+    if (ship) {
+        try {
+            oubu::install(files.font.parent_path() / "oubu", files.home / "stv");
+            if (!arcade) {
+                progress.cancel = false;
+                oubu::prepare_saturn(files.home, progress);
+            }
+        } catch (const std::exception &e) {
+            error_message = e.what();
+            return;
+        }
+    }
     auto game = files.engine;
-    if (ps) {
-        game = files.engine.parent_path() / ("TerraDiverSetup" + files.engine.extension().string());
-#ifndef __APPLE__
-        game = files.font.parent_path() / ("Terra Diver" + files.engine.extension().string());
-#endif
-    } else if (arcade)
+    if (arcade)
         game.replace_filename("TerraDiverSTV" + game.extension().string());
     if (!fs::is_regular_file(game)) {
         error_message = "Game program missing. Reinstall the playtest.";
         return;
     }
     std::string engine = fs::absolute(game).lexically_normal().u8string(), cwd = files.home.u8string();
-    const char *argv[] = {engine.c_str(),
-                          arcade ? "--cartridge" : "--cue",
-                          arcade ? "stv/cartridge.bin" : "disc/game.cue",
-                          "--settings",
-                          "settings.ini",
-                          "--save",
-                          arcade ? "stv.eep" : "backup.bin",
-                          nullptr};
-    const char *ps_argv[] = {engine.c_str(), "--play-special", nullptr};
+    const char *save = arcade ? (ship ? "stv-oubu.eep" : "stv.eep") : (ship ? "saturn-oubu.bup" : "backup.bin");
+    std::vector<const char *> argv{engine.c_str(), arcade ? "--cartridge" : "--cue",
+        arcade ? "stv/cartridge.bin" : ship ? "saturn-oubu/game.cue" : "disc/game.cue",
+        "--settings", "settings.ini", "--save", save};
+    std::string tables;
+    if (ship && arcade) argv.push_back("--oubu");
+    if (ship && !arcade) {
+        std::ifstream in(files.home / "saturn-oubu/tables.txt");
+        if (!std::getline(in,tables) || tables.empty()) {
+            error_message = "Reinstall the Oubu ship files.";
+            return;
+        }
+        argv.insert(argv.end(), {"--cheat", tables.c_str()});
+    }
+    argv.push_back(nullptr);
     auto props = SDL_CreateProperties();
-    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, ps ? ps_argv : argv);
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
     SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, cwd.c_str());
     // The engine loads relative ASCII paths, including under a Unicode Windows user name.
     auto logfile = files.home / "last-game.log";

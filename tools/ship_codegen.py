@@ -15,6 +15,17 @@ class ShipBody(emit.Body):
                 0x0601be94, 0x0601c322, 0x0601c2e0, 0x0601c34e, 0x0601c3c4},
     }
 
+    def _call(self, target):
+        original = super()._call(target)
+        arcade = self.ship_platform == "stv"
+        hosen = 0x0601d4fc if arcade else 0x060205bc
+        tracking = 0x0601c85c if arcade else 0x0601f91c
+        if self.img.base == 0x06004000 and self.f.entry == hosen and target == tracking:
+            cap = 0x06063ff4 if arcade else 0x0606d104
+            return (f"if (ld16(0x{cap:x}) == 9 && ld16(c.r[4] + 0x78) == 2) "
+                    f"terra_oubu_homing(c, {emit.fname(target)}); else {{ {original} }}")
+        return original
+
     def _stmt(self, ins):
         original = super()._stmt(ins)
         if self.img.base != 0x06004000:
@@ -79,6 +90,13 @@ class ShipBody(emit.Body):
             assert ins.text == "mov #124,r0"
             return (f"if {converted} st16(c.r[4] + 0x78, "
                     f"ld16(c.r[11] + 2 * {release_player}) == 1 ? 2 : 0); {original}")
+        if ins.pc == (0x0601d612 if arcade else 0x060206d2):
+            # The PS1 lock validator also drops a target at Y >= 384. At this
+            # instruction the original Sega routine has already checked its owner.
+            assert ins.text == "cmp/eq #-1,r0"
+            return (f"if (c.r[0] == 0 && {subtype_two} && "
+                    f"(int32_t)ld32(ld32(c.r[14] + 12) + 0x38) >= 0x01800000) "
+                    f"c.r[0] = 0xffffffffu; {original}")
         # SLPS-01172 supplies an extra row of trail colours and eight homing
         # launch vectors. Lock ordinal eight reads three further donor words.
         trail = 0x06064294 if arcade else 0x0606d460

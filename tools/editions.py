@@ -1,4 +1,4 @@
-"""Select an edition and build the optional PlayStation content from a local disc."""
+"""Launch the Sega editions and prepare their bundled Ōbu ship."""
 import hashlib
 import mmap
 import os
@@ -27,25 +27,15 @@ def verify_cue(cue):
             raise ValueError("Expected the SLPS-01172 data track in a split-track CUE/BIN dump.")
 
 
-def prepare_ship(image):
+def prepare_ship(folder):
     from . import stv
-    image = image.expanduser().resolve(strict=True)
-    if image.suffix.lower() == ".cue":
-        verify_cue(image)
-        images, palette, ac = oubu.ship_assets(image)
-        stv.write(stv.ASSETS / "oubu.bin", images + palette)
-        stv.write(stv.ASSETS / "oubu-web.bin", oubu.web_projectiles(ac))
-    elif image.suffix.lower() == ".chd":
-        build = ROOT / "build/ship-import"
-        subprocess.run(["cmake", "-S", ROOT / "setup", "-B", build, "-G", "Ninja",
-                        "-DCMAKE_BUILD_TYPE=Release"], check=True)
-        subprocess.run(["cmake", "--build", build, "--target", "TerraDiverShip"], check=True)
-        program = build / ("TerraDiverShip.exe" if os.name == "nt" else "TerraDiverShip")
-        subprocess.run([program, image, stv.ASSETS], check=True)
+    if folder.resolve() != stv.ASSETS.resolve():
+        for name, data in oubu.bundled_assets(folder).items():
+            stv.write(stv.ASSETS / name, data)
     else:
-        raise ValueError("Supply the Japanese SLPS-01172 CUE or CHD.")
+        oubu.bundled_assets(folder)
     prepare_saturn_ship()
-    print("Imported Ōbu for the Sega editions.")
+    print("Ōbu is ready for the Sega editions.")
 
 
 def prepare_saturn_ship():
@@ -55,6 +45,12 @@ def prepare_saturn_ship():
         oubu.prepare_from_ship(Path(location.read_text().strip()), stv.ASSETS, VARIANTS / "saturn-oubu")
 
 
+def saturn_ship_ready():
+    folder = VARIANTS / "saturn-oubu"
+    return all(path.is_file() and path.stat().st_size > 0
+               for path in (folder / "oubu.cue", folder / "oubu.iso", folder / "oubu-web.bin"))
+
+
 def dual_edition_directory(release="Arcade"):
     folder = ROOT / "dist" / release
     if sys.platform == "darwin":
@@ -62,13 +58,9 @@ def dual_edition_directory(release="Arcade"):
     return folder / ("TerraDiver-windows-x64" if os.name == "nt" else "TerraDiver-linux-x86_64")
 
 
-def saturn_executable(oubu=False):
+def saturn_executable():
     name = "TerraDiver.exe" if os.name == "nt" else "TerraDiver"
-    dirs = [ROOT / "build" / "host"]
-    if oubu:
-        dirs.append(dual_edition_directory("PlayStation Extras"))
-    else:
-        dirs.append(dual_edition_directory("Saturn fidelity"))
+    dirs = [ROOT / "build/host", dual_edition_directory("Collection")]
     if sys.platform == "darwin":
         dirs.extend([ROOT / "build/apple-silicon", ROOT / "dist/Terra Diver.app/Contents/MacOS",
                      ROOT / "build/mac"])
@@ -83,12 +75,14 @@ def saturn_executable(oubu=False):
 
 def available_editions():
     from . import stv
+    index = VARIANTS / "collection/index.tsv"
     flags = {"saturn": (PRIVATE / "disc-location.txt").is_file(),
              "stv": (stv.ASSETS / "cartridge.bin").is_file(),
-             "media": (VARIANTS / "collection/index.tsv").is_file()}
-    flags["saturn-oubu"] = flags["saturn"] and all((VARIANTS / "saturn-oubu" / f).is_file()
-                                                  for f in ("oubu.cue", "oubu.iso", "oubu-web.bin"))
-    flags["stv-oubu"] = flags["stv"] and all((stv.ASSETS / f).is_file() for f in ("oubu.bin", "oubu-web.bin"))
+             "media": index.is_file() and any(row.startswith("Saturn disc audio\t")
+                                             for row in index.read_text(encoding="utf-8").splitlines())}
+    ship_assets = all((stv.ASSETS / name).is_file() for name in ("oubu.bin", "oubu-web.bin"))
+    flags["saturn-oubu"] = flags["saturn"] and (ship_assets or saturn_ship_ready())
+    flags["stv-oubu"] = flags["stv"] and ship_assets
     return [edition for edition in EDITIONS if flags[edition]]
 
 
@@ -96,11 +90,11 @@ def collection_launcher():
     from . import stv
     game = "TerraDiver.exe" if os.name == "nt" else "TerraDiver"
     arcade = "TerraDiverSTV.exe" if os.name == "nt" else "TerraDiverSTV"
-    for program in (ROOT / "build/host" / game, stv.BUILD / arcade, dual_edition_directory("Collection") / game):
+    for program in (dual_edition_directory("Collection") / game, ROOT / "build/host" / game, stv.BUILD / arcade):
         if program.is_file() and program.stat().st_size:
             # Older front ends treat extra menu arguments as gameplay options.
             with program.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
-                if image.find(b"--choose-sega") >= 0:
+                if image.find(b"--choose-sega") >= 0 and image.find(b"Use Oubu ship") >= 0:
                     return program
     return None
 
@@ -115,12 +109,40 @@ def choose_edition():
             choice = menu.stdout.strip()
             if not choice or choice in choices:
                 return choice
+    names = {"saturn": "Sega Saturn", "stv": "ST-V Arcade", "media": "Saturn disc audio"}
+    menu = [game for game in names if game in choices]
+    ship_games = [game for game in menu if f"{game}-oubu" in choices]
+    if os.name == "nt":
+        data = Path(os.environ["APPDATA"])
+    elif sys.platform == "darwin":
+        data = Path.home() / "Library/Application Support"
+    else:
+        data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+    marker = data / "Terra Diver/Playtest/oubu-ship"
+    use_oubu = marker.is_file()
     try:
         while True:
-            print("\n".join(f"{i}  {name}" for i, name in enumerate(choices, 1)))
-            choice = input("Play edition [1]: ").strip() or "1"
-            if choice in {str(i + 1) for i in range(len(choices))}:
-                return choices[int(choice) - 1]
+            for i, game in enumerate(menu, 1):
+                print(f"{i}  {names[game]}")
+            if ship_games:
+                scope = f" ({names[ship_games[0]]} only)" if len(ship_games) < len(set(menu) - {"media"}) else ""
+                print(f"O  [{'x' if use_oubu else ' '}] Use Oubu ship{scope}")
+                if use_oubu:
+                    print("Select the second pilot to fly Oubu.")
+            choice = input("Choose [1]: ").strip().lower() or "1"
+            if choice == "o" and ship_games:
+                use_oubu = not use_oubu
+                try:
+                    if use_oubu:
+                        marker.parent.mkdir(parents=True, exist_ok=True)
+                        marker.touch()
+                    else:
+                        marker.unlink(missing_ok=True)
+                except OSError:
+                    print("Could not remember the ship choice for next time.", file=sys.stderr)
+            elif choice in {str(i + 1) for i in range(len(menu))}:
+                game = menu[int(choice) - 1]
+                return f"{game}-oubu" if use_oubu and game in ship_games else game
     except EOFError as error:
         raise ValueError("Supply an edition on the command line.") from error
 
@@ -148,26 +170,25 @@ def play(edition, extra):
         exe = stv.BUILD / name
         if exe.is_file():
             return subprocess.run([exe, "--cartridge", stv.ASSETS / "cartridge.bin", *extra], cwd=ROOT).returncode
-        releases = ("Arcade", "PlayStation Extras") if edition == "stv" else ("PlayStation Extras", "Arcade")
-        for release in releases:
+        for release in ("Collection", "Arcade"):
             packaged = dual_edition_directory(release) / name
             if packaged.is_file():
                 return subprocess.run([packaged, *extra], cwd=ROOT).returncode
         raise ValueError("Run port.py prepare-stv sokyugrt.zip stvbios.zip first.")
-    exe = saturn_executable(oubu=edition == "saturn-oubu")
+    exe = saturn_executable()
     output = VARIANTS / "logs" / edition
     output.mkdir(parents=True, exist_ok=True)
     args = [exe, "--out", output]
     cwd = ROOT
     if edition == "saturn-oubu":
         cue = VARIANTS / "saturn-oubu" / "oubu.cue"
-        if not cue.is_file() or not (cue.parent / "oubu-web.bin").is_file():
+        if not saturn_ship_ready():
             location = PRIVATE / "disc-location.txt"
             if not location.is_file():
                 raise ValueError("Import the Saturn Rev A disc with port.py prepare first.")
             prepare_saturn_ship()
-            if not cue.is_file():
-                raise ValueError("Import Ōbu with port.py prepare-oubu first.")
+            if not saturn_ship_ready():
+                raise ValueError("Import Ōbu with port.py prepare-oubu /path/to/oubu first.")
         saves = VARIANTS / "saves"
         saves.mkdir(parents=True, exist_ok=True)
         args.extend(["--cue", cue, "--cheat", oubu.saturn_tables(cue), "--save", saves / "saturn-oubu.bup"])

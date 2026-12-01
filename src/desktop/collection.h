@@ -1,6 +1,5 @@
 #pragma once
 #include <filesystem>
 
-bool terra_has_ps_media(const std::filesystem::path& folder);
-bool terra_has_media(const std::filesystem::path& folder, bool playstation);
+bool terra_has_media(const std::filesystem::path& folder);
 int terra_media_library(const std::filesystem::path& folder);

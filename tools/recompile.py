@@ -118,5 +118,7 @@ def generate_native(game, destination):
                  callable_entries={module.name for module in game.modules if module.callable_entry})
         for header in Path(destination).glob("p_*_funcs.h"):
             contents = header.read_text()
+            if header.name == "p_soq_funcs.h":
+                contents = '#include "oubu_homing.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
                                                '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"', 1))

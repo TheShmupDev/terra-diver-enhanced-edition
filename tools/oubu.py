@@ -1,4 +1,4 @@
-"""Prepare the optional Saturn Ōbu conversion from both original discs."""
+"""Prepare the Saturn Ōbu conversion from the Sega disc and the bundled ship files."""
 import hashlib
 import json
 import os
@@ -12,6 +12,7 @@ from saturnrecomp.disc import Disc, ISO9660, parse_cue
 # and speed tables. The optional native ship banks reserve the ninth lock.
 WEB_TABLES = 'SOQ:0606D0F0=0000000100000002,SOQ:0606D104=0009,SOQ:0606D10C=0001'
 SHIP_SPEED = 0x480  # SLPS-01172 movement speed in 8.8 fixed point
+WEB_SHA1 = '5b5b85f673607273b7b40a8d306bbb5a4f97503e'
 
 
 class PlayStationTrack:
@@ -129,11 +130,23 @@ def saturn_tables(cue):
     program = disc.iso.find('0SSSOQ.BIN')
     data = disc.read(program.lba, program.size)
     row = 0x06073c8c - 0x06004000
-    webs = (cue.parent / 'oubu-web.bin').read_bytes()
-    if len(webs) != 160:
-        raise ValueError('Reimport the PlayStation disc to prepare the Ōbu web parameters.')
+    table = cue.parent / 'oubu-web.bin'
+    webs = table.read_bytes() if table.is_file() else b''
+    if hashlib.sha1(webs).hexdigest() != WEB_SHA1:
+        raise ValueError('Restore the Ōbu web parameters with port.py prepare-oubu /path/to/oubu.')
     return (WEB_TABLES + f',SOQ:0606B0EC={SHIP_SPEED:04x},SOQ:06073C6C=' +
             data[row:row + 32].hex() + ',SOQ:41001000=' + webs.hex())
+
+
+def bundled_assets(folder):
+    files = {}
+    for name, digest in (("oubu.bin", "1746183261890fc59d944a4f678c3683f277a971"),
+                         ("oubu-web.bin", WEB_SHA1)):
+        data = (folder / name).read_bytes()
+        if hashlib.sha1(data).hexdigest() != digest:
+            raise ValueError(f"Invalid bundled ship file: {name}")
+        files[name] = data
+    return files
 
 
 def prepare_from_ship(saturn_cue, assets, destination):
@@ -143,11 +156,8 @@ def prepare_from_ship(saturn_cue, assets, destination):
     spec = json.loads((Path(__file__).resolve().parents[1] / 'disc-rev-a.json').read_text())[0]
     if hashlib.sha1(track.read_bytes()).hexdigest() != spec['sha1']:
         raise ValueError('The Saturn conversion requires the Japanese Rev A data track.')
-    art = (assets / "oubu.bin").read_bytes()
-    webs = (assets / "oubu-web.bin").read_bytes()
-    if (hashlib.sha1(art).hexdigest(), hashlib.sha1(webs).hexdigest()) != (
-            "1746183261890fc59d944a4f678c3683f277a971", "5b5b85f673607273b7b40a8d306bbb5a4f97503e"):
-        raise ValueError("Reimport the Ōbu ship from SLPS-01172.")
+    files = bundled_assets(assets)
+    art, webs = files["oubu.bin"], files["oubu-web.bin"]
     images, palette = art[:-30], art[-30:]
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as temp:

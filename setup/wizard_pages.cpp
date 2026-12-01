@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/oubu_choice.h"
 #include "wizard_widgets.h"
 
 namespace setup {
@@ -26,20 +27,17 @@ void Wizard::files_page() {
     body_text("Add the versions you want to play. You can add more later.", muted);
     ImGui::BeginDisabled(import_job.valid() || dialog_open());
     if (ImGui::BeginTable("games", 3, ImGuiTableFlags_SizingStretchProp)) {
-        for (int row = 0; row < (ps_supported ? 3 : 2); ++row) {
-            Game game = row == 2 ? Game::PlayStation : row == 1 ? Game::Arcade : Game::Saturn;
-            bool ps = game == Game::PlayStation, present = ps ? has_ps : row == 1 ? has_arcade : has_saturn;
+        for (int row = 0; row < 2; ++row) {
+            Game game = row == 1 ? Game::Arcade : Game::Saturn;
+            bool present = row == 1 ? has_arcade : has_saturn;
             ImGui::PushID(row);
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(ps ? "PlayStation" : row == 1 ? "ST-V Arcade" : "Saturn");
+            ImGui::TextUnformatted(row == 1 ? "ST-V Arcade" : "Saturn");
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            if (ps && present)
-                ImGui::Checkbox("Show in Play", &ps_enabled);
-            else
-                body_text(present ? "Ready" : ps ? "Optional" : "Needs files", present ? mint : muted);
+            body_text(present ? "Ready" : "Needs files", present ? mint : muted);
             ImGui::TableNextColumn();
             if (ImGui::Button(present ? "Replace files" : "Add files"))
                 edit_files(game);
@@ -51,9 +49,8 @@ void Wizard::files_page() {
     if (!editing_files)
         return;
     ImGui::Spacing();
-    const bool ps = importing == Game::PlayStation, arcade = importing == Game::Arcade;
-    body_text(ps ? "Choose your Japanese PlayStation disc (SLPS-01172) as a CHD or a CUE with its BIN tracks." :
-              arcade
+    const bool arcade = importing == Game::Arcade;
+    body_text(arcade
                   ? "Choose the folder with sokyugrt.zip and stvbios.zip, or drop the ZIPs here."
                   : "Choose or drop your Saturn BIN folder (Japanese Rev A, T-10616G V2.000).",
               muted);
@@ -61,26 +58,20 @@ void Wizard::files_page() {
         body_text(feedback, mint);
     if (import_job.valid()) {
         int n = progress.tracks.load();
-        int total = ps ? 32 : arcade ? 3 : 52;
+        int total = arcade ? 3 : 52;
         auto msg = "Checking " + std::to_string(n) + " / " + std::to_string(total);
         ImGui::ProgressBar(float(n) / total, ImVec2(-1, 24), msg.c_str());
         if (button("Cancel import"))
             progress.cancel = true;
     } else {
-        if (button(ps ? "Choose disc" : "Choose folder", true))
-            browse(ps);
+        if (button("Choose folder", true))
+            browse();
         ImGui::SameLine();
         if (arcade) {
             if (button("Choose ZIP"))
                 browse(true);
             ImGui::SameLine();
         }
-        if (ps && button("Skip PlayStation")) {
-            editing_files = false;
-            ps_enabled = false;
-            show_page(Page::Disc);
-        }
-        if (ps) ImGui::SameLine();
         if (button("Paste path"))
             show_path = !show_path;
         if (show_path) {
@@ -166,7 +157,9 @@ void Wizard::controls_page() {
 
 void Wizard::picture_page() {
     title("Picture & sound");
-    ImGui::Checkbox("Full screen", &fullscreen);
+    label("Video options");
+    ImGui::SetNextItemWidth(292);
+    ImGui::Combo("Window mode", &window_mode, terra_window::names, IM_ARRAYSIZE(terra_window::names));
     ImGui::Checkbox("Integer scaling", &integer_scaling);
     if (has_saturn) ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
     if (has_arcade) ImGui::Checkbox("Reduce sprite lag (ST-V Arcade)", &reduce_arcade_sprite_lag);
@@ -180,13 +173,6 @@ void Wizard::picture_page() {
     ImGui::Combo("NVIDIA Reflex", &reflex, reflex_options, 3);
     body_text("Requires a supported NVIDIA GPU.", muted);
 #endif
-    ImGui::Spacing();
-    ImGui::SetNextItemWidth(292);
-    ImGui::SliderInt("Game volume", &volume, 0, 100, "%d%%");
-    if (button("Test speakers"))
-        test_audio();
-    if (!feedback.empty())
-        body_text(feedback, mint);
     if (ImGui::TreeNode("More picture options")) {
         const char *filters[] = {"Off", "Arcade monitor / lighter", "Arcade monitor / detailed"};
         const char *ranks[] = {"Off", "Number", "Graph", "Number and graph"};
@@ -196,19 +182,29 @@ void Wizard::picture_page() {
         ImGui::Combo("Difficulty overlay", &rank, ranks, 4);
         ImGui::TreePop();
     }
+    label("Sound");
+    ImGui::SetNextItemWidth(292);
+    ImGui::SliderInt("Game volume", &volume, 0, 100, "%d%%");
+    if (button("Test speakers"))
+        test_audio();
+    if (!feedback.empty())
+        body_text(feedback, mint);
 }
 
 void Wizard::ready_page() {
     title("Play");
     if (has_saturn && button("Play Saturn", true))
-        launch(Game::Saturn);
+        launch(Game::Saturn, use_oubu);
     if (has_saturn && has_arcade)
         ImGui::SameLine();
     if (has_arcade && button("Play ST-V Arcade", true))
-        launch(Game::Arcade);
-    if (has_ps && ps_enabled && button("Play PlayStation Special Mode", true))
-        launch(Game::PlayStation);
+        launch(Game::Arcade, use_oubu);
     if (has_saturn || has_arcade) {
+        if (ImGui::Checkbox(terra_oubu::checkbox_label, &use_oubu) &&
+            !terra_oubu::remember(files.home, use_oubu))
+            error_message = "Could not remember the ship choice for next time.";
+        if (use_oubu)
+            body_text(terra_oubu::pilot_hint, muted);
         const char *languages[] = {"Japanese", "English (basic)"};
         int language = preferences.get("game", "language", "japanese") == "english";
         ImGui::SetNextItemWidth(180);

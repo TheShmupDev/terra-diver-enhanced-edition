@@ -2,6 +2,7 @@
 
 #include "arcade.h"
 #include "preferences.h"
+#include "../src/desktop/window_mode.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
@@ -18,11 +19,11 @@ struct Selection {
 };
 
 struct Paths {
-    fs::path home, engine, font, ps_package;
+    fs::path home, engine, font;
 };
 Paths setup_paths();
 
-enum class Game { Saturn, Arcade, PlayStation };
+enum class Game { Saturn, Arcade };
 enum class Page { Disc, Controls, Picture, Ready };
 
 struct Wizard {
@@ -36,7 +37,7 @@ struct Wizard {
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
-    bool ps_supported = false, has_ps = false, ps_enabled = false, managing_games = false;
+    bool managing_games = false, use_oubu = false;
     bool has_saturn = false, has_arcade = false, editing_files = false;
     bool quit_requested = false, show_path = false;
     char path_input[2048]{};
@@ -48,7 +49,8 @@ struct Wizard {
     bool binding_gamepad = false, focus_next = true;
     bool trigger_ready[2]{};
     int volume = 85;
-    bool fullscreen = false, reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = false,
+    int window_mode = terra_window::Windowed;
+    bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = false,
          integer_scaling = false;
     int vsync = 0, reflex = 2, crt = 0, rank = 0;
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
@@ -83,7 +85,7 @@ struct Wizard {
     void handle_event(const SDL_Event &e);
     void test_audio();
     void finish_setup();
-    void launch(Game game);
+    void launch(Game game, bool ship);
     bool poll_running_game();
     void files_page();
     void controls_page();

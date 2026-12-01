@@ -117,11 +117,11 @@ def main():
     arcade.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1))
     arcade.add_argument("--output", type=Path, default=ROOT / "build" / "stv")
     arcade.add_argument("cmake", nargs="*", help="additional CMake definitions after --")
-    ps = actions.add_parser("prepare-oubu", aliases=["prepare-playstation"], help="import the Ōbu ship for both Sega engines")
-    ps.add_argument("disc", type=Path, help="Japanese SLPS-01172 CUE or CHD")
+    ps = actions.add_parser("prepare-oubu", help="import the Ōbu ship for both Sega engines")
+    ps.add_argument("folder", type=Path, help="oubu folder from the game bundle")
     actions.add_parser("prepare-media", help="import the Saturn disc audio")
     player = actions.add_parser("play", help="choose Saturn or ST-V, with the optional Ōbu ship")
-    player.add_argument("edition", choices=editions.EDITIONS, nargs="?")
+    player.add_argument("edition", choices=editions.EDITIONS, nargs="?", metavar="{saturn,stv,media}")
     player.add_argument("options", nargs=argparse.REMAINDER, help="native runtime options after --")
     actions.add_parser("generate", help="translate the game to C++")
     builder = actions.add_parser("build", help="compile the native SDL3 executable")
@@ -135,8 +135,8 @@ def main():
     elif args.action == "prepare-stv":
         from tools import stv
         stv.prepare(args.cartridge, args.bios, args.jobs, args.output.resolve(), args.cmake)
-    elif args.action in ("prepare-oubu", "prepare-playstation"):
-        editions.prepare_ship(args.disc)
+    elif args.action == "prepare-oubu":
+        editions.prepare_ship(args.folder)
     elif args.action == "prepare-media":
         from tools import collection
         collection.prepare()

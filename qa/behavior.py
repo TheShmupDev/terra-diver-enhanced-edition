@@ -150,18 +150,22 @@ def reference_stages(path):
             yield stage, seed, ticks, pads, controller
 
 
-def compare(binary, cue, reference, ship, output, unassisted=False, sample=None, on_ending=None):
-    from saturnrecomp import agent
-
+def native_replay_args(cue, ship):
     # Send ordinary controller transitions. The original menu selects the ship.
     intro = [s for s in campaign_input().split(',') if int(s.partition(':')[0]) < 2980]
     intro += {1: [], 2: ['2010:RIGHT', '2018:'],
               3: ['2008:RIGHT', '2015:', '2032:RIGHT', '2040:']}[ship]
     intro.extend(('2980:A', '2982:'))
     intro.sort(key=lambda s: int(s.partition(':')[0]))
-    args = ['--headless', '--accurate-drive', '--cue', str(cue), '--save', '-',
+    return ['--headless', '--accurate-drive', '--cue', str(cue), '--save', '-',
             '--clock', '1997-01-28T11:59:48', '--input', ','.join(intro),
             '--settings', str(ROOT / 'qa/original-video.ini')]
+
+
+def compare(binary, cue, reference, ship, output, unassisted=False, sample=None, on_ending=None):
+    from saturnrecomp import agent
+
+    args = native_replay_args(cue, ship)
     stage_ids = signatures()
     reports = {}
     stages = iter(reference_stages(reference))

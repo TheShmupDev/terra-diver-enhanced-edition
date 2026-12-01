@@ -6,23 +6,24 @@
 #include <string_view>
 #include <vector>
 #include "chooser.h"
+#include "../desktop/app_identity.h"
 #include "../desktop/collection.h"
 #include "board.h"
-#include "music.h"
-#include "special_rank.h"
+#ifdef _WIN32
+#include <SDL3/SDL_main.h>
+#endif
 
 int terra_saturn_main(int argc, char** argv);
 
 int main(int argc, char** argv) {
+    terra_set_app_identity();
     if (argc == 3 && std::string_view(argv[1]) == "--media-library")
         return terra_media_library(std::filesystem::u8path(argv[2]));
-    if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed")) return terra_edition::choose_source(argc, argv);
+    if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed" || std::string_view(argv[1]) == "--choose-sega")) return terra_edition::choose_source(argc, argv);
     std::vector<char*> args{argv[0]};
     std::string flag = "--cartridge", image;
     bool supplied = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::string_view(argv[i]) == "--special-rank") { stv_rank::enabled = true; continue; }
-        if (std::string_view(argv[i]) == "--arranged-music") { stv_arranged_music = true; continue; }
         if (std::string_view(argv[i]) == "--oubu") { stv_oubu = true; continue; }
         supplied |= std::string_view(argv[i]) == flag;
         args.push_back(argv[i]);

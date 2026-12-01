@@ -241,7 +241,7 @@ class FirmwareBody(ShipBody):
             self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]
         return lines
 
-    def _timed_statement(self, ins):
+    def _stmt(self, ins):
         original = super()._stmt(ins)
         if self.img.base == 0x06010000:
             # Video RAM fills write two longwords per iteration. The packed
@@ -273,25 +273,6 @@ class FirmwareBody(ShipBody):
         elif ins.pc in (0x00001768, 0x000017b2):
             charge = f"if (stv_timing::sound_ram(c.r[5])) {charge}"
         return f"{charge} {original}"
-
-    def _stmt(self, ins):
-        original = self._timed_statement(ins)
-        if self.img.base != 0x06004000:
-            return original
-        if ins.pc == 0x06011c3c:
-            assert ins.text == "mov.l @r2,r0"
-            # The original region switch falls through to the common rank adjustment
-            # and flag code on zero. Keep that path and publish the seven-column base.
-            return ("if (stv_rank::enabled) { st32(c.r[14], stv_rank::base(c.r[12], c.r[5], "
-                    "ld32(c.r[1]))); c.r[0] = 0; } else { " + original + " }")
-        if ins.pc == 0x06011df4:
-            assert ins.text == "mov.b @r4,r4"
-            return ("if (stv_rank::enabled) c.r[4] = stv_rank::increase(ld32(0x0608db98)); "
-                    "else { " + original + " }")
-        if ins.pc == 0x06011e58:
-            assert ins.text == "cmp/eq #6,r0"
-            return "if (stv_rank::enabled) c.t = (c.r[0] != 14); else { " + original + " }"
-        return original
 
     def _insn(self, pc):
         code, label = super()._insn(pc)
@@ -335,9 +316,7 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for header in combat_headers:
             write(header, b'#include "combat_timing.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
-        source = header.read_text()
-        header.write_text(source.replace('#include "saturn/sh2.h"',
-                                         '#include "saturn/sh2.h"\n#include "stv/special_rank.h"', 1))
+        header.write_text('#include "oubu_homing.h"\n' + header.read_text())
     finally:
         emit.Body = original_body
     subprocess.run(["cmake", "-S", GENERATED, "-B", output, "-G", "Ninja",

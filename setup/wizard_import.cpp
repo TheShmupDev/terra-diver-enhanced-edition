@@ -28,8 +28,7 @@ void Wizard::browse(bool select_file) {
             return;
         selection.open = true;
     }
-    static const SDL_DialogFileFilter arcade_filter{"Arcade ZIP", "zip"}, ps_filter{"PlayStation disc", "chd;cue;bin;img"};
-    const auto &filter = importing == Game::PlayStation ? ps_filter : arcade_filter;
+    static const SDL_DialogFileFilter filter{"Arcade ZIP", "zip"};
     if (select_file)
         SDL_ShowOpenFileDialog(picked, &selection, window, &filter, 1, nullptr, false);
     else
@@ -55,11 +54,9 @@ void Wizard::start_import(std::string path) {
                 fs::exists(source / "stvbios.zip") || arcade::installed(source)))
                 importing = Game::Arcade;
             else
-                importing = disc::looks_like_playstation(source) ? Game::PlayStation : Game::Saturn;
+                importing = Game::Saturn;
         }
         editing_files = true;
-        if (importing == Game::PlayStation && !ps_supported)
-            throw std::runtime_error("This installer needs the PlayStation runtime. Install the current playtest.");
         if (importing == Game::Arcade) {
             arcade_files.select(source);
             if (!arcade_files.complete()) {
@@ -82,8 +79,6 @@ void Wizard::start_import(std::string path) {
             try {
                 if (game == Game::Arcade)
                     arcade::import(zips, files.home / "stv", progress);
-                else if (game == Game::PlayStation)
-                    disc::import(source, files.home / "playstation/disc", progress, disc::Version::PlayStation);
                 else
                     disc::import(source, files.home / "disc", progress);
                 return std::string{};
@@ -112,7 +107,6 @@ void Wizard::poll_import() {
         error_message = import_job.get();
         if (error_message.empty()) {
             refresh_games();
-            if (importing == Game::PlayStation) ps_enabled = has_ps;
             editing_files = false;
             show_path = false;
             path_input[0] = 0;

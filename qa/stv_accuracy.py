@@ -6,12 +6,9 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
-
-from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -55,6 +52,7 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
                 core.write(0x060bda28, b'\x03')
 
         def frame():
+            from PIL import Image
             raw, w, h, pitch, fmt = core._raw
             if fmt == PIXEL_XRGB8888:
                 image = Image.frombytes('RGB', (w, h), raw, 'raw', 'BGRX', pitch)
@@ -91,6 +89,7 @@ def native(binary, cart, folder, *, hold_lives=False, field_end_from=None):
         args.extend(['--cheat', 'STV:060BDA28=03'])
     with agent.start(str(binary), args, str(folder)) as game:
         def frame():
+            from PIL import Image
             f = game.frame()
             return Image.frombytes('RGB', (f.width, f.height), f.rgb)
 
@@ -165,6 +164,7 @@ def record(args):
 
 
 def compare(args):
+    from PIL import Image, ImageChops
     with gzip.open(args.directory / 'reference.json.gz', 'rt') as f:
         ref = json.load(f)
     pixels = {}
@@ -358,41 +358,42 @@ def campaign(args):
         (folder / 'inputs').write_text(','.join(campaign_buttons(args.ship)))
         command = [args.binary, '--cartridge', args.cartridge, '--settings', '-', '--save', '-',
                    '--clock', CLOCK, '--headless', '--input', '@inputs', '--cheat', 'STV:060BDA28=03',
-                   '--progress', 'stages', '--progress-keep',
-                   '00180000:8,060e0000:16,060bda30:4,060bd9f6:1,0608da80:1',
-                   '--vblanks', str(LAST_FRAME), '--out', '.']
-        with (folder / 'log').open('wb') as log:
-            run = subprocess.run(command, cwd=folder, stdout=log, stderr=log)
-        if run.returncode:
-            raise RuntimeError((folder / 'log').read_text(errors='replace')[-1800:])
-        seen, scenes, stage_scores = [], [], []
-        previous = None
-        # The cartridge BIOS increments its battery-backed counter every VBlank.
-        # Sample both the overlay and scene so the last award is read on entry to
-        # the ending, before either ranking or a demonstration can change it.
-        with (folder / 'stages').open() as rows:
-            for row in rows:
-                field, _, signature, score, pilot, scene = row.split()
-                field = int(field)
-                if seen and field != previous + 1:
-                    raise ValueError(f'Missing cabinet refresh before {field}.')
-                previous = field
-                stage = signatures.get(bytes.fromhex(signature))
-                if stage == len(seen) + 1:
-                    if stage == 2 and int(pilot, 16) != args.ship:
-                        raise ValueError(f'The native game did not select pilot {args.ship}.')
-                    if 2 <= stage <= 6:
-                        stage_scores.append(int(score, 16))
-                    seen.append((stage, field))
-                    if stage == 7:
-                        break
-                if len(seen) == 6 and len(scenes) < len(POSTGAME_SCENES):
-                    if int(scene, 16) == POSTGAME_SCENES[len(scenes)]:
-                        if not scenes:
-                            stage_scores.append(int(score, 16))
-                        scenes.append(field)
-        if len(seen) != 7 or len(scenes) != len(POSTGAME_SCENES):
-            raise RuntimeError(f'Incomplete cartridge route. Overlays {seen}, post-game scenes {scenes}')
+                   '--out', '.']
+
+        def changes(name, ranges, last):
+            # --progress records all ranges whenever its first range changes.
+            with (folder / 'log').open('wb') as log:
+                run = subprocess.run([*command, '--progress', name, '--progress-keep', ranges,
+                                      '--vblanks', str(last)], cwd=folder, stdout=log, stderr=log)
+            if run.returncode:
+                raise RuntimeError((folder / 'log').read_text(errors='replace')[-1800:])
+            return (row.split() for row in (folder / name).read_text().splitlines())
+
+        seen, stage_scores = [], []
+        for field, signature, score, pilot in changes('overlays', '060e0000:16,060bda30:4,060bd9f6:1', LAST_FRAME):
+            stage = signatures.get(bytes.fromhex(signature))
+            if stage == len(seen) + 1:
+                if stage == 2 and int(pilot, 16) != args.ship:
+                    raise ValueError(f'The native game did not select pilot {args.ship}.')
+                if 2 <= stage <= 6:
+                    stage_scores.append(int(score, 16))
+                seen.append((stage, int(field)))
+        if len(seen) != 7:
+            raise RuntimeError(f'Incomplete cartridge route. Stage overlays reached: {seen}')
+
+        # The ending runs under the last boss overlay. Replay the same physical
+        # inputs with scene changes as the trigger to read the final score at
+        # exactly the same point as the original, before ranking or attract mode.
+        scenes = []
+        for field, scene, score in changes('scenes', '0608da80:1,060bda30:4', seen[6][1]):
+            if int(field) >= seen[5][1] and int(scene, 16) == POSTGAME_SCENES[len(scenes)]:
+                if not scenes:
+                    stage_scores.append(int(score, 16))
+                scenes.append(int(field))
+                if len(scenes) == len(POSTGAME_SCENES):
+                    break
+        if len(scenes) != len(POSTGAME_SCENES):
+            raise RuntimeError(f'Incomplete post-game scene sequence. Reached {scenes}')
     print(f'Completed {LAST_FRAME} fields. Overlay entry fields: {seen}. Ending to title: {scenes}')
     if len(stage_scores) != 6:
         raise ValueError(f'Missing arcade stage scores: {stage_scores}')

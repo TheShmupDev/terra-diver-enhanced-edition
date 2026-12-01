@@ -49,7 +49,9 @@ def check(binary, cue, work):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(5):  # Resume, VSync, Early sprites, Picture scale, CRT, Rank HUD.
+                    key('Down')  # Video options
+                    key('Return')
+                    for _ in range(4):  # Window mode, Picture scale, CRT filter, VSync, Rank HUD.
                         key('Down')
                     if launch == 0:
                         images = {'off': capture('off')}

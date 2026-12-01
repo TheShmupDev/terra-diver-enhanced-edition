@@ -29,9 +29,9 @@ struct Pad {
     }
 };
 
-enum Case { default_version, dpad, stick, reconnect, cancel };
+enum Case { default_version, dpad, stick, reconnect, cancel, toggle_ship, toggle_back };
 
-bool check(Case scenario, int expected) {
+bool check(Case scenario, std::string_view expected, const std::filesystem::path& profile) {
     std::atomic_bool expired{false};
     // A failed input must end the test even if no option was activated.
     auto timeout = SDL_AddTimer(5000, [](void* flag, SDL_TimerID, Uint32) -> Uint32 {
@@ -56,14 +56,21 @@ bool check(Case scenario, int expected) {
             SDL_SetJoystickVirtualAxis(pad.stick, SDL_GAMEPAD_AXIS_LEFTY, 0);
             SDL_Delay(100);
         }
+        if (scenario == toggle_ship || scenario == toggle_back) {
+            pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            pad.press(scenario == toggle_ship ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_START);
+            pad.press(SDL_GAMEPAD_BUTTON_DPAD_UP);
+        }
         pad.press(scenario == cancel ? SDL_GAMEPAD_BUTTON_EAST :
                   scenario == stick ? SDL_GAMEPAD_BUTTON_START : SDL_GAMEPAD_BUTTON_SOUTH);
     });
-    const int actual = terra_edition::choose(terra_edition::desktop, std::size(terra_edition::desktop));
+    std::string_view actual;
+    const int status = terra_edition::choose({terra_edition::saturn, terra_edition::stv}, actual, profile);
     input.join();
     SDL_RemoveTimer(timeout);
-    std::printf("case %d expected %d, selected %d\n", scenario, expected, actual);
-    return !expired.load() && actual == expected;
+    std::printf("case %d status %d, selected '%s'\n", scenario, status, std::string(actual).c_str());
+    return !expired.load() && status == 0 && actual == expected;
 }
 }
 
@@ -72,8 +79,13 @@ int main() {
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return 1;
-    const bool passed = check(default_version, 0) && check(dpad, 1) && check(stick, 1) &&
-                        check(reconnect, 1) && check(cancel, -1);
+    auto profile = std::filesystem::temp_directory_path() / ("terra-chooser-" + std::to_string(SDL_GetPerformanceCounter()));
+    std::filesystem::create_directory(profile);
+    const bool passed = check(default_version, "saturn", profile) && check(dpad, "stv", profile) &&
+                        check(stick, "stv", profile) && check(reconnect, "stv", profile) && check(cancel, "", profile) &&
+                        check(toggle_ship, "stv-oubu", profile) && check(default_version, "saturn-oubu", profile) &&
+                        check(toggle_back, "stv", profile) && check(default_version, "saturn", profile);
+    std::filesystem::remove_all(profile);
     SDL_Quit();
     return passed ? 0 : 1;
 }

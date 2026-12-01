@@ -42,8 +42,10 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(4):  # Resume, VSync, Reduce sprite lag, Picture scale, CRT filter.
-                        key('Down')
+                    key('Down')  # Video options
+                    key('Return')
+                    key('Down')  # Picture scale
+                    key('Down')  # CRT filter
 
                     def picture():
                         # This strip contains the paused game, outside the menu panel.

@@ -1263,32 +1263,98 @@
             "1": {
               "paired_scores": 12396,
               "reference_final_score": 492650,
-              "native_final_score": 492650
+              "native_final_score": 492650,
+              "reference_seed": 3057,
+              "native_seed_before_sync": 3057,
+              "reference_clear_field": 15482,
+              "clear_field": 15482,
+              "video": {
+                "exact": 11938,
+                "different": 458,
+                "first_different": 37,
+                "different_intervals": 0,
+                "first_different_interval": null
+              }
             },
             "2": {
               "paired_scores": 14208,
               "reference_final_score": 821120,
-              "native_final_score": 821120
+              "native_final_score": 821120,
+              "reference_seed": 15561,
+              "native_seed_before_sync": 15561,
+              "reference_clear_field": 29784,
+              "clear_field": 29763,
+              "video": {
+                "exact": 13954,
+                "different": 254,
+                "first_different": 1183,
+                "different_intervals": 23,
+                "first_different_interval": 5763
+              }
             },
             "3": {
               "paired_scores": 16938,
               "reference_final_score": 1305250,
-              "native_final_score": 1305250
+              "native_final_score": 1305250,
+              "reference_seed": 29916,
+              "native_seed_before_sync": 29895,
+              "reference_clear_field": 46837,
+              "clear_field": 46797,
+              "video": {
+                "exact": 16045,
+                "different": 893,
+                "first_different": 4,
+                "different_intervals": 17,
+                "first_different_interval": 4115
+              }
             },
             "4": {
               "paired_scores": 13624,
               "reference_final_score": 1346670,
-              "native_final_score": 1346670
+              "native_final_score": 1346670,
+              "reference_seed": 47007,
+              "native_seed_before_sync": 46965,
+              "reference_clear_field": 60536,
+              "clear_field": 60497,
+              "video": {
+                "exact": 12845,
+                "different": 779,
+                "first_different": 184,
+                "different_intervals": 1,
+                "first_different_interval": 7384
+              }
             },
             "5": {
               "paired_scores": 12905,
               "reference_final_score": 1756170,
-              "native_final_score": 1756170
+              "native_final_score": 1756170,
+              "reference_seed": 60753,
+              "native_seed_before_sync": 60714,
+              "reference_clear_field": 73524,
+              "clear_field": 73485,
+              "video": {
+                "exact": 12145,
+                "different": 760,
+                "first_different": 48,
+                "different_intervals": 0,
+                "first_different_interval": null
+              }
             },
             "6": {
               "paired_scores": 45166,
               "reference_final_score": 2724830,
-              "native_final_score": 2724830
+              "native_final_score": 2724830,
+              "reference_seed": 73779,
+              "native_seed_before_sync": 73740,
+              "reference_clear_field": 118915,
+              "clear_field": 118835,
+              "video": {
+                "exact": 41373,
+                "different": 3793,
+                "first_different": 485,
+                "different_intervals": 85,
+                "first_different_interval": 16624
+              }
             }
           },
           "native_ending_field": 118835,
@@ -1299,32 +1365,98 @@
             "1": {
               "paired_scores": 12395,
               "reference_final_score": 399030,
-              "native_final_score": 399030
+              "native_final_score": 399030,
+              "reference_seed": 3057,
+              "native_seed_before_sync": 3057,
+              "reference_clear_field": 15481,
+              "clear_field": 15481,
+              "video": {
+                "exact": 12002,
+                "different": 393,
+                "first_different": 37,
+                "different_intervals": 0,
+                "first_different_interval": null
+              }
             },
             "2": {
               "paired_scores": 14208,
               "reference_final_score": 613270,
-              "native_final_score": 613270
+              "native_final_score": 613270,
+              "reference_seed": 15561,
+              "native_seed_before_sync": 15561,
+              "reference_clear_field": 29836,
+              "clear_field": 29761,
+              "video": {
+                "exact": 13915,
+                "different": 293,
+                "first_different": 1045,
+                "different_intervals": 75,
+                "first_different_interval": 4666
+              }
             },
             "3": {
               "paired_scores": 16928,
               "reference_final_score": 1087740,
-              "native_final_score": 1087740
+              "native_final_score": 1087740,
+              "reference_seed": 29970,
+              "native_seed_before_sync": 29892,
+              "reference_clear_field": 46857,
+              "clear_field": 46772,
+              "video": {
+                "exact": 16042,
+                "different": 886,
+                "first_different": 593,
+                "different_intervals": 8,
+                "first_different_interval": 7653
+              }
             },
             "4": {
               "paired_scores": 13695,
               "reference_final_score": 1232040,
-              "native_final_score": 1232040
+              "native_final_score": 1232040,
+              "reference_seed": 47025,
+              "native_seed_before_sync": 46941,
+              "reference_clear_field": 60627,
+              "clear_field": 60542,
+              "video": {
+                "exact": 12937,
+                "different": 758,
+                "first_different": 483,
+                "different_intervals": 2,
+                "first_different_interval": 7396
+              }
             },
             "5": {
               "paired_scores": 12941,
               "reference_final_score": 1629980,
-              "native_final_score": 1629980
+              "native_final_score": 1629980,
+              "reference_seed": 60843,
+              "native_seed_before_sync": 60759,
+              "reference_clear_field": 73652,
+              "clear_field": 73566,
+              "video": {
+                "exact": 12214,
+                "different": 727,
+                "first_different": 35,
+                "different_intervals": 2,
+                "first_different_interval": 939
+              }
             },
             "6": {
               "paired_scores": 42042,
               "reference_final_score": 3075130,
-              "native_final_score": 3075130
+              "native_final_score": 3075130,
+              "reference_seed": 73908,
+              "native_seed_before_sync": 73821,
+              "reference_clear_field": 115885,
+              "clear_field": 115760,
+              "video": {
+                "exact": 39234,
+                "different": 2808,
+                "first_different": 3,
+                "different_intervals": 64,
+                "first_different_interval": 8267
+              }
             }
           },
           "native_ending_field": 115760,
@@ -1335,32 +1467,98 @@
             "1": {
               "paired_scores": 12392,
               "reference_final_score": 527750,
-              "native_final_score": 527750
+              "native_final_score": 527750,
+              "reference_seed": 3057,
+              "native_seed_before_sync": 3057,
+              "reference_clear_field": 15478,
+              "clear_field": 15478,
+              "video": {
+                "exact": 11896,
+                "different": 496,
+                "first_different": 37,
+                "different_intervals": 0,
+                "first_different_interval": null
+              }
             },
             "2": {
               "paired_scores": 14208,
               "reference_final_score": 703680,
-              "native_final_score": 703680
+              "native_final_score": 703680,
+              "reference_seed": 15558,
+              "native_seed_before_sync": 15558,
+              "reference_clear_field": 29829,
+              "clear_field": 29759,
+              "video": {
+                "exact": 13843,
+                "different": 365,
+                "first_different": 1050,
+                "different_intervals": 70,
+                "first_different_interval": 4664
+              }
             },
             "3": {
               "paired_scores": 17092,
               "reference_final_score": 1067020,
-              "native_final_score": 1067020
+              "native_final_score": 1067020,
+              "reference_seed": 29961,
+              "native_seed_before_sync": 29892,
+              "reference_clear_field": 47007,
+              "clear_field": 46934,
+              "video": {
+                "exact": 16303,
+                "different": 789,
+                "first_different": 600,
+                "different_intervals": 1,
+                "first_different_interval": 6914
+              }
             },
             "4": {
               "paired_scores": 13703,
               "reference_final_score": 1189870,
-              "native_final_score": 1189870
+              "native_final_score": 1189870,
+              "reference_seed": 47175,
+              "native_seed_before_sync": 47103,
+              "reference_clear_field": 60792,
+              "clear_field": 60712,
+              "video": {
+                "exact": 13145,
+                "different": 558,
+                "first_different": 322,
+                "different_intervals": 9,
+                "first_different_interval": 1655
+              }
             },
             "5": {
               "paired_scores": 12876,
               "reference_final_score": 2631020,
-              "native_final_score": 2631020
+              "native_final_score": 2631020,
+              "reference_seed": 61008,
+              "native_seed_before_sync": 60930,
+              "reference_clear_field": 73752,
+              "clear_field": 73671,
+              "video": {
+                "exact": 12278,
+                "different": 598,
+                "first_different": 36,
+                "different_intervals": 2,
+                "first_different_interval": 5412
+              }
             },
             "6": {
               "paired_scores": 41656,
               "reference_final_score": 4254650,
-              "native_final_score": 4254650
+              "native_final_score": 4254650,
+              "reference_seed": 74010,
+              "native_seed_before_sync": 73926,
+              "reference_clear_field": 115708,
+              "clear_field": 115581,
+              "video": {
+                "exact": 38323,
+                "different": 3333,
+                "first_different": 484,
+                "different_intervals": 112,
+                "first_different_interval": 16624
+              }
             }
           },
           "native_ending_field": 115581,
@@ -1369,7 +1567,35 @@
       },
       "paired_scores": 339373,
       "different_scores": 0,
-      "stage_end_scores_matched": 18
+      "stage_end_scores_matched": 18,
+      "state_fields": [
+        "position",
+        "ship",
+        "lives",
+        "bombs",
+        "score",
+        "rank",
+        "rng"
+      ],
+      "different_state_updates": {
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0
+      },
+      "state_test_macos_executable_sha256": "f9fc2ef3593786a7220ebb0cc643440d21bae7a3a502943a12dc297d942033c6",
+      "video_method": "The native agent latches the displayed 352x224 RGB picture at the start of vertical blank, reads the RAM update counter at field end, and compares the first picture for each update with the unmodified cartridge in Beetle. A different interval counts adjacent update numbers separated by different numbers of refreshes.",
+      "video_totals": {
+        "paired": 339373,
+        "exact": 320432,
+        "different": 18941,
+        "missing_native": 0,
+        "extra_native": 0,
+        "different_intervals": 471
+      }
     },
     "cross_platform_gameplay_video": {
       "platforms": [

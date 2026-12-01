@@ -1,5 +1,4 @@
 #include "collection.h"
-#include "collection_content.h"
 #include <SDL3/SDL.h>
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -23,7 +22,7 @@ struct Item {
     bool still;
 };
 
-std::vector<Item> catalog(const fs::path& folder, bool playstation = true) {
+std::vector<Item> catalog(const fs::path& folder) {
     std::ifstream in(folder / "index.tsv");
     std::vector<Item> items;
     std::string line;
@@ -38,7 +37,7 @@ std::vector<Item> catalog(const fs::path& folder, bool playstation = true) {
         std::string kind;
         fields >> kind;
         if (!kind.empty() && (kind != "still" || !w)) return {};
-        if (!playstation && shelf != "Saturn disc audio") continue;
+        if (shelf != "Saturn disc audio") continue;
         items.push_back({shelf, title, folder / fs::u8path(stem), w, h, kind == "still"});
     }
     return items;
@@ -149,17 +148,12 @@ std::string stamp(double seconds) {
 }
 }
 
-bool terra_has_ps_media(const std::filesystem::path& folder) {
-    const auto items = catalog(folder);
-    return std::any_of(items.begin(), items.end(), [](const auto& item) { return item.shelf.starts_with("PlayStation "); });
-}
-
-bool terra_has_media(const std::filesystem::path& folder, bool playstation) {
-    return !catalog(folder, playstation).empty();
+bool terra_has_media(const std::filesystem::path& folder) {
+    return !catalog(folder).empty();
 }
 
 int terra_media_library(const std::filesystem::path& folder) {
-    const auto items = catalog(folder, terra_content::read().value_or(true));
+    const auto items = catalog(folder);
     if (items.empty()) {
         std::fprintf(stderr, "Could not open the media library. Run port.py prepare-media.\n");
         return 2;
@@ -170,7 +164,7 @@ int terra_media_library(const std::filesystem::path& folder) {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     const auto flags = SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
-    const char* title = shelves.size() == 1 && shelves[0] == "Saturn disc audio" ? "Terra Diver · Saturn disc audio" : "Terra Diver · Music & movies";
+    const char* title = "Terra Diver · Saturn disc audio";
     if (!SDL_Init(flags) || !SDL_CreateWindowAndRenderer(title, 900, 540,
             SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::fprintf(stderr, "Media library: %s\n", SDL_GetError());
@@ -214,7 +208,7 @@ int terra_media_library(const std::filesystem::path& folder) {
         const auto* vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
-        ImGui::Begin("Music & movies", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
+        ImGui::Begin("Saturn disc audio", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
         ImGui::SetNextItemWidth(-1);
         if (shelves.size() == 1) ImGui::TextUnformatted(shelves.front().c_str());
         else if (ImGui::BeginCombo("##Shelf", shelves[shelf].c_str())) {

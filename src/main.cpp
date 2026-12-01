@@ -6,9 +6,12 @@
 #include <vector>
 #ifdef TERRA_HAS_SDL
 #include <SDL3/SDL_filesystem.h>
+#include "desktop/app_identity.h"
 #include "stv/chooser.h"
 #include "desktop/collection.h"
-#include "desktop/playstation.h"
+#ifdef _WIN32
+#include <SDL3/SDL_main.h>
+#endif
 #endif
 
 int terra_saturn_main(int argc, char** argv);
@@ -37,6 +40,7 @@ int main(int argc, char** argv) {
         bool supplied_disc = false, supplied_save = false;
         fs::path base = fs::absolute(argv[0]).parent_path();
 #ifdef TERRA_HAS_SDL
+        terra_set_app_identity();
         if (const char* location = SDL_GetBasePath()) base = fs::u8path(location);
 #endif
         std::string_view edition;
@@ -50,8 +54,7 @@ int main(int argc, char** argv) {
                 if (++i >= argc) return 2;
                 edition = argv[i];
                 if (edition != "saturn" && edition != "saturn-oubu" && edition != "stv" &&
-                    edition != "stv-oubu" && edition != "stv-music" && edition != "stv-oubu-music" && edition != "stv-ps-rules" &&
-                    edition != "media" && edition != "playstation") {
+                    edition != "stv-oubu" && edition != "media") {
                     std::fprintf(stderr, "Unknown edition %s.\n", argv[i]);
                     return 2;
                 }
@@ -64,25 +67,18 @@ int main(int argc, char** argv) {
             }
         }
 #ifdef TERRA_HAS_SDL
-        if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed")) return terra_edition::choose_source(argc, argv);
+        if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed" || std::string_view(argv[1]) == "--choose-sega")) return terra_edition::choose_source(argc, argv);
         const bool graphical_choice = argc == 1;
-        std::string selection;
         while (graphical_choice) {
-            const int choice = terra_edition::choose_content([&](bool ps) { return terra_edition::packaged(base, ps); },
-                terra_has_ps_media(base / "collection"), selection);
-            if (choice < 0) return choice == -2 ? 2 : 0;
-            edition = selection;
+            if (const int status = terra_edition::choose(terra_edition::packaged(base), edition)) return status;
+            if (edition.empty()) return 0;
             if (edition != "media") break;
             if (const int status = terra_media_library(base / "collection")) return status;
         }
         if (edition == "media") return terra_media_library(base / "collection");
-        if (edition == "playstation") return terra_play_special(base / "playstation", args, base / "playstation");
-        if (edition.starts_with("stv")) {
-            std::string ship_option = "--oubu", music_option = "--arranged-music", rank_option = "--special-rank";
-            const bool ps_rules = edition == "stv-ps-rules";
-            if (ps_rules) args.push_back(rank_option.data());
-            if (ps_rules || edition.starts_with("stv-oubu")) args.push_back(ship_option.data());
-            if (ps_rules || edition.ends_with("-music")) args.push_back(music_option.data());
+        if (edition == "stv" || edition == "stv-oubu") {
+            std::string ship_option = "--oubu";
+            if (edition == "stv-oubu") args.push_back(ship_option.data());
             fs::path folder = fs::absolute(argv[0]).parent_path();
             if (const char* base = SDL_GetBasePath()) {
                 fs::path resolved = fs::u8path(base);

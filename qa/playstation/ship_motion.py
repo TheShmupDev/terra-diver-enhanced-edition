@@ -4,9 +4,11 @@ import ctypes
 from pathlib import Path
 import shutil
 import struct
+import sys
 import tempfile
 
-from replay_rank import BUTTONS, PlayStation, menu
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / 'vendor/saturn-recomp/src')]
 from saturnrecomp import agent
 from tools.oubu import saturn_tables
 
@@ -71,6 +73,7 @@ def attack(samples, bomb):
 
 
 def playstation(args, work):
+    from replay_rank import BUTTONS, PlayStation, menu
     shutil.copyfile(args.bios, work / 'scph5500.bin')
     keys = {**BUTTONS, 'UP': 4}
     start = menu(1)
@@ -110,7 +113,34 @@ def playstation(args, work):
         game.close()
 
 
-def sega(binary, data, arcade, work, power, bomb):
+def tracking_target(age):
+    vx = 0x6400 if age % 46 < 22 else -0x9500
+    y = (10 << 16) + age * 0xb300 if age <= 154 else 384 << 16
+    return ((90 << 16) + age * vx, y, (20 << 16) + age * 0x3000, vx, 0xb300, 0x3000)
+
+
+def start_tracking(game, pool, shot_callback, homing_callback):
+    # Reuse the real primary shot the game allocated this tick. A controlled
+    # target in unused low work RAM gives both Sega programs the same input.
+    target = 0x00270000
+    bank = game.read(pool + 16 * 192, 44 * 192)
+    slot = next(i for i in range(44) if bank[i * 192] and
+                struct.unpack_from('>I', bank, i * 192 + 4)[0] == shot_callback)
+    address = pool + (16 + slot) * 192
+    shot = bytearray(192)
+    shot[0], shot[2], shot[0x99] = bank[slot * 192], 1, 1
+    struct.pack_into('>III', shot, 4, homing_callback, target, target)
+    struct.pack_into('>9i', shot, 0x34, 10 << 16, 150 << 16, 0, 0, 0, 0, 7 << 16, 130 << 16, 3 << 16)
+    struct.pack_into('>H', shot, 0x78, 2)  # HO-SEN
+    struct.pack_into('>I', shot, 0x88, target + 192)
+    game.write(address, shot)
+    entity = bytearray(192)
+    entity[0], entity[2], entity[0x90] = 1, 1, 0x20
+    game.write(target, entity + bytes(8))
+    return address, target
+
+
+def sega(binary, data, arcade, work, power, bomb, tracking=False):
     if arcade:
         args = ['--oubu', '--cartridge', str(data)]
         replay = '1950:X,1960:,2050:START,2060:,2160:RIGHT,2165:,2270:A,2280:,2700:A,2800:'
@@ -127,14 +157,28 @@ def sega(binary, data, arcade, work, power, bomb):
     positions = {}
     with agent.start(str(binary.resolve()), args, str(work)) as game:
         game.step(2400)
-        end = 350 if bomb else 275
+        end = LAUNCH + 155 if tracking else (350 if bomb else 275)
         for _ in range(2500):
             game.step()
             tick = game.read32(clock)
             if 218 <= tick <= end and tick not in positions:
                 if game.read(capacity, 2) != bytes([0, 9]):
                     raise ValueError('The replay did not select Ōbu.')
-                if bomb:
+                if tracking:
+                    if tick == 220:
+                        game.pad('A')
+                    if tick == LAUNCH:
+                        address, target = start_tracking(game, pool, callback, 0x0601d4fc if arcade else 0x060205bc)
+                        game.pad('')
+                    if tick >= LAUNCH:
+                        age = tick - LAUNCH
+                        obj = game.read(address, 192)
+                        positions[tick] = (obj[2], int.from_bytes(obj[0x70:0x72], 'big'),
+                                           *struct.unpack_from('>6i', obj, 0x34))
+                        game.write(target + 0x34, struct.pack('>6i', *tracking_target(age + 1)))
+                    else:
+                        positions[tick] = None
+                elif bomb:
                     if tick in (220, 225):
                         game.pad('B' if tick == 220 else '')
                     entities = game.read(pool + 16 * 192, 84 * 192)

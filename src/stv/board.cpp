@@ -1,7 +1,5 @@
 #include "board.h"
 #include "transfer_timing.h"
-#include "music.h"
-#include "special_rank.h"
 #include "cabinet_clock.h"
 #include "serial_eeprom.h"
 #include "host.h"
@@ -77,28 +75,16 @@ bool stv_open(const std::string& name, std::string& error) {
         error = "Import sokyugrt.zip and stvbios.zip with port.py prepare-stv.";
         return false;
     }
-    if (stv_rank::enabled) {
-        std::vector<uint8_t> rules;
-        if (!load(folder / "special-rank.bin", stv_rank::tables.size(), 0x70404256u, rules)) {
-            error = "Import the PlayStation Special Mode rank tables with port.py prepare-playstation.";
-            return false;
-        }
-        std::copy(rules.begin(), rules.end(), stv_rank::tables.begin());
-    }
-    if (stv_arranged_music && !stv_music_open(folder / "music")) {
-        error = "Import the PlayStation soundtrack using tools/arranged_music.py.";
-        return false;
-    }
     if (stv_oubu) {
         std::vector<uint8_t> ship;
         constexpr size_t art = 80 * 40 * 40;
         if (!load(folder / "oubu.bin", art + 30, 0x734b324cu, ship)) {
-            error = "Import the PlayStation Ōbu ship with port.py prepare-playstation.";
+            error = "The bundled Ōbu ship is missing or damaged.";
             return false;
         }
         std::vector<uint8_t> webs;
         if (!load(folder / "oubu-web.bin", 160, 0x6fb40c0cu, webs)) {
-            error = "Reimport the PlayStation disc to prepare the Ōbu web parameters.";
+            error = "The bundled Ōbu weapon data is missing or damaged.";
             return false;
         }
         std::copy(webs.begin(), webs.end(), terra_oubu_web_data());
@@ -138,8 +124,7 @@ bool stv_open(const std::string& name, std::string& error) {
     for (int i = 0; i < 64; ++i) backup[i] = format[i % 16];
     save_path = g_cfg.save;
     if (save_path.empty()) save_path = (fs::u8path(sat_data_dir()) / "TerraDiver" /
-                                         (stv_rank::enabled ? (stv_oubu ? "stv-oubu-special.eep" : "stv-special.eep") :
-                                            (stv_oubu ? "stv-oubu.eep" : "stv.eep"))).string();
+                                         (stv_oubu ? "stv-oubu.eep" : "stv.eep")).string();
     if (save_path != "-") {
         restore(fs::u8path(save_path), eeprom.bytes);
         restore(fs::u8path(save_path + ".bram"), backup);

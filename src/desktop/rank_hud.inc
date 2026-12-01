@@ -58,6 +58,12 @@ struct RankHistory {
 };
 static RankHistory rank_history;
 
+#ifdef TERRA_STV
+static constexpr uint32_t rank_scene = 0x0608da80, rank_tick = 0x060bd9a8, rank_value = 0x0608dba4;
+#else
+static constexpr uint32_t rank_scene = 0x0608ffb8, rank_tick = 0x060c552c, rank_value = 0x06090120;
+#endif
+
 static void observe_rank() {
     if (rank_display == RankDisplay::Off) return;
     const SH2Module* combat = nullptr;
@@ -68,16 +74,16 @@ static void observe_rank() {
             break;
         }
     }
-#ifdef TERRA_STV
-    // JUET 960821 publishes final rank at the end of 06011E50. Scene 6
-    // covers live combat. The cabinet retains stage RAM on other screens.
-    rank_history.observe(ld8(0x0608da80) == 6 ? combat : nullptr,
-                         ld32(0x060bd9a8), uint8_t(ld32(0x0608dba4)), video_frame_ns());
-#else
-    // Saturn Rev A computes rank at 060139B0.
-    rank_history.observe(combat, ld32(0x060c552c), uint8_t(ld32(0x06090120)), video_frame_ns());
+    // Both games retain the stage and its counter after a credit ends.
+    const unsigned scene = ld8(rank_scene);
+    bool playing = scene == 6;
+#ifndef TERRA_STV
+    playing |= scene == 7; // Saturn training also uses the combat dispatcher.
 #endif
+    rank_history.observe(playing ? combat : nullptr, ld32(rank_tick), uint8_t(ld32(rank_value)), video_frame_ns());
 }
+
+bool vdp2_rank_palette(bool game_over_fade, uint32_t (&palette)[16]);
 
 static void paint_rank(Frame& input) {
     if (input.w < 256 || input.h < 192) return;
@@ -86,7 +92,12 @@ static void paint_rank(Frame& input) {
     const int top = input.h / sy - 16;  // Same baseline as CREDITS.
     const int pitch = rank_width * sx;
     const int origin = top * sy * input.w + left * sx;
-    const bool showing = rank_display != RankDisplay::Off && rank_history.visible;
+    // Dispatcher phase 2 includes play and the continue countdown. Phase 6
+    // fades that playfield out, then phases 7 and 8 show the GAME OVER art.
+    const unsigned game_phase = ld8(rank_scene + 1);
+    uint32_t palette[16];
+    const bool showing = rank_display != RankDisplay::Off && rank_history.visible &&
+                         (game_phase == 2 || game_phase == 6) && vdp2_rank_palette(game_phase == 6, palette);
     // Keep just the pixels behind the HUD for a live menu toggle on a paused field.
     // A new field arrives already composed; it needs no restoration.
     for (int y = 0; y < rank_height * sy; ++y) {
@@ -97,12 +108,6 @@ static void paint_rank(Frame& input) {
     }
     rank_painted = showing;
     if (!showing) return;
-    uint32_t palette[16];
-    for (unsigned i = 0; i < 16; ++i) {
-        const auto* p = g_vdp2_cram + (0x6c0 + i) * 2;
-        const unsigned v = (unsigned(p[0]) << 8) | p[1];
-        palette[i] = ((v & 31) << 19) | (((v >> 5) & 31) << 11) | (((v >> 10) & 31) << 3);
-    }
     auto dot = [&](int x, int y, unsigned ink) {
         const int at = (top + y) * sy * input.w + (left + x) * sx;
         for (int row = 0; row < sy; ++row)

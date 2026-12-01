@@ -66,14 +66,14 @@ static void positioned_seek() {
     check(!sectors && !(irq & 0x10), "a positioned seek must not deliver sectors or raise PEND");
 }
 
-static void play(unsigned count) {
+static void play(unsigned count, uint64_t first_poll_delay = 0) {
     now = 0;
     sectors = 0;
     cd_init();
     cd_write(0x90008, 0, 2);
     command(0x1080, 400, 0x80, count);
     const uint64_t start = cd_seek_ns(150, 400, 150, nullptr);
-    advance(start);
+    advance(start + first_poll_delay);
     check(command(0) == 4, "SEEK report before first delivery");
     advance(start + 6666667);
     check(sectors == 1 && command(0) == 4, "first sector available while position still reports SEEK");
@@ -93,4 +93,6 @@ int main() {
     positioned_seek();
     play(1);
     play(3);
+    // Poll halfway into the first sector. The physical delivery deadline is unchanged.
+    play(3, sector_ns / 2);
 }

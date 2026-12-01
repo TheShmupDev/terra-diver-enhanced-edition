@@ -1,4 +1,47 @@
 // Included in the SDL host so the pause menu and startup share the active state.
+#include "app_identity.h"
+#include "window_mode.h"
+
+namespace terra_window {
+Mode current() {
+    if (!(SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN)) return Windowed;
+    return SDL_GetWindowFullscreenMode(g_win) ? Fullscreen : Borderless;
+}
+
+static bool apply(Mode mode) {
+    if (current() == mode) return true;
+    if (mode != Windowed) {
+        SDL_DisplayMode exclusive{};
+        if (mode == Fullscreen) {
+            const SDL_DisplayID display = SDL_GetDisplayForWindow(g_win);
+            const auto* desktop = SDL_GetDesktopDisplayMode(display);
+            if (!desktop || !SDL_GetClosestFullscreenDisplayMode(display, desktop->w, desktop->h,
+                    desktop->refresh_rate, true, &exclusive)) return false;
+        }
+        if (!SDL_SetWindowFullscreenMode(g_win, mode == Fullscreen ? &exclusive : nullptr)) return false;
+    }
+    return SDL_SetWindowFullscreen(g_win, mode != Windowed) && SDL_SyncWindow(g_win) && current() == mode;
+}
+
+static bool try_mode(Mode mode) {
+    const Mode previous = current();
+    if (apply(mode)) return true;
+    sat_note("Window mode %s unavailable: %s", names[mode], SDL_GetError());
+    // SDL can leave fullscreen when the display driver rejects an exclusive mode.
+    if (!apply(previous)) sat_note("Could not restore %s: %s", names[previous], SDL_GetError());
+    host_notify("Window mode unavailable", names[mode]);
+    return false;
+}
+
+void select(Mode mode) {
+    if (!try_mode(mode)) return;
+    g_settings.set("display", "fullscreen", mode == Windowed ? "false" : "true");
+    if (mode != Windowed)
+        g_settings.set("display", "exclusive_fullscreen", mode == Fullscreen ? "true" : "false");
+    if (!host_settings_save()) host_notify("Window mode could not be saved", "Check write access to the settings file.");
+}
+}
+
 static const char* const vsync_values[] = {"off", "on", "adaptive"};
 static const char* const vsync_names[] = {"Off", "On", "Adaptive"};
 static const char* const reflex_values[] = {"off", "on", "boost"};

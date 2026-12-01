@@ -1,0 +1,1837 @@
+{
+  "comparison": "Japanese Rev A Saturn disc and JUET 960821 ST-V cartridge in Beetle Saturn. Native software RGB with original sprite timing. Normal difficulty and three spare lives held during the campaign. The aligned recordings apply inputs on the original game update and align the stage-entry seed. Timing counts adjacent comparable updates within each stage. Negative ending deltas indicate an early finish. For Saturn, elapsed time starts on the first playable update and ends on the last. For ST-V, ending deltas refer to entry into the ending scene.",
+  "native_macos_sha256": {
+    "saturn": "d3b46240fef3da8b9ee3998d386f614337c91a7179dc2c400073b745be931b2d",
+    "stv": "ea38f21ef72d205a0a6c0e7c38386ffa8121c288da949bb515f9521e35448818"
+  },
+  "reference_core": "libretro/beetle-saturn-libretro@7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "aligned": {
+    "saturn": {
+      "stage_end_scores_matched": 36,
+      "score_updates_matched": 683475,
+      "pictures_compared": 683475,
+      "whole_pictures_matched": 645382,
+      "differing_update_intervals": 300,
+      "native_repeated_refreshes": 537,
+      "original_repeated_refreshes": 663,
+      "by_stage": {
+        "STG_B": {
+          "pictures_compared": 74363,
+          "whole_pictures_matched": 70118,
+          "differing_update_intervals": 0
+        },
+        "STG_O": {
+          "pictures_compared": 85608,
+          "whole_pictures_matched": 82745,
+          "differing_update_intervals": 35
+        },
+        "STG_C": {
+          "pictures_compared": 100842,
+          "whole_pictures_matched": 96856,
+          "differing_update_intervals": 1
+        },
+        "STG_A": {
+          "pictures_compared": 82347,
+          "whole_pictures_matched": 78917,
+          "differing_update_intervals": 5
+        },
+        "STG_S": {
+          "pictures_compared": 77420,
+          "whole_pictures_matched": 73817,
+          "differing_update_intervals": 27
+        },
+        "STG_L": {
+          "pictures_compared": 262895,
+          "whole_pictures_matched": 242929,
+          "differing_update_intervals": 232
+        }
+      },
+      "routes": {
+        "saturn-main-1": {
+          "stages": {
+            "STG_B": {
+              "updates": 12394,
+              "whole_pictures_matched": 11781,
+              "differing_update_intervals": 0,
+              "stage_end_score": 603890
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13834,
+              "differing_update_intervals": 7,
+              "stage_end_score": 1007170
+            },
+            "STG_C": {
+              "updates": 16940,
+              "whole_pictures_matched": 16234,
+              "differing_update_intervals": 1,
+              "stage_end_score": 1544940
+            },
+            "STG_A": {
+              "updates": 13508,
+              "whole_pictures_matched": 12887,
+              "differing_update_intervals": 2,
+              "stage_end_score": 1592860
+            },
+            "STG_S": {
+              "updates": 12813,
+              "whole_pictures_matched": 12153,
+              "differing_update_intervals": 8,
+              "stage_end_score": 2296680
+            },
+            "STG_L": {
+              "updates": 44694,
+              "whole_pictures_matched": 42167,
+              "differing_update_intervals": 29,
+              "stage_end_score": 3277630
+            }
+          },
+          "ending_refresh_delta": -35,
+          "other_state_differences": {
+            "STG_O": {
+              "enemy_records": 20
+            },
+            "STG_A": {
+              "enemy_records": 1
+            },
+            "STG_L": {
+              "enemy_records": 9
+            }
+          }
+        },
+        "saturn-main-2": {
+          "stages": {
+            "STG_B": {
+              "updates": 12394,
+              "whole_pictures_matched": 11708,
+              "differing_update_intervals": 0,
+              "stage_end_score": 270290
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13799,
+              "differing_update_intervals": 0,
+              "stage_end_score": 678970
+            },
+            "STG_C": {
+              "updates": 17297,
+              "whole_pictures_matched": 16613,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1410560
+            },
+            "STG_A": {
+              "updates": 13921,
+              "whole_pictures_matched": 13451,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1460910
+            },
+            "STG_S": {
+              "updates": 13061,
+              "whole_pictures_matched": 12460,
+              "differing_update_intervals": 16,
+              "stage_end_score": 1711370
+            },
+            "STG_L": {
+              "updates": 44203,
+              "whole_pictures_matched": 40955,
+              "differing_update_intervals": 51,
+              "stage_end_score": 2985150
+            }
+          },
+          "ending_refresh_delta": -33,
+          "other_state_differences": {
+            "STG_L": {
+              "enemy_records": 11
+            }
+          }
+        },
+        "saturn-main-3": {
+          "stages": {
+            "STG_B": {
+              "updates": 12394,
+              "whole_pictures_matched": 11667,
+              "differing_update_intervals": 0,
+              "stage_end_score": 84660
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13833,
+              "differing_update_intervals": 4,
+              "stage_end_score": 464930
+            },
+            "STG_C": {
+              "updates": 17137,
+              "whole_pictures_matched": 16453,
+              "differing_update_intervals": 0,
+              "stage_end_score": 749120
+            },
+            "STG_A": {
+              "updates": 13705,
+              "whole_pictures_matched": 13027,
+              "differing_update_intervals": 3,
+              "stage_end_score": 811810
+            },
+            "STG_S": {
+              "updates": 12954,
+              "whole_pictures_matched": 12448,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1208130
+            },
+            "STG_L": {
+              "updates": 47814,
+              "whole_pictures_matched": 43591,
+              "differing_update_intervals": 72,
+              "stage_end_score": 1487250
+            }
+          },
+          "ending_refresh_delta": -15,
+          "other_state_differences": {
+            "STG_O": {
+              "enemy_records": 2
+            },
+            "STG_L": {
+              "enemy_records": 14
+            }
+          }
+        },
+        "saturn-alt-1": {
+          "stages": {
+            "STG_B": {
+              "updates": 12393,
+              "whole_pictures_matched": 11681,
+              "differing_update_intervals": 0,
+              "stage_end_score": 363220
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13746,
+              "differing_update_intervals": 6,
+              "stage_end_score": 587120
+            },
+            "STG_C": {
+              "updates": 16031,
+              "whole_pictures_matched": 15342,
+              "differing_update_intervals": 0,
+              "stage_end_score": 887660
+            },
+            "STG_A": {
+              "updates": 13655,
+              "whole_pictures_matched": 13033,
+              "differing_update_intervals": 0,
+              "stage_end_score": 936750
+            },
+            "STG_S": {
+              "updates": 12923,
+              "whole_pictures_matched": 12208,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1638590
+            },
+            "STG_L": {
+              "updates": 40489,
+              "whole_pictures_matched": 37374,
+              "differing_update_intervals": 14,
+              "stage_end_score": 3587170
+            }
+          },
+          "ending_refresh_delta": -9,
+          "other_state_differences": {
+            "STG_S": {
+              "enemy_records": 92
+            },
+            "STG_L": {
+              "enemy_records": 4
+            }
+          }
+        },
+        "saturn-alt-2": {
+          "stages": {
+            "STG_B": {
+              "updates": 12394,
+              "whole_pictures_matched": 11684,
+              "differing_update_intervals": 0,
+              "stage_end_score": 191940
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13651,
+              "differing_update_intervals": 0,
+              "stage_end_score": 607930
+            },
+            "STG_C": {
+              "updates": 17114,
+              "whole_pictures_matched": 16462,
+              "differing_update_intervals": 0,
+              "stage_end_score": 947310
+            },
+            "STG_A": {
+              "updates": 13797,
+              "whole_pictures_matched": 13351,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1052970
+            },
+            "STG_S": {
+              "updates": 12800,
+              "whole_pictures_matched": 12185,
+              "differing_update_intervals": 3,
+              "stage_end_score": 1271730
+            },
+            "STG_L": {
+              "updates": 45040,
+              "whole_pictures_matched": 41647,
+              "differing_update_intervals": 16,
+              "stage_end_score": 1728490
+            }
+          },
+          "ending_refresh_delta": -7,
+          "other_state_differences": {
+            "STG_L": {
+              "enemy_records": 2
+            }
+          }
+        },
+        "saturn-alt-3": {
+          "stages": {
+            "STG_B": {
+              "updates": 12394,
+              "whole_pictures_matched": 11597,
+              "differing_update_intervals": 0,
+              "stage_end_score": 659530
+            },
+            "STG_O": {
+              "updates": 14268,
+              "whole_pictures_matched": 13882,
+              "differing_update_intervals": 18,
+              "stage_end_score": 912100
+            },
+            "STG_C": {
+              "updates": 16323,
+              "whole_pictures_matched": 15752,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1027910
+            },
+            "STG_A": {
+              "updates": 13761,
+              "whole_pictures_matched": 13168,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1115080
+            },
+            "STG_S": {
+              "updates": 12869,
+              "whole_pictures_matched": 12363,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1565830
+            },
+            "STG_L": {
+              "updates": 40655,
+              "whole_pictures_matched": 37195,
+              "differing_update_intervals": 50,
+              "stage_end_score": 2572990
+            }
+          },
+          "ending_refresh_delta": -16,
+          "other_state_differences": {
+            "STG_O": {
+              "enemy_records": 28
+            },
+            "STG_L": {
+              "enemy_records": 5
+            }
+          }
+        }
+      }
+    },
+    "stv": {
+      "stage_end_scores_matched": 18,
+      "score_updates_matched": 339373,
+      "pictures_compared": 339373,
+      "whole_pictures_matched": 322428,
+      "differing_update_intervals": 253,
+      "native_repeated_refreshes": 510,
+      "original_repeated_refreshes": 688,
+      "by_stage": {
+        "1": {
+          "pictures_compared": 37183,
+          "whole_pictures_matched": 35955,
+          "differing_update_intervals": 0
+        },
+        "2": {
+          "pictures_compared": 42624,
+          "whole_pictures_matched": 41791,
+          "differing_update_intervals": 91
+        },
+        "3": {
+          "pictures_compared": 50958,
+          "whole_pictures_matched": 48726,
+          "differing_update_intervals": 20
+        },
+        "4": {
+          "pictures_compared": 41022,
+          "whole_pictures_matched": 39087,
+          "differing_update_intervals": 12
+        },
+        "5": {
+          "pictures_compared": 38722,
+          "whole_pictures_matched": 36904,
+          "differing_update_intervals": 4
+        },
+        "6": {
+          "pictures_compared": 128864,
+          "whole_pictures_matched": 119965,
+          "differing_update_intervals": 126
+        }
+      },
+      "routes": {
+        "stv-main-1": {
+          "stages": {
+            "1": {
+              "updates": 12396,
+              "whole_pictures_matched": 11977,
+              "differing_update_intervals": 0,
+              "stage_end_score": 492650,
+              "clear_refresh_delta": 0
+            },
+            "2": {
+              "updates": 14208,
+              "whole_pictures_matched": 13974,
+              "differing_update_intervals": 20,
+              "stage_end_score": 821120,
+              "clear_refresh_delta": -18
+            },
+            "3": {
+              "updates": 16938,
+              "whole_pictures_matched": 16188,
+              "differing_update_intervals": 11,
+              "stage_end_score": 1305250,
+              "clear_refresh_delta": -31
+            },
+            "4": {
+              "updates": 13624,
+              "whole_pictures_matched": 12887,
+              "differing_update_intervals": 1,
+              "stage_end_score": 1346670,
+              "clear_refresh_delta": -30
+            },
+            "5": {
+              "updates": 12905,
+              "whole_pictures_matched": 12241,
+              "differing_update_intervals": 0,
+              "stage_end_score": 1756170,
+              "clear_refresh_delta": -30
+            },
+            "6": {
+              "updates": 45166,
+              "whole_pictures_matched": 41690,
+              "differing_update_intervals": 57,
+              "stage_end_score": 2724830,
+              "clear_refresh_delta": -41
+            }
+          },
+          "ending_refresh_delta": -41
+        },
+        "stv-main-2": {
+          "stages": {
+            "1": {
+              "updates": 12395,
+              "whole_pictures_matched": 12057,
+              "differing_update_intervals": 0,
+              "stage_end_score": 399030,
+              "clear_refresh_delta": 0
+            },
+            "2": {
+              "updates": 14208,
+              "whole_pictures_matched": 13934,
+              "differing_update_intervals": 34,
+              "stage_end_score": 613270,
+              "clear_refresh_delta": -34
+            },
+            "3": {
+              "updates": 16928,
+              "whole_pictures_matched": 16186,
+              "differing_update_intervals": 8,
+              "stage_end_score": 1087740,
+              "clear_refresh_delta": -44
+            },
+            "4": {
+              "updates": 13695,
+              "whole_pictures_matched": 13008,
+              "differing_update_intervals": 2,
+              "stage_end_score": 1232040,
+              "clear_refresh_delta": -44
+            },
+            "5": {
+              "updates": 12941,
+              "whole_pictures_matched": 12327,
+              "differing_update_intervals": 2,
+              "stage_end_score": 1629980,
+              "clear_refresh_delta": -45
+            },
+            "6": {
+              "updates": 42042,
+              "whole_pictures_matched": 39615,
+              "differing_update_intervals": 41,
+              "stage_end_score": 3075130,
+              "clear_refresh_delta": -70
+            }
+          },
+          "ending_refresh_delta": -70
+        },
+        "stv-main-3": {
+          "stages": {
+            "1": {
+              "updates": 12392,
+              "whole_pictures_matched": 11921,
+              "differing_update_intervals": 0,
+              "stage_end_score": 527750,
+              "clear_refresh_delta": 0
+            },
+            "2": {
+              "updates": 14208,
+              "whole_pictures_matched": 13883,
+              "differing_update_intervals": 37,
+              "stage_end_score": 703680,
+              "clear_refresh_delta": -37
+            },
+            "3": {
+              "updates": 17092,
+              "whole_pictures_matched": 16352,
+              "differing_update_intervals": 1,
+              "stage_end_score": 1067020,
+              "clear_refresh_delta": -40
+            },
+            "4": {
+              "updates": 13703,
+              "whole_pictures_matched": 13192,
+              "differing_update_intervals": 9,
+              "stage_end_score": 1189870,
+              "clear_refresh_delta": -47
+            },
+            "5": {
+              "updates": 12876,
+              "whole_pictures_matched": 12336,
+              "differing_update_intervals": 2,
+              "stage_end_score": 2631020,
+              "clear_refresh_delta": -48
+            },
+            "6": {
+              "updates": 41656,
+              "whole_pictures_matched": 38660,
+              "differing_update_intervals": 28,
+              "stage_end_score": 4254650,
+              "clear_refresh_delta": -77
+            }
+          },
+          "ending_refresh_delta": -77
+        }
+      }
+    }
+  },
+  "saturn_ranking": {
+    "original_refreshes_matched": 801,
+    "compared": 801,
+    "stage_6_turret_texture_bytes_matched": 12544
+  },
+  "stv_fixed_controller": {
+    "1": {
+      "stage_end_scores": [
+        492650,
+        800440,
+        1199650,
+        1307240,
+        1603590,
+        2672930
+      ],
+      "original_stage_end_scores": [
+        492650,
+        821120,
+        1305250,
+        1346670,
+        1756170,
+        2724830
+      ],
+      "prior_stage_end_scores": [
+        492650,
+        788010,
+        1050940,
+        1107220,
+        1885110,
+        3553870
+      ],
+      "ending_refresh": 117876,
+      "original_ending_refresh": 118915,
+      "prior_ending_refresh": 116132,
+      "first_different_stage_2_timing_update": 5763,
+      "first_different_stage_2_score_update": 7582
+    },
+    "2": {
+      "stage_end_scores": [
+        399030,
+        637020,
+        1040750,
+        1140970,
+        1335010,
+        2130670
+      ],
+      "original_stage_end_scores": [
+        399030,
+        613270,
+        1087740,
+        1232040,
+        1629980,
+        3075130
+      ],
+      "prior_stage_end_scores": [
+        399030,
+        659360,
+        1057010,
+        1157490,
+        1540120,
+        1663370
+      ],
+      "ending_refresh": 116101,
+      "original_ending_refresh": 115885,
+      "prior_ending_refresh": 115174,
+      "first_different_stage_2_timing_update": 4666,
+      "first_different_stage_2_score_update": 4765
+    },
+    "3": {
+      "stage_end_scores": [
+        527750,
+        701330,
+        1023490,
+        1188370,
+        1563040,
+        2935450
+      ],
+      "original_stage_end_scores": [
+        527750,
+        703680,
+        1067020,
+        1189870,
+        2631020,
+        4254650
+      ],
+      "prior_stage_end_scores": [
+        527750,
+        681340,
+        1003500,
+        1168380,
+        1543050,
+        2195200
+      ],
+      "ending_refresh": 115911,
+      "original_ending_refresh": 115708,
+      "prior_ending_refresh": 115181,
+      "first_different_stage_2_timing_update": 4664,
+      "first_different_stage_2_score_update": 4768
+    }
+  },
+  "stv_short_replay": {
+    "1": {
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 134
+      },
+      "pixels": {
+        "compared": 141926400,
+        "differing": 136929,
+        "worst_update": 1492,
+        "worst_differing": 4394
+      }
+    },
+    "2": {
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 125
+      },
+      "pixels": {
+        "compared": 141926400,
+        "differing": 97305,
+        "worst_update": 1228,
+        "worst_differing": 4349
+      }
+    },
+    "3": {
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 133
+      },
+      "pixels": {
+        "compared": 141926400,
+        "differing": 100907,
+        "worst_update": 1492,
+        "worst_differing": 5911
+      }
+    }
+  },
+  "cross_platform": "The final macOS and Linux builds produced identical stage, update, refresh, dimensions and full RGB hashes on all nine aligned six-stage routes.",
+  "oubu_ship": {
+    "assets": "Prepared Sega media and the recorded PS1 ship measurements.",
+    "sprite_frames_matched": 80,
+    "player_palettes_matched": 2,
+    "web_tables_matched": 2,
+    "gameplay_checks": [
+      "movement",
+      "primary shot at six power levels",
+      "bomb",
+      "homing"
+    ],
+    "six_stage_ending_reached": [
+      "Saturn",
+      "ST-V Arcade"
+    ]
+  },
+  "saturn_ordinary_lives": {
+    "1": {
+      "updates": 3806,
+      "extra_updates": 0,
+      "mismatches": {},
+      "repeated_fields": 1579,
+      "reference_repeated_fields": 1579,
+      "missing_updates": 0,
+      "final_score": 305140,
+      "reference_final_score": 305140
+    },
+    "2": {
+      "updates": 3784,
+      "extra_updates": 0,
+      "mismatches": {},
+      "repeated_fields": 1601,
+      "reference_repeated_fields": 1601,
+      "missing_updates": 0,
+      "final_score": 112820,
+      "reference_final_score": 112820
+    },
+    "3": {
+      "updates": 2570,
+      "extra_updates": 0,
+      "mismatches": {},
+      "repeated_fields": 811,
+      "reference_repeated_fields": 811,
+      "missing_updates": 0,
+      "final_score": 40760,
+      "reference_final_score": 40760
+    }
+  },
+  "saturn_fixed_controller": {
+    "comparison": "Align the original button schedule once on the first playable update of Stage 1, hold the same spare lives as the recording, and let both games set their own seeds at every stage.",
+    "routes": {
+      "main-1": {
+        "ship": 1,
+        "alternate_weapons": false,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12394,
+            "score_updates_matched": 12394,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15884,
+            "last_update": 12394,
+            "stage_end_score": 603890,
+            "reference_last_update": 12394,
+            "reference_last_refresh": 16805,
+            "reference_stage_end_score": 603890
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 4831,
+            "first_score_difference": {
+              "tick": 4832,
+              "native": 762720,
+              "reference": 762710
+            },
+            "first_controller_difference": {
+              "tick": 4772,
+              "native": 33792,
+              "reference": 32768
+            },
+            "first_refresh_difference": {
+              "tick": 4711,
+              "native": 21914,
+              "reference": 21913
+            },
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16282,
+            "reference_first_refresh": 17203,
+            "last_refresh": 30572,
+            "last_update": 14268,
+            "stage_end_score": 881980,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31498,
+            "reference_stage_end_score": 1007170
+          },
+          "STG_C": {
+            "reference_seed": 672270361,
+            "score_updates_compared": 16873,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 881980,
+              "reference": 1007170
+            },
+            "first_controller_difference": {
+              "tick": 32,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31968,
+              "reference": 31971
+            },
+            "native_seed_at_first_update": 672270361,
+            "reference_seed_at_first_update": 672270361,
+            "native_first_refresh": 31047,
+            "reference_first_refresh": 31971,
+            "last_refresh": 47919,
+            "last_update": 16873,
+            "stage_end_score": 1402650,
+            "reference_last_update": 16940,
+            "reference_last_refresh": 48911,
+            "reference_stage_end_score": 1544940
+          },
+          "STG_A": {
+            "reference_seed": 672273168,
+            "score_updates_compared": 13508,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1402650,
+              "reference": 1544940
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 16384,
+              "reference": 33792
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 49258,
+              "reference": 49329
+            },
+            "native_seed_at_first_update": 672273160,
+            "reference_seed_at_first_update": 672273168,
+            "native_first_refresh": 48337,
+            "reference_first_refresh": 49329,
+            "last_refresh": 62123,
+            "last_update": 13786,
+            "stage_end_score": 1461120,
+            "reference_last_update": 13508,
+            "reference_last_refresh": 62846,
+            "reference_stage_end_score": 1592860
+          },
+          "STG_S": {
+            "reference_seed": 672274179,
+            "score_updates_compared": 12813,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1461120,
+              "reference": 1592860
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 32768,
+              "reference": 0
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 63517,
+              "reference": 63320
+            },
+            "native_seed_at_first_update": 672274182,
+            "reference_seed_at_first_update": 672274179,
+            "native_first_refresh": 62596,
+            "reference_first_refresh": 63320,
+            "last_refresh": 75467,
+            "last_update": 12872,
+            "stage_end_score": 2051680,
+            "reference_last_update": 12813,
+            "reference_last_refresh": 76140,
+            "reference_stage_end_score": 2296680
+          },
+          "STG_L": {
+            "reference_seed": 672276549,
+            "score_updates_compared": 44694,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 2051680,
+              "reference": 2296680
+            },
+            "first_controller_difference": {
+              "tick": 6,
+              "native": 33792,
+              "reference": 32768
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 76876,
+              "reference": 76627
+            },
+            "native_seed_at_first_update": 672276553,
+            "reference_seed_at_first_update": 672276549,
+            "native_first_refresh": 75955,
+            "reference_first_refresh": 76627,
+            "last_refresh": 121857,
+            "last_update": 45770,
+            "stage_end_score": 2441570,
+            "reference_last_update": 44694,
+            "reference_last_refresh": 121383,
+            "reference_stage_end_score": 3277630
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 833,
+          "native": 604390,
+          "reference": 603890
+        }
+      },
+      "alt-1": {
+        "ship": 1,
+        "alternate_weapons": true,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12393,
+            "score_updates_matched": 12393,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15883,
+            "last_update": 12393,
+            "stage_end_score": 363220,
+            "reference_last_update": 12393,
+            "reference_last_refresh": 16804,
+            "reference_stage_end_score": 363220
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 4836,
+            "first_score_difference": {
+              "tick": 4824,
+              "native": 461680,
+              "reference": 458680
+            },
+            "first_controller_difference": {
+              "tick": 4783,
+              "native": 33792,
+              "reference": 32768
+            },
+            "first_refresh_difference": {
+              "tick": 4708,
+              "native": 21917,
+              "reference": 21918
+            },
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16281,
+            "reference_first_refresh": 17202,
+            "last_refresh": 30561,
+            "last_update": 14268,
+            "stage_end_score": 594120,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31488,
+            "reference_stage_end_score": 587120
+          },
+          "STG_C": {
+            "reference_seed": 672270361,
+            "score_updates_compared": 16031,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 594120,
+              "reference": 587120
+            },
+            "first_controller_difference": {
+              "tick": 42,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31957,
+              "reference": 31961
+            },
+            "native_seed_at_first_update": 672270360,
+            "reference_seed_at_first_update": 672270361,
+            "native_first_refresh": 31036,
+            "reference_first_refresh": 31961,
+            "last_refresh": 48236,
+            "last_update": 17201,
+            "stage_end_score": 957640,
+            "reference_last_update": 16031,
+            "reference_last_refresh": 47991,
+            "reference_stage_end_score": 887660
+          },
+          "STG_A": {
+            "reference_seed": 672272981,
+            "score_updates_compared": 13655,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 957640,
+              "reference": 887660
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 25600,
+              "reference": 1024
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 49575,
+              "reference": 48409
+            },
+            "native_seed_at_first_update": 672273172,
+            "reference_seed_at_first_update": 672272981,
+            "native_first_refresh": 48654,
+            "reference_first_refresh": 48409,
+            "last_refresh": 62355,
+            "last_update": 13701,
+            "stage_end_score": 1121460,
+            "reference_last_update": 13655,
+            "reference_last_refresh": 62064,
+            "reference_stage_end_score": 936750
+          },
+          "STG_S": {
+            "reference_seed": 672274000,
+            "score_updates_compared": 12831,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1121460,
+              "reference": 936750
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 63749,
+              "reference": 62538
+            },
+            "native_seed_at_first_update": 672274192,
+            "reference_seed_at_first_update": 672274000,
+            "native_first_refresh": 62828,
+            "reference_first_refresh": 62538,
+            "last_refresh": 75667,
+            "last_update": 12831,
+            "stage_end_score": 1572430,
+            "reference_last_update": 12923,
+            "reference_last_refresh": 75460,
+            "reference_stage_end_score": 1638590
+          },
+          "STG_L": {
+            "reference_seed": 672276532,
+            "score_updates_compared": 40489,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1572430,
+              "reference": 1638590
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 41984,
+              "reference": 20480
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 77076,
+              "reference": 75948
+            },
+            "native_seed_at_first_update": 672276562,
+            "reference_seed_at_first_update": 672276532,
+            "native_first_refresh": 76155,
+            "reference_first_refresh": 75948,
+            "last_refresh": 120290,
+            "last_update": 44080,
+            "stage_end_score": 1966210,
+            "reference_last_update": 40489,
+            "reference_last_refresh": 116474,
+            "reference_stage_end_score": 3587170
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 998,
+          "native": 365220,
+          "reference": 364220
+        }
+      },
+      "main-2": {
+        "ship": 2,
+        "alternate_weapons": false,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12394,
+            "score_updates_matched": 12394,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15884,
+            "last_update": 12394,
+            "stage_end_score": 270290,
+            "reference_last_update": 12394,
+            "reference_last_refresh": 16805,
+            "reference_stage_end_score": 270290
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 14268,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16282,
+            "reference_first_refresh": 17203,
+            "last_refresh": 30561,
+            "last_update": 14268,
+            "stage_end_score": 678970,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31482,
+            "reference_stage_end_score": 678970
+          },
+          "STG_C": {
+            "reference_seed": 672270361,
+            "score_updates_compared": 16913,
+            "score_updates_matched": 1127,
+            "first_score_difference": {
+              "tick": 1054,
+              "native": 679470,
+              "reference": 678970
+            },
+            "first_controller_difference": {
+              "tick": 46,
+              "native": 16384,
+              "reference": 17408
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31957,
+              "reference": 31955
+            },
+            "native_seed_at_first_update": 672270360,
+            "reference_seed_at_first_update": 672270361,
+            "native_first_refresh": 31036,
+            "reference_first_refresh": 31955,
+            "last_refresh": 47948,
+            "last_update": 16913,
+            "stage_end_score": 1221250,
+            "reference_last_update": 17297,
+            "reference_last_refresh": 49252,
+            "reference_stage_end_score": 1410560
+          },
+          "STG_A": {
+            "reference_seed": 672273174,
+            "score_updates_compared": 13736,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1221250,
+              "reference": 1410560
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 16384,
+              "reference": 33792
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 49287,
+              "reference": 49670
+            },
+            "native_seed_at_first_update": 672273161,
+            "reference_seed_at_first_update": 672273174,
+            "native_first_refresh": 48366,
+            "reference_first_refresh": 49670,
+            "last_refresh": 62102,
+            "last_update": 13736,
+            "stage_end_score": 1248210,
+            "reference_last_update": 13921,
+            "reference_last_refresh": 63591,
+            "reference_stage_end_score": 1460910
+          },
+          "STG_S": {
+            "reference_seed": 672274197,
+            "score_updates_compared": 12801,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1248210,
+              "reference": 1460910
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 33792,
+              "reference": 1024
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 63496,
+              "reference": 64065
+            },
+            "native_seed_at_first_update": 672274182,
+            "reference_seed_at_first_update": 672274197,
+            "native_first_refresh": 62575,
+            "reference_first_refresh": 64065,
+            "last_refresh": 75375,
+            "last_update": 12801,
+            "stage_end_score": 1462650,
+            "reference_last_update": 13061,
+            "reference_last_refresh": 77171,
+            "reference_stage_end_score": 1711370
+          },
+          "STG_L": {
+            "reference_seed": 672276738,
+            "score_updates_compared": 44203,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1462650,
+              "reference": 1711370
+            },
+            "first_controller_difference": {
+              "tick": 5,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 76784,
+              "reference": 77658
+            },
+            "native_seed_at_first_update": 672276551,
+            "reference_seed_at_first_update": 672276738,
+            "native_first_refresh": 75863,
+            "reference_first_refresh": 77658,
+            "last_refresh": 120188,
+            "last_update": 44211,
+            "stage_end_score": 2130570,
+            "reference_last_update": 44203,
+            "reference_last_refresh": 121975,
+            "reference_stage_end_score": 2985150
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 807,
+          "native": 270790,
+          "reference": 270290
+        }
+      },
+      "alt-2": {
+        "ship": 2,
+        "alternate_weapons": true,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12394,
+            "score_updates_matched": 12394,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15884,
+            "last_update": 12394,
+            "stage_end_score": 191940,
+            "reference_last_update": 12394,
+            "reference_last_refresh": 16805,
+            "reference_stage_end_score": 191940
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 14268,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16282,
+            "reference_first_refresh": 17203,
+            "last_refresh": 30549,
+            "last_update": 14268,
+            "stage_end_score": 607930,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31470,
+            "reference_stage_end_score": 607930
+          },
+          "STG_C": {
+            "reference_seed": 672270360,
+            "score_updates_compared": 16093,
+            "score_updates_matched": 893,
+            "first_score_difference": {
+              "tick": 894,
+              "native": 608430,
+              "reference": 607930
+            },
+            "first_controller_difference": {
+              "tick": 8,
+              "native": 17408,
+              "reference": 9216
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31945,
+              "reference": 31943
+            },
+            "native_seed_at_first_update": 672270360,
+            "reference_seed_at_first_update": 672270360,
+            "native_first_refresh": 31024,
+            "reference_first_refresh": 31943,
+            "last_refresh": 47116,
+            "last_update": 16093,
+            "stage_end_score": 1078720,
+            "reference_last_update": 17114,
+            "reference_last_refresh": 49056,
+            "reference_stage_end_score": 947310
+          },
+          "STG_A": {
+            "reference_seed": 672273170,
+            "score_updates_compared": 13681,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1078720,
+              "reference": 947310
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 32768,
+              "reference": 17408
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 48455,
+              "reference": 49474
+            },
+            "native_seed_at_first_update": 672272981,
+            "reference_seed_at_first_update": 672273170,
+            "native_first_refresh": 47534,
+            "reference_first_refresh": 49474,
+            "last_refresh": 61215,
+            "last_update": 13681,
+            "stage_end_score": 1114390,
+            "reference_last_update": 13797,
+            "reference_last_refresh": 63271,
+            "reference_stage_end_score": 1052970
+          },
+          "STG_S": {
+            "reference_seed": 672274192,
+            "score_updates_compared": 12800,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1114390,
+              "reference": 1052970
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 41984,
+              "reference": 17408
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 62609,
+              "reference": 63745
+            },
+            "native_seed_at_first_update": 672274001,
+            "reference_seed_at_first_update": 672274192,
+            "native_first_refresh": 61688,
+            "reference_first_refresh": 63745,
+            "last_refresh": 74579,
+            "last_update": 12892,
+            "stage_end_score": 1795170,
+            "reference_last_update": 12800,
+            "reference_last_refresh": 76547,
+            "reference_stage_end_score": 1271730
+          },
+          "STG_L": {
+            "reference_seed": 672276562,
+            "score_updates_compared": 40740,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1795170,
+              "reference": 1271730
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 21504,
+              "reference": 41984
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 75988,
+              "reference": 77034
+            },
+            "native_seed_at_first_update": 672276532,
+            "reference_seed_at_first_update": 672276562,
+            "native_first_refresh": 75067,
+            "reference_first_refresh": 77034,
+            "last_refresh": 115910,
+            "last_update": 40740,
+            "stage_end_score": 3395580,
+            "reference_last_update": 45040,
+            "reference_last_refresh": 122109,
+            "reference_stage_end_score": 1728490
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 825,
+          "native": 192440,
+          "reference": 191940
+        }
+      },
+      "main-3": {
+        "ship": 3,
+        "alternate_weapons": false,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12394,
+            "score_updates_matched": 12394,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15884,
+            "last_update": 12394,
+            "stage_end_score": 84660,
+            "reference_last_update": 12394,
+            "reference_last_refresh": 16805,
+            "reference_stage_end_score": 84660
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 4819,
+            "first_score_difference": {
+              "tick": 4819,
+              "native": 161350,
+              "reference": 161360
+            },
+            "first_controller_difference": {
+              "tick": 4798,
+              "native": 33792,
+              "reference": 32768
+            },
+            "first_refresh_difference": {
+              "tick": 4749,
+              "native": 21951,
+              "reference": 21952
+            },
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16282,
+            "reference_first_refresh": 17203,
+            "last_refresh": 30551,
+            "last_update": 14268,
+            "stage_end_score": 313420,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31477,
+            "reference_stage_end_score": 464930
+          },
+          "STG_C": {
+            "reference_seed": 672270361,
+            "score_updates_compared": 17137,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 313420,
+              "reference": 464930
+            },
+            "first_controller_difference": {
+              "tick": 3,
+              "native": 1024,
+              "reference": 17408
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31946,
+              "reference": 31950
+            },
+            "native_seed_at_first_update": 672270360,
+            "reference_seed_at_first_update": 672270361,
+            "native_first_refresh": 31025,
+            "reference_first_refresh": 31950,
+            "last_refresh": 48242,
+            "last_update": 17218,
+            "stage_end_score": 863140,
+            "reference_last_update": 17137,
+            "reference_last_refresh": 49086,
+            "reference_stage_end_score": 749120
+          },
+          "STG_A": {
+            "reference_seed": 672273171,
+            "score_updates_compared": 13609,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 863140,
+              "reference": 749120
+            },
+            "first_controller_difference": {
+              "tick": 2,
+              "native": 33792,
+              "reference": 1024
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 49581,
+              "reference": 49503
+            },
+            "native_seed_at_first_update": 672273172,
+            "reference_seed_at_first_update": 672273171,
+            "native_first_refresh": 48660,
+            "reference_first_refresh": 49503,
+            "last_refresh": 62269,
+            "last_update": 13609,
+            "stage_end_score": 963020,
+            "reference_last_update": 13705,
+            "reference_last_refresh": 63211,
+            "reference_stage_end_score": 811810
+          },
+          "STG_S": {
+            "reference_seed": 672274185,
+            "score_updates_compared": 12954,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 963020,
+              "reference": 811810
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 63662,
+              "reference": 63684
+            },
+            "native_seed_at_first_update": 672274184,
+            "reference_seed_at_first_update": 672274185,
+            "native_first_refresh": 62741,
+            "reference_first_refresh": 63684,
+            "last_refresh": 75715,
+            "last_update": 12975,
+            "stage_end_score": 1146880,
+            "reference_last_update": 12954,
+            "reference_last_refresh": 76637,
+            "reference_stage_end_score": 1208130
+          },
+          "STG_L": {
+            "reference_seed": 672276563,
+            "score_updates_compared": 44704,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1146880,
+              "reference": 1208130
+            },
+            "first_controller_difference": {
+              "tick": 19147,
+              "native": 16384,
+              "reference": 17408
+            },
+            "first_refresh_difference": {
+              "tick": 19144,
+              "native": 96267,
+              "reference": 96269
+            },
+            "native_seed_at_first_update": 672276563,
+            "reference_seed_at_first_update": 672276563,
+            "native_first_refresh": 76203,
+            "reference_first_refresh": 77124,
+            "last_refresh": 120994,
+            "last_update": 44704,
+            "stage_end_score": 1391190,
+            "reference_last_update": 47814,
+            "reference_last_refresh": 125079,
+            "reference_stage_end_score": 1487250
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 4819,
+          "native": 161350,
+          "reference": 161360
+        }
+      },
+      "alt-3": {
+        "ship": 3,
+        "alternate_weapons": true,
+        "stage_one_refresh_offset": 921,
+        "stages": {
+          "STG_B": {
+            "reference_seed": 672268344,
+            "score_updates_compared": 12394,
+            "score_updates_matched": 12394,
+            "first_score_difference": null,
+            "first_controller_difference": null,
+            "first_refresh_difference": null,
+            "native_seed_at_first_update": 672268344,
+            "reference_seed_at_first_update": 672268344,
+            "native_first_refresh": 3491,
+            "reference_first_refresh": 4412,
+            "last_refresh": 15884,
+            "last_update": 12394,
+            "stage_end_score": 659530,
+            "reference_last_update": 12394,
+            "reference_last_refresh": 16805,
+            "reference_stage_end_score": 659530
+          },
+          "STG_O": {
+            "reference_seed": 672269331,
+            "score_updates_compared": 14268,
+            "score_updates_matched": 4825,
+            "first_score_difference": {
+              "tick": 4822,
+              "native": 833410,
+              "reference": 833420
+            },
+            "first_controller_difference": {
+              "tick": 4768,
+              "native": 33792,
+              "reference": 32768
+            },
+            "first_refresh_difference": {
+              "tick": 4702,
+              "native": 21904,
+              "reference": 21905
+            },
+            "native_seed_at_first_update": 672269331,
+            "reference_seed_at_first_update": 672269331,
+            "native_first_refresh": 16282,
+            "reference_first_refresh": 17203,
+            "last_refresh": 30579,
+            "last_update": 14268,
+            "stage_end_score": 893490,
+            "reference_last_update": 14268,
+            "reference_last_refresh": 31502,
+            "reference_stage_end_score": 912100
+          },
+          "STG_C": {
+            "reference_seed": 672270361,
+            "score_updates_compared": 16323,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 893490,
+              "reference": 912100
+            },
+            "first_controller_difference": {
+              "tick": 28,
+              "native": 17408,
+              "reference": 16384
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 31974,
+              "reference": 31975
+            },
+            "native_seed_at_first_update": 672270361,
+            "reference_seed_at_first_update": 672270361,
+            "native_first_refresh": 31053,
+            "reference_first_refresh": 31975,
+            "last_refresh": 48105,
+            "last_update": 17053,
+            "stage_end_score": 1078960,
+            "reference_last_update": 16323,
+            "reference_last_refresh": 48297,
+            "reference_stage_end_score": 1027910
+          },
+          "STG_A": {
+            "reference_seed": 672273152,
+            "score_updates_compared": 13512,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1078960,
+              "reference": 1027910
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 33792,
+              "reference": 1024
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 49444,
+              "reference": 48714
+            },
+            "native_seed_at_first_update": 672273170,
+            "reference_seed_at_first_update": 672273152,
+            "native_first_refresh": 48523,
+            "reference_first_refresh": 48714,
+            "last_refresh": 62035,
+            "last_update": 13512,
+            "stage_end_score": 1238480,
+            "reference_last_update": 13761,
+            "reference_last_refresh": 62475,
+            "reference_stage_end_score": 1115080
+          },
+          "STG_S": {
+            "reference_seed": 672274007,
+            "score_updates_compared": 12762,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1238480,
+              "reference": 1115080
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 17408,
+              "reference": 37888
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 63428,
+              "reference": 62948
+            },
+            "native_seed_at_first_update": 672274180,
+            "reference_seed_at_first_update": 672274007,
+            "native_first_refresh": 62507,
+            "reference_first_refresh": 62948,
+            "last_refresh": 75268,
+            "last_update": 12762,
+            "stage_end_score": 1681320,
+            "reference_last_update": 12869,
+            "reference_last_refresh": 75816,
+            "reference_stage_end_score": 1565830
+          },
+          "STG_L": {
+            "reference_seed": 672276544,
+            "score_updates_compared": 40655,
+            "score_updates_matched": 0,
+            "first_score_difference": {
+              "tick": 1,
+              "native": 1681320,
+              "reference": 1565830
+            },
+            "first_controller_difference": {
+              "tick": 1,
+              "native": 21504,
+              "reference": 24576
+            },
+            "first_refresh_difference": {
+              "tick": 1,
+              "native": 76677,
+              "reference": 76303
+            },
+            "native_seed_at_first_update": 672276550,
+            "reference_seed_at_first_update": 672276544,
+            "native_first_refresh": 75756,
+            "reference_first_refresh": 76303,
+            "last_refresh": 120374,
+            "last_update": 44532,
+            "stage_end_score": 2232620,
+            "reference_last_update": 40655,
+            "reference_last_refresh": 117051,
+            "reference_stage_end_score": 2572990
+          }
+        },
+        "stage_2_first_score_difference_before_stage_load_change": {
+          "tick": 4822,
+          "native": 833410,
+          "reference": 833420
+        }
+      }
+    },
+    "cross_platform": "The six native macOS and Linux fixed-refresh score and timing reports agree."
+  },
+  "previous_local_build": {
+    "saturn": {
+      "whole_pictures_matched": 644008,
+      "differing_update_intervals": 296,
+      "native_repeated_refreshes": 535,
+      "ending_refresh_deltas": {
+        "saturn-main-1": -31,
+        "saturn-main-2": -28,
+        "saturn-main-3": -12,
+        "saturn-alt-1": -4,
+        "saturn-alt-2": -2,
+        "saturn-alt-3": -12
+      }
+    },
+    "stv": {
+      "whole_pictures_matched": 322124,
+      "differing_update_intervals": 253,
+      "native_repeated_refreshes": 507,
+      "ending_refresh_deltas": {
+        "stv-main-1": -41,
+        "stv-main-2": -75,
+        "stv-main-3": -75
+      }
+    }
+  },
+  "fixed_refresh_totals": {
+    "saturn": {
+      "stage_end_scores_matched": 8,
+      "stage_ends_compared": 36,
+      "final_scores_matched": 0,
+      "campaigns": 6
+    },
+    "stv": {
+      "stage_end_scores_matched": 3,
+      "stage_ends_compared": 18,
+      "final_scores_matched": 0,
+      "campaigns": 3
+    }
+  }
+}

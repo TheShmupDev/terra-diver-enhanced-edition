@@ -84,6 +84,6 @@ static void advance_commands(uint64_t now) {
 
 void vdp1_before_cpu_write() {
     if (!g_drawing || command_address == list_done) return;
-    extern uint64_t vdp1_bus_time();
-    advance_commands(vdp1_bus_time());
+    extern uint64_t master_bus_time();
+    advance_commands(master_bus_time());
 }

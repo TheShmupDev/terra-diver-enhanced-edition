@@ -145,7 +145,7 @@ def check(binary, cue, screenshot=None):
                             pad('u', 10, slot=1)
                             key('Escape')
                             # Top-right Back button in the 960 x 720 test window.
-                            click(768, 112)
+                            click(768, 229)
                             received('A', lambda: key('z', X.KeyPress))
                             key('z', X.KeyRelease)
                             # The bindings editor is the last pause row. Down wraps directly to Resume.

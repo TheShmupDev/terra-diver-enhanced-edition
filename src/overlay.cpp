@@ -1,6 +1,28 @@
 #include "saturn/sh2.h"
 #include <array>
 
+#ifdef TERRA_MACHINE_BUS
+#include "combat_timing.h"
+extern SH2Context* g_cpu;
+uint64_t onchip_phi_ns(uint64_t clocks);
+#endif
+
+uint32_t terra_cpu_io_read(uint32_t address, int size) {
+#ifdef TERRA_MACHINE_BUS
+    // The SCU B bus takes 24 SH-2 clocks per 16-bit SCSP read. A byte
+    // uses one transaction and a longword uses two. Both P0 and P1 mirror
+    // the physical address every 128 MiB.
+    const uint32_t physical = address & 0x07ffffffu;
+    if (address < 0x40000000u && physical >= 0x05a00000u && physical < 0x05b01000u &&
+        terra_timing::combat_active && !g_cpu->cpu) {
+        const unsigned clocks = size == 4 ? 48 : 24;
+        const unsigned units = (onchip_phi_ns(clocks) * terra_timing::units_per_slot + 200) / 400;
+        terra_timing::advance(*g_cpu, units);
+    }
+#endif
+    return sh2_io_read(address, size);
+}
+
 #if defined(TERRA_HAS_SDL) && !defined(TERRA_STV)
 uint16_t terra_combat_pad(unsigned port, uint16_t buffered);
 #endif

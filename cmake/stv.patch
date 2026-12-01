@@ -374,15 +374,7 @@
 +}
 --- a/sound.cpp
 +++ b/sound.cpp
-@@ -24,6 +24,7 @@
- #include "saturn.h"
- #include "state.h"
- #include "sound.h"
-+#include "music.h"
- #include "host.h"
- #include "video.h"
- #include <algorithm>
-@@ -58,6 +59,7 @@
+@@ -58,6 +58,7 @@
          return v;
      }
      if (a < 0x200000) return scsp_read(a & 0xFFF, size);
@@ -390,38 +382,6 @@
      return 0;
  }
  
-@@ -135,6 +137,7 @@
- }
- 
- void sound_tick() {
-+    if (stv_arranged_music) stv_music_commands(g_sound_ram);
-     uint64_t due = sat_now() * 441 / 10000000;   // samples at 44 100 Hz
-     while (g_samples < due) {
-         if (g_on) {
-@@ -144,6 +147,7 @@
-         int16_t cd[2], s[2];
-         cd_audio_sample(cd);
-         scsp_sample(cd[0], cd[1], s);
-+        if (stv_arranged_music) stv_music_mix(s);
-         if (s[0] | s[1]) ++g_peak_frames;
-         g_out.push_back(s[0]);
-         g_out.push_back(s[1]);
-@@ -191,6 +195,7 @@
- }
- 
- void sound_write(uint32_t a, uint32_t v, int size) {
-+    if (stv_arranged_music) stv_music_write(a, v);
-     if (a < 0x05B00000u) { mem_wr(g_sound_ram, a & 0x7FFFF, v, size); return; }
-     scsp_write(a & 0xFFF, v, size);
- }
-@@ -202,6 +207,7 @@
-     std::vector<uint8_t> cpu(m68k_state_size());
-     m68k_state_get(cpu.data());
-     s.vec(cpu);
-+    stv_music_state(s);
-     if (!s.loading) return;
-     if (cpu.size() != m68k_state_size()) state_fail("the 68000's registers are another size");
-     m68k_state_set(cpu.data());
 --- a/runtime_main.cpp
 +++ b/runtime_main.cpp
 @@ -1,7 +1,7 @@
@@ -492,3 +452,71 @@
          set_line_scroll(nbg[0], screens[0], 0, y, scrctl);
          set_line_scroll(nbg[1], screens[1], 1, y, scrctl >> 8);
          RotationLine rotated = rotation_line(rotation, line);
+--- a/onchip.cpp
++++ b/onchip.cpp
+@@ -32,6 +32,22 @@
+     bool wdt_pending;
+ };
+ static OnChip g_oc[2];
++static uint64_t master_divider_ready;
++extern uint64_t master_bus_time();
++
++// A second DIVU register access waits for the active division. Other SH-2
++// instructions can execute while it runs. Only master combat has translated
++// instruction timing fine enough to account for this stall.
++static void wait_for_divider(SH2Context& cpu) {
++    if (cpu.cpu || !master_divider_ready) return;
++    const uint64_t finish = master_divider_ready;
++    master_divider_ready = 0;
++    const uint64_t now = master_bus_time();
++    if (now < finish) {
++        const unsigned units = unsigned((finish - now) * terra_timing::units_per_slot / 400);
++        terra_timing::advance(cpu, units);
++    }
++}
+ static uint32_t g_phi_div = 65;             // the master clock's divisor for φ: 65 or 61
+
+ // Long division in 16-bit steps of b, since MSVC's runtime, which clang links on Windows, has no 128-bit divide.
+@@ -58,6 +74,7 @@
+     OnChip& o = g_oc[cpu];
+     if (cpu == 0) {
+         g_phi_div = 65;
++        master_divider_ready = 0;
+         terra_timing::combat_active = false;
+         terra_timing::pending_issue_units = 0;
+     }
+@@ -168,6 +185,10 @@
+ static void divide(OnChip& o, bool wide) {
+     const auto result = terra_divide(rd(o, 0x110, 4), rd(o, 0x114, 4),
+                                      int32_t(rd(o, 0x100, 4)), wide, (rd(o, 0x108, 4) & 2) != 0);
++    if (&o == &g_oc[0] && terra_timing::combat_active) {
++        const unsigned clocks = wide ? (result.overflow ? 6 : 39) : (result.overflow ? 8 : 40);
++        master_divider_ready = master_bus_time() + onchip_phi_ns(clocks);
++    }
+     if (result.overflow) wr(o, 0x108, rd(o, 0x108, 4) | 1, 4);
+     wr(o, 0x104, result.quotient, 4);
+     wr(o, 0x114, result.quotient, 4);
+@@ -216,6 +237,7 @@
+         return off == 0x12 ? f >> 8 : f & 0xFF;
+     }
+     if (off == 0x81 && size == 1) return (uint8_t)wdt_count(o);   // WTCNT
++    if (off >= 0x100 && off < 0x140) wait_for_divider(c);
+     uint32_t v = rd(o, off, size);
+     if (off == 0x11 && size == 1) {         // FTCSR: a slave waiting here has nothing to do
+         slave_idle_check(v);
+@@ -249,6 +271,7 @@
+     }
+     // DIVU at 0x100-0x11F and its mirror at 0x120-0x13F
+     if (off >= 0x100 && off < 0x140) {
++        wait_for_divider(c);
+         off = 0x100 + ((off - 0x100) & 0x1F);
+         wr(o, off, v, size);
+         if (off == 0x104) { wr(o, 0x114, v, 4); wr(o, 0x110, (int32_t)v < 0 ? 0xFFFFFFFFu : 0, 4); divide(o, false); }
+@@ -307,4 +330,6 @@
+         terra_timing::pending_issue_units = 0;
+         terra_timing::combat_active = false;
+     }
+-}
++    if (s.loading) master_divider_ready = 0;
++    if (!s.loading || s.pos < s.data.size()) s(master_divider_ready);
++}

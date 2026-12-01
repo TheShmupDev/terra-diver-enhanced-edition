@@ -34,6 +34,10 @@ inline bool menu_overlay_loaded() {
     return ld32(0x060E0000u) == 0x2FE62FD6u && ld32(0x060E0004u) == 0x2FC62FB6u;
 }
 
+// Combat stages load in 352-dot mode. A 400 ns scheduler slot spans
+// 11.455 SH-2 clocks, or 229 units in the decoder's fifths of a quarter clock.
+inline constexpr unsigned stage_load_poll_threshold = 229;
+
 inline bool loading_combat_stage() {
     // Rev A scene 6, state 1 decodes the new stage's assets before state 2
     // can start its first playable update.
@@ -50,12 +54,13 @@ inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     // Continue-screen tiles and the post-game initials load while a combat bank is resident.
     const bool continue_tiles =
         p_soq::saturn_load_timing && return_pc == 0x060118ECu && ld32(stack + 8) == 0x06023714u;
+    const bool stage_load = loading_combat_stage();
     const bool timed =
-        continue_tiles || loading_combat_stage() ||
+        continue_tiles || stage_load ||
         (loading_sprite_list &&
          (menu_overlay_loaded() || (return_pc == 0x0600DC60u && ld32(stack + 40) == 0x0600DDC6u &&
                                     ld32(stack + 64) == 0x06014872u)));
-    return {timed, continue_tiles ? 8u : 16u, 20, 220};
+    return {timed, continue_tiles ? 8u : 16u, 20, stage_load ? stage_load_poll_threshold : 220u};
 }
 
 inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
@@ -68,8 +73,9 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     const bool ranking = caller == 0x0600B34Cu || caller == 0x0600B350u || caller == 0x0600B35Cu;
     const bool title_image = upload && return_pc == 0x060119FEu && ld32(stack + 4) == 0x06008804u;
     const bool timed = upload && (ranking || title_image || menu_overlay_loaded());
-    if (!timed && loading_combat_stage())
-        return {true, 16, 20, 220};
+    const bool stage_load = loading_combat_stage();
+    if (!timed && stage_load)
+        return {true, 16, 20, stage_load_poll_threshold};
 
     // The training map and credit slides use a two-pass tile upload. The first
     // slide comes through the shared image dispatcher. The demo has its own ranking caller.
@@ -85,7 +91,7 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     // The unattended list uses the demo's tile transfer path. Its three
     // uploads complete one refresh earlier than a menu-speed transfer.
     const unsigned memory_clocks = attract_ranking ? 6u : menu_tiles ? 8u : ranking ? 9u : 16u;
-    return {timed, memory_clocks, menu_tiles ? 12u : 20u, poll_threshold};
+    return {timed, memory_clocks, menu_tiles ? 12u : 20u, stage_load ? stage_load_poll_threshold : poll_threshold};
 }
 
 } // namespace terra_timing

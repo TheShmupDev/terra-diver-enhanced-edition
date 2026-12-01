@@ -1,10 +1,25 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -405,15 +405,21 @@
+@@ -405,15 +405,36 @@
      return (uint32_t)out;
  }
 
 -void vdp2_compose(Frame& f) {
++bool vdp2_rank_palette(bool game_over_fade, uint32_t (&palette)[16]) {
++    constexpr unsigned text = 1u << 3, sprites = 1u << 6;
++    if (!(reg(0x00) & 0x8000) || !(reg(0x20) & text) || !(reg(0xFA) & 0x0700)) return false;
++    // Normally rank uses the NBG3 text colours. At the end of a credit the
++    // game keeps the credits text lit and fades the outgoing playfield sprites.
++    const unsigned layer = game_over_fade ? sprites : text;
++    const bool offset = reg(0x110) & layer;
++    const bool bank_b = reg(0x112) & layer;
++    for (unsigned ink = 0; ink < 16; ++ink) {
++        const uint32_t rgb = cram(0x6C0 + ink, nullptr);
++        palette[ink] = offset ? apply_offset(rgb, bank_b) : rgb;
++    }
++    return !game_over_fade || std::any_of(palette + 1, palette + 16, [](uint32_t rgb) { return rgb != 0; });
++}
++
 +void vdp2_compose_lines(Frame& f, int first_line, int end_line) {
      uint16_t tvmd = reg(0x00);
      static const int kWidths[4] = {320, 352, 640, 704};
@@ -25,7 +40,7 @@
      note_unsupported();
      const RotationBitmap rotation = rotation_bitmap();
      const uint16_t spctl = reg(0xE0);
-@@ -451,7 +457,7 @@
+@@ -451,7 +472,7 @@
      static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
      int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
      static ScanlineWorkers workers;
@@ -34,7 +49,7 @@
        auto nbg = screens;
        Pix back = back_settings, line_colour = line_settings;
        std::array<uint32_t, 704> blur; // largest field width
-@@ -542,7 +548,9 @@
+@@ -542,7 +563,9 @@
              f.px[(size_t)y * f.w + x] = rgb;
          }
        }

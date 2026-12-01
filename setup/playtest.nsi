@@ -16,11 +16,20 @@ SetCompressor /SOLID lzma
 Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  ; Earlier installers placed the PS1 runtime here. Imported discs and saves use the user's profile.
+  IfFileExists "$INSTDIR\playstation\runtime-id.txt" 0 keep_existing_files
+    RMDir /r "$INSTDIR\playstation\runtime"
+    Delete "$INSTDIR\playstation\runtime-id.txt"
+    Delete "$INSTDIR\playstation\game.toml"
+    RMDir "$INSTDIR\playstation"
+    Delete "$INSTDIR\licenses\PlayStation-LICENSE"
+    Delete "$INSTDIR\licenses\PlayStation-THIRD_PARTY_ATTRIBUTION.md"
+  keep_existing_files:
   File /r "${PAYLOAD}/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Terra Diver Playtest.lnk" "$INSTDIR\Terra Diver.exe" "" "$INSTDIR\Playtest.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayName" "Terra Diver Playtest"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayVersion" "0.3.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
@@ -36,6 +45,9 @@ Section "Uninstall"
   Delete "$INSTDIR\Game\TerraDiverSTV.exe"
   Delete "$INSTDIR\Game\SDL3.dll"
   RMDir "$INSTDIR\Game"
+  Delete "$INSTDIR\oubu\oubu.bin"
+  Delete "$INSTDIR\oubu\oubu-web.bin"
+  RMDir "$INSTDIR\oubu"
   RMDir /r "$INSTDIR\playstation"
   Delete "$INSTDIR\licenses\*.txt"
   Delete "$INSTDIR\licenses\PlayStation-LICENSE"

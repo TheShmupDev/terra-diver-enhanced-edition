@@ -1,23 +1,96 @@
 --- a/video.cpp
 +++ b/video.cpp
-@@ -72,6 +72,8 @@
+@@ -25,9 +25,8 @@
+ #include <string>
+ #include <vector>
+
+-// A line is 1708 cycles of φ at the master clock over 65 (1820 over 61 in 352-dot mode, the same
+-// time), as Mednafen counts it.
+-static const uint64_t kLineNs = 63556;
++#include "ntsc_raster.h"
++static ntsc_raster::Clock raster;
+ static const int kLines = 263;
+ static uint64_t g_line_abs;                      // raster lines since power-on
+ static uint64_t g_vblanks;
+@@ -39,7 +38,7 @@
+
+ uint64_t sat_vblanks() { return g_vblanks; }
+ uint64_t video_frame_changes() { return vdp1_frame_changes(); }
+-uint64_t video_frame_ns() { return kLineNs * kLines; }
++uint64_t video_frame_ns() { return ntsc_raster::start(kLines); }
+ uint64_t video_draws() { return vdp1_draws(); }
+
+ static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
+@@ -80,6 +79,14 @@
+     const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
  }
-
-+#include "saturn_scanout.inc"
 +
++static uint64_t scanout_line_at(uint64_t now, uint64_t& elapsed_ns) {
++    const uint64_t line = raster.line_number(now);
++    elapsed_ns = now < raster.origin_ns ? 0 : now - raster.line_time(line);
++    return line;
++}
++
++#include "saturn_scanout.inc"
+
  static bool listed(const std::string& list, const std::string& item) {
      return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
+@@ -132,9 +139,9 @@
  }
-@@ -149,6 +151,7 @@
-         if (g_line_abs * kLineNs < sync_resumes) continue;
+
+ uint64_t video_next_blanking_line(uint64_t now) {
+-    uint64_t m = now / kLineNs + 1;
++    uint64_t m = raster.line_number(now) + 1;
+     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+-    return m * kLineNs;
++    return raster.line_time(m);
+ }
+
+ // While sync is lost, wall time continues and the VDP emits no raster IRQs.
+@@ -148,23 +155,24 @@
+     const unsigned line = g_line_abs % kLines;
+     if (line >= 237 && line < 240) return sat_now();
+     const unsigned distance = (237 + kLines - line) % kLines;
+-    return (g_line_abs + distance) * kLineNs;
++    return raster.line_time(g_line_abs + distance);
+ }
+
+ void video_tick(uint64_t now) {
+-    uint64_t target = now / kLineNs;
++    uint64_t target = raster.line_number(now);
+     while (g_line_abs < target) {
+         ++g_line_abs;
+-        if (g_line_abs * kLineNs < sync_resumes) continue;
++        if (raster.line_time(g_line_abs) < sync_resumes) continue;
          int line = (int)(g_line_abs % kLines);
          if (line == 0) {
 +            scanned_lines = 0;
              field_palettes.clear();
              scu_raise(IRQ_VBLANK_OUT);
              scu_frame_event(1);
-@@ -204,6 +207,7 @@
+             // On JUET, the new command list starts on raster line zero.
+             vdp1_vblank_out();
+         }
+-        if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
++        if (line == display_lines()) vblank_in(raster.line_time(g_line_abs));
+         scu_raise(IRQ_HBLANK_IN);
+         scu_line(line);
+         if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
+@@ -196,8 +204,10 @@
+     if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
+         int line = (int)(g_line_abs % kLines);
+         // HBLANK: the last sixth of every line (about 10.9 of NTSC's 63.6 us)
+-        const uint64_t line_ns = kLineNs;
+-        bool hblank = sat_now() % line_ns >= line_ns - line_ns / 6;
++        const auto now = sat_now();
++        const auto beam = raster.line_number(now);
++        const uint64_t line_ns = raster.line_time(beam + 1) - raster.line_time(beam);
++        bool hblank = raster.elapsed_in_line(now) >= line_ns - line_ns / 6;
+         uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
+         set16(g_vdp2_regs, 0x04, tvstat);
+         set16(g_vdp2_regs, 0x0A, (uint16_t)line);
+@@ -213,6 +223,7 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -25,7 +98,7 @@
          if (p == g_vdp2_cram) {
              const unsigned line = g_line_abs % kLines;
              if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
-@@ -218,12 +222,14 @@
+@@ -227,12 +238,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
@@ -38,14 +111,16 @@
  void video_state(State& s) {
      s(g_line_abs), s(g_vblanks);
 -    if (s.loading) { sync_resumes = 0; field_palettes.clear(); }
++    if (s.loading) raster.restore_rounded_clock(g_line_abs);
 +    if (s.loading) { sync_resumes = 0; scanned_lines = 0; field_palettes.clear(); }
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -233,4 +239,5 @@
+@@ -242,4 +256,6 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }
 -}
 +    scanout_state(s);
++    if (!s.loading || s.pos < s.data.size()) s(raster.origin_ns);
 +}

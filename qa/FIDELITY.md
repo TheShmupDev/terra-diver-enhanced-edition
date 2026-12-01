@@ -2,7 +2,50 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Saturn
+## Local build, 1 December 2026
+
+The same three Sega ships played all six stages on six Saturn routes and three arcade routes. The aligned comparison holds spare lives at three, applies buttons on the matching gameplay update and uses the reference seed at each stage entry. To reproduce the original timing, turn off **Reduce input lag** on Saturn and **Reduce sprite lag** on ST-V Arcade. A picture counts only when every visible RGB pixel matches. A differing interval means the two games took different numbers of refreshes between adjacent gameplay updates in the same stage.
+
+| Stage | Saturn scores | Saturn pictures | Saturn differing intervals | Arcade scores | Arcade pictures | Arcade differing intervals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6/6 | 70,118/74,363 | 0 | 3/3 | 35,955/37,183 | 0 |
+| 2 | 6/6 | 82,745/85,608 | 35 | 3/3 | 41,791/42,624 | 91 |
+| 3 | 6/6 | 96,856/100,842 | 1 | 3/3 | 48,726/50,958 | 20 |
+| 4 | 6/6 | 78,917/82,347 | 5 | 3/3 | 39,087/41,022 | 12 |
+| 5 | 6/6 | 73,817/77,420 | 27 | 3/3 | 36,904/38,722 | 4 |
+| 6 | 6/6 | 242,929/262,895 | 232 | 3/3 | 119,965/128,864 | 126 |
+| **All stages** | **36/36** | **645,382/683,475 (94.43%)** | **300** | **18/18** | **322,428/339,373 (95.01%)** | **253** |
+
+Every cumulative score matched on all 683,475 Saturn and 339,373 arcade gameplay updates. The macOS and Linux builds also agreed with each other on every sampled refresh and picture. The local changes added 1,374 exact Saturn pictures and 304 exact arcade pictures. Saturn had 300 differing update intervals, previously 296. The arcade had 253 on both builds. Most occurred in Stage 6.
+
+During combat, the translated master SH-2 now accounts for the SCSP read wait of 24 clocks per 16-bit bus transaction. The Saturn CD drive times the first data sector from the instant a seek finishes. The stage-loading graphics decoder now uses the measured 352-dot SH-2 clock of about 28.64 MHz. This preserves the ordinary-life replay on all three Saturn ships, including all 10,160 recorded updates and the three game-over pauses. All 801 post-credits ranking pictures and all 12,544 bytes of the Stage 6 turret texture also match. The VDP1 fixes cover direct-colour transparency and end codes, palette blending, Gouraud shading and zero-size sprite commands.
+
+### Six stages with buttons on the original refresh
+
+These comparisons keep the three-life test assistance and let the game generate its own seeds. On Saturn the two machines start the input schedule together on the first playable update and retain that same offset through the ending. The arcade uses the same schedule from boot. Negative timing values mean the native game finished early. With the original input schedule, 8 of 36 Saturn stage-end scores and 3 of 18 arcade stage-end scores match. All nine final scores differ. On the aligned runs, the Saturn endings move from 2–31 refreshes early on the previous local build to 7–35 early.
+
+| Arcade ship | First different Stage 2 score update | Original final score | Previous native score | Current native score | Fixed-input ending, previous → current | Aligned ending, previous → current |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 7,582 | 2,724,830 | 3,553,870 | 2,672,930 | -2,783 → -1,039 | -41 → -41 |
+| S.O.Q.-010 | 4,765 | 3,075,130 | 1,663,370 | 2,130,670 | -711 → +216 | -75 → -70 |
+| S.O.Q.-025 | 4,768 | 4,254,650 | 2,195,200 | 2,935,450 | -527 → +203 | -75 → -77 |
+
+| Saturn ship and route | Stage-end scores matched | First different score | Original final score | Native final score | Fixed-input elapsed refresh difference | Aligned elapsed refresh difference |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004, primary | 1/6 | Stage 2, update 4,832 | 3,277,630 | 2,441,570 | +1,395 | -35 |
+| S.O.Q.-010, primary | 2/6 | Stage 3, update 1,054 | 2,985,150 | 2,130,570 | -866 | -33 |
+| S.O.Q.-025, primary | 1/6 | Stage 2, update 4,819 | 1,487,250 | 1,391,190 | -3,164 | -15 |
+| S.O.Q.-004, alternate | 1/6 | Stage 2, update 4,824 | 3,587,170 | 1,966,210 | +4,737 | -9 |
+| S.O.Q.-010, alternate | 2/6 | Stage 3, update 894 | 1,728,490 | 3,395,580 | -5,278 | -7 |
+| S.O.Q.-025, alternate | 1/6 | Stage 2, update 4,822 | 2,572,990 | 2,232,620 | +4,244 | -16 |
+
+All six Saturn routes enter Stage 2 on the original refresh after the stage-loading change. S.O.Q.-010 matches every score through Stage 2 on both routes. Its first differences are in Stage 3, at updates 1,054 and 894. S.O.Q.-004 first differs at Stage 2 update 4,832, previously 833.
+
+The Saturn fixed-refresh check reuses the existing reference recordings. Run `python3 qa/saturn_refresh_replay.py BINARY CUE REFERENCE.csv.gz OUTPUT.json --ship N` and add `--alternate-weapons` for the alternate route. The optional `--require-match` flag returns a failing exit status if the score, input, update count or refresh differs.
+
+On the separate 5,400-update arcade test, timing, ship, position, lives, bombs, score, rank and random state all matched. The current build matched 5,008 complete pictures, previously 5,017. Across those pictures 335,141 of 425,779,200 pixels differed, previously 351,668. The PS1 ship checks use prepared Sega media and recorded ship measurements. Ōbu reached the ending in both editions. [Results by ship, route and stage](refresh-parity-results.json)
+
+## Previously packaged Saturn build
 
 On Normal difficulty, all three ships reached every boss on two controller routes. All 683,475 score updates and all 36 stage-end scores matched. Each stage began with the same clock seed as its reference, and the campaign test held spare lives at three. The separate ordinary-life replays matched all 10,160 Stage 1 updates, including the game-over pauses of 872, 894 and 812 refreshes for S.O.Q.-004, -010 and -025.
 
@@ -26,7 +69,7 @@ The table samples the native game at the start of vertical blanking, just after 
 
 Use **Reduce input lag Off** to reproduce the original controller and sprite timing. Movement and firing first appeared four refreshes after input in that mode, and two refreshes after input with the option on. Windows, macOS and Linux agreed for all three ships. A separate accelerated-drive replay produced 31 identical cross-platform screenshots over 180,000 refreshes. [Saturn results by ship, route and stage](campaign-fidelity-results.json)
 
-## ST-V Arcade
+## Previously packaged ST-V Arcade build
 
 On the short combat replay, Stage 1 begins on refresh 2,805 for all three ships. Movement, timing, lives, bombs, score, rank and random state match on all 5,400 updates. 5,013 pictures match every pixel. Across all 425,779,200 pixels, 273,753 differ. Windows, macOS and Linux produce identical pictures on these replays.
 
@@ -40,7 +83,23 @@ The longer replay applies fixed controller inputs by refresh, holds three spare 
 
 The first ship previously reached the arcade ending 1,000 refreshes early on the same fixed-input route. The current build reaches it 3,760 early. Its opening picture is closer to the cartridge, but the full run has a larger timing error.
 
-A second replay applied each button on the same **game update** and supplied the original stage-entry random seed. All 339,373 score samples and all 18 stage-end scores then matched. The port calculates those scores in gameplay. Even on these aligned routes the endings arrived 80 to 127 refreshes early.
+A second replay applied each button on the same **game update** and supplied the original stage-entry random seed. On all 339,373 updates the port matched the cartridge's player position, ship, spare lives, bomb stock, score, rank and random state. All 18 stage-end scores matched, including the three complete-game scores above. The port calculates every score in gameplay. On these aligned routes the endings arrived 80, 125 and 127 refreshes early for S.O.Q.-004, -010 and -025 respectively.
+
+Stages 1 and 2 naturally produced the original seed on all three ships. Aligning the controller alone recovered every Stage 2 score. At Stage 3 entry the native seeds were already 21, 78 and 69 counts behind the cartridge for the three ships.
+
+The aligned comparison captured the displayed picture at the start of vertical blank and read gameplay state at the reference core's later blanking scanline. Every original update had a paired native picture. Of these, 320,432 matched every pixel (94.42%). All three ships first differed on Stage 1 update 37. On S.O.Q.-004 that difference was 22 pixels on scanline 29, and the next eight pictures matched every pixel. The interval between adjacent gameplay updates differed 471 times across the six-stage runs.
+
+| Stage | Whole pictures matched | Pictures compared | Differing update intervals |
+| --- | ---: | ---: | ---: |
+| 1 | 35,836 | 37,183 | 0 |
+| 2 | 41,712 | 42,624 | 168 |
+| 3 | 48,390 | 50,958 | 26 |
+| 4 | 38,927 | 41,022 | 12 |
+| 5 | 36,637 | 38,722 | 4 |
+| 6 | 118,930 | 128,864 | 261 |
+| **All stages** | **320,432** | **339,373** | **471** |
+
+### Pictures with fixed controller timing
 
 | Stage | Whole pictures matched | Paired updates | Original-only updates | Native-only updates |
 | --- | ---: | ---: | ---: | ---: |
@@ -60,4 +119,15 @@ Use the unfiltered software picture and original sprite timing. The scripts acce
 
 - For Saturn, use [behavior.py](behavior.py) for controller traces, [behavior_boundary.py](behavior_boundary.py) for same-instruction enemy and score checks, and [campaign_video_trace.py](campaign_video_trace.py) for every gameplay picture. [campaign_pixels.py](campaign_pixels.py) counts differing RGB pixels in timestamped samples.
 - For the Stage 6 textures and ranking sequence, run `python3 qa/credits_timing.py /path/to/TerraDiver /path/to/game.cue /path/to/ship-one.csv.gz --sprite-uploads`. Add `--stage-frames` to check the six fixed pictures. The three currently differing checkpoints are listed in the Saturn results.
-- For arcade, use [stv_accuracy.py](stv_accuracy.py) to reproduce the short replay or the long score route. Use [stv_campaign_video.py](stv_campaign_video.py) to record and compare every picture. Both capture commands accept `--ship` and `--last-stage`.
+- For arcade, use [stv_accuracy.py](stv_accuracy.py) for the short replay or the long score route. On the short replay, `compare --report-only` prints the measurements and `compare --check-baseline` checks the previously packaged build’s limits. The December build exceeds some of those picture limits. The [campaign video recorder](stv_campaign_video.py) accepts `--ship` and `--last-stage` for both native and reference captures.
+
+To reproduce the aligned arcade replay, record the reference cartridge first, then run the native game against that recording. Select the same ship number in both commands. Add `--require-exact-timing` to the comparison to fail on a different update interval or stage-clear refresh as well as a score or state difference. The optional video trace hashes the displayed 352 × 224 RGB picture at each gameplay update.
+
+```sh
+python3 qa/stv_score_replay.py record /path/to/beetle_core /path/to/bios /path/to/sokyugrt.zip \
+  /path/to/cartridge.bin /path/to/cabinet.bin private/original.csv.gz --ship 1
+python3 qa/stv_score_replay.py compare /path/to/TerraDiverSTV /path/to/cartridge.bin \
+  private/original.csv.gz private/aligned.json --ship 1 --video-out private/aligned-pictures.csv.gz
+```
+
+Use `qa/stv_campaign_video.py report` with the original cartridge picture trace and the aligned picture trace to compare every displayed pixel. The [Ōbu ship replay](../playstation/README.md) checks both Sega editions against the recorded PS1 ship measurements using only prepared Sega files.

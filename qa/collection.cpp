@@ -12,14 +12,6 @@ int main(int argc, char** argv) {
     SDL_Renderer* renderer = nullptr;
     if (!SDL_CreateWindowAndRenderer("Media QA", 320, 240, SDL_WINDOW_HIDDEN, &window, &renderer)) return 2;
     auto items = catalog(fs::u8path(argv[1]));
-    auto sega = catalog(fs::u8path(argv[1]), false);
-    const auto saturn = std::count_if(items.begin(), items.end(), [](const auto& item) {
-        return item.shelf == "Saturn disc audio";
-    });
-    if (!terra_has_ps_media(fs::u8path(argv[1])) || sega.size() != size_t(saturn) ||
-        std::any_of(sega.begin(), sega.end(), [](const auto& item) { return item.shelf != "Saturn disc audio"; }))
-        return 1;
-    std::printf("%zu Saturn recordings available with PlayStation skipped.\n", sega.size());
     std::set<fs::path> visited;
     int films = 0, stills = 0;
     for (const auto& item : items) {
@@ -51,5 +43,5 @@ int main(int argc, char** argv) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return films == 12 && stills == 5 && (items.size() == 119 || items.size() == 68) ? 0 : 1;
+    return films == 0 && stills == 0 && items.size() == 51 ? 0 : 1;
 }

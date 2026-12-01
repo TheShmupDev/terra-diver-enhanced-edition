@@ -1,6 +1,6 @@
 --- a/agent.cpp
 +++ b/agent.cpp
-@@ -25,6 +25,10 @@
+@@ -25,6 +25,12 @@
  #if !defined(MSG_NOSIGNAL)
  #define MSG_NOSIGNAL 0                      // macOS: a write to a closed socket raises SIGPIPE instead
  #endif
@@ -8,10 +8,24 @@
 +// A comparison can sample the same part of VBlank as the reference core.
 +bool video_at_reference_field_end();
 +static bool sample_field_end;
++extern bool agent_latch_video;
++const Frame& video_latched_frame();
 
  static uint64_t g_until = 1;              // the VBlank the run pauses at next
  static std::string g_in;
-@@ -95,6 +99,7 @@
+@@ -84,8 +90,9 @@
+ }
+
+ static void send_frame() {
+-    static Frame f;
+-    vdp2_compose(f);
++    static Frame live;
++    if (!agent_latch_video) vdp2_compose(live);
++    const Frame& f = agent_latch_video ? video_latched_frame() : live;
+     say("frame " + std::to_string(f.w) + " " + std::to_string(f.h));
+     std::string rgb;
+     rgb.reserve(f.px.size() * 3);
+@@ -95,6 +102,7 @@
 
  void agent_poll() {
      if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
@@ -19,7 +33,7 @@
      say("vblank " + std::to_string(sat_vblanks()));
      std::string line;
      while (read_line(line)) {
-@@ -107,7 +112,14 @@
+@@ -107,7 +115,15 @@
              g_until = sat_vblanks() + n;
              return;
          }
@@ -27,10 +41,11 @@
 +        if (cmd == "sample-phase") {
 +            std::string phase;
 +            args >> phase;
-+            if (phase == "field-end" || phase == "vblank") {
-+                sample_field_end = phase == "field-end";
++            if (phase == "field-end" || phase == "field-end-video" || phase == "vblank") {
++                sample_field_end = phase != "vblank";
++                agent_latch_video = phase == "field-end-video";
 +                say("ok");
-+            } else say("error sample-phase expects field-end or vblank");
++            } else say("error sample-phase expects field-end, field-end-video or vblank");
 +        } else if (cmd == "pad") {
              std::string spec, error;
              args >> spec;
