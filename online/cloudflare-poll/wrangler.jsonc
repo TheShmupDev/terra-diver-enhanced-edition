@@ -3,6 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
+  "assets": { "directory": "./public" },
   "preview_urls": false,
   "routes": [{ "pattern": "shmupdev.com/*", "zone_name": "shmupdev.com" }],
   "vars": {
