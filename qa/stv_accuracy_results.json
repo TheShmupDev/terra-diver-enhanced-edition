@@ -1370,6 +1370,28 @@
       "paired_scores": 339373,
       "different_scores": 0,
       "stage_end_scores_matched": 18
+    },
+    "cross_platform_gameplay_video": {
+      "platforms": [
+        "macOS arm64",
+        "Linux x86_64"
+      ],
+      "updates": 338808,
+      "method": "Fixed controller inputs by refresh. All CSV bytes matched, including the stage, update number, refresh number and complete RGB hash. Capture ends with the final playable boss update.",
+      "ships": {
+        "1": {
+          "updates": 111568,
+          "sha256_uncompressed_csv": "19d934ec8ef1d1d0eefda73f27750924909d74c670cfad5f2cf91c42d45bd301"
+        },
+        "2": {
+          "updates": 114516,
+          "sha256_uncompressed_csv": "986a7d1b059190941bfe3acd9c282918c1f8ad140ec751bc936b28188cf56465"
+        },
+        "3": {
+          "updates": 112724,
+          "sha256_uncompressed_csv": "57f5a300083a56c6c77071cf5a28e2c8cebd0cdfd84c554b5349329e2346b5c8"
+        }
+      }
     }
   },
   "platforms": {

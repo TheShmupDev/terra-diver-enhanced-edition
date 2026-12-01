@@ -52,7 +52,7 @@ A second replay applied each button on the same **game update** and supplied the
 | 6 | 0 | 125,697 | 3,167 | 3,238 |
 | **All stages** | **51,953** | **335,064** | **4,309** | **3,744** |
 
-The comparison pairs the first complete picture for each stage and update number. Later pictures include the differences in gameplay that accumulated earlier in the run. The per-stage data also records the first and last refresh, the duration and the first differing update interval. [Arcade results by ship and stage](stv_accuracy_results.json)
+The comparison pairs the first complete picture for each stage and update number. The native macOS and Linux runs agreed on the refresh and every RGB pixel of all 338,808 gameplay pictures. Later differences from the cartridge include changes in gameplay that accumulated earlier in the run. The per-stage data also records the first and last refresh, the duration and the first differing update interval. [Arcade results by ship and stage](stv_accuracy_results.json)
 
 ## Reproduce the comparisons
 
