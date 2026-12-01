@@ -72,6 +72,8 @@ Both originals were recorded again with S.O.Q.-004 on Normal and three spare liv
 
 Saturn matched all 115,149 score samples and reached the ending 20 refreshes early. ST-V matched the first four stage-end scores. Its Stage 2 seed and every Stage 2 score matched, but it started Stage 3 119 refreshes early with a different seed. At Stage 3 update 854 the cartridge had 8,000 points and the port had 7,000. The port finished 323 refreshes early. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
 
+In that ST-V run the first Stage 2 refresh difference was at update 4,692. On the preceding frame, the object update took 12.033 ms on the original and 10.648 ms on the port. Preparing the draw took 3.902 ms and 3.243 ms respectively. Submitting it took 0.710 ms and 0.339 ms. The original then spent 16.783 ms in the wait before the next object update. The port spent 2.486 ms there.
+
 To reproduce the test, record ship 1 with `--steady-fire` in `qa/behavior.py record` and `qa/stv_score_replay.py record`. Name the recordings `steady-saturn-original.csv.gz` and `steady-stv-original.csv.gz`. Run the six-stage command above with those recording directories and `--steady-fire`.
 
 ## Earlier six-stage picture and timing comparison, 1 December 2026
