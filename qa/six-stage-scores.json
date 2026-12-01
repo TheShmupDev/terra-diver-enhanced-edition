@@ -776,7 +776,7 @@
     {
       "edition": "ST-V",
       "ship": 1,
-      "weapons": "primary",
+      "weapons": "alternate",
       "recording_sha256": "1be0c458c2fa6b4dfcfb1da5515f2365488a364aaf6bafd734048fca2af39315",
       "stages": [
         {
@@ -910,7 +910,7 @@
     {
       "edition": "ST-V",
       "ship": 2,
-      "weapons": "primary",
+      "weapons": "alternate",
       "recording_sha256": "d3574229194764b9d1e11921c0db419b75ed3b24f75205e6e07618fc73bdcb5b",
       "stages": [
         {
@@ -1044,7 +1044,7 @@
     {
       "edition": "ST-V",
       "ship": 3,
-      "weapons": "primary",
+      "weapons": "alternate",
       "recording_sha256": "1ed526a485e7537b5ef0f42657d079275ae265cc85809047f75fac3b4a1bd8c3",
       "stages": [
         {

@@ -33,9 +33,9 @@ Saturn matched **11 of 36 stage-end scores**, up from 9. ST-V matched **3 of 18*
 | Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 2,704,950 | 2, update 996 | +3,805 |
 | Saturn | S.O.Q.-010 | Alternate | 3/6 | 1,728,490 | 2,645,650 | 4, update 560 | -894 |
 | Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 2,974,970 | 2, update 822 | +3,217 |
-| ST-V | S.O.Q.-004 | Primary | 1/6 | 2,724,830 | 2,374,040 | 2, update 7,582 | -3,426 |
-| ST-V | S.O.Q.-010 | Primary | 1/6 | 3,075,130 | 2,350,840 | 2, update 4,758 | +2,007 |
-| ST-V | S.O.Q.-025 | Primary | 1/6 | 4,254,650 | 2,595,060 | 2, update 4,765 | +1,295 |
+| ST-V | S.O.Q.-004 | Alternate | 1/6 | 2,724,830 | 2,374,040 | 2, update 7,582 | -3,426 |
+| ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,350,840 | 2, update 4,758 | +2,007 |
+| ST-V | S.O.Q.-025 | Alternate | 1/6 | 4,254,650 | 2,595,060 | 2, update 4,765 | +1,295 |
 
 Saturn S.O.Q.-010 primary matched all 57,880 scores and update refreshes through Stage 4, which ended at 1,460,910. Stage 5 also started on the original refresh with its original seed. The port first advanced one refresh early at update 5,157. The scores first differed at update 5,183, with 1,527,960 on the port and 1,527,980 on the original. The alternate route matched through Stage 3. The other Saturn ships entered Stage 2 one or two refreshes early. Both editions generated the original Stage 2 seed on every route.
 
@@ -56,6 +56,23 @@ Run the original-refresh check with the six Rev A and three JUET recordings. It 
 ```sh
 python3 qa/six_stage_scores.py SATURN_BINARY CUE SATURN_RECORDINGS STV_BINARY CARTRIDGE STV_RECORDINGS results.json
 ```
+
+### Independent six-stage run with A held
+
+Both originals were recorded again with S.O.Q.-004 on Normal and three spare lives held. The ship stayed stationary. The controller held A from the first scripted combat input through the ending. The ports used the original refresh schedule and generated their own stage seeds.
+
+| Stage | Saturn disc | Saturn port | ST-V cartridge | ST-V port |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 6,000 | 6,000 | 5,000 | 5,000 |
+| 2 | 8,000 | 8,000 | 7,000 | 7,000 |
+| 3 | 11,000 | 11,000 | 12,000 | 12,000 |
+| 4 | 11,800 | 11,800 | 12,800 | 12,800 |
+| 5 | 62,800 | 62,800 | 63,800 | 62,800 |
+| 6 | 865,800 | 865,800 | 863,800 | 864,800 |
+
+Saturn matched all 115,149 score samples and reached the ending 20 refreshes early. ST-V matched the first four stage-end scores. Its Stage 2 seed and every Stage 2 score matched, but it started Stage 3 119 refreshes early with a different seed. At Stage 3 update 854 the cartridge had 8,000 points and the port had 7,000. The port finished 323 refreshes early. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
+
+To reproduce the test, record ship 1 with `--steady-fire` in `qa/behavior.py record` and `qa/stv_score_replay.py record`. Name the recordings `steady-saturn-original.csv.gz` and `steady-stv-original.csv.gz`. Run the six-stage command above with those recording directories and `--steady-fire`.
 
 ## Earlier six-stage picture and timing comparison, 1 December 2026
 
