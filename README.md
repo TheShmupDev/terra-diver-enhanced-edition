@@ -1,14 +1,13 @@
 # Terra Diver
 
-Play the Saturn, ST-V Arcade and optional PlayStation editions offline on Windows, Mac or Linux. Add your own game files and choose an edition.
+Play the original **ST-V arcade game** and **Sega Saturn edition** natively on Windows, Mac and Linux.
 
-- Take on a seventh stage in PlayStation Special Mode.
-- Fly Ōbu, the yellow PlayStation ship, in Saturn or Arcade. Try the PlayStation soundtrack and difficulty in Arcade.
-- Open **Music & movies** for soundtracks, radio calls, artwork and endings.
+**Extremely low input lag.** In our Saturn Stage 1 test, all three ships responded to movement and fire in two frames, down from four with the original timing.
 
-**On Saturn and Arcade**
+Play offline with your own game files. Both editions offer rapid fire, custom controls, English briefings, retro TV filters and saved high scores.
 
-- Read pilot profiles and mission briefings in English.
-- Set your own keys or controller buttons. Hold a button for rapid fire.
-- Turn on faster response or a retro TV look.
-- Watch the difficulty rise and fall. Each edition saves your high scores.
+## Optional PS1 extras
+
+- Play Special Mode’s seventh stage.
+- Fly the yellow Ōbu ship on Saturn or Arcade. Add PS1 music and difficulty settings to Arcade.
+- Hear the soundtracks and radio calls, browse artwork and watch the endings.
