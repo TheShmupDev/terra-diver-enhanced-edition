@@ -16,7 +16,7 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 
 Open **Play Terra Diver.command** and select **Enhanced Edition**, or run `python3 port.py play enhanced`. Enhanced starts from the ST-V cartridge, including its explosion sounds and arcade difficulty. With the PlayStation ship imported, cycle past the third pilot to select Ōbu.
 
-Open **Esc → Enhancements** to set each bomb fix independently, then choose **Restart game**. All three start enabled.
+Open **Esc → Bug fixes** to set each bomb fix independently, then choose **Restart game**. All three start enabled.
 
 | Switch | What changes |
 | --- | --- |
@@ -26,7 +26,7 @@ Open **Esc → Enhancements** to set each bomb fix independently, then choose **
 
 Missing a bomb pickup resets the bonus progression. The corrected sequence is 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000. The original programmer described the counter error, and the wiki documents the skipped tiers and stock limit. [Raizing interview](https://shmuplations.com/raizing/) · [Shmups Wiki](https://shmups.wiki/library/Soukyugurentai)
 
-The same menu offers **Saturn soundtrack mix** and **Saturn bullet graphics** independently. The music option uses the Saturn volume levels for the 20 shared game cues. The graphics option reads projectile art from the imported Japanese Rev A disc. The 16 common enemy-bullet frames match the ST-V art pixel for pixel on the media tested. Both options default to ST-V.
+**Esc → Enhancements** offers **Saturn soundtrack mix** and **Saturn bullet graphics** independently. The music option uses the Saturn volume levels for the 20 shared game cues. The graphics option reads projectile art from the imported Japanese Rev A disc. The 16 common enemy-bullet frames match the ST-V art pixel for pixel on the media tested. Both options default to ST-V.
 
 **Esc → No slowdown** has its own Enhanced setting. Choose English or Japanese under **Language**. **Practise** offers all six stages and bosses, ship selection, rank, shot power, lives and retries. With extended stock enabled you can start with up to 99 bombs. Enhanced has separate local scores and save slots. To load a slot, use the bomb and media settings it was saved with. Replay recording and verified online score uploads currently support the original editions.
 

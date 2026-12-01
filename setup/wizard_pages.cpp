@@ -259,6 +259,7 @@ void Wizard::ready_page() {
             if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
         };
         for (const auto& item : enhanced::options) {
+            if (item.section != enhanced::Section::Enhancements) continue;
             if (!has_saturn && std::string_view(item.key) == "enhanced_saturn_bullets") {
                 body_text("Import the Saturn disc to select its bullet graphics.", muted);
                 continue;
@@ -268,6 +269,11 @@ void Wizard::ready_page() {
         option("No slowdown", "enhanced_no_slowdown", false);
         if (has_oubu) option("Fourth ship (Obu)", "enhanced_oubu", true);
         else body_text("Install Obu on the Experimental tab to fly the fourth ship.", muted);
+
+        ImGui::SeparatorText("Bug fixes");
+        for (const auto& item : enhanced::options) {
+            if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
+        }
     }
 
     ImGui::Spacing();
