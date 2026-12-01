@@ -24,7 +24,7 @@
 -    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true},
 +    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true}, {"terra-gameplay", gameplay_state, true},
  };
- 
+
 @@ -61,4 +74,5 @@
          sh2_set_active_slot(i, m);
      }
@@ -42,7 +42,7 @@
  }
 +
 +#include "player_state.inc"
- 
+
  static void forget_oldest() {
 --- a/machine.cpp
 +++ b/machine.cpp
@@ -53,13 +53,13 @@
  #include "state.h"
  #include <atomic>
 @@ -446,4 +447,8 @@
- 
+
  bool state_slave_busy() { return g_slave_on; }
 +bool player_slave_parked() {
 +    // Both kernels park their slave in the outer FTCSR read, with no guest call on its stack.
 +    return g_slave_on && g_slave_idle && g_slave.r[14] == 0xfffffe11 && g_slave.r[15] == 0x06001000;
 +}
- 
+
  void slave_on() {
 @@ -486,6 +491,6 @@
      std::memcpy(ip, g_wram_h + 0x2020, sizeof ip);     // IP.BIN's product number and version
@@ -99,7 +99,7 @@
 +
  void agent_poll() {
      if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
-@@ -116,5 +120,28 @@
+@@ -116,5 +120,30 @@
              return;
          }
 -        if (cmd == "sample-phase") {
@@ -112,6 +112,8 @@
 +                valid &= o.boss || section == "stage";
 +            }
 +            if (args >> after) valid &= after == "repeat" || after == "continue";
++            args >> std::ws;
++            if (!args.eof()) valid &= bool(args >> o.ship);
 +            if (args >> extra) valid = false;
 +            if (valid && practise::start(o)) {
 +                practise::repeat_section = after != "continue";
@@ -231,58 +233,66 @@
 +    });
      m.stick = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "stick") / 100;
      m.trigger = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "trigger") / 100;
-@@ -328,4 +361,5 @@
-         g_buttons[s] = b[s] & (uint16_t)~g_held_over[s];
-     }
-+    if (practise::phase == practise::Phase::Waiting) g_buttons[0] |= practise::start_buttons();
-     if (online_card_takes_start(g_buttons[0])) {
-         g_held_over[0] |= B_START;
-@@ -598,10 +632,12 @@
+@@ -598,14 +631,17 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 -enum class Control { Action, Choice, Switch };
-+enum MenuId { M_PRACTISE_SETUP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 +enum class Control { Action, Choice, Switch, Number };
  struct MenuRow { MenuId id; Control control; SDL_FRect r; };
  struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
 
- static bool g_menu_open, g_quitting, g_video_options;
+-static bool g_menu_open, g_quitting, g_video_options;
++static bool g_menu_open, g_quitting, g_video_options, experimental_screen;
 +#include "state_shortcuts.inc"
 +#include "practise_menu.inc"
  static int g_video_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
-@@ -614,4 +650,6 @@
+
+ static int choice_count(MenuId id) {
++    if (id == M_SHIP) return roster::enabled ? 4 : 3;
+     if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
+     if (id == M_RANK) return 4;
+@@ -614,4 +650,10 @@
  }
  static const char* choice_name(MenuId id, int i) {
++    if (id == M_SHIP) {
++        static constexpr const char* names[] = {"Toryu", "Shiden", "Hoga", "Obu"};
++        return roster::legacy && i == 1 ? "Obu" : names[i];
++    }
 +    if (id == M_SECTION) return i ? "Boss" : "Stage start";
 +    if (id == M_AFTER_SECTION) return i ? "Continue" : "Repeat";
      if (id == M_WINDOW_MODE) return terra_window::names[i];
      if (id == M_LANGUAGE) return i ? "English" : "Japanese";
-@@ -625,4 +663,6 @@
+@@ -625,4 +667,7 @@
 
  static int choice_at(MenuId id) {
++    if (id == M_SHIP) return practise_options.ship - 1;
 +    if (id == M_SECTION) return practise_options.boss;
 +    if (id == M_AFTER_SECTION) return !practise::repeat_section;
      if (id == M_WINDOW_MODE) return terra_window::current();
      if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
-@@ -637,4 +677,6 @@
+@@ -637,4 +682,7 @@
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_SHIP) { practise_options.ship = i + 1; return; }
 +    if (id == M_SECTION) { practise_options.boss = i != 0; return; }
 +    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
      if (id == M_WINDOW_MODE) {
          terra_window::select(static_cast<terra_window::Mode>(i));
-@@ -680,4 +722,17 @@
+@@ -680,4 +728,19 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
-+    case M_PRACTISE_SETUP: return "Practise setup";
++    case M_EXPERIMENTAL: return "Experimental";
++    case M_SHIP: return "Ship";
++    case M_PRACTISE_SETUP: return "Practise";
 +    case M_SECTION: return "Start at";
 +    case M_AFTER_SECTION: return "After section";
 +    case M_BEGIN_STAGE: return practise_options.boss ? "Start selected boss" : "Start selected stage";
 +    case M_CANCEL_WAIT: return "Cancel practise";
-+    case M_STATES: return "Save states & practise";
++    case M_STATES: return "Save states";
 +    case M_SLOT: return slot_filled ? "Save slot" : "Save slot (empty)";
 +    case M_SAVE_POINT: return slot_filled ? "Overwrite selected slot" : "Save to selected slot";
 +    case M_LOAD_POINT: return "Load selected slot";
@@ -291,7 +301,14 @@
 +    case M_FINISH: return "Finish practise and return to run";
      case M_CONTROLS: return "Controls";
      case M_RESUME: return "Keep playing";
-@@ -701,5 +756,23 @@
+@@ -689,5 +752,5 @@
+     case M_RANK: return "Show difficulty";
+     case M_OUBU: return "Fourth ship (Obu)";
+-    case M_LANGUAGE: return "Next game language";
++    case M_LANGUAGE: return "Language (restart required)";
+     case M_PICTURE_SCALE: return "Picture size";
+     case M_VSYNC: return "Screen sync";
+@@ -701,5 +764,26 @@
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
 -    if (g_video_options) {
@@ -299,7 +316,10 @@
 +        if (!practise::preparing()) {
 +            for (const auto& row : practise_rows) {
 +                items.push_back({row.id, Control::Number});
-+                if (row.id == M_STAGE) items.push_back({M_SECTION, Control::Choice});
++                if (row.id == M_STAGE) {
++                    items.push_back({M_SECTION, Control::Choice});
++                    items.push_back({M_SHIP, Control::Choice});
++                }
 +            }
 +            items.push_back({M_AFTER_SECTION, Control::Choice});
 +            items.push_back({M_BEGIN_STAGE, Control::Action});
@@ -311,54 +331,73 @@
 +    } else if (state_menu) {
 +        items = {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action}};
 +        if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
-+        items.push_back({M_PRACTISE, Control::Action});
-+        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
++    } else if (experimental_screen) {
++        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
 +    } else if (g_video_options) {
          items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
                   {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
-@@ -710,4 +783,7 @@
+@@ -709,11 +794,14 @@
+     } else {
          items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
-                  {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
+-                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
+-        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
++                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
++        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
 +        if (player_state::practising) {
 +            items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
 +        } else if (player_state::available()) items.push_back({M_STATES, Control::Action});
-         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
-@@ -724,5 +800,5 @@
+         items.push_back({M_QUIT, Control::Action});
+     }
+     constexpr float pad = 24, header = 48, row = 48, gap = 8;
+-    const float width = g_video_options ? 552 : 448;
++    const float width = state_menu ? 448 : 552;
+     const float height = 2 * pad + header + items.size() * (row + gap) - gap;
+     const float u = std::min({display_scale(), .94f * g_out_w / width, .94f * g_out_h / height});
+@@ -724,5 +812,5 @@
      float y = l.panel.y + pad * u;
      l.title_y = y + 16 * u;
 -    if (g_video_options)
-+    if (g_video_options || state_menu || practise_screen)
++    if (experimental_screen || g_video_options || state_menu || practise_screen)
          l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
      y += header * u;
-@@ -751,4 +827,6 @@
+@@ -736,5 +824,5 @@
+ static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
+     float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK || r.id == M_PICTURE_SCALE) ? 0.70f : 0.58f) * r.r.w;
+-    if (r.id == M_WINDOW_MODE) w = 0.70f * r.r.w;
++    if (r.id == M_WINDOW_MODE || r.id == M_SHIP) w = 0.70f * r.r.w;
+     if (r.id == M_LANGUAGE) w = 0.49f * r.r.w;
+     return {r.r.x + r.r.w - w - 10 * l.u, r.r.y + 9 * l.u, w, r.r.h - 18 * l.u};
+@@ -751,4 +839,7 @@
  static void menu_close() {
      controls::active = false;
 +    practise_screen = false;
 +    state_menu = false;
++    experimental_screen = false;
      g_video_options = false;
      g_menu_open = false;
-@@ -757,5 +835,12 @@
+@@ -757,5 +848,13 @@
 
  static void menu_back() {
 -    if (g_video_options) {
 +    if (practise_screen) {
 +        practise_screen = false;
-+        if (state_menu) g_menu_at = practise_parent_row;
++        if (practise_from_pause) g_menu_at = practise_parent_row;
 +        else menu_close();
 +        return;
 +    }
-+    if (g_video_options || state_menu) {
++    if (experimental_screen || g_video_options || state_menu) {
 +        state_menu = false;
++        experimental_screen = false;
          g_video_options = false;
          g_menu_at = g_video_parent_row;
-@@ -778,4 +863,27 @@
+@@ -778,4 +877,32 @@
  static void menu_activate(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
 +        step_number(id, 1);
 +        break;
-+    case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
++    case M_SHIP: case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
 +    case M_PRACTISE_SETUP: open_practise(); break;
 +    case M_BEGIN_STAGE:
 +        if (practise::start(practise_options)) menu_close();
@@ -378,9 +417,14 @@
 +        if (player_state::request(action, current_slot())) menu_close();
 +        break;
 +    }
++    case M_EXPERIMENTAL:
++        experimental_screen = true;
++        g_video_parent_row = g_menu_at;
++        g_menu_at = 0;
++        break;
      case M_VIDEO:
          g_video_parent_row = g_menu_at;
-@@ -805,5 +913,11 @@
+@@ -805,5 +932,11 @@
          g_menu_at = (int)i;
          SDL_FRect a = control_area(l, r);
 -        if (r.control == Control::Choice && inside(a, x, y)) {
@@ -393,26 +437,26 @@
 +        } else if (r.control == Control::Choice && inside(a, x, y)) {
              for (int k = 0; k < choice_count(r.id); ++k)
                  if (inside(segment(l, r, k), x, y)) choose(r.id, k);
-@@ -824,4 +938,6 @@
+@@ -824,4 +957,6 @@
  }
 
 +#include "practise_entry.inc"
 +
  static bool escape_is_a_button() {
      for (auto& [key, bit] : g_keys)
-@@ -839,4 +955,5 @@
+@@ -839,4 +974,5 @@
      if (back) menu_back();
      else if (activate) menu_activate(r.id);
 +    else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
      else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
-@@ -847,4 +964,5 @@
+@@ -847,4 +983,5 @@
 
  static void on_event(const SDL_Event& e) {
 +    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
      if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
          int dx, dy;
-@@ -882,5 +1000,12 @@
+@@ -882,5 +1019,12 @@
          if (!g_menu_open) {
              if (back && !e.key.repeat) menu_open();
 -            else if (!back) remember_combat_press(e);
@@ -426,7 +470,7 @@
 +            step_number(practise_screen ? M_START_RANK : M_SLOT, k == SDL_SCANCODE_PAGEUP ? -10 : 10);
              break;
          }
-@@ -895,5 +1020,12 @@
+@@ -895,5 +1039,12 @@
          if (!g_menu_open) {
              if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) menu_open();
 -            else remember_combat_press(e);
@@ -440,39 +484,20 @@
 +            step_number(practise_screen ? M_START_RANK : M_SLOT, b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
              break;
          }
-@@ -905,9 +1037,10 @@
-     }
-     case SDL_EVENT_MOUSE_BUTTON_DOWN:
--        if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
-+        if (e.button.which != SDL_TOUCH_MOUSEID && (g_menu_open || e.button.button == SDL_BUTTON_LEFT)) {
-             controls::last_pad = 0;
-             float x = e.button.x, y = e.button.y;
-             SDL_RenderCoordinatesFromWindow(g_ren, e.button.x, e.button.y, &x, &y);
--            menu_tap(x, y);
-+            if (g_menu_open) menu_tap(x, y);
-+            else tap_practise_entry(x, y);
-         }
-         break;
-@@ -920,4 +1053,5 @@
-             break;
-         }
-+        if (e.type == SDL_EVENT_FINGER_DOWN && tap_practise_entry(x, y)) break;
-         TouchLayout l = pad_layout();
-         if (e.type == SDL_EVENT_FINGER_DOWN && menu_button_shown() && touch_on_menu(l, x, y)) {
-@@ -1035,6 +1169,6 @@
+@@ -1035,6 +1186,6 @@
      float u = l.u;
      ui_fill_rounded(l.panel, 16 * u, panel);
 -    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, g_video_options ? "Picture" : "Paused", text, true, UiAlign::Left);
 -    if (g_video_options) {
-+    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, practise_screen ? "Practise" : state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
-+    if (g_video_options || state_menu || practise_screen) {
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? "Experimental" : practise_screen ? "Practise" : state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
++    if (experimental_screen || g_video_options || state_menu || practise_screen) {
          ui_fill_rounded(l.back_button, 6 * u, row);
          ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
-@@ -1051,6 +1185,19 @@
+@@ -1051,6 +1202,19 @@
          switch (r.control) {
          case Control::Action:
 -            if (r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
-+            if (r.id == M_STATES || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
++            if (r.id == M_EXPERIMENTAL || r.id == M_PRACTISE_SETUP || r.id == M_STATES || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
              break;
 +        case Control::Number: {
 +            ui_fill_rounded(a, a.h / 2, well);
@@ -489,17 +514,20 @@
 +        }
          case Control::Choice: {
              ui_fill_rounded(a, a.h / 2, well);
-@@ -1142,4 +1292,6 @@
+@@ -1142,4 +1306,6 @@
          if (menu_button_shown()) draw_menu_button();
      }
-+    draw_practise_entry();
++    draw_boss_preparation();
 +    if (!g_menu_open) draw_slot_indicator();
      draw_notice();
      if (g_quitting) {
-@@ -1215,9 +1367,18 @@
+@@ -1215,9 +1381,21 @@
  }
 
 +void player_state::host_restored() {
++#ifdef TERRA_STV
++    stv_language_pending = ld32(stv_language) != unsigned(roster::english);
++#endif
 +    g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
 +    if (g_audio) SDL_ClearAudioStream(g_audio);
 +    rank_history = {};

@@ -13,6 +13,7 @@
 #include <future>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace setup {
@@ -30,8 +31,8 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Setup, Disc, Controls, Picture, Ready, Replays };
-enum class FileDialog { GameFiles, ImportReplay, ExportReplay };
+enum class Page { Files, Controls, Picture, Ready, Replays, Experimental };
+enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
     SDL_Window *window;
@@ -55,9 +56,9 @@ struct Wizard {
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
-    bool has_saturn = false, has_arcade = false, has_oubu = false, editing_files = false;
-    bool quit_requested = false, show_path = false;
-    char path_input[2048]{};
+    bool has_saturn = false, has_arcade = false, has_oubu = false;
+    bool quit_requested = false;
+    char files_path[2048]{}, ship_path[2048]{};
     std::string error_message, feedback;
     SDL_AudioStream *sound = nullptr;
     SDL_Process *game_process = nullptr;
@@ -100,8 +101,8 @@ struct Wizard {
     void assign_control(bool pad, SDL_JoystickID id, int input);
     void select_control(int binding, bool pad);
     bool scroll_to_binding = false;
-    bool quick_install = false, include_oubu = false;
-    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn, Game::PlayStation};
+    bool quick_install = false;
+    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn};
     int install_step = 0;
     bool needs_download(Game game) const;
     std::vector<Game> failed_downloads;
@@ -109,12 +110,13 @@ struct Wizard {
     bool save_setup_choice(const char *key, const char *value);
     void begin_quick_install();
     void next_download();
-    void pause_install(bool manual);
-    void setup_page();
+    void pause_install();
     void download_progress();
-    void obu_checkbox();
+    void save_preference(const char *section, const char *key, const char *value);
+    void experimental_page();
+    void path_entry();
+    void transfer_progress();
     void refresh_games();
-    void edit_files(Game game);
     void load_choices();
     explicit Wizard(SDL_Window *setup_window, Paths paths);
     ~Wizard();
@@ -122,12 +124,12 @@ struct Wizard {
     void show_page(Page next_page);
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
-    void start_import(std::string path);
+    void start_import(std::string path, std::optional<Game> edition = {});
     void start_download();
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();
-    void save_options();
+    bool save_options();
     void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false);
     void refresh_replays();
     void import_replay(const fs::path& path);
@@ -135,6 +137,7 @@ struct Wizard {
     void record_game(Game game);
     void watch_replay();
     void replays_page();
+    void share_replay_controls();
     bool poll_running_game();
     void files_page();
     void controls_page();

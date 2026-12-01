@@ -52,3 +52,6 @@ elseif(UNIX AND NOT APPLE)
 endif()
 add_executable(terra_check_ps_import EXCLUDE_FROM_ALL ../qa/ps_disc_import.cpp)
 target_link_libraries(terra_check_ps_import PRIVATE terra_disc)
+add_executable(terra_check_upload_permissions EXCLUDE_FROM_ALL
+    ../qa/replay_upload_permissions.cpp replay_online.cpp preferences.cpp)
+target_link_libraries(terra_check_upload_permissions PRIVATE SDL3::SDL3)

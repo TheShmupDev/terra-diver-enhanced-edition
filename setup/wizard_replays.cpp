@@ -60,13 +60,13 @@ void Wizard::watch_replay() {
     try {
         const auto tape = terra_replay::read(selected_replay);
         if (tape.arcade ? !has_arcade : !has_saturn) {
-            show_page(Page::Setup);
+            show_page(Page::Files);
             feedback = tape.arcade ? "Install ST-V Arcade for this replay." : "Install Saturn for this replay.";
             return;
         }
         if ((tape.four_ships || tape.oubu) && !has_oubu) {
-            show_page(Page::Setup);
-            feedback = "Include Obu to watch this replay.";
+            show_page(Page::Experimental);
+            feedback = "Install Obu to watch this replay.";
             return;
         }
         launch(tape.arcade ? Game::Arcade : Game::Saturn, tape.oubu, selected_replay);
@@ -161,51 +161,56 @@ void Wizard::replays_page() {
         if (button("Play replay", true)) watch_replay();
         ImGui::SameLine();
         if (button("Export replay...")) browse(true, FileDialog::ExportReplay);
-        ImGui::Spacing();
-        ImGui::Checkbox("Submit my score to the public leaderboard", &submit_score);
-        bool name_ok = true;
-        if (submit_score) {
-            if (suggested_pilot.empty()) {
-                static constexpr const char* first[] = {"Admiral", "Captain", "Cosmic", "Turbo", "Wobbly", "Major", "Sneaky", "Orbital"};
-                static constexpr const char* last[] = {"Waffle", "Turnip", "Crouton", "Noodle", "Pickle", "Muffin", "Teapot", "Pudding"};
-                suggested_pilot = std::string(first[SDL_rand(8)]) + " " + last[SDL_rand(8)];
-                const auto saved = preferences.get("replays", "pilot", suggested_pilot);
-                SDL_strlcpy(pilot_name, saved.c_str(), sizeof pilot_name);
-            }
-            ImGui::TextUnformatted("Pilot name");
-            ImGui::SetNextItemWidth(-1);
-            ImGui::InputText("##pilot", pilot_name, sizeof pilot_name);
-            const bool edited = ImGui::IsItemDeactivatedAfterEdit();
-            auto name = trim(pilot_name);
-            if (name.empty()) name = suggested_pilot;
-            name_ok = name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") == name.npos;
-            if (!name_ok) body_text("Use letters, numbers, spaces, dots, underscores or hyphens.", muted);
-            if (!ImGui::IsItemActive() && name_ok) {
-                SDL_strlcpy(pilot_name, name.c_str(), sizeof pilot_name);
-                if (edited || preferences.get("replays", "pilot", "") != name) {
-                    try {
-                        preferences.set("replays", "pilot", name);
-                        preferences.save();
-                    } catch (const std::exception& e) { error_message = e.what(); }
-                }
-            }
-        }
-        ImGui::BeginDisabled(!name_ok);
-        if (button("Share & copy link", true)) {
-            replay_transfer = std::async(std::launch::async, share_online, selected_replay, submit_score ? std::string(pilot_name) : std::string());
-            shared_link.clear();
-            error_message.clear();
-            feedback = "Sharing replay…";
-        }
-        ImGui::EndDisabled();
+        if (preferences.online_enabled("replay_uploads")) share_replay_controls();
     }
     ImGui::EndDisabled();
-    if (button("Online leaderboard") && !SDL_OpenURL((std::string(replay_server) + "/leaderboard").c_str()))
-        error_message = "Could not open the browser.";
     if (!shared_link.empty()) {
         body_text(shared_link);
         if (button("Copy link again")) SDL_SetClipboardText(shared_link.c_str());
     }
     if (!feedback.empty()) body_text(feedback, mint);
+}
+
+void Wizard::share_replay_controls() {
+    ImGui::Spacing();
+    const bool scores_allowed = preferences.online_enabled("score_uploads");
+    if (scores_allowed) ImGui::Checkbox("Include my score on the leaderboard", &submit_score);
+    const bool ranked = scores_allowed && submit_score;
+    bool name_ok = true;
+    if (ranked) {
+        if (suggested_pilot.empty()) {
+            static constexpr const char* first[] = {"Admiral", "Captain", "Cosmic", "Turbo", "Wobbly", "Major", "Sneaky", "Orbital"};
+            static constexpr const char* last[] = {"Waffle", "Turnip", "Crouton", "Noodle", "Pickle", "Muffin", "Teapot", "Pudding"};
+            suggested_pilot = std::string(first[SDL_rand(8)]) + " " + last[SDL_rand(8)];
+            const auto saved = preferences.get("replays", "pilot", suggested_pilot);
+            SDL_strlcpy(pilot_name, saved.c_str(), sizeof pilot_name);
+        }
+        ImGui::TextUnformatted("Pilot name");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##pilot", pilot_name, sizeof pilot_name);
+        const bool edited = ImGui::IsItemDeactivatedAfterEdit();
+        auto name = trim(pilot_name);
+        if (name.empty()) name = suggested_pilot;
+        name_ok = name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") == name.npos;
+        if (!name_ok) body_text("Use letters, numbers, spaces, dots, underscores or hyphens.", muted);
+        if (!ImGui::IsItemActive() && name_ok) {
+            SDL_strlcpy(pilot_name, name.c_str(), sizeof pilot_name);
+            if (edited || preferences.get("replays", "pilot", "") != name) {
+                try {
+                    preferences.set("replays", "pilot", name);
+                    preferences.save();
+                } catch (const std::exception& e) { error_message = e.what(); }
+            }
+        }
+    }
+    ImGui::BeginDisabled(!name_ok);
+    if (button("Share & copy link", true)) {
+        replay_transfer = std::async(std::launch::async, share_online, selected_replay,
+                                     ranked ? std::string(pilot_name) : std::string(), files.home / "settings.ini");
+        shared_link.clear();
+        error_message.clear();
+        feedback = "Sharing replay…";
+    }
+    ImGui::EndDisabled();
 }
 } // namespace setup

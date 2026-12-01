@@ -1,9 +1,64 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -946,7 +946,10 @@
+@@ -630,7 +630,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS };
+ enum class Control { Action, Choice, Switch, Number };
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+ struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
+@@ -728,6 +728,7 @@
+ static const char* menu_label(MenuId id) {
+     switch (id) {
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
++    case M_ONLINE_RANKINGS: return "Online leaderboards";
+     case M_EXPERIMENTAL: return "Experimental";
+     case M_SHIP: return "Ship";
+     case M_PRACTISE_SETUP: return "Practise";
+@@ -785,5 +786,6 @@
+     } else if (experimental_screen) {
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
++        items.push_back({M_ONLINE_RANKINGS, Control::Switch});
+     } else if (g_video_options) {
+         items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+                  {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
+@@ -874,6 +876,15 @@
+ }
+
+ // Enter, A, or a tap on the row's label: an action acts, and the rest move on a step.
++static void set_online_rankings(bool enabled) {
++    const auto previous = g_settings.get("online", "leaderboards");
++    g_settings.set("online", "leaderboards", enabled ? "true" : "false");
++    if (!host_settings_save()) {
++        g_settings.set("online", "leaderboards", previous);
++        host_notify("Could not save leaderboard setting", "Check write access to the settings file.");
++    }
++}
++
+ static void menu_activate(MenuId id) {
+     switch (id) {
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
+@@ -914,6 +925,7 @@
+     case M_SAVES: menu_quit(true); break;
+     case M_QUIT: menu_quit(false); break;
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_ONLINE_RANKINGS: set_online_rankings(!g_settings.flag("online", "leaderboards")); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+     case M_PREVIEW_SPRITES: set_sprite_preview(!terra_preview_sprites); break;
+     case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
+@@ -975,13 +987,17 @@
+     else if (activate) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+     else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
      else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
  }
- 
+
 +#include "online_rankings.inc"
 +
  static void on_event(const SDL_Event& e) {
@@ -11,7 +66,17 @@
      if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
      if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
          int dx, dy;
-@@ -1265,6 +1268,7 @@
+@@ -1227,7 +1243,8 @@
+             break;
+         }
+         case Control::Switch: {
+-            bool on = r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;
++            bool on = r.id == M_ONLINE_RANKINGS ? g_settings.flag("online", "leaderboards") :
++                      r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;
+             SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
+             ui_fill_rounded(p, 14 * u, on ? accent : off);
+             ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
+@@ -1298,6 +1315,7 @@
          SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
          if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
      }

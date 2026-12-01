@@ -56,6 +56,11 @@ inline uint8_t sample(uint32_t address, unsigned index) {
 }
 
 inline uint16_t sprite_colour(uint16_t ink) {
+    if (trail_pixel(ink)) {
+        const auto& palette = legacy ? legacy_web_data : web_data;
+        const unsigned offset = 144 + 2 * (ink - trail_ink);
+        return uint16_t(palette[offset] << 8 | palette[offset + 1]);
+    }
     if ((ink & 0xff00) == select_ink) return uint16_t(little_colour(ship_palette, ink & 255));
     const auto* p = frames.data() + 128000 + ((ink & 15) - 1) * 2;
     return uint16_t(p[0] << 8 | p[1]);

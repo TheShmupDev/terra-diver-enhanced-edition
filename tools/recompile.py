@@ -125,7 +125,7 @@ def generate_native(game, destination):
           patch.object(emit, "Body", TerraBody),
           patch.object(emit, "fname", function_name)):
         generate(build.specs(game), str(destination), per_file=INSTRUCTIONS_PER_FILE, title=game.name,
-                 hooks={"SOQ": (0x06007834, 0x060091AC, 0x0603A15C)},
+                 hooks={"SOQ": (0x06007834, 0x060091AC, 0x06037664, 0x0603A15C)},
                  callable_entries={module.name for module in game.modules if module.callable_entry})
         for header in Path(destination).glob("p_*_funcs.h"):
             contents = header.read_text()

@@ -1,8 +1,8 @@
 # Playtest packages
 
-Open the launcher. Tick **Include Obu ship (PS1, 232 MiB)** if you want the fourth pilot, then choose **Start download** to install the missing editions. When setup finishes, choose **Play Saturn** or **Play ST-V Arcade**.
+On **Files**, choose **Download both editions**, download one edition, or import local files. Saturn uses the Japanese Rev A disc folder. ST-V uses `sokyugrt.zip` and `stvbios.zip`. On **Play**, choose **Play Saturn** or **Play ST-V Arcade**.
 
-To add Obu later, open **Options → Manage downloads**. Enable **Fourth ship (Obu)** in each game’s Escape menu. For local media or individual editions, use **Game setup → Advanced → Use local files**. Saturn uses the Japanese Rev A disc folder, ST-V uses `sokyugrt.zip` and `stvbios.zip`, and Obu uses the Japanese PS1 ISO or BIN/CUE (SLPS-01172).
+Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. Leaderboards, replay uploads and score uploads start off. To submit a score, allow both uploads and choose to include the score when sharing a recording.
 
 ## Download sources
 
@@ -37,4 +37,4 @@ python3 tools/package_testers.py kit dist/Playtest
 
 ## Check
 
-Start with a fresh profile and leave the PS1 checkbox clear. Confirm setup is idle, choose **Start download**, then let both Sega editions install. Check that its pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** from Escape and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.
+Start with a fresh profile. Confirm setup is idle, choose **Download both editions**, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** under **Esc → Experimental** and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.

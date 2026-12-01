@@ -315,7 +315,7 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
     try:
         emit.Body = FirmwareBody
         generate(specs, str(GENERATED), title="Terra Diver (ST-V)",
-                 hooks={"STV": (0x06005870,)},
+                 hooks={"STV": (0x06005870, 0x06005b48, 0x06012362, 0x06033b54)},
                  callable_entries={s[0] for s in specs if s[0] != "STV"},
                  replaces={"FIRMWARE": {0x43b8: "stv_firmware_clock"}})
         for module in ("firmware", "stv", "diagnostics", "cabinet"):

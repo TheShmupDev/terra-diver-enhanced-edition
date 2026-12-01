@@ -33,14 +33,6 @@ void Wizard::refresh_games() {
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
-void Wizard::edit_files(Game game) {
-    importing = game;
-    editing_files = true;
-    path_input[0] = 0;
-    show_path = false;
-    show_page(Page::Disc);
-}
-
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
@@ -69,10 +61,9 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
     refresh_games();
-    include_oubu = preferences.get("setup", "include_oubu", "false") == "true";
     const auto state = preferences.get("setup", "downloads", "");
-    const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_oubu && !has_oubu));
-    show_page((!has_saturn && !has_arcade) || interrupted ? Page::Setup : Page::Ready);
+    const bool interrupted = state == "active" && (!has_saturn || !has_arcade);
+    show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
     load_choices();
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
@@ -146,7 +137,7 @@ void Wizard::test_audio() {
         feedback = volume ? "Playing test sound." : "Turn up the volume to hear the test.";
 }
 
-void Wizard::save_options() {
+bool Wizard::save_options() {
     if (page == Page::Picture) {
         preferences.set("display", "vsync", sync_ids[vsync]);
         preferences.set("display", "crt_filter", crt_ids[crt]);
@@ -163,9 +154,10 @@ void Wizard::save_options() {
     }
     try {
         preferences.save();
-        show_page(Page::Ready);
+        return true;
     } catch (const std::exception &e) {
         error_message = e.what();
+        return false;
     }
 }
 
@@ -197,7 +189,7 @@ bool Wizard::poll_running_game() {
         active_replay.clear();
     }
     if (exit_code != 0) {
-        error_message = "Game closed unexpectedly. Open saves & logs in Options.";
+        error_message = "Game closed unexpectedly. Open saves & logs on the Files tab.";
         std::ifstream log(files.home / "last-game.log");
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
@@ -210,13 +202,13 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
-        show_page(Page::Setup);
+        show_page(Page::Files);
         error_message = "Game files missing. Run setup again.";
         return;
     }
     if (ship) {
         try {
-            if (!has_oubu) throw std::runtime_error("Include the Obu ship in Game setup.");
+            if (!has_oubu) throw std::runtime_error("Install Obu on the Experimental tab.");
             if (!arcade) {
                 progress.cancel = false;
                 oubu::prepare_saturn(files.home, progress);

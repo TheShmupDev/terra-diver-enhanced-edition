@@ -1,5 +1,6 @@
 #include "replay_online.h"
 #include "system_curl.h"
+#include "preferences.h"
 #include "../src/replay.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -39,11 +40,16 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     return result;
 }
 }
-ReplayTransfer share_online(fs::path path, std::string pilot) {
+ReplayTransfer share_online(fs::path path, std::string pilot, fs::path settings_file) {
     try {
         terra_replay::read(path);
         if (pilot.size() > 20 || pilot.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos)
             throw std::runtime_error("Use letters, numbers, spaces, dots, underscores or hyphens for your pilot name.");
+        const Preferences settings(settings_file);
+        if (!settings.online_enabled("replay_uploads"))
+            throw std::runtime_error("Replay uploads are off in Experimental.");
+        if (!pilot.empty() && !settings.online_enabled("score_uploads"))
+            throw std::runtime_error("Score uploads are off in Experimental.");
         const auto id = transfer({"--header", "Content-Type: application/octet-stream", "--header",
                                   "X-Terra-Pilot: " + pilot, "--data-binary", "@" + path.u8string(),
                                   std::string(replay_server) + "/api/replays"}, 2048);

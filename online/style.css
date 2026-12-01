@@ -92,7 +92,10 @@ td small { display: block; } td:nth-child(2) { overflow-wrap: anywhere; } .point
 .specs div:first-child { border-top: 0; }
 .specs dt, .specs dd { margin: 0; padding: 10px 14px; }
 .specs dt { font-weight: bold; background: var(--stripe); }
-figure { margin: 8px 0 0; } figure img { display: block; width: 100%; max-width: 400px; height: auto; filter: grayscale(1); }
+figure { margin: 8px 0 0; }
+figure img { display: block; width: 100%; max-width: 360px; height: auto; image-rendering: pixelated; }
+.setup-steps { display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: 16px; }
+.setup-steps img { display: block; width: 100%; max-width: 352px; height: auto; }
 button, input { font: inherit; }
 button { background: var(--stripe); border: 1px solid var(--line); color: var(--ink); padding: 4px 10px; cursor: pointer; }
 button:hover { background: var(--band); }
@@ -131,7 +134,8 @@ progress::-webkit-progress-bar { background: var(--band); } progress::-webkit-pr
 @media (max-width: 600px) {
     body { margin: 10px 4px; }
     main { padding: 12px 9px; } .mast { padding: 10px 9px 0; }
-    .specs div { grid-template-columns: 1fr; }
+    .specs div, .setup-steps { grid-template-columns: 1fr; }
+    .setup-steps { gap: 0; margin-bottom: 14px; }
     th, td { padding: 8px 4px; } .choices button { grid-template-columns: minmax(0,1fr) 47px 36px; }
 }
 

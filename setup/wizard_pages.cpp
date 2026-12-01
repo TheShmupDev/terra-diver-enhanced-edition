@@ -72,90 +72,69 @@ void Wizard::download_progress() {
     if (!detail.empty()) body_text(detail, muted);
 }
 
-void Wizard::obu_checkbox() {
-    if (has_oubu) return;
-    bool wanted = include_oubu;
-    if (ImGui::Checkbox("Include Obu ship (PS1, 232 MiB)", &wanted) &&
-        save_setup_choice("include_oubu", wanted ? "true" : "false"))
-        include_oubu = wanted;
+void Wizard::transfer_progress() {
+    download_progress();
+    ImGui::BeginDisabled(progress.cancel.load());
+    if (button(quick_install ? "Pause download" : "Cancel")) {
+        if (quick_install) pause_install();
+        else progress.cancel = true;
+    }
+    ImGui::EndDisabled();
 }
 
-void Wizard::setup_page() {
-    if (!feedback.empty()) body_text(feedback, muted);
-    if (import_job.valid()) {
-        download_progress();
-        ImGui::Spacing();
-        if (quick_install && importing != Game::PlayStation)
-            obu_checkbox();
-        if (quick_install && button("Pause download"))
-            pause_install(false);
-    } else {
-        if (!has_saturn && !has_arcade) body_text("Download the Saturn and ST-V Arcade editions.");
-        else if (!has_saturn) body_text("Download the Saturn edition.");
-        else if (!has_arcade) body_text("Download the ST-V Arcade edition.");
-        obu_checkbox();
-        if (!has_saturn || !has_arcade || !has_oubu) {
-            ImGui::BeginDisabled(has_saturn && has_arcade && !include_oubu);
-            if (button("Start download", true, {-1, 48})) begin_quick_install();
-            ImGui::EndDisabled();
-        } else {
-            body_text("All games installed.", mint);
-        }
-    }
-    ImGui::Spacing();
-    if (ImGui::TreeNode("Advanced")) {
-        ImGui::BeginDisabled(import_job.valid() && !quick_install);
-        if (button("Use local files"))
-            pause_install(true);
-        ImGui::EndDisabled();
-        ImGui::TreePop();
-    }
+void Wizard::path_entry() {
+    const float width = ImGui::CalcTextSize("Import").x + 2 * ImGui::GetStyle().FramePadding.x;
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - width - ImGui::GetStyle().ItemSpacing.x);
+    auto &path_input = page == Page::Experimental ? ship_path : files_path;
+    const char *hint = page == Page::Experimental ? "Paste a PS1 disc path" : "Paste a file or folder path";
+    const bool enter = ImGui::InputTextWithHint("##path", hint, path_input,
+                                                sizeof path_input, ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine();
+    auto path = trim(path_input);
+    ImGui::BeginDisabled(path.empty());
+    if (button("Import", false, {width, 0}) || (enter && !path.empty()))
+        start_import(path, page == Page::Experimental ? std::optional(Game::PlayStation) : std::nullopt);
+    ImGui::EndDisabled();
 }
 
 void Wizard::files_page() {
+    if (!feedback.empty()) body_text(feedback, muted);
     if (import_job.valid()) {
-        download_progress();
-        if (!progress.cancel && button("Cancel")) progress.cancel = true;
+        transfer_progress();
         return;
     }
-    if (!editing_files) {
-        for (Game game : {Game::Saturn, Game::Arcade, Game::PlayStation}) {
-            const char *name = game == Game::Saturn ? "Saturn" : game == Game::Arcade ? "ST-V Arcade" : "Obu (PS1)";
-            if (button(name, false, {-1, 44})) edit_files(game);
+    ImGui::BeginDisabled(dialog_open());
+    if (!has_saturn && !has_arcade && button("Download both editions", true, {-1, 44}))
+        begin_quick_install();
+    for (Game game : install_order) {
+        const bool arcade = game == Game::Arcade;
+        const bool installed = arcade ? has_arcade : has_saturn;
+        ImGui::PushID(static_cast<int>(game));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(arcade ? "ST-V Arcade" : "Saturn");
+        ImGui::SameLine(150);
+        if (installed) {
+            ImGui::AlignTextToFramePadding();
+            body_text("Installed", mint);
+        } else if (button("Download", false, {0, 0})) {
+            importing = game;
+            start_download();
         }
-        if (!feedback.empty()) body_text(feedback, mint);
-        return;
+        ImGui::PopID();
     }
-    const bool arcade = importing == Game::Arcade;
-    const bool ps = importing == Game::PlayStation;
-    body_text(ps ? "Japanese PS1 disc (SLPS-01172) · ISO, CUE or data BIN"
-                 : arcade ? "sokyugrt.zip + stvbios.zip"
-                          : "Japanese Rev A disc folder (T-10616G V2.000)", muted);
-    if (!feedback.empty()) body_text(feedback, mint);
-    {
-        ImGui::BeginDisabled(dialog_open());
-        if (button(ps ? "Choose PS1 disc" : "Choose folder", ps))
-            browse(ps);
-        ImGui::SameLine();
-        if (arcade) {
-            if (button("Choose ZIP"))
-                browse(true);
-            ImGui::SameLine();
-        }
-        if (button("Paste path"))
-            show_path = !show_path;
-        if (!ps && button("Start download")) start_download();
-        ImGui::EndDisabled();
-        if (show_path) {
-            ImGui::SetNextItemWidth(-1);
-            bool submit = ImGui::InputTextWithHint("##path", "File or folder path", path_input,
-                                                   sizeof path_input, ImGuiInputTextFlags_EnterReturnsTrue);
-            const auto path = trim(path_input);
-            ImGui::BeginDisabled(path.empty() || dialog_open());
-            if (button("Add files", true) || submit)
-                start_import(path);
-            ImGui::EndDisabled();
-        }
+
+    ImGui::Spacing();
+    body_text("Import local files");
+    body_text("Drop a Saturn Rev A disc folder or the ST-V ZIPs (sokyugrt.zip and stvbios.zip).", muted);
+    if (button("Choose folder", false, {0, 0})) browse();
+    ImGui::SameLine();
+    if (button("Choose ZIP", false, {0, 0})) browse(true, FileDialog::ArcadeZip);
+    path_entry();
+    ImGui::EndDisabled();
+    if (has_saturn || has_arcade) {
+        ImGui::Spacing();
+        if (button("Open saves & logs", false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
+            error_message = "Your files are in " + files.home.u8string();
     }
 }
 
@@ -224,46 +203,38 @@ static void field(const char *name) {
 }
 
 void Wizard::picture_page() {
-    if (!ImGui::BeginTabBar("picture-sound", ImGuiTabBarFlags_DrawSelectedOverline))
-        return;
-    if (ImGui::BeginTabItem("General")) {
-        field("Window");
-        ImGui::Combo("##window", &window_mode, terra_window::names, IM_ARRAYSIZE(terra_window::names));
-        const char *filters[] = {"Off", "Lottes", "Royale"};
-        field("TV filter");
-        ImGui::Combo("##filter", &crt, filters, 3);
-        field("Volume");
-        ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
-        ImGui::SetCursorPosX(184);
-        if (button("Test sound"))
-            test_audio();
-        if (!feedback.empty())
-            body_text(feedback, muted);
-        ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("More options")) {
-        const char *ranks[] = {"Off", "Number", "Graph", "Both"};
-        const char *sync[] = {"Off", "On", "Adaptive"};
-        field("Show difficulty");
-        ImGui::Combo("##rank", &rank, ranks, 4);
-        field("Screen sync");
-        ImGui::Combo("##sync", &vsync, sync, 3);
+    field("Window");
+    ImGui::Combo("##window", &window_mode, terra_window::names, IM_ARRAYSIZE(terra_window::names));
+    const char *filters[] = {"Off", "Lottes", "Royale"};
+    field("TV filter");
+    ImGui::Combo("##filter", &crt, filters, 3);
+    field("Volume");
+    ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
+    ImGui::SetCursorPosX(184);
+    if (button("Test sound"))
+        test_audio();
+    if (!feedback.empty())
+        body_text(feedback, muted);
+    ImGui::Spacing();
+    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
+    const char *sync[] = {"Off", "On", "Adaptive"};
+    field("Show difficulty");
+    ImGui::Combo("##rank", &rank, ranks, 4);
+    field("Screen sync");
+    ImGui::Combo("##sync", &vsync, sync, 3);
 #ifdef _WIN32
-        const char *reflex_options[] = {"Off", "On", "Boost"};
-        field("NVIDIA Reflex");
-        ImGui::Combo("##reflex", &reflex, reflex_options, 3);
+    const char *reflex_options[] = {"Off", "On", "Boost"};
+    field("NVIDIA Reflex");
+    ImGui::Combo("##reflex", &reflex, reflex_options, 3);
 #endif
-        field("Picture size");
-        ImGui::Combo("##picture-size", &picture_scale, terra_picture::names, IM_ARRAYSIZE(terra_picture::names));
-        if (has_saturn)
-            ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
-        if (has_arcade)
-            ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
-        if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
-            ImGui::Checkbox("Preview combat sprites", &preview_sprites);
-        ImGui::EndTabItem();
-    }
-    ImGui::EndTabBar();
+    field("Picture size");
+    ImGui::Combo("##picture-size", &picture_scale, terra_picture::names, IM_ARRAYSIZE(terra_picture::names));
+    if (has_saturn)
+        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
+    if (has_arcade)
+        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
+    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
+        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
 }
 
 void Wizard::ready_page() {
@@ -276,52 +247,75 @@ void Wizard::ready_page() {
     if (has_arcade && button("Play ST-V Arcade", true, {play_width, 52}))
         launch(Game::Arcade, false);
 
-    auto shortcut = [&](int i) {
-        auto key = preferences.get("keyboard", binding_key(i), keyboard_default(i));
-        if (key == "Return") key = "Enter";
-        if (!controllers.empty()) {
-            auto [id, pad] = *controllers.begin();
-            key += " / " + friendly_pad(pad, gamepad_binding(id, i));
-        }
-        return key;
-    };
-    auto hint = "Start: " + shortcut(0);
-    if (has_arcade) hint += "     Arcade coin: " + shortcut(8);
-    body_text(hint, muted);
+    ImGui::Spacing();
+    const bool english = preferences.get("game", "language", "japanese") == "english";
+    ImGui::TextUnformatted("Language (restart required)");
+    if (ImGui::RadioButton("Japanese", !english) && english) save_preference("game", "language", "japanese");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("English", english) && !english) save_preference("game", "language", "english");
+
     if (!feedback.empty()) body_text(feedback, mint);
-    ImGui::Spacing();
-    if (button("Replays")) {
-        show_page(Page::Replays);
-        refresh_replays();
+}
+
+void Wizard::save_preference(const char *section, const char *key, const char *value) {
+    try {
+        auto updated = preferences;
+        updated.set(section, key, value);
+        if (std::string_view(key) == "replay_uploads" && std::string_view(value) == "false")
+            updated.set("online", "score_uploads", "false");
+        updated.save();
+        preferences = std::move(updated);
+        error_message.clear();
+    } catch (const std::exception &e) {
+        error_message = e.what();
     }
-    ImGui::Spacing();
-    if (!ImGui::TreeNode("Options")) return;
-    const char *languages[] = {"Japanese", "English (basic)"};
-    int language = preferences.get("game", "language", "japanese") == "english";
-    field("Language");
-    if (ImGui::Combo("##language", &language, languages, 2)) {
-        preferences.set("game", "language", language ? "english" : "japanese");
-        try {
-            preferences.save();
-        } catch (const std::exception &e) {
-            error_message = e.what();
-            preferences = Preferences(files.home / "settings.ini");
+}
+
+void Wizard::experimental_page() {
+    body_text("Online leaderboards");
+    auto online_toggle = [&](const char *label, const char *key) {
+        bool enabled = preferences.online_enabled(key);
+        if (ImGui::Checkbox(label, &enabled)) {
+            save_preference("online", key, enabled ? "true" : "false");
+            submit_score = false;
         }
+    };
+    online_toggle("Show in game", "leaderboards");
+    ImGui::SameLine(200);
+    if (button("View leaderboard", false, {0, 0}) && !SDL_OpenURL((std::string(replay_server) + "/leaderboard").c_str()))
+        error_message = "Could not open the browser.";
+    online_toggle("Allow replay uploads", "replay_uploads");
+    ImGui::SameLine(200);
+    ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
+    online_toggle("Allow score uploads", "score_uploads");
+    ImGui::EndDisabled();
+    ImGui::Spacing();
+    body_text("Fourth ship · Obu");
+    if (!feedback.empty()) body_text(feedback, muted);
+    if (import_job.valid()) {
+        transfer_progress();
+        return;
     }
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    if (button("Controls", false, {width, 44}))
-        show_page(Page::Controls);
-    ImGui::SameLine();
-    if (button("Picture & sound", false, {-1, 44}))
-        show_page(Page::Picture);
-    if (button("Manage downloads", false, {width, 44}))
-        show_page(Page::Setup);
-    ImGui::SameLine();
-    if (button("Open saves & logs", false, {-1, 44}) && !SDL_OpenURL(folder_url(files.home).c_str()))
-        error_message = "Your files are in " + files.home.u8string();
-    ImGui::TreePop();
+    if (!has_oubu) {
+        body_text("Download the ship or import a Japanese PS1 disc (SLPS-01172).", muted);
+        ImGui::BeginDisabled(dialog_open());
+        if (button("Download Obu (232 MiB)", true)) {
+            importing = Game::PlayStation;
+            start_download();
+        }
+        ImGui::SameLine();
+        if (button("Choose PS1 disc")) browse(true, FileDialog::PlayStationDisc);
+        path_entry();
+        ImGui::EndDisabled();
+        return;
+    }
+    if (!has_saturn && !has_arcade) body_text("Installed. Add an edition on the Files tab to play.", mint);
+    auto ship_toggle = [&](const char *label, const char *key) {
+        bool enabled = preferences.get("game", key, "false") == "true";
+        if (ImGui::Checkbox(label, &enabled)) save_preference("game", key, enabled ? "true" : "false");
+    };
+    if (has_saturn) ship_toggle("Enable in Saturn", "saturn_oubu");
+    if (has_arcade) ship_toggle("Enable in ST-V Arcade", "arcade_oubu");
 }
 
 } // namespace setup

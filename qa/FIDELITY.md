@@ -2,6 +2,23 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Audio verification, 1 December 2026
+
+The Saturn and ST-V editions share the SCSP mixer. The 110 reference captures cover sample loops at five pitches, envelope decay and release, all 32 stereo pan settings, pitch and amplitude modulation, noise, short waveforms and direct output. Both channels match Beetle Saturn (`7126d65`) sample for sample after applying the game's 27/32 output gain. The state test also saves a pending key-off during a modulated loop and compares the next 12,000 stereo samples after reloading. The CD drive test follows two consecutive audio sectors through both drive modes and checks each of their 1,176 stereo frames.
+
+The gameplay recordings cover pilot selection, briefing, Stage 1 combat, the first boss, entry into Stage 2, and a separate lost credit through initials. During the arcade continue countdown the reference holds two stage voices for about eight seconds. The Game Over cue then begins after a quiet gap. Muting voices carried over from the stage at that transition gave the same Game Over recording in the port. The first chord uses newly started voices.
+
+| Six-second excerpt | Mean band-level difference before | After |
+| --- | ---: | ---: |
+| Saturn, Stage 1 at 150 s | 2.79 dB | 2.21 dB |
+| Saturn, Game Over at 126 s | 1.50 dB | 1.21 dB |
+| ST-V, Stage 1 at 126 s | 3.27 dB | 2.73 dB |
+| ST-V, Game Over at 89 s | 1.41 dB | 0.84 dB |
+
+Times are relative to the reference recording. The comparison uses 50 ms windows, both channels, and nine frequency bands from 40 Hz to 18 kHz. Bands more than 40 dB below the loudest band in the excerpt are excluded. Each excerpt was aligned against the earlier build and that offset was reused for the corrected build. Game-event timing still contributes to these differences.
+
+Build and run `terra_check_scsp_audio` and `terra_check_cd_drive` for the isolated regressions. Run `qa/rank_fade.py` with both engines and their media for the Game Over cue. The Saturn Stage 1 replay in `qa/check.py` produced identical stereo PCM on Apple silicon, Windows x64 and Linux x64.
+
 ## Six-stage score verification, 1 December 2026
 
 All nine stock-ship campaigns reached the ending on Normal difficulty. With the original button schedule and natural stage seeds, Saturn matched 9 of 36 stage-end scores and ST-V matched 3 of 18. All nine final scores still differ. Both the originals and the ports held three spare lives throughout these campaigns. Saturn aligned once at the first playable update. ST-V used the original schedule from boot. All nine routes generated the original Stage 2 seed. All six Saturn routes also generated the original Stage 3 seed.

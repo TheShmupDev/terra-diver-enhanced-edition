@@ -80,6 +80,7 @@ endfunction()
 terra_patch_runtime(oubu "saturn_core|core/core.cpp" "saturn_machine|machine/state.cpp")
 target_include_directories(saturn_core PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
 terra_patch_runtime(bios "saturn_machine|machine/bios.cpp")
+terra_patch_runtime(scsp-envelope "saturn_machine|sound/scsp.cpp")
 terra_patch_runtime(cdblock "saturn_machine|machine/cdblock.cpp" "saturn_machine|machine/scu.cpp")
 terra_patch_runtime(divu "saturn_machine|machine/onchip.cpp")
 terra_patch_runtime(mmio-time "saturn_machine|machine/mmio.cpp")
@@ -95,6 +96,7 @@ if(SDL3_FOUND)
     if(NOT terra_arcade)
         terra_patch_runtime(scanout "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/video.cpp")
         terra_patch_runtime(scanout-compositor "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-vdp2/vdp2.cpp")
+        terra_patch_runtime(saturn-options "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-scanout-compositor/vdp2.cpp")
     endif()
     set(terra_desktop "${CMAKE_CURRENT_LIST_DIR}/../src/desktop")
     if(WIN32)
@@ -152,6 +154,11 @@ add_executable(terra_check_vdp1_colour EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/vdp1_colour.cpp")
 add_executable(terra_check_ntsc_raster EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/ntsc_raster.cpp")
+add_executable(terra_check_scsp_audio EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/scsp_audio.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-scsp-envelope/scsp.cpp")
+target_include_directories(terra_check_scsp_audio PRIVATE
+    "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 add_executable(terra_check_cd_drive EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/cd_drive.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/cdblock.cpp")

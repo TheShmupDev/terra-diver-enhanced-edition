@@ -29,14 +29,14 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Open Terra Diver\nTick Include Obu ship if you want the optional fourth pilot. Choose Start download to install Saturn and ST-V Arcade.\n'
-            'For your own files, use Advanced > Use local files.\n\n'
+            '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
+            'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
             '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
-            'With Obu installed, enable Fourth ship (Obu) in each game’s Escape menu.\n'
+            'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade defaults: A adds a coin. Enter starts.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
-            'Choose Share & copy link to share online, or Export replay for a .tdr file.\n'
-            'Use Import copied link to watch. To enter the leaderboard, tick the score box and keep or edit your suggested pilot name.\n')
+            'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
+            'Use Import copied link to watch. To enter the leaderboard, also allow score uploads on Experimental, tick the score box when sharing and keep or edit your suggested pilot name.\n')
 
 
 def make_kit(output):

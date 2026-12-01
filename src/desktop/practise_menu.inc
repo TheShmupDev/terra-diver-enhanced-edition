@@ -1,5 +1,5 @@
 // Numeric rows share hit targets and navigation with the save-slot stepper.
-static bool practise_screen;
+static bool practise_screen, practise_from_pause;
 static int practise_parent_row;
 static practise::Options practise_options;
 struct PractiseRow {

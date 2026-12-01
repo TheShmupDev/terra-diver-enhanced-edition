@@ -70,7 +70,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             }
             if (mode == Mode::Play) {
                 tape = read(destination);
-                if (tape.four_ships && !roster::available) throw std::runtime_error("Import your PS1 disc in Game files to watch this Ōbu replay.");
+                if (tape.four_ships && !roster::available) throw std::runtime_error("Import your PS1 disc on the Experimental tab to watch this Ōbu replay.");
                 if (tape.arcade != arcade || tape.oubu != oubu)
                     throw std::runtime_error("This replay needs the matching edition and Oubu ship setting.");
             } else {

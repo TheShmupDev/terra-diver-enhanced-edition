@@ -1,14 +1,46 @@
-"""Replay a lost credit and compare the presented rank HUD with the raw game frames."""
+"""Replay a lost credit and check the rank HUD fade and Game Over music."""
 import argparse
+import math
 import os
 from pathlib import Path
+import struct
 import sys
 import tempfile
+import wave
 
 from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor/saturn-recomp/src'))
 from saturnrecomp import agent
+
+
+def check_music(path, fade_field, last_field):
+    with wave.open(str(path)) as wav:
+        rate = wav.getframerate()
+        assert (rate, wav.getsampwidth(), wav.getnchannels()) == (44100, 2, 2)
+        wav.setpos(wav.getnframes() * (fade_field - 90) // last_field)
+        samples = list(struct.iter_unpack('<hh', wav.readframes(4 * rate)))
+    # Find the first chord after the silence between the countdown and Game Over.
+    quiet = 0
+    for onset, (left, right) in enumerate(samples):
+        if max(abs(left), abs(right)) <= 2:
+            quiet += 1
+        elif quiet >= rate // 4:
+            break
+        else:
+            quiet = 0
+    else:
+        raise AssertionError('Missing Game Over cue after the countdown')
+
+    # Both retail recordings rise from under 1% of the 400 ms level in the
+    # first 50 ms to about 12% at 150 ms. The linear attack began around 30%.
+    chord = samples[onset:onset + rate // 2]
+    assert len(chord) == rate // 2, 'Truncated Game Over cue'
+    window = rate // 20
+    for channel in zip(*chord, strict=True):
+        early, middle, late = (math.sqrt(sum(v * v for v in channel[i * window:(i + 1) * window]) / window)
+                               for i in (0, 3, 8))
+        assert late > 200 and early < 0.02 * late and 0.05 * late < middle < 0.25 * late, (early, middle, late)
 
 
 def check(binary, media, inputs, writes, fields):
@@ -18,7 +50,7 @@ def check(binary, media, inputs, writes, fields):
         settings.write_text('[display]\nrank_hud = both\nvsync = off\n')
         args = [*media, '--settings', str(settings), '--save', '-', '--scale', '1',
                 '--clock', '1997-01-28T12:00:00', '--input', inputs, '--write', writes,
-                '--resume', str(fields[0]), '--shot', ','.join(map(str, fields))]
+                '--resume', str(fields[0]), '--shot', ','.join(map(str, fields)), '--wav', str(work / 'audio.wav')]
         with agent.start(str(binary), args, folder) as game:
             game.step(fields[0] - game.vblank - 1)
             game._ask('sample-phase field-end-video')
@@ -39,6 +71,7 @@ def check(binary, media, inputs, writes, fields):
                     blue = [shown.getpixel((x, y))[2] for y in range(y0, y1) for x in range(x0, x1)
                             if delta.getpixel((x, y)) != (0, 0, 0)]
                     assert max(blue, default=None) == peak, (field, region, peak)
+        check_music(work / 'audio.wav', fields[0], fields[-1])
 
 
 if __name__ == '__main__':
@@ -53,4 +86,4 @@ if __name__ == '__main__':
     check(args.arcade_binary, ['--cartridge', str(args.cartridge)],
           '1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2800:,3000:RIGHT+A,3060:A,3250:LEFT+A,3290:',
           '3350:060BDA30=0076AC48,3350:060BDA28=00', (5280, 5310, 5322, 5550, 6150, 6900))
-    print('The rank number and graph faded with both games and stayed hidden through ranking.')
+    print('Both editions passed the rank HUD fade and Game Over music checks.')

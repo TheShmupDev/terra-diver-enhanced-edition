@@ -1,6 +1,6 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -12,8 +12,27 @@
+@@ -12,8 +12,32 @@
  ; back, or the whole file to have it written again. --fullscreen and --scale on the command line
  ; win over this file.
 
@@ -8,6 +8,11 @@
 +language = japanese
 +saturn_oubu = false
 +arcade_oubu = false
++
++[online]
++leaderboards = false
++replay_uploads = false
++score_uploads = false
 +
  [display]
 +rank_hud = off
@@ -52,28 +57,24 @@
          auto end = section_end.find(name);
 --- a/smpc.cpp
 +++ b/smpc.cpp
-@@ -29,6 +29,7 @@
- #include "video.h"
+@@ -30,4 +30,5 @@
  #include "host.h"
  #include <algorithm>
 +#include "replay.h"
  #include <cstdio>
  #include <cstdlib>
- #include <ctime>
-@@ -188,6 +189,8 @@
- static void sample_host() {
+@@ -189,4 +190,6 @@
      if (sat_vblanks() == g_host_vblank || !host_drives()) return;
      g_host_vblank = sat_vblanks();
 +    extern void terra_latch_inputs();
 +    terra_latch_inputs();
      for (int p = 0; p < kPads && p < kHostSlots; ++p) {
          uint16_t h = host_pad(p);
-         if (h != g_host_pressed[p]) record_host(g_host_vblank, p, h | g_script_pressed[p]);
-@@ -216,7 +219,16 @@
-     }
+@@ -217,8 +220,19 @@
  }
 
 +#include "replay_pads.inc"
++#include "practise.h"
 +
  void smpc_local_pads(uint16_t* out, int count) {
 +    if (terra_replay::mode != terra_replay::Mode::Off) {
@@ -86,8 +87,10 @@
      advance_script();
      for (int q = 0; q < count && q < kPads; ++q)
          out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
-@@ -245,17 +257,30 @@
++    if (count && practise::phase == practise::Phase::Waiting) out[0] |= practise::start_buttons();
+ }
 
+@@ -246,8 +260,21 @@
  // pad p now, active low: byte 1 RIGHT LEFT DOWN UP START A C B, byte 2 R X Y Z L 1 1 1
  static uint16_t pad_now(int p) {
 +    if (terra_replay::mode != terra_replay::Mode::Off) {
@@ -97,26 +100,25 @@
      if (online_sync_playing()) return (uint16_t)~sync_pad(p) | 0x0007;
      advance_script();
      sample_host();
-     return (uint16_t)~(g_script_pressed[p] | g_host_pressed[p]) | 0x0007;
- }
-
+-    return (uint16_t)~(g_script_pressed[p] | g_host_pressed[p]) | 0x0007;
++    const uint16_t setup = p == 0 && practise::phase == practise::Phase::Waiting ? practise::start_buttons() : 0;
++    return (uint16_t)~(g_script_pressed[p] | g_host_pressed[p] | setup) | 0x0007;
++}
++
 +// A local Saturn combat update can consume the digital pad before the next
 +// INTBACK report. Use the same per-field sample as recording and both ports.
 +uint16_t terra_combat_pad(unsigned port, uint16_t buffered) {
 +    extern bool terra_low_lag_combat();
 +    if (!terra_low_lag_combat()) return buffered;
 +    return pad_now(port);
-+}
-+
- // the first player on each port
- static int first_on(int port) { return port == 0 ? 0 : g_cfg.multitap >= 1 ? 6 : 1; }
+ }
 
+@@ -257,4 +284,5 @@
  // port 2's own pad, when it has no multitap
  static bool plugged(int p) {
 +    if (terra_replay::mode != terra_replay::Mode::Off) return p == 0 || replay_pads().connected;
      if (g_cfg.sync >= 0) return online_sync_plugged(p);
      return g_script_names[p] || (host_drives() && p < kHostSlots && host_pad_connected(p));
- }
 --- a/vdp1.cpp
 +++ b/vdp1.cpp
 @@ -2,12 +2,8 @@

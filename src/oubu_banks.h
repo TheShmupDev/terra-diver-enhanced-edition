@@ -14,12 +14,12 @@ constexpr uint32_t records = 0x060c8c30, capacity = 0x0606d104;
 constexpr uint32_t targets = 0x41000000, markers = 0x41000200;
 inline std::array<uint8_t, 208> extra{};
 constexpr uint32_t web_base = 0x41001000;
-inline std::array<uint8_t, 160> webs{};
+using roster::legacy_web_data;
 
 // Each virtual bank reserves sixteen slots. The original eight remain backed
 // by game RAM so stage initialization and debugger reads see the same bytes.
 inline uint8_t* byte(uint32_t address) {
-    if (address - web_base < webs.size()) return &webs[address - web_base];
+    if (address - web_base < legacy_web_data.size()) return &legacy_web_data[address - web_base];
     const bool marker = address >= markers;
     const unsigned size = marker ? 96 : 8;
     const unsigned offset = address - (marker ? markers : targets);
@@ -35,16 +35,19 @@ inline uint8_t* byte(uint32_t address) {
 }
 
 inline bool mapped(uint32_t a) {
+    if (a - 0x41001200u < 16) return true;  // Converted HO-SEN colour indices.
     if (a - 0x41001100u < 8 && roster::any()) return true;
-    return (a - targets < markers - targets + 2 * 16 * 96 || a - web_base < webs.size()) && (roster::any() || ld16(capacity) == 9);
+    return (a - targets < markers - targets + 2 * 16 * 96 || a - web_base < legacy_web_data.size()) && (roster::any() || ld16(capacity) == 9);
 }
 
 inline uint32_t read(uint32_t address, int width) {
+    if (address - 0x41001200u < 16 && width == 2)
+        return roster::trail_ink + (address - 0x41001200u) / 2;
     if (address == 0x41001100u) return 1;
     if (address == 0x41001104u) return 2;
-    if (roster::available && address - web_base < webs.size() && !roster::legacy) {
+    if (roster::available && address - web_base < legacy_web_data.size() && !roster::legacy) {
         uint32_t value = 0;
-        for (int i = 0; i < width; ++i) value = (value << 8) | roster::web_data[(address - web_base + i) % webs.size()];
+        for (int i = 0; i < width; ++i) value = (value << 8) | roster::web_data[(address - web_base + i) % legacy_web_data.size()];
         return value;
     }
     uint32_t value = 0;

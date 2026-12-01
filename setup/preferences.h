@@ -16,6 +16,7 @@ class Preferences {
   public:
     explicit Preferences(std::filesystem::path file);
     std::string get(const std::string &section, const std::string &key, const std::string &fallback) const;
+    bool online_enabled(const char *key) const { return get("online", key, "false") == "true"; }
     void set(const std::string &section, const std::string &key, const std::string &value);
     void save();
 };

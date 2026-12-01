@@ -138,8 +138,8 @@ class ShipBody(emit.Body):
         trail = 0x06064294 if arcade else 0x0606d460
         homing_start = 0x0601d4fc if arcade else 0x060205bc
         if homing_start <= ins.pc < homing_start + 0x950 and value in (trail, trail + 2):
-            offset = 144 - 2 * 16 + value - trail
-            return f"{reg} = {subtype_two} ? 0x{0x41001000 + offset:x}u : 0x{value:x}u;"
+            offset = value - trail - 2 * 16  # subtype two adds 32 bytes
+            return f"{reg} = {subtype_two} ? 0x{0x41001200 + offset:x}u : 0x{value:x}u;"
         if ins.pc == (0x0601d59c if arcade else 0x0602065c):
             return f"{reg} = {subtype_two} ? 0x41001000u : 0x{value:x}u;"
         if ins.pc == (0x0601d584 if arcade else 0x06020644):

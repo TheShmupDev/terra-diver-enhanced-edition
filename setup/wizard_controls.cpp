@@ -126,20 +126,20 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
 void Wizard::handle_event(const SDL_Event &e) {
     if (e.type == SDL_EVENT_QUIT ||
         (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
-        if (!dialog_open()) {
+        if (!dialog_open() && (page != Page::Picture || save_options())) {
             quit_requested = true;
             progress.cancel = true;
         }
     }
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Setup && !dialog_open())
-        pause_install(true);
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Ready &&
-        !dialog_open() && ps_disc::recognizes(fs::u8path(e.drop.data)))
-        edit_files(Game::PlayStation);
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Disc)
-        dropped_paths.emplace_back(e.drop.data);
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Replays && !dialog_open() && !replay_transfer.valid())
-        import_replay(fs::u8path(e.drop.data));
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open()) {
+        if (page == Page::Replays && !replay_transfer.valid()) {
+            import_replay(fs::u8path(e.drop.data));
+        } else if (page == Page::Files || page == Page::Experimental ||
+                   (page == Page::Ready && ps_disc::recognizes(fs::u8path(e.drop.data)))) {
+            if (quick_install) pause_install();
+            dropped_paths.emplace_back(e.drop.data);
+        }
+    }
     if (e.type == SDL_EVENT_GAMEPAD_ADDED)
         open_controller(e.gdevice.which);
     if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {

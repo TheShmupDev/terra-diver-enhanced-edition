@@ -16,12 +16,25 @@ void sat_note(const char*, ...) {}
 [[noreturn]] void sat_fatal(const char*, ...) { std::abort(); }
 [[noreturn]] void state_fail(const char*) { std::abort(); }
 uint32_t cdrom_leadout() { return 5000; }
-bool cdrom_is_audio(uint32_t) { return false; }
+constexpr unsigned audio_start = 4000;
+bool cdrom_is_audio(uint32_t fad) { return fad >= audio_start; }
 int cdrom_tracks(CdTrack* out, int capacity) {
     if (capacity) out[0] = {150, 0x41};
     return 1;
 }
-bool cdrom_read(uint32_t, uint8_t* raw) {
+bool cdrom_read(uint32_t fad, uint8_t* raw) {
+    if (cdrom_is_audio(fad)) {
+        for (unsigned frame = 0; frame < 588; ++frame) {
+            const uint16_t left = (fad - audio_start) * 588 + frame + 1;
+            const uint16_t right = -left;
+            raw[4 * frame] = left & 255;
+            raw[4 * frame + 1] = left >> 8;
+            raw[4 * frame + 2] = right & 255;
+            raw[4 * frame + 3] = right >> 8;
+        }
+        ++sectors;
+        return true;
+    }
     std::memset(raw, 0, 2352);
     raw[15] = 1;
     ++sectors;
@@ -167,6 +180,30 @@ static void timed_command() {
     check((cd_read(0x90008, 2) & 1) && cd_read(0x9001c, 2) == 200, "restored command and deadline");
 }
 
+static void stereo_audio(bool accurate) {
+    g_cfg.accurate_drive = accurate;
+    now = 0;
+    sectors = 0;
+    cd_init();
+    command(0x1080, audio_start, 0x80, 2);
+    const uint64_t landing = accurate ? cd_seek_ns(150, audio_start, 75, nullptr) : 0;
+    int16_t sample[2];
+    cd_audio_sample(sample);
+    check(!sample[0] && !sample[1], "audio before first sector");
+    for (unsigned sector = 0; sector < 2; ++sector) {
+        advance(landing + (sector + 1) * 1000000000ull / 75 + 1);
+        check(sectors == sector + 1, "CD-DA must deliver 75 sectors per second");
+        for (int frame = 0; frame < 588; ++frame) {
+            cd_audio_sample(sample);
+            const int expected = sector * 588 + frame + 1;
+            check(sample[0] == expected && sample[1] == -expected, "CD-DA stereo sample or sector boundary");
+        }
+    }
+    advance(landing + 100000000);
+    cd_audio_sample(sample);
+    check(!sample[0] && !sample[1], "audio after end of play range");
+}
+
 int main() {
     g_cfg.accurate_drive = true;
     positioned_seek();
@@ -177,4 +214,6 @@ int main() {
     selector_reports();
     fifo_counts();
     timed_command();
+    stereo_audio(true);
+    stereo_audio(false);
 }

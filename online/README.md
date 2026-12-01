@@ -1,6 +1,6 @@
 # Replay service
 
-The homepage carries TheShmupDev news, the recomp ethos and the active poll. Terra Diver scores, verified replay downloads and features are at `/games/terra-diver`. `/leaderboard` remains available for old links and launchers. The Terra Diver page includes setup, downloads and a game-specific FAQ. nginx serves the playtest kit from `/downloads/Terra-Diver-Playtest-Kit.zip`. Uploads are at `/share`.
+The homepage carries ShmupDev news, the recomp ethos and the active poll. Terra Diver scores, verified replay downloads and features are at `/games/terra-diver`. `/leaderboard` remains available for old links and launchers. The Terra Diver page includes setup, downloads and a game-specific FAQ. nginx serves the playtest kit from `/downloads/Terra-Diver-Playtest-Kit.zip`. Uploads are at `/share`.
 
 The native games fetch the top ten through `GET /api/leaderboard`, with the same `edition` and `ship` selections, eligibility and ordering as the website. The feed begins with `TDS1` followed by tab-separated score, arcade flag, ship ID and pilot rows.
 

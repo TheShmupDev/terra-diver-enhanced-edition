@@ -3,10 +3,99 @@
 #include <cstring>
 #include <iterator>
 #include <string_view>
-#ifndef TERRA_STV
+#ifdef TERRA_STV
+// A slot contains the cartridge's script cursor, font bank and language.
+// Finish any message already in progress before selecting another alphabet.
+static constexpr uint32_t stv_language = 0x0608dbc0;
+static bool stv_language_pending;
+
+static void stv_scene_language(SH2Context&, uint32_t) {
+    if (!stv_language_pending) return;
+    st32(stv_language, roster::english);
+    stv_language_pending = false;
+}
+
+static void stv_briefing_language(SH2Context& cpu, uint32_t pc) {
+    if (!stv_language_pending) return;
+    // Stage overlays share the export alphabet. Each overlay selects its own
+    // Japanese graphics through the cartridge's usual font loader, 0601147C.
+    constexpr unsigned japanese_fonts[] = {0x2b, 0x33, 0x37, 0x2f, 0x3b, 0x3f};
+    const unsigned mission = ld32(0x0608db9c);
+    if (mission == 7) { // The script dispatcher uploads its own alphabet.
+        stv_scene_language(cpu, pc);
+        return;
+    }
+    if (mission < 1 || mission > std::size(japanese_fonts)) return;
+    const unsigned message = ld16(cpu.r[14] + 0x70);
+    if (!roster::english && message > 1) return; // Keep the active bank for multi-part endings.
+    const auto saved = cpu;
+    cpu.r[4] = roster::english ? 0x80 : japanese_fonts[mission - 1] + 2 * message;
+    cpu.pr = pc;
+    sh2_call(cpu, 0x0601147c);
+    const auto budget = cpu.budget;
+    cpu = saved;
+    cpu.budget = budget;
+    stv_scene_language(cpu, pc);
+}
+#else
+// Rev A loads the export alphabet during the title sequence. Options and
+// stage graphics reuse the same character bank before English text is drawn.
+static constexpr unsigned english_font_base = 0x78000;
+static std::array<uint8_t, 0x5800> english_font;
+static bool have_english_font;
+
+// A cold save-state load can enter Options or a stage without visiting the
+// title. The first four sectors of SS_A_BET.BIN contain the complete alphabet
+// prefix in the disc's literal/back-reference format.
+static bool ensure_english_font() {
+    if (have_english_font) return true;
+    constexpr uint32_t expected = 0x478c5bd2;
+    const auto* resident = g_vdp2_vram + english_font_base;
+    if (sh2_crc32(resident, english_font.size()) == expected) {
+        std::copy_n(resident, english_font.size(), english_font.begin());
+        have_english_font = true;
+        return true;
+    }
+
+    uint32_t fad, size;
+    std::array<uint8_t, 4 * 2048> packed;
+    if (!cdrom_find("SS_A_BET.BIN", &fad, &size) || size < packed.size()) return false;
+    uint8_t sector[2352];
+    for (size_t at = 0; at < packed.size(); at += 2048) {
+        if (!cdrom_read(fad + at / 2048, sector)) return false;
+        std::copy_n(sector + 16, 2048, packed.begin() + at);
+    }
+    size_t at = 12, out = 0; // Skip the file's six-word header.
+    while (out < english_font.size() && at < packed.size()) {
+        const unsigned command = packed[at++];
+        const size_t count = std::min<size_t>(command & 0x7f, english_font.size() - out);
+        if (command & 0x80) {
+            if (at == packed.size()) return false;
+            const unsigned distance = 1 + packed[at++];
+            if (distance > out) return false;
+            for (size_t i = 0; i < count; ++i)
+                english_font[out + i] = english_font[out + i - distance];
+        } else {
+            if (count > packed.size() - at) return false;
+            std::copy_n(packed.begin() + at, count, english_font.begin() + out);
+            at += count;
+        }
+        out += count;
+    }
+    have_english_font = out == english_font.size() && sh2_crc32(english_font.data(), out) == expected;
+    return have_english_font;
+}
+
+static void english_briefing_font(SH2Context& cpu, uint32_t) {
+    // Selector 1 is the stage boss announcement. Its radar picture starts
+    // immediately after the font and is still streamed by the original script.
+    if (ld16(cpu.r[14] + 0x70) == 1 && ensure_english_font())
+        std::copy(english_font.begin(), english_font.end(), g_vdp2_vram + english_font_base);
+}
+
 static void english_title_choice(SH2Context&, uint32_t) {
-    // Rev A's Saturn-only title menu always draws Japanese labels. Keep its
-    // arrows and background and use the large capitals already in its tile bank.
+    constexpr unsigned stride = 64, tile_bytes = 32;
+    if (!ensure_english_font()) return;
     constexpr std::string_view choices[] = {"LAUNCH", "TRAINING", "OPTIONS"};
     const unsigned cursor = ld8(0x06094f68);
     const std::string_view label = cursor < std::size(choices) ? choices[cursor] :
@@ -29,6 +118,8 @@ static void english_title_choice(SH2Context&, uint32_t) {
             const int glyph = 0xce00 + first_tile[ch - 'A'];
             for (int y = 0; y < 3; ++y) {
                 const uint32_t at = map + 2 * ((44 + y) * 64 + x);
+                const auto source = 0x4000 + (y * stride + first_tile[ch - 'A']) * tile_bytes;
+                std::copy_n(english_font.data() + source, width(ch) * tile_bytes, g_vdp2_vram + english_font_base + source);
                 for (int column = 0; column < width(ch); ++column)
                     st16(at + 2 * column, glyph + 64 * y + column);
             }
@@ -74,14 +165,18 @@ static void load_game_language(const Settings& settings) {
     bool english = settings.get("game", "language") == "english";
     if (mode == Mode::Record) tape.english = english;
     roster::english = mode == Mode::Play ? tape.english : english;
-    if (!roster::english) return;
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
-    sh2_hook_set(0x06005870, 2, 1);
+    sh2_hook_add(0x06005b48, stv_scene_language);    // Next front-end scene.
+    sh2_hook_add(0x06012362, stv_scene_language);    // Next stage load.
+    sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
+    if (roster::english) sh2_hook_set(0x06005870, 2, 1);
 #else
+    if (!roster::english) return;
     sh2_hook_set(0x06007834, 3, 1);
     sh2_hook_add(0x060091ac, english_title_choice);
+    sh2_hook_add(0x06037664, english_briefing_font);
     sh2_hook_add(0x0603a15c, english_city_caption);
 #endif
 }

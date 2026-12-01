@@ -83,7 +83,7 @@ static void request(Board& board) {
 }
 
 static bool handle(const SDL_Event& event) {
-    if (g_menu_open || !active || !showing_rankings()) return false;
+    if (g_menu_open || !active || !showing_rankings() || !g_settings.flag("online", "leaderboards")) return false;
     int action = 0;
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         if (event.key.scancode == SDL_SCANCODE_TAB) action = 1;
@@ -104,7 +104,7 @@ static bool handle(const SDL_Event& event) {
 
 static void draw() {
     poll_request();
-    if (!showing_rankings() || sat_resuming()) { active = false; return; }
+    if (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards")) { active = false; return; }
     if (g_menu_open) return;
     const auto field = sat_vblanks();
     if (!active || field < entered) {

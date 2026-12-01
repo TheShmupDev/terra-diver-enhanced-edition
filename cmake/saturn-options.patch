@@ -1,0 +1,44 @@
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -34,6 +34,7 @@
+ #include "oubu_video.h"
+ #include <cstring>
+ #include <vector>
++#include <string_view>
+ 
+ uint8_t g_vdp2_vram[0x80000], g_vdp2_cram[0x1000], g_vdp2_regs[0x200];
+ 
+@@ -106,7 +107,10 @@
+ enum { L_SPRITE, L_NBG0, L_NBG1, L_NBG2, L_NBG3, L_RBG0, L_COUNT };
+ 
+ // ---- the scroll screens ---------------------------------------------------------------------
++#include "saturn_options_english.inc"
++
+ struct Nbg {
++    const saturn_options::Cell* options_text = nullptr;
+     int roster_layer = -1;
+     bool device_hud = false;
+     bool on, opaque, bitmap, cell2x2, word1, cnsm;
+@@ -225,6 +229,10 @@
+ #include "oubu_devices.inc"
+ 
+ static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
++    if (s.options_text) {
++        const int ink = saturn_options::pixel(s.options_text, x, y, p);
++        if (ink >= 0) return ink != 0;
++    }
+     if (s.device_hud && y < 32) {
+         const int drawn = device_pixel(s, x, y, p);
+         if (drawn >= 0) return drawn != 0;
+@@ -467,6 +475,11 @@
+     const bool sprite_window = (spctl & 0x30) == 0x10 && sprite_type >= 2 && sprite_type <= 7;
+     std::array<Nbg, 4> screens;
+     for (int n = 0; n < 4; ++n) setup_nbg(n, screens[n]);
++    static saturn_options::Page options;
++    if (saturn_options::prepare(options)) {
++        screens[1].options_text = options.base.data();
++        screens[3].options_text = options.active.data();
++    }
+     int visible[5], count = 0;
+     // Preserve the hardware tie order: rotation, then the four normal planes.
+     if (rotation.texture.on && rotation.texture.prio) visible[count++] = 4;

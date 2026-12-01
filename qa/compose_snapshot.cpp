@@ -8,6 +8,8 @@
 #include <io.h>
 #endif
 
+// A stock snapshot has no active optional pilots or guest UI scene.
+uint8_t g_wram_h[0x100000]{};
 static uint8_t sprite_plane[512 * 256 * 2];
 
 uint32_t vdp1_reg_read(uint32_t, int) { return 0; }

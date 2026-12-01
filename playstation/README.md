@@ -1,8 +1,8 @@
 # Ōbu in the Sega editions
 
-Tick **Include Obu ship (PS1, 232 MiB)** during setup, or add it later under **Options → Manage downloads**. One download unlocks the ship for both games. To use your own Japanese PS1 disc (SLPS-01172), open **Advanced → Use local files → Obu (PS1)** and choose an ISO, CUE or data BIN.
+Open the launcher’s **Experimental** tab and choose **Download Obu (232 MiB)**. One download unlocks the ship for both games. To use your own Japanese PS1 disc (SLPS-01172), click **Choose PS1 disc** and select an ISO, CUE or data BIN.
 
-Launch Saturn or ST-V Arcade, open the Escape menu and enable **Fourth ship (Obu)**. Cycle past the third pilot to select S.O.Q-026 Ōbu. Each edition saves its own choice, initially off. Turn the option off to return to three ships.
+Launch Saturn or ST-V Arcade, open **Esc → Experimental** and enable **Fourth ship (Obu)**. Cycle past the third pilot to select S.O.Q-026 Ōbu. Each edition saves its own choice, initially off. Turn the option off to return to three ships.
 
 ## Ship accuracy
 

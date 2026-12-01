@@ -1,5 +1,7 @@
 // Included in the machine serializer. The combat loop invokes the two setup
 // callbacks at the same stack-safe boundary used for player save states.
+#include "oubu_roster.h"
+
 namespace practise {
 using namespace player_state;
 #ifdef TERRA_STATE_ARCADE
@@ -34,12 +36,20 @@ bool front_end() {
 #endif
 }
 
-// Use the title's normal start flow, then leave the native pilot selector
-// under the player's control. The introductory briefing accepts Fire.
+// Use the guest's title, pilot confirmation and briefing transitions.
 uint16_t start_buttons() {
     if (phase != Phase::Waiting || practising) return 0;
     const auto id = ld8(scene);
     if (sat_vblanks() % 32 >= 8) return 0;
+    if (roster::selecting() && options.ship) {
+        const unsigned cursor = ld8(roster::cursors());
+        if (!cursor) return 0;
+        const unsigned desired = unsigned(options.ship);
+        const unsigned other = roster::pilot(1) ? 4u : ld8(roster::cursors() + 1);
+        // Co-op excludes the other pilot on this screen. The stage loader
+        // swaps seats below when the selected ship is already occupied.
+        return (roster::pilot(0) ? 4u : cursor) == desired || other == desired ? B_A : B_RIGHT;
+    }
     if (id == 4) return B_A;
 #ifdef TERRA_STATE_ARCADE
     if (id == 14) return B_X;
@@ -118,6 +128,19 @@ static void begin_stage() {
     phase = Phase::Loading;
     load_field = sat_vblanks();
     capture = stage_ready;
+    // The stage loader reads both pilot slots to initialise weapons and art.
+    // Preserve an active second pilot, swapping seats if their ships coincide.
+    if (options.ship) {
+        const unsigned port = ld8(roster::cursors()) ? 0 : 1;
+        const auto cursor = roster::cursors() + port;
+        const auto other = roster::cursors() + (port ^ 1);
+        if ((roster::pilot(port ^ 1) ? 4 : int(ld8(other))) == options.ship) {
+            st8(other, ld8(cursor));
+            roster::fourth[port ^ 1] = roster::fourth[port];
+        }
+        st8(cursor, options.ship == 4 ? 2 : options.ship);
+        roster::fourth[port] = options.ship == 4;
+    }
     regular_spawn_bombs = ld8(spawn_bombs);
     st8(spawn_bombs, options.bombs);
     equip_players();
@@ -127,7 +150,7 @@ static void begin_stage() {
 }
 
 bool start(Options selected) {
-    if (!available() || !selected.valid() || pending != Action::None || preparing())
+    if (!available() || !selected.valid() || (selected.ship == 4 && !roster::enabled) || pending != Action::None || preparing())
         return false;
     if (!practising && !can_capture() && !front_end()) return false;
     options = selected;

@@ -1,4 +1,4 @@
-"""Public pages for TheShmupDev's Terra Diver leaderboard and replay library."""
+"""Public pages for ShmupDev's Terra Diver leaderboard and replay library."""
 import html
 import re
 from pathlib import Path
@@ -25,13 +25,13 @@ ASSETS = {
 def page(title, body):
     label = html.escape(title)
     heading = label.replace("蒼穹紅蓮隊", '<span lang="ja">蒼穹紅蓮隊</span>')
+    browser_title = "ShmupDev" if title == "Home" else f"{label} · ShmupDev"
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{label} · TheShmupDev</title><link rel="stylesheet" href="/style.css"></head><body>
+<title>{browser_title}</title><link rel="stylesheet" href="/style.css"></head><body>
 <a href="#main" class="skip">Skip to content</a>
-<header class="mast"><a href="/" class="site-name">TheShmupDev</a>
-<nav aria-label="Main navigation"><a href="/">News</a><a href="/games/terra-diver">Terra Diver</a>
-<a href="/poll">Vote</a></nav></header>
+<header class="mast"><a href="/" class="site-name">ShmupDev</a>
+<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver">Terra Diver</a></nav></header>
 <main id="main" tabindex="-1"><h1>{heading}</h1>{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
@@ -143,4 +143,4 @@ def terra_diver(db, query):
 
 def homepage(db, voter):
     home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", (ROOT / "terra-diver-release.html").read_text())
-    return page("News", home + poll.section(db, voter))
+    return page("Home", home + poll.section(db, voter))
