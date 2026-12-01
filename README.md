@@ -13,4 +13,4 @@ Both editions offer rapid fire, custom controls, English briefings and saved hig
 
 ## How it runs natively
 
-We translate the game code from the Saturn disc or ST-V cartridge into C++, then build a program your computer runs directly. The port handles graphics, sound and controls. You supply the game assets from your own disc image or arcade ROMs.
+The build tools translate the game code from the Saturn disc or ST-V cartridge into C++, then compile it into a program your computer runs directly. The port handles graphics, sound and controls. You supply the game assets from your own disc image or arcade ROMs.
