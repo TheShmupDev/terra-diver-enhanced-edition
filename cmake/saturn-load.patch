@@ -1,0 +1,149 @@
+--- a/scu.cpp
++++ b/scu.cpp
+@@ -68,4 +68,8 @@
+         any = true;
+     }
++}
++
++void saturn_check_load_dma(SH2Context& cpu) {
++    if ((g_ist & ~g_ims & 0x0e00) && cpu.imask < 7) scu_deliver(cpu);
+ }
+
+@@ -104,4 +108,7 @@
+
+ #include "cd_dma.inc"
++static unsigned stage_sdram_phase, stage_dma_remainder;
++void saturn_hold_dma_bus(uint64_t ns, unsigned& remainder);
++
+
+ static void dma_start(int lvl, uint64_t start_time) {
+@@ -132,4 +139,13 @@
+             return;
+         }
++        // Stage-load C-bus reads overlap pairs of B-bus writes. SDRAM refresh
++        // adds four clocks after each group of 31 longwords.
++        if (g_cfg.accurate_drive && !g_cpu->cpu && ld16(0x0608ffb8) == 0x0601 &&
++            src >= 0x06000000 && src < 0x07000000 && dst >= 0x05c00000 && dst < 0x05fc0000) {
++            const unsigned words = (cnt + 3) / 4;
++            const unsigned phase = stage_sdram_phase + words;
++            stage_sdram_phase = phase % 31;
++            saturn_hold_dma_bus(onchip_phi_ns(2 * words + 4 * (phase / 31)), stage_dma_remainder);
++        }
+         copy(src, dst, cnt, radd, wadd);
+         sat_trace("SCU DMA %d: %X bytes %08X -> %08X", lvl, cnt, d.r, d.w);
+@@ -225,4 +241,5 @@
+             cd_dma_active = 0;
+             for (bool& pending : pending_dma_start) pending = false;
++            stage_sdram_phase = stage_dma_remainder = 0;
+         }
+         return;
+@@ -254,3 +271,5 @@
+     else
+         for (bool& pending : pending_dma_start) pending = false;
+-}
++    if (!s.loading || s.pos < s.data.size()) s(stage_sdram_phase), s(stage_dma_remainder);
++    else stage_sdram_phase = stage_dma_remainder = 0;
++}
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -553,4 +553,24 @@
+ }
+
++// A high work RAM to video DMA holds the master CPU while devices keep time.
++void saturn_hold_dma_bus(uint64_t ns, unsigned& remainder) {
++    if (g_cfg.realtime) return;
++    const uint64_t elapsed = ns + remainder;
++    unsigned slots = unsigned(elapsed / kNsPerSafePoint);
++    remainder = unsigned(elapsed % kNsPerSafePoint);
++    while (slots) {
++        const unsigned available = unsigned(std::max(g_master.budget, 0));
++        if (slots < available) {
++            g_master.budget -= slots;
++            return;
++        }
++        slots -= available;
++        g_master.budget = -1;
++        g_vtime += slice(g_vtime) * kNsPerSafePoint;
++        master_poll_devices();
++        g_master.budget = slice(g_vtime);
++    }
++}
++
+ void sh2_poll(SH2Context& c) {
+     if (c.cpu == 1) {
+--- a/video.cpp
++++ b/video.cpp
+@@ -124,3 +124,21 @@
+ }
+
++uint64_t saturn_scan_end(uint64_t now, bool optimized) {
++#ifdef TERRA_PLAYER_STATES
++    const uint64_t line = raster.line_number(now);
++    const auto line_start = [](uint64_t n) { return raster.line_time(n); };
++#else
++    const uint64_t line = now / kLineNs;
++    const auto line_start = [](uint64_t n) { return n * kLineNs; };
++#endif
++    const uint64_t field = line - line % kLines;
++    uint64_t blank = line_start(field + display_lines());
++    if (now >= blank) {
++        now = std::max(now, line_start(field + kLines - 1));
++        blank = line_start(field + kLines + display_lines());
++    }
++    const uint64_t earliest = now + 1430 * 250;
++    return optimized ? std::max(earliest, blank - 5000 * 250) : earliest;
++}
++
+ uint64_t video_next_blanking_line(uint64_t now) {
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -364,4 +364,11 @@
+ }
+
++uint64_t saturn_scan_end(uint64_t now, bool optimized);
++#ifdef TERRA_PLAYER_STATES
++extern uint64_t master_bus_time();
++#else
++static uint64_t master_bus_time() { return sat_now(); }
++#endif
++
+ static void command(uint8_t cmd) {
+     switch (cmd) {
+@@ -381,5 +388,9 @@
+     case 0x10: {                             // INTBACK
+         bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
+-        if (peri) {
++        if (g_cfg.accurate_drive) {
++            const uint64_t now = master_bus_time();
++            port_scan_end = peri ? saturn_scan_end(now, !(g_ireg[1] & 2))
++                                 : now + (status ? 261000 : 23000);
++        } else if (peri) {
+             // An optimized INTBACK finishes its peripheral scan about 5,000
+             // SMPC clocks before VBlank-IN. Pad data and the SMPC's ability
+@@ -415,5 +426,5 @@
+     case 0x18: sat_trace("SMPC NMIREQ"); break;
+     case 0x19: case 0x1A:                      // RESENAB, RESDISA
+-        reset_command_end = std::max(sat_now(), port_scan_end) + 92 * 250;
++        reset_command_end = std::max(g_cfg.accurate_drive ? master_bus_time() : sat_now(), port_scan_end) + 92 * 250;
+         g_oreg[31] = cmd;
+         g_sf = 1;
+@@ -430,5 +441,5 @@
+     switch (off) {
+     case 0x61: return g_sr;
+-    case 0x63: return g_sf;
++    case 0x63: return g_sf || (g_cfg.accurate_drive && master_bus_time() < port_scan_end);
+     case 0x75: return (g_port[0xD] & 1) ? pdr1_direct() : 0xFF;   // PDR1: direct mode when IOSEL1 is set
+     case 0x77: return 0xFF;                  // PDR2: nothing pulled low
+@@ -454,6 +465,10 @@
+     }
+     switch (off) {
+-    case 0x1F: command((uint8_t)v); return;
+-    case 0x63: g_sf = (uint8_t)v; return;
++    case 0x1F:
++        command((uint8_t)v);
++        if (g_cfg.accurate_drive && (v == 2 || v == 3))
++            port_scan_end = std::max(port_scan_end, master_bus_time()) + 92 * 250;
++        return;
++    case 0x63: g_sf = g_cfg.accurate_drive ? 1 : uint8_t(v); return;
+     }
+     if (off >= 0x70) g_port[off & 0xF] = (uint8_t)v;

@@ -8,6 +8,7 @@ from saturnrecomp.recomp.__main__ import generate
 from .combat_codegen import add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
 from .saturn_symbols import function_name
+from .saturn_sprite import sprite_issue
 
 
 class TerraProgram(discover.Program):
@@ -36,6 +37,22 @@ class TerraBody(ShipBody):
     def emit(self):
         lines = self._graphics_body()
         charge_combat_blocks(self, lines, display_waits=(0x06061182, 0x0606118A))
+        if self.img.base == 0x06004000 and self.f.entry == 0x0600DD50:
+            # SGL builds its texture catalog before the stage's combat counter starts.
+            setup = ["    terra_timing::CombatLoop catalog;",
+                     "    if (terra_timing::loading_combat_stage()) catalog.select(c, true);"]
+            lines[1:1] = setup
+            self.locations = [(a, i + len(setup), k) for a, i, k in self.locations]
+        # These SGL/BIOS routines install and service DMA callbacks, change the SCU
+        # mask and purge the cache. Completion can interrupt their next instruction.
+        if self.img.base == 0x06004000 and self.f.entry in (
+                0x0606220E, 0x0606232E, 0x06062408, 0x06064410,
+                0x060649B0, 0x06064A5C, 0x06064ACC, 0x06064C82):
+            for _, index, kind in self.locations:
+                if kind == "insn":
+                    lines[index] = ("    if (terra_timing::combat_active && !c.cpu && "
+                                    "terra_timing::loading_combat_stage()) saturn_check_load_dma(c); "
+                                    + lines[index].lstrip())
         # The resident Rev A CD library uses the master SH-2 while it sets
         # filters, drains sectors and polls the drive during a stage load.
         if self.img.base == 0x06004000 and 0x06063000 <= self.f.entry < 0x06067000:
@@ -100,6 +117,10 @@ class TerraBody(ShipBody):
 
         decoder = "sprite_transfer" if self.f.entry == 0x06004704 else "tile_transfer"
         setup = [f"    auto transfer = terra_timing::{decoder}(c);"]
+        if decoder == "sprite_transfer":
+            setup.extend(["    terra_timing::SpriteDecodeClock clock;",
+                          "    terra_timing::CombatLoop outer_issue;",
+                          "    if (transfer.stage_load) outer_issue.select(c, false);"])
         # The ordinary back-edge poll bills a 127-byte unrolled copy like a
         # single branch. Count executed instructions, delay slots and RAM
         # transfers in quarter clocks. One runtime poll represents about eleven SH-2 clocks.
@@ -133,7 +154,12 @@ class TerraBody(ShipBody):
                 executed.append(self.img.insn(address + 2))
             clocks = ' + '.join(instruction_clocks(op) for op in executed)
             code = lines[index].lstrip().replace('SH2_POLL(c);', 'if (!transfer.timed) { SH2_POLL(c); }')
-            lines[index] = f'    transfer.advance(c, {clocks}); {code}'
+            timing = f'transfer.advance(c, {clocks});'
+            if decoder == 'sprite_transfer':
+                timing = (f'if (transfer.stage_load) {{ const auto before = clock.issue; '
+                          f'{sprite_issue(executed)} transfer.advance(c, (clock.issue - before) * 4); }} '
+                          f'else {{ {timing} }}')
+            lines[index] = f'    {timing} {code}'
         lines[1:1] = setup
         self.locations = [(a, i + len(setup), kind) for a, i, kind in self.locations]
         return lines

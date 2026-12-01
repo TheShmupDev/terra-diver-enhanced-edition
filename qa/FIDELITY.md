@@ -29,15 +29,17 @@ The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **7 o
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: |
 | Saturn | S.O.Q.-004 | Primary | 1/6 | 3,277,630 | 2,092,210 | 2, update 4,833 | -37 |
 | Saturn | S.O.Q.-010 | Primary | 4/6 | 2,985,150 | 2,310,040 | 5, update 5,183 | +199 |
-| Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,185,200 | 2, update 913 | -2,764 |
+| Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,797,980 | 2, update 4,819 | -3,297 |
 | Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 2,032,880 | 2, update 4,824 | +5,180 |
 | Saturn | S.O.Q.-010 | Alternate | 4/6 | 1,728,490 | 2,678,000 | 5, update 5,479 | +480 |
-| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 3,687,700 | 2, update 822 | -216 |
+| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 2,906,000 | 2, update 4,822 | +4,209 |
 | ST-V | S.O.Q.-004 | Alternate | 3/6 | 2,724,830 | 2,627,660 | 4, update 639 | -3,706 |
 | ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,420,070 | 2, update 4,765 | -24 |
 | ST-V | S.O.Q.-025 | Alternate | 3/6 | 4,254,650 | 3,025,020 | 4, update 475 | +2,642 |
 
-Both Saturn S.O.Q.-010 routes matched every score and update refresh through Stage 4. The primary route ended that stage at 1,460,910 after 57,880 updates. The alternate ended at 1,052,970 after 57,573 updates. Their first score differences in Stage 5 were 20 points at primary update 5,183 and 10 points at alternate update 5,479. Saturn S.O.Q.-004 now starts Stage 2 on the original refresh with both weapon sets. S.O.Q.-025 starts one refresh early. Both editions generated the original Stage 2 seed on all nine routes.
+Both Saturn S.O.Q.-010 routes matched every score and update refresh through Stage 4. The primary route ended that stage at 1,460,910 after 57,880 updates. The alternate ended at 1,052,970 after 57,573 updates. Their first score differences in Stage 5 were 20 points at primary update 5,183 and 10 points at alternate update 5,479. Both Saturn S.O.Q.-004 and S.O.Q.-025 now start Stage 2 on the disc refresh with either weapon set. On S.O.Q.-025 the first differing score moved from update 913 to 4,819 with primary weapons and from 822 to 4,822 with alternate weapons. Both editions generated the original Stage 2 seed on all nine routes.
+
+During the measured Saturn Stage 2 transition, the disc waited 11.72 ms for the controller scan and slave processor restart. The previous port allowed 1.54 ms. The port now uses the display scan position to time that wait, accounts for cache and bus timing during sprite decoding, and delivers video DMA completion interrupts during the stage loader’s callbacks.
 
 During stage loads the Saturn CD block now separates the command reply from the interrupt that signals completion of selector or sector-buffer work. Seek and play use the command execution time. The SH-2 accounts for CD register accesses and same-line reads from the tile decoder’s history buffer.
 
@@ -49,9 +51,11 @@ On that Stage 5 route, updating the objects at tick 5,155 took 12.345 ms on the 
 
 ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through Stage 3. Both entered Stage 4 on the cartridge refresh with the same random seed and score, 1,305,250 and 1,067,020 respectively. Their first score differences were ten points at updates 639 and 475. These preceded the first differing gameplay refresh in Stage 4. S.O.Q.-010 first ran one refresh early at Stage 2 update 4,673. At update 4,765 the port had 569,010 points and the cartridge had 569,020.
 
+On the moving ST-V S.O.Q.-004 route, an enemy first aims in a different direction at Stage 4 update 396. The cartridge and port pass identical coordinates to the angle routine. Both then read address `060FFE26`, below the routine’s table on the game stack. The original reads `4B` and produces angle `75`. The port reads `05` and produces angle `BB`. At Stage 3 update 8,929, the cartridge’s DMA completion callback had stored interrupt vector `4B` in this word. The port handled that interrupt at a different stack depth. The random seed first diverges at Stage 4 update 537, followed by the score at 639.
+
 The master SH-2 now takes interrupts at translated instruction boundaries, preserves branch delay slots and writes the interrupted instruction address to the stack. The controller scan and slave restart keep the SMPC busy until their measured completion times. During stage loads, the ring decoder and texture catalog use instruction timing. Transfers from high work RAM to the video processors hold the CPU bus. During the Stage 4 load the original started a 128 KiB background transfer from cartridge address `02612080` to VDP2 address `05E00000`. Its vertical blank handler requested the video bus 7.43 ms later. The port now advances cartridge transfers over time and completes the active transfer when the CPU requests the shared bus.
 
-An additional ST-V diagnostic applies inputs by gameplay update and restores the recorded stage seed. It matched 132,678 of 339,373 score samples and 9 of 18 stage-end totals on the moving routes. Each ship matched every score through Stage 3. The first Stage 4 score differences occurred at updates 639, 785 and 475 for S.O.Q.-004, -010 and -025 respectively. The previous build matched 132,563 score samples and nine stage ends. An earlier build matched all 339,373 aligned samples. The Saturn diagnostic matched all 683,475. The three Saturn normal-lives recordings matched all 10,160 updates through game over on their original input schedule.
+An additional ST-V diagnostic applies inputs by gameplay update and restores the recorded stage seed. It matched 132,678 of 339,373 score samples and 9 of 18 stage-end totals on the moving routes. Each ship matched every score through Stage 3. The first Stage 4 score differences occurred at updates 639, 785 and 475 for S.O.Q.-004, -010 and -025 respectively. The previous build matched 132,563 score samples and nine stage ends. An earlier build matched all 339,373 aligned samples. With inputs aligned by gameplay update and seeds restored, the rebuilt Saturn port again matched all 683,475 score samples and all 36 stage-end scores. The three Saturn normal-lives recordings matched all 10,160 updates through game over on their original input schedule.
 
 The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 

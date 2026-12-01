@@ -3,6 +3,9 @@
 #include "saturn/sh2.h"
 #include "combat_timing.h"
 #include "cd_command_timing.h"
+#include "saturn_sprite_clock.h"
+
+void saturn_check_load_dma(SH2Context& cpu);
 
 namespace p_soq {
 extern bool saturn_load_timing;

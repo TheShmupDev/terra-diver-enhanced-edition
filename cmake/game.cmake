@@ -147,6 +147,15 @@ if(NOT terra_arcade)
     terra_patch_runtime(backup "saturn|app/main.cpp" "saturn_machine|${smpc_source}"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-bios/bios.cpp")
     terra_patch_runtime(saturn-interrupts "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-backup/bios.cpp")
+    set(load_video "video/video.cpp")
+    set(load_machine "machine/machine.cpp")
+    if(SDL3_FOUND)
+        set(load_video "${CMAKE_CURRENT_BINARY_DIR}/terra-scanout/video.cpp")
+        set(load_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/machine.cpp")
+    endif()
+    terra_patch_runtime(saturn-load "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-backup/smpc.cpp"
+        "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
+        "saturn_machine|${load_video}" "saturn_machine|${load_machine}")
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/terra-backup/main.cpp"
         PROPERTIES COMPILE_DEFINITIONS "main=terra_saturn_main")
 endif()
@@ -177,6 +186,6 @@ if(MINGW)
 endif()
 
 if(SDL3_FOUND AND NOT terra_arcade)
-    set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/machine.cpp")
+    set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-saturn-load/machine.cpp")
     include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")
 endif()
