@@ -14,7 +14,12 @@ static void dma_start(int level, uint64_t start_time);
 
 static void cd_dma_tick() {
     if (!cd_dma_active) return;
+#ifdef TERRA_STATE_ARCADE
+    const uint64_t now = master_bus_time();
+    if (now < cd_dma_time) return;
+#else
     const uint64_t now = sat_now();
+#endif
     uint64_t words = onchip_phi_clocks(now - cd_dma_time) / 16;
     while (words && cd_dma_active) {
         unsigned level = 0;
@@ -24,11 +29,17 @@ static void cd_dma_tick() {
         const uint64_t needed = (transfer.remaining + 3u) / 4u;
         const uint32_t units = uint32_t(words < needed ? words : needed);
         const uint32_t bytes = units == needed ? transfer.remaining : units * 4u;
-        copy(transfer.source, transfer.dest, bytes, 0, transfer.write_add);
+#ifdef TERRA_STATE_ARCADE
+        const unsigned read_add = sprite_read_add[level];
+#else
+        constexpr unsigned read_add = 0;
+#endif
+        copy(transfer.source, transfer.dest, bytes, read_add, transfer.write_add);
         transfer.remaining -= bytes;
         words -= units;
         cd_dma_time += onchip_phi_ns(uint64_t(units) * 16);
         if (!transfer.remaining) {
+            if (read_add && (transfer.mode & (1u << 16))) g_dma[level].r = transfer.source;
             if (g_dma[level].md & (1u << 8)) g_dma[level].w = transfer.dest;
             cd_dma_active &= ~(0x10u << (level * 4));
             scu_raise(level == 0 ? IRQ_DMA0 : level == 1 ? IRQ_DMA1 : IRQ_DMA2);

@@ -1,0 +1,34 @@
+#pragma once
+
+#include "combat_timing.h"
+
+namespace stv_issue {
+
+// A delayed branch and its slot retire together before the next device poll.
+void step(const SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
+void commit(SH2Context& cpu);
+void reset();
+
+class Interrupt {
+    uint32_t saved_return_pc;
+
+  public:
+    Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler);
+    ~Interrupt();
+};
+uint32_t interrupt_return_pc();
+
+struct TimingState {
+    uint64_t clock{}, memory{}, write_end{}, bus{}, writeback[16]{}, sdram{}, multiply{}, divide{};
+    uint64_t last_bus = UINT64_MAX;
+    uint32_t last_address{};
+    bool last_read{};
+    uint32_t tags[64][4]{};
+    uint64_t committed{};
+    unsigned fraction{};
+    uint32_t next_pc{}, return_pc{};
+};
+
+TimingState& timing_state();
+
+} // namespace stv_issue

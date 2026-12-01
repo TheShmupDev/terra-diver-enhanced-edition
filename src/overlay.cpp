@@ -1,29 +1,23 @@
 #include "saturn/sh2.h"
 #include <array>
 
-#ifdef TERRA_MACHINE_BUS
+#if defined(TERRA_MACHINE_BUS) && !defined(TERRA_STV)
 #include "combat_timing.h"
-#ifndef TERRA_STV
 namespace p_soq { extern bool saturn_load_timing; }
-#endif
 extern SH2Context* g_cpu;
 uint64_t onchip_phi_ns(uint64_t clocks);
 #endif
 
 uint32_t terra_cpu_io_read(uint32_t address, int size) {
-#ifdef TERRA_MACHINE_BUS
+#if defined(TERRA_MACHINE_BUS) && !defined(TERRA_STV)
     // On an SH-2 read the SCU fills the entire 32-bit data bus, including
     // for byte and word instructions. Each halfword from the SCSP takes
     // 24 clocks. The stage sound-bank scan reads individual bytes this way.
     const uint32_t physical = address & 0x07ffffffu;
     if (address < 0x40000000u && physical >= 0x05a00000u && physical < 0x05b01000u &&
         terra_timing::combat_active && !g_cpu->cpu) {
-#ifdef TERRA_STV
-        constexpr unsigned clocks = 2 * 24;
-#else
         // Keep the shorter transfers used by recordings made with --fast-drive.
         const unsigned clocks = (p_soq::saturn_load_timing || size == 4) ? 2 * 24 : 24;
-#endif
         const unsigned units = (onchip_phi_ns(clocks) * terra_timing::units_per_slot + 200) / 400;
         terra_timing::advance(*g_cpu, units);
     }

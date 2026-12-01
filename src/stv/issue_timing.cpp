@@ -1,0 +1,199 @@
+#include "issue_timing.h"
+
+#include <algorithm>
+#include <bit>
+#include <iterator>
+
+namespace stv_issue {
+
+enum class Op : uint8_t {
+    issue, jump, conditional, conditional_delay, long_multiply, word_multiply, control_memory
+};
+
+struct Instruction {
+    Op op;
+    uint16_t inputs;
+    uint8_t base, index, destination;
+    int16_t displacement;
+    uint8_t width;
+    bool write, literal;
+};
+
+static constexpr Instruction instructions[] = {
+#include "stv-issue-table.inc"
+};
+static_assert(sizeof(instructions) / sizeof(*instructions) == 65536);
+
+// Times are master SH-2 clocks. Fetch, write completion, the multiplier and
+// register writeback overlap. Each access waits only on the resource it uses.
+struct Pipeline : TimingState {
+    bool cache_miss(uint32_t address, bool write) {
+        auto& ways = tags[(address >> 4) & 63];
+        const uint32_t tag = (address >> 10) + 1;
+        auto it = std::find(std::begin(ways), std::end(ways), tag);
+        const bool miss = it == std::end(ways);
+        if (miss && write) return true;  // write-through without allocation
+        if (miss) --it;
+        std::move_backward(std::begin(ways), it, it + 1);
+        ways[0] = tag;
+        return miss;
+    }
+
+    void transfer(uint32_t address, unsigned size, bool write, bool fill) {
+        const uint32_t physical = address & 0x07ffffff;
+        bus = std::max(bus, clock);
+        if (bus == last_bus && (write ? last_read : ((last_address ^ physical) & 0x06000000) != 0))
+            ++bus;
+        const unsigned halves = fill ? 8 : size == 4 ? 2 : 1;
+        if (physical >= 0x06000000) {
+            bus = std::max(bus, sdram) + (write ? 2 : 7);
+            if (write) sdram = bus + 2;
+        } else if (physical < 0x00100000) {
+            bus += 8 * halves;
+        } else if (physical < 0x00200000) {
+            bus += 8;
+        } else if (physical < 0x00400000) {
+            bus += 7 * halves;
+        } else if (physical >= 0x02000000 && physical < 0x05000000) {
+            // A cartridge read fetches both halves, even for a byte read.
+            bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
+        } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
+            unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
+            bus += write ? (size == 4 ? 4 : 2) : (fill ? 8 : 2) * read_clocks;
+        } else if ((physical & 0xffff0000) == 0x05fe0000) {
+            bus += write ? 4 : 8;
+        } else {
+            bus += 4;
+        }
+        last_bus = bus;
+        last_address = physical;
+        last_read = !write;
+    }
+
+    void fetch(uint32_t pc, bool refill = false) {
+        if (refill || !(pc & 2)) {
+            clock = std::max(clock, memory);
+            if (cache_miss(pc & ~3u, false)) {
+                transfer(pc, 4, false, true);
+                clock = bus;
+            }
+        }
+        ++clock;
+    }
+
+    void access(uint32_t address, unsigned width, bool write, unsigned destination) {
+        memory = std::max(memory, clock + 1);
+        const unsigned region = address >> 29;
+        if (region <= 1) {
+            if (write) {
+                memory = std::max(memory, write_end + 1);
+                if (!region) cache_miss(address, true);
+            }
+            if (write || region || cache_miss(address, false)) {
+                transfer(address, width, write, !region && !write);
+                if (write) write_end = bus;
+                else memory = std::max(memory, bus + 1);
+            }
+        } else if (region == 7) {
+            if ((address & 0xffffffc0u) == 0xffffff00u) {
+                memory = std::max(memory, divide);
+                const unsigned offset = address & 0x1f;
+                if (write && (offset == 4 || offset == 0x14)) divide = memory + 40;
+            } else {
+                ++memory;
+            }
+        }
+        if (!write && destination < 16) writeback[destination] = memory + 1;
+    }
+};
+
+static Pipeline master;
+
+Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
+    : saved_return_pc(master.return_pc) {
+    if (cpu.cpu || !terra_timing::combat_active) return;
+    // Exception entry pushes SR and PC, reads the vector, then fills the
+    // pipeline from the handler. Charge the elapsed clocks on its first step.
+    master.return_pc = master.next_pc;
+    master.clock = std::max(master.clock + 2, master.memory);
+    master.access(cpu.r[15] - 4, 4, true, 16);
+    ++master.clock;
+    master.access(cpu.r[15] - 8, 4, true, 16);
+    master.clock += 2;
+    master.access(cpu.vbr + vector * 4, 4, false, 16);
+    ++master.clock;
+    master.fetch(handler, true);
+    master.fetch(handler + 2);
+}
+
+Interrupt::~Interrupt() { master.return_pc = saved_return_pc; }
+uint32_t interrupt_return_pc() { return master.return_pc; }
+
+void step(const SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
+    // The fetch PC is two instructions ahead in a straight-line block.
+    // For a delay slot the generator passes the fetch address at the branch target.
+    master.next_pc = pc - 2;
+    if (opcode == 0x002b) {  // RTE reloads PC and SR from the exception stack.
+        master.fetch(pc);
+        master.access(cpu.r[15], 4, false, 16);
+        master.access(cpu.r[15] + 4, 4, false, 16);
+        ++master.clock;
+        master.fetch(target, true);
+        return;
+    }
+    const Instruction& ins = instructions[opcode];
+    const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
+    const auto operand = [&] {
+        const uint32_t base = ins.literal ? (ins.width == 4 ? pc & ~3u : pc) : reg(ins.base) + reg(ins.index);
+        master.access(base + ins.displacement, ins.width, ins.write, ins.destination);
+    };
+
+    if (ins.op == Op::jump) {
+        ++master.clock;
+        master.fetch(target, true);
+        return;
+    }
+    if (ins.op == Op::long_multiply) {
+        ++master.clock;
+        master.memory = std::max({master.memory, master.multiply, master.clock + 1});
+        master.multiply = master.memory + 4;
+    }
+    if (ins.op == Op::control_memory) {
+        if ((opcode & 0xf0ff) == 0x4007) ++master.clock;
+        operand();
+        if ((opcode & 0xf00f) == 0x4003 || (opcode & 0xf00f) == 0x4007) ++master.clock;
+    }
+    master.fetch(pc);
+    if (ins.op == Op::conditional || ins.op == Op::conditional_delay) {
+        if (bool(cpu.t) == !(opcode & 0x0200)) {
+            master.next_pc = target;
+            master.fetch(target, true);
+            if (ins.op == Op::conditional) master.fetch(target + 2);
+        }
+        return;
+    }
+    if (ins.op == Op::word_multiply) {
+        master.memory = std::max({master.memory, master.multiply, master.clock + 1});
+        master.multiply = master.memory + 2;
+    }
+    for (unsigned mask = ins.inputs; mask; mask &= mask - 1) {
+        const unsigned regno = std::countr_zero(mask);
+        master.clock = std::max(master.clock, master.writeback[regno]);
+    }
+    if (ins.width && ins.op != Op::control_memory) operand();
+}
+
+void commit(SH2Context& cpu) {
+    // JUET combat uses 352-dot NTSC video. At 315/11 MHz one SH-2
+    // clock is 55/42 of the scheduler’s 15 issue units per 400 ns.
+    const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
+    master.committed = master.clock;
+    master.fraction = unsigned(units % 42);
+    terra_timing::advance(cpu, unsigned(units / 42));
+}
+
+void reset() { master = {}; }
+
+TimingState& timing_state() { return master; }
+
+} // namespace stv_issue

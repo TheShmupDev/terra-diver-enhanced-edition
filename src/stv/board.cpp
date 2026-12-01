@@ -1,4 +1,5 @@
 #include "board.h"
+#include "issue_timing.h"
 #include "../oubu_library.h"
 #include "state.h"
 #include "../player_state.h"
@@ -113,12 +114,10 @@ bool stv_open(const std::string& name, std::string& error) {
         program_byte(0x06063ff5, 9); // PlayStation Ōbu lock capacity
         program_byte(0x06063ffd, 1); // Ōbu parameter in the PlayStation AC table
     }
-    std::vector<uint8_t> factory;
-    if (!load(folder / "cabinet.bin", 128, 0x9fe34529u, factory)) {
-        error = "The factory cabinet settings are missing or invalid. Run port.py prepare-stv again.";
-        return false;
-    }
-    std::copy(factory.begin(), factory.end(), eeprom.bytes.begin());
+    // On first power-up the JUET BIOS checks the cartridge header and programs
+    // both copies of its settings. Later boots read the saved EEPROM below.
+    eeprom = {};
+    eeprom.bytes.fill(0xff);
     eeprom_dirty = backup_dirty = false;
     cabinet_clock = {};
     clock_dirty = false;
@@ -168,6 +167,8 @@ void stv_boot(SH2Context& cpu) {
     extern void cd_power_on_signature();
     cd_power_on_signature();
     stv_timing::remainder_ns[0] = stv_timing::remainder_ns[1] = 0;
+    stv_timing::bus_remainder_ns = 0;
+    stv_issue::reset();
     stv_reset_io();
     sound_pins = 0x18;
     sh2_activate(sh2_module("FIRMWARE"));
@@ -269,4 +270,14 @@ void stv_board_state(State& state) {
     state(eeprom_dirty), state(backup_dirty), state(clock_dirty), state(save_delay);
     state(stv_timing::remainder_ns);
     stv_io_state(state);
+    if (state.loading && state.pos == state.data.size()) {
+        stv_issue::reset();
+        stv_timing::bus_remainder_ns = 0;
+        return;
+    }
+    auto& p = stv_issue::timing_state();
+    state(p.clock), state(p.memory), state(p.write_end), state(p.bus), state(p.writeback);
+    state(p.sdram), state(p.multiply), state(p.divide), state(p.last_bus);
+    state(p.last_address), state(p.last_read), state(p.tags), state(p.committed), state(p.fraction);
+    state(p.next_pc), state(p.return_pc), state(stv_timing::bus_remainder_ns);
 }

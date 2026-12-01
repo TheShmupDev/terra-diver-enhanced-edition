@@ -5,6 +5,7 @@ namespace stv_timing {
 // The machine scheduler grants a poll slot per 400 ns. Carry the fraction
 // across transfers so short runs and individual literal bytes cost time too.
 inline unsigned remainder_ns[2]{};
+inline unsigned bus_remainder_ns{};
 
 inline void advance(SH2Context& cpu, unsigned extra_ns) {
     const unsigned elapsed = remainder_ns[cpu.cpu] + extra_ns;

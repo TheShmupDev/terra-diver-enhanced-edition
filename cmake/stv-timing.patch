@@ -1,0 +1,124 @@
+--- a/scu.cpp
++++ b/scu.cpp
+@@ -102,6 +102,13 @@
+     }
+ }
+
++#include "combat_timing.h"
++extern SH2Context* g_cpu;
++extern uint64_t master_bus_time();
++extern void stv_hold_bus(uint64_t ns);
++static unsigned sdram_phase;
++static uint32_t sprite_read_add[3]{};
++
+ #include "cd_dma.inc"
+
+ static void dma_start(int lvl, uint64_t start_time) {
+@@ -125,7 +131,26 @@
+         if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
+         uint32_t src = d.r, dst = d.w;
+         const bool cd_port = src == 0x05818000u || src == 0x05898000u;
++        const bool texture = dst >= 0x05c00000 && dst < 0x05c80000;
++        const bool cart = src >= 0x02000000 && src < 0x05000000;
++        const bool combat = terra_timing::combat_active && !g_cpu->cpu;
++        if (texture && cart && combat && (d.md & 7) == 7) {
++            if (!cd_dma_active) cd_dma_time = master_bus_time();
++            cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
++            sprite_read_add[lvl] = radd;
++            cd_dma_active |= 0x10u << (4 * lvl);
++            return;
++        }
++        if (texture && combat && src >= 0x06000000 && src < 0x07000000) {
++            // The SCU owns high work RAM during a C-bus to VDP1 transfer.
++            // Two clocks per longword overlap the writes to the 16-bit B bus.
++            const unsigned words = (cnt + 3) / 4;
++            const unsigned phase = sdram_phase + words;
++            sdram_phase = phase % 31;
++            stv_hold_bus(onchip_phi_ns(2 * words + 4 * (phase / 31)));
++        }
+         if (g_cfg.accurate_drive && cd_port && !radd) {
++            sprite_read_add[lvl] = 0;
+             if (!cd_dma_active) cd_dma_time = start_time;
+             cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
+             cd_dma_active |= 0x10u << (4 * lvl);
+@@ -253,4 +278,10 @@
+         s(pending_dma_start);
+     else
+         for (bool& pending : pending_dma_start) pending = false;
+-}
++    if (!s.loading || s.pos < s.data.size()) {
++        s(sprite_read_add), s(sdram_phase);
++    } else {
++        std::fill_n(sprite_read_add, 3, 0u);
++        sdram_phase = 0;
++    }
++}
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -33,6 +33,8 @@
+ // entry on a fresh host stack: the old program's C++ frames do not pile up
+ // under the new one.
+ #include "saturn.h"
++#include "stv/transfer_timing.h"
++#include "stv/issue_timing.h"
+ #include "sound.h"
+ #include "achievements.h"
+ #include "modem.h"
+@@ -554,6 +556,27 @@
+     if (g_cfg.stop_vblanks && sat_vblanks() >= g_cfg.stop_vblanks) sat_stop("VBlank limit");
+ }
+
++// No SH-2 instructions retire while the SCU owns the CPU bus. Devices
++// continue to run at the normal raster deadlines during the transfer.
++void stv_hold_bus(uint64_t ns) {
++    if (g_cfg.realtime) return;
++    const uint64_t elapsed = ns + stv_timing::bus_remainder_ns;
++    unsigned slots = unsigned(elapsed / kNsPerSafePoint);
++    stv_timing::bus_remainder_ns = unsigned(elapsed % kNsPerSafePoint);
++    while (slots) {
++        const unsigned available = unsigned(std::max(g_master.budget, 0));
++        if (slots < available) {
++            g_master.budget -= slots;
++            return;
++        }
++        slots -= available;
++        g_master.budget = -1;
++        g_vtime += slice(g_vtime) * kNsPerSafePoint;
++        master_poll_devices();
++        g_master.budget = slice(g_vtime);
++    }
++}
++
+ void sh2_poll(SH2Context& c) {
+     if (c.cpu == 1) {
+         c.budget = kBudget;
+@@ -579,6 +602,7 @@
+     ++g_ints[vec & 0x7F];
+     SH2Context saved = c;
+     uint32_t target = ld32(c.vbr + vec * 4);
++    stv_issue::Interrupt irq(c, vec, target);
+     c.r[15] -= 4; st32(c.r[15], sh2_get_sr(c));
+     c.r[15] -= 4; st32(c.r[15], kIntPC);
+     c.imask = level;
+--- a/onchip.cpp
++++ b/onchip.cpp
+@@ -39,7 +39,7 @@
+ // instructions can execute while it runs. Only master combat has translated
+ // instruction timing fine enough to account for this stall.
+ static void wait_for_divider(SH2Context& cpu) {
+-    if (cpu.cpu || !master_divider_ready) return;
++    if (terra_timing::combat_active || cpu.cpu || !master_divider_ready) return;
+     const uint64_t finish = master_divider_ready;
+     master_divider_ready = 0;
+     const uint64_t now = master_bus_time();
+--- a/mmio.cpp
++++ b/mmio.cpp
+@@ -58,7 +58,7 @@
+     }
+     // Zero already timestamps this access at the end of the pending slice.
+     // The next translated safe point polls the devices and renews the budget.
+-    if (g_cpu->budget > 0) --g_cpu->budget;
++    if (g_cpu->budget > 0 && (g_cpu->cpu || !terra_timing::combat_active)) --g_cpu->budget;
+ }
+ // --watch LO:HI: every address in the range, one by one
+ static std::map<std::pair<uint32_t, char>, uint64_t> g_watch;

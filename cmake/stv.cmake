@@ -2,6 +2,8 @@
 set(terra_arcade TRUE)
 include("${CMAKE_CURRENT_LIST_DIR}/game.cmake")
 set(stv_src "${CMAKE_CURRENT_LIST_DIR}/../src/stv")
+target_sources(recomp PRIVATE "${stv_src}/issue_timing.cpp")
+target_include_directories(recomp PRIVATE "${CMAKE_SOURCE_DIR}")
 set(stv_patch "${CMAKE_CURRENT_LIST_DIR}/stv.patch")
 set(stv_dir "${CMAKE_CURRENT_BINARY_DIR}/stv-runtime")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${stv_patch}")
@@ -40,6 +42,8 @@ target_compile_definitions(saturn PRIVATE TERRA_STV)
 target_compile_definitions(saturn_host PRIVATE TERRA_STV)
 target_compile_definitions(saturn_machine PRIVATE TERRA_ARCADE_VIDEO)
 
-set(state_machine "${stv_dir}/machine.cpp")
+terra_patch_runtime(stv-timing "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
+    "saturn_machine|${stv_dir}/machine.cpp" "saturn_machine|${stv_dir}/onchip.cpp" "saturn_machine|${stv_dir}/mmio.cpp")
+set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/machine.cpp")
 target_compile_definitions(saturn_machine PRIVATE TERRA_STATE_ARCADE)
 include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")

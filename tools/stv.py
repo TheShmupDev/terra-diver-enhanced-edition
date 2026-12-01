@@ -15,6 +15,7 @@ from saturnrecomp.sh2 import Image
 
 from .combat_codegen import add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
+from .stv_issue import decode_table, time_body
 from .stv_overlays import stage_images
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -188,18 +189,23 @@ class FirmwareBody(ShipBody):
     attract_transfer_costs = {0x0600474c: 140, 0x06004760: 600, 0x0600476a: 520,
                              0x06004800: 900, 0x06004856: 1410}
 
-    # The stage loader decodes tile data into a work-RAM ring.
-    # JUET VBlank samples of the SH-2 and both byte paths give nearly equal
-    # costs here. Title and attract transfers run under different bus loads.
-    stage_ring_costs = {0x06004800: 1060, 0x06004856: 1150}
+    # JUET reads a cartridge token, then emits one or more tile bytes.
+    # Charge the token once regardless of the length of the run.
+    stage_ring_costs = {0x06004800: 724, 0x06004856: 892}
+    stage_token_costs = {0x0600487e: 1187, 0x060047ca: 1397}
+
+    # The BIOS sound uploader shifts command bits out of a byte. Short and
+    # long back references take separate paths and can both refill that byte.
+    bios_sound_tokens = {0x178a: 478, 0x17c2: 394, 0x1774: 153, 0x1782: 153,
+                         0x1792: 153, 0x17a2: 153}
 
     # Extra ns per operation, above the translator's normal loop/call polls.
     # Estimated from the SH-2 PCs and transfer pointers on successive VBlanks.
     # Generic copies are charged only when accessing the measured memory banks.
     transfer_costs = {
         0x00000d16: ("mov.l", 490),   # relocate BIOS from ROM to work RAM
-        0x00001768: ("mov.b", 225),   # unpack the BIOS sound program, literal
-        0x000017b2: ("mov.b", 2000),  # read back from sound RAM and copy
+        0x00001768: ("mov.b", 329),   # unpack the BIOS sound program, literal
+        0x000017b2: ("mov.b", 2056),  # read back from sound RAM and copy
         0x00002cba: ("mov.b", 263),   # clear sound memory
         0x00003f4c: ("mov.l", 1030),  # upload BIOS sound tables
         0x00003f60: ("mov.l", 1030),
@@ -224,6 +230,9 @@ class FirmwareBody(ShipBody):
 
     def emit(self):
         lines = super().emit()
+        if self.img.base in (0x200, 0x06000c00):
+            time_body(self, lines)
+            return lines
         if self.img.base not in (0x06004000, 0x060E0000):
             return lines
         if self.img.base == 0x06004000 and self.f.entry in (0x0600472c, 0x06004790):
@@ -242,12 +251,19 @@ class FirmwareBody(ShipBody):
                             " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]
+        time_body(self, lines)
         add_state_continuations(self, lines, True)
         return lines
 
     def _stmt(self, ins):
         original = super()._stmt(ins)
         if self.img.base == 0x06010000:
+            if ins.pc == 0x06012e26:
+                # The cabinet BIOS reads the 4 KiB odd-lane cartridge header.
+                # Successive reads are 61 SH-2 clocks apart, including the loop.
+                assert ins.text == "mov.w @r2,r1"
+                return ("if ((c.r[2] & 0x1e000000u) == 0x02000000u) "
+                        "stv_timing::advance(c, 1730); " + original)
             # Video RAM fills write two longwords per iteration. The packed
             # cabinet graphics emit one byte per literal or back-reference.
             costs = {0x06024a04: ("mov.l", 45), 0x06025716: ("mov.b", 1230),
@@ -261,6 +277,11 @@ class FirmwareBody(ShipBody):
             # The two 512 KiB low RAM chips each take about 1,380 video fields.
             assert ins.text == "mov r12,r10"
             return "stv_timing::advance(c, 1410); " + original
+        if self.img.base == 0x06004000 and ins.pc in self.stage_token_costs:
+            return f"if (scene == 6) stv_timing::advance(c, {self.stage_token_costs[ins.pc]}); " + original
+        if self.img.base == 0x200 and ins.pc in self.bios_sound_tokens:
+            return (f"if (stv_timing::sound_ram(c.r[5])) stv_timing::advance(c, "
+                    f"{self.bios_sound_tokens[ins.pc]}); " + original)
         if self.img.base not in (0x200, 0x06004000) or ins.pc not in self.transfer_costs:
             return original
         opcode, ns = self.transfer_costs[ins.pc]
@@ -285,6 +306,10 @@ class FirmwareBody(ShipBody):
 
     def _insn(self, pc):
         code, label = super()._insn(pc)
+        if self.img.base == 0x200 and pc in (0x4f1e, 0x4f32):
+            # These short DT/BF loops set the high and low EEPROM clock widths.
+            assert self.img.insn(pc).op == "bf" and "SH2_POLL(c);" in code
+            code = code.replace("SH2_POLL(c);", "stv_timing::advance(c, 125);")
         if self.img.base == 0x200 and pc == 0xd08:
             # One poll per longword would give both work RAM banks the same speed.
             assert self.img.insn(pc).op == "bf/s" and "SH2_POLL(c);" in code
@@ -321,9 +346,11 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for module in ("firmware", "stv", "diagnostics", "cabinet"):
             header = GENERATED / f"p_{module}_funcs.h"
             write(header, b'#include "stv/transfer_timing.h"\n' + header.read_bytes())
-        combat_headers = [GENERATED / "p_stv_funcs.h", *GENERATED.glob("p_arcade_*_funcs.h")]
+        write(GENERATED / "stv-issue-table.inc", decode_table())
+        combat_headers = [GENERATED / f"p_{name}_funcs.h" for name in ("services", "firmware", "stv")]
+        combat_headers.extend(GENERATED.glob("p_arcade_*_funcs.h"))
         for header in combat_headers:
-            write(header, b'#include "combat_timing.h"\n' + header.read_bytes())
+            write(header, b'#include "stv/issue_timing.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
         header.write_text('#include "oubu_homing.h"\n#include "player_state.h"\n' + header.read_text())
     finally:
