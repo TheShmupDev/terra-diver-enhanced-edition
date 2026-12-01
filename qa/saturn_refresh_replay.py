@@ -46,7 +46,8 @@ def compare(binary, cue, trace, ship, alternate_weapons):
                     if list(stages) != list(STAGES):
                         raise ValueError('Ending reached before completing all six stages.')
                     return dict(ship=ship, alternate_weapons=alternate_weapons, power_on_clock=POWER_ON_CLOCK,
-                                stage_one_refresh_offset=origin, stages=stages)
+                                stage_one_refresh_offset=origin, ending_refresh=field + origin,
+                                score_before_ending=last_field_score, stages=stages)
                 label, seed, expected, pads, _ = next(original)
                 if label != overlay or expected[1][5] != ship:
                     raise ValueError(f'Unexpected stage or pilot at {overlay}.')
@@ -61,6 +62,7 @@ def compare(binary, cue, trace, ship, alternate_weapons):
             if stage is None:
                 continue
             stats = run.read(0x060C5520, 0xa0)
+            last_field_score = int.from_bytes(stats[0x94:0x98], 'big')
             tick = int.from_bytes(stats[0xc:0x10], 'big')
             if not started and tick == 1:
                 if stats[0x56] != ship:
@@ -76,7 +78,7 @@ def compare(binary, cue, trace, ship, alternate_weapons):
                 if tick != previous + 1:
                     raise ValueError(f'Discontinuous native updates at {stage} {tick}.')
                 previous = tick
-                score = int.from_bytes(stats[0x94:0x98], 'big')
+                score = last_field_score
                 if tick in expected:
                     row = expected[tick]
                     pad = int.from_bytes(stats[0x80:0x82], 'big')

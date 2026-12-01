@@ -1,6 +1,8 @@
 """Run every stock-ship campaign on the original button schedule and check its scores."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+import csv
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -50,11 +52,27 @@ def stv_scores(replay):
                          row['reference_seed'], row['native_first_update_seed']) for row in replay['stages']]
 
 
+def saturn_ending(recording, replay):
+    # record() stops before writing the first field of the ending overlay.
+    # The final recorded field can be several refreshes after the last gameplay update.
+    with gzip.open(recording, 'rt', newline='') as source:
+        reader = csv.reader(source)
+        columns = next(reader)
+        last = None
+        for last in reader:
+            pass
+    if not last or last[columns.index('stage')] != STAGES[-1]:
+        raise ValueError('Missing final Saturn stage in the original recording.')
+    return dict(original_refresh=int(last[columns.index('field')]) + 1, native_refresh=replay['ending_refresh'],
+                original_score=int(last[columns.index('score')]), native_score=replay['score_before_ending'])
+
+
 def run_route(task):
     edition, ship, alternate, binary, media, recording = task
     if edition == 'Saturn':
         replay = saturn_refresh_replay.compare(binary, media, recording, ship, alternate)
         stages = saturn_scores(replay)
+        ending = saturn_ending(recording, replay)
     else:
         with TemporaryDirectory() as temp:
             output = Path(temp) / 'replay.json'
@@ -62,10 +80,14 @@ def run_route(task):
                                                        ship=ship, fixed_refresh=True, out=output, video_out=None))
             replay = json.loads(output.read_text())
         stages = stv_scores(replay)
+        clear = replay['stages'][-1]
+        ending = dict(original_refresh=clear['reference_clear_field'], native_refresh=clear['clear_field'],
+                      original_score=clear['reference_clear_score'], native_score=clear['clear_score'])
+    final_matched = ending['native_score'] == ending['original_score']
     return dict(edition=edition, ship=ship, weapons='alternate' if alternate else 'primary',
                 recording_sha256=sha256(recording), stages=stages,
-                final_score_matched=stages[-1]['native'] == stages[-1]['original'],
-                all_scores_matched=len(stages) == 6 and all(row['exact'] for row in stages))
+                ending=ending, final_score_matched=final_matched,
+                all_scores_matched=final_matched and len(stages) == 6 and all(row['exact'] for row in stages))
 
 
 def main():
@@ -101,9 +123,9 @@ def main():
                   all_scores_matched=exact, routes=routes)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     for route in routes:
-        last = route['stages'][-1]
+        ending = route['ending']
         print(f"{route['edition']} ship {route['ship']} {route['weapons']} finished at "
-              f"{last['native']:,} (original {last['original']:,}).")
+              f"{ending['native_score']:,} (original {ending['original_score']:,}).")
     return 0 if exact else 1
 
 
