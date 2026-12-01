@@ -198,7 +198,7 @@ bool Wizard::poll_running_game() {
     return false;
 }
 
-void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record) {
+void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record, bool enhanced) {
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
@@ -226,7 +226,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         return;
     }
     std::string engine = fs::absolute(game).lexically_normal().u8string(), cwd = files.home.u8string();
-    const char *save = arcade ? (ship ? "stv-oubu.eep" : "stv.eep") : (ship ? "saturn-oubu.bup" : "backup.bin");
+    const char *save = enhanced ? "enhanced.eep" : arcade ? (ship ? "stv-oubu.eep" : "stv.eep") : (ship ? "saturn-oubu.bup" : "backup.bin");
     std::vector<const char *> argv{engine.c_str(), arcade ? "--cartridge" : "--cue",
         arcade ? "stv/cartridge.bin" : ship ? "saturn-oubu/game.cue" : "disc/game.cue",
         "--ship-library", "ps1-oubu", "--settings", "settings.ini", "--save", save};
@@ -234,6 +234,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const auto replay_path = replay.u8string();
     if (!replay.empty())
         argv.insert(argv.end(), {record ? "--record-replay" : "--play-replay", replay_path.c_str()});
+    if (enhanced) argv.push_back("--enhanced");
     if (ship) argv.push_back("--oubu");
     if (ship && !arcade) {
         std::ifstream in(files.home / "saturn-oubu/tables.txt");

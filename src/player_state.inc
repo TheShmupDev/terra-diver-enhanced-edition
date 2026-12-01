@@ -2,6 +2,7 @@
 // master-loop unwind. The desktop menu and the headless QA agent queue the
 // same operations. Only the translated combat dispatch boundary can capture.
 #include "player_state.h"
+#include "stv/enhanced.h"
 #include "practise.h"
 #include "host.h"
 #include "combat_timing.h"
@@ -35,7 +36,7 @@ bool can_capture() {
 
 static const char* edition() {
 #ifdef TERRA_STATE_ARCADE
-    return oubu_variant ? "stv-oubu" : "stv";
+    return enhanced::active ? "enhanced" : oubu_variant ? "stv-oubu" : "stv";
 #else
     return oubu_variant ? "saturn-oubu" : "saturn";
 #endif
@@ -67,7 +68,17 @@ static void notice(const std::string& title, const char* detail = "") {
 static std::string signature() {
     // Native device layouts belong to this schema and ABI. Keep the edition
     // inside the file as well so moving or renaming a slot cannot mix ROMs.
-    return std::string("TDSTATE/1/") + edition() + "/" + std::to_string(sizeof(size_t)) +
+    std::string profile = edition();
+#ifdef TERRA_STATE_ARCADE
+    // A snapshot can contain projectile pointers into the mounted disc data,
+    // the resident soundtrack table and stock beyond the cabinet's limit.
+    if (enhanced::active) {
+        for (bool flag : {enhanced::single_step, enhanced::cap_bonus, enhanced::extend_stock,
+                          enhanced::saturn_music, enhanced::saturn_bullets})
+            profile += flag ? '1' : '0';
+    }
+#endif
+    return std::string("TDSTATE/1/") + profile + "/" + std::to_string(sizeof(size_t)) +
            "/" + std::to_string(sizeof(long)) + "\n";
 }
 

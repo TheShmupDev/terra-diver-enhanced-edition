@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/stv/enhanced_options.h"
 #include <algorithm>
 #include "wizard_widgets.h"
 
@@ -246,6 +247,28 @@ void Wizard::ready_page() {
         ImGui::SameLine();
     if (has_arcade && button("Play ST-V Arcade", true, {play_width, 52}))
         launch(Game::Arcade, false);
+    if (has_arcade) {
+        bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
+        if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
+    }
+    if (has_arcade && button("Play Enhanced Edition", true, {-1, 48}))
+        launch(Game::Arcade, false, {}, false, true);
+    if (has_arcade && ImGui::CollapsingHeader("Enhanced Edition settings")) {
+        auto option = [&](const char* label, const char* key, bool initial) {
+            bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
+            if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
+        };
+        for (const auto& item : enhanced::options) {
+            if (!has_saturn && std::string_view(item.key) == "enhanced_saturn_bullets") {
+                body_text("Import the Saturn disc to select its bullet graphics.", muted);
+                continue;
+            }
+            option(item.label, item.key, item.initial);
+        }
+        option("No slowdown", "enhanced_no_slowdown", false);
+        if (has_oubu) option("Fourth ship (Obu)", "enhanced_oubu", true);
+        else body_text("Install Obu on the Experimental tab to fly the fourth ship.", muted);
+    }
 
     ImGui::Spacing();
     const bool english = preferences.get("game", "language", "japanese") == "english";

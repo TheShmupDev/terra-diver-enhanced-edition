@@ -1,6 +1,30 @@
 #pragma once
 #include "saturn/sh2.h"
 #include "../combat_timing.h"
+#include "enhanced.h"
+
+// The cabinet HUD displays one digit for stocks above five. Keep excess
+// bombs by player so the original firing and respawn routines still work.
+inline void enhanced_collect_bomb(SH2Context& cpu) {
+    const unsigned player = ld32(cpu.r[14]) & 1;
+    const auto address = enhanced::stock_address + player;
+    const unsigned stock = ld8(address);
+    if (stock < 9) st8(address, stock + 1);
+    else if (enhanced::reserve[player] != UINT32_MAX) ++enhanced::reserve[player];
+    const auto saved = cpu;
+    cpu.r[4] = player;
+    sh2_call(cpu, 0x0602040c);
+    const auto budget = cpu.budget;
+    cpu = saved;
+    cpu.budget = budget;
+}
+
+inline bool enhanced_spend_reserve(unsigned address) {
+    auto& count = enhanced::reserve[address - enhanced::stock_address];
+    if (!count) return false;
+    --count;
+    return true;
+}
 
 namespace stv_timing {
 // The machine scheduler grants a poll slot per 400 ns. Carry the fraction

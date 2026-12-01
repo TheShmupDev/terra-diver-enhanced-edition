@@ -44,7 +44,8 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    key('Down')  # Video options
+                    for _ in range(4):  # Slot, Save, Load, Picture.
+                        key('Down')
                     key('Return')
                     key('Down')  # Picture scale
                     key('Down')  # CRT filter

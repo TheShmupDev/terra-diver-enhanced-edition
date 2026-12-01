@@ -36,9 +36,10 @@ inline void read_child_flag(int& argc, char** argv) {
     }
 #else
     const std::string_view flag(argv[1]);
-    if (flag != "--game-session" && flag != "--single-edition-session") return;
+    if (flag != "--game-session" && flag != "--enhanced-return-session" && flag != "--single-edition-session") return;
     child = true;
-    other_installed = flag == "--game-session";
+    other_enhanced = flag == "--enhanced-return-session";
+    other_installed = flag == "--game-session" || other_enhanced;
     std::move(argv + 2, argv + argc + 1, argv + 1);
     --argc;
 #endif
@@ -112,10 +113,30 @@ inline void fresh_boot(Command& command) {
     }
 }
 
+inline bool has_flag(const Command& command, std::string_view flag) {
+    return std::find(command.begin(), command.end(), flag) != command.end();
+}
+
+inline void change_game(Action request, bool arcade) {
+    fresh_boot(current);
+    if (request == Action::SwitchEdition || (request == Action::SwitchArcadeVariant && !arcade))
+        current.swap(other);
+    if (request != Action::SwitchArcadeVariant || current.empty()) return;
+    const bool enhanced = !has_flag(current, "--enhanced");
+    for (auto flag : {"--enhanced", "--oubu"})
+        current.erase(std::remove(current.begin() + 1, current.end(), flag), current.end());
+    if (enhanced) current.push_back("--enhanced");
+    auto save = std::find(current.begin() + 1, current.end(), "--save");
+    if (save != current.end() && ++save != current.end() && *save != "-")
+        *save = utf8(fs::u8path(*save).parent_path() / (enhanced ? "enhanced.eep" : "stv.eep"));
+    auto playback = std::find(current.begin() + 1, current.end(), "--play-replay");
+    if (playback != current.end() && playback + 1 != current.end()) current.erase(playback, playback + 2);
+}
+
+inline bool current_arcade;
 #ifndef _WIN32
 inline int replace_game(Action request) {
-    fresh_boot(current);
-    if (request == Action::SwitchEdition) current.swap(other);
+    change_game(request, current_arcade);
     if (current.empty()) return 2;
     Command launch = current;
     launch.push_back("--return-game");
@@ -140,17 +161,20 @@ inline int replace_game(Action request) {
 inline std::optional<int> supervise(int argc, char** argv, bool arcade, const fs::path& assets,
                                     std::string_view chosen = {}) {
     if (child) return {};
+    current_arcade = arcade;
     current.assign(argv, argv + argc);
     if (std::find(current.begin(), current.end(), "--headless") != current.end()) return {};
     if (!chosen.empty()) current.insert(current.end(), {"--edition", std::string(chosen)});
     if (other.empty()) other = other_game(current, arcade, assets);
     other_installed = !other.empty();
+    other_enhanced = has_flag(other, "--enhanced");
 #ifndef _WIN32
     relaunch = replace_game;
     return {};
 #else
     for (;;) {
-        std::vector<const char*> args{current.front().c_str(), other.empty() ? "--single-edition-session" : "--game-session"};
+        std::vector<const char*> args{current.front().c_str(), other.empty() ? "--single-edition-session" :
+            has_flag(other, "--enhanced") ? "--enhanced-return-session" : "--game-session"};
         for (size_t i = 1; i < current.size(); ++i) args.push_back(current[i].c_str());
         args.push_back(nullptr);
         SDL_Process* game = SDL_CreateProcess(args.data(), false);
@@ -162,12 +186,15 @@ inline std::optional<int> supervise(int argc, char** argv, bool arcade, const fs
         const bool finished = SDL_WaitProcess(game, true, &status);
         SDL_DestroyProcess(game);
         if (!finished) return 2;
-        if (status != int(Action::Restart) && status != int(Action::SwitchEdition)) return status;
-        fresh_boot(current);
-        if (status == int(Action::SwitchEdition)) {
+        const auto request = static_cast<Action>(status);
+        if (request != Action::Restart && request != Action::SwitchEdition && request != Action::SwitchArcadeVariant)
+            return status;
+        if (request == Action::SwitchEdition || (request == Action::SwitchArcadeVariant && !current_arcade)) {
             if (other.empty()) return 2;
-            current.swap(other);
         }
+        change_game(request, current_arcade);
+        if (request == Action::SwitchEdition) current_arcade = !current_arcade;
+        if (request == Action::SwitchArcadeVariant) current_arcade = true;
     }
 #endif
 }

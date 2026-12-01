@@ -58,6 +58,19 @@ def check_launch(frame, player, fourth):
         assert blue > 120, (player, "expected blue ship", gold, blue)
 
 
+def check_coop_stamps(frame, english):
+    # Both players have confirmed on the same field. Compare the red ink in
+    # Ōbu's panel with the stock ship's stamp at the same local coordinates.
+    ink = (184, 48, 0) if english else (248, 72, 32)
+    def stamp(left, top):
+        return {(x, y) for y in range(64) for x in range(144)
+                if frame.pixel(left + x, top + y) == ink}
+
+    upper = stamp(208, 32)
+    lower = stamp(16, 128)
+    assert len(upper) > 2000 and upper == lower, ("confirmation stamps", len(upper), len(lower))
+
+
 def exercise(engine, media, arcade, root, library):
     if arcade:
         args = ["--cartridge", media]
@@ -74,7 +87,8 @@ def exercise(engine, media, arcade, root, library):
         folder = root / edition / mode
         folder.mkdir(parents=True, exist_ok=True)
         settings = folder / "settings.ini"
-        settings.write_text(f"[game]\n{edition}_oubu = {'false' if mode == 'three' else 'true'}\n")
+        language = "english" if mode == "player-two" else "japanese"
+        settings.write_text(f"[game]\n{edition}_oubu = {'false' if mode == 'three' else 'true'}\nlanguage = {language}\n")
         ship_library = folder / "empty" if mode == "missing-disc" else library
         options = [*map(str, args), "--settings", str(settings)]
         if ship_library:
@@ -136,7 +150,9 @@ def exercise(engine, media, arcade, root, library):
             game.step(4)
             game.pad("", 1)
             game.pad("", 2)
-            game.step(420)
+            game.step(38)
+            check_coop_stamps(game.frame(), language == "english")
+            game.step(382)
             launch = game.frame()
             check_launch(launch, 0, mode == "player-one")
             check_launch(launch, 1, mode == "player-two")

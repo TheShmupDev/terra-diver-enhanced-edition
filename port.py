@@ -123,7 +123,7 @@ def main():
     ps.add_argument("folder", type=Path, help="ps1-oubu folder created by the optional PS1 disc import")
     actions.add_parser("prepare-media", help="import the Saturn disc audio")
     player = actions.add_parser("play", help="choose Saturn or ST-V, with the optional Ōbu ship")
-    player.add_argument("edition", choices=editions.EDITIONS, nargs="?", metavar="{saturn,stv,media}")
+    player.add_argument("edition", choices=editions.EDITIONS, nargs="?", metavar="{saturn,stv,enhanced,media}")
     player.add_argument("options", nargs=argparse.REMAINDER, help="native runtime options after --")
     actions.add_parser("generate", help="translate the game to C++")
     builder = actions.add_parser("build", help="compile the native SDL3 executable")

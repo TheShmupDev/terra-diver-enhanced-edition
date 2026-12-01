@@ -137,7 +137,7 @@ inline uint16_t sprite_colour(uint16_t ink) {
 
 // A negative result retains the Sega layer. Zero is transparent, and bit 15
 // marks an opaque RGB555 dot. The other layers still compose over this one.
-inline int panel(int layer, int x, int y) {
+inline int panel(int layer, int x, int y, uint32_t plane) {
     if (x < 0 || x >= 352 || y < 0 || y >= 224) return -1;
     if (layer == 1 && !dual()) {
         const bool lower = y >= 128;
@@ -154,6 +154,13 @@ inline int panel(int layer, int x, int y) {
         if (!pilot(lower ? 1 : 0)) return -1;
         const int tx = x - (lower ? 16 : 200), ty = y - (lower ? 128 : 64);
         if (tx < 0 || tx >= 152 || ty < 0 || ty >= 32) return -1;
+        // Both selectors replace the native ship name with the confirmation
+        // stamp on NBG3. The fourth tile of each name's top row identifies
+        // the Japanese or English name while that player is still choosing.
+        const unsigned cell = lower ? 16 * 64 + 5 : 8 * 64 + 28;
+        const uint8_t* entry = g_vdp2_vram + ((plane + 2 * cell) & 0x7fffe);
+        const unsigned name = (unsigned(entry[0]) << 8) | entry[1];
+        if (name != 0x3c04 && name != 0x5c10) return -1;
         const unsigned index = ty * 144 + tx * 144 / 152;
         if (english) {
             const auto value = card[english_name + index];

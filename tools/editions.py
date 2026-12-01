@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / "private"
 VARIANTS = PRIVATE / "variants"
 TRACK_SHA1 = "8e4df26bf94b5f9a2c29b95f5ea43ce7dec8a02c"
-EDITIONS = ("saturn", "saturn-oubu", "stv", "stv-oubu", "media")
+EDITIONS = ("saturn", "saturn-oubu", "stv", "stv-oubu", "enhanced", "media")
 
 
 def verify_cue(cue):
@@ -77,6 +77,7 @@ def available_editions():
              "stv": (stv.ASSETS / "cartridge.bin").is_file(),
              "media": index.is_file() and any(row.startswith("Saturn disc audio\t")
                                              for row in index.read_text(encoding="utf-8").splitlines())}
+    flags["enhanced"] = flags["stv"]
     return [edition for edition in EDITIONS if flags.get(edition)]
 
 
@@ -88,7 +89,7 @@ def collection_launcher():
         if program.is_file() and program.stat().st_size:
             # Older front ends treat extra menu arguments as gameplay options.
             with program.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
-                if image.find(b"--choose-sega") >= 0 and image.find(b"Use Oubu ship") < 0:
+                if image.find(b"--choose-sega") >= 0 and image.find(b"Enhanced Edition") >= 0:
                     return program
     return None
 
@@ -103,7 +104,7 @@ def choose_edition():
             choice = menu.stdout.strip()
             if not choice or choice in choices:
                 return choice
-    names = {"saturn": "Sega Saturn", "stv": "ST-V Arcade", "media": "Saturn disc audio"}
+    names = {"saturn": "Sega Saturn", "stv": "ST-V Arcade", "enhanced": "Enhanced Edition", "media": "Saturn disc audio"}
     menu = [game for game in names if game in choices]
     try:
         while True:
@@ -134,7 +135,9 @@ def play(edition, extra):
     library = VARIANTS / "ps1-oubu"
     if library.is_dir() and "--ship-library" not in extra:
         extra = ["--ship-library", library, *extra]
-    if edition in ("stv", "stv-oubu"):
+    if edition in ("stv", "stv-oubu", "enhanced"):
+        if edition == "enhanced":
+            extra = ["--enhanced", *extra]
         from . import stv
         if edition == "stv-oubu":
             extra = ["--oubu", *extra]

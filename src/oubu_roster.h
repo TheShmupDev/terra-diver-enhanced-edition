@@ -2,6 +2,7 @@
 // object retains its three-entry art/AI index, separately for each controller.
 #pragma once
 #include "saturn/sh2.h"
+#include "stv/enhanced.h"
 #include <array>
 #include <cstdint>
 
@@ -14,7 +15,7 @@ inline uint32_t cursors() { return arcade ? 0x060bd9f6 : 0x060c5576; }
 inline uint32_t scene() { return arcade ? 0x0608da80 : 0x0608ffb8; }
 inline bool selecting() { return ld8(scene()) == (arcade ? 10u : 11u); }
 inline bool dual() { return !(ld16(cursors() - (arcade ? 84 : 80)) & 0x40); }
-inline const char* setting() { return arcade ? "arcade_oubu" : "saturn_oubu"; }
+inline const char* setting() { return enhanced::active ? "enhanced_oubu" : arcade ? "arcade_oubu" : "saturn_oubu"; }
 
 inline unsigned move(unsigned player, bool forward, bool exclude_other) {
     const unsigned old = pilot(player) ? 4 : ld8(cursors() + player);

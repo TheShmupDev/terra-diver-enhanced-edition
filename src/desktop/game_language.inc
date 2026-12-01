@@ -4,6 +4,7 @@
 #include <iterator>
 #include <string_view>
 #ifdef TERRA_STV
+#include "stv/board.h"
 // A slot contains the cartridge's script cursor, font bank and language.
 // Finish any message already in progress before selecting another alphabet.
 static constexpr uint32_t stv_language = 0x0608dbc0;
@@ -161,6 +162,9 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
     load_gameplay_speed(settings);
+    enhanced::single_step = enhanced::active && settings.flag("game", "enhanced_bonus_step");
+    enhanced::cap_bonus = enhanced::active && settings.flag("game", "enhanced_bonus_cap");
+    enhanced::extend_stock = enhanced::active && settings.flag("game", "enhanced_bomb_stock");
     roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     bool english = settings.get("game", "language") == "english";
@@ -169,6 +173,9 @@ static void load_game_language(const Settings& settings) {
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
+    stv_enhanced_media(settings.flag("game", "enhanced_saturn_music"), settings.flag("game", "enhanced_saturn_bullets"));
+    enhanced::quick_boot = settings.flag("game", "arcade_quick_boot") && !g_cfg.headless &&
+        !g_cfg.resume && g_cfg.state_in.empty() && g_cfg.sync < 0 && mode == Mode::Off;
     sh2_hook_add(0x06005b48, stv_scene_language);    // Next front-end scene.
     sh2_hook_add(0x06012362, stv_scene_language);    // Next stage load.
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.

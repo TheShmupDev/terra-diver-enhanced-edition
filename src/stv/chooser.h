@@ -22,12 +22,13 @@ struct Edition {
 };
 inline constexpr Edition saturn{"saturn", "Sega Saturn"};
 inline constexpr Edition stv{"stv", "ST-V Arcade"};
+inline constexpr Edition enhanced{"enhanced", "Enhanced Edition"};
 inline constexpr Edition media{"media", "Saturn disc audio"};
 
 inline std::vector<Edition> packaged(const std::filesystem::path& assets) {
     auto has = [&](const char* file) { return std::filesystem::is_regular_file(assets / file); };
     std::vector<Edition> choices{saturn};
-    if (has("stv/cartridge.bin")) choices.push_back(stv);
+    if (has("stv/cartridge.bin")) choices.insert(choices.end(), {stv, enhanced});
     if (terra_has_media(assets / "collection")) choices.push_back(media);
     return choices;
 }
@@ -132,7 +133,7 @@ inline int choose_source(int argc, char** argv) {
         return argc <= 2 || std::find(argv + 2, argv + argc, std::string_view(id)) != argv + argc;
     };
     std::vector<Edition> choices;
-    for (const auto& game : {saturn, stv}) {
+    for (const auto& game : {saturn, stv, enhanced}) {
         if (requested(game.id)) choices.push_back(game);
     }
     if (requested(media.id) && terra_has_media("private/variants/collection")) choices.push_back(media);

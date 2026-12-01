@@ -10,6 +10,7 @@
 #include "../desktop/app_identity.h"
 #include "../desktop/collection.h"
 #include "board.h"
+#include "enhanced.h"
 #include "../player_state.h"
 #include "../replay_launch.h"
 #ifdef _WIN32
@@ -31,6 +32,12 @@ int main(int argc, char** argv) {
     bool supplied = false;
     for (int i = 1; i < argc; ++i) {
         if (std::string_view(argv[i]) == "--oubu") { stv_oubu = true; continue; }
+        if (std::string_view(argv[i]) == "--enhanced") { enhanced::active = true; continue; }
+        if (std::string_view(argv[i]) == "--saturn-data") {
+            if (++i >= argc) { std::fprintf(stderr, "Missing Saturn data track.\n"); return 2; }
+            enhanced_data_track = std::filesystem::u8path(argv[i]);
+            continue;
+        }
         supplied |= std::string_view(argv[i]) == flag;
         args.push_back(argv[i]);
     }

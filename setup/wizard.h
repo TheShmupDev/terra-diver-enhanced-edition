@@ -130,7 +130,7 @@ struct Wizard {
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();
-    void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false);
+    void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false, bool enhanced = false);
     void refresh_replays();
     void import_replay(const fs::path& path);
     void export_replay(const fs::path& path);

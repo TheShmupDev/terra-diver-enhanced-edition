@@ -14,3 +14,5 @@ terra_patch_runtime(game-session
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-online-rankings/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/settings.cpp"
     "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/machine.cpp")
+
+terra_patch_runtime(enhanced-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-game-session/host.cpp")

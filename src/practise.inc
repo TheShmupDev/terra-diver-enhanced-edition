@@ -68,10 +68,12 @@ uint16_t start_buttons() {
 }
 
 static void equip_players() {
+    if (enhanced::active) enhanced::reserve = {};
     for (unsigned player = 0; player < 2; ++player) {
         if (!ld8(power + 4 + player)) continue;  // No pilot selected at this port.
         st8(power + player, options.power);
-        st8(bombs + player, options.bombs);
+        st8(bombs + player, std::min(options.bombs, 9));
+        if (enhanced::extend_stock) enhanced::reserve[player] = std::max(0, options.bombs - 9);
         st8(spare_lives + player, options.lives - 1);
     }
 }
@@ -142,7 +144,7 @@ static void begin_stage() {
         roster::fourth[port] = options.ship == 4;
     }
     regular_spawn_bombs = ld8(spawn_bombs);
-    st8(spawn_bombs, options.bombs);
+    st8(spawn_bombs, std::min(options.bombs, 9));
     equip_players();
     st8(scene, 6);  // Normal combat rules also apply when entered from Saturn Training.
     st32(stage_index, options.stage - 1);

@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
                 if (++i >= argc) return 2;
                 edition = argv[i];
                 if (edition != "saturn" && edition != "saturn-oubu" && edition != "stv" &&
-                    edition != "stv-oubu" && edition != "media") {
+                    edition != "stv-oubu" && edition != "enhanced" && edition != "media") {
                     std::fprintf(stderr, "Unknown edition %s.\n", argv[i]);
                     return 2;
                 }
@@ -82,8 +82,9 @@ int main(int argc, char** argv) {
             if (const int status = terra_media_library(base / "collection")) return status;
         }
         if (edition == "media") return terra_media_library(base / "collection");
-        if (edition == "stv" || edition == "stv-oubu") {
-            std::string ship_option = "--oubu";
+        if (edition == "stv" || edition == "stv-oubu" || edition == "enhanced") {
+            std::string ship_option = "--oubu", enhanced_option = "--enhanced";
+            if (edition == "enhanced") args.push_back(enhanced_option.data());
             if (edition == "stv-oubu") args.push_back(ship_option.data());
             return terra_edition::arcade(terra_session::program_directory(base), args, graphical_choice);
         }

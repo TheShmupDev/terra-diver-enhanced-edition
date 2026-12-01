@@ -133,11 +133,12 @@
              args >> phase;
 --- a/host.cpp
 +++ b/host.cpp
-@@ -34,4 +34,8 @@
+@@ -34,4 +34,9 @@
  #include "host_sdl.h"
  #include "reflex.h"
 +#include "player_state.h"
 +#include "practise.h"
++#include "stv/enhanced.h"
 +#include "state_shortcuts.h"
 +#include <array>
  #include "online_card.h"
@@ -148,7 +149,7 @@
 -bool host_wants_frame() { return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0); }
 -uint16_t host_pad(int slot) { return g_buttons[slot]; }
 +bool host_wants_frame() {
-+    if (practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 120 == 0;
++    if (enhanced::quick_boot || practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 120 == 0;
 +    return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
 +}
 +uint16_t host_pad(int slot) { return practise::phase == practise::Phase::SeekingBoss ? 0 : g_buttons[slot]; }
@@ -158,7 +159,7 @@
 
  void host_audio_push(const int16_t* lr, int frames) {
 -    if (sat_resuming()) return;
-+    if (sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
++    if (enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
      int queued = [] { HostCall in("SDL_GetAudioStreamQueued"); return SDL_GetAudioStreamQueued(g_audio) / 4; }();
      if (queued + frames > kMax) { ++g_dropped; return; }
 @@ -259,18 +266,34 @@
@@ -238,7 +239,7 @@
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 -enum class Control { Action, Choice, Switch };
-+enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 +enum class Control { Action, Choice, Switch, Number };
  struct MenuRow { MenuId id; Control control; SDL_FRect r; };
  struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
@@ -281,7 +282,7 @@
 +    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
      if (id == M_WINDOW_MODE) {
          terra_window::select(static_cast<terra_window::Mode>(i));
-@@ -680,4 +728,19 @@
+@@ -680,4 +728,18 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
@@ -292,10 +293,9 @@
 +    case M_AFTER_SECTION: return "After section";
 +    case M_BEGIN_STAGE: return practise_options.boss ? "Start selected boss" : "Start selected stage";
 +    case M_CANCEL_WAIT: return "Cancel practise";
-+    case M_STATES: return "Save states";
-+    case M_SLOT: return slot_filled ? "Save slot" : "Save slot (empty)";
-+    case M_SAVE_POINT: return slot_filled ? "Overwrite selected slot" : "Save to selected slot";
-+    case M_LOAD_POINT: return "Load selected slot";
++    case M_SLOT: return slot_filled ? "Save slot (occupied)" : "Save slot (empty)";
++    case M_SAVE_POINT: return slot_filled ? "Save state (overwrite)" : "Save state";
++    case M_LOAD_POINT: return "Load state";
 +    case M_PRACTISE: return "Practise from here";
 +    case M_RETRY: return "Retry practise point";
 +    case M_FINISH: return "Finish practise and return to run";
@@ -308,7 +308,7 @@
 +    case M_LANGUAGE: return "Language (restart required)";
      case M_PICTURE_SCALE: return "Picture size";
      case M_VSYNC: return "Screen sync";
-@@ -701,5 +764,26 @@
+@@ -701,5 +764,23 @@
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
 -    if (g_video_options) {
@@ -328,15 +328,12 @@
 +            else if (player_state::can_capture()) items.push_back({M_PRACTISE, Control::Action});
 +        }
 +        if (player_state::practising) items.push_back({M_FINISH, Control::Action});
-+    } else if (state_menu) {
-+        items = {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action}};
-+        if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
 +    } else if (experimental_screen) {
 +        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
 +    } else if (g_video_options) {
          items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
                   {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
-@@ -709,11 +794,14 @@
+@@ -709,11 +794,17 @@
      } else {
          items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
 -                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
@@ -345,20 +342,23 @@
 +        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
 +        if (player_state::practising) {
 +            items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
-+        } else if (player_state::available()) items.push_back({M_STATES, Control::Action});
++        } else if (player_state::available() && practise::phase == practise::Phase::Off) {
++            items.insert(items.begin() + 1, {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
++                                             {M_LOAD_POINT, Control::Action}});
++        }
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
          items.push_back({M_QUIT, Control::Action});
      }
      constexpr float pad = 24, header = 48, row = 48, gap = 8;
 -    const float width = g_video_options ? 552 : 448;
-+    const float width = state_menu ? 448 : 552;
++    constexpr float width = 552;
      const float height = 2 * pad + header + items.size() * (row + gap) - gap;
      const float u = std::min({display_scale(), .94f * g_out_w / width, .94f * g_out_h / height});
 @@ -724,5 +812,5 @@
      float y = l.panel.y + pad * u;
      l.title_y = y + 16 * u;
 -    if (g_video_options)
-+    if (experimental_screen || g_video_options || state_menu || practise_screen)
++    if (experimental_screen || g_video_options || practise_screen)
          l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
      y += header * u;
 @@ -736,5 +824,5 @@
@@ -368,15 +368,14 @@
 +    if (r.id == M_WINDOW_MODE || r.id == M_SHIP) w = 0.70f * r.r.w;
      if (r.id == M_LANGUAGE) w = 0.49f * r.r.w;
      return {r.r.x + r.r.w - w - 10 * l.u, r.r.y + 9 * l.u, w, r.r.h - 18 * l.u};
-@@ -751,4 +839,7 @@
+@@ -751,4 +839,6 @@
  static void menu_close() {
      controls::active = false;
 +    practise_screen = false;
-+    state_menu = false;
 +    experimental_screen = false;
      g_video_options = false;
      g_menu_open = false;
-@@ -757,5 +848,13 @@
+@@ -757,5 +848,12 @@
 
  static void menu_back() {
 -    if (g_video_options) {
@@ -386,12 +385,11 @@
 +        else menu_close();
 +        return;
 +    }
-+    if (experimental_screen || g_video_options || state_menu) {
-+        state_menu = false;
++    if (experimental_screen || g_video_options) {
 +        experimental_screen = false;
          g_video_options = false;
          g_menu_at = g_video_parent_row;
-@@ -778,4 +877,32 @@
+@@ -778,4 +877,30 @@
  static void menu_activate(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
@@ -403,14 +401,12 @@
 +        if (practise::start(practise_options)) menu_close();
 +        break;
 +    case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
-+    case M_STATES:
-+        state_menu = true;
-+        slot_filled = player_state::occupied(current_slot());
-+        g_video_parent_row = g_menu_at;
-+        g_menu_at = 0;
-+        break;
 +    case M_SLOT: step_slot(1); break;
 +    case M_SAVE_POINT: case M_LOAD_POINT: case M_PRACTISE: case M_RETRY: case M_FINISH: {
++        if (id == M_LOAD_POINT && !slot_filled) {
++            host_notify("This save slot is empty", "Select an occupied slot to load.");
++            break;
++        }
 +        using player_state::Action;
 +        Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load :
 +                        id == M_PRACTISE ? Action::Practise : id == M_RETRY ? Action::Retry : Action::Finish;
@@ -437,9 +433,22 @@
 +        } else if (r.control == Control::Choice && inside(a, x, y)) {
              for (int k = 0; k < choice_count(r.id); ++k)
                  if (inside(segment(l, r, k), x, y)) choose(r.id, k);
-@@ -824,4 +957,6 @@
+@@ -816,5 +949,6 @@
+     std::fill_n(pending_presses, kHostSlots, 0);
+     if (g_menu_open || g_quitting) return;
++    slot_filled = player_state::available() && player_state::occupied(current_slot());
+     g_menu_open = true;
+     for (auto& axes : controls::stick_direction) axes[0] = axes[1] = 0;
+     g_menu_at = 0;
+@@ -824,4 +957,12 @@
  }
 
++static void step_focused_range(int delta) {
++    const auto rows = menu_layout().rows;
++    if (g_menu_at >= 0 && size_t(g_menu_at) < rows.size() && large_range(rows[g_menu_at].id))
++        step_number(rows[g_menu_at].id, delta);
++}
++
 +#include "practise_entry.inc"
 +
  static bool escape_is_a_button() {
@@ -466,8 +475,8 @@
 +            }
 +            break;
 +        }
-+        if (((state_menu && !practise_screen && g_menu_at == 0) || (practise_screen && menu_layout().rows[g_menu_at].id == M_START_RANK)) && (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN)) {
-+            step_number(practise_screen ? M_START_RANK : M_SLOT, k == SDL_SCANCODE_PAGEUP ? -10 : 10);
++        if (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN) {
++            step_focused_range(k == SDL_SCANCODE_PAGEUP ? -10 : 10);
              break;
          }
 @@ -895,5 +1039,12 @@
@@ -480,8 +489,8 @@
 +            }
 +            break;
 +        }
-+        if (((state_menu && !practise_screen && g_menu_at == 0) || (practise_screen && menu_layout().rows[g_menu_at].id == M_START_RANK)) && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
-+            step_number(practise_screen ? M_START_RANK : M_SLOT, b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
++        if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
++            step_focused_range(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
              break;
          }
 @@ -1035,6 +1186,6 @@
@@ -489,15 +498,20 @@
      ui_fill_rounded(l.panel, 16 * u, panel);
 -    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, g_video_options ? "Picture" : "Paused", text, true, UiAlign::Left);
 -    if (g_video_options) {
-+    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? "Experimental" : practise_screen ? "Practise" : state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
-+    if (experimental_screen || g_video_options || state_menu || practise_screen) {
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? "Experimental" : practise_screen ? "Practise" : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
++    if (experimental_screen || g_video_options || practise_screen) {
          ui_fill_rounded(l.back_button, 6 * u, row);
          ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
+@@ -1047,3 +1198,4 @@
+         SDL_FColor label = r.id == M_QUIT ? rgba(1, 0.52f, 0.5f, 1) : text;
++        if (r.id == M_LOAD_POINT && !slot_filled) label = muted;
+         ui_text(r.r.x + 16 * u, cy, 16 * u, menu_label(r.id), label, true, UiAlign::Left);
+         SDL_FRect a = control_area(l, r);
 @@ -1051,6 +1202,19 @@
          switch (r.control) {
          case Control::Action:
 -            if (r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
-+            if (r.id == M_EXPERIMENTAL || r.id == M_PRACTISE_SETUP || r.id == M_STATES || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
++            if (r.id == M_EXPERIMENTAL || r.id == M_PRACTISE_SETUP || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
              break;
 +        case Control::Number: {
 +            ui_fill_rounded(a, a.h / 2, well);
@@ -541,7 +555,7 @@
  void host_pace(uint64_t now) {
      if (!g_win) return;
 -    if (sat_resuming()) {
-+    if (sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
++    if (enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
          g_base = Clock::now() - std::chrono::nanoseconds(now);
          return;
 --- a/settings.cpp

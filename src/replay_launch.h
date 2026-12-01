@@ -47,6 +47,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
 #ifndef TERRA_HAS_SDL
             throw std::runtime_error("Replays require a desktop build with SDL.");
 #endif
+            if (enhanced::active) throw std::runtime_error("Enhanced Edition rules require a separate replay format.");
             if (!accurate) throw std::runtime_error("Replays require the original drive timing.");
             // Only presentation, diagnostic output and trusted local media may vary.
             // Other machine/debug options could change a run without being in its tape.

@@ -258,6 +258,27 @@ class FirmwareBody(ShipBody):
 
     def _stmt(self, ins):
         original = super()._stmt(ins)
+        if self.img.base == 0x06004000:
+            # JUET: full-stock pickup, two bomb firing paths and respawn.
+            if ins.pc == 0x06015b76:
+                assert ins.text == "extu.b r5,r5"
+                return original + " c.r[5] = enhanced::bonus_index(c.r[5]);"
+            if ins.pc == 0x06015b86:
+                assert ins.text == "mov #6,r4"
+                return "c.r[4] = enhanced::cap_bonus ? 5 : 6;"
+            if ins.pc == 0x06015b98:
+                assert ins.text == "add #1,r2"
+                return "if (!enhanced::single_step) { " + original + " }"
+            if ins.pc == 0x06015ba6:
+                assert ins.text == "mov.b r3,@r2"
+                return "c.r[3] = enhanced::bonus_index(c.r[3]); " + original
+            if ins.pc == 0x06015b6a:
+                return ("if (enhanced::extend_stock) enhanced_collect_bomb(c); " + original)
+            if ins.pc in (0x0601880c, 0x0601896c):
+                assert ins.text == "add #-1,r1"
+                return ("if (!enhanced::extend_stock || !enhanced_spend_reserve(c.r[10])) { " + original + " }")
+            if ins.pc in (0x060197e4, 0x060197fa):
+                return ("if (enhanced::extend_stock) enhanced::reserve[c.r[2] - enhanced::stock_address] = 0; " + original)
         if self.img.base == 0x06010000:
             if ins.pc == 0x06012e26:
                 # The cabinet BIOS reads the 4 KiB odd-lane cartridge header.

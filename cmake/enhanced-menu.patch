@@ -1,0 +1,106 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -142,5 +142,5 @@
+     full = true;
+ #endif
+-    std::string title = terra_game_title;
++    std::string title = enhanced::active ? "Terra Diver - Enhanced Edition" : terra_game_title;
+     if (terra_replay::mode == terra_replay::Mode::Record) title += " - Recording replay";
+     if (terra_replay::mode == terra_replay::Mode::Play) title += " - Replay playback";
+@@ -632,5 +632,7 @@
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
++#include "stv/enhanced_options.h"
++static_assert(M_SATURN_BULLETS - M_BONUS_STEP + 1 == std::size(enhanced::options));
+ enum class Control { Action, Choice, Switch, Number };
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+@@ -731,5 +733,7 @@
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
+     case M_ONLINE_RANKINGS: return "Online leaderboards";
+-    case M_EXPERIMENTAL: return "Experimental";
++    case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
++        return enhanced::options[id - M_BONUS_STEP].label;
++    case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
+     case M_SHIP: return "Ship";
+     case M_PRACTISE_SETUP: return "Practise";
+@@ -759,5 +763,8 @@
+     case M_SAVES: return "Save files";
+     case M_RESTART: return "Restart game";
+-    case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" : "Play ST-V Arcade";
++    case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" :
++        terra_session::other_enhanced ? "Play Enhanced Edition" : "Play ST-V Arcade";
++    case M_ARCADE_VARIANT: return (enhanced::active || (!roster::arcade && terra_session::other_enhanced)) ?
++        "Play ST-V Arcade" : "Play Enhanced Edition";
+     case M_NO_SLOWDOWN: return "No slowdown";
+     case M_QUIT: return "Quit";
+@@ -785,4 +792,7 @@
+         if (player_state::practising) items.push_back({M_FINISH, Control::Action});
+     } else if (experimental_screen) {
++        if (enhanced::active)
++            for (int id = M_BONUS_STEP; id <= M_SATURN_BULLETS; ++id)
++                items.push_back({MenuId(id), Control::Switch});
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+         items.push_back({M_ONLINE_RANKINGS, Control::Switch});
+@@ -806,5 +816,6 @@
+         items.push_back({M_NO_SLOWDOWN, Control::Switch});
+         items.push_back({M_RESTART, Control::Action});
+-        items.push_back({M_SWITCH_EDITION, Control::Action});
++        if (terra_session::other_installed) items.push_back({M_SWITCH_EDITION, Control::Action});
++        if (roster::arcade || terra_session::other_installed) items.push_back({M_ARCADE_VARIANT, Control::Action});
+         items.push_back({M_QUIT, Control::Action});
+     }
+@@ -889,4 +900,14 @@
+ }
+
++static void save_enhancement(MenuId id, bool enabled) {
++    const auto key = enhanced::options[id - M_BONUS_STEP].key;
++    const auto old = g_settings.get("game", key);
++    g_settings.set("game", key, enabled ? "true" : "false");
++    if (host_settings_save()) host_notify("Enhancement saved", "Restart game to apply.");
++    else {
++        g_settings.set("game", key, old);
++        host_notify("Could not save enhancement", "Check write access to the settings file.");
++    }
++}
+ static void menu_activate(MenuId id) {
+     switch (id) {
+@@ -925,4 +946,8 @@
+     case M_RESUME: menu_close(); break;
+     case M_SAVES: menu_quit(true); break;
++    case M_ARCADE_VARIANT:
++        terra_session::action = terra_session::Action::SwitchArcadeVariant;
++        menu_quit(false);
++        break;
+     case M_SWITCH_EDITION:
+         if (!terra_session::other_installed) {
+@@ -936,4 +961,7 @@
+         terra_session::action = terra_session::Action::Restart;
+         menu_quit(false);
++        break;
++    case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
++        save_enhancement(id, !g_settings.flag("game", enhanced::options[id - M_BONUS_STEP].key));
+         break;
+     case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
+@@ -1009,4 +1037,5 @@
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
+     else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
+     else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
+@@ -1224,5 +1253,5 @@
+     float u = l.u;
+     ui_fill_rounded(l.panel, 16 * u, panel);
+-    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? "Experimental" : practise_screen ? "Practise" : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? (enhanced::active ? "Enhancements" : "Experimental") : practise_screen ? "Practise" : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
+     if (experimental_screen || g_video_options || practise_screen) {
+         ui_fill_rounded(l.back_button, 6 * u, row);
+@@ -1267,5 +1296,6 @@
+         }
+         case Control::Switch: {
+-            bool on = r.id == M_NO_SLOWDOWN ? terra_timing::no_slowdown :
++            bool on = r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS ? g_settings.flag("game", enhanced::options[r.id - M_BONUS_STEP].key) :
++                      r.id == M_NO_SLOWDOWN ? terra_timing::no_slowdown :
+                       r.id == M_ONLINE_RANKINGS ? g_settings.flag("online", "leaderboards") :
+                       r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;

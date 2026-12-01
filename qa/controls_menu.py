@@ -63,8 +63,8 @@ def check(binary, cue, screenshot=None):
 
             def menu():
                 key('Escape')
-                key('Down')
-                key('Down')
+                for _ in range(5):  # Slot, Save, Load, Picture, Controls.
+                    key('Down')
                 key('Return')
 
             def resume():
@@ -147,6 +147,23 @@ def check(binary, cue, screenshot=None):
                             return [name for name in ini() if name.startswith('gamepad ')]
 
                         if launch == 0:
+                            key('Escape')
+                            key('Down')  # Slot selector on the main pause menu.
+                            key('Page_Down')
+                            assert ini()['game']['save_slot'] == '11'
+                            key('Page_Up')
+                            assert ini()['game']['save_slot'] == '1'
+                            key('Down')
+                            key('Down')
+                            key('Return')  # Empty Load stays on the menu.
+                            key('Up')
+                            key('Return')
+                            wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
+                            key('Escape')
+                            for _ in range(3):
+                                key('Down')
+                            key('Return')
+                            wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)
                             menu()
                             if screenshot:
                                 from PIL import Image
@@ -187,7 +204,7 @@ def check(binary, cue, screenshot=None):
                             pad('t', 0)
                             # Open, skip a row with the stick and assign using only the pad.
                             press(4)
-                            for _ in range(2):
+                            for _ in range(5):
                                 pad('v', 120)
                                 pad('v', 0)
                             press(0)
@@ -233,7 +250,7 @@ def check(binary, cue, screenshot=None):
                             wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
                             key('F2')
                             key('Left')  # Wrap from stage 1 to stage 6.
-                            for _ in range(7):
+                            for _ in range(8):  # Stage through After section, then Start.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Practising stage 6' in log.read_text(), game, 15)

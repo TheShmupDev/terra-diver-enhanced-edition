@@ -29,7 +29,7 @@ struct Pad {
     }
 };
 
-enum Case { default_version, dpad, stick, reconnect, cancel };
+enum Case { default_version, dpad, third_edition, stick, reconnect, cancel };
 
 bool check(Case scenario, std::string_view expected) {
     std::atomic_bool expired{false};
@@ -49,7 +49,9 @@ bool check(Case scenario, std::string_view expected) {
         }
         Pad pad;
         SDL_Delay(200);
-        if (scenario == dpad || scenario == reconnect) pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        if (scenario == dpad || scenario == reconnect || scenario == third_edition)
+            pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        if (scenario == third_edition) pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         if (scenario == stick) {
             SDL_SetJoystickVirtualAxis(pad.stick, SDL_GAMEPAD_AXIS_LEFTY, 25000);
             SDL_Delay(100);
@@ -60,7 +62,7 @@ bool check(Case scenario, std::string_view expected) {
                   scenario == stick ? SDL_GAMEPAD_BUTTON_START : SDL_GAMEPAD_BUTTON_SOUTH);
     });
     std::string_view actual;
-    const int status = terra_edition::choose({terra_edition::saturn, terra_edition::stv}, actual);
+    const int status = terra_edition::choose({terra_edition::saturn, terra_edition::stv, terra_edition::enhanced}, actual);
     input.join();
     SDL_RemoveTimer(timeout);
     std::printf("case %d status %d, selected '%s'\n", scenario, status, std::string(actual).c_str());
@@ -73,7 +75,7 @@ int main() {
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return 1;
-    const bool passed = check(default_version, "saturn") && check(dpad, "stv") &&
+    const bool passed = check(default_version, "saturn") && check(dpad, "stv") && check(third_edition, "enhanced") &&
                         check(stick, "stv") && check(reconnect, "stv") && check(cancel, "");
     SDL_Quit();
     return passed ? 0 : 1;

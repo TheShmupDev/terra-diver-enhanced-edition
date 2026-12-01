@@ -23,11 +23,12 @@ static void step_number(MenuId id, int delta) {
     if (id == M_SLOT) step_slot(delta);
     else if (const auto* row = practise_row(id)) {
         int& value = practise_options.*row->value;
-        const int size = row->max - row->min + 1;
+        const int max = id == M_BOMBS ? practise::max_bombs() : row->max;
+        const int size = max - row->min + 1;
         value = row->min + (value - row->min + delta % size + size) % size;
     }
 }
-static bool large_range(MenuId id) { return id == M_SLOT || id == M_START_RANK; }
+static bool large_range(MenuId id) { return id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }
 static bool practise_available() {
     return player_state::available() && !sat_resuming() &&
            (practise::phase != practise::Phase::Off || player_state::practising ||

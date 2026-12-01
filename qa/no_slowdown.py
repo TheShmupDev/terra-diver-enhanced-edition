@@ -8,7 +8,7 @@ import tempfile
 from campaign import campaign_input
 
 
-def intervals(binary, medium, arcade, enabled, fields):
+def intervals(binary, medium, arcade, enabled, fields, enhanced=False):
     tick, scene = ('060bd9a8', '0608da80') if arcade else ('060c552c', '0608ffb8')
     script = campaign_input(alternate_weapons=True)
     if arcade:
@@ -17,12 +17,15 @@ def intervals(binary, medium, arcade, enabled, fields):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / 'controls').write_text(script)
-        (work / 'settings.ini').write_text(f'[game]\nno_slowdown = {str(enabled).lower()}\n')
+        key = 'enhanced_no_slowdown' if enhanced else 'no_slowdown'
+        (work / 'settings.ini').write_text(f'[game]\n{key} = {str(enabled).lower()}\n')
         args = [binary, '--cartridge' if arcade else '--cue', medium, '--headless', '--save', '-',
                 '--settings', 'settings.ini', '--out', '.', '--input', '@controls',
                 '--clock', '1997-01-28T11:59:48', '--vblanks', str(fields),
                 '--cheat', 'STV:060BDA28=03' if arcade else 'SOQ:060C55AC=03',
                 '--progress', 'ticks', '--progress-keep', f'{tick}:4,{scene}:2']
+        if enhanced:
+            args.append('--enhanced')
         with (work / 'game.log').open('wb') as log:
             result = subprocess.run(args, cwd=work, stdout=log, stderr=log)
         if result.returncode:
@@ -44,9 +47,11 @@ if __name__ == '__main__':
         parser.add_argument(arg, type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument('--quick', action='store_true', help='stop during the second stage')
     options = parser.parse_args()
-    for binary, medium, arcade in ((options.saturn, options.cue, False), (options.stv, options.cartridge, True)):
-        original = intervals(binary, medium, arcade, False, 24000)
-        fast = intervals(binary, medium, arcade, True, 24000 if options.quick else 133000)
+    for binary, medium, arcade, enhanced in ((options.saturn, options.cue, False, False),
+                                             (options.stv, options.cartridge, True, False),
+                                             (options.stv, options.cartridge, True, True)):
+        original = intervals(binary, medium, arcade, False, 24000, enhanced)
+        fast = intervals(binary, medium, arcade, True, 24000 if options.quick else 133000, enhanced)
         assert original[2] > 0, (binary.name, 'the route did not exercise original slowdown', original)
         assert fast[1] >= (20000 if options.quick else 110000) and set(fast) == {1}, (binary.name, fast)
-        print(f'{binary.name}: {fast[1]} consecutive combat intervals at one refresh per update', flush=True)
+        print(f'{"Enhanced" if enhanced else binary.name}: {fast[1]} consecutive combat intervals at one refresh per update', flush=True)

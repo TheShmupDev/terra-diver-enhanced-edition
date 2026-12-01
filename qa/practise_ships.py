@@ -9,11 +9,13 @@ from PIL import Image
 from stv_accuracy import CLOCK, agent
 
 
-def verify(binary, media, library, arcade):
+def verify(binary, media, library, arcade, enhanced=False):
     scene, stage, cursor, locks, targets = (
         (0x0608da80, 0x0608db98, 0x060bd9f6, 0x060c1076, 0x060c10ac) if arcade else
         (0x0608ffb8, 0x06090114, 0x060c5576, 0x060c8bfa, 0x060c8c30))
     args = ['--cartridge', str(media)] if arcade else ['--fast-drive', '--cue', str(media)]
+    if enhanced:
+        args.append('--enhanced')
     words = struct.unpack('>8H', (library / 'oubu-web.bin').read_bytes()[-16:])
     palette = [tuple(((word >> shift) & 31) * 8 for shift in (0, 5, 10)) for word in words]
     with tempfile.TemporaryDirectory() as temp:
@@ -58,8 +60,8 @@ def verify(binary, media, library, arcade):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('edition', choices=('saturn', 'stv'))
+    cli.add_argument('edition', choices=('saturn', 'stv', 'enhanced'))
     for name in ('binary', 'media', 'library'):
         cli.add_argument(name, type=lambda value: Path(value).resolve(strict=True))
     args = cli.parse_args()
-    verify(args.binary, args.media, args.library, args.edition == 'stv')
+    verify(args.binary, args.media, args.library, args.edition != 'saturn', args.edition == 'enhanced')

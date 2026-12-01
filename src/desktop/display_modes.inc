@@ -2,6 +2,7 @@
 #include "app_identity.h"
 #include "../replay.h"
 #include "../gameplay_speed.h"
+#include "../stv/enhanced.h"
 #include "../session_action.h"
 #include "window_mode.h"
 #include "picture_scale.h"
@@ -63,9 +64,11 @@ static constexpr const char* early_lag_label = "Reduce sprite lag";
 static constexpr const char* early_sprite_setting = "early_sprites";
 static constexpr const char* early_lag_label = "Reduce input lag";
 #endif
+static const char* speed_setting() { return enhanced::active ? "enhanced_no_slowdown" : "no_slowdown"; }
+
 static void load_gameplay_speed(const Settings& settings) {
     using namespace terra_replay;
-    const bool configured = settings.flag("game", "no_slowdown");
+    const bool configured = settings.flag("game", speed_setting());
     if (mode == Mode::Record) tape.no_slowdown = configured;
     terra_timing::no_slowdown = mode == Mode::Play ? tape.no_slowdown : configured;
 }
@@ -75,10 +78,10 @@ static void set_no_slowdown(bool enabled) {
         host_notify("Replay timing is fixed", "Change this setting before recording.");
         return;
     }
-    g_settings.set("game", "no_slowdown", enabled ? "true" : "false");
+    g_settings.set("game", speed_setting(), enabled ? "true" : "false");
     if (host_settings_save()) terra_timing::no_slowdown = enabled;
     else {
-        g_settings.set("game", "no_slowdown", terra_timing::no_slowdown ? "true" : "false");
+        g_settings.set("game", speed_setting(), terra_timing::no_slowdown ? "true" : "false");
         host_notify("Could not save No slowdown", "Check write access to the settings file.");
     }
 }

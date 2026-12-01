@@ -12,6 +12,26 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 2. On the **Files** tab, choose **Download both editions**, download one edition, or import your own files.
 3. Choose **Play Saturn** or **Play ST-V Arcade**. In the arcade edition, press **A** to insert a coin, then **Enter** to start.
 
+## Enhanced Edition (source build)
+
+Open **Play Terra Diver.command** and select **Enhanced Edition**, or run `python3 port.py play enhanced`. Enhanced starts from the ST-V cartridge, including its explosion sounds and arcade difficulty. With the PlayStation ship imported, cycle past the third pilot to select Ōbu.
+
+Open **Esc → Enhancements** to set each bomb fix independently, then choose **Restart game**. All three start enabled.
+
+| Switch | What changes |
+| --- | --- |
+| Advance bomb bonuses one step per pickup | After reaching seven bombs, consecutive pickups visit every bonus tier. |
+| Cap bomb bonuses at 32,000 points | The last tier awards 32,000 each time. Disabling the cap permits the original 655,371-point award. |
+| Stockpile bombs beyond seven | Additional pickups remain available to fire. The HUD displays up to nine and spends the reserve first. |
+
+Missing a bomb pickup resets the bonus progression. The corrected sequence is 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000. The original programmer described the counter error, and the wiki documents the skipped tiers and stock limit. [Raizing interview](https://shmuplations.com/raizing/) · [Shmups Wiki](https://shmups.wiki/library/Soukyugurentai)
+
+The same menu offers **Saturn soundtrack mix** and **Saturn bullet graphics** independently. The music option uses the Saturn volume levels for the 20 shared game cues. The graphics option reads projectile art from the imported Japanese Rev A disc. The 16 common enemy-bullet frames match the ST-V art pixel for pixel on the media tested. Both options default to ST-V.
+
+**Esc → No slowdown** has its own Enhanced setting. Choose English or Japanese under **Language**. **Practise** offers all six stages and bosses, ship selection, rank, shot power, lives and retries. With extended stock enabled you can start with up to 99 bombs. Enhanced has separate local scores and save slots. To load a slot, use the bomb and media settings it was saved with. Replay recording and verified online score uploads currently support the original editions.
+
+In a rebuilt setup launcher, the **Play** tab includes **Play Enhanced Edition**, its settings and **Fast ST-V startup**. Fast startup accelerates the original boot sequence up to the coin-ready screen for both arcade editions.
+
 ## Our recomp ethos
 
 - **Arcade and console accuracy.** Preserve each edition’s timing, including the slowdown you feel during busy fights. [Fidelity notes](qa/FIDELITY.md)
@@ -57,9 +77,9 @@ From the title screen or during a run, open **Esc → Practise**, press **F2**, 
 
 **After section** defaults to **Repeat**. Clearing the stage or reaching game over restarts your chosen stage, boss or **Practise from here** point with its original loadout. Choose **Continue** to play through subsequent stages and the ending with your remaining resources. You can change this setting during an attempt. Open **Practise** again to retry manually, change stages or return to your original run. You can rebind **Practise setup** in **Controls**.
 
-Press **Esc** or the controller’s **Back** button to pause. During a stage, open **Save states**.
+Press **Esc** or the controller’s **Back** button to pause. On the main pause menu, choose a **Save slot**, then **Save state** during a stage. Open the menu again and choose **Load state** to return to that point.
 
-- Select a slot from **0–99**. Left and right move one slot. Page Up and Page Down, or the controller shoulders, move ten. The game remembers your selection. **Load selected slot** resumes that point, including after you quit and reopen the game. Each edition and Ōbu variant has its own slots.
+- Select a slot from **0–99**. Left and right move one slot. Page Up and Page Down, or the controller shoulders, move ten. The game remembers your selection. **Load state** stays visible for empty slots and works with occupied slots, including after you quit and reopen the game. Each edition and Ōbu variant has its own slots.
 - During play, **F5** saves, **F8** loads, and **F6 / F7** select the previous or next slot. Open **Controls** in the pause menu or setup to change these keys or assign controller buttons.
 
 Practise attempts leave your regular high scores intact. After loading a slot, scores stay in memory until you quit. Relaunch for a fresh scoring run.

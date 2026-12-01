@@ -1,4 +1,5 @@
 #include "board.h"
+#include "enhanced.h"
 #include "sh2_issue.h"
 #include "../oubu_library.h"
 #include "state.h"
@@ -14,7 +15,9 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <random>
+#include <sstream>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -71,9 +74,13 @@ bool load(const fs::path& path, uint32_t size, uint32_t crc, std::vector<uint8_t
 }
 }
 
+std::filesystem::path enhanced_data_track;
+#include "enhanced_media.inc"
+
 bool stv_open(const std::string& name, std::string& error) {
     fs::path cart = fs::u8path(name);
     auto folder = cart.parent_path();
+    if (enhanced::active && enhanced_data_track.empty()) enhanced_data_track = imported_bullet_track(folder);
     if (!load(cart, 0x1200000, 0x2b73a5dau, cartridge) ||
         !load(folder / "firmware.bin", 0x80000, 0xd71bebaau, firmware)) {
         error = "Import sokyugrt.zip and stvbios.zip with port.py prepare-stv.";
@@ -127,7 +134,7 @@ bool stv_open(const std::string& name, std::string& error) {
     for (int i = 0; i < 64; ++i) backup[i] = format[i % 16];
     save_path = g_cfg.save;
     if (save_path.empty()) save_path = (fs::u8path(sat_data_dir()) / "TerraDiver" /
-                                         (stv_oubu ? "stv-oubu.eep" : "stv.eep")).string();
+                                         (enhanced::active ? "enhanced.eep" : stv_oubu ? "stv-oubu.eep" : "stv.eep")).string();
     if (save_path != "-") {
         restore(fs::u8path(save_path), eeprom.bytes);
         restore(fs::u8path(save_path + ".bram"), backup);
@@ -154,6 +161,15 @@ void stv_clock_set(const uint8_t* registers) {
 }
 
 void stv_backup_vblank() {
+    if (enhanced::quick_boot) {
+        // The cold BIOS temporarily fills work RAM with test patterns.
+        // Stop at the first attract title or earlier if a credit is inserted.
+        const auto scene = ld16(0x0608da80);
+        if (scene == 0x0e09 || (scene >> 8) == 2 || (scene >> 8) == 10 || sat_vblanks() >= 2000) {
+            enhanced::quick_boot = false;
+            sat_note("Cabinet ready on refresh %llu", (unsigned long long)sat_vblanks());
+        }
+    }
     if (save_delay == 0) return;
     --save_delay;
     if (save_delay == 0 && save_path != "-") {
@@ -280,4 +296,5 @@ void stv_board_state(State& state) {
     state(stv_timing::bus_remainder_ns);
     if (!state.loading || state.pos < state.data.size()) state(p.inhibit_interrupt);
     else p.inhibit_interrupt = false;
+    if (enhanced::active) state(enhanced::reserve);
 }

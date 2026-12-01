@@ -1,6 +1,6 @@
 // Input maps keep host shortcuts separate from the guest pad bits.
 static void open_practise();
-static bool state_menu, slot_filled;
+static bool slot_filled;
 static Clock::time_point show_slot_until;
 static int current_slot() { return g_settings.number("game", "save_slot"); }
 
@@ -15,7 +15,7 @@ static void step_slot(int delta) {
         return;
     }
     slot_filled = player_state::occupied(slot);
-    if (!state_menu) show_slot_until = Clock::now() + std::chrono::milliseconds(1500);
+    if (!g_menu_open) show_slot_until = Clock::now() + std::chrono::milliseconds(1500);
 }
 
 static void draw_slot_indicator() {
