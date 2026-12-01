@@ -1,0 +1,177 @@
+--- a/scu.cpp
++++ b/scu.cpp
+@@ -67,6 +67,10 @@
+         }
+         any = true;
+     }
++}
++
++void stv_check_interrupt(SH2Context& cpu) {
++    if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
+ }
+
+ // ---- DMA -------------------------------------------------------------------------------
+@@ -109,6 +113,7 @@
+ static unsigned sdram_phase;
+ static uint32_t sprite_read_add[3]{};
+
++#include "stv/transfer_timing.h"
+ #include "cd_dma.inc"
+
+ static void dma_start(int lvl, uint64_t start_time) {
+@@ -135,14 +140,16 @@
+         const bool texture = dst >= 0x05c00000 && dst < 0x05c80000;
+         const bool cart = src >= 0x02000000 && src < 0x05000000;
+         const bool combat = terra_timing::combat_active && !g_cpu->cpu;
+-        if (texture && cart && combat && (d.md & 7) == 7) {
++        const bool background = dst >= 0x05e00000 && dst < 0x05fc0000;
++        if (cart && (background || (texture && combat)) && (d.md & 7) == 7) {
+             if (!cd_dma_active) cd_dma_time = master_bus_time();
+             cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
+             sprite_read_add[lvl] = radd;
+             cd_dma_active |= 0x10u << (4 * lvl);
+             return;
+         }
+-        if (texture && combat && src >= 0x06000000 && src < 0x07000000) {
++        const bool loading_video = (texture || background) && stv_timing::stage_loading();
++        if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
+             // The SCU owns high work RAM during a C-bus to VDP1 transfer.
+             // Two clocks per longword overlap the writes to the 16-bit B bus.
+             const unsigned words = (cnt + 3) / 4;
+--- a/mmio.cpp
++++ b/mmio.cpp
+@@ -139,7 +139,10 @@
+     return g_modem && size == 1 && a >= 0x05895000u && (a & 3) == 1 ? (int)((a - 0x05895001u) >> 2) : -1;
+ }
+
++void stv_request_graphics_bus(uint32_t address);
++
+ uint32_t sh2_mmio_read(uint32_t a, int size) {
++    stv_request_graphics_bus(a);
+     if (a >= 0xFFFFFE00u) { log_reg(a, size, 'R'); return onchip_read(*g_cpu, a, size); }
+     uint32_t area = a >> 29;
+     if (area == 6) { log_area("cache data array", a, 'R'); return mem_rd(g_cache[g_cpu->cpu], a & 0xFFF, size); }
+@@ -174,6 +177,7 @@
+ }
+
+ void sh2_mmio_write(uint32_t a, uint32_t v, int size) {
++    stv_request_graphics_bus(a);
+     if (a >= 0xFFFFFE00u) { log_reg(a, size, 'W'); onchip_write(*g_cpu, a, v, size); return; }
+     uint32_t area = a >> 29;
+     if (area == 6) { log_area("cache data array", a, 'W'); mem_wr(g_cache[g_cpu->cpu], a & 0xFFF, v, size); return; }
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -587,7 +587,7 @@
+     g_vtime += slice(g_vtime) * kNsPerSafePoint;
+     master_poll_devices();
+     c.budget = slice(g_vtime);
+-    scu_deliver(c);
++    if (!stv_issue::retiring()) scu_deliver(c);
+     onchip_deliver(c);
+ }
+
+@@ -603,15 +603,17 @@
+     SH2Context saved = c;
+     uint32_t target = ld32(c.vbr + vec * 4);
+     stv_issue::Interrupt irq(c, vec, target);
++    const uint32_t pc = !c.cpu && terra_timing::combat_active && stv_issue::exception_address()
++                        ? stv_issue::exception_address() : kIntPC;
+     c.r[15] -= 4; st32(c.r[15], sh2_get_sr(c));
+-    c.r[15] -= 4; st32(c.r[15], kIntPC);
++    c.r[15] -= 4; st32(c.r[15], pc);
+     c.imask = level;
+     if (bios_is_dispatcher(vec, target)) {
+         bios_dispatch(c, vec);
+     } else {
+         c.pc = 0;
+         sh2_call(c, target);
+-        if (c.pc != kIntPC) sat_fatal("interrupt %02X: handler %08X did not rte (went to %08X)", vec, target, c.pc);
++        if (c.pc != pc) sat_fatal("interrupt %02X: handler %08X did not rte (went to %08X)", vec, target, c.pc);
+     }
+     int32_t budget = c.budget;
+     c = saved;
+--- a/video.cpp
++++ b/video.cpp
+@@ -138,6 +138,19 @@
+     if (!again) host_pace(now);
+ }
+
++uint64_t stv_peripheral_scan_end(uint64_t now, bool optimized) {
++    const uint64_t line = raster.line_number(now);
++    const uint64_t field = line - line % kLines;
++    uint64_t blank = raster.line_time(field + display_lines());
++    const uint64_t blank_out = raster.line_time(field + kLines - 1);
++    if (now >= blank) {
++        now = std::max(now, blank_out);
++        blank = raster.line_time(field + kLines + display_lines());
++    }
++    const uint64_t end = now + 357500;
++    return optimized ? std::max(end, blank - 1250000) : end;
++}
++
+ uint64_t video_next_blanking_line(uint64_t now) {
+     uint64_t m = raster.line_number(now) + 1;
+     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -346,6 +346,10 @@
+     g_peri_pending = more;
+ }
+
++uint64_t stv_peripheral_scan_end(uint64_t now, bool optimized);
++uint64_t master_bus_time();
++static uint64_t command_ready;
++
+ static void command(uint8_t cmd) {
+     switch (cmd) {
+     case 0x00: sat_trace("SMPC MSHON"); break;
+@@ -365,6 +369,9 @@
+         break;
+     case 0x10: {                             // INTBACK
+         bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
++        const uint64_t now = master_bus_time();
++        command_ready = peri ? stv_peripheral_scan_end(now, !(g_ireg[1] & 2))
++                             : now + (status ? 261000 : 23000);
+         g_peri.clear();
+         g_peri_pos = 0;
+         if (status) {
+@@ -394,7 +401,7 @@
+     if (off >= 0x01 && off <= 0x0D) return g_ireg[(off - 1) / 2];
+     switch (off) {
+     case 0x61: return g_sr;
+-    case 0x63: return g_sf;
++    case 0x63: return g_sf || master_bus_time() < command_ready;
+     case 0x75: return stv_pins(0, g_port[5], g_port[9]);   // PDR1: direct mode when IOSEL1 is set
+     case 0x77: return stv_pins(1, g_port[7], g_port[11]);                  // PDR2: nothing pulled low
+     }
+@@ -418,8 +425,11 @@
+         return;
+     }
+     switch (off) {
+-    case 0x1F: command((uint8_t)v); return;
+-    case 0x63: g_sf = (uint8_t)v; return;
++    case 0x1F:
++        command((uint8_t)v);
++        if (v == 2 || v == 3) command_ready = std::max(command_ready, master_bus_time()) + 23000;
++        return;
++    case 0x63: g_sf = 1; return;
+     }
+     if (off >= 0x70) {
+         g_port[off & 0xF] = uint8_t(v);
+@@ -436,6 +446,7 @@
+         std::memset(g_ireg, 0, sizeof g_ireg);
+         std::memset(g_oreg, 0, sizeof g_oreg);
+         std::memset(g_port, 0, sizeof g_port);
++        command_ready = 0;
+         g_sr = g_sf = 0;
+         g_irq = g_peri_pending = g_oreg_peri = false;
+         g_oreg[31] = 0x0D;
+@@ -458,6 +469,8 @@
+     s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
+     if (!s.loading || s.pos < s.data.size()) s(reset_field);
+     else reset_field = 0;
++    if (!s.loading || s.pos < s.data.size()) s(command_ready);
++    else command_ready = 0;
+     if (!s.loading) return;
+     g_host_vblank = ~0ull;
+     for (int p = 0; p < kPads; ++p) {

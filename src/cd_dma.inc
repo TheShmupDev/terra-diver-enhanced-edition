@@ -12,19 +12,29 @@ static uint32_t cd_dma_active;
 static bool pending_dma_start[3]{};
 static void dma_start(int level, uint64_t start_time);
 
-static void cd_dma_tick() {
-    if (!cd_dma_active) return;
 #ifdef TERRA_STATE_ARCADE
-    const uint64_t now = master_bus_time();
-    if (now < cd_dma_time) return;
-#else
-    const uint64_t now = sat_now();
+static bool copying_dma;
+
+static int active_dma_level() {
+    for (int level = 2; level >= 0; --level) {
+        if (cd_dma[level].remaining) return level;
+    }
+    return -1;
+}
 #endif
+
+static void cd_dma_tick_until(uint64_t now) {
+    if (!cd_dma_active || now < cd_dma_time) return;
     uint64_t words = onchip_phi_clocks(now - cd_dma_time) / 16;
     while (words && cd_dma_active) {
+#ifdef TERRA_STATE_ARCADE
+        const int level = active_dma_level();
+        if (level < 0) break;
+#else
         unsigned level = 0;
         while (level < 3 && !cd_dma[level].remaining) ++level;
         if (level == 3) break;
+#endif
         auto& transfer = cd_dma[level];
         const uint64_t needed = (transfer.remaining + 3u) / 4u;
         const uint32_t units = uint32_t(words < needed ? words : needed);
@@ -34,7 +44,13 @@ static void cd_dma_tick() {
 #else
         constexpr unsigned read_add = 0;
 #endif
+#ifdef TERRA_STATE_ARCADE
+        copying_dma = true;
+#endif
         copy(transfer.source, transfer.dest, bytes, read_add, transfer.write_add);
+#ifdef TERRA_STATE_ARCADE
+        copying_dma = false;
+#endif
         transfer.remaining -= bytes;
         words -= units;
         cd_dma_time += onchip_phi_ns(uint64_t(units) * 16);
@@ -50,6 +66,33 @@ static void cd_dma_tick() {
         }
     }
 }
+
+static void cd_dma_tick() {
+#ifdef TERRA_STATE_ARCADE
+    cd_dma_tick_until(master_bus_time());
+#else
+    cd_dma_tick_until(sat_now());
+#endif
+}
+
+#ifdef TERRA_STATE_ARCADE
+// A CPU access to the shared A or B bus completes the outstanding cartridge burst.
+// During the Stage 4 load the VBlank handler first requests it halfway through a 128 KiB copy.
+void stv_request_graphics_bus(uint32_t address) {
+    if (!cd_dma_active || copying_dma) return;
+    const bool cartridge_bus = address >= 0x02000000 && address < 0x05900000;
+    const bool video_bus = address >= 0x05a00000 && address < 0x05fc0000;
+    if (!cartridge_bus && !video_bus) return;
+    const int level = active_dma_level();
+    if (level < 0) return;
+    const auto& transfer = cd_dma[level];
+    if (transfer.source >= 0x02000000 && transfer.source < 0x05000000 &&
+        transfer.dest >= 0x05c00000 && transfer.dest < 0x05fc0000) {
+        const uint64_t words = (transfer.remaining + 3u) / 4u;
+        cd_dma_tick_until(cd_dma_time + onchip_phi_ns(16 * words) + 1);
+    }
+}
+#endif
 
 static uint32_t cd_dma_status() {
     cd_dma_tick();

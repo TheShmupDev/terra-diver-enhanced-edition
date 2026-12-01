@@ -248,6 +248,11 @@ class FirmwareBody(ShipBody):
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]
         time_body(self, lines)
+        if self.img.base == 0x06004000 and self.f.entry in (0x06004790, 0x0600D9BC):
+            # The ring decoder and SGL texture catalog execute before the stage counter starts.
+            lines[1:1] = ["    terra_timing::CombatLoop loading;",
+                          "    if (!terra_timing::combat_active && stv_timing::stage_loading()) loading.select(c, true);"]
+            self.locations = [(a, i + 2, kind) for a, i, kind in self.locations]
         add_state_continuations(self, lines, True)
         return lines
 

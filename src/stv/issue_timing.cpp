@@ -4,6 +4,8 @@
 #include <bit>
 #include <iterator>
 
+void stv_check_interrupt(SH2Context& cpu);
+
 namespace stv_issue {
 
 enum class Op : uint8_t {
@@ -108,6 +110,11 @@ struct Pipeline : TimingState {
 };
 
 static Pipeline master;
+static bool in_group, inhibit_after_group;
+static uint32_t exception_pc;
+
+bool retiring() { return in_group; }
+uint32_t exception_address() { return exception_pc; }
 
 Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
     : saved_return_pc(master.return_pc) {
@@ -129,9 +136,21 @@ Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
 Interrupt::~Interrupt() { master.return_pc = saved_return_pc; }
 uint32_t interrupt_return_pc() { return master.return_pc; }
 
-void step(const SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
+void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
     // The fetch PC is two instructions ahead in a straight-line block.
     // For a delay slot the generator passes the fetch address at the branch target.
+    if (!in_group) {
+        const bool inhibited = master.inhibit_interrupt;
+        master.inhibit_interrupt = false;
+        master.next_pc = pc - 4;
+        const uint32_t previous_pc = exception_pc;
+        exception_pc = master.next_pc;
+        if (!inhibited) stv_check_interrupt(cpu);
+        exception_pc = previous_pc;
+        in_group = true;
+    }
+    // A change to SR defers interrupt recognition until the following instruction retires.
+    inhibit_after_group |= (opcode & 0xf0ff) == 0x400e || (opcode & 0xf0ff) == 0x4007 || opcode == 0x002b;
     master.next_pc = pc - 2;
     if (opcode == 0x002b) {  // RTE reloads PC and SR from the exception stack.
         master.fetch(pc);
@@ -190,9 +209,16 @@ void commit(SH2Context& cpu) {
     master.committed = master.clock;
     master.fraction = unsigned(units % 42);
     terra_timing::advance(cpu, unsigned(units / 42));
+    in_group = false;
+    master.inhibit_interrupt = inhibit_after_group;
+    inhibit_after_group = false;
 }
 
-void reset() { master = {}; }
+void reset() {
+    master = {};
+    in_group = inhibit_after_group = false;
+    exception_pc = 0;
+}
 
 TimingState& timing_state() { return master; }
 

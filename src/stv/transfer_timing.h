@@ -19,6 +19,10 @@ inline void advance(SH2Context& cpu, unsigned extra_ns) {
     }
 }
 
+inline bool stage_loading() {
+    return ld8(0x0608da80) == 6 && ld32(0x060bd9a8) == 0;
+}
+
 inline bool sound_ram(uint32_t address) {
     return (address & 0x1ff80000u) == 0x05a00000u;
 }

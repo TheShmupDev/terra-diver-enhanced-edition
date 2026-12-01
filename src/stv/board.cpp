@@ -280,4 +280,6 @@ void stv_board_state(State& state) {
     state(p.sdram), state(p.multiply), state(p.divide), state(p.last_bus);
     state(p.last_address), state(p.last_read), state(p.tags), state(p.committed), state(p.fraction);
     state(p.next_pc), state(p.return_pc), state(stv_timing::bus_remainder_ns);
+    if (!state.loading || state.pos < state.data.size()) state(p.inhibit_interrupt);
+    else p.inhibit_interrupt = false;
 }

@@ -44,6 +44,11 @@ target_compile_definitions(saturn_machine PRIVATE TERRA_ARCADE_VIDEO)
 
 terra_patch_runtime(stv-timing "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
     "saturn_machine|${stv_dir}/machine.cpp" "saturn_machine|${stv_dir}/onchip.cpp" "saturn_machine|${stv_dir}/mmio.cpp")
-set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/machine.cpp")
+terra_patch_runtime(stv-bus "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/scu.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/mmio.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/machine.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-arcade-scanout/video.cpp"
+    "saturn_machine|${stv_dir}/smpc.cpp")
+set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/machine.cpp")
 target_compile_definitions(saturn_machine PRIVATE TERRA_STATE_ARCADE)
 include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")

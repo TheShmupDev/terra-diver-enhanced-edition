@@ -23,7 +23,7 @@ Build and run `terra_check_scsp_audio` and `terra_check_cd_drive` for the isolat
 
 All nine campaigns reached the ending on Normal difficulty with three spare lives held on both machines. Buttons followed their recorded refreshes. The games generated their own stage seeds. Saturn aligned once at the first playable update to account for boot time. ST-V replayed from boot.
 
-The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **5 of 18 ST-V stage-end scores**. All nine reached the ending with a different final score. The ending refresh is measured when Saturn enters the ending overlay or ST-V enters its ending scene. A positive difference means the port arrived later.
+The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **7 of 18 ST-V stage-end scores**. All nine reached the ending with a different final score. The ending refresh is measured when Saturn enters the ending overlay or ST-V enters its ending scene. A positive difference means the port arrived later.
 
 | Edition | Ship | Weapons | Stage-end scores matched | Original final score | Port final score | First differing score in stage | Ending difference in refreshes |
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: |
@@ -33,9 +33,9 @@ The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **5 o
 | Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 2,032,880 | 2, update 4,824 | +5,180 |
 | Saturn | S.O.Q.-010 | Alternate | 4/6 | 1,728,490 | 2,678,000 | 5, update 5,479 | +480 |
 | Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 3,687,700 | 2, update 822 | -216 |
-| ST-V | S.O.Q.-004 | Alternate | 3/6 | 2,724,830 | 3,119,180 | 4, update 454 | -1,808 |
-| ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,689,640 | 2, update 4,764 | +1,402 |
-| ST-V | S.O.Q.-025 | Alternate | 1/6 | 4,254,650 | 3,306,310 | 2, update 7,727 | +2,386 |
+| ST-V | S.O.Q.-004 | Alternate | 3/6 | 2,724,830 | 2,627,660 | 4, update 639 | -3,706 |
+| ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,420,070 | 2, update 4,765 | -24 |
+| ST-V | S.O.Q.-025 | Alternate | 3/6 | 4,254,650 | 3,025,020 | 4, update 475 | +2,642 |
 
 Both Saturn S.O.Q.-010 routes matched every score and update refresh through Stage 4. The primary route ended that stage at 1,460,910 after 57,880 updates. The alternate ended at 1,052,970 after 57,573 updates. Their first score differences in Stage 5 were 20 points at primary update 5,183 and 10 points at alternate update 5,479. Saturn S.O.Q.-004 now starts Stage 2 on the original refresh with both weapon sets. S.O.Q.-025 starts one refresh early. Both editions generated the original Stage 2 seed on all nine routes.
 
@@ -47,11 +47,11 @@ The Saturn CD library now charges for copying each longword according to its des
 
 On that Stage 5 route, updating the objects at tick 5,155 took 12.345 ms on the original and 12.086 ms on the port. Setting up the next draw took 3.946 ms and 3.754 ms respectively. Submitting the sprite list took another 0.734 ms and 0.458 ms. The original crossed the refresh boundary during submission and spent 16.32 ms waiting for the following refresh. The port reached the wait earlier and resumed after 0.36 ms.
 
-ST-V S.O.Q.-004 matched every score sample through Stage 3. The cartridge and port entered Stage 4 with 1,305,250 points. At update 454 the port had 1,305,260 points and the cartridge still had 1,305,250. The first missed refresh on both S.O.Q.-010 and S.O.Q.-025 was Stage 2 update 4,671. Each arrived one refresh early. Their first score differences occurred at different updates, as shown above.
+ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through Stage 3. Both entered Stage 4 on the cartridge refresh with the same random seed and score, 1,305,250 and 1,067,020 respectively. Their first score differences were ten points at updates 639 and 475. These preceded the first differing gameplay refresh in Stage 4. S.O.Q.-010 first ran one refresh early at Stage 2 update 4,673. At update 4,765 the port had 569,010 points and the cartridge had 569,020.
 
-The ST-V build models master SH-2 instruction, cache, memory and divider timing during combat. Cartridge-to-VDP1 transfers finish over time. Work-RAM sprite transfers hold the master CPU bus. A fresh cabinet boots with an erased EEPROM so the original JUET BIOS writes its settings. The BIOS sound upload, serial EEPROM reads and stage tile decoding are timed from the instructions that do the work. Saved cabinets retain their settings across cold boots.
+The master SH-2 now takes interrupts at translated instruction boundaries, preserves branch delay slots and writes the interrupted instruction address to the stack. The controller scan and slave restart keep the SMPC busy until their measured completion times. During stage loads, the ring decoder and texture catalog use instruction timing. Transfers from high work RAM to the video processors hold the CPU bus. During the Stage 4 load the original started a 128 KiB background transfer from cartridge address `02612080` to VDP2 address `05E00000`. Its vertical blank handler requested the video bus 7.43 ms later. The port now advances cartridge transfers over time and completes the active transfer when the CPU requests the shared bus.
 
-An additional ST-V diagnostic applies inputs by gameplay update and restores the recorded stage seed. It matched 132,563 of 339,373 score samples and 9 of 18 stage-end totals on the moving routes. Each ship matched every score through Stage 3. The first Stage 4 score differences occurred at updates 497, 785 and 501 for S.O.Q.-004, -010 and -025 respectively. The preceding build matched all 339,373 samples in this diagnostic. The Saturn diagnostic matched all 683,475. The three Saturn normal-lives recordings matched all 10,160 updates through game over on their original input schedule.
+An additional ST-V diagnostic applies inputs by gameplay update and restores the recorded stage seed. It matched 132,678 of 339,373 score samples and 9 of 18 stage-end totals on the moving routes. Each ship matched every score through Stage 3. The first Stage 4 score differences occurred at updates 639, 785 and 475 for S.O.Q.-004, -010 and -025 respectively. The previous build matched 132,563 score samples and nine stage ends. An earlier build matched all 339,373 aligned samples. The Saturn diagnostic matched all 683,475. The three Saturn normal-lives recordings matched all 10,160 updates through game over on their original input schedule.
 
 The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 
@@ -76,7 +76,7 @@ Both originals were recorded again with S.O.Q.-004 on Normal and three spare liv
 | 5 | 62,800 | 62,800 | 63,800 | 63,800 |
 | 6 | 865,800 | 865,800 | 863,800 | 863,800 |
 
-Saturn matched all 115,149 score samples and reached the ending 17 refreshes early. ST-V matched all 114,860 score samples and reached the ending 3 refreshes late. Both games generated the original first-update seed in each stage. The first ST-V refresh difference was in Stage 2. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
+Saturn matched all 115,149 score samples and reached the ending 17 refreshes early. ST-V matched all 114,860 score samples and reached the ending one refresh early. Both games generated the original first-update seed in each stage. The first ST-V refresh difference was in Stage 2. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
 
 To reproduce the test, record ship 1 with `--steady-fire` in `qa/behavior.py record` and `qa/stv_score_replay.py record`. Name the recordings `steady-saturn-original.csv.gz` and `steady-stv-original.csv.gz`. Run the six-stage command above with those recording directories and `--steady-fire`.
 

@@ -5,9 +5,11 @@
 namespace stv_issue {
 
 // A delayed branch and its slot retire together before the next device poll.
-void step(const SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
+void step(SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
 void commit(SH2Context& cpu);
 void reset();
+bool retiring();
+uint32_t exception_address();
 
 class Interrupt {
     uint32_t saved_return_pc;
@@ -27,6 +29,7 @@ struct TimingState {
     uint64_t committed{};
     unsigned fraction{};
     uint32_t next_pc{}, return_pc{};
+    bool inhibit_interrupt{};
 };
 
 TimingState& timing_state();
