@@ -177,7 +177,7 @@ export default {
         const response = await pollWorker.fetch(request, env);
         if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
         return new HTMLRewriter().on('head', {element(head) {
-            head.append('<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64">', {html: true});
+            head.append('<link rel="icon" href="/favicon.ico?v=82efd816" sizes="16x16 32x32 48x48 64x64">', {html: true});
         }}).transform(response);
     }
 };
