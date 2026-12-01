@@ -34,6 +34,12 @@ inline bool menu_overlay_loaded() {
     return ld32(0x060E0000u) == 0x2FE62FD6u && ld32(0x060E0004u) == 0x2FC62FB6u;
 }
 
+inline bool loading_combat_stage() {
+    // Rev A scene 6, state 1 decodes the new stage's assets before state 2
+    // can start its first playable update.
+    return p_soq::saturn_load_timing && ld16(0x0608FFB8u) == 0x0601u;
+}
+
 inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     const uint32_t return_pc = cpu.pr;
     const uint32_t stack = cpu.r[15];
@@ -45,7 +51,7 @@ inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     const bool continue_tiles =
         p_soq::saturn_load_timing && return_pc == 0x060118ECu && ld32(stack + 8) == 0x06023714u;
     const bool timed =
-        continue_tiles ||
+        continue_tiles || loading_combat_stage() ||
         (loading_sprite_list &&
          (menu_overlay_loaded() || (return_pc == 0x0600DC60u && ld32(stack + 40) == 0x0600DDC6u &&
                                     ld32(stack + 64) == 0x06014872u)));
@@ -62,6 +68,8 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     const bool ranking = caller == 0x0600B34Cu || caller == 0x0600B350u || caller == 0x0600B35Cu;
     const bool title_image = upload && return_pc == 0x060119FEu && ld32(stack + 4) == 0x06008804u;
     const bool timed = upload && (ranking || title_image || menu_overlay_loaded());
+    if (!timed && loading_combat_stage())
+        return {true, 16, 20, 220};
 
     // The training map and credit slides use a two-pass tile upload. The first
     // slide comes through the shared image dispatcher. The demo has its own ranking caller.
