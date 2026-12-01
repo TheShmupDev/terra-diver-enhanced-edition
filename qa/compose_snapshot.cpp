@@ -1,7 +1,10 @@
 // Test the native compositor with the completed 16-bit progressive sprite plane
 // from an original-disc replay. The input arrays use Saturn bus byte order.
 #include "video.h"
+#include <algorithm>
+#include <chrono>
 #include <cstdarg>
+#include <string_view>
 #include <cstdlib>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -33,7 +36,7 @@ void sat_note(const char* format, ...) {
     std::exit(2);
 }
 
-int main() {
+int main(int argc, char** argv) {
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
@@ -42,6 +45,19 @@ int main() {
     if (!read(sprite_plane) || !read(g_vdp2_vram) || !read(g_vdp2_cram) || !read(g_vdp2_regs)) return 2;
     Frame frame;
     vdp2_compose(frame);
+    if (argc == 2 && std::string_view(argv[1]) == "--benchmark") {
+        using Clock = std::chrono::steady_clock;
+        std::vector<double> micros;
+        for (int i = 0; i < 140; ++i) {
+            const auto start = Clock::now();
+            vdp2_compose(frame);
+            if (i >= 20)
+                micros.push_back(std::chrono::duration<double, std::micro>(Clock::now() - start).count());
+        }
+        std::sort(micros.begin(), micros.end());
+        std::fprintf(stderr, "Composition over %zu samples: median %.2f us, p95 %.2f us\n",
+                     micros.size(), (micros[59] + micros[60]) / 2, micros[113]);
+    }
     std::printf("P6\n%d %d\n255\n", frame.w, frame.h);
     std::vector<uint8_t> rgb;
     rgb.reserve(frame.px.size() * 3);

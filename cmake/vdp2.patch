@@ -229,3 +229,123 @@
 +        if (oubu_ink || roster::trail_pixel(original_ink)) p.rgb = rgb555(roster::sprite_colour(original_ink));
      }
      switch (ccmode) {
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -110,6 +110,14 @@
+     int roster_layer = -1;
+     bool device_hud = false;
+     bool on, opaque, bitmap, cell2x2, word1, cnsm;
++    // One worker owns each screen copy for this composition. Adjacent dots
++    // on the same eight-pixel row share the pattern name, palette and flips.
++    struct TileRow {
++        uint32_t group = ~0u, y = 0, base = 0, palette = 0;
++        int row = 0, flip_x = 0;
++        bool special_priority = false, special_colour = false, empty = false;
++    };
++    mutable TileRow tile;
+     int colors;                                 // 0 16, 1 256, 2 2048, 3 32K RGB, 4 16M RGB
+     uint16_t supp;                              // the pattern name supplement
+     int plane_w, plane_h;                       // in pages
+@@ -222,29 +230,7 @@
+     return true;
+ }
+
+-#include "oubu_devices.inc"
+-
+-static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
+-    if (s.device_hud && y < 32) {
+-        const int drawn = device_pixel(s, x, y, p);
+-        if (drawn >= 0) return drawn != 0;
+-    }
+-    uint32_t sx = (uint32_t)(s.sx + x * s.dx) >> 8, sy = (uint32_t)(s.sy + y * s.dy) >> 8;
+-    if (s.roster_layer >= 0) {
+-        const int ink = roster::panel(s.roster_layer, x, y, s.plane[0]);
+-        if (ink >= 0) {
+-            p.rgb = rgb555(uint16_t(ink));
+-            p.msb = true;
+-            return ink != 0;
+-        }
+-    }
+-    if (s.bitmap) {
+-        sx &= (uint32_t)s.bm_w - 1;
+-        sy &= (uint32_t)s.bm_h - 1;
+-        p.spr = s.bm_spr;
+-        p.scc = s.bm_scc;
+-        return dot(s, s.bm_addr, (int)sx, (int)sy, s.bm_w, s.bm_pal, p);
+-    }
++static void decode_tile_row(const Nbg& s, uint32_t sx, uint32_t sy, Nbg::TileRow& tile) {
+     uint32_t pw = (uint32_t)s.plane_w * 512, ph = (uint32_t)s.plane_h * 512;
+     sx &= pw * 2 - 1;                            // the map: 2x2 planes
+     sy &= ph * 2 - 1;
+@@ -259,8 +245,8 @@
+     bool hf, vf;
+     if (s.word1) {
+         uint16_t w = vw(pnd_addr);
+-        p.spr = s.supp >> 9 & 1;
+-        p.scc = s.supp >> 8 & 1;
++        tile.special_priority = s.supp >> 9 & 1;
++        tile.special_colour = s.supp >> 8 & 1;
+         pal = s.colors == 0 ? (uint32_t)(w >> 12 & 0xF) | (s.supp >> 1 & 0x70) : (uint32_t)(w >> 8 & 0x70);
+         if (!s.cnsm) {
+             hf = w & 0x400; vf = w & 0x800;
+@@ -274,8 +260,8 @@
+     } else {
+         uint16_t w0 = vw(pnd_addr), w1 = vw(pnd_addr + 2);
+         hf = w0 & 0x4000; vf = w0 & 0x8000;
+-        p.spr = w0 >> 13 & 1;
+-        p.scc = w0 >> 12 & 1;
++        tile.special_priority = w0 >> 13 & 1;
++        tile.special_colour = w0 >> 12 & 1;
+         pal = w0 & 0x7F;
+         chr = w1 & 0x7FFF;
+     }
+@@ -285,7 +271,48 @@
+     static const uint32_t kCellBytes[] = {32, 64, 128, 128, 256};
+     uint32_t base = chr * 0x20;
+     if (s.cell2x2) base += (uint32_t)((py >> 3) * 2 + (px >> 3)) * kCellBytes[s.colors];
+-    return dot(s, base, px & 7, py & 7, 8, pal, p);
++    tile.base = base;
++    tile.palette = pal;
++    tile.row = py & 7;
++    tile.flip_x = hf ? 7 : 0;
++    const uint32_t row = base + tile.row * 4;
++    tile.empty = !s.opaque && s.colors == 0 && (vw(row) | vw(row + 2)) == 0;
++}
++
++#include "oubu_devices.inc"
++
++static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
++    if (s.device_hud && y < 32) {
++        const int drawn = device_pixel(s, x, y, p);
++        if (drawn >= 0) return drawn != 0;
++    }
++    uint32_t sx = (uint32_t)(s.sx + x * s.dx) >> 8, sy = (uint32_t)(s.sy + y * s.dy) >> 8;
++    if (s.roster_layer >= 0) {
++        const int ink = roster::panel(s.roster_layer, x, y, s.plane[0]);
++        if (ink >= 0) {
++            p.rgb = rgb555(uint16_t(ink));
++            p.msb = true;
++            return ink != 0;
++        }
++    }
++    if (s.bitmap) {
++        sx &= (uint32_t)s.bm_w - 1;
++        sy &= (uint32_t)s.bm_h - 1;
++        p.spr = s.bm_spr;
++        p.scc = s.bm_scc;
++        return dot(s, s.bm_addr, (int)sx, (int)sy, s.bm_w, s.bm_pal, p);
++    }
++    auto& tile = s.tile;
++    const int column = sx & 7;
++    if (tile.group != (sx >> 3) || tile.y != sy) {
++        tile.group = sx >> 3;
++        tile.y = sy;
++        decode_tile_row(s, sx, sy, tile);
++    }
++    if (tile.empty) return false;
++    p.spr = tile.special_priority;
++    p.scc = tile.special_colour;
++    return dot(s, tile.base, column ^ tile.flip_x, tile.row, 8, tile.palette, p);
+ }
+
+ #include "rotation_bitmap.inc"
