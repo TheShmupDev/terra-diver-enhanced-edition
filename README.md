@@ -23,6 +23,12 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 
 <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="The Terra Diver HUD shows RANK 21 beside its live difficulty graph.">
 
+## Game speed and restarting
+
+Open **Esc → No slowdown** to run combat at one game update per video refresh during busy fights. Both editions share the setting. It starts off so each edition keeps its original slowdown. Replays use the timing selected when recording began.
+
+Choose **Restart game** in the same menu to boot the current edition again, or choose **Play ST-V Arcade** or **Play Sega Saturn** to switch to the other installed edition. The game finishes writing save data and any active replay recording before the next game starts.
+
 ## Picture settings and the bonus ship
 
 Both editions enable **Reduce sprite lag** and **Preview combat sprites** by default. In the pause menu under **Picture**, you can turn preview off while keeping lag reduction on. With preview enabled, a ship can start moving before its banking animation changes.

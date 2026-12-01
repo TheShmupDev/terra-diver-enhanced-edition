@@ -8,3 +8,8 @@ terra_patch_runtime(player-states
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/host.cpp")
 
 terra_patch_runtime(online-rankings "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/host.cpp")
+
+terra_patch_runtime(game-session
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-online-rankings/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/settings.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/machine.cpp")

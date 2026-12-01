@@ -35,7 +35,7 @@ class TerraBody(ShipBody):
 
     def emit(self):
         lines = self._graphics_body()
-        charge_combat_blocks(self, lines)
+        charge_combat_blocks(self, lines, display_waits=(0x06061182, 0x0606118A))
         # The resident Rev A CD library uses the master SH-2 while it sets
         # filters, drains sectors and polls the drive during a stage load.
         if self.img.base == 0x06004000 and 0x06063000 <= self.f.entry < 0x06067000:
@@ -87,7 +87,7 @@ class TerraBody(ShipBody):
             # The dispatcher uses state 2 for combat. Other states handle disc
             # loads, game over and initials and have their own transfer timing.
             index = next(i for a, i, kind in self.locations if a == 0x06014070 and kind == "insn")
-            lines[index] = "    combat.select(c, c.r[0] == 2); " + lines[index].lstrip()
+            lines[index] = "    combat.select_gameplay(c, c.r[0] == 2); " + lines[index].lstrip()
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         add_state_continuations(self, lines, False)

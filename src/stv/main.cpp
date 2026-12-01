@@ -1,4 +1,5 @@
 #include <SDL3/SDL_filesystem.h>
+#include "../desktop/game_session.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -18,10 +19,13 @@
 int terra_saturn_main(int argc, char** argv);
 
 int main(int argc, char** argv) {
+    terra_session::read_child_flag(argc, argv);
     terra_set_app_identity();
     if (argc == 3 && std::string_view(argv[1]) == "--media-library")
         return terra_media_library(std::filesystem::u8path(argv[2]));
     if (argc >= 2 && (std::string_view(argv[1]) == "--choose-edition" || std::string_view(argv[1]) == "--choose-installed" || std::string_view(argv[1]) == "--choose-sega")) return terra_edition::choose_source(argc, argv);
+    const char* assets = SDL_GetBasePath();
+    if (auto status = terra_session::supervise(argc, argv, true, assets ? std::filesystem::u8path(assets) : std::filesystem::path{})) return *status;
     std::vector<char*> args{argv[0]};
     std::string flag = "--cartridge", image;
     bool supplied = false;

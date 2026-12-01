@@ -24,7 +24,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None):
         folder = work / (tape.stem + '-' + action)
         folder.mkdir()
         settings = folder / 'settings.ini'
-        settings.write_text('[game]\nlanguage = english\n[display]\nearly_sprites = false\n')
+        settings.write_text('[game]\nlanguage = english\nno_slowdown = true\n[display]\nearly_sprites = false\n')
         if action == 'play':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
         args = [*command, '--settings', settings, '--out', folder, '--shot', '5400', '--peek', score + ':4',
@@ -41,6 +41,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None):
     assert int(results[0][0].split()[0], 16) > 0, 'Run did not earn a gameplay score'
     data = tape.read_bytes()
     assert int.from_bytes(data[6:10], 'little') == 5400 and data[5] & 4
+    assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
     assert any(data[i + 6:i + 8] != b'\0\0' for i in range(10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'

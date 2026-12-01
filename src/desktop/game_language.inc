@@ -160,6 +160,7 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
+    load_gameplay_speed(settings);
     roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     bool english = settings.get("game", "language") == "english";

@@ -237,12 +237,13 @@ class FirmwareBody(ShipBody):
         # The direct decoder charges cartridge time per literal and per token.
         # Its back-references read the output buffer in work RAM.
         direct_decoder = self.img.base == 0x06004000 and self.f.entry == 0x0600472c
-        charge_combat_blocks(self, lines, (0x0600475c, 0x0600476a) if direct_decoder else ())
+        charge_combat_blocks(self, lines, (0x0600475c, 0x0600476a) if direct_decoder else (),
+                             display_waits=(0x0605D9DE, 0x0605D9E6))
         if self.img.base == 0x06004000 and self.f.entry == 0x06012206:
             # JUET uses the same dispatcher for the introduction and live play.
             # The stage counter becomes nonzero when the first update finishes.
             index = next(i for a, i, kind in self.locations if a == 0x06012270 and kind == "insn")
-            lines[index] = ("    combat.select(c, c.r[0] == 2 && ld8(0x0608DA80) == 6"
+            lines[index] = ("    combat.select_gameplay(c, c.r[0] == 2 && ld8(0x0608DA80) == 6"
                             " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]

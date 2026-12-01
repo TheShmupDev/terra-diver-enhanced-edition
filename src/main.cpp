@@ -8,6 +8,7 @@
 #include <vector>
 #ifdef TERRA_HAS_SDL
 #include <SDL3/SDL_filesystem.h>
+#include "desktop/game_session.h"
 #include "desktop/app_identity.h"
 #include "stv/chooser.h"
 #include "desktop/collection.h"
@@ -42,6 +43,7 @@ int main(int argc, char** argv) {
         bool supplied_disc = false, supplied_save = false, prepared_oubu = false;
         fs::path base = fs::absolute(argv[0]).parent_path();
 #ifdef TERRA_HAS_SDL
+        terra_session::read_child_flag(argc, argv);
         terra_set_app_identity();
         if (const char* location = SDL_GetBasePath()) base = fs::u8path(location);
 #endif
@@ -83,18 +85,9 @@ int main(int argc, char** argv) {
         if (edition == "stv" || edition == "stv-oubu") {
             std::string ship_option = "--oubu";
             if (edition == "stv-oubu") args.push_back(ship_option.data());
-            fs::path folder = fs::absolute(argv[0]).parent_path();
-            if (const char* base = SDL_GetBasePath()) {
-                fs::path resolved = fs::u8path(base);
-#ifdef __APPLE__
-                if (resolved.filename().empty()) resolved = resolved.parent_path();
-                if (resolved.filename() == "Resources") resolved = resolved.parent_path() / "MacOS";
-#endif
-                folder = resolved.lexically_normal();
-                if (folder.filename().empty()) folder = folder.parent_path();
-            }
-            return terra_edition::arcade(folder, args, graphical_choice);
+            return terra_edition::arcade(terra_session::program_directory(base), args, graphical_choice);
         }
+        if (auto status = terra_session::supervise(argc, argv, false, base, graphical_choice ? edition : std::string_view{})) return *status;
 #endif
         std::string drive_option = "--accurate-drive", cue_option = "--cue", cue;
         if (p_soq::saturn_load_timing) args.push_back(drive_option.data());

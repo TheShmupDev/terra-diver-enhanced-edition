@@ -52,7 +52,7 @@ def validate(data):
     if len(data) < 14 or (len(data) - 14) % 9 or data[:5] != b"TDRP\x01":
         raise ValueError("Choose a version 1 Terra Diver replay.")
     flags, fields = struct.unpack_from("<BI", data, 5)
-    if flags > 31 or not 1 <= fields <= MAX_FIELDS:
+    if flags > 63 or not 1 <= fields <= MAX_FIELDS:
         raise ValueError("Invalid replay options or duration.")
     view = memoryview(data)
     checksum = 2166136261

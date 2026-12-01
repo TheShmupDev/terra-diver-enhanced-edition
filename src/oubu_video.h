@@ -112,7 +112,10 @@ inline uint8_t sample(uint32_t address, unsigned index) {
     // the donor's wide 168x92 silhouette into that cell without distorting it.
     const unsigned x = (index % 160) * 168 / 160;
     const unsigned y = index / 160;
-    return y < 16 || y >= 104 ? 0 : card[ship_image + (y - 16) * 92 / 88 * 168 + x];
+    if (y < 16 || y >= 104) return 0;
+    const uint8_t ink = card[ship_image + (y - 16) * 92 / 88 * 168 + x];
+    // The imported cutout uses index 255 for empty space. VDP1 uses zero.
+    return ink == 255 ? 0 : ink;
 }
 
 inline uint16_t sprite_colour(uint16_t ink) {

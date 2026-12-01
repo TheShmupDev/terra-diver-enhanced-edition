@@ -1,0 +1,96 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -630,7 +630,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN };
+ enum class Control { Action, Choice, Switch, Number };
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+ struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
+@@ -757,6 +757,9 @@
+     case M_VSYNC: return "Screen sync";
+     case M_REFLEX: return "NVIDIA Reflex";
+     case M_SAVES: return "Save files";
++    case M_RESTART: return "Restart game";
++    case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" : "Play ST-V Arcade";
++    case M_NO_SLOWDOWN: return "No slowdown";
+     case M_QUIT: return "Quit";
+     }
+     return "";
+@@ -800,6 +803,9 @@
+             items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
+         } else if (player_state::available()) items.push_back({M_STATES, Control::Action});
+         if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
++        items.push_back({M_NO_SLOWDOWN, Control::Switch});
++        items.push_back({M_RESTART, Control::Action});
++        items.push_back({M_SWITCH_EDITION, Control::Action});
+         items.push_back({M_QUIT, Control::Action});
+     }
+     constexpr float pad = 24, header = 48, row = 48, gap = 8;
+@@ -922,6 +928,19 @@
+     case M_CONTROLS: controls::open(); break;
+     case M_RESUME: menu_close(); break;
+     case M_SAVES: menu_quit(true); break;
++    case M_SWITCH_EDITION:
++        if (!terra_session::other_installed) {
++            host_notify("Other edition unavailable", "Install its game files in the playtest launcher.");
++            break;
++        }
++        terra_session::action = terra_session::Action::SwitchEdition;
++        menu_quit(false);
++        break;
++    case M_RESTART:
++        terra_session::action = terra_session::Action::Restart;
++        menu_quit(false);
++        break;
++    case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
+     case M_QUIT: menu_quit(false); break;
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
+     case M_ONLINE_RANKINGS: set_online_rankings(!g_settings.flag("online", "leaderboards")); break;
+@@ -986,6 +1005,7 @@
+     else if (activate) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
+     else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+     else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
+@@ -1242,7 +1262,8 @@
+             break;
+         }
+         case Control::Switch: {
+-            bool on = r.id == M_ONLINE_RANKINGS ? g_settings.flag("online", "leaderboards") :
++            bool on = r.id == M_NO_SLOWDOWN ? terra_timing::no_slowdown :
++                      r.id == M_ONLINE_RANKINGS ? g_settings.flag("online", "leaderboards") :
+                       r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;
+             SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
+             ui_fill_rounded(p, 14 * u, on ? accent : off);
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -36,6 +36,7 @@
+ #include "modem.h"
+ #include "host.h"
+ #include "video.h"
++#include "session_action.h"
+ #include "player_state.h"
+ #include "state.h"
+ #include <atomic>
+@@ -769,5 +770,5 @@
+             std::_Exit(2);
+         }
+     }
+-    std::_Exit(0);                  // the slave's thread is parked: do not wait for it
++    std::_Exit(terra_session::exit_code()); // the slave thread is parked
+ }
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -14,6 +14,7 @@
+
+ [game]
+ save_slot = 1
++no_slowdown = false
+ language = japanese
+ saturn_oubu = false
+ arcade_oubu = false

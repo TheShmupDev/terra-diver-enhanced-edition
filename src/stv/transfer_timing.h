@@ -1,5 +1,6 @@
 #pragma once
 #include "saturn/sh2.h"
+#include "../combat_timing.h"
 
 namespace stv_timing {
 // The machine scheduler grants a poll slot per 400 ns. Carry the fraction
@@ -8,6 +9,9 @@ inline unsigned remainder_ns[2]{};
 inline unsigned bus_remainder_ns{};
 
 inline void advance(SH2Context& cpu, unsigned extra_ns) {
+    // The cabinet streams graphics and rewrites tilemaps during live play.
+    // Charging those transfers alone can still push an update past VBlank.
+    if (terra_timing::fast_combat && !cpu.cpu) return;
     const unsigned elapsed = remainder_ns[cpu.cpu] + extra_ns;
     remainder_ns[cpu.cpu] = elapsed % 400;
     for (unsigned slots = elapsed / 400; slots > 0; --slots) {

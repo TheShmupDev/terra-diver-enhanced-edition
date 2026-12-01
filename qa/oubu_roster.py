@@ -96,7 +96,12 @@ def exercise(engine, media, arcade, root, library):
                     assert cards[:3] == stock, (edition, "original portrait changed")
                     press(game, "LEFT")
                     assert portrait(game.frame()) == cards[3], (edition, "reverse wrap")
-                    game.frame().save_png(folder / "oubu.png")
+                    frame = game.frame()
+                    frame.save_png(folder / "oubu.png")
+                    if not arcade:
+                        # Hangar tiles are visible to the left of Ōbu's wing.
+                        visible = sum(any(frame.pixel(x, y)) for x in range(138, 151) for y in range(37, 58))
+                        assert visible > 100, "Ōbu's cutout obscured the Saturn hangar"
                     check_confirmation(game, edition)
                     game.step(400)
                     check_launch(game.frame(), 0, True)

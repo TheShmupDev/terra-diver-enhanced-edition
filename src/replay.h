@@ -23,7 +23,7 @@ struct Tape {
     bool arcade = false, oubu = false, english = false, early = false;
     uint32_t fields = 0;
     std::vector<Change> changes;
-    bool four_ships = false;
+    bool four_ships = false, no_slowdown = false;
 };
 enum class Mode { Off, Record, Play };
 inline Mode mode = Mode::Off;
@@ -61,7 +61,8 @@ inline Tape read(const fs::path& path) {
     const auto flags = bytes[5];
     Tape result{bool(flags & 1), bool(flags & 2), bool(flags & 4), bool(flags & 8), number(6, 4), {}};
     result.four_ships = flags & 16;
-    if ((flags & 0xe0) || !result.fields || result.fields > max_fields)
+    result.no_slowdown = flags & 32;
+    if ((flags & 0xc0) || !result.fields || result.fields > max_fields)
         throw std::runtime_error("Invalid replay options or duration.");
     for (size_t at = 10; at < bytes.size() - 4; at += 9) {
         Change change{number(at, 4), {uint16_t(number(at + 4, 2)), uint16_t(number(at + 6, 2)), bool(bytes[at + 8])}};
@@ -75,7 +76,7 @@ inline Tape read(const fs::path& path) {
 
 inline void write(const fs::path& path, const Tape& run) {
     std::vector<uint8_t> bytes{'T','D','R','P',1,
-        uint8_t(run.arcade | (run.oubu << 1) | (run.english << 2) | (run.early << 3) | (run.four_ships << 4))};
+        uint8_t(run.arcade | (run.oubu << 1) | (run.english << 2) | (run.early << 3) | (run.four_ships << 4) | (run.no_slowdown << 5))};
     integer(bytes, run.fields, 4);
     for (const auto& change : run.changes) {
         integer(bytes, change.field, 4);

@@ -17,7 +17,7 @@ def issue_cost(instruction):
     return 2 if op in ("ldc", "stc", "tas.b") else 1
 
 
-def charge_combat_blocks(body, lines, timed_byte_reads=()):
+def charge_combat_blocks(body, lines, timed_byte_reads=(), *, display_waits=()):
     # A label, a delay-slot branch, or a translated tail can end a block.
     # Keep each instruction's original map index for the trace debugger.
     block_start = previous_line = None
@@ -39,7 +39,8 @@ def charge_combat_blocks(body, lines, timed_byte_reads=()):
             block_units += issue_cost(instruction)
         if instruction.delay:
             block_units += issue_cost(body.img.insn(address + 2))
-        lines[index] = lines[index].replace("SH2_POLL(c);", "terra_timing::branch_poll(c);")
+        poll = "wait_poll" if body.img.base == 0x06004000 and address in display_waits else "branch_poll"
+        lines[index] = lines[index].replace("SH2_POLL(c);", f"terra_timing::{poll}(c);")
         previous_line = index
         if instruction.op in CONTROL_TRANSFERS or index - block_start >= 11:
             lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
