@@ -1,0 +1,37 @@
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -37,4 +37,5 @@
+ #include "host.h"
+ #include "video.h"
++#include "player_state.h"
+ #include "state.h"
+ #include <atomic>
+@@ -360,2 +361,3 @@
+ static int g_slave_polls;
++static uint32_t slave_entry_stack;
+
+@@ -384,7 +386,23 @@
+             s.vbr = 0x06000400u;
+             s.imask = 15;
+-            s.r[15] = 0x06001000u;
++            // The boot header can override the firmware's secondary SH-2 stack.
++            slave_entry_stack = ld32(0x060002acu);
++#ifdef TERRA_STATE_ARCADE
++            if (!slave_entry_stack) slave_entry_stack = 0x060fe000u;
++#else
++            if (!slave_entry_stack) slave_entry_stack = 0x06001000u;
++#endif
++            s.r[15] = slave_entry_stack;
+             s.budget = kBudget;
+             uint32_t entry = ld32(0x06000250u);
++            if (!player_state::restoring) {
++#ifdef TERRA_STATE_ARCADE
++                // JUET initialises the slave's on-chip registers and jumps through vector 0x94.
++                entry = 0x000031a0u;
++#else
++                st32(0x06000244u, 0x32524453u);  // Saturn BIOS slave-ready signature
++                s.imask = 0;
++#endif
++            }
+             sat_trace("slave boots at %08X", entry);
+             g_slave_idle = false;

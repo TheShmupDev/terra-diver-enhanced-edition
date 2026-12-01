@@ -1,16 +1,18 @@
 --- a/state.cpp
 +++ b/state.cpp
-@@ -17,4 +17,17 @@
+@@ -17,4 +17,19 @@
  #include "saturn.h"
  #include "state.h"
 +#include "player_state.h"
 +#include "combat_timing.h"
 +bool player_slave_parked();
++void restore_parked_slave_stack();
 +#ifdef TERRA_STATE_ARCADE
 +void stv_board_state(State&);
 +#endif
 +static void gameplay_state(State& s) {
 +    s(terra_timing::pending_issue_units), s(terra_timing::combat_active), s(g_slave);
++    if (s.loading && player_state::restoring) restore_parked_slave_stack();
 +#ifdef TERRA_STATE_ARCADE
 +    stv_board_state(s);
 +#endif
@@ -18,26 +20,26 @@
 +namespace player_state { static void poll(); }
  #include <atomic>
  #include <chrono>
-@@ -35,5 +48,5 @@
+@@ -35,5 +50,5 @@
      {"sound", sound_state},     {"scsp", scsp_state},       {"tasks", tasks_state},     {"cddrive", cddrive_state, true},
      {"cdfs", cdfs_state, true},   {"clock", clock_state, true}, {"cdpos", cdpos_state, true},
 -    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true},
 +    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true}, {"terra-gameplay", gameplay_state, true},
  };
 
-@@ -61,4 +74,5 @@
+@@ -61,4 +76,5 @@
          sh2_set_active_slot(i, m);
      }
 +    if (s.loading && player_state::restoring) slave_on(); // Park at the guest FTCSR read before restoring on-chip registers.
      // Stock dumps and older eight-lock conversions end at the module list.
      constexpr size_t lock_bytes = 2 * (8 + 96);
-@@ -120,4 +134,5 @@
+@@ -120,4 +136,5 @@
  // From the master's polls: a dump is due by the host's clock, or a stop has waited long enough.
  void state_poll() {
 +    player_state::poll();
      if (g_cfg.state_out.empty()) return;
      if (sat_vblanks() >= g_at_vblank) g_wanted = true;
-@@ -155,4 +170,6 @@
+@@ -155,4 +172,6 @@
      }
  }
 +
@@ -46,22 +48,20 @@
  static void forget_oldest() {
 --- a/machine.cpp
 +++ b/machine.cpp
-@@ -37,4 +37,5 @@
- #include "host.h"
- #include "video.h"
-+#include "player_state.h"
- #include "state.h"
- #include <atomic>
-@@ -446,4 +447,8 @@
+@@ -446,4 +464,12 @@
 
  bool state_slave_busy() { return g_slave_on; }
++void restore_parked_slave_stack() {
++    // Players can resume slots created with an earlier boot stack.
++    slave_entry_stack = g_slave.r[15];
++}
 +bool player_slave_parked() {
 +    // Both kernels park their slave in the outer FTCSR read, with no guest call on its stack.
-+    return g_slave_on && g_slave_idle && g_slave.r[14] == 0xfffffe11 && g_slave.r[15] == 0x06001000;
++    return g_slave_on && g_slave_idle && g_slave.r[14] == 0xfffffe11 && g_slave.r[15] == slave_entry_stack;
 +}
 
  void slave_on() {
-@@ -486,6 +491,6 @@
+@@ -486,6 +512,6 @@
      std::memcpy(ip, g_wram_h + 0x2020, sizeof ip);     // IP.BIN's product number and version
      s(ip);
 -    if (s.loading && std::memcmp(ip, g_wram_h + 0x2020, sizeof ip)) state_fail("a dump of another disc");
@@ -70,7 +70,7 @@
 +    if (!s.loading && g_slave_on && !(player_state::serializing && player_slave_parked())) state_fail("taken with the slave on");
      s(g_vtime);
      s(g_starts);
-@@ -719,6 +724,12 @@
+@@ -719,6 +745,12 @@
              const uint64_t from = sat_vblanks();
              tasks_reset();
 +            if (player_state::restoring) slave_off();

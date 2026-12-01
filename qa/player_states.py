@@ -51,6 +51,14 @@ def check(binary, media, arcade, work, oubu=False):
         refused(game, 'load', 3)
         refused(game, 'practise', 1)
         game.step(3250 - game.vblank)
+        # The Sega firmware publishes the slave-ready word before the first sprite job.
+        ready = b'D2RD' if arcade else b'2RDS'
+        assert game.read(0x06000244, 4) == ready, 'Missing slave firmware handshake'
+        stack = int.from_bytes(game.read(0x060002AC, 4), 'big')
+        assert stack == (0x060FF000 if arcade else 0), 'Unexpected firmware stack selection'
+        sprite_return = 0x0605EEEA if arcade else 0x0606432A
+        saved_return = game.read((stack or 0x06001000) - 4, 4)
+        assert saved_return == sprite_return.to_bytes(4, 'big'), 'Sprite job used the wrong slave stack'
         if oubu:
             pilot = 0x060bd9f6 if arcade else 0x060c5576
             assert game.read(pilot, 1) == b'\x02', 'Second pilot was not selected'

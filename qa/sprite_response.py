@@ -5,6 +5,8 @@ import re
 import subprocess
 import tempfile
 
+from PIL import Image
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -35,8 +37,9 @@ def capture(binary, media, out, action, mode, ship, arcade):
                '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps), '--settings', settings,
                '--peek', pilot_word, '--shot', ','.join(map(str, fields)),
                '--vblanks', str(max(fields)), '--out', out]
-    if not arcade:
-        command += ['--watch', '060C55A0:060C55A1', '--watch-vblanks', f'{press - 1}:{press + 5}']
+    pad_word, caller = ('060BDA1C', '06005FE8') if arcade else ('060C55A0', '06007F48')
+    command += ['--watch', f'{pad_word}:{int(pad_word, 16) + 1:08X}',
+                '--watch-vblanks', f'{press - 1}:{press + 5}']
     log = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
     text = log.stdout.decode(errors='replace')
     if log.returncode:
@@ -44,14 +47,19 @@ def capture(binary, media, out, action, mode, ship, arcade):
     selected = re.search(rf'^\s*{pilot_word}: ([0-9A-F]{{8}})', text, re.M)
     if not selected or int(selected[1], 16) >> 8 & 255 != ship:
         raise RuntimeError(f'The input replay did not select ship {ship}.')
-    if action and not arcade:
-        marker = r'store16 060C55A0 = ([0-9A-F]{4}) in \S+ \(pr 06007F48, VBlank (\d+)'
-        bit = {'RIGHT': 0x8000, 'A': 0x0400}[action]
+    if action:
+        marker = rf'store16 {pad_word} = ([0-9A-F]{{4}}) in \S+ \(pr {caller}, VBlank (\d+)'
+        buttons = {'RIGHT': 0x0040, 'A': 0x0001} if arcade else {'RIGHT': 0x8000, 'A': 0x0400}
+        bit = buttons[action]
         held = [int(field) for value, field in re.findall(marker, text) if int(value, 16) & bit]
-        start = press + int(mode == 'original')
+        start = press + int(arcade or mode == 'original')
         if held != list(range(start, start + 3)):
             raise RuntimeError(f'Ship {ship}, {action}: unexpected press or release fields {held}')
-    return [(out / f'shot-{f}.png').read_bytes() for f in fields]
+    frames = []
+    for field in fields:
+        with Image.open(out / f'shot-{field}.png') as shot:
+            frames.append((shot.size, shot.convert('RGB').tobytes()))
+    return frames
 
 
 def verify(binary, media, ships=(1,), arcade=False):
