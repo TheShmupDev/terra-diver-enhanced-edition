@@ -1,5 +1,3 @@
-// The Rev A and JUET shared music cues have identical SCSP tone and sequence
-// banks. The volume at offset four in each 12-byte cue record sets its mix.
 static fs::path imported_bullet_track(const fs::path& cart_directory) {
     const auto root = cart_directory.parent_path();
     const auto portable = root / "disc" / "track01.bin";
@@ -13,12 +11,15 @@ static fs::path imported_bullet_track(const fs::path& cart_directory) {
     while (std::getline(tracks, line)) {
         std::istringstream record(line);
         std::string field, file;
-        if (record >> field && field == "FILE" && record >> std::quoted(file))
+        // CUE paths contain literal backslashes on Windows, including inside quotes.
+        if (record >> field && field == "FILE" && record >> std::quoted(file, '"', '\0'))
             return cue.parent_path() / fs::u8path(file);
     }
     return {};
 }
 
+// The Rev A and JUET shared music cues have identical SCSP tone and sequence
+// banks. The volume at offset four in each 12-byte cue record sets its mix.
 static constexpr uint8_t saturn_music_levels[] = {
     119,119,115,116,116,113,119,113,110,120,114,111,110,111,115,118,117,116,113,112
 };

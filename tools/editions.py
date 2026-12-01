@@ -81,16 +81,20 @@ def available_editions():
     return [edition for edition in EDITIONS if flags.get(edition)]
 
 
+def supports_enhanced(program):
+    if not program.is_file() or not program.stat().st_size:
+        return False
+    with program.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
+        return image.find(b"--enhanced\0") >= 0 and image.find(b"--choose-sega\0") >= 0
+
+
 def collection_launcher():
     from . import stv
     game = "TerraDiver.exe" if os.name == "nt" else "TerraDiver"
     arcade = "TerraDiverSTV.exe" if os.name == "nt" else "TerraDiverSTV"
     for program in (ROOT / "build/host" / game, dual_edition_directory("Collection") / game, stv.BUILD / arcade):
-        if program.is_file() and program.stat().st_size:
-            # Older front ends treat extra menu arguments as gameplay options.
-            with program.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
-                if image.find(b"--choose-sega") >= 0 and image.find(b"Enhanced Edition") >= 0:
-                    return program
+        if supports_enhanced(program):
+            return program
     return None
 
 
@@ -142,13 +146,15 @@ def play(edition, extra):
         if edition == "stv-oubu":
             extra = ["--oubu", *extra]
         name = "TerraDiverSTV.exe" if os.name == "nt" else "TerraDiverSTV"
-        exe = stv.BUILD / name
-        if exe.is_file():
-            return subprocess.run([exe, "--cartridge", stv.ASSETS / "cartridge.bin", *extra], cwd=ROOT).returncode
-        for release in ("Collection", "Arcade"):
-            packaged = dual_edition_directory(release) / name
-            if packaged.is_file():
-                return subprocess.run([packaged, *extra], cwd=ROOT).returncode
+        cart = stv.ASSETS / "cartridge.bin"
+        for folder in (stv.BUILD, dual_edition_directory("Collection"), dual_edition_directory("Arcade")):
+            program = folder / name
+            if not program.is_file() or (edition == "enhanced" and not supports_enhanced(program)):
+                continue
+            media = ["--cartridge", cart] if folder == stv.BUILD or cart.is_file() else []
+            return subprocess.run([program, *media, *extra], cwd=ROOT).returncode
+        if edition == "enhanced":
+            raise ValueError("Build an Enhanced-capable engine with port.py prepare-stv sokyugrt.zip stvbios.zip.")
         raise ValueError("Run port.py prepare-stv sokyugrt.zip stvbios.zip first.")
     exe = saturn_executable()
     output = VARIANTS / "logs" / edition

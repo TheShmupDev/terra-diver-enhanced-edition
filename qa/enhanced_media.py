@@ -2,6 +2,7 @@
 import argparse
 from itertools import product
 from pathlib import Path
+from shutil import copyfile
 import tempfile
 import wave
 
@@ -24,6 +25,18 @@ def verify(saturn, cue, stv, cart, track, work):
     music_start = 12 * 0x5a
     assert saturn_table[music_start:] != arcade_table[music_start:]
     audio, pictures = {}, set()
+    # Exercise the source importer's CUE lookup with a literal backslash and a space.
+    imported = work / 'variants' / 'stv'
+    imported.mkdir(parents=True)
+    copyfile(cart, imported / 'cartridge.bin')
+    copyfile(cart.parent / 'firmware.bin', imported / 'firmware.bin')
+    track_name = r'Tracks\Saturn Stage One.bin'
+    track_copy = work / track_name
+    track_copy.parent.mkdir(exist_ok=True)
+    copyfile(track, track_copy)
+    sheet = work / 'imported.cue'
+    sheet.write_text(f'FILE "{track_name}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n')
+    (work / 'disc-location.txt').write_text(str(sheet))
     for music, bullets in product([False, True], repeat=2):
         folder = work / f'enhanced-{int(music)}-{int(bullets)}'
         folder.mkdir()
@@ -31,8 +44,10 @@ def verify(saturn, cue, stv, cart, track, work):
         config.write_text(f'[game]\nenhanced_saturn_music = {str(music).lower()}\n'
                           f'enhanced_saturn_bullets = {str(bullets).lower()}\n')
         wav = folder / 'sound.wav'
-        args = [*common, '--enhanced', '--settings', str(config), '--cartridge', str(cart),
-                '--saturn-data', str(track), '--input', MENU, '--wav', str(wav)]
+        media = ['--cartridge', str(cart), '--saturn-data', str(track)]
+        if bullets and not music:
+            media = ['--cartridge', str(imported / 'cartridge.bin')]
+        args = [*common, '--enhanced', '--settings', str(config), *media, '--input', MENU, '--wav', str(wav)]
         with agent.start(str(stv), args, str(folder)) as game:
             game.step(3200)
             records = sound_records(game, 0x060d0768)
