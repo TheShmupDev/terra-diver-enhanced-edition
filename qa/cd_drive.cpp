@@ -114,6 +114,35 @@ static void selector_reports() {
     }
 }
 
+static unsigned end_transfer_count() {
+    command(0x0600);
+    return (cd_read(0x90018, 2) & 0xffu) << 16 | cd_read(0x9001c, 2);
+}
+
+static void fifo_counts() {
+    play(3);
+    command(0x6100, 0, 0, 1);
+    check(end_transfer_count() == 5, "Get Sector must prefetch five halfwords");
+
+    command(0x6100, 0, 0, 1);
+    for (unsigned i = 0; i < 0x310 / 2; ++i) cd_read(0x98000, 4);
+    check(end_transfer_count() == 0x315, "partial Stage 3 file sector must include unread FIFO words");
+
+    command(0x6300, 0, 0, 2);
+    for (unsigned i = 0; i < 0x401; ++i) cd_read(0x98000, 2);
+    check(end_transfer_count() == 0x406, "prefetch must continue into the second sector");
+
+    command(0x6100, 0, 0, 1);
+    for (unsigned i = 0; i < 0x402; ++i) cd_read(0x98000, 2);
+    check(end_transfer_count() == 0x400, "sector transfer count exceeded the selected data");
+    cd_read(0x98000, 2);
+    check(end_transfer_count() == 0xffffff, "idle data reads must leave End Data Transfer inactive");
+
+    command(0x0200);
+    cd_read(0x98000, 4);
+    check(end_transfer_count() == 2, "table-of-contents reads must count only fetched words");
+}
+
 static void timed_command() {
     now = 0;
     cd_init();
@@ -146,5 +175,6 @@ int main() {
     // Poll halfway into the first sector. The physical delivery deadline is unchanged.
     play(3, sector_ns / 2);
     selector_reports();
+    fifo_counts();
     timed_command();
 }

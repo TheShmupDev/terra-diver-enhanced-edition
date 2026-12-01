@@ -15,29 +15,53 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def stage_scores(original, native, original_updates, native_updates, matched, first_difference):
-    return dict(original=original, native=native, original_updates=original_updates,
+def stage_scores(number, original, native, original_updates, native_updates, matched,
+                 score_difference, refresh_difference, original_seed, native_seed):
+    return dict(stage=number, original=original, native=native, original_updates=original_updates,
                 native_updates=native_updates, matched_updates=matched,
-                first_score_difference=first_difference,
+                first_score_difference=score_difference, first_refresh_difference=refresh_difference,
+                original_seed_at_first_update=original_seed, native_seed_at_first_update=native_seed,
                 exact=native == original and matched == original_updates == native_updates)
+
+
+def difference(sample, native, original):
+    if sample is None:
+        return None
+    return dict(tick=sample['tick'], native=sample[native], original=sample[original])
+
+
+def saturn_scores(replay):
+    stages = []
+    for number, name in enumerate(STAGES, 1):
+        row = replay['stages'][name]
+        stages.append(stage_scores(number, row['reference_stage_end_score'], row['stage_end_score'],
+                                   row['reference_last_update'], row['last_update'], row['score_updates_matched'],
+                                   difference(row['first_score_difference'], 'native', 'reference'),
+                                   difference(row['first_refresh_difference'], 'native', 'reference'),
+                                   row['reference_seed_at_first_update'], row['native_seed_at_first_update']))
+    return stages
+
+
+def stv_scores(replay):
+    return [stage_scores(row['stage'], row['reference_clear_score'], row['clear_score'], row['reference_updates'],
+                         row['paired'] + row['extra'], row['paired'] - row['differences'].get('score', 0),
+                         row['first_differences'].get('score'),
+                         difference(row['first_refresh_difference'], 'native_field', 'original_field'),
+                         row['reference_seed'], row['native_first_update_seed']) for row in replay['stages']]
 
 
 def run_route(task):
     edition, ship, alternate, binary, media, recording = task
     if edition == 'Saturn':
         replay = saturn_refresh_replay.compare(binary, media, recording, ship, alternate)
-        stages = [stage_scores(row['reference_stage_end_score'], row['stage_end_score'],
-                               row['reference_last_update'], row['last_update'], row['score_updates_matched'],
-                               row['first_score_difference']) for row in (replay['stages'][name] for name in STAGES)]
+        stages = saturn_scores(replay)
     else:
         with TemporaryDirectory() as temp:
             output = Path(temp) / 'replay.json'
             stv_score_replay.compare(argparse.Namespace(binary=binary, cartridge=media, reference=recording,
                                                        ship=ship, fixed_refresh=True, out=output, video_out=None))
             replay = json.loads(output.read_text())
-        stages = [stage_scores(row['reference_clear_score'], row['clear_score'], row['reference_updates'],
-                               row['paired'] + row['extra'], row['paired'] - row['differences'].get('score', 0),
-                               row['first_differences'].get('score')) for row in replay['stages']]
+        stages = stv_scores(replay)
     return dict(edition=edition, ship=ship, weapons='alternate' if alternate else 'primary',
                 recording_sha256=sha256(recording), stages=stages,
                 final_score_matched=stages[-1]['native'] == stages[-1]['original'],
