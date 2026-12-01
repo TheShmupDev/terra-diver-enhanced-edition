@@ -39,12 +39,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11653,
-            "different": 741,
+            "exact": 11758,
+            "different": 636,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              }
+            }
           }
         },
         "STG_O": {
@@ -67,7 +77,7 @@
           "first_field_interval_difference": {
             "count": 7,
             "tick": 4711,
-            "native_field": 20963,
+            "native_field": 20995,
             "reference_field": 21913,
             "native": 2,
             "reference": 1
@@ -76,7 +86,7 @@
             "enemy_records": {
               "count": 20,
               "tick": 4711,
-              "native_field": 20963,
+              "native_field": 20995,
               "reference_field": 21913,
               "native": "ac8ef46e9d4ea7d05df60e85ef394b4a",
               "reference": "fc3f8fb58eab66291489f7bb8577ccec"
@@ -86,12 +96,24 @@
           "reference_repeated_fields": 28,
           "video": {
             "paired": 14268,
-            "exact": 13776,
-            "different": 492,
+            "exact": 13832,
+            "different": 436,
             "first_difference": 921,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12792,
+                "last_update_field": 27082,
+                "transition_fields": 399
+              },
+              "reference": {
+                "first_update_field": 12791,
+                "last_update_field": 27086,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -114,7 +136,7 @@
           "first_field_interval_difference": {
             "count": 1,
             "tick": 10211,
-            "native_field": 41202,
+            "native_field": 41260,
             "reference_field": 42182,
             "native": 1,
             "reference": 2
@@ -124,12 +146,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 16940,
-            "exact": 16121,
-            "different": 819,
+            "exact": 16187,
+            "different": 753,
             "first_difference": 573,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27558,
+                "last_update_field": 44497,
+                "transition_fields": 476
+              },
+              "reference": {
+                "first_update_field": 27559,
+                "last_update_field": 44499,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -152,7 +186,7 @@
           "first_field_interval_difference": {
             "count": 2,
             "tick": 1593,
-            "native_field": 49923,
+            "native_field": 50000,
             "reference_field": 50922,
             "native": 1,
             "reference": 2
@@ -161,7 +195,7 @@
             "enemy_records": {
               "count": 1,
               "tick": 6505,
-              "native_field": 54841,
+              "native_field": 54918,
               "reference_field": 55840,
               "native": "4202023d8605c826af193528e0637e51",
               "reference": "22c4989bdea34bca89e3483ff2335789"
@@ -171,12 +205,24 @@
           "reference_repeated_fields": 10,
           "video": {
             "paired": 13508,
-            "exact": 12892,
-            "different": 616,
+            "exact": 12919,
+            "different": 589,
             "first_difference": 184,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 44916,
+                "last_update_field": 58431,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 44917,
+                "last_update_field": 58434,
+                "transition_fields": 418
+              }
+            }
           }
         },
         "STG_S": {
@@ -199,7 +245,7 @@
           "first_field_interval_difference": {
             "count": 8,
             "tick": 5157,
-            "native_field": 67463,
+            "native_field": 67553,
             "reference_field": 68477,
             "native": 1,
             "reference": 2
@@ -209,12 +255,24 @@
           "reference_repeated_fields": 8,
           "video": {
             "paired": 12813,
-            "exact": 12045,
-            "different": 768,
+            "exact": 12139,
+            "different": 674,
             "first_difference": 36,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 58905,
+                "last_update_field": 71717,
+                "transition_fields": 474
+              },
+              "reference": {
+                "first_update_field": 58908,
+                "last_update_field": 71728,
+                "transition_fields": 474
+              }
+            }
           }
         },
         "STG_L": {
@@ -235,9 +293,9 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 28,
+            "count": 30,
             "tick": 8695,
-            "native_field": 84278,
+            "native_field": 84392,
             "reference_field": 85322,
             "native": 1,
             "reference": 2
@@ -246,7 +304,7 @@
             "enemy_records": {
               "count": 9,
               "tick": 21982,
-              "native_field": 97566,
+              "native_field": 97680,
               "reference_field": 98612,
               "native": "6733c1e8e506fe200cf6b10edb25a856",
               "reference": "c12bcecdb2c675aee302d683f6c97da1"
@@ -256,12 +314,24 @@
           "reference_repeated_fields": 63,
           "video": {
             "paired": 44694,
-            "exact": 38366,
-            "different": 6328,
-            "first_difference": 486,
+            "exact": 42160,
+            "different": 2534,
+            "first_difference": 3,
             "matches_neighboring_update": 3,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 72206,
+                "last_update_field": 116940,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 72215,
+                "last_update_field": 116971,
+                "transition_fields": 487
+              }
+            }
           }
         }
       },
@@ -289,12 +359,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11566,
-            "different": 828,
+            "exact": 11669,
+            "different": 725,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              }
+            }
           }
         },
         "STG_O": {
@@ -320,12 +400,24 @@
           "reference_repeated_fields": 12,
           "video": {
             "paired": 14268,
-            "exact": 13696,
-            "different": 572,
+            "exact": 13774,
+            "different": 494,
             "first_difference": 1014,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12792,
+                "last_update_field": 27071,
+                "transition_fields": 399
+              },
+              "reference": {
+                "first_update_field": 12791,
+                "last_update_field": 27070,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -351,12 +443,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 17297,
-            "exact": 16525,
-            "different": 772,
+            "exact": 16619,
+            "different": 678,
             "first_difference": 554,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27547,
+                "last_update_field": 44844,
+                "transition_fields": 476
+              },
+              "reference": {
+                "first_update_field": 27543,
+                "last_update_field": 44840,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -382,12 +486,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13921,
-            "exact": 13392,
-            "different": 529,
+            "exact": 13433,
+            "different": 488,
             "first_difference": 427,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 45263,
+                "last_update_field": 59184,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 45258,
+                "last_update_field": 59179,
+                "transition_fields": 418
+              }
+            }
           }
         },
         "STG_S": {
@@ -408,24 +524,36 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 16,
+            "count": 14,
             "tick": 5157,
-            "native_field": 68216,
+            "native_field": 68306,
             "reference_field": 69222,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {},
-          "native_repeated_fields": 34,
+          "native_repeated_fields": 36,
           "reference_repeated_fields": 46,
           "video": {
             "paired": 13061,
-            "exact": 12315,
-            "different": 746,
+            "exact": 12444,
+            "different": 617,
             "first_difference": 35,
             "matches_neighboring_update": 2,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 59658,
+                "last_update_field": 72754,
+                "transition_fields": 474
+              },
+              "reference": {
+                "first_update_field": 59653,
+                "last_update_field": 72759,
+                "transition_fields": 474
+              }
+            }
           }
         },
         "STG_L": {
@@ -446,33 +574,45 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 55,
+            "count": 53,
             "tick": 19276,
-            "native_field": 95898,
+            "native_field": 96014,
             "reference_field": 96938,
             "native": 2,
             "reference": 3
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 10,
+              "count": 11,
               "tick": 19273,
-              "native_field": 95892,
+              "native_field": 96008,
               "reference_field": 96931,
               "native": "086e716b290b749577a48f1c1f7a7151",
               "reference": "612d060660e9f38f53a3f82b1237703d"
             }
           },
-          "native_repeated_fields": 88,
+          "native_repeated_fields": 90,
           "reference_repeated_fields": 115,
           "video": {
             "paired": 44203,
-            "exact": 36711,
-            "different": 7492,
-            "first_difference": 486,
-            "matches_neighboring_update": 6,
+            "exact": 40831,
+            "different": 3372,
+            "first_difference": 3,
+            "matches_neighboring_update": 7,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 73243,
+                "last_update_field": 117535,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 73246,
+                "last_update_field": 117563,
+                "transition_fields": 487
+              }
+            }
           }
         }
       },
@@ -500,12 +640,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11561,
-            "different": 833,
+            "exact": 11661,
+            "different": 733,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              }
+            }
           }
         },
         "STG_O": {
@@ -526,9 +676,9 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 5,
+            "count": 4,
             "tick": 4749,
-            "native_field": 21000,
+            "native_field": 21031,
             "reference_field": 21952,
             "native": 1,
             "reference": 2
@@ -537,22 +687,34 @@
             "enemy_records": {
               "count": 2,
               "tick": 4822,
-              "native_field": 21073,
+              "native_field": 21104,
               "reference_field": 22026,
               "native": "8686a56c97e810c5592879fb2f2d67be",
               "reference": "10cf00137a1c6da0a364149387e6b3c4"
             }
           },
-          "native_repeated_fields": 2,
+          "native_repeated_fields": 3,
           "reference_repeated_fields": 7,
           "video": {
             "paired": 14268,
-            "exact": 13764,
-            "different": 504,
-            "first_difference": 921,
-            "matches_neighboring_update": 0,
+            "exact": 13770,
+            "different": 498,
+            "first_difference": 4,
+            "matches_neighboring_update": 1,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12791,
+                "last_update_field": 27061,
+                "transition_fields": 398
+              },
+              "reference": {
+                "first_update_field": 12791,
+                "last_update_field": 27065,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -578,12 +740,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 17137,
-            "exact": 16364,
-            "different": 773,
+            "exact": 16412,
+            "different": 725,
             "first_difference": 554,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27536,
+                "last_update_field": 44672,
+                "transition_fields": 475
+              },
+              "reference": {
+                "first_update_field": 27538,
+                "last_update_field": 44674,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -606,7 +780,7 @@
           "first_field_interval_difference": {
             "count": 3,
             "tick": 6501,
-            "native_field": 55005,
+            "native_field": 55083,
             "reference_field": 56004,
             "native": 1,
             "reference": 2
@@ -616,12 +790,24 @@
           "reference_repeated_fields": 4,
           "video": {
             "paired": 13705,
-            "exact": 12959,
-            "different": 746,
+            "exact": 12996,
+            "different": 709,
             "first_difference": 4,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 45091,
+                "last_update_field": 58796,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 45091,
+                "last_update_field": 58799,
+                "transition_fields": 417
+              }
+            }
           }
         },
         "STG_S": {
@@ -647,12 +833,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12954,
-            "exact": 12324,
-            "different": 630,
+            "exact": 12435,
+            "different": 519,
             "first_difference": 36,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 59269,
+                "last_update_field": 72222,
+                "transition_fields": 473
+              },
+              "reference": {
+                "first_update_field": 59272,
+                "last_update_field": 72225,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_L": {
@@ -673,33 +871,45 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 77,
+            "count": 73,
             "tick": 19143,
-            "native_field": 95231,
+            "native_field": 95346,
             "reference_field": 96266,
             "native": 2,
             "reference": 1
           },
           "refresh_differences": {
             "enemy_records": {
-              "count": 13,
+              "count": 14,
               "tick": 22120,
-              "native_field": 98243,
+              "native_field": 98359,
               "reference_field": 99284,
-              "native": "2fdf0c6ed67dd386ec7ed1a768577a3a",
+              "native": "5fd33699a6636c24a2d2083375a2908f",
               "reference": "fcf748affb0858e0ae18ff2d88548d45"
             }
           },
-          "native_repeated_fields": 129,
+          "native_repeated_fields": 131,
           "reference_repeated_fields": 142,
           "video": {
             "paired": 47814,
-            "exact": 40238,
-            "different": 7576,
+            "exact": 43391,
+            "different": 4423,
             "first_difference": 194,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 72711,
+                "last_update_field": 120655,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 72712,
+                "last_update_field": 120667,
+                "transition_fields": 487
+              }
+            }
           }
         }
       }
@@ -729,12 +939,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12393,
-            "exact": 11565,
-            "different": 828,
+            "exact": 11641,
+            "different": 752,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12392
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12392
+              }
+            }
           }
         },
         "STG_O": {
@@ -755,24 +975,36 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 8,
-            "tick": 4694,
-            "native_field": 20945,
-            "reference_field": 21897,
+            "count": 6,
+            "tick": 4708,
+            "native_field": 20998,
+            "reference_field": 21918,
             "native": 1,
             "reference": 2
           },
           "refresh_differences": {},
-          "native_repeated_fields": 11,
+          "native_repeated_fields": 13,
           "reference_repeated_fields": 19,
           "video": {
             "paired": 14268,
-            "exact": 13697,
-            "different": 571,
+            "exact": 13730,
+            "different": 538,
             "first_difference": 1252,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12791,
+                "last_update_field": 27071,
+                "transition_fields": 399
+              },
+              "reference": {
+                "first_update_field": 12790,
+                "last_update_field": 27076,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -798,12 +1030,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 16031,
-            "exact": 15256,
-            "different": 775,
+            "exact": 15305,
+            "different": 726,
             "first_difference": 1054,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27547,
+                "last_update_field": 43577,
+                "transition_fields": 476
+              },
+              "reference": {
+                "first_update_field": 27549,
+                "last_update_field": 43579,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -829,12 +1073,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13655,
-            "exact": 13013,
-            "different": 642,
+            "exact": 13062,
+            "different": 593,
             "first_difference": 184,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 43996,
+                "last_update_field": 57651,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 43997,
+                "last_update_field": 57652,
+                "transition_fields": 418
+              }
+            }
           }
         },
         "STG_S": {
@@ -859,7 +1115,7 @@
             "enemy_records": {
               "count": 91,
               "tick": 12749,
-              "native_field": 74273,
+              "native_field": 74365,
               "reference_field": 75286,
               "native": "0b4dfa9b31df7ae1d61cee4ab2a491b2",
               "reference": "9b52d958de90ead37c6c889833f9de13"
@@ -869,12 +1125,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12923,
-            "exact": 12088,
-            "different": 835,
+            "exact": 12180,
+            "different": 743,
             "first_difference": 35,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 58125,
+                "last_update_field": 71047,
+                "transition_fields": 474
+              },
+              "reference": {
+                "first_update_field": 58126,
+                "last_update_field": 71048,
+                "transition_fields": 474
+              }
+            }
           }
         },
         "STG_L": {
@@ -895,9 +1163,9 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 12,
+            "count": 14,
             "tick": 8791,
-            "native_field": 83702,
+            "native_field": 83818,
             "reference_field": 84739,
             "native": 1,
             "reference": 2
@@ -906,7 +1174,7 @@
             "enemy_records": {
               "count": 4,
               "tick": 22451,
-              "native_field": 97373,
+              "native_field": 97489,
               "reference_field": 98410,
               "native": "45afe0d12ab414d8beb5516faddacb08",
               "reference": "728f793470463e546dae65d4ca9291d1"
@@ -916,12 +1184,24 @@
           "reference_repeated_fields": 38,
           "video": {
             "paired": 40489,
-            "exact": 31840,
-            "different": 8649,
-            "first_difference": 3,
-            "matches_neighboring_update": 2,
+            "exact": 37243,
+            "different": 3246,
+            "first_difference": 184,
+            "matches_neighboring_update": 5,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 71536,
+                "last_update_field": 112058,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 71536,
+                "last_update_field": 112062,
+                "transition_fields": 488
+              }
+            }
           }
         }
       },
@@ -949,12 +1229,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11577,
-            "different": 817,
+            "exact": 11632,
+            "different": 762,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              }
+            }
           }
         },
         "STG_O": {
@@ -980,12 +1270,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 14268,
-            "exact": 13591,
-            "different": 677,
+            "exact": 13645,
+            "different": 623,
             "first_difference": 1047,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12792,
+                "last_update_field": 27059,
+                "transition_fields": 399
+              },
+              "reference": {
+                "first_update_field": 12791,
+                "last_update_field": 27058,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -1011,12 +1313,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 17114,
-            "exact": 16337,
-            "different": 777,
+            "exact": 16428,
+            "different": 686,
             "first_difference": 554,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27535,
+                "last_update_field": 44648,
+                "transition_fields": 476
+              },
+              "reference": {
+                "first_update_field": 27531,
+                "last_update_field": 44644,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -1042,12 +1356,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13797,
-            "exact": 13347,
-            "different": 450,
+            "exact": 13392,
+            "different": 405,
             "first_difference": 484,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 45067,
+                "last_update_field": 58864,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 45062,
+                "last_update_field": 58859,
+                "transition_fields": 418
+              }
+            }
           }
         },
         "STG_S": {
@@ -1070,7 +1396,7 @@
           "first_field_interval_difference": {
             "count": 3,
             "tick": 5171,
-            "native_field": 67910,
+            "native_field": 68000,
             "reference_field": 68916,
             "native": 1,
             "reference": 2
@@ -1080,12 +1406,24 @@
           "reference_repeated_fields": 3,
           "video": {
             "paired": 12800,
-            "exact": 12037,
-            "different": 763,
+            "exact": 12158,
+            "different": 642,
             "first_difference": 35,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 59338,
+                "last_update_field": 72137,
+                "transition_fields": 474
+              },
+              "reference": {
+                "first_update_field": 59333,
+                "last_update_field": 72135,
+                "transition_fields": 474
+              }
+            }
           }
         },
         "STG_L": {
@@ -1108,7 +1446,7 @@
           "first_field_interval_difference": {
             "count": 16,
             "tick": 20667,
-            "native_field": 96688,
+            "native_field": 96802,
             "reference_field": 97717,
             "native": 2,
             "reference": 1
@@ -1117,7 +1455,7 @@
             "enemy_records": {
               "count": 2,
               "tick": 20671,
-              "native_field": 96696,
+              "native_field": 96810,
               "reference_field": 97725,
               "native": "2a4176151edc6ff03693982fd229666c",
               "reference": "0a526b77d134821ae29ee65a63222fa4"
@@ -1127,12 +1465,24 @@
           "reference_repeated_fields": 36,
           "video": {
             "paired": 45040,
-            "exact": 35442,
-            "different": 9598,
-            "first_difference": 486,
+            "exact": 41511,
+            "different": 3529,
+            "first_difference": 3,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 72626,
+                "last_update_field": 117695,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 72622,
+                "last_update_field": 117697,
+                "transition_fields": 487
+              }
+            }
           }
         }
       },
@@ -1160,12 +1510,22 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12394,
-            "exact": 11475,
-            "different": 919,
+            "exact": 11563,
+            "different": 831,
             "first_difference": 124,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              },
+              "reference": {
+                "first_update_field": 0,
+                "last_update_field": 12393
+              }
+            }
           }
         },
         "STG_O": {
@@ -1188,7 +1548,7 @@
           "first_field_interval_difference": {
             "count": 16,
             "tick": 4702,
-            "native_field": 20953,
+            "native_field": 20984,
             "reference_field": 21905,
             "native": 1,
             "reference": 2
@@ -1197,7 +1557,7 @@
             "enemy_records": {
               "count": 28,
               "tick": 4703,
-              "native_field": 20955,
+              "native_field": 20986,
               "reference_field": 21906,
               "native": "6babf7718402f1cc56b80c20117e6a59",
               "reference": "60b4380d871bca17a5199be0c9c15648"
@@ -1207,12 +1567,24 @@
           "reference_repeated_fields": 32,
           "video": {
             "paired": 14268,
-            "exact": 13821,
-            "different": 447,
-            "first_difference": 1038,
-            "matches_neighboring_update": 3,
+            "exact": 13828,
+            "different": 440,
+            "first_difference": 4,
+            "matches_neighboring_update": 4,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 12791,
+                "last_update_field": 27088,
+                "transition_fields": 398
+              },
+              "reference": {
+                "first_update_field": 12791,
+                "last_update_field": 27090,
+                "transition_fields": 398
+              }
+            }
           }
         },
         "STG_C": {
@@ -1238,12 +1610,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 16323,
-            "exact": 15683,
-            "different": 640,
+            "exact": 15739,
+            "different": 584,
             "first_difference": 554,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 27563,
+                "last_update_field": 43885,
+                "transition_fields": 475
+              },
+              "reference": {
+                "first_update_field": 27563,
+                "last_update_field": 43885,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_A": {
@@ -1269,12 +1653,24 @@
           "reference_repeated_fields": 1,
           "video": {
             "paired": 13761,
-            "exact": 13076,
-            "different": 685,
+            "exact": 13119,
+            "different": 642,
             "first_difference": 4,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 44304,
+                "last_update_field": 58065,
+                "transition_fields": 419
+              },
+              "reference": {
+                "first_update_field": 44302,
+                "last_update_field": 58063,
+                "transition_fields": 417
+              }
+            }
           }
         },
         "STG_S": {
@@ -1300,12 +1696,24 @@
           "reference_repeated_fields": 0,
           "video": {
             "paired": 12869,
-            "exact": 12200,
-            "different": 669,
+            "exact": 12349,
+            "different": 520,
             "first_difference": 35,
             "matches_neighboring_update": 0,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 58538,
+                "last_update_field": 71406,
+                "transition_fields": 473
+              },
+              "reference": {
+                "first_update_field": 58536,
+                "last_update_field": 71404,
+                "transition_fields": 473
+              }
+            }
           }
         },
         "STG_L": {
@@ -1326,9 +1734,9 @@
             "first_difference": null
           },
           "first_field_interval_difference": {
-            "count": 44,
+            "count": 46,
             "tick": 20647,
-            "native_field": 95920,
+            "native_field": 96034,
             "reference_field": 96951,
             "native": 1,
             "reference": 2
@@ -1337,7 +1745,7 @@
             "enemy_records": {
               "count": 5,
               "tick": 20646,
-              "native_field": 95919,
+              "native_field": 96033,
               "reference_field": 96949,
               "native": "e0aa1b958e7ea8b057dfd40821358ddc",
               "reference": "111a573de0550568b97e118cdab71ac4"
@@ -1347,12 +1755,24 @@
           "reference_repeated_fields": 94,
           "video": {
             "paired": 40655,
-            "exact": 31769,
-            "different": 8886,
+            "exact": 37012,
+            "different": 3643,
             "first_difference": 485,
-            "matches_neighboring_update": 2,
+            "matches_neighboring_update": 5,
             "missing_native": [],
-            "extra_native": []
+            "extra_native": [],
+            "pace_since_first_gameplay_update": {
+              "native": {
+                "first_update_field": 71895,
+                "last_update_field": 112627,
+                "transition_fields": 489
+              },
+              "reference": {
+                "first_update_field": 71891,
+                "last_update_field": 112639,
+                "transition_fields": 487
+              }
+            }
           }
         }
       }
@@ -1368,12 +1788,12 @@
     "missing_enemy_updates": 0,
     "extra_enemy_updates": 0,
     "stage_end_scores_matched": 36,
-    "different_field_intervals": 301,
-    "native_repeated_fields": 526,
+    "different_field_intervals": 296,
+    "native_repeated_fields": 535,
     "reference_repeated_fields": 663,
     "paired_pictures": 683475,
-    "identical_pictures": 614082,
-    "different_pictures": 69393,
+    "identical_pictures": 643967,
+    "different_pictures": 39508,
     "missing_pictures": 0,
     "extra_pictures": 0
   },
@@ -1392,8 +1812,8 @@
       "native_repeated_fields": 0,
       "reference_repeated_fields": 0,
       "paired_pictures": 74363,
-      "identical_pictures": 69397,
-      "different_pictures": 4966,
+      "identical_pictures": 69924,
+      "different_pictures": 4439,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1407,12 +1827,12 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 36,
-      "native_repeated_fields": 78,
+      "different_field_intervals": 33,
+      "native_repeated_fields": 81,
       "reference_repeated_fields": 98,
       "paired_pictures": 85608,
-      "identical_pictures": 82345,
-      "different_pictures": 3263,
+      "identical_pictures": 82579,
+      "different_pictures": 3029,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1430,8 +1850,8 @@
       "native_repeated_fields": 1,
       "reference_repeated_fields": 2,
       "paired_pictures": 100842,
-      "identical_pictures": 96286,
-      "different_pictures": 4556,
+      "identical_pictures": 96690,
+      "different_pictures": 4152,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1449,8 +1869,8 @@
       "native_repeated_fields": 13,
       "reference_repeated_fields": 18,
       "paired_pictures": 82347,
-      "identical_pictures": 78679,
-      "different_pictures": 3668,
+      "identical_pictures": 78921,
+      "different_pictures": 3426,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1464,12 +1884,12 @@
       "missing_enemy_updates": 0,
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
-      "different_field_intervals": 27,
-      "native_repeated_fields": 34,
+      "different_field_intervals": 25,
+      "native_repeated_fields": 36,
       "reference_repeated_fields": 57,
       "paired_pictures": 77420,
-      "identical_pictures": 73009,
-      "different_pictures": 4411,
+      "identical_pictures": 73705,
+      "different_pictures": 3715,
       "missing_pictures": 0,
       "extra_pictures": 0
     },
@@ -1484,11 +1904,11 @@
       "extra_enemy_updates": 0,
       "stage_end_scores_matched": 6,
       "different_field_intervals": 232,
-      "native_repeated_fields": 400,
+      "native_repeated_fields": 404,
       "reference_repeated_fields": 488,
       "paired_pictures": 262895,
-      "identical_pictures": 214366,
-      "different_pictures": 48529,
+      "identical_pictures": 242148,
+      "different_pictures": 20747,
       "missing_pictures": 0,
       "extra_pictures": 0
     }
@@ -1815,13 +2235,724 @@
   },
   "tested_builds": {
     "macOS": {
-      "sha256_packaged_executable": "a495768fbb589defac689ac963937dfc93a6c574bf7f78cb5407685687f786ac"
+      "sha256_packaged_executable": "d968051227af96008a779c3f3936b8068a5d088a9d4290f339d5618720bd6ece"
     },
     "Linux": {
-      "sha256_packaged_executable": "cd0a8650f90838c9cc9e31560b2e76ed07083c4658b86f72d71ab87dd408e8f6"
+      "sha256_packaged_executable": "aff7e633b57c42f12e3cdba240f6ac3e514f44bfc130194b8ba90dec9af3cd9c"
     },
     "Windows": {
-      "sha256_packaged_executable": "e97abe6c91081d7808d8bcd88b5d5ac582021a49c467b0be7794406dcb3ed29e"
+      "sha256_packaged_executable": "b20f50591565297ad8680159585b06c37ff976cff0a1d5d806d9676642309228"
+    }
+  },
+  "pace_method": "Refreshes elapsed since the first playable update in Stage 1. Includes all five transitions, loading and combat slowdown. A transition is the field of the next stage\u2019s first update minus the field of the preceding stage\u2019s last update.",
+  "engine_source_commit": "8f28baaa13a1796035ede94bac8d9505c0b50e29",
+  "reference_binary_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+  "stage_6_sprite_uploads": {
+    "ship": "S.O.Q.-004",
+    "route": "standard",
+    "update": 19800,
+    "vdp1_start": "0x05C4EF20",
+    "bytes": 12544,
+    "sha256": "15968f254dcefb7e5886122c38ecc0fbd0545734bfa1866f6799de3bc531d3a7",
+    "dropped_transfers_before_fix": 11,
+    "different_pixels_at_update_19800": {
+      "before": 1085,
+      "after": 0
+    }
+  },
+  "post_credits_ranking": {
+    "route": "standard",
+    "ship": "S.O.Q.-004",
+    "identical_consecutive_fields": 801
+  },
+  "latency_fields_after_input": {
+    "actions": [
+      "move right",
+      "fire"
+    ],
+    "ships": 3,
+    "platforms": [
+      "macOS arm64",
+      "Linux x86_64",
+      "Windows x86_64"
+    ],
+    "original": 4,
+    "reduce_input_lag": 2
+  },
+  "stage_picture_checkpoints": {
+    "count": 6,
+    "different": [
+      "STG_S update 12411",
+      "STG_L update 30",
+      "STG_L update 44324"
+    ]
+  },
+  "matched_scanline_timing": {
+    "sample_line_224_mode": 254,
+    "sample_line_240_mode": 262,
+    "method": "Read the update counter after the active picture, at the same scanline as the reference core. Keep the original controller script and the normal game clock. Count only adjacent updates observed on both sides.",
+    "routes": {
+      "alt-1": {
+        "STG_B": {
+          "fields": 12393,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 6,
+          "first_interval": [
+            4708
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 16031,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13655,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 12923,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 40489,
+          "different_intervals": 10,
+          "first_interval": [
+            8791
+          ],
+          "missing": 0,
+          "different_score": 0
+        }
+      },
+      "alt-2": {
+        "STG_B": {
+          "fields": 12394,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 17114,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13797,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 12800,
+          "different_intervals": 3,
+          "first_interval": [
+            5171
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 44977,
+          "different_intervals": 8,
+          "first_interval": [
+            20657
+          ],
+          "missing": 63,
+          "different_score": 0
+        }
+      },
+      "alt-3": {
+        "STG_B": {
+          "fields": 12394,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 2,
+          "first_interval": [
+            4702
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 16323,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13761,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 12869,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 40540,
+          "different_intervals": 22,
+          "first_interval": [
+            20646
+          ],
+          "missing": 115,
+          "different_score": 0
+        }
+      },
+      "main-1": {
+        "STG_B": {
+          "fields": 12394,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 5,
+          "first_interval": [
+            4717
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 16940,
+          "different_intervals": 1,
+          "first_interval": [
+            10211
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13508,
+          "different_intervals": 4,
+          "first_interval": [
+            1593
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 12813,
+          "different_intervals": 8,
+          "first_interval": [
+            5157
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 44655,
+          "different_intervals": 38,
+          "first_interval": [
+            8695
+          ],
+          "missing": 39,
+          "different_score": 0
+        }
+      },
+      "main-2": {
+        "STG_B": {
+          "fields": 12394,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 17297,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13921,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 13061,
+          "different_intervals": 10,
+          "first_interval": [
+            5157
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 44154,
+          "different_intervals": 50,
+          "first_interval": [
+            19276
+          ],
+          "missing": 49,
+          "different_score": 0
+        }
+      },
+      "main-3": {
+        "STG_B": {
+          "fields": 12394,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_O": {
+          "fields": 14268,
+          "different_intervals": 4,
+          "first_interval": [
+            4749
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_C": {
+          "fields": 17137,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_A": {
+          "fields": 13705,
+          "different_intervals": 3,
+          "first_interval": [
+            6501
+          ],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_S": {
+          "fields": 12954,
+          "different_intervals": 0,
+          "first_interval": [],
+          "missing": 0,
+          "different_score": 0
+        },
+        "STG_L": {
+          "fields": 47717,
+          "different_intervals": 11,
+          "first_interval": [
+            19797
+          ],
+          "missing": 97,
+          "different_score": 0
+        }
+      }
+    },
+    "totals": {
+      "fields": 683112,
+      "different_intervals": 185,
+      "missing": 363,
+      "different_score": 0
+    }
+  },
+  "ntsc_gameplay_clock": {
+    "native_scanlines_per_field": 263,
+    "native_ns_per_scanline": 63556,
+    "native_hz": 59.82568709203368,
+    "reference_master_clock": 1746818182,
+    "reference_master_divisor": 61,
+    "reference_cpu_clocks_per_line": 1820,
+    "reference_hz": 59.8261054597089,
+    "method": "Nominal guest raster frequency for 352-dot NTSC gameplay. Host display and compositor pacing are independent."
+  },
+  "distributed_executables_sha256": {
+    "macOS": {
+      "collection": "c646113c2afac233c2ddd76c3aa04d6fb55c0cfcc4af1d32f60d6164d8652430",
+      "original_timing": "d968051227af96008a779c3f3936b8068a5d088a9d4290f339d5618720bd6ece",
+      "text_segment_sha256": "b11a464235048c888e83626626d38b8248ba8c14bddc99f0d6200387e800a818"
+    },
+    "Linux": {
+      "collection": "aff7e633b57c42f12e3cdba240f6ac3e514f44bfc130194b8ba90dec9af3cd9c",
+      "original_timing": "aff7e633b57c42f12e3cdba240f6ac3e514f44bfc130194b8ba90dec9af3cd9c"
+    },
+    "Windows": {
+      "collection": "b20f50591565297ad8680159585b06c37ff976cff0a1d5d806d9676642309228",
+      "original_timing": "b20f50591565297ad8680159585b06c37ff976cff0a1d5d806d9676642309228"
+    }
+  },
+  "before_stage_load_timing": {
+    "method": "Compare the preceding DMA-fixed build on the same six routes. Both sides start at the first Stage 1 update.",
+    "ending_drift_fields": {
+      "alt-1": -108,
+      "alt-2": -104,
+      "alt-3": -114,
+      "main-1": -133,
+      "main-2": -134,
+      "main-3": -117
+    }
+  },
+  "ending_drift_fields": {
+    "main-1": -31,
+    "main-2": -28,
+    "main-3": -12,
+    "alt-1": -4,
+    "alt-2": -2,
+    "alt-3": -12
+  },
+  "sampled_rgb_pixels": {
+    "method": "Alternate and standard controller routes sampled on update one, every 120 updates and at selected aiming checkpoints. Each original PNG was independently verified against that update\u2019s full reference RGB hash.",
+    "routes": {
+      "main-1": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 2630,
+          "worst_update": 10800,
+          "worst_differing_pixels": 1456
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 12,
+          "worst_update": 2880,
+          "worst_differing_pixels": 11
+        },
+        "STG_C": {
+          "samples": 151,
+          "compared_pixels": 11906048,
+          "different_pixels": 59,
+          "worst_update": 5280,
+          "worst_differing_pixels": 25
+        },
+        "STG_A": {
+          "samples": 120,
+          "compared_pixels": 9461760,
+          "different_pixels": 1990,
+          "worst_update": 5040,
+          "worst_differing_pixels": 1143
+        },
+        "STG_S": {
+          "samples": 113,
+          "compared_pixels": 8909824,
+          "different_pixels": 1426,
+          "worst_update": 3480,
+          "worst_differing_pixels": 1384
+        },
+        "STG_L": {
+          "samples": 382,
+          "compared_pixels": 30119936,
+          "different_pixels": 6877,
+          "worst_update": 11640,
+          "worst_differing_pixels": 2192
+        }
+      },
+      "main-2": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 509,
+          "worst_update": 10560,
+          "worst_differing_pixels": 234
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 251,
+          "worst_update": 2280,
+          "worst_differing_pixels": 167
+        },
+        "STG_C": {
+          "samples": 154,
+          "compared_pixels": 12142592,
+          "different_pixels": 1867,
+          "worst_update": 9120,
+          "worst_differing_pixels": 1658
+        },
+        "STG_A": {
+          "samples": 124,
+          "compared_pixels": 9777152,
+          "different_pixels": 86,
+          "worst_update": 5400,
+          "worst_differing_pixels": 52
+        },
+        "STG_S": {
+          "samples": 116,
+          "compared_pixels": 9146368,
+          "different_pixels": 2506,
+          "worst_update": 2880,
+          "worst_differing_pixels": 2490
+        },
+        "STG_L": {
+          "samples": 378,
+          "compared_pixels": 29804544,
+          "different_pixels": 9646,
+          "worst_update": 14400,
+          "worst_differing_pixels": 3273
+        }
+      },
+      "main-3": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 184,
+          "worst_update": 5760,
+          "worst_differing_pixels": 69
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 704,
+          "worst_update": 1200,
+          "worst_differing_pixels": 657
+        },
+        "STG_C": {
+          "samples": 152,
+          "compared_pixels": 11984896,
+          "different_pixels": 43,
+          "worst_update": 1080,
+          "worst_differing_pixels": 29
+        },
+        "STG_A": {
+          "samples": 122,
+          "compared_pixels": 9619456,
+          "different_pixels": 7,
+          "worst_update": 3120,
+          "worst_differing_pixels": 5
+        },
+        "STG_S": {
+          "samples": 115,
+          "compared_pixels": 9067520,
+          "different_pixels": 2219,
+          "worst_update": 3000,
+          "worst_differing_pixels": 2211
+        },
+        "STG_L": {
+          "samples": 408,
+          "compared_pixels": 32169984,
+          "different_pixels": 8915,
+          "worst_update": 45000,
+          "worst_differing_pixels": 2976
+        }
+      },
+      "alt-1": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 103,
+          "worst_update": 8520,
+          "worst_differing_pixels": 55
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 1267,
+          "worst_update": 1320,
+          "worst_differing_pixels": 1263
+        },
+        "STG_C": {
+          "samples": 143,
+          "compared_pixels": 11275264,
+          "different_pixels": 3381,
+          "worst_update": 9120,
+          "worst_differing_pixels": 1819
+        },
+        "STG_A": {
+          "samples": 121,
+          "compared_pixels": 9540608,
+          "different_pixels": 222,
+          "worst_update": 2040,
+          "worst_differing_pixels": 101
+        },
+        "STG_S": {
+          "samples": 115,
+          "compared_pixels": 9067520,
+          "different_pixels": 123,
+          "worst_update": 4200,
+          "worst_differing_pixels": 61
+        },
+        "STG_L": {
+          "samples": 347,
+          "compared_pixels": 27360256,
+          "different_pixels": 8870,
+          "worst_update": 26160,
+          "worst_differing_pixels": 1898
+        }
+      },
+      "alt-2": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 145,
+          "worst_update": 5400,
+          "worst_differing_pixels": 47
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 18,
+          "worst_update": 5520,
+          "worst_differing_pixels": 11
+        },
+        "STG_C": {
+          "samples": 152,
+          "compared_pixels": 11984896,
+          "different_pixels": 7096,
+          "worst_update": 16680,
+          "worst_differing_pixels": 2803
+        },
+        "STG_A": {
+          "samples": 122,
+          "compared_pixels": 9619456,
+          "different_pixels": 87,
+          "worst_update": 4680,
+          "worst_differing_pixels": 32
+        },
+        "STG_S": {
+          "samples": 113,
+          "compared_pixels": 8909824,
+          "different_pixels": 81,
+          "worst_update": 6960,
+          "worst_differing_pixels": 43
+        },
+        "STG_L": {
+          "samples": 385,
+          "compared_pixels": 30356480,
+          "different_pixels": 7023,
+          "worst_update": 13320,
+          "worst_differing_pixels": 2842
+        }
+      },
+      "alt-3": {
+        "STG_B": {
+          "samples": 108,
+          "compared_pixels": 8515584,
+          "different_pixels": 123,
+          "worst_update": 9720,
+          "worst_differing_pixels": 29
+        },
+        "STG_O": {
+          "samples": 126,
+          "compared_pixels": 9934848,
+          "different_pixels": 93,
+          "worst_update": 5520,
+          "worst_differing_pixels": 55
+        },
+        "STG_C": {
+          "samples": 146,
+          "compared_pixels": 11511808,
+          "different_pixels": 4761,
+          "worst_update": 9120,
+          "worst_differing_pixels": 2000
+        },
+        "STG_A": {
+          "samples": 122,
+          "compared_pixels": 9619456,
+          "different_pixels": 85,
+          "worst_update": 1320,
+          "worst_differing_pixels": 26
+        },
+        "STG_S": {
+          "samples": 115,
+          "compared_pixels": 9067520,
+          "different_pixels": 1584,
+          "worst_update": 3480,
+          "worst_differing_pixels": 1582
+        },
+        "STG_L": {
+          "samples": 348,
+          "compared_pixels": 27439104,
+          "different_pixels": 7490,
+          "worst_update": 6840,
+          "worst_differing_pixels": 2586
+        }
+      }
+    },
+    "samples": 5968,
+    "compared_pixels": 470564864,
+    "different_pixels": 82483
+  },
+  "cross_platform_campaign": {
+    "refreshes": 180000,
+    "identical_images": 31,
+    "platforms": [
+      "macOS arm64",
+      "Linux x86_64",
+      "Windows x86_64"
+    ],
+    "method": "A separate accelerated-drive smoke replay sampled the eight compiled modules from boot to the post-game attract loop.",
+    "sha256_png": {
+      "10000": "26b1a10f1fc7dc37ee17ec1bb4a78aa7793021e34090ab60341aa4ee5447fde4",
+      "22000": "d649f4661e3ee88d5b69d6499185801a3bdb4a48c1528900ebd6104aa68c6929",
+      "34000": "6b6cdc7ad40fa801e60c5aa89b8ac296b315d27b39a14b5045e532da0e30118d",
+      "46000": "c2a033c5b55054bd0ee6ff225a88f4c6edb0c075336b39e34201cf42f4e9166e",
+      "58000": "33e2ce4268c3c78375cb7005952062c3330503b39256962c0490cfeb7b4c1ffa",
+      "70000": "3e70972cdac1f515c90394a834085aa56f1c6bb97ca981f34a7d60ce18ce43db",
+      "82000": "708e09b2b74f56f8f03ccafa6670d60802c5ca020fe10ef7818ababab902cd24",
+      "94000": "e7040454c6d06b0900846d148f891a3882245a078f3b4c78253df953fb1f9eca",
+      "106000": "0637d555e580645d39c2ebf9b2c46cd3609f438e91afd7c5bc9fa76308e75b21",
+      "116000": "2a73ed2dbf2d408ba2dba2a4c9486463708e0956fdef99e124de9359d7ce8a0e",
+      "118000": "3b980d81d551ae53ee13857d2dc6dc13d23b1067e6fa711bf432acc983fcf034",
+      "120000": "4671939269fe0a119990427b22a573979abe7452c9151d83edb84e1f5fdbfb2a",
+      "122000": "9b320b70ba050357dc9a3ef291fce86b7a5b47b97f034e0807c588564a4fe3cf",
+      "124000": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "126000": "1c79956fed28eb3f09b1ff24c465ca884927746fd21ccdaa261bed37266ef60a",
+      "128000": "223180468ea1d2893b41c709bc6b6c71cb06d3bdbae30ae5e9b8d437dab10f8c",
+      "130000": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "132000": "b953af875c8ecba0f8a014281d8346d674a7245f1b1df12c82b9feb2f5da578c",
+      "134000": "d52eae8fe1c301800692444949a1e30d5b47b12bcaf963bb2d2601bb058cda5f",
+      "136000": "1c4d6a899248733475501de98bf8c9fe7adacc1fc770272fd27a93b201beecee",
+      "138000": "071875c60d6c590e04fe172d02f2cf1dfa4567bb6ce32bde19083e304cbf1c6a",
+      "140000": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "142000": "479ecceb6c251adcfd18ea054953aa9c3c2e9b65b6ca27a05508a3ffb2807523",
+      "144000": "62e1035323f80a829571195dc18d15c70c58b77ad653374b3adc6c022b71624e",
+      "146000": "2706569349c738da4e88b5c399352e3144ea0a3b23860250c2741e03ca807733",
+      "148000": "1c79956fed28eb3f09b1ff24c465ca884927746fd21ccdaa261bed37266ef60a",
+      "150000": "b965da71e982b52fff9d2862eee74e11707d7286087223151538f0c2a29b2d77",
+      "152000": "f002e58abca9e27e91e84033f42589937d33e6cc40457ca1d680618abd1b9030",
+      "160000": "27d603417f2259e672bd82992a8a5b0f742750de48a969ab939f8f789527d74b",
+      "170000": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "180000": "a8330365487e014561f48e46a5a84fe4df2fabbe2911663009438b46451ddd02"
     }
   }
 }
