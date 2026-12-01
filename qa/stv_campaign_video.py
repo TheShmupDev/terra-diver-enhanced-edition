@@ -59,14 +59,29 @@ def capture(args):
 
 def read_trace(path):
     stages = {}
+    previous_field = 0
     with gzip.open(path, 'rt', newline='') as stream:
         for row in csv.DictReader(stream):
-            stage = stages.setdefault(int(row['stage']), {})
+            stage_number = int(row['stage'])
+            stage = stages.setdefault(stage_number, {})
             tick = int(row['tick'])
-            if tick in stage:
-                raise ValueError(f'Duplicate update {tick} in {path}.')
-            stage[tick] = row['sha256']
+            field = int(row['field'])
+            if field <= previous_field or (stage and tick <= next(reversed(stage))):
+                raise ValueError(f'Out-of-order field or update in Stage {stage_number} of {path}.')
+            digest = row['sha256']
+            if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
+                raise ValueError(f'Invalid picture hash in Stage {stage_number}, update {tick} of {path}.')
+            stage[tick] = (field, digest)
+            previous_field = field
     return stages
+
+
+def stage_timing(updates):
+    first_field = next(iter(updates.values()))[0]
+    last_field = updates[next(reversed(updates))][0]
+    return dict(first_field=first_field, last_field=last_field,
+                elapsed_fields=last_field - first_field,
+                fields_without_a_new_picture=last_field - first_field + 1 - len(updates))
 
 
 def compare(original, native_trace):
@@ -77,11 +92,19 @@ def compare(original, native_trace):
     for stage, reference_images in expected.items():
         native_images = actual[stage]
         paired = reference_images.keys() & native_images.keys()
-        different = sorted(tick for tick in paired if reference_images[tick] != native_images[tick])
+        different = sorted(tick for tick in paired if reference_images[tick][1] != native_images[tick][1])
+        # Compare adjacent observed updates only. An absent update is already
+        # reported separately and cannot establish the length of either interval.
+        interval_differences = [tick for tick in paired if tick - 1 in paired and
+                                native_images[tick][0] - native_images[tick - 1][0] !=
+                                reference_images[tick][0] - reference_images[tick - 1][0]]
         result[stage] = dict(paired=len(paired), exact=len(paired) - len(different),
                              different=len(different), first_different=next(iter(different), None),
                              missing_native=len(reference_images.keys() - native_images.keys()),
-                             extra_native=len(native_images.keys() - reference_images.keys()))
+                             extra_native=len(native_images.keys() - reference_images.keys()),
+                             different_intervals=len(interval_differences),
+                             first_different_interval=min(interval_differences, default=None),
+                             reference=stage_timing(reference_images), native=stage_timing(native_images))
     return result
 
 
@@ -101,6 +124,7 @@ if __name__ == '__main__':
     if args.mode == 'report':
         rows = compare(args.original, args.native_trace)
         print(json.dumps(rows, indent=2))
-        raise SystemExit(any(row['different'] or row['missing_native'] or row['extra_native']
+        raise SystemExit(any(row['different'] or row['missing_native'] or row['extra_native'] or
+                             row['different_intervals'] or row['reference'] != row['native']
                              for row in rows.values()))
     capture(args)
