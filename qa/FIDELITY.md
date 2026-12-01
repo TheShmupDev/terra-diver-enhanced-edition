@@ -41,6 +41,8 @@ Both Saturn S.O.Q.-010 routes matched every score and update refresh through Sta
 
 The secondary SH-2 now starts on the stack selected by each game's firmware. During sprite sorting, ST-V left the return address `0605EEEA` at `060FEFFC`, where the previous port still contained the boot RAM pattern `53454741`. Saturn left `0606432A` at `06000FFC`. Both ports reproduced their original's return address and firmware-ready word. A slot from the previous build of each edition also reloaded, saved again and reproduced the same picture and high work RAM on a cold restart.
 
+Saturn now times the master SH-2's object updates, geometry calculations and sprite-list submission instruction by instruction. The model accounts for overlapping memory access and register writeback, the two reads of a multiply-accumulate instruction, and competition for the sprite DMA bus. A pending SCU interrupt is delivered after the current instruction group retires, including its branch delay slot.
+
 During the measured Saturn Stage 2 transition, the disc waited 11.72 ms for the controller scan and slave processor restart. The previous port allowed 1.54 ms. The port now uses the display scan position to time that wait, accounts for cache and bus timing during sprite decoding, and delivers video DMA completion interrupts during the stage loader’s callbacks.
 
 During stage loads the Saturn CD block now separates the command reply from the interrupt that signals completion of selector or sector-buffer work. Seek and play use the command execution time. The SH-2 accounts for CD register accesses and same-line reads from the tile decoder’s history buffer.
@@ -49,11 +51,11 @@ The Saturn interrupt dispatcher now writes the eleven longwords that the Japanes
 
 The Saturn CD library now charges for copying each longword according to its destination. The measured intervals were 24 SH-2 clocks for high work RAM, 33 for low work RAM and 32 for sound RAM. The sprite decoder accounts for back-references on the same cache line. The sound-bank loader also spends time scanning sound RAM and polling the command mailbox. The SCU reads two halfwords even for a byte access. In the Stage 5 primary S.O.Q.-010 capture, the next CD Play command after the last sector of `SND_MP07.BIN` moved from 1.73 ms to 15.19 ms. The original interval was 15.19 ms.
 
-On that Stage 5 route, updating the objects at tick 5,155 took 12.345 ms on the original and 12.086 ms on the port. Setting up the next draw took 3.946 ms and 3.754 ms respectively. Submitting the sprite list took another 0.734 ms and 0.458 ms. The original crossed the refresh boundary during submission and spent 16.32 ms waiting for the following refresh. The port reached the wait earlier and resumed after 0.36 ms.
+Before the instruction timing change, updating the objects on that Stage 5 route at tick 5,155 took 12.345 ms on the original and 12.086 ms on the port. Setting up the next draw took 3.946 ms and 3.754 ms respectively. Submitting the sprite list took another 0.734 ms and 0.458 ms. The original crossed the refresh boundary during submission and spent 16.32 ms waiting for the following refresh. The port reached the wait earlier and resumed after 0.36 ms.
 
 ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through Stage 3. Both entered Stage 4 on the cartridge refresh with the same random seed and score, 1,305,250 and 1,067,020 respectively. Their first score differences were ten points at updates 639 and 475. These preceded the first differing gameplay refresh in Stage 4. S.O.Q.-010 first ran one refresh early at Stage 2 update 4,673. At update 4,765 the port had 569,010 points and the cartridge had 569,020.
 
-A timing experiment reproduced the S.O.Q.-010 Stage 2 total of 613,270. At S.O.Q.-004 Stage 3 update 4,114, the cartridge's two processors sorted sprites concurrently. The master executed the same 7,743 instructions in the experiment and the reference. Accounting for the secondary processor's memory requests restored the missed refresh at that point. In a replay from boot, the moving S.O.Q.-004 score still diverged at Stage 3 update 7,694, and the stationary route diverged at update 851. The published scores above use the firmware correction alone.
+A timing experiment reproduced the S.O.Q.-010 Stage 2 total of 613,270. At S.O.Q.-004 Stage 3 update 4,114, the cartridge's two processors sorted sprites concurrently. The master executed the same 7,743 instructions in the experiment and the reference. Accounting for the secondary processor's memory requests restored the missed refresh at that point. In a replay from boot, the moving S.O.Q.-004 score still diverged at Stage 3 update 7,694, and the stationary route diverged at update 851. The ST-V scores in the table use the firmware correction. The experimental timing changes were excluded after the replay regressions.
 
 On the moving ST-V S.O.Q.-004 route, an enemy first aims in a different direction at Stage 4 update 396. The cartridge and port pass identical coordinates to the angle routine. Both then read address `060FFE26`, below the routine’s table on the game stack. The original reads `4B` and produces angle `75`. The port reads `05` and produces angle `BB`. At Stage 3 update 8,929, the cartridge’s DMA completion callback had stored interrupt vector `4B` in this word. The port handled that interrupt at a different stack depth. The random seed first diverges at Stage 4 update 537, followed by the score at 639.
 
@@ -63,7 +65,7 @@ An additional ST-V diagnostic applies inputs by gameplay update and restores the
 
 The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 
-The score report records each ending refresh, both final scores, the stage totals, every stage's initial seed and the first differing update. It includes the hashes of both tested executables and all nine recordings. [Download the score comparisons](six-stage-scores.json)
+The score report records each ending refresh, both final scores, the stage totals, every stage's initial seed and the first differing update. It includes the hashes of both tested executables and all nine recordings. It reports score equality and refresh equality separately. The refresh check covers every gameplay update and the transition to the ending. [Download the score comparisons](six-stage-scores.json)
 
 Run the original-refresh check with the six Rev A and three JUET recordings. It exits with a failure if a final score, stage score or gameplay update count differs.
 
@@ -149,7 +151,12 @@ On each Mac edition, a separate 960-refresh combat replay with preview on and of
 ```sh
 python3 qa/sprite_response.py SATURN_BINARY CUE --all-ships
 python3 qa/sprite_response.py ARCADE_BINARY CARTRIDGE --arcade --all-ships
+python3 qa/sprite_response.py ARCADE_BINARY CARTRIDGE --enhanced
 ```
+
+The between-sample test queues a complete press and release before the next SDL sample. In Stage 1 of each edition, eight keyboard taps, eight gamepad button taps, eight remapped trigger taps and eight stick flicks each produced a single player update. The preceding build caught the Saturn keyboard and button cases and missed the other cases. The test also checks the two controller ports for a simultaneous press and release on consecutive fields. Run it with `python3 qa/combat_taps.py EDITION BINARY MEDIA`, where the edition is `saturn`, `stv` or `enhanced`.
+
+The shared background renderer now decodes each eight-pixel tile row once while adjacent pixels use it. Two sets of 55 captured video-memory snapshots reproduced the preceding renderer’s RGB output byte for byte. Across eight Apple Silicon scene benchmarks, the median of the scene composition times fell from 1.59 ms to 1.26 ms. Each scene used two pairs of 120 measured compositions after warm-up. The compositor benchmark can be repeated with `terra_compare_layers --benchmark < video-FIELD.bin > frame.ppm`.
 
 ## Six stages on the original refresh schedule, 1 December 2026
 

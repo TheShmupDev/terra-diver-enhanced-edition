@@ -68,6 +68,12 @@ def saturn_ending(recording, replay):
                 original_score=int(last[columns.index('score')]), native_score=replay['score_before_ending'])
 
 
+def refreshes_matched(stages, ending):
+    return (len(stages) == 6 and ending['original_refresh'] == ending['native_refresh'] and
+            all(stage['first_refresh_difference'] is None and
+                stage['original_updates'] == stage['native_updates'] for stage in stages))
+
+
 def run_route(task, *, steady_fire=False):
     edition, ship, alternate, binary, media, recording = task
     if edition == 'Saturn':
@@ -90,6 +96,7 @@ def run_route(task, *, steady_fire=False):
     return dict(edition=edition, ship=ship, weapons='steady fire' if steady_fire else weapons,
                 recording_sha256=sha256(recording), stages=stages,
                 ending=ending, final_score_matched=final_matched,
+                all_refreshes_matched=refreshes_matched(stages, ending),
                 all_scores_matched=final_matched and len(stages) == 6 and all(row['exact'] for row in stages))
 
 
@@ -126,15 +133,18 @@ def main():
     if any(sha256(path) != hashes[edition] for edition, path in binaries.items()):
         raise RuntimeError('A game binary changed during the campaign runs.')
     exact = all(route['all_scores_matched'] for route in routes)
+    on_time = all(route['all_refreshes_matched'] for route in routes)
     report = dict(controller_schedule='original_refresh', stage_seeds='natural', spare_lives_held=3,
                   saturn_clock=saturn_refresh_replay.POWER_ON_CLOCK,
                   binary_sha256=hashes,
-                  all_scores_matched=exact, routes=routes)
+                  all_scores_matched=exact, all_refreshes_matched=on_time, routes=routes)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     for route in routes:
         ending = route['ending']
+        drift = ending['native_refresh'] - ending['original_refresh']
         print(f"{route['edition']} ship {route['ship']} {route['weapons']} finished at "
-              f"{ending['native_score']:,} (original {ending['original_score']:,}).")
+              f"{ending['native_score']:,} (original {ending['original_score']:,}), "
+              f"ending refresh difference {drift:+,}.")
     return 0 if exact else 1
 
 

@@ -8,6 +8,7 @@
     "ST-V": "fb1067c337e502d10345728a1764da56c405011e990e8d903718d4674043bb2e"
   },
   "all_scores_matched": false,
+  "all_refreshes_matched": false,
   "routes": [
     {
       "edition": "Saturn",
@@ -141,6 +142,7 @@
         "native_score": 2092210
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -251,6 +253,7 @@
         "native_score": 2310040
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -385,6 +388,7 @@
         "native_score": 1797980
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -519,6 +523,7 @@
         "native_score": 2032880
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -629,6 +634,7 @@
         "native_score": 2678000
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -763,6 +769,7 @@
         "native_score": 2906000
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -881,6 +888,7 @@
         "native_score": 2627660
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -1015,6 +1023,7 @@
         "native_score": 2420070
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     },
     {
@@ -1133,6 +1142,7 @@
         "native_score": 3025020
       },
       "final_score_matched": false,
+      "all_refreshes_matched": false,
       "all_scores_matched": false
     }
   ]
