@@ -2260,6 +2260,43 @@
       "after": 0
     }
   },
+  "stage_6_pixel_examples": {
+    "ship": "S.O.Q.-004",
+    "route": "standard",
+    "bounds": "Left and top inclusive, right and bottom exclusive. Coordinates are in the unscaled 352 \u00d7 224 original picture.",
+    "updates": {
+      "19800": {
+        "matching_sha256": "b24c2489120a6a929ab0344bbc957856b6215d917903ca34da37d6e905b2d27b",
+        "different_pixels": 0,
+        "bbox": null
+      },
+      "19920": {
+        "matching_sha256": null,
+        "different_pixels": 50,
+        "bbox": [
+          2,
+          159,
+          31,
+          163
+        ]
+      },
+      "22080": {
+        "matching_sha256": "40bf0c3c48f04d47d2ab88e9310da8a3aa3a80056615ce42469d3c8d58e6fd94",
+        "different_pixels": 0,
+        "bbox": null
+      },
+      "44324": {
+        "matching_sha256": null,
+        "different_pixels": 23,
+        "bbox": [
+          247,
+          132,
+          276,
+          134
+        ]
+      }
+    }
+  },
   "post_credits_ranking": {
     "route": "standard",
     "ship": "S.O.Q.-004",

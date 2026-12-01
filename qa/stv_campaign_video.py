@@ -44,13 +44,16 @@ def capture(args):
                 if field >= 2980:
                     stage = signatures.get(read(0x060e0000, 16))
                     tick = int.from_bytes(read(0x060bd9a8, 4), 'big')
-                    if active_stage == args.last_stage and stage and stage != active_stage:
+                    playing = read(0x0608da80, 1) == b'\x06'
+                    # The credits and ranking reuse the final stage overlay and
+                    # keep incrementing its counter after the boss is gone.
+                    if active_stage == args.last_stage and (not playing or stage != active_stage):
                         break
-                    if tick == 1 and stage == active_stage + 1 and read(0x0608da80, 1) == b'\x06':
+                    if playing and tick == 1 and stage == active_stage + 1:
                         active_stage, previous_tick = stage, 0
                         if read(0x060bd9f6, 1)[0] != args.ship:
                             raise ValueError(f'Unexpected pilot in Stage {stage}.')
-                    if active_stage and stage == active_stage and tick > previous_tick:
+                    if playing and active_stage and stage == active_stage and tick > previous_tick:
                         image = frame()
                         if image.size != (352, 224):
                             raise ValueError(f'Unexpected image dimensions at field {field}.')

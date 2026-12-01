@@ -849,6 +849,527 @@
         },
         "ending_difference_fields": 629
       }
+    },
+    "all_stages_video": {
+      "1": {
+        "1": {
+          "paired": 12396,
+          "exact": 11937,
+          "different": 459,
+          "first_different": 37,
+          "missing_native": 0,
+          "extra_native": 0,
+          "different_intervals": 2,
+          "first_different_interval": 3127,
+          "reference": {
+            "first_field": 3085,
+            "last_field": 15481,
+            "elapsed_fields": 12396,
+            "fields_without_a_new_update": 1
+          },
+          "native": {
+            "first_field": 3085,
+            "last_field": 15481,
+            "elapsed_fields": 12396,
+            "fields_without_a_new_update": 1
+          }
+        },
+        "2": {
+          "paired": 14208,
+          "exact": 7092,
+          "different": 7116,
+          "first_different": 1183,
+          "missing_native": 0,
+          "extra_native": 0,
+          "different_intervals": 23,
+          "first_different_interval": 5763,
+          "reference": {
+            "first_field": 15553,
+            "last_field": 29783,
+            "elapsed_fields": 14230,
+            "fields_without_a_new_update": 23
+          },
+          "native": {
+            "first_field": 15553,
+            "last_field": 29762,
+            "elapsed_fields": 14209,
+            "fields_without_a_new_update": 2
+          }
+        },
+        "3": {
+          "paired": 16487,
+          "exact": 0,
+          "different": 16487,
+          "first_different": 1,
+          "missing_native": 451,
+          "extra_native": 0,
+          "different_intervals": 30,
+          "first_different_interval": 4115,
+          "reference": {
+            "first_field": 29869,
+            "last_field": 46836,
+            "elapsed_fields": 16967,
+            "fields_without_a_new_update": 30
+          },
+          "native": {
+            "first_field": 29846,
+            "last_field": 46332,
+            "elapsed_fields": 16486,
+            "fields_without_a_new_update": 0
+          }
+        },
+        "4": {
+          "paired": 13623,
+          "exact": 0,
+          "different": 13623,
+          "first_different": 1,
+          "missing_native": 1,
+          "extra_native": 111,
+          "different_intervals": 0,
+          "first_different_interval": null,
+          "reference": {
+            "first_field": 46910,
+            "last_field": 60535,
+            "elapsed_fields": 13625,
+            "fields_without_a_new_update": 2
+          },
+          "native": {
+            "first_field": 46406,
+            "last_field": 60142,
+            "elapsed_fields": 13736,
+            "fields_without_a_new_update": 3
+          }
+        },
+        "5": {
+          "paired": 12744,
+          "exact": 0,
+          "different": 12744,
+          "first_different": 1,
+          "missing_native": 161,
+          "extra_native": 0,
+          "different_intervals": 1,
+          "first_different_interval": 5223,
+          "reference": {
+            "first_field": 60619,
+            "last_field": 73523,
+            "elapsed_fields": 12904,
+            "fields_without_a_new_update": 0
+          },
+          "native": {
+            "first_field": 60226,
+            "last_field": 72970,
+            "elapsed_fields": 12744,
+            "fields_without_a_new_update": 1
+          }
+        },
+        "6": {
+          "paired": 41999,
+          "exact": 0,
+          "different": 41999,
+          "first_different": 1,
+          "missing_native": 3167,
+          "extra_native": 0,
+          "different_intervals": 190,
+          "first_different_interval": 16624,
+          "reference": {
+            "first_field": 73610,
+            "last_field": 118914,
+            "elapsed_fields": 45304,
+            "fields_without_a_new_update": 139
+          },
+          "native": {
+            "first_field": 73055,
+            "last_field": 115154,
+            "elapsed_fields": 42099,
+            "fields_without_a_new_update": 101
+          }
+        }
+      },
+      "2": {
+        "1": {
+          "paired": 12395,
+          "exact": 12001,
+          "different": 394,
+          "first_different": 37,
+          "missing_native": 0,
+          "extra_native": 0,
+          "different_intervals": 2,
+          "first_different_interval": 3127,
+          "reference": {
+            "first_field": 3085,
+            "last_field": 15480,
+            "elapsed_fields": 12395,
+            "fields_without_a_new_update": 1
+          },
+          "native": {
+            "first_field": 3085,
+            "last_field": 15480,
+            "elapsed_fields": 12395,
+            "fields_without_a_new_update": 1
+          }
+        },
+        "2": {
+          "paired": 14207,
+          "exact": 4575,
+          "different": 9632,
+          "first_different": 1045,
+          "missing_native": 1,
+          "extra_native": 0,
+          "different_intervals": 74,
+          "first_different_interval": 4666,
+          "reference": {
+            "first_field": 15552,
+            "last_field": 29835,
+            "elapsed_fields": 14283,
+            "fields_without_a_new_update": 76
+          },
+          "native": {
+            "first_field": 15552,
+            "last_field": 29760,
+            "elapsed_fields": 14208,
+            "fields_without_a_new_update": 2
+          }
+        },
+        "3": {
+          "paired": 16928,
+          "exact": 0,
+          "different": 16928,
+          "first_different": 1,
+          "missing_native": 0,
+          "extra_native": 112,
+          "different_intervals": 8,
+          "first_different_interval": 7653,
+          "reference": {
+            "first_field": 29921,
+            "last_field": 46856,
+            "elapsed_fields": 16935,
+            "fields_without_a_new_update": 8
+          },
+          "native": {
+            "first_field": 29844,
+            "last_field": 46883,
+            "elapsed_fields": 17039,
+            "fields_without_a_new_update": 0
+          }
+        },
+        "4": {
+          "paired": 13694,
+          "exact": 0,
+          "different": 13694,
+          "first_different": 1,
+          "missing_native": 1,
+          "extra_native": 98,
+          "different_intervals": 2,
+          "first_different_interval": 7396,
+          "reference": {
+            "first_field": 46930,
+            "last_field": 60626,
+            "elapsed_fields": 13696,
+            "fields_without_a_new_update": 2
+          },
+          "native": {
+            "first_field": 46957,
+            "last_field": 60751,
+            "elapsed_fields": 13794,
+            "fields_without_a_new_update": 3
+          }
+        },
+        "5": {
+          "paired": 12674,
+          "exact": 0,
+          "different": 12674,
+          "first_different": 1,
+          "missing_native": 267,
+          "extra_native": 0,
+          "different_intervals": 2,
+          "first_different_interval": 939,
+          "reference": {
+            "first_field": 60709,
+            "last_field": 73651,
+            "elapsed_fields": 12942,
+            "fields_without_a_new_update": 2
+          },
+          "native": {
+            "first_field": 60835,
+            "last_field": 73508,
+            "elapsed_fields": 12673,
+            "fields_without_a_new_update": 0
+          }
+        },
+        "6": {
+          "paired": 42042,
+          "exact": 0,
+          "different": 42042,
+          "first_different": 1,
+          "missing_native": 0,
+          "extra_native": 2366,
+          "different_intervals": 142,
+          "first_different_interval": 8267,
+          "reference": {
+            "first_field": 73738,
+            "last_field": 115884,
+            "elapsed_fields": 42146,
+            "fields_without_a_new_update": 105
+          },
+          "native": {
+            "first_field": 73593,
+            "last_field": 118060,
+            "elapsed_fields": 44467,
+            "fields_without_a_new_update": 60
+          }
+        }
+      },
+      "3": {
+        "1": {
+          "paired": 12392,
+          "exact": 11895,
+          "different": 497,
+          "first_different": 37,
+          "missing_native": 0,
+          "extra_native": 0,
+          "different_intervals": 2,
+          "first_different_interval": 3127,
+          "reference": {
+            "first_field": 3085,
+            "last_field": 15477,
+            "elapsed_fields": 12392,
+            "fields_without_a_new_update": 1
+          },
+          "native": {
+            "first_field": 3085,
+            "last_field": 15477,
+            "elapsed_fields": 12392,
+            "fields_without_a_new_update": 1
+          }
+        },
+        "2": {
+          "paired": 14207,
+          "exact": 4453,
+          "different": 9754,
+          "first_different": 1050,
+          "missing_native": 1,
+          "extra_native": 0,
+          "different_intervals": 70,
+          "first_different_interval": 4664,
+          "reference": {
+            "first_field": 15549,
+            "last_field": 29828,
+            "elapsed_fields": 14279,
+            "fields_without_a_new_update": 72
+          },
+          "native": {
+            "first_field": 15549,
+            "last_field": 29757,
+            "elapsed_fields": 14208,
+            "fields_without_a_new_update": 2
+          }
+        },
+        "3": {
+          "paired": 16834,
+          "exact": 0,
+          "different": 16834,
+          "first_different": 1,
+          "missing_native": 258,
+          "extra_native": 0,
+          "different_intervals": 1,
+          "first_different_interval": 6914,
+          "reference": {
+            "first_field": 29914,
+            "last_field": 47006,
+            "elapsed_fields": 17092,
+            "fields_without_a_new_update": 1
+          },
+          "native": {
+            "first_field": 29841,
+            "last_field": 46674,
+            "elapsed_fields": 16833,
+            "fields_without_a_new_update": 0
+          }
+        },
+        "4": {
+          "paired": 13702,
+          "exact": 0,
+          "different": 13702,
+          "first_different": 1,
+          "missing_native": 1,
+          "extra_native": 143,
+          "different_intervals": 9,
+          "first_different_interval": 1655,
+          "reference": {
+            "first_field": 47080,
+            "last_field": 60791,
+            "elapsed_fields": 13711,
+            "fields_without_a_new_update": 9
+          },
+          "native": {
+            "first_field": 46748,
+            "last_field": 60595,
+            "elapsed_fields": 13847,
+            "fields_without_a_new_update": 3
+          }
+        },
+        "5": {
+          "paired": 12876,
+          "exact": 0,
+          "different": 12876,
+          "first_different": 1,
+          "missing_native": 0,
+          "extra_native": 42,
+          "different_intervals": 2,
+          "first_different_interval": 5412,
+          "reference": {
+            "first_field": 60874,
+            "last_field": 73751,
+            "elapsed_fields": 12877,
+            "fields_without_a_new_update": 2
+          },
+          "native": {
+            "first_field": 60679,
+            "last_field": 73596,
+            "elapsed_fields": 12917,
+            "fields_without_a_new_update": 0
+          }
+        },
+        "6": {
+          "paired": 41656,
+          "exact": 0,
+          "different": 41656,
+          "first_different": 1,
+          "missing_native": 0,
+          "extra_native": 872,
+          "different_intervals": 207,
+          "first_different_interval": 842,
+          "reference": {
+            "first_field": 73838,
+            "last_field": 115707,
+            "elapsed_fields": 41869,
+            "fields_without_a_new_update": 214
+          },
+          "native": {
+            "first_field": 73681,
+            "last_field": 116336,
+            "elapsed_fields": 42655,
+            "fields_without_a_new_update": 128
+          }
+        }
+      }
+    },
+    "campaign_picture_method": "Full 352 \u00d7 224 RGB images at the first sampled field of each gameplay update. The longer fixed-input tape holds spare lives at three and keeps the cabinet\u2019s own random seed. Pictures are aligned by stage and update counter. Picture capture samples native VBlank-in. The separate field-by-field RAM audit samples at the original core\u2019s end-of-field scanline. Later stages include the effects of input and random-state divergence.",
+    "aligned_controller_replay": {
+      "method": "Apply the original input for each game update, retain three spare lives, and write the original random seed at each stage entry. The game computes every score. Timings in all_ships and all_stages_video use a separate fixed-refresh input replay with natural seeds.",
+      "routes": {
+        "1": {
+          "stages": {
+            "1": {
+              "paired_scores": 12396,
+              "reference_final_score": 492650,
+              "native_final_score": 492650
+            },
+            "2": {
+              "paired_scores": 14208,
+              "reference_final_score": 821120,
+              "native_final_score": 821120
+            },
+            "3": {
+              "paired_scores": 16938,
+              "reference_final_score": 1305250,
+              "native_final_score": 1305250
+            },
+            "4": {
+              "paired_scores": 13624,
+              "reference_final_score": 1346670,
+              "native_final_score": 1346670
+            },
+            "5": {
+              "paired_scores": 12905,
+              "reference_final_score": 1756170,
+              "native_final_score": 1756170
+            },
+            "6": {
+              "paired_scores": 45166,
+              "reference_final_score": 2724830,
+              "native_final_score": 2724830
+            }
+          },
+          "native_ending_field": 118835,
+          "reference_ending_field": 118915
+        },
+        "2": {
+          "stages": {
+            "1": {
+              "paired_scores": 12395,
+              "reference_final_score": 399030,
+              "native_final_score": 399030
+            },
+            "2": {
+              "paired_scores": 14208,
+              "reference_final_score": 613270,
+              "native_final_score": 613270
+            },
+            "3": {
+              "paired_scores": 16928,
+              "reference_final_score": 1087740,
+              "native_final_score": 1087740
+            },
+            "4": {
+              "paired_scores": 13695,
+              "reference_final_score": 1232040,
+              "native_final_score": 1232040
+            },
+            "5": {
+              "paired_scores": 12941,
+              "reference_final_score": 1629980,
+              "native_final_score": 1629980
+            },
+            "6": {
+              "paired_scores": 42042,
+              "reference_final_score": 3075130,
+              "native_final_score": 3075130
+            }
+          },
+          "native_ending_field": 115760,
+          "reference_ending_field": 115885
+        },
+        "3": {
+          "stages": {
+            "1": {
+              "paired_scores": 12392,
+              "reference_final_score": 527750,
+              "native_final_score": 527750
+            },
+            "2": {
+              "paired_scores": 14208,
+              "reference_final_score": 703680,
+              "native_final_score": 703680
+            },
+            "3": {
+              "paired_scores": 17092,
+              "reference_final_score": 1067020,
+              "native_final_score": 1067020
+            },
+            "4": {
+              "paired_scores": 13703,
+              "reference_final_score": 1189870,
+              "native_final_score": 1189870
+            },
+            "5": {
+              "paired_scores": 12876,
+              "reference_final_score": 2631020,
+              "native_final_score": 2631020
+            },
+            "6": {
+              "paired_scores": 41656,
+              "reference_final_score": 4254650,
+              "native_final_score": 4254650
+            }
+          },
+          "native_ending_field": 115581,
+          "reference_ending_field": 115708
+        }
+      },
+      "paired_scores": 339373,
+      "different_scores": 0,
+      "stage_end_scores_matched": 18
     }
   },
   "platforms": {
@@ -895,8 +1416,35 @@
     ]
   },
   "tested_executables_sha256": {
-    "macOS": "5ae57dedbbccb6c6aa8f0516842547a72eecd03529fbfe5942a52779e088cd3d",
-    "Linux": "68dc7ed6165fde3953facb83a5adcbaf2b8ab9e267400b5e41bebf13d61012c6",
-    "Windows": "51577130c8206dfbd9caf489c3fc9dd0eddd9ecd4ec53f31178c99d048a55909"
+    "macOS": "b437f0be06084570de377448e6e5552b0f200c5f077a70c59c6848a1c11d464d",
+    "Linux": "f337a8aec247c3294a39ea3cb90900dd6c7bd832f41a1a5199e541cc47f648f5",
+    "Windows": "6c4dda64b076a4adcc8310df63117a787a453205d88d80d90a64a67898397a47"
+  },
+  "engine_source_commit": "8f28baaa13a1796035ede94bac8d9505c0b50e29",
+  "reference_binary_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+  "ntsc_gameplay_clock": {
+    "native_scanlines_per_field": 263,
+    "native_ns_per_scanline": 63556,
+    "native_hz": 59.82568709203368,
+    "reference_master_clock": 1746818182,
+    "reference_master_divisor": 61,
+    "reference_cpu_clocks_per_line": 1820,
+    "reference_hz": 59.8261054597089,
+    "method": "Nominal guest raster frequency for 352-dot NTSC gameplay. Host display and compositor pacing are independent."
+  },
+  "distributed_executables_sha256": {
+    "macOS": {
+      "collection": "b437f0be06084570de377448e6e5552b0f200c5f077a70c59c6848a1c11d464d",
+      "original_timing": "b437f0be06084570de377448e6e5552b0f200c5f077a70c59c6848a1c11d464d",
+      "text_segment_sha256": "0333c9019bffb2b836ea4a1697d55a0adb308589614cf90d989558c3eda28d1a"
+    },
+    "Linux": {
+      "collection": "f337a8aec247c3294a39ea3cb90900dd6c7bd832f41a1a5199e541cc47f648f5",
+      "original_timing": "f337a8aec247c3294a39ea3cb90900dd6c7bd832f41a1a5199e541cc47f648f5"
+    },
+    "Windows": {
+      "collection": "6c4dda64b076a4adcc8310df63117a787a453205d88d80d90a64a67898397a47",
+      "original_timing": "6c4dda64b076a4adcc8310df63117a787a453205d88d80d90a64a67898397a47"
+    }
   }
 }

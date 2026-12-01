@@ -3,7 +3,7 @@
 Play the original **ST-V arcade game** and **Sega Saturn edition** natively on Windows, Mac and Linux.
 
 - **Extremely low input lag.** All three ships responded in two frames in our Saturn Stage 1 test, down from four with the original timing.
-- **Hardware accuracy.** Both ports model how the original machines draw each frame and slow down during busy fights.
+- **[Hardware accuracy](qa/FIDELITY.md).** Both ports model how the original machines draw each frame and slow down during busy fights.
 - **Live rank graph.** See the game's hidden difficulty rise and fall over the last minute of play.
 - **CRT filters.** Choose Lottes Fast for curved-screen scanlines or Royale for a softer arcade glow.
 
