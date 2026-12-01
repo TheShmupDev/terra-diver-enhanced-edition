@@ -32,8 +32,9 @@ def player(stats, read):
                  int.from_bytes(read(0x0608dba4, 4), 'big'), int.from_bytes(read(0x06078834, 4), 'big'))
 
 
-def controller(ship):
-    events = {int(f): buttons for f, buttons in (s.split(':', 1) for s in campaign_buttons(ship))}
+def controller(ship, *, steady_fire=False):
+    schedule = campaign_buttons(ship, steady_fire=steady_fire)
+    events = {int(f): buttons for f, buttons in (s.split(':', 1) for s in schedule)}
     held = ''
     tape = []
     for f in range(LAST_FRAME + 1):
@@ -44,7 +45,7 @@ def controller(ship):
 
 def record(args):
     stages = stage_signatures(args.cartridge)
-    tape = controller(args.ship)
+    tape = controller(args.ship, steady_fire=getattr(args, 'steady_fire', False))
     with tempfile.TemporaryDirectory(dir=args.out.parent) as temp:
         work = Path(temp)
         (work / (args.rom.stem + '.stveep')).write_bytes(args.cabinet.read_bytes())
@@ -216,7 +217,7 @@ class StageReplay:
 
 def compare(args):
     stages = load_reference(args.reference, args.ship)
-    tape = controller(args.ship)
+    tape = controller(args.ship, steady_fire=getattr(args, 'steady_fire', False))
     signatures = stage_signatures(args.cartridge)
     command = ['--headless', '--settings', str(ORIGINAL_VIDEO), '--save', '-', '--clock', CLOCK, '--cartridge', str(args.cartridge),
                '--cheat', 'STV:060BDA28=03']
@@ -284,6 +285,7 @@ if __name__ == '__main__':
         for name in names:
             sub.add_argument(name, type=lambda s: Path(s).resolve())
         sub.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
+        sub.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
         if mode == 'compare':
             sub.add_argument('--fixed-refresh', action='store_true',
                              help='play the recorded buttons by refresh from boot and let the game choose each seed')

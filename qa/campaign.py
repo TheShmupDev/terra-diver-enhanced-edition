@@ -10,9 +10,13 @@ CHECKPOINTS = (10000, 22000, 34000, 46000, 58000, 70000, 82000, 94000, 106000,
                *range(116000, 152001, 2000), 160000, 170000, LAST_FRAME)
 
 
-def campaign_input(alternate_weapons=False):
+def campaign_input(alternate_weapons=False, *, steady_fire=False):
     events = {1450: 'START', 1460: '', 1670: 'START', 1680: '', 1850: 'A', 1860: '',
               2050: 'A', 2060: '', 2290: 'A', 2300: ''}
+    if steady_fire:
+        if alternate_weapons:
+            raise ValueError('Steady fire uses only the A button during combat.')
+        return ','.join(f'{frame}:{buttons}' for frame, buttons in events.items()) + ',2980:A'
     last = ''
     for frame in range(2980, LAST_FRAME, 10):
         phase = (frame - 2980) % 300

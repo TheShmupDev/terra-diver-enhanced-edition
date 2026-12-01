@@ -67,10 +67,10 @@ def credit_reset(previous_tick, previous_stock, stats):
     return bool(previous_tick) and previous_stock == 0 and stats[0x8c] > 0 and not any(stats[0xc:0x10])
 
 
-def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassisted=False):
+def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassisted=False, *, steady_fire=False):
     stage_ids = signatures()
     intro = presses(INTRO + (',' + MENU[ship] if MENU[ship] else ''))
-    route = presses(campaign_input(alternate_weapons))
+    route = presses(campaign_input(alternate_weapons, steady_fire=steady_fire))
     stages_seen = []
     stage = None
     previous_tick = previous_stock = None
@@ -313,15 +313,17 @@ if __name__ == '__main__':
         parser.add_argument('--unassisted', action='store_true',
                             help='use the normal life stock and follow the credit through game over or the ending')
         if mode == 'record':
-            parser.add_argument('--alternate-weapons', action='store_true',
+            controls = parser.add_mutually_exclusive_group()
+            controls.add_argument('--alternate-weapons', action='store_true',
                                 help='also use the C button, move vertically and bomb throughout the run')
+            controls.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
     args = cli.parse_args()
     if args.mode == 'record':
         # Publish the capture only after the game reaches its ending.
         with tempfile.TemporaryDirectory(dir=args.output.parent) as work:
             capture = Path(work) / 'campaign.csv.gz'
             record(args.core.resolve(), args.bios.resolve(), args.cue.resolve(), args.ship, capture,
-                   args.alternate_weapons, args.unassisted)
+                   args.alternate_weapons, args.unassisted, steady_fire=args.steady_fire)
             os.replace(capture, args.output)
     else:
         if not compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.output,

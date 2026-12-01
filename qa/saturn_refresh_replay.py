@@ -13,11 +13,11 @@ from saturnrecomp import agent
 POWER_ON_CLOCK = '1997-01-28T11:59:48.329069778'
 
 
-def compare(binary, cue, trace, ship, alternate_weapons):
+def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False):
     # record() sends the first combat button (script field 2980) on original
     # field 4871. The reference BIOS and drive have a longer startup sequence.
     changes = {int(field) + 1891: keys for field, keys in
-               (s.split(':', 1) for s in campaign_input(alternate_weapons).split(','))
+               (s.split(':', 1) for s in campaign_input(alternate_weapons, steady_fire=steady_fire).split(','))
                if int(field) >= 2980}
     original = iter(reference_stages(trace))
     overlays = signatures()
@@ -105,11 +105,14 @@ if __name__ == '__main__':
     for name in ('binary', 'cue', 'reference', 'output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--ship', required=True, type=int, choices=(1, 2, 3))
-    parser.add_argument('--alternate-weapons', action='store_true')
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--alternate-weapons', action='store_true')
+    controls.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
     parser.add_argument('--require-match', action='store_true',
                         help='fail if any score, controller input, update count or refresh differs')
     args = parser.parse_args()
-    result = compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.alternate_weapons)
+    result = compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.alternate_weapons,
+                     steady_fire=args.steady_fire)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     for stage, item in result['stages'].items():
         print(f"{stage} ended at {item['stage_end_score']:,} (original {item['reference_stage_end_score']:,}).")

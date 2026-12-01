@@ -5,6 +5,7 @@ import csv
 import gzip
 import hashlib
 import json
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -67,24 +68,26 @@ def saturn_ending(recording, replay):
                 original_score=int(last[columns.index('score')]), native_score=replay['score_before_ending'])
 
 
-def run_route(task):
+def run_route(task, *, steady_fire=False):
     edition, ship, alternate, binary, media, recording = task
     if edition == 'Saturn':
-        replay = saturn_refresh_replay.compare(binary, media, recording, ship, alternate)
+        replay = saturn_refresh_replay.compare(binary, media, recording, ship, alternate, steady_fire=steady_fire)
         stages = saturn_scores(replay)
         ending = saturn_ending(recording, replay)
     else:
         with TemporaryDirectory() as temp:
             output = Path(temp) / 'replay.json'
             stv_score_replay.compare(argparse.Namespace(binary=binary, cartridge=media, reference=recording,
-                                                       ship=ship, fixed_refresh=True, out=output, video_out=None))
+                                                       ship=ship, fixed_refresh=True, steady_fire=steady_fire,
+                                                       out=output, video_out=None))
             replay = json.loads(output.read_text())
         stages = stv_scores(replay)
         clear = replay['stages'][-1]
         ending = dict(original_refresh=clear['reference_clear_field'], native_refresh=clear['clear_field'],
                       original_score=clear['reference_clear_score'], native_score=clear['clear_score'])
     final_matched = ending['native_score'] == ending['original_score']
-    return dict(edition=edition, ship=ship, weapons='alternate' if alternate else 'primary',
+    weapons = 'alternate' if alternate else 'primary'
+    return dict(edition=edition, ship=ship, weapons='steady fire' if steady_fire else weapons,
                 recording_sha256=sha256(recording), stages=stages,
                 ending=ending, final_score_matched=final_matched,
                 all_scores_matched=final_matched and len(stages) == 6 and all(row['exact'] for row in stages))
@@ -96,24 +99,30 @@ def main():
         cli.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
     cli.add_argument('output', type=Path)
     cli.add_argument('--jobs', type=int, default=3)
+    cli.add_argument('--steady-fire', action='store_true',
+                     help='check the two stationary S.O.Q.-004 recordings with A held throughout combat')
     args = cli.parse_args()
     if args.jobs < 1:
         cli.error('--jobs must be positive')
-    tasks = []
-    for alternate in (False, True):
+    if args.steady_fire:
+        tasks = [('Saturn', 1, False, args.saturn_binary, args.cue, args.saturn_recordings / 'steady-saturn-original.csv.gz'),
+                 ('ST-V', 1, False, args.stv_binary, args.cartridge, args.stv_recordings / 'steady-stv-original.csv.gz')]
+    else:
+        tasks = []
+        for alternate in (False, True):
+            for ship in (1, 2, 3):
+                name = f'{"alt-disc" if alternate else "with-rank"}-{ship}.csv.gz'
+                tasks.append(('Saturn', ship, alternate, args.saturn_binary, args.cue, args.saturn_recordings / name))
         for ship in (1, 2, 3):
-            name = f'{"alt-disc" if alternate else "with-rank"}-{ship}.csv.gz'
-            tasks.append(('Saturn', ship, alternate, args.saturn_binary, args.cue, args.saturn_recordings / name))
-    for ship in (1, 2, 3):
-        name = 'arcade-campaign-ref.csv.gz' if ship == 1 else f'cabinet-original-{ship}.csv.gz'
-        tasks.append(('ST-V', ship, False, args.stv_binary, args.cartridge, args.stv_recordings / name))
+            name = 'arcade-campaign-ref.csv.gz' if ship == 1 else f'cabinet-original-{ship}.csv.gz'
+            tasks.append(('ST-V', ship, True, args.stv_binary, args.cartridge, args.stv_recordings / name))
     for *_, recording in tasks:
         if not recording.is_file():
             cli.error(f'Missing reference recording {recording}')
     binaries = {'Saturn': args.saturn_binary, 'ST-V': args.stv_binary}
     hashes = {edition: sha256(path) for edition, path in binaries.items()}
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        routes = list(pool.map(run_route, tasks))
+        routes = list(pool.map(partial(run_route, steady_fire=args.steady_fire), tasks))
     if any(sha256(path) != hashes[edition] for edition, path in binaries.items()):
         raise RuntimeError('A game binary changed during the campaign runs.')
     exact = all(route['all_scores_matched'] for route in routes)

@@ -220,12 +220,13 @@ def compare(args):
             or any(diffs.values()) or any(pixels.values()))
 
 
-def campaign_buttons(ship=1):
+def campaign_buttons(ship=1, *, steady_fire=False):
     from campaign import campaign_input
     buttons = ['1950:X', '1960:', '2050:START', '2060:', '2300:A', '2310:']
     for field in (2180, 2210)[:ship - 1]:
         buttons.extend((f'{field}:RIGHT', f'{field + 10}:'))
-    buttons.extend(e for e in campaign_input(True).split(',') if int(e.split(':')[0]) >= 2980)
+    combat = campaign_input(not steady_fire, steady_fire=steady_fire)
+    buttons.extend(e for e in combat.split(',') if int(e.split(':')[0]) >= 2980)
     return sorted(buttons, key=lambda event: int(event.partition(':')[0]))
 
 
