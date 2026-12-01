@@ -230,7 +230,10 @@ class FirmwareBody(ShipBody):
             lines[1:1] = ["    const auto scene = ld8(0x0608DA80u);",
                           "    const bool attract = scene == 7 || scene == 12 || scene == 14;"]
             self.locations = [(a, i + 2, kind) for a, i, kind in self.locations]
-        charge_combat_blocks(self, lines)
+        # The direct decoder charges cartridge time per literal and per token.
+        # Its back-references read the output buffer in work RAM.
+        direct_decoder = self.img.base == 0x06004000 and self.f.entry == 0x0600472c
+        charge_combat_blocks(self, lines, (0x0600475c, 0x0600476a) if direct_decoder else ())
         if self.img.base == 0x06004000 and self.f.entry == 0x06012206:
             # JUET uses the same dispatcher for the introduction and live play.
             # The stage counter becomes nonzero when the first update finishes.

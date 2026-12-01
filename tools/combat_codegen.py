@@ -17,7 +17,7 @@ def issue_cost(instruction):
     return 2 if op in ("ldc", "stc", "tas.b") else 1
 
 
-def charge_combat_blocks(body, lines):
+def charge_combat_blocks(body, lines, timed_byte_reads=()):
     # A label, a delay-slot branch, or a translated tail can end a block.
     # Keep each instruction's original map index for the trace debugger.
     block_start = previous_line = None
@@ -30,7 +30,13 @@ def charge_combat_blocks(body, lines):
                 lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
             block_start, block_units = index, 0
         instruction = body.ops[address]
-        block_units += issue_cost(instruction)
+        if address in timed_byte_reads:
+            # The transfer clock already accounts for this bus access. The
+            # SH-2 still issues the load and increments its source pointer.
+            assert instruction.op == "mov.b" and instruction.text.startswith("mov.b @r5+,")
+            block_units += 1
+        else:
+            block_units += issue_cost(instruction)
         if instruction.delay:
             block_units += issue_cost(body.img.insn(address + 2))
         lines[index] = lines[index].replace("SH2_POLL(c);", "terra_timing::branch_poll(c);")

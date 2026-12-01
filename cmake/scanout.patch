@@ -1,36 +1,85 @@
 --- a/video.cpp
 +++ b/video.cpp
-@@ -67,6 +67,14 @@
+@@ -23,9 +23,8 @@
+ #include <string>
+ #include <vector>
+
+-// A line is 1708 cycles of φ at the master clock over 65 (1820 over 61 in 352-dot mode, the same
+-// time), as Mednafen counts it.
+-static const uint64_t kLineNs = 63556;
++#include "ntsc_raster.h"
++static ntsc_raster::Clock raster;
+ static const int kLines = 263;
+ static uint64_t g_line_abs;                      // raster lines since power-on
+ static uint64_t g_vblanks;
+@@ -37,7 +36,7 @@
+
+ uint64_t sat_vblanks() { return g_vblanks; }
+ uint64_t video_frame_changes() { return vdp1_frame_changes(); }
+-uint64_t video_frame_ns() { return kLineNs * kLines; }
++uint64_t video_frame_ns() { return ntsc_raster::start(kLines); }
+ uint64_t video_draws() { return vdp1_draws(); }
+
+ static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
+@@ -66,6 +65,14 @@
+     const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
  }
-
-+#include "ntsc_raster.h"
++
 +static uint64_t scanout_line_at(uint64_t now, uint64_t& elapsed_ns) {
-+    elapsed_ns = now % kLineNs;
-+    return now / kLineNs;
++    const uint64_t line = raster.line_number(now);
++    elapsed_ns = now < raster.origin_ns ? 0 : now - raster.line_time(line);
++    return line;
 +}
 +
 +#include "saturn_scanout.inc"
-+
+
  static bool listed(const std::string& list, const std::string& item) {
      return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
+@@ -117,19 +124,23 @@
  }
-@@ -127,8 +135,12 @@
+
+ uint64_t video_next_blanking_line(uint64_t now) {
+-    uint64_t m = now / kLineNs + 1;
++    uint64_t m = raster.line_number(now) + 1;
+     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+-    return m * kLineNs;
++    return raster.line_time(m);
+ }
+
+ void video_tick(uint64_t now) {
+-    uint64_t target = now / kLineNs;
++    uint64_t target = raster.line_number(now);
      while (g_line_abs < target) {
          ++g_line_abs;
          int line = (int)(g_line_abs % kLines);
 -        if (line == 0) { scu_raise(IRQ_VBLANK_OUT); scu_frame_event(1); }
 -        if (line == 1) vdp1_vblank_out();       // the first HBlank after VBlank-OUT, as Mednafen decides
+-        if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
 +        if (line == 0) {
 +            scanned_lines = 0;
 +            scu_raise(IRQ_VBLANK_OUT);
 +            scu_frame_event(1);
 +            vdp1_vblank_out();
 +        }
-         if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
++        if (line == display_lines()) vblank_in(raster.line_time(g_line_abs));
          scu_raise(IRQ_HBLANK_IN);
          scu_line(line);
-@@ -177,10 +189,19 @@
+         if (line == 0) break;                   // VBlank-OUT's handler runs before line 1 comes
+@@ -161,8 +172,10 @@
+     if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
+         int line = (int)(g_line_abs % kLines);
+         // HBLANK: the last sixth of every line (about 10.9 of NTSC's 63.6 us)
+-        const uint64_t line_ns = kLineNs;
+-        bool hblank = sat_now() % line_ns >= line_ns - line_ns / 6;
++        const auto now = sat_now();
++        const auto beam = raster.line_number(now);
++        const uint64_t line_ns = raster.line_time(beam + 1) - raster.line_time(beam);
++        bool hblank = raster.elapsed_in_line(now) >= line_ns - line_ns / 6;
+         uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
+         set16(g_vdp2_regs, 0x04, tvstat);
+         set16(g_vdp2_regs, 0x0A, (uint16_t)line);
+@@ -177,10 +190,21 @@
          vdp1_before_cpu_write();
      }
      uint32_t off;
@@ -53,5 +102,7 @@
 +
 +void video_state(State& s) {
 +    s(g_line_abs), s(g_vblanks);
++    if (s.loading) raster.restore_rounded_clock(g_line_abs);
 +    scanout_state(s);
++    if (!s.loading || s.pos < s.data.size()) s(raster.origin_ns);
 +}

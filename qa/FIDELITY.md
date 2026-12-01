@@ -2,7 +2,40 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Local build, 1 December 2026
+## Six stages on the original refresh schedule, 1 December 2026
+
+All nine routes reached the ending using the existing reference recordings. The game chose each stage's random seed. Both machines held three spare lives on Normal difficulty. Saturn aligned the first playable update once to account for the shorter native boot, then kept the original button schedule through all six stages. ST-V used the original schedule from boot. Both replay drivers sampled at the reference core's end-of-field scanline.
+
+| Edition and route | Ship | First Stage 2 update on a different refresh | Original final score | Native final score | Ending difference in refreshes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Saturn primary | S.O.Q.-004 | 4,717 | 3,277,630 | 2,570,430 | +1,183 |
+| Saturn primary | S.O.Q.-010 | None | 2,985,150 | 2,130,570 | −866 |
+| Saturn primary | S.O.Q.-025 | 4,749 | 1,487,250 | 1,391,190 | −3,164 |
+| Saturn alternate | S.O.Q.-004 | 4,708 | 3,587,170 | 1,966,210 | +4,737 |
+| Saturn alternate | S.O.Q.-010 | None | 1,728,490 | 3,395,580 | −5,278 |
+| Saturn alternate | S.O.Q.-025 | 4,702 | 2,572,990 | 2,232,620 | +4,244 |
+| ST-V Arcade | S.O.Q.-004 | 7,142 | 2,724,830 | 2,672,930 | −1,039 |
+| ST-V Arcade | S.O.Q.-010 | 4,666 | 3,075,130 | 2,130,670 | +216 |
+| ST-V Arcade | S.O.Q.-025 | 4,664 | 4,254,650 | 2,935,450 | +203 |
+
+A positive ending difference means the port finished late. Saturn measures the last playable update, and ST-V measures entry into the ending scene. All nine Stage 1 scores match. Saturn S.O.Q.-010 also matches through Stage 2 on both routes. That gives **8/36 Saturn and 3/18 ST-V stage-end scores**, with **0/9 matching final scores**. [Stage scores, refresh differences and recording hashes](fixed-refresh-results.json)
+
+Saturn now schedules each scanline using the original fraction of 572,000/9 nanoseconds. On the primary S.O.Q.-004 route, the ending moved 212 refreshes closer and the final score moved 128,860 points closer to the original. On ST-V, removing a second charge for reading compressed graphics bytes moved S.O.Q.-004's first Stage 2 refresh difference from update 5,763 to 7,142. Its first score difference is still at update 7,582. All three ST-V routes reproduced build `126fcb3`'s final scores and ending refreshes. The earliest remaining Stage 2 difference on each edition is one refresh early, on S.O.Q.-025 at update 4,664 in ST-V and update 4,702 on the alternate Saturn route.
+
+On Saturn's alternate S.O.Q.-025 route, Stage 2 update 4,701 set the ready flag at `0x0607AE04` on scanline 257 in the port and 262 in the reference. The original still showed update 4,701 on refresh 21,904, when the port had already reached 4,702. On ST-V, update 4,663 set the equivalent flag at `0x060788CC` on native scanline 219. The cartridge reached that write on scanline 2 of the following field. Its counter reached 4,664 on refresh 20,213, one refresh after the port.
+
+A separate run aligned buttons to gameplay updates and supplied the recorded stage-entry seed. All 683,475 Saturn and 339,373 ST-V score updates matched. The intervals between adjacent gameplay updates differed 300 times on Saturn and 248 times on ST-V. The Saturn post-credits test also matched all 801 pictures and all 12,544 bytes of the Stage 6 turret texture. Ōbu matched its recorded PS1 ship checks and reached the ending on both Sega editions using prepared Sega media.
+
+Each fixed-refresh check takes the matching recording and prepared Sega media.
+
+```sh
+python3 qa/saturn_refresh_replay.py BINARY CUE REFERENCE.csv.gz OUTPUT.json --ship N --require-match
+python3 qa/stv_score_replay.py compare BINARY CARTRIDGE REFERENCE.csv.gz OUTPUT.json --ship N --fixed-refresh --require-exact-timing
+```
+
+Use `--alternate-weapons` for the Saturn alternate recording. Both commands write the per-stage results and return a failing status when the comparison differs.
+
+## Build 126fcb3, 1 December 2026
 
 The same three Sega ships played all six stages on six Saturn routes and three arcade routes. The aligned comparison holds spare lives at three, applies buttons on the matching gameplay update and uses the reference seed at each stage entry. To reproduce the original timing, turn off **Reduce input lag** on Saturn and **Reduce sprite lag** on ST-V Arcade. A picture counts only when every visible RGB pixel matches. A differing interval means the two games took different numbers of refreshes between adjacent gameplay updates in the same stage.
 
@@ -43,7 +76,7 @@ All six Saturn routes enter Stage 2 on the original refresh after the stage-load
 
 The Saturn fixed-refresh check reuses the existing reference recordings. Run `python3 qa/saturn_refresh_replay.py BINARY CUE REFERENCE.csv.gz OUTPUT.json --ship N` and add `--alternate-weapons` for the alternate route. The optional `--require-match` flag returns a failing exit status if the score, input, update count or refresh differs.
 
-On the separate 5,400-update arcade test, timing, ship, position, lives, bombs, score, rank and random state all matched. The current build matched 5,008 complete pictures, previously 5,017. Across those pictures 335,141 of 425,779,200 pixels differed, previously 351,668. The PS1 ship checks use prepared Sega media and recorded ship measurements. Ōbu reached the ending in both editions. [Results by ship, route and stage](refresh-parity-results.json)
+On the separate 5,400-update arcade test, timing, ship, position, lives, bombs, score, rank and random state all matched. This build matched 5,008 complete pictures, previously 5,017. Across those pictures 335,141 of 425,779,200 pixels differed, previously 351,668. The PS1 ship checks use prepared Sega media and recorded ship measurements. Ōbu reached the ending in both editions. [Results by ship, route and stage](refresh-parity-results.json)
 
 ## Previously packaged Saturn build
 

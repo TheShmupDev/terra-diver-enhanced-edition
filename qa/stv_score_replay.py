@@ -1,4 +1,4 @@
-"""Compare JUET gameplay at equal controller updates and stage-entry random seeds."""
+"""Compare a JUET campaign using aligned updates or the original controller refreshes."""
 
 import argparse
 import csv
@@ -137,9 +137,10 @@ def video_trace(path):
 
 
 class StageReplay:
-    def __init__(self, stage, number, field, game):
+    def __init__(self, stage, number, field, game, fixed_refresh=False):
         self.stage = stage
         self.entry = field
+        self.fixed_refresh = fixed_refresh
         self.initial_rng = game.read32(0x06078834)
         self.previous_tick = 0
         self.previous_field = None
@@ -147,6 +148,8 @@ class StageReplay:
                            reference_seed=stage.updates[0].rng, reference_clear_score=stage.clear_score,
                            reference_clear_field=stage.clear_field, different_update_intervals=0,
                            first_timing_difference=None, differences={}, first_differences={})
+        if fixed_refresh:
+            self.report['first_refresh_difference'] = None
 
     def clear(self, field, game):
         self.report.update(clear_score=game.read32(0x060bda30), clear_field=field,
@@ -168,7 +171,8 @@ class StageReplay:
         stage, report = self.stage, self.report
         stats = game.read(0x060bd99c, 0x98)
         tick = int.from_bytes(stats[12:16], 'big')
-        self.sync_seed(tick, game)
+        if not self.fixed_refresh:
+            self.sync_seed(tick, game)
         if not tick:
             return stage.entry + field - self.entry
         pad_field = stage.last_fields[min(tick, len(stage.updates)) - 1]
@@ -176,6 +180,14 @@ class StageReplay:
             return pad_field
         if tick < self.previous_tick:
             raise ValueError(f"Native Stage {report['stage']} update counter went backwards.")
+        if self.fixed_refresh and tick == 1:
+            if stats[0x5a] != stage.updates[0].ship:
+                raise ValueError(f"Wrong native pilot at Stage {report['stage']}.")
+            report['native_first_update_seed'] = game.read32(0x06078834)
+        if self.fixed_refresh and tick <= len(stage.updates) and report['first_refresh_difference'] is None:
+            original = stage.first_fields[tick - 1]
+            if field != original:
+                report['first_refresh_difference'] = dict(tick=tick, native_field=field, original_field=original)
         if self.previous_field is not None and tick == self.previous_tick + 1 and tick <= len(stage.updates):
             actual = field - self.previous_field
             expected = stage.first_fields[tick - 1] - stage.first_fields[tick - 2]
@@ -211,12 +223,13 @@ def compare(args):
     reports = []
     active = None
     last_pad = ''
+    fixed = getattr(args, 'fixed_refresh', False)
+    phase_field = 1 if fixed else stages[0].last_fields[0] - 1
     with tempfile.TemporaryDirectory() as temp, agent.start(str(args.binary), command, temp) as game, \
             video_trace(args.video_out) as video:
         for field in range(1, LAST_FRAME + 1):
-            if field == stages[0].last_fields[0] - 1:
-                # Sample RAM at the reference blanking scanline. The video
-                # option latches each picture when its visible field finishes.
+            if field == phase_field:
+                # The recorder returns at field end, after the visible picture.
                 game._ask('sample-phase field-end-video' if video else 'sample-phase field-end')
             pad_field = field
             if field >= 2980:
@@ -229,19 +242,20 @@ def compare(args):
                     if overlay == len(reports) + 1:
                         if active:
                             active.clear(field, game)
-                        active = StageReplay(stages[overlay - 1], overlay, field, game)
+                        active = StageReplay(stages[overlay - 1], overlay, field, game, fixed)
                         reports.append(active.report)
                     if active and overlay == len(reports):
                         pad_field = active.sample(field, game, video)
-            held = tape[pad_field]
+            held = tape[field if fixed else pad_field]
             if held != last_pad:
                 game.pad(held)
                 last_pad = held
             game.step()
         else:
             raise ValueError('Native campaign did not reach the ending.')
-    if len(reports) != 6 or any('native_seed_before_sync' not in row for row in reports):
-        raise ValueError('The native trace did not complete six seeded stages.')
+    seed_key = 'native_first_update_seed' if fixed else 'native_seed_before_sync'
+    if len(reports) != 6 or any(seed_key not in row for row in reports):
+        raise ValueError('The native trace did not complete all six stages with a recorded seed.')
     for row in reports:
         row['missing'] = row['reference_updates'] - row['paired']
         print(f"Stage {row['stage']}: {row['clear_score']:,} points "
@@ -249,9 +263,13 @@ def compare(args):
               f"{row['differences'].get('score', 0):,} score differences, "
               f"{row['different_update_intervals']:,} differing update intervals, "
               f"clear {row['clear_refresh_delta']:+d} refreshes from original.", flush=True)
-    args.out.write_text(json.dumps(dict(ship=args.ship, stages=reports), indent=2) + '\n')
+    result = dict(ship=args.ship, stages=reports)
+    if fixed:
+        result['controller_schedule'] = 'original_refresh'
+    args.out.write_text(json.dumps(result, indent=2) + '\n')
     if getattr(args, 'require_exact_timing', False) and any(
-            row['different_update_intervals'] or row['clear_refresh_delta'] for row in reports):
+            row['different_update_intervals'] or row['clear_refresh_delta'] or row.get('first_refresh_difference')
+            for row in reports):
         return True
     return any(row['differences'] or row['missing'] or row['extra'] or row['clear_score'] != row['reference_clear_score']
                for row in reports)
@@ -267,8 +285,10 @@ if __name__ == '__main__':
             sub.add_argument(name, type=lambda s: Path(s).resolve())
         sub.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
         if mode == 'compare':
+            sub.add_argument('--fixed-refresh', action='store_true',
+                             help='play the recorded buttons by refresh from boot and let the game choose each seed')
             sub.add_argument('--require-exact-timing', action='store_true',
-                             help='also fail on a differing adjacent update interval or stage-clear refresh')
+                             help='also fail on differing update intervals, stage-clear refreshes or fixed-schedule updates')
             sub.add_argument('--video-out', type=lambda s: Path(s).resolve(),
                              help='Write the displayed RGB hashes for stv_campaign_video.py report')
     args = cli.parse_args()

@@ -87,7 +87,7 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     // The ending decodes each slide before starting its display timer. The
     // ranking follows a separate upload path when the last slide finishes.
     const bool credit_slide = (first_slide || caller == 0x060E1532u) && menu_overlay_loaded();
-    const unsigned poll_threshold = credit_slide ? 230 : (ranking && menu_overlay_loaded()) ? 224 : 220;
+    const unsigned poll_threshold = credit_slide ? 231 : (ranking && menu_overlay_loaded()) ? 224 : 220;
     // The unattended list uses the demo's tile transfer path. Its three
     // uploads complete one refresh earlier than a menu-speed transfer.
     const unsigned memory_clocks = attract_ranking ? 6u : menu_tiles ? 8u : ranking ? 9u : 16u;

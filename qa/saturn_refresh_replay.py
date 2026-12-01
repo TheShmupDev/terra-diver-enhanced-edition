@@ -20,6 +20,8 @@ def compare(binary, cue, trace, ship, alternate_weapons):
     origin = stage = None
     with tempfile.TemporaryDirectory() as work, agent.start(
             str(binary), native_replay_args(cue, ship), work) as run:
+        # The reference reads RAM and changes the next field's input after retro_run returns.
+        run._ask('sample-phase field-end')
         run.step(3200 - run.vblank)
         for field in range(3200, 160001):
             if run.vblank < field:
