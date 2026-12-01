@@ -176,8 +176,28 @@ export default {
     async fetch(request, env) {
         const response = await pollWorker.fetch(request, env);
         if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
-        return new HTMLRewriter().on('head', {element(head) {
-            head.append('<link rel="icon" href="/favicon.ico?v=82efd816" sizes="16x16 32x32 48x48 64x64">', {html: true});
-        }}).transform(response);
+        const home = new URL(request.url).pathname === '/';
+        let title = '';
+        const rewriter = new HTMLRewriter()
+            .on('head', {element(head) {
+                head.append('<link rel="icon" href="/favicon.ico?v=82efd816" sizes="16x16 32x32 48x48 64x64">', {html: true});
+            }})
+            .on('title', {text(chunk) {
+                title += chunk.text;
+                if (chunk.lastInTextNode) {
+                    chunk.replace(home ? 'ShmupDev' : title.replace(/TheShmupDev$/, 'ShmupDev'), {html: true});
+                    title = '';
+                } else {
+                    chunk.remove();
+                }
+            }})
+            .on('header.mast .site-name', {element(el) { el.setInnerContent('ShmupDev'); }})
+            .on('header.mast nav a[href="/"]', {element(el) { el.setInnerContent('Home'); }})
+            .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
+        if (home) {
+            rewriter.on('main > h1', {element(el) { el.setInnerContent('Home'); }})
+                .on('article#next-recomp', {element(el) { el.remove(); }});
+        }
+        return rewriter.transform(response);
     }
 };

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const site = 'https://shmupdev.com';
 const folder = __dirname;
 const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
-const previous = '<section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section>';
+const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
   modules:[{type:'ESModule',path:'worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:'poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')}],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
@@ -26,6 +26,10 @@ async function submit(choice,proof,cookie='',confirm=false) {
  try{
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();
+     assert(html.includes(route === '/poll' ? '<title>Community poll · ShmupDev</title>' : '<title>ShmupDev</title>'));
+     assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('TheShmupDev'));
+     assert(html.includes('<a href="/">Home</a>') && !html.includes('<a href="/poll">Vote</a>'));
+     if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-rankings"'));
      assert(html.includes('Just show me results') && !html.includes('total vote'));
      assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
    }
