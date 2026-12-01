@@ -29,7 +29,7 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Open Terra Diver\nSaturn and ST-V Arcade download automatically. Tick Include Obu ship for the optional PS1 download.\n'
+            '2. Open Terra Diver\nTick Include Obu ship if you want the optional fourth pilot. Choose Start download to install Saturn and ST-V Arcade.\n'
             'For your own files, use Advanced > Use local files.\n\n'
             '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
             'With Obu installed, enable Fourth ship (Obu) in each game’s Escape menu.\n'

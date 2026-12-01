@@ -5,6 +5,9 @@
 #include <string>
 
 namespace setup {
+SDL_Process *start_curl(const char *const *args, bool capture_output);
+int curl_exit_code(SDL_Process *process, int status);
+
 inline std::string system_curl() {
 #ifdef _WIN32
     const char *system = SDL_getenv("SystemRoot");

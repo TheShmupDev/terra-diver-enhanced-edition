@@ -20,12 +20,12 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     std::vector<const char*> argv;
     for (const auto& arg : arguments) argv.push_back(arg.c_str());
     argv.push_back(nullptr);
-    std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(SDL_CreateProcess(argv.data(), true), SDL_DestroyProcess);
+    std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(start_curl(argv.data(), true), SDL_DestroyProcess);
     if (!process) throw std::runtime_error("Cannot start curl. Install curl to use replay links.");
     int status = -1;
     size_t size = 0;
     std::unique_ptr<void, decltype(&SDL_free)> output(SDL_ReadProcess(process.get(), &size, &status), SDL_free);
-    if (status || !output || size < 3 || size > limit + 3)
+    if (curl_exit_code(process.get(), status) || !output || size < 3 || size > limit + 3)
         throw std::runtime_error("Could not reach the replay server. Please try again.");
     std::string result(static_cast<const char*>(output.get()), size);
     auto http = result.substr(size - 3);

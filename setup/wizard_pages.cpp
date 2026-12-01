@@ -87,13 +87,16 @@ void Wizard::setup_page() {
         ImGui::Spacing();
         if (quick_install && importing != Game::PlayStation)
             obu_checkbox();
+        if (quick_install && button("Pause download"))
+            pause_install(false);
     } else {
+        if (!has_saturn && !has_arcade) body_text("Download the Saturn and ST-V Arcade editions.");
+        else if (!has_saturn) body_text("Download the Saturn edition.");
+        else if (!has_arcade) body_text("Download the ST-V Arcade edition.");
         obu_checkbox();
-        const char *label = !has_saturn && !has_arcade ? "Install Saturn + ST-V Arcade" :
-                            !has_saturn ? "Install Saturn" : !has_arcade ? "Install ST-V Arcade" : "Install Obu";
         if (!has_saturn || !has_arcade || !has_oubu) {
             ImGui::BeginDisabled(has_saturn && has_arcade && !include_oubu);
-            if (button(label, true, {-1, 48})) begin_quick_install();
+            if (button("Start download", true, {-1, 48})) begin_quick_install();
             ImGui::EndDisabled();
         } else {
             body_text("All games installed.", mint);
@@ -104,10 +107,6 @@ void Wizard::setup_page() {
         ImGui::BeginDisabled(import_job.valid() && !quick_install);
         if (button("Use local files"))
             pause_install(true);
-        if (quick_install) {
-            ImGui::SameLine();
-            if (button("Pause downloads")) pause_install(false);
-        }
         ImGui::EndDisabled();
         ImGui::TreePop();
     }
@@ -145,7 +144,7 @@ void Wizard::files_page() {
         }
         if (button("Paste path"))
             show_path = !show_path;
-        if (!ps && button("Download this edition")) start_download();
+        if (!ps && button("Start download")) start_download();
         ImGui::EndDisabled();
         if (show_path) {
             ImGui::SetNextItemWidth(-1);

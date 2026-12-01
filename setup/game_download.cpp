@@ -71,7 +71,7 @@ bool fetch_mirror(const Mirror &mirror, const fs::path &path, uint64_t offset, d
         "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "6", "--connect-timeout", "15",
         "--speed-limit", "1024", "--speed-time", "60", "--max-time", "3600", "--max-filesize",
         size.c_str(), "--output", out.c_str(), mirror.url, nullptr};
-    std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(SDL_CreateProcess(args, false), SDL_DestroyProcess);
+    std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(setup::start_curl(args, false), SDL_DestroyProcess);
     if (!process) throw std::runtime_error("Could not start curl. Install curl or choose local files.");
     int result = -1;
     while (!SDL_WaitProcess(process.get(), false, &result)) {
@@ -87,6 +87,7 @@ bool fetch_mirror(const Mirror &mirror, const fs::path &path, uint64_t offset, d
         SDL_Delay(100);
     }
     check_cancel(p);
+    result = setup::curl_exit_code(process.get(), result);
     if (result == 23) throw std::runtime_error("Could not save the download. Check free space and try again.");
     if (result != 0) return false;
     if (fs::file_size(path) != mirror.bytes) return false;

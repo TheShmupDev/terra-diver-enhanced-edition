@@ -1,6 +1,6 @@
 # Playtest packages
 
-Open the launcher. Setup downloads ST-V Arcade and Saturn automatically. Tick **Include Obu ship (PS1, 232 MiB)** for the optional fourth pilot. When setup finishes, choose **Play Saturn** or **Play ST-V Arcade**.
+Open the launcher. Tick **Include Obu ship (PS1, 232 MiB)** if you want the fourth pilot, then choose **Start download** to install the missing editions. When setup finishes, choose **Play Saturn** or **Play ST-V Arcade**.
 
 To add Obu later, open **Options → Manage downloads**. Enable **Fourth ship (Obu)** in each game’s Escape menu. For local media or individual editions, use **Game setup → Advanced → Use local files**. Saturn uses the Japanese Rev A disc folder, ST-V uses `sokyugrt.zip` and `stvbios.zip`, and Obu uses the Japanese PS1 ISO or BIN/CUE (SLPS-01172).
 
@@ -37,4 +37,4 @@ python3 tools/package_testers.py kit dist/Playtest
 
 ## Check
 
-Start with a fresh profile and leave the PS1 checkbox clear. Let both Sega editions install. Check that its pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** from Escape and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.
+Start with a fresh profile and leave the PS1 checkbox clear. Confirm setup is idle, choose **Start download**, then let both Sega editions install. Check that its pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** from Escape and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.

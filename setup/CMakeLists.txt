@@ -40,7 +40,7 @@ add_library(terra_disc STATIC disc.cpp arcade.cpp oubu.cpp ps_disc.cpp)
 target_link_libraries(terra_disc PRIVATE miniz)
 target_include_directories(terra_disc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_executable(TerraDiverSetup WIN32
-    game_download.cpp main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
+    game_download.cpp system_curl.cpp main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
 target_include_directories(TerraDiverSetup PRIVATE "${imgui}" "${imgui}/backends")

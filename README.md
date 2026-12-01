@@ -44,4 +44,4 @@ Practise attempts leave your regular high scores intact. After loading a slot, s
 
 ## How it runs natively
 
-The build tools translate the game code from the Saturn disc or ST-V cartridge into C++, then compile it into a program your computer runs directly. The port handles graphics, sound and controls. The playtest wizard downloads both Sega editions automatically. Local imports are under **Advanced → Use local files**. The optional PlayStation disc unlocks Ōbu in both editions.
+The build tools translate the game code from the Saturn disc or ST-V cartridge into C++, then compile it into a program your computer runs directly. The port handles graphics, sound and controls. Choose **Start download** in the playtest wizard to install both Sega editions. Local imports are under **Advanced → Use local files**. The optional PlayStation disc unlocks Ōbu in both editions.

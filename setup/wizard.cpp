@@ -69,11 +69,10 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
     refresh_games();
-    show_page(has_saturn || has_arcade ? Page::Ready : Page::Setup);
     include_oubu = preferences.get("setup", "include_oubu", "false") == "true";
     const auto state = preferences.get("setup", "downloads", "");
-    if (state == "active" || (state.empty() && !has_saturn && !has_arcade))
-        begin_quick_install();
+    const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_oubu && !has_oubu));
+    show_page((!has_saturn && !has_arcade) || interrupted ? Page::Setup : Page::Ready);
     load_choices();
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
