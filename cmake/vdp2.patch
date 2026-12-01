@@ -189,7 +189,7 @@
 @@ -124,4 +125,6 @@
      s = Nbg{};
      uint16_t bgon = reg(0x20);
-+    if (roster::any() && roster::available && roster::selecting()) s.roster_layer = n;
++    if (roster::any() && roster::available && roster::selector_display((bgon & 0x1f) == 0x0b)) s.roster_layer = n;
 +    s.device_hud = n == 3 && roster::available && (roster::enabled || roster::any()) && !roster::selecting();
      s.on = bgon >> n & 1;
      s.opaque = bgon >> (8 + n) & 1;
@@ -212,17 +212,18 @@
 +    }
      if (s.bitmap) {
          sx &= (uint32_t)s.bm_w - 1;
-@@ -284,4 +294,9 @@
+@@ -284,4 +294,10 @@
      int type = spctl & 0xF;
      bool window = spctl >> 4 & 1;
 +    const bool oubu_ink = roster::available && roster::any() && ((d & 0xff00) == roster::select_ink ||
-+                          ((d & 0xfff0) == roster::flight_ink && (d & 15)));
++                          (((d & 0xfff0) == roster::flight_ink || (d & 0xff00) == roster::launch_ink) && (d & 15)));
 +    const uint16_t original_ink = d;
 +    if (roster::trail_pixel(d)) d = 0x3f - (d - roster::trail_ink);
-+    else if (oubu_ink) d = ((d & 0xff00) == roster::select_ink ? 0x400 : 0x40) | (d & 255);
++    else if (oubu_ink) d = (d & 0xff00) == roster::select_ink ? 0x400 | (d & 255) :
++                           (d & 0xff00) == roster::launch_ink ? 0x100 | (d & 15) : 0x40 | (d & 15);
      bool mixed = spctl >> 5 & 1;
      int ccmode = spctl >> 12 & 3, ccnum = spctl >> 8 & 7;
-@@ -314,4 +329,5 @@
+@@ -314,4 +330,5 @@
          uint32_t caos = (uint32_t)(reg(0xE6) >> 4 & 7) << 8;
          p.rgb = cram(dc + caos, &msb);
 +        if (oubu_ink || roster::trail_pixel(original_ink)) p.rgb = rgb555(roster::sprite_colour(original_ink));

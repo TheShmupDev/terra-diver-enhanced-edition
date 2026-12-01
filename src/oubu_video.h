@@ -5,20 +5,66 @@
 #include <algorithm>
 
 namespace roster {
-constexpr uint32_t select_texture = 0x100000, flight_texture = 0x200000;
-constexpr uint16_t select_ink = 0x7a00, flight_ink = 0x7900;
+constexpr uint32_t select_texture = 0x100000, flight_texture = 0x200000, launch_texture = 0x300000;
+constexpr uint16_t select_ink = 0x7a00, flight_ink = 0x7900, launch_ink = 0x7b00;
+
+// Both games enter the launch loader before the confirmed pilot card is blanked.
+inline bool selector_display(bool pilot_planes = true) {
+    return selecting() || (pilot_planes && ld16(scene()) == 0x0400);
+}
 
 inline unsigned little_colour(size_t bank, unsigned index) {
     auto p = card.data() + bank + 2 * index;
     return p[0] | (unsigned(p[1]) << 8);
 }
 
+struct LaunchCell {
+    unsigned frame;
+    std::array<unsigned, 8> light;
+};
+inline std::array<LaunchCell, 2> launch_cells;
+
+// The lift streams a separate 64x64 hull for each pilot. Use its wing span
+// to follow the bank out of the shaft and its lighting to shade the PS1 hull.
+inline void prepare_launch_cell(unsigned player, const uint8_t* hull) {
+    auto& cell = launch_cells[player];
+    // Mean RGB555 luminance of each eight-row band under the shaft lights.
+    constexpr unsigned lit[] = {40, 32, 70, 59, 65, 78, 82, 88};
+    unsigned left = 64, right = 0;
+    for (unsigned band = 0; band < cell.light.size(); ++band) {
+        unsigned light = 0, count = 0;
+        for (unsigned i = band * 512; i < (band + 1) * 512; ++i) {
+            const unsigned index = hull[i];
+            if (!index) continue;
+            const auto* rgb = g_vdp2_cram + (0x100 + index) * 2;
+            const unsigned c = (unsigned(rgb[0]) << 8) | rgb[1];
+            light += 2 * (c & 31) + 4 * ((c >> 5) & 31) + ((c >> 10) & 31);
+            ++count;
+            left = std::min(left, i % 64);
+            right = std::max(right, i % 64);
+        }
+        cell.light[band] = count ? std::clamp(15 * light / (lit[band] * count), 4u, 15u) : 15;
+    }
+    const int width = int(right) - int(left) + 1;
+    cell.frame = std::clamp(54 - width, 0, 8);
+}
+
 inline void sprite(uint32_t& address, uint16_t& colour, uint16_t control, int w, int h,
                    const uint8_t* vram) {
     if (!any() || !available) return;
-    if (w == 160 && h == 120 && colour == 0x400 && selecting() && pilot(bool(control & 0x10))) {
+    if (w == 160 && h == 120 && colour == 0x400 && selector_display() && pilot(bool(control & 0x10))) {
         address = select_texture;
         colour = select_ink;
+        return;
+    }
+    if (w == 64 && h == 64 && colour == 0x100 && ld8(scene()) == 4 &&
+        (address == 0x37440 || address == 0x36440)) {
+        const unsigned player = address == 0x36440;
+        if (pilot(player)) {
+            prepare_launch_cell(player, vram + address);
+            address = launch_texture + player;
+            colour = launch_ink;
+        }
         return;
     }
     if (w != 40 || h != 40 || address > 0x80000 - 1600 ||
@@ -46,6 +92,20 @@ inline void sprite(uint32_t& address, uint16_t& colour, uint16_t control, int w,
 }
 
 inline uint8_t sample(uint32_t address, unsigned index) {
+    if (address >= launch_texture) {
+        const auto& cell = launch_cells[address - launch_texture];
+        // The PS1 animation is centred in a padded 40x40 cell. Scale around
+        // its centre so the original nozzle stays over the moving exhaust.
+        const unsigned x = 4 + (index % 64) * 8 / 7, y = 4 + (index / 64) * 8 / 7;
+        const auto* dot = frames.data() + cell.frame * 1600 + y / 2 * 40 + x / 2;
+        // Scale2x keeps the PS1 palette and smooths the wing diagonals.
+        unsigned ink = *dot;
+        if (dot[-1] != dot[1] && dot[-40] != dot[40]) {
+            const auto across = dot[(x & 1) ? 1 : -1];
+            if (across == dot[(y & 1) ? 40 : -40]) ink = across;
+        }
+        return ink ? (cell.light[index / 512] << 4) | ink : 0;
+    }
     if (address >= flight_texture)
         return frames[address - flight_texture + index];
     // The native selector stretches and rotates its blue 160x120 cell. Fit
@@ -63,7 +123,13 @@ inline uint16_t sprite_colour(uint16_t ink) {
     }
     if ((ink & 0xff00) == select_ink) return uint16_t(little_colour(ship_palette, ink & 255));
     const auto* p = frames.data() + 128000 + ((ink & 15) - 1) * 2;
-    return uint16_t(p[0] << 8 | p[1]);
+    const uint16_t rgb = uint16_t(p[0] << 8 | p[1]);
+    if ((ink & 0xff00) == launch_ink) {
+        const unsigned brightness = (ink >> 4) & 15;
+        const auto channel = [&](unsigned shift) { return (((rgb >> shift) & 31) * brightness + 7) / 15; };
+        return uint16_t(0x8000 | channel(0) | channel(5) << 5 | channel(10) << 10);
+    }
+    return rgb;
 }
 
 // A negative result retains the Sega layer. Zero is transparent, and bit 15

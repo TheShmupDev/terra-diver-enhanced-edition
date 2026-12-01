@@ -21,6 +21,43 @@ def portrait(frame):
                     for y in range(135, 199))
 
 
+def check_confirmation(game, edition):
+    game.pad("A")
+    game.step(3)
+    game.pad("")
+    game.step(39)
+    confirmed = game.frame()
+    loader_frames = 0
+    scene = 0x0608da80 if edition == "arcade" else 0x0608ffb8
+    for _ in range(60):
+        game.step()
+        if not game.read(0x25f80000, 1)[0] & 0x80:
+            break  # The game has blanked the display for loading.
+        if game.read(scene, 2) != b"\x04\x00":
+            continue
+        frame = game.frame()
+        assert portrait(frame) == portrait(confirmed), (edition, "confirmed pilot changed")
+        for y in range(4, 27):  # The ship's nose, above the confirmation stamp.
+            start = (y * frame.width + 110) * 3
+            assert frame.rgb[start:start + 390] == confirmed.rgb[start:start + 390], (edition, "confirmed ship changed")
+        loader_frames += 1
+    assert loader_frames, (edition, "missed the last visible selector frame")
+
+
+def check_launch(frame, player, fourth):
+    centre = (101, 250)[player]
+    gold = blue = 0
+    for y in range(101, 145):
+        for x in range(centre - 20, centre + 21):
+            r, g, b = frame.pixel(x, y)
+            gold += r >= 80 and g >= 56 and r > g and g > 2 * b
+            blue += b >= 64 and 5 * b > 7 * max(r, g)
+    if fourth:
+        assert gold > 230 and blue < 15, (player, "expected Ou-bu", gold, blue)
+    else:
+        assert blue > 120, (player, "expected blue ship", gold, blue)
+
+
 def exercise(engine, media, arcade, root, library):
     if arcade:
         args = ["--cartridge", media]
@@ -60,6 +97,10 @@ def exercise(engine, media, arcade, root, library):
                     press(game, "LEFT")
                     assert portrait(game.frame()) == cards[3], (edition, "reverse wrap")
                     game.frame().save_png(folder / "oubu.png")
+                    check_confirmation(game, edition)
+                    game.step(400)
+                    check_launch(game.frame(), 0, True)
+                    game.frame().save_png(folder / "launch.png")
                 continue
 
             if mode == "late-join":
@@ -90,7 +131,12 @@ def exercise(engine, media, arcade, root, library):
             game.step(4)
             game.pad("", 1)
             game.pad("", 2)
-            game.step(1700)
+            game.step(420)
+            launch = game.frame()
+            check_launch(launch, 0, mode == "player-one")
+            check_launch(launch, 1, mode == "player-two")
+            launch.save_png(folder / "launch.png")
+            game.step(1280)
             capacity = game.read(locks, 4)
             assert capacity == bytes([0, expected[0], 0, expected[1]]), (edition, mode, capacity.hex())
         print(edition, mode, "passed", flush=True)
