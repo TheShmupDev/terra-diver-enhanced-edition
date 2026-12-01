@@ -12,4 +12,4 @@ Deploy from this directory with `npx wrangler@4 deploy`. The production site key
 
 ## Check the poll locally
 
-Run `npm exec --yes --package=miniflare@5.20261129.0-beta -- sh -c 'NODE_PATH="$(dirname "$(dirname "$(command -v miniflare)")")" node test.cjs'` in this directory. The checks use a temporary ballot box and simulated verification responses.
+From this directory, run `npm install`, then `npm test`. The checks use a temporary ballot box and simulated verification responses.

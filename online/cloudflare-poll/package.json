@@ -1,0 +1,6 @@
+{
+  "name": "shmupdev-poll",
+  "private": true,
+  "scripts": { "test": "node test.cjs" },
+  "devDependencies": { "miniflare": "5.20261129.0-beta" }
+}
