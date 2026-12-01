@@ -4,8 +4,8 @@
   "spare_lives_held": 3,
   "saturn_clock": "1997-01-28T11:59:48.329069778",
   "binary_sha256": {
-    "Saturn": "f6fc22d5ac452733d1b96971eb03404a5203af23a2b254e520c535d8c26d744a",
-    "ST-V": "1f630175d90297cb068b4802749ae76a2257c823c504ea840e3084ca8c4a782e"
+    "Saturn": "b54989cd55b0ca414c4f16ba4e9e700094d24dbb000ade8d4e21fe7229d8f8ab",
+    "ST-V": "37abd63cf61cf036e4a588e504b59832d43871475734c23feeb7033fa9a8b6d5"
   },
   "all_scores_matched": true,
   "routes": [

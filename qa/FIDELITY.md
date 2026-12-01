@@ -45,7 +45,7 @@ The Saturn CD library now charges for copying each longword according to its des
 
 On that Stage 5 route, updating the objects at tick 5,155 took 12.345 ms on the original and 12.086 ms on the port. Setting up the next draw took 3.946 ms and 3.754 ms respectively. Submitting the sprite list took another 0.734 ms and 0.458 ms. The original crossed the refresh boundary during submission and spent 16.32 ms waiting for the following refresh. The port reached the wait earlier and resumed after 0.36 ms.
 
-ST-V S.O.Q.-004 matched every score sample through Stage 3. The cartridge and port entered Stage 4 with 1,305,250 points. At update 454 the port gained ten points one update before the cartridge. The first missed refresh on both S.O.Q.-010 and S.O.Q.-025 was Stage 2 update 4,671. Each arrived one refresh early. Their first score differences occurred at different updates, as shown above.
+ST-V S.O.Q.-004 matched every score sample through Stage 3. The cartridge and port entered Stage 4 with 1,305,250 points. At update 454 the port had 1,305,260 points and the cartridge still had 1,305,250. The first missed refresh on both S.O.Q.-010 and S.O.Q.-025 was Stage 2 update 4,671. Each arrived one refresh early. Their first score differences occurred at different updates, as shown above.
 
 The ST-V build models master SH-2 instruction, cache, memory and divider timing during combat. Cartridge-to-VDP1 transfers finish over time. Work-RAM sprite transfers hold the master CPU bus. A fresh cabinet boots with an erased EEPROM so the original JUET BIOS writes its settings. The BIOS sound upload, serial EEPROM reads and stage tile decoding are timed from the instructions that do the work. Saved cabinets retain their settings across cold boots.
 
