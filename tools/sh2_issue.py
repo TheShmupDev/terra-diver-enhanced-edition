@@ -93,7 +93,7 @@ def time_body(body, lines, *, saturn=False):
             work = {0x06007F28: True, 0x060107F4: True, 0x0605C0FC: True, 0x0606116E: False}
             if body.f.entry in work:
                 active = "true" if work[body.f.entry] else "false"
-                setup.append(f"    terra_timing::SaturnCombatWork work({active});")
+                setup.append(f"    terra_timing::SaturnCombatWork work(c, {active});")
         setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
     else:
         setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")

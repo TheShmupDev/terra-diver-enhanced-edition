@@ -12,10 +12,14 @@ namespace terra_timing {
 inline bool issuing_combat_work = false;
 
 class SaturnCombatWork {
-    bool previous;
+    bool master, previous;
   public:
-    explicit SaturnCombatWork(bool active) : previous(issuing_combat_work) { issuing_combat_work = active; }
-    ~SaturnCombatWork() { issuing_combat_work = previous; }
+    SaturnCombatWork(const SH2Context& cpu, bool active) : master(!cpu.cpu), previous(issuing_combat_work) {
+        if (master) issuing_combat_work = active;
+    }
+    ~SaturnCombatWork() {
+        if (master) issuing_combat_work = previous;
+    }
 };
 
 inline bool saturn_combat_issue(const SH2Context& cpu) {
