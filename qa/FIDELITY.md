@@ -2,6 +2,48 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Current six-stage comparison, 1 December 2026
+
+All nine recorded routes reached the ending. The tests used the original picture settings, Normal difficulty, and three spare lives held throughout. The fixed-refresh tests replayed buttons on their original refreshes and let the game generate each stage seed. Saturn used one startup offset at the first playable update. ST-V replayed from boot. The aligned tests supplied the recorded stage seed and applied buttons on the matching gameplay update.
+
+| Stage | Saturn stage-end scores on the original schedule | ST-V stage-end scores on the original schedule | Saturn identical aligned pictures | ST-V identical aligned pictures |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 6/6 | 3/3 | 70,120/74,363 | 35,913/37,183 |
+| 2 | 2/6 | 0/3 | 82,740/85,608 | 41,766/42,624 |
+| 3 | 0/6 | 0/3 | 96,854/100,842 | 48,667/50,958 |
+| 4 | 0/6 | 0/3 | 78,985/82,347 | 39,035/41,022 |
+| 5 | 0/6 | 0/3 | 73,809/77,420 | 36,803/38,722 |
+| 6 | 0/6 | 0/3 | 242,933/262,895 | 119,642/128,864 |
+| **All six** | **8/36** | **3/18** | **645,441/683,475 (94.44%)** | **321,826/339,373 (94.83%)** |
+
+On aligned inputs, all 36 Saturn and 18 ST-V stage-end scores matched, including all 1,022,848 sampled scores. Each identical picture matched at every visible pixel. The interval between successive updates differed 300 times on Saturn and 296 times on ST-V.
+
+The preceding ST-V build matched 322,442 pictures and had 247 differing update intervals. The current build matched 616 fewer pictures and had 49 more differing intervals despite matching the measured tile-write duration more closely. The aligned endings arrived 67–94 refreshes early on ST-V and 7–35 early on Saturn. The ST-V player-state fields matched on every aligned update. On Saturn, the contents of active enemy records differed on 188 updates across Stages 2, 4, 5 and 6.
+
+| Edition and weapon route | Ship | First Stage 2 update on a different refresh | Original final score | Port final score | Ending difference in refreshes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Saturn primary | S.O.Q.-004 | 4,717 | 3,277,630 | 2,570,430 | +1,183 |
+| Saturn primary | S.O.Q.-010 | Matched throughout | 2,985,150 | 2,130,570 | -866 |
+| Saturn primary | S.O.Q.-025 | 4,749 | 1,487,250 | 1,391,190 | -3,164 |
+| Saturn alternate | S.O.Q.-004 | 4,708 | 3,587,170 | 1,966,210 | +4,737 |
+| Saturn alternate | S.O.Q.-010 | Matched throughout | 1,728,490 | 3,395,580 | -5,278 |
+| Saturn alternate | S.O.Q.-025 | 4,702 | 2,572,990 | 2,232,620 | +4,244 |
+| ST-V Arcade | S.O.Q.-004 | 7,142 | 2,724,830 | 2,293,280 | -733 |
+| ST-V Arcade | S.O.Q.-010 | 4,666 | 3,075,130 | 2,507,620 | +2,115 |
+| ST-V Arcade | S.O.Q.-025 | 4,664 | 4,254,650 | 2,864,760 | -529 |
+
+A positive ending difference means the port finished late. Saturn measures the last playable update and ST-V measures entry into the ending scene. The machine-readable report includes every stage score, the first scoring divergence, per-stage gameplay state mismatches, recording hashes and binary hashes. [Six-stage results](six-stage-accuracy.json)
+
+### Timing fixes and the first remaining difference
+
+Both builds now keep the video bus clock at the end of the current CPU slice when a hardware register uses the last available slot. In Stage 2 trace windows covering 119 refreshes on S.O.Q.-025, the timestamp previously stepped backwards by more than a microsecond 95 times on Saturn and 1,522 times on ST-V. Repeating both traces with the correction found zero backward steps of that size. The ST-V combat tilemap writer also charged for work already included in the translated loop. Across 31 successive writes, the original averaged 3.841 µs per tile. The previous port averaged 5.523 µs and the corrected port averaged 3.858 µs.
+
+The earliest Stage 2 split occurs on ST-V S.O.Q.-025 and Saturn alternate S.O.Q.-025. Both involve finishing the next VDP1 sprite command list near a vertical blank. On the preceding update the original transferred 7,616 bytes to sprite memory in 4,052 SH-2 clocks on ST-V and 7,008 bytes in 3,728 clocks on Saturn. The native SCU copies those lists and raises its completion interrupt in the same operation. Reproducing the transfer duration in isolation still left the first split in place. The time spent linking sprite commands and the ordering of the CPU and video interrupts also differ in the traces.
+
+The separate unassisted Saturn replays matched all 10,160 recorded updates through game over across the three stock ships. The Saturn credits check matched all 801 ranking pictures and all 12,544 bytes of the Stage 6 turret texture. ST-V entered the ranking display on refresh 6,965 and matched the following 802 refreshes.
+
+Ōbu uses the prepared Sega media and isolated PS1 ship measurements. Both ports matched the 32-update beam test, including target release at Y = 384, and reached the ending with Ōbu. The nine original Sega routes use the three ships present in those originals.
+
 ## Stage 1 combat input response, 1 December 2026
 
 The test presses Right or Fire and counts game refreshes from the input to the first rendered picture that differs from an idle replay. Each of the three original ships gave the same result.

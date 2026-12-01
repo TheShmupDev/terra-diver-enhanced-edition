@@ -1,0 +1,581 @@
+{
+  "reference_core": "libretro/beetle-saturn-libretro@7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "tested_source_commit": "f53666bb533b2e2a909d985e61e87da870e5f7d2",
+  "native_runs": {
+    "fixed_refresh": "macOS",
+    "aligned": "Linux"
+  },
+  "originals": {
+    "saturn": "Japanese Rev A disc",
+    "stv": "JUET 960821 cartridge"
+  },
+  "video_settings": "qa/original-video.ini",
+  "difficulty": "Normal",
+  "spare_lives": 3,
+  "fixed_refresh": "Original recorded buttons, natural stage seeds. Saturn aligns once at the start of Stage 1. ST-V replays from boot. Positive ending differences are late.",
+  "aligned": "Buttons follow each gameplay update. The stage-entry RNG seed is synchronized. Whole-picture matches compare the original native-resolution game image on a paired update.",
+  "editions": {
+    "saturn": {
+      "aligned_stage_end_scores_matched": 36,
+      "original_refresh_stage_end_scores_matched": 8,
+      "original_refresh_final_scores_matched": 0,
+      "mac_binary_sha256": "c9036e6e3b2613ac031872ef8f139d0099f27d4bb81a3013114206e516652543",
+      "linux_binary_sha256": "80506ad64a50adb9f989091adca805e612ad4d39df7c79e9a798ae982cf2d63f",
+      "stages": [
+        {
+          "stage": 1,
+          "aligned_score_updates": 74363,
+          "updates": 74363,
+          "pixel_identical_pictures": 70120,
+          "different_update_intervals": 0,
+          "fixed_refresh_stage_scores_matched": 6,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 2,
+          "aligned_score_updates": 85608,
+          "updates": 85608,
+          "pixel_identical_pictures": 82740,
+          "different_update_intervals": 35,
+          "fixed_refresh_stage_scores_matched": 2,
+          "aligned_game_state_mismatches_by_field": {
+            "enemy_records": 50
+          }
+        },
+        {
+          "stage": 3,
+          "aligned_score_updates": 100842,
+          "updates": 100842,
+          "pixel_identical_pictures": 96854,
+          "different_update_intervals": 1,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 4,
+          "aligned_score_updates": 82347,
+          "updates": 82347,
+          "pixel_identical_pictures": 78985,
+          "different_update_intervals": 5,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {
+            "enemy_records": 1
+          }
+        },
+        {
+          "stage": 5,
+          "aligned_score_updates": 77420,
+          "updates": 77420,
+          "pixel_identical_pictures": 73809,
+          "different_update_intervals": 27,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {
+            "enemy_records": 92
+          }
+        },
+        {
+          "stage": 6,
+          "aligned_score_updates": 262895,
+          "updates": 262895,
+          "pixel_identical_pictures": 242933,
+          "different_update_intervals": 232,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {
+            "enemy_records": 45
+          }
+        }
+      ],
+      "routes": [
+        {
+          "ship": "S.O.Q.-004",
+          "route": "primary",
+          "original_recording_sha256": "dba0d02c8d5413e17d4bfc64fa49ef77bdf33a4ba982184fdc26cfe1bab7ea2f",
+          "original_picture_recording_sha256": "a30a26f555e55dfd18c81e6a46bb535820d1f91e33ee7ee778bd91df45f2339d",
+          "fixed_refresh_stage_end_scores": [
+            603890,
+            881980,
+            1369560,
+            1456720,
+            1665310,
+            2570430
+          ],
+          "original_stage_end_scores": [
+            603890,
+            1007170,
+            1544940,
+            1592860,
+            2296680,
+            3277630
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -5,
+            250,
+            265,
+            392,
+            1183
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4717,
+            "original_refresh": 21925,
+            "native_refresh_on_original_timeline": 21924
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4832
+          },
+          "aligned_ending_refresh_difference": -35,
+          "aligned_pixel_identical_pictures": [
+            11782,
+            13835,
+            16234,
+            12949,
+            12153,
+            42168
+          ]
+        },
+        {
+          "ship": "S.O.Q.-010",
+          "route": "primary",
+          "original_recording_sha256": "cda7d64a6800aba1ca656194d241a0cf707a331dac85f868983c4cd961bdabd5",
+          "original_picture_recording_sha256": "794e0e635478bc7b96cd0ecb2cf161274c0d19e369448eb02b4ad25646fbce6c",
+          "fixed_refresh_stage_end_scores": [
+            270290,
+            678970,
+            1221250,
+            1248210,
+            1462650,
+            2130570
+          ],
+          "original_stage_end_scores": [
+            270290,
+            678970,
+            1410560,
+            1460910,
+            1711370,
+            2985150
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            0,
+            -383,
+            -568,
+            -875,
+            -866
+          ],
+          "first_stage_two_refresh_difference": null,
+          "first_fixed_refresh_score_difference": {
+            "stage": 3,
+            "update": 1054
+          },
+          "aligned_ending_refresh_difference": -34,
+          "aligned_pixel_identical_pictures": [
+            11703,
+            13795,
+            16615,
+            13452,
+            12454,
+            40963
+          ]
+        },
+        {
+          "ship": "S.O.Q.-025",
+          "route": "primary",
+          "original_recording_sha256": "7cc3a02f560bc55d3dfeab0de1b925e178dc609643f9f5de6ee40df658e1f1bf",
+          "original_picture_recording_sha256": "46a2eda5539860e5d1ee1f0f72d410f97145032125a807a839e8490525863bbd",
+          "fixed_refresh_stage_end_scores": [
+            84660,
+            313420,
+            863140,
+            963020,
+            1146880,
+            1391190
+          ],
+          "original_stage_end_scores": [
+            84660,
+            464930,
+            749120,
+            811810,
+            1208130,
+            1487250
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -5,
+            77,
+            -21,
+            -1,
+            -3164
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4749,
+            "original_refresh": 21952,
+            "native_refresh_on_original_timeline": 21951
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4819
+          },
+          "aligned_ending_refresh_difference": -16,
+          "aligned_pixel_identical_pictures": [
+            11668,
+            13833,
+            16453,
+            13028,
+            12448,
+            43586
+          ]
+        },
+        {
+          "ship": "S.O.Q.-004",
+          "route": "alternate",
+          "original_recording_sha256": "6552889c99ba95807e767d90826f522973240b59f2a1122437c0e3a2e2c24d65",
+          "original_picture_recording_sha256": "2dd51c0f1deef54a00653060c668863bd17c53b288a6e3ffc6f5b20c2d384742",
+          "fixed_refresh_stage_end_scores": [
+            363220,
+            594120,
+            957640,
+            1121460,
+            1572430,
+            1966210
+          ],
+          "original_stage_end_scores": [
+            363220,
+            587120,
+            887660,
+            936750,
+            1638590,
+            3587170
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -6,
+            1166,
+            1212,
+            1128,
+            4737
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4708,
+            "original_refresh": 21918,
+            "native_refresh_on_original_timeline": 21917
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4824
+          },
+          "aligned_ending_refresh_difference": -9,
+          "aligned_pixel_identical_pictures": [
+            11683,
+            13746,
+            15339,
+            13035,
+            12207,
+            37380
+          ]
+        },
+        {
+          "ship": "S.O.Q.-010",
+          "route": "alternate",
+          "original_recording_sha256": "e8f4c56c551b6007a82c650c3c805d0abe838985c23c330792c25d0a4d56aaac",
+          "original_picture_recording_sha256": "9481dd1a89eb57cb54c0a115e70db129541cd7776ba512951472e2eb6b19780d",
+          "fixed_refresh_stage_end_scores": [
+            191940,
+            607930,
+            1078720,
+            1114390,
+            1795170,
+            3395580
+          ],
+          "original_stage_end_scores": [
+            191940,
+            607930,
+            947310,
+            1052970,
+            1271730,
+            1728490
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            0,
+            -1019,
+            -1135,
+            -1047,
+            -5278
+          ],
+          "first_stage_two_refresh_difference": null,
+          "first_fixed_refresh_score_difference": {
+            "stage": 3,
+            "update": 894
+          },
+          "aligned_ending_refresh_difference": -7,
+          "aligned_pixel_identical_pictures": [
+            11685,
+            13650,
+            16461,
+            13350,
+            12184,
+            41645
+          ]
+        },
+        {
+          "ship": "S.O.Q.-025",
+          "route": "alternate",
+          "original_recording_sha256": "547f87fd686a717940b20702387877510f843c140e2241c3a5833652363ff1d5",
+          "original_picture_recording_sha256": "08cab80b19b6628a4f27fb2f7d03bc42429599d4643e6414909137f059ce6760",
+          "fixed_refresh_stage_end_scores": [
+            659530,
+            893490,
+            1078960,
+            1238480,
+            1681320,
+            2232620
+          ],
+          "original_stage_end_scores": [
+            659530,
+            912100,
+            1027910,
+            1115080,
+            1565830,
+            2572990
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -2,
+            729,
+            481,
+            373,
+            4244
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4702,
+            "original_refresh": 21905,
+            "native_refresh_on_original_timeline": 21904
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4822
+          },
+          "aligned_ending_refresh_difference": -16,
+          "aligned_pixel_identical_pictures": [
+            11599,
+            13881,
+            15752,
+            13171,
+            12363,
+            37191
+          ]
+        }
+      ]
+    },
+    "stv": {
+      "aligned_stage_end_scores_matched": 18,
+      "original_refresh_stage_end_scores_matched": 3,
+      "original_refresh_final_scores_matched": 0,
+      "mac_binary_sha256": "189e1c018169de5b3df6c28d67fdfc9e1a0512da213aade0da01532da2d6bf9b",
+      "linux_binary_sha256": "4fbcf1014baeaf12508a3f7c72cba3157b31d6717abb17819680b87f76a341bc",
+      "stages": [
+        {
+          "stage": 1,
+          "aligned_score_updates": 37183,
+          "updates": 37183,
+          "pixel_identical_pictures": 35913,
+          "different_update_intervals": 0,
+          "fixed_refresh_stage_scores_matched": 3,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 2,
+          "aligned_score_updates": 42624,
+          "updates": 42624,
+          "pixel_identical_pictures": 41766,
+          "different_update_intervals": 109,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 3,
+          "aligned_score_updates": 50958,
+          "updates": 50958,
+          "pixel_identical_pictures": 48667,
+          "different_update_intervals": 21,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 4,
+          "aligned_score_updates": 41022,
+          "updates": 41022,
+          "pixel_identical_pictures": 39035,
+          "different_update_intervals": 12,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 5,
+          "aligned_score_updates": 38722,
+          "updates": 38722,
+          "pixel_identical_pictures": 36803,
+          "different_update_intervals": 4,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        },
+        {
+          "stage": 6,
+          "aligned_score_updates": 128864,
+          "updates": 128864,
+          "pixel_identical_pictures": 119642,
+          "different_update_intervals": 150,
+          "fixed_refresh_stage_scores_matched": 0,
+          "aligned_game_state_mismatches_by_field": {}
+        }
+      ],
+      "routes": [
+        {
+          "ship": "S.O.Q.-004",
+          "route": "primary",
+          "original_recording_sha256": "1be0c458c2fa6b4dfcfb1da5515f2365488a364aaf6bafd734048fca2af39315",
+          "original_picture_recording_sha256": "ba628e17745f971f3143ffd11dac6d978f1564369e9a52ebb02960d3e77fb093",
+          "fixed_refresh_stage_end_scores": [
+            492650,
+            800930,
+            1116030,
+            1229910,
+            1455440,
+            2293280
+          ],
+          "original_stage_end_scores": [
+            492650,
+            821120,
+            1305250,
+            1346670,
+            1756170,
+            2724830
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -21,
+            -504,
+            -393,
+            -553,
+            -733
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 7142,
+            "original_refresh": 22697,
+            "native_refresh_on_original_timeline": 22696
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 7582
+          },
+          "aligned_ending_refresh_difference": -67,
+          "aligned_pixel_identical_pictures": [
+            11964,
+            13971,
+            16166,
+            12870,
+            12199,
+            41574
+          ]
+        },
+        {
+          "ship": "S.O.Q.-010",
+          "route": "primary",
+          "original_recording_sha256": "d3574229194764b9d1e11921c0db419b75ed3b24f75205e6e07618fc73bdcb5b",
+          "original_picture_recording_sha256": "55624978c3a215422c004461164b4c46758994fa7d673fa4c7d9f7e40fcd1e33",
+          "fixed_refresh_stage_end_scores": [
+            399030,
+            643980,
+            1272540,
+            1566780,
+            1968610,
+            2507620
+          ],
+          "original_stage_end_scores": [
+            399030,
+            613270,
+            1087740,
+            1232040,
+            1629980,
+            3075130
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -41,
+            121,
+            -48,
+            -11,
+            2115
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4666,
+            "original_refresh": 20218,
+            "native_refresh_on_original_timeline": 20217
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4759
+          },
+          "aligned_ending_refresh_difference": -77,
+          "aligned_pixel_identical_pictures": [
+            12039,
+            13930,
+            16145,
+            12983,
+            12294,
+            39510
+          ]
+        },
+        {
+          "ship": "S.O.Q.-025",
+          "route": "primary",
+          "original_recording_sha256": "1ed526a485e7537b5ef0f42657d079275ae265cc85809047f75fac3b4a1bd8c3",
+          "original_picture_recording_sha256": "fe5c6daa1321db93bf5e37c0b865f164bbbb7dc1d5620725ac0fea7acc6bc41e",
+          "fixed_refresh_stage_end_scores": [
+            527750,
+            667790,
+            1074680,
+            1210210,
+            1969270,
+            2864760
+          ],
+          "original_stage_end_scores": [
+            527750,
+            703680,
+            1067020,
+            1189870,
+            2631020,
+            4254650
+          ],
+          "stage_end_refresh_differences": [
+            0,
+            -50,
+            109,
+            -34,
+            -97,
+            -529
+          ],
+          "first_stage_two_refresh_difference": {
+            "update": 4664,
+            "original_refresh": 20213,
+            "native_refresh_on_original_timeline": 20212
+          },
+          "first_fixed_refresh_score_difference": {
+            "stage": 2,
+            "update": 4765
+          },
+          "aligned_ending_refresh_difference": -94,
+          "aligned_pixel_identical_pictures": [
+            11910,
+            13865,
+            16356,
+            13182,
+            12310,
+            38558
+          ]
+        }
+      ]
+    }
+  }
+}
