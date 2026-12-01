@@ -1,11 +1,13 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -12,8 +12,24 @@
+@@ -12,8 +12,27 @@
  ; back, or the whole file to have it written again. --fullscreen and --scale on the command line
  ; win over this file.
 
 +[game]
 +language = japanese
++saturn_oubu = false
++arcade_oubu = false
 +
  [display]
 +rank_hud = off
@@ -14,8 +16,9 @@
 +reflex = boost
 +; Reduce input lag: show completed sprites early and sample digital pads at the Saturn combat read.
 +early_sprites = true
-+arcade_early_sprites = false
-+; tv keeps the Saturn 4:3 picture, integer uses whole output pixels.
++arcade_early_sprites = true
++preview_sprites = true
++; tv fits 4:3, integer-4x3 uses whole scanline heights at 4:3, integer uses square pixels.
 +picture_scale = tv
 +; Gameplay CRT filter: off, lottes-fast, royale.
 +crt_filter = off
@@ -25,20 +28,20 @@
  ; the window is 320x240 times this
  scale = 3
 
-@@ -80,7 +96,11 @@
+@@ -80,7 +97,11 @@
  )";
 
  // The values a word may take, by key.
 -static const struct { const char* key; const char* values[3]; } kChoices[] = {
 +static const struct { const char* key; const char* values[4]; } kChoices[] = {
 +    {"crt_filter", {"off", "lottes-fast", "royale"}},
-+    {"picture_scale", {"tv", "integer", nullptr}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
++    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
 +    {"language", {"japanese", "english"}},
 +    {"rank_hud", {"off", "number", "graph", "both"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
 
  // The range a number may take, by key.
-@@ -196,7 +216,7 @@
+@@ -196,7 +217,7 @@
      for (auto& [name, keys] : values_) {
          std::string added;
          for (auto& key : order_.at(name))
@@ -49,7 +52,15 @@
          auto end = section_end.find(name);
 --- a/smpc.cpp
 +++ b/smpc.cpp
-@@ -188,6 +188,8 @@
+@@ -29,6 +29,7 @@
+ #include "video.h"
+ #include "host.h"
+ #include <algorithm>
++#include "replay.h"
+ #include <cstdio>
+ #include <cstdlib>
+ #include <ctime>
+@@ -188,6 +189,8 @@
  static void sample_host() {
      if (sat_vblanks() == g_host_vblank || !host_drives()) return;
      g_host_vblank = sat_vblanks();
@@ -58,30 +69,54 @@
      for (int p = 0; p < kPads && p < kHostSlots; ++p) {
          uint16_t h = host_pad(p);
          if (h != g_host_pressed[p]) record_host(g_host_vblank, p, h | g_script_pressed[p]);
-@@ -217,6 +219,8 @@
+@@ -216,7 +219,16 @@
+     }
  }
 
++#include "replay_pads.inc"
++
  void smpc_local_pads(uint16_t* out, int count) {
++    if (terra_replay::mode != terra_replay::Mode::Off) {
++        const auto& pads = replay_pads();
++        for (int q = 0; q < count; ++q) out[q] = q == 0 ? pads.first : q == 1 ? pads.second : 0;
++        return;
++    }
 +    extern void terra_latch_inputs();
 +    if (host_drives()) terra_latch_inputs();
      advance_script();
      for (int q = 0; q < count && q < kPads; ++q)
          out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
-@@ -249,6 +253,14 @@
+@@ -245,17 +257,30 @@
+
+ // pad p now, active low: byte 1 RIGHT LEFT DOWN UP START A C B, byte 2 R X Y Z L 1 1 1
+ static uint16_t pad_now(int p) {
++    if (terra_replay::mode != terra_replay::Mode::Off) {
++        const auto& pads = replay_pads();
++        return uint16_t(~(p == 0 ? pads.first : pads.second)) | 7;
++    }
+     if (online_sync_playing()) return (uint16_t)~sync_pad(p) | 0x0007;
      advance_script();
      sample_host();
      return (uint16_t)~(g_script_pressed[p] | g_host_pressed[p]) | 0x0007;
-+}
-+
+ }
+
 +// A local Saturn combat update can consume the digital pad before the next
 +// INTBACK report. Use the same per-field sample as recording and both ports.
 +uint16_t terra_combat_pad(unsigned port, uint16_t buffered) {
 +    extern bool terra_low_lag_combat();
 +    if (!terra_low_lag_combat()) return buffered;
 +    return pad_now(port);
- }
-
++}
++
  // the first player on each port
+ static int first_on(int port) { return port == 0 ? 0 : g_cfg.multitap >= 1 ? 6 : 1; }
+
+ // port 2's own pad, when it has no multitap
+ static bool plugged(int p) {
++    if (terra_replay::mode != terra_replay::Mode::Off) return p == 0 || replay_pads().connected;
+     if (g_cfg.sync >= 0) return online_sync_plugged(p);
+     return g_script_names[p] || (host_drives() && p < kHostSlots && host_pad_connected(p));
+ }
 --- a/vdp1.cpp
 +++ b/vdp1.cpp
 @@ -2,12 +2,8 @@
@@ -107,16 +142,17 @@
  #include <algorithm>
  #include <array>
  #include <climits>
-@@ -53,6 +50,8 @@
+@@ -53,6 +50,9 @@
  enum { TVMR, FBCR, PTMR, EWDR, EWLR, EWRR, ENDR, EDSR = 8, LOPR, COPR, MODR };
  static bool g_change_pending, g_erase_pending, g_erase_field;
  static bool g_drawing;
 +bool terra_early_sprites = true;
++bool terra_preview_sprites = true;
 +static bool completed_list, show_draw_buffer;
  static uint64_t g_draw_end, g_frame_changes, g_draws;
 
  // the drawing state that outlives a draw
-@@ -124,9 +123,9 @@
+@@ -124,9 +124,9 @@
          break;
      }
      default:
@@ -129,7 +165,7 @@
          out = (uint16_t)raw;
          break;
      }
-@@ -171,25 +170,13 @@
+@@ -171,25 +171,13 @@
  // A 16-bit pixel over d: MSB on, Gouraud shading, the colour calculation
  static void put(uint16_t& d, const Cmd& c, uint16_t pix, const Rgb* g) {
      if (c.mon) { d |= 0x8000; return; }
@@ -159,7 +195,7 @@
  }
 
  static Rgb mix(const Rgb& a, const Rgb& b, int k, int n) {
-@@ -250,7 +237,9 @@
+@@ -250,7 +238,9 @@
      c.hflip = c.ctrl & 0x10;
      c.vflip = c.ctrl & 0x20;
      c.textured = comm < 4;
@@ -169,7 +205,7 @@
      if (c.textured && c.cmode == 1)
          for (int i = 0; i < 16; ++i) c.lut[i] = tw((uint32_t)c.colr * 8 + i * 2);
      if (c.gouraud) {
-@@ -301,7 +290,7 @@
+@@ -301,7 +291,7 @@
  uint16_t vdp1_dot(int x, int y, bool dd) {
      if (x < 0 || y < 0) return 0;
      if (g_show_ifb) return x < 512 && y < 256 ? g_ifb[y * 512 + x] : 0;
@@ -178,7 +214,7 @@
      bool fb8 = g_reg[TVMR] & 1;
      if (x >= (fb8 ? 1024 : 512)) return 0;
      if (dd) {
-@@ -315,63 +304,7 @@
+@@ -315,63 +305,7 @@
      return x & 1 ? w & 0xFF : w >> 8;
  }
 
@@ -243,7 +279,9 @@
 
  static bool matchable(const uint8_t* b) { return (cw(b, 0) & 0xF) <= 7; }
  static uint64_t signature(const uint8_t* b) {
-@@ -571,6 +504,9 @@
+@@ -571,6 +505,12 @@
++#include "vdp1_preview.inc"
++
  // VBlank-IN, before VDP2 composes the field: the frame in between, if there is one
  bool vdp1_interp_field(bool compose) {
      ++g_fields;
@@ -251,9 +289,10 @@
 +    // virtual drawing time is up. Manual swaps and interpolation own their field order.
 +    show_draw_buffer = terra_early_sprites && completed_list && !g_drawing && !(g_reg[FBCR] & 2) && !g_cfg.interp;
      g_show_ifb = false;
++    if ((compose || g_cfg.agent_fd >= 0) && show_draw_buffer && terra_preview_sprites) g_show_ifb = preview_combat_list();
      if (!g_cfg.interp || g_rec_prev.draws.empty() || g_rec_last.draws.empty()) return false;
      uint64_t interval = g_rec_last.field - g_rec_prev.field;
-@@ -578,7 +514,12 @@
+@@ -578,7 +518,12 @@
      if (interval < 2 || interval > 8 || m >= interval) return false;
      g_alpha = (float)m / (float)interval;
      if (compose) {
@@ -266,7 +305,7 @@
          g_show_ifb = true;
      }
      return true;
-@@ -600,7 +541,9 @@
+@@ -600,7 +545,9 @@
  }
 
  void vdp1_tick(uint64_t now) {
@@ -277,7 +316,7 @@
          g_drawing = false;
          g_reg[EDSR] |= 2;                        // CEF
          scu_raise(IRQ_SPRITE_END);
-@@ -629,6 +572,7 @@
+@@ -629,6 +576,7 @@
      if (g_erase_pending) { g_erase_field = true; g_erase_pending = false; }
      if (one_cycle || g_change_pending) {
          g_change_pending = false;
@@ -285,15 +324,15 @@
          g_draw_fb ^= 1;
          ++g_frame_changes;
          if (g_cfg.interp) {
-@@ -706,6 +650,7 @@
+@@ -706,6 +654,7 @@
      int8_t hi_target = g_hi_target == g_hi[0] ? 0 : g_hi_target == g_hi[1] ? 1 : -1;
      s(target), s(hi_target);
      if (s.loading) {
-+        completed_list = show_draw_buffer = false;
++        completed_list = show_draw_buffer = g_show_ifb = false;
          if (target < 0) state_fail("VDP1 was drawing a frame in between");
          g_target = g_fb[target];
          g_hi_target = hi_target < 0 ? nullptr : g_hi[hi_target];
-@@ -714,4 +659,11 @@
+@@ -714,4 +663,11 @@
      s(g_dil), s(g_draw_fb), s(g_reg), s(g_change_pending), s(g_erase_pending), s(g_erase_field), s(g_drawing);
      s(g_draw_end), s(g_frame_changes), s(g_draws);
      s(g_sys_x), s(g_sys_y), s(g_ux0), s(g_uy0), s(g_ux1), s(g_uy1), s(g_local_x), s(g_local_y), s(g_fb8);
@@ -338,12 +377,15 @@
  bool host_window(const SaturnConfig& cfg) {
      if (g_win) return true;
      if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) { sat_note("SDL: %s", SDL_GetError()); return false; }
-@@ -126,21 +133,34 @@
+@@ -126,21 +133,38 @@
      SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
      full = true;
  #endif
 -    if (!SDL_CreateWindowAndRenderer("saturn-recomp", 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-+    if (!SDL_CreateWindowAndRenderer(terra_game_title, 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
++    std::string title = terra_game_title;
++    if (terra_replay::mode == terra_replay::Mode::Record) title += " - Recording replay";
++    if (terra_replay::mode == terra_replay::Mode::Play) title += " - Replay playback";
++    if (!SDL_CreateWindowAndRenderer(title.c_str(), 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                       (full ? SDL_WINDOW_FULLSCREEN : 0), &g_win, &g_ren)) {
          sat_note("SDL: %s", SDL_GetError());
          return false;
@@ -372,13 +414,14 @@
 +            if (found) settings.read(text, problems);
 +        }
 +        load_game_language(settings);
-+        terra_early_sprites = settings.flag("display", early_sprite_setting);
++        terra_early_sprites = replay_lag_setting(settings.flag("display", early_sprite_setting));
++        terra_preview_sprites = settings.flag("display", "preview_sprites");
 +        return true;
 +    }
      if (!host_window(g_cfg)) return false;
      if (!g_cfg.virtual_input.empty()) virtual_open();
      // Android stops SDL's event pump inside SDL_PollEvent while the app is in the background, before
-@@ -155,6 +175,7 @@
+@@ -155,6 +179,7 @@
      g_touchscreen = touch_devices > 0;
      g_base = Clock::now();
      g_paced = !g_cfg.realtime;
@@ -386,7 +429,7 @@
      return true;
  }
 
-@@ -195,6 +216,7 @@
+@@ -195,6 +220,7 @@
  }
 
  void host_audio_report() {
@@ -394,7 +437,7 @@
      if (g_audio) std::fprintf(stderr, "  audio stream: %d times empty, %d chunks dropped\n", g_underruns, g_dropped);
  }
 
-@@ -228,11 +250,15 @@
+@@ -228,11 +254,15 @@
 
  static std::vector<std::pair<SDL_Scancode, uint16_t>> g_keys;
 
@@ -411,16 +454,16 @@
                   return c == SDL_SCANCODE_UNKNOWN ? -1 : (int)c;
               }))
              g_keys.push_back({(SDL_Scancode)k, b.bit});
-@@ -273,6 +299,8 @@
-     if (y < -m.stick) b |= B_UP;
+@@ -274,6 +304,8 @@
      return b;
  }
-+
-+#include "combat_input.inc"
 
++#include "combat_input.inc"
++
  static uint16_t g_held_over[kHostSlots];        // held as the menu closed: ignored until let go
  static uint16_t touch_read();
-@@ -289,6 +317,7 @@
+
+@@ -289,6 +321,7 @@
          if (s >= 0) b[s] |= gamepad_buttons(p.pad, p.map);
      }
      for (int s = 0; s < kHostSlots; ++s) {
@@ -428,7 +471,7 @@
          if ((b[s] & (B_LEFT | B_RIGHT)) == (B_LEFT | B_RIGHT)) b[s] &= (uint16_t)~(B_LEFT | B_RIGHT);   // not on a real pad
          if ((b[s] & (B_UP | B_DOWN)) == (B_UP | B_DOWN)) b[s] &= (uint16_t)~(B_UP | B_DOWN);
          g_held_over[s] &= b[s];
-@@ -326,6 +355,7 @@
+@@ -326,6 +359,7 @@
      for (size_t i = 0; i < g_pads.size(); ++i)
          if (g_pads[i].id == id) {
              int s = g_slots.disconnect(id);
@@ -436,22 +479,25 @@
              sat_note("gamepad: %s gone, player %d free", SDL_GetGamepadName(g_pads[i].pad), s + 1);
              SDL_CloseGamepad(g_pads[i].pad);
              g_pads.erase(g_pads.begin() + (std::ptrdiff_t)i);
-@@ -563,82 +593,138 @@
+@@ -562,99 +596,147 @@
+
  // ---- the menu ---------------------------------------------------------------------------------
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
- // by as long as it was, so the run is the same run with or without it. A panel of two columns where
+-// by as long as it was, so the run is the same run with or without it. A panel of two columns where
 -// the screen is wide enough, the game's choices in one and the touch pad's in the other, each a row:
 -// an action, a choice of a few, a slider, or a switch.
 -enum MenuId { M_RESUME, M_SAVES, M_QUIT, M_PAD, M_SIZE, M_STYLE, M_MENU_BUTTON };
 -enum class Control { Action, Choice, Slider, Switch };
-+// the screen is wide enough keeps keyboard and controller setup beside the game settings.
-+enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PICTURE_SCALE, M_CRT };
-+enum class Control { Action, Choice, Switch };
- struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
+-struct MenuRow { MenuId id; Control control; int column; SDL_FRect r; };
 -struct MenuLayout { SDL_FRect panel; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
-+struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; float section_y[2]; float column_x[2]; std::vector<MenuRow> rows; };
-
+-
 -static bool g_menu_open, g_quitting;
++// by as long as it was, so the run is the same run with or without it.
++enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum class Control { Action, Choice, Switch };
++struct MenuRow { MenuId id; Control control; SDL_FRect r; };
++struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
++
 +static bool g_menu_open, g_quitting, g_video_options;
 +static int g_video_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
@@ -465,7 +511,7 @@
 -    g_settings.set("touch", key, value);
 -    host_settings_save();
 +static int choice_count(MenuId id) {
-+    if (id == M_WINDOW_MODE) return 3;
++    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
 +    if (id == M_RANK) return 4;
 +    if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
 +    return id == M_CRT || id == M_REFLEX ? 3 : 2;
@@ -475,7 +521,7 @@
 +    if (id == M_LANGUAGE) return i ? "English" : "Japanese";
 +    if (id == M_RANK) return rank_names[i];
 +    if (id == M_CRT) return crt_names[i];
-+    if (id == M_PICTURE_SCALE) return i ? "Integer" : "4:3";
++    if (id == M_PICTURE_SCALE) return terra_picture::names[i];
 +    if (id == M_VSYNC) return vsync_names[i];
 +    if (id == M_REFLEX) return reflex_names[i];
 +    return "";
@@ -492,7 +538,7 @@
 +    if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
 +    if (id == M_RANK) return int(rank_display);
 +    if (id == M_CRT) return active_crt;
-+    if (id == M_PICTURE_SCALE) return integer_picture;
++    if (id == M_PICTURE_SCALE) return picture_scale;
 +    if (id == M_VSYNC) return active_vsync;
 +    if (id == M_REFLEX) return int(reflex::mode());
      return 0;
@@ -520,10 +566,10 @@
 +        return;
 +    }
 +    if (id == M_PICTURE_SCALE) {
-+        integer_picture = i != 0;
++        picture_scale = static_cast<terra_picture::Mode>(i);
 +        crt_dirty = true;
 +        if (g_tex) set_picture_filter(g_tex);
-+        g_settings.set("display", "picture_scale", integer_picture ? "integer" : "tv");
++        g_settings.set("display", "picture_scale", terra_picture::values[i]);
 +        host_settings_save();
 +        return;
 +    }
@@ -549,16 +595,19 @@
 
  static const char* menu_label(MenuId id) {
      switch (id) {
-+    case M_CONTROLS: return "Keyboard & controller";
-     case M_RESUME: return "Resume";
-+    case M_VIDEO: return "Video options";
-+    case M_WINDOW_MODE: return "Window mode";
+-    case M_RESUME: return "Resume";
++    case M_CONTROLS: return "Controls";
++    case M_RESUME: return "Keep playing";
++    case M_VIDEO: return "Picture";
++    case M_WINDOW_MODE: return "Window";
 +    case M_EARLY_SPRITES: return early_lag_label;
-+    case M_CRT: return "CRT filter";
-+    case M_RANK: return "Rank HUD";
-+    case M_LANGUAGE: return "Language on launch";
-+    case M_PICTURE_SCALE: return "Picture scale";
-+    case M_VSYNC: return "VSync";
++    case M_PREVIEW_SPRITES: return "Preview combat sprites";
++    case M_CRT: return "TV filter";
++    case M_RANK: return "Show difficulty";
++    case M_OUBU: return "Fourth ship (Ōbu)";
++    case M_LANGUAGE: return "Next game language";
++    case M_PICTURE_SCALE: return "Picture size";
++    case M_VSYNC: return "Screen sync";
 +    case M_REFLEX: return "NVIDIA Reflex";
      case M_SAVES: return "Save files";
      case M_QUIT: return "Quit";
@@ -578,57 +627,73 @@
 -    const std::vector<std::pair<MenuId, Control>> touch = {
 -        {M_PAD, Control::Choice}, {M_SIZE, Control::Slider}, {M_STYLE, Control::Choice}, {M_MENU_BUTTON, Control::Switch}};
 -    float tall = (float)std::max(game.size(), touch.size());
-+    const float pad = 20, title = 56, row = 52, gap = 6, between = 24;
-+    const float column = g_video_options ? 460 : 340, section = g_video_options ? 0 : 30;
-+    std::vector<std::pair<MenuId, Control>> game, controls;
-+    if (g_video_options) {
-+        game = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
-+                {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
-+                {M_EARLY_SPRITES, Control::Switch}};
-+        if (reflex::available()) game.push_back({M_REFLEX, Control::Choice});
-+    } else {
-+        game = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action}, {M_LANGUAGE, Control::Choice}};
-+        if (!g_cfg.after.empty()) game.push_back({M_SAVES, Control::Action});
-+        game.push_back({M_QUIT, Control::Action});
-+        controls.push_back({M_CONTROLS, Control::Action});
-+    }
-+    float tall = (float)std::max(game.size(), controls.size());
-     // two columns, or one, whichever is drawn bigger; never bigger than density-independent pixels make it
-     float dp = display_scale(), w = 0.94f * g_out_w, h = 0.94f * g_out_h;
-     float w2 = 2 * pad + 2 * column + between, h2 = 2 * pad + title + section + tall * (row + gap);
+-    // two columns, or one, whichever is drawn bigger; never bigger than density-independent pixels make it
+-    float dp = display_scale(), w = 0.94f * g_out_w, h = 0.94f * g_out_h;
+-    float w2 = 2 * pad + 2 * column + between, h2 = 2 * pad + title + section + tall * (row + gap);
 -    float w1 = 2 * pad + column, h1 = 2 * pad + title + 2 * section + (float)(game.size() + touch.size()) * (row + gap) + gap;
-+    float w1 = 2 * pad + column, h1 = 2 * pad + title + 2 * section + (float)(game.size() + controls.size()) * (row + gap) + (controls.empty() ? 0 : gap);
-     float k2 = std::min({dp, w / w2, h / h2}), k1 = std::min({dp, w / w1, h / h1});
+-    float k2 = std::min({dp, w / w2, h / h2}), k1 = std::min({dp, w / w1, h / h1});
 -    bool two = k2 >= k1;
-+    bool two = !controls.empty() && k2 >= k1;
-     float u = two ? k2 : k1;
-     MenuLayout l;
+-    float u = two ? k2 : k1;
+-    MenuLayout l;
++    std::vector<std::pair<MenuId, Control>> items;
++    if (g_video_options) {
++        items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
++                 {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
++                 {M_EARLY_SPRITES, Control::Switch}};
++        if (terra_early_sprites) items.push_back({M_PREVIEW_SPRITES, Control::Switch});
++        if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
++    } else {
++        items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
++                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
++        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
++        if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
++        items.push_back({M_QUIT, Control::Action});
++    }
++    constexpr float pad = 24, header = 48, row = 48, gap = 8;
++    const float width = g_video_options ? 552 : 448;
++    const float height = 2 * pad + header + items.size() * (row + gap) - gap;
++    const float u = std::min({display_scale(), .94f * g_out_w / width, .94f * g_out_h / height});
++    MenuLayout l{};
      l.u = u;
-     float pw = (two ? w2 : w1) * u, ph = (two ? h2 : h1) * u;
-     l.panel = {(g_out_w - pw) / 2, (g_out_h - ph) / 2, pw, ph};
-     l.title_y = l.panel.y + (pad + title / 2) * u;
-+    l.back_button = {l.panel.x + pw - (pad + 128) * u, l.title_y - 20 * u, 128 * u, 40 * u};
-     float top = l.panel.y + (pad + title) * u;
-     for (int c = 0; c < 2; ++c) {
+-    float pw = (two ? w2 : w1) * u, ph = (two ? h2 : h1) * u;
+-    l.panel = {(g_out_w - pw) / 2, (g_out_h - ph) / 2, pw, ph};
+-    l.title_y = l.panel.y + (pad + title / 2) * u;
+-    float top = l.panel.y + (pad + title) * u;
+-    for (int c = 0; c < 2; ++c) {
 -        auto& items = c == 0 ? game : touch;
-+        auto& items = c == 0 ? game : controls;
-         float x = l.panel.x + (pad + (two ? c * (column + between) : 0)) * u;
-         float y = two || c == 0 ? top : top + (section + (float)game.size() * (row + gap) + gap) * u;
-         l.column_x[c] = x;
-@@ -652,9 +738,10 @@
+-        float x = l.panel.x + (pad + (two ? c * (column + between) : 0)) * u;
+-        float y = two || c == 0 ? top : top + (section + (float)game.size() * (row + gap) + gap) * u;
+-        l.column_x[c] = x;
+-        l.section_y[c] = y + section / 2 * u;
+-        y += section * u;
+-        for (auto& [id, control] : items) {
+-            l.rows.push_back({id, control, c, {x, y, column * u, row * u}});
+-            y += (row + gap) * u;
+-        }
++    l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
++    const float x = l.panel.x + pad * u;
++    float y = l.panel.y + pad * u;
++    l.title_y = y + 16 * u;
++    if (g_video_options)
++        l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
++    y += header * u;
++    for (auto [id, control] : items) {
++        l.rows.push_back({id, control, {x, y, (width - 2 * pad) * u, row * u}});
++        y += (row + gap) * u;
+     }
      return l;
  }
 
 -// The parts of a row's control: a choice's segments, or a slider's minus, track and plus.
  static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
 -    float w = r.control == Control::Switch ? 52 * l.u : 0.58f * r.r.w;
-+    float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK) ? 0.70f : 0.58f) * r.r.w;
++    float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK || r.id == M_PICTURE_SCALE) ? 0.70f : 0.58f) * r.r.w;
 +    if (r.id == M_WINDOW_MODE) w = 0.70f * r.r.w;
 +    if (r.id == M_LANGUAGE) w = 0.49f * r.r.w;
      return {r.r.x + r.r.w - w - 10 * l.u, r.r.y + 9 * l.u, w, r.r.h - 18 * l.u};
  }
 
-@@ -664,19 +751,22 @@
+@@ -664,19 +744,22 @@
      return {a.x + i * w, a.y, w, a.h};
  }
 
@@ -640,11 +705,10 @@
  static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
 
  static void menu_close() {
--    g_menu_open = false;
--    g_slider_finger = 0;
 +    controls::active = false;
 +    g_video_options = false;
-+    g_menu_open = false;
+     g_menu_open = false;
+-    g_slider_finger = 0;
      for (auto& h : g_held_over) h = 0xFFFF;
  }
 
@@ -658,7 +722,7 @@
  static void menu_quit(bool to_saves) {
      if (to_saves) {
          if (FILE* f = std::fopen(g_cfg.after.c_str(), "w")) {
-@@ -692,34 +782,26 @@
+@@ -692,34 +775,28 @@
  // Enter, A, or a tap on the row's label: an action acts, and the rest move on a step.
  static void menu_activate(MenuId id) {
      switch (id) {
@@ -677,6 +741,8 @@
 -        pad_size_set(size > 200 ? 50 : size);
 -        break;
 +    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_OUBU: set_oubu(!roster::enabled); break;
++    case M_PREVIEW_SPRITES: set_sprite_preview(!terra_preview_sprites); break;
 +    case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
      }
 -    case M_MENU_BUTTON: setting_change("menu_button", g_settings.flag("touch", "menu_button") ? "false" : "true"); break;
@@ -706,7 +772,7 @@
      for (size_t i = 0; i < l.rows.size(); ++i) {
          const MenuRow& r = l.rows[i];
          if (!inside(r.r, x, y)) continue;
-@@ -728,21 +810,16 @@
+@@ -728,21 +804,16 @@
          if (r.control == Control::Choice && inside(a, x, y)) {
              for (int k = 0; k < choice_count(r.id); ++k)
                  if (inside(segment(l, r, k), x, y)) choose(r.id, k);
@@ -730,7 +796,14 @@
      g_menu_at = 0;
      g_fingers.clear();
      g_lifted.clear();
-@@ -762,9 +839,10 @@
+@@ -756,27 +827,39 @@
+ }
+
+ // ---- the events -------------------------------------------------------------------------------
+-// Up and down go through the rows, and left and right adjust one; on an action, they go to the other column.
++// Up and down select a row. Left and right change its value.
+ static void on_menu_key(int dy, bool activate, bool back, int dx) {
+     MenuLayout l = menu_layout();
      int n = (int)l.rows.size();
      g_menu_at = std::clamp(g_menu_at, 0, n - 1);
      const MenuRow& r = l.rows[g_menu_at];
@@ -738,12 +811,15 @@
 +    if (back) menu_back();
      else if (activate) menu_activate(r.id);
 -    else if (dx && r.control != Control::Action) menu_adjust(r.id, dx);
+-    else if (dx) {
+-        for (int i = 0; i < n; ++i)
+-            if (l.rows[i].column != r.column) { g_menu_at = i; break; }
+-    } else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
 +    else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
++    else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
 +    else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
-     else if (dx) {
-         for (int i = 0; i < n; ++i)
-             if (l.rows[i].column != r.column) { g_menu_at = i; break; }
-@@ -772,11 +850,23 @@
++    else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
  }
 
  static void on_event(const SDL_Event& e) {
@@ -767,7 +843,7 @@
      case SDL_EVENT_GAMEPAD_ADDED:
          pad_added(e.gdevice.which);
          break;
-@@ -785,14 +875,17 @@
+@@ -785,14 +867,17 @@
          break;
      case SDL_EVENT_KEY_DOWN: {
          SDL_Scancode k = e.key.scancode;
@@ -787,7 +863,7 @@
              break;
          }
          on_menu_key(k == SDL_SCANCODE_UP ? -1 : k == SDL_SCANCODE_DOWN ? 1 : 0,
-@@ -802,8 +895,10 @@
+@@ -802,8 +887,10 @@
      }
      case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
          int b = e.gbutton.button;
@@ -798,7 +874,7 @@
              break;
          }
          on_menu_key(b == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0,
-@@ -814,9 +909,10 @@
+@@ -814,9 +901,10 @@
      }
      case SDL_EVENT_MOUSE_BUTTON_DOWN:
          if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
@@ -810,7 +886,7 @@
          }
          break;
      case SDL_EVENT_FINGER_DOWN:
-@@ -824,12 +920,7 @@
+@@ -824,12 +912,7 @@
          g_touchscreen = true;
          float x = e.tfinger.x * g_out_w, y = e.tfinger.y * g_out_h;
          if (g_menu_open) {
@@ -824,7 +900,7 @@
              break;
          }
          TouchLayout l = pad_layout();
-@@ -851,7 +942,6 @@
+@@ -851,7 +934,6 @@
      case SDL_EVENT_FINGER_CANCELED:
          if (e.type == SDL_EVENT_FINGER_UP && g_unread.count(e.tfinger.fingerID)) g_lifted.push_back(e.tfinger.fingerID);
          else g_fingers.erase(e.tfinger.fingerID);
@@ -832,7 +908,7 @@
          break;
      }
  }
-@@ -861,7 +951,6 @@
+@@ -861,7 +943,6 @@
      SDL_Event e;
      HostCall in("SDL_PollEvent");
      while (SDL_PollEvent(&e)) on_event(e);
@@ -840,33 +916,41 @@
  }
 
  // ---- drawing ----------------------------------------------------------------------------------
-@@ -939,6 +1028,7 @@
+@@ -939,31 +1020,33 @@
  }
 
  static void draw_menu() {
 +    if (controls::active) { controls::draw(); return; }
      const SDL_FColor panel = rgba(0.09f, 0.1f, 0.13f, 0.97f), row = rgba(0.15f, 0.16f, 0.2f, 1), well = rgba(0.1f, 0.11f, 0.14f, 1);
-     const SDL_FColor accent = rgba(0.27f, 0.47f, 0.95f, 1), ring = rgba(0.6f, 0.74f, 1, 1), text = rgba(0.95f, 0.96f, 0.98f, 1);
+-    const SDL_FColor accent = rgba(0.27f, 0.47f, 0.95f, 1), ring = rgba(0.6f, 0.74f, 1, 1), text = rgba(0.95f, 0.96f, 0.98f, 1);
++    const SDL_FColor accent = rgba(0.15f, 0.40f, 0.34f, 1), ring = rgba(0.53f, 0.92f, 0.77f, 1), text = rgba(0.95f, 0.96f, 0.98f, 1);
      const SDL_FColor muted = rgba(0.6f, 0.63f, 0.69f, 1), knob = rgba(0.97f, 0.97f, 0.99f, 1), off = rgba(0.3f, 0.31f, 0.36f, 1);
-@@ -948,10 +1038,13 @@
+     SDL_FRect all = {0, 0, (float)g_out_w, (float)g_out_h};
+     SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, 0.55f);
+     SDL_RenderFillRect(g_ren, &all);
      MenuLayout l = menu_layout();
      float u = l.u;
-     ui_fill_rounded(l.panel, 22 * u, panel);
+-    ui_fill_rounded(l.panel, 22 * u, panel);
 -    ui_text(l.panel.x + 20 * u, l.title_y, 26 * u, "Paused", text, true, UiAlign::Left);
 -    ui_text(l.panel.x + l.panel.w - 20 * u, l.title_y, 13 * u, "Back to resume", muted, false, UiAlign::Right);
 -    for (int c = 0; c < 2; ++c)
 -        ui_text(l.column_x[c], l.section_y[c], 12 * u, c == 0 ? "GAME" : "TOUCH CONTROLS", muted, true, UiAlign::Left);
-+    ui_text(l.panel.x + 20 * u, l.title_y, 26 * u, g_video_options ? "Video options" : "Paused", text, true, UiAlign::Left);
-+    ui_fill_rounded(l.back_button, 10 * u, row);
-+    ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, g_video_options ? "Back" : "Back to game", text, true);
-+    if (!g_video_options) {
-+        for (int c = 0; c < 2; ++c)
-+            ui_text(l.column_x[c], l.section_y[c], 12 * u, c == 0 ? "GAME" : "CONTROLS", muted, true, UiAlign::Left);
++    ui_fill_rounded(l.panel, 16 * u, panel);
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, g_video_options ? "Picture" : "Paused", text, true, UiAlign::Left);
++    if (g_video_options) {
++        ui_fill_rounded(l.back_button, 6 * u, row);
++        ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
 +    }
      g_menu_at = std::clamp(g_menu_at, 0, (int)l.rows.size() - 1);
      for (size_t i = 0; i < l.rows.size(); ++i) {
          const MenuRow& r = l.rows[i];
-@@ -963,7 +1056,7 @@
+         float cy = r.r.y + r.r.h / 2;
+-        if ((int)i == g_menu_at) ui_fill_rounded({r.r.x - 2 * u, r.r.y - 2 * u, r.r.w + 4 * u, r.r.h + 4 * u}, 14 * u, ring);
+-        ui_fill_rounded(r.r, 12 * u, r.id == M_RESUME ? accent : row);
++        if ((int)i == g_menu_at) ui_fill_rounded({r.r.x - 2 * u, r.r.y - 2 * u, r.r.w + 4 * u, r.r.h + 4 * u}, 10 * u, ring);
++        ui_fill_rounded(r.r, 8 * u, r.id == M_RESUME ? accent : row);
+         SDL_FColor label = r.id == M_QUIT ? rgba(1, 0.52f, 0.5f, 1) : text;
+         ui_text(r.r.x + 16 * u, cy, 16 * u, menu_label(r.id), label, true, UiAlign::Left);
          SDL_FRect a = control_area(l, r);
          switch (r.control) {
          case Control::Action:
@@ -875,7 +959,7 @@
              break;
          case Control::Choice: {
              ui_fill_rounded(a, a.h / 2, well);
-@@ -975,24 +1068,8 @@
+@@ -975,24 +1058,8 @@
              }
              break;
          }
@@ -897,11 +981,11 @@
 -        }
          case Control::Switch: {
 -            bool on = g_settings.flag("touch", "menu_button");
-+            bool on = terra_early_sprites;
++            bool on = r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1002,7 +1079,6 @@
+@@ -1002,7 +1069,6 @@
      }
  }
 
@@ -909,7 +993,7 @@
 
  // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
  // run is getting to and how far it has got.
-@@ -1054,20 +1130,24 @@
+@@ -1054,20 +1120,24 @@
  }
 
  // The last picture and what goes over it.
@@ -922,7 +1006,7 @@
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
 -    if (g_tex) SDL_RenderTexture(g_ren, g_tex, nullptr, &g_dst);
 +    if (g_tex) {
-+        SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), integer_picture);
++        SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
 +        if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
 +    }
      if (sat_resuming()) draw_catching_up();
@@ -937,7 +1021,7 @@
      if (g_quitting) {
          float u = display_scale();
          ui_fill_rounded({g_out_w / 2.0f - 70 * u, 24 * u, 140 * u, 40 * u}, 20 * u, rgba(0.09f, 0.1f, 0.13f, 0.9f));
-@@ -1075,7 +1155,9 @@
+@@ -1075,7 +1145,9 @@
      }
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
@@ -947,7 +1031,7 @@
  }
 
  // The menu, open until it is closed; the game waits.
-@@ -1099,32 +1181,36 @@
+@@ -1099,32 +1171,36 @@
      read_pads();
  }
 
@@ -997,7 +1081,7 @@
      events();
      if (g_menu_open) menu_loop();
  }
-@@ -1137,14 +1223,31 @@
+@@ -1137,14 +1213,31 @@
  void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
 
  void host_pace(uint64_t now) {
@@ -1091,10 +1175,20 @@
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
 --- a/machine.cpp
 +++ b/machine.cpp
-@@ -82,6 +82,15 @@
+@@ -41,6 +41,7 @@
+ #include <chrono>
+ #include <condition_variable>
+ #include <cstdarg>
++#include "replay.h"
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -80,6 +81,15 @@
+         return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - g_t0).count();
      return g_vtime;
- }
-
++}
++
 +// Include the master CPU work issued since the last device poll. A texture
 +// write can land between fetches in a command list within that interval.
 +uint64_t master_bus_time() {
@@ -1102,11 +1196,24 @@
 +    if (g_master.budget < 0 || g_cpu != &g_master) return g_vtime;
 +    const int issued = slice(g_vtime) - g_master.budget;
 +    return g_vtime + (issued > 0 ? issued * kNsPerSafePoint : 0);
-+}
-+
+ }
+
  static void vprint(const char* tag, const char* fmt, va_list ap) {
-     std::fprintf(stderr, "[%8.3f %s] ", sat_now() / 1e9, tag);
-     std::vfprintf(stderr, fmt, ap);
+@@ -739,5 +749,14 @@
+     online_finish();
+     std::fflush(stderr);
+     std::fflush(stdout);
++    if (terra_replay::mode == terra_replay::Mode::Record) {
++        try {
++            terra_replay::tape.fields = uint32_t(std::max<uint64_t>(1, sat_vblanks()));
++            terra_replay::write(terra_replay::destination, terra_replay::tape);
++        } catch (const std::exception& error) {
++            std::fprintf(stderr, "Replay export failed: %s\n", error.what());
++            std::_Exit(2);
++        }
++    }
+     std::_Exit(0);                  // the slave's thread is parked: do not wait for it
+ }
 --- a/launcher.cpp
 +++ b/launcher.cpp
 @@ -7,6 +7,7 @@

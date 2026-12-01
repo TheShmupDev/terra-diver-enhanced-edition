@@ -24,7 +24,7 @@ void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value
     if (scanned_mode != geometry) scanned_lines = 0;
     // VCounter advances at HSYNC. Active pixels start after the back porch:
     // 80 of 455 dot clocks in 352-wide mode, or 80 of 427 in 320-wide mode.
-    const unsigned line_clocks = (geometry & 1) ? 455 : 427;
+    const unsigned line_clocks = ntsc_raster::line_dots(geometry);
     const bool active_started = ntsc_raster::dots_since_hsync(elapsed_ns, line_clocks) >= 80;
     const int finished = line + int(active_started);
     if (finished <= scanned_lines || line >= display_lines()) return;

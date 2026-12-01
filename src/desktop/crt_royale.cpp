@@ -10,22 +10,17 @@ static_assert(quake::beam_shape_mode == 2 && quake::scanline_thickness == 4 && q
               quake::rec709_encode_enabled && quake::preblur_sampling_radius[0] == 1 &&
               quake::preblur_sampling_radius[1] == 0);
 
-RGB Filter::State::beam(int x, int y) const {
-    auto& b = beams[size_t((y + screen_y % 4) / 4) * raster_width + x];
-    int phase = (y + screen_y) % 4;
-    return (phase == 1 || phase == 2) ? b.inner : b.outer;
-}
-
 void Filter::State::setup_royale() {
     int low_w = (raster_width + screen_x % 4 + 3) / 4;
     int low_h = (raster_height + screen_y % 4 + 3) / 4;
     bloom_approximation.resize(low_w, low_h);
     diffuse.resize(low_w, low_h);
     intermediate.resize(low_w, low_h);
-    beams.resize(size_t(low_h) * raster_width);
-    for (int phase = 0; phase < 2; ++phase) {
+    beams.resize(raster_width, raster_height);
+    royale_preblur.resize(size_t(raster_width) * source_height);
+    for (int phase = 0; phase <= beam_phases / 2; ++phase) {
         // ReShade stores the beam distribution in a bilinearly sampled
-        // 1024 x 120 RGB10A2 texture. The four output phases hit exact rows.
+        // 1024 x 120 RGB10A2 texture. Sample the profile in source-line units.
         std::array<float, 1024> distribution{};
         for (int i = 1; i < 1024; ++i) {
             double c = (i - 0.5) / 1024;
@@ -39,13 +34,13 @@ void Filter::State::setup_royale() {
             double gamma_arg = 1 / beta;
             double gamma = std::pow((gamma_arg + 0.5 + 1.12906830989) / std::exp(1.), gamma_arg + 0.5) *
                            (0.81091193096 + 0.48083546051 / (gamma_arg + 1)) * beta;
-            double dist = phase ? 0.25 : 0.75;
+            double dist = 2.0 * phase / beam_phases;
             float beam = float(c * beta / (2 * alpha * gamma) * std::exp(-std::pow(dist / alpha, beta)));
             distribution[i] = std::round(unit(beam) * 1023) / 1023;
         }
-        for (int i = 0; i <= 12 * 255; ++i) {
-            // Three horizontal preblur taps averaged over the sampled output rows.
-            float c = i / (12 * 255.f);
+        for (int i = 0; i <= 3 * 255; ++i) {
+            // Three horizontal preblur taps on this source line.
+            float c = i / (3 * 255.f);
             c = c < 0.081f ? c / 4.5f : std::pow((c + 0.099f) / 1.099f, 1 / 0.45f);
             auto s = sample(c * 1024 - 0.5f, 1024);
             beam_lut[phase][i] = distribution[s.a] + s.fraction * (distribution[s.b] - distribution[s.a]);
@@ -91,34 +86,29 @@ void Filter::State::setup_royale() {
 }
 
 void Filter::State::prepare_royale(const uint32_t* source) {
-    workers.render(int(beams.size() / raster_width), [&](int from, int to) {
-        for (int group = from; group < to; ++group) {
-            auto source_y = [&](int y) {
-                return int((clip(y, raster_height) + 0.5) * source_height / raster_height);
-            };
-            int start = 4 * group - screen_y % 4;
-            auto row = [&](int offset) { return source + size_t(source_y(start + offset)) * source_width; };
-            const auto* a = row(1);
-            const auto* b = row(2);
-            // In a small viewport, integrate the full beam footprint so thin
-            // source features between beam centres still contribute light.
-            bool integrate = raster_height < 4 * source_height;
-            const auto* c = integrate ? row(0) : a;
-            const auto* d = integrate ? row(3) : b;
+    workers.render(source_height, [&](int from, int to) {
+        for (int y = from; y < to; ++y) {
+            const auto* row = source + size_t(y) * source_width;
             for (int x = 0; x < raster_width; ++x) {
-                auto& col = columns[x];
-                auto preblur = [&](const uint32_t* pixels) {
-                    return unpack(pixels[col.left]) + unpack(pixels[col.mid]) + unpack(pixels[col.right]);
-                };
-                RGB top = preblur(a);
-                RGB bottom = a == b ? top : preblur(b);
-                RGB sum = top + bottom;
-                sum = sum + (c == a ? top : preblur(c)) + (d == b ? bottom : preblur(d));
-                auto lookup = [&](int phase) {
-                    auto& lut = beam_lut[phase];
-                    return RGB{lut[int(sum.r)], lut[int(sum.g)], lut[int(sum.b)]};
-                };
-                beams[size_t(group) * raster_width + x] = {lookup(0), lookup(1)};
+                const auto& col = columns[x];
+                RGB sum = unpack(row[col.left]) + unpack(row[col.mid]) + unpack(row[col.right]);
+                royale_preblur[size_t(y) * raster_width + x] = {uint16_t(sum.r), uint16_t(sum.g), uint16_t(sum.b)};
+            }
+        }
+    });
+    workers.render(raster_height, [&](int from, int to) {
+        for (int y = from; y < to; ++y) {
+            auto* out = beams.row(y);
+            for (int i = 0; i < taps_per_pixel; ++i) {
+                auto [line, phase] = beam_taps[size_t(y) * taps_per_pixel + i];
+                const auto& lut = beam_lut[std::abs(phase - beam_phases / 2)];
+                const auto* row = royale_preblur.data() + size_t(line) * raster_width;
+                for (int x = 0; x < raster_width; ++x) {
+                    auto rgb = row[x];
+                    RGB beam{lut[rgb[0]], lut[rgb[1]], lut[rgb[2]]};
+                    if (taps_per_pixel == 1) out[x] = beam;
+                    else out[x] = (i ? out[x] : RGB{}) + beam * (1.f / taps_per_pixel);
+                }
             }
         }
     });
@@ -127,13 +117,19 @@ void Filter::State::prepare_royale(const uint32_t* source) {
     workers.render(bloom_approximation.height, [&](int from, int to) {
         // Keep the low-resolution bloom samples on fixed four-pixel bins
         // even at odd viewport sizes. Clamp the two partial edge bins.
-        auto vertical = [](const Beam& b) { return b.outer + b.inner * 2; };
         for (int y = from; y < to; ++y) {
-            const auto* stripe = beams.data() + size_t(y) * raster_width;
+            int top = 4 * y - screen_y % 4;
+            const auto* a = beams.row(clip(top, raster_height));
+            const auto* b = beams.row(clip(top + 1, raster_height));
+            const auto* c = beams.row(clip(top + 2, raster_height));
+            const auto* d = beams.row(clip(top + 3, raster_height));
             for (int x = 0; x < bloom_approximation.width; ++x) {
                 int left = 4 * x - screen_x % 4;
-                auto tap = [&](int dx) { return vertical(stripe[clip(left + dx, raster_width)]); };
-                bloom_approximation.row(y)[x] = (tap(0) + tap(3) + (tap(1) + tap(2)) * 2) * (1 / 18.f);
+                auto tap = [&](int dx) {
+                    int col = clip(left + dx, raster_width);
+                    return a[col] + (b[col] + c[col]) * 2 + d[col];
+                };
+                bloom_approximation.row(y)[x] = (tap(0) + tap(3) + (tap(1) + tap(2)) * 2) * (1 / 36.f);
             }
         }
     });
@@ -177,7 +173,7 @@ void Filter::State::bloom_stripe(int stripe, uint32_t* output, int pitch) {
                          bloom_approximation.height);
         bloom_approximation.interpolate_row(sy, low_row.data());
         for (int x = 0; x < raster_width; ++x) {
-            RGB i = beam(x, y) * (columns[x].mask * amplify);
+            RGB i = beams.row(y)[x] * (columns[x].mask * amplify);
             RGB area = low_sample(x) * quake::levels_contrast;
             raw[x] = {bright(i.r, area.r), bright(i.g, area.g), bright(i.b, area.b)};
             residual[size_t(at) * raster_width + x] = i - raw[x];

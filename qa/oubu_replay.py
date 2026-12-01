@@ -20,6 +20,9 @@ REFERENCE = {
     5: (20, '32fd6d2c1e5f298c8cd76e16c2034126df503b7e2cb80d147903e84d2338c4e5'),
     'bomb': (114, '326ba1621805349f11e5ec2b306c33a514c6b9597b88dd369f50024f77cd5750'),
     'homing': (154, 'ec850b2b1affaa1bce03732d431f6f7d4c97df8262a5c618207bba46307ebcf1'),
+    # OUKA state, lock flag and six motion words from the isolated SLPS-01172
+    # callback at 800E6F78, including its target validator at 800E2874.
+    'beam': (32, 'e5b7360b07900ca5da4cab0dbfa9204d086c8abeff1419e0b44b035f87d91a2f'),
 }
 
 
@@ -62,13 +65,15 @@ def locks(probe, table):
 def check(binary, data, arcade, directory):
     for mode, expected in REFERENCE.items():
         samples = sega(binary, data, arcade, directory, mode if isinstance(mode, int) else None,
-                       bomb=mode == 'bomb', tracking=mode == 'homing')
+                       bomb=mode == 'bomb', tracking=mode if mode in ('homing', 'beam') else None)
         if mode == 'movement':
             values = displacements(samples)
         elif mode == 'homing':
             values = [samples[t] for t in range(LAUNCH + 1, LAUNCH + 155)]
             if samples[LAUNCH + 155][0] != 3:
                 raise ValueError('HO-SEN kept tracking after the target crossed Y = 384.')
+        elif mode == 'beam':
+            values = [samples[t] for t in range(LAUNCH + 1, LAUNCH + 33)]
         else:
             values = attack(samples, mode == 'bomb')
         observed = (len(values), digest(values))

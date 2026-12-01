@@ -90,11 +90,11 @@ def collection_launcher():
     from . import stv
     game = "TerraDiver.exe" if os.name == "nt" else "TerraDiver"
     arcade = "TerraDiverSTV.exe" if os.name == "nt" else "TerraDiverSTV"
-    for program in (dual_edition_directory("Collection") / game, ROOT / "build/host" / game, stv.BUILD / arcade):
+    for program in (ROOT / "build/host" / game, dual_edition_directory("Collection") / game, stv.BUILD / arcade):
         if program.is_file() and program.stat().st_size:
             # Older front ends treat extra menu arguments as gameplay options.
             with program.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
-                if image.find(b"--choose-sega") >= 0 and image.find(b"Use Oubu ship") >= 0:
+                if image.find(b"--choose-sega") >= 0 and image.find(b"Use Oubu ship") < 0:
                     return program
     return None
 
@@ -111,38 +111,13 @@ def choose_edition():
                 return choice
     names = {"saturn": "Sega Saturn", "stv": "ST-V Arcade", "media": "Saturn disc audio"}
     menu = [game for game in names if game in choices]
-    ship_games = [game for game in menu if f"{game}-oubu" in choices]
-    if os.name == "nt":
-        data = Path(os.environ["APPDATA"])
-    elif sys.platform == "darwin":
-        data = Path.home() / "Library/Application Support"
-    else:
-        data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
-    marker = data / "Terra Diver/Playtest/oubu-ship"
-    use_oubu = marker.is_file()
     try:
         while True:
             for i, game in enumerate(menu, 1):
                 print(f"{i}  {names[game]}")
-            if ship_games:
-                scope = f" ({names[ship_games[0]]} only)" if len(ship_games) < len(set(menu) - {"media"}) else ""
-                print(f"O  [{'x' if use_oubu else ' '}] Use Oubu ship{scope}")
-                if use_oubu:
-                    print("Select the second pilot to fly Oubu.")
-            choice = input("Choose [1]: ").strip().lower() or "1"
-            if choice == "o" and ship_games:
-                use_oubu = not use_oubu
-                try:
-                    if use_oubu:
-                        marker.parent.mkdir(parents=True, exist_ok=True)
-                        marker.touch()
-                    else:
-                        marker.unlink(missing_ok=True)
-                except OSError:
-                    print("Could not remember the ship choice for next time.", file=sys.stderr)
-            elif choice in {str(i + 1) for i in range(len(menu))}:
-                game = menu[int(choice) - 1]
-                return f"{game}-oubu" if use_oubu and game in ship_games else game
+            choice = input("Choose [1]: ").strip() or "1"
+            if choice in {str(i + 1) for i in range(len(menu))}:
+                return menu[int(choice) - 1]
     except EOFError as error:
         raise ValueError("Supply an edition on the command line.") from error
 
@@ -191,5 +166,6 @@ def play(edition, extra):
                 raise ValueError("Import Ōbu with port.py prepare-oubu /path/to/oubu first.")
         saves = VARIANTS / "saves"
         saves.mkdir(parents=True, exist_ok=True)
+        args.append("--oubu")
         args.extend(["--cue", cue, "--cheat", oubu.saturn_tables(cue), "--save", saves / "saturn-oubu.bup"])
     return subprocess.run([*args, *extra], cwd=cwd).returncode

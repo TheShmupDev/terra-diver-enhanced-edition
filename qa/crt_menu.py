@@ -9,6 +9,8 @@ import time
 from Xlib import X, XK, display
 from Xlib.ext import xtest
 
+from input_latency import wait_for
+
 
 def check(binary, cue):
     screen = display.Display()
@@ -66,8 +68,7 @@ def check(binary, cue):
                     off = before
                     for mode in modes:
                         key('Right')
-                        text = settings.read_text()
-                        assert 'crt_filter = ' + mode in text, (mode, text)
+                        wait_for(lambda: 'crt_filter = ' + mode in settings.read_text().splitlines(), game, 5)
                         after = wait_picture(lambda pixels: pixels != before,
                                              f'{mode} did not redraw the paused game')
                         if mode == 'off':
@@ -83,10 +84,18 @@ def check(binary, cue):
                     screen.sync()
                     wait_picture(lambda pixels: pixels == before)
                     key('Up')  # Picture scale
-                    key('Right')
-                    wait_picture(lambda pixels: pixels != before)
-                    key('Left')
+                    # The first launch leaves 4:3 Integer selected. The second
+                    # must load it, so one step right selects Square Pixels.
+                    cycle = ('integer-4x3', 'integer', 'tv') if launch == 0 else ('integer', 'tv', 'integer-4x3')
+                    previous = before
+                    for scale in cycle:
+                        key('Right')
+                        wait_for(lambda: 'picture_scale = ' + scale in settings.read_text().splitlines(), game, 5)
+                        previous = wait_picture(lambda pixels: pixels != previous)
                     wait_picture(lambda pixels: pixels == before)
+                    if launch == 0:
+                        key('Right')
+                        wait_picture(lambda pixels: pixels != before)
                 finally:
                     game.terminate()
                     game.wait(timeout=5)

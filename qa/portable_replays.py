@@ -1,0 +1,66 @@
+"""Record and share a two-port tape for each engine, then compare playback frame and RAM."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def verify(engine, media, arcade, work, oubu=False, tables=None):
+    tape = work / ('arcade.tdr' if arcade else 'saturn.tdr')
+    command = [engine, '--cartridge' if arcade else '--cue', media, '--headless']
+    if oubu:
+        command.append('--oubu')
+        if not arcade:
+            command.extend(['--cheat', tables])
+    save = work / 'personal-save'
+    save.write_bytes(b'preserve existing save')
+    command.extend(['--save', save])
+    score = '060BDA30' if arcade else '060C55B4'
+    pads = ('1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2800:,3000:RIGHT+A,3060:A'
+            if arcade else '1450:START,1460:,1670:START,1680:,1850:A,1860:,2050:A,2060:,2290:A,2300:,3000:RIGHT+A,3060:A')
+    results = []
+    for action in ('record', 'play'):
+        folder = work / (tape.stem + '-' + action)
+        folder.mkdir()
+        settings = folder / 'settings.ini'
+        settings.write_text('[game]\nlanguage = english\n[display]\nearly_sprites = false\n')
+        if action == 'play':
+            settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
+        args = [*command, '--settings', settings, '--out', folder, '--shot', '5400', '--peek', score + ':4',
+                '--' + action + '-replay', tape]
+        if action == 'record':
+            args.extend(['--vblanks', '5400', '--input', pads + ',2750:2.A,3950:2.'])
+        result = subprocess.run(args, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=150)
+        log = result.stdout
+        assert result.returncode == 0, log[-2000:]
+        peek = re.search(rf'^  {score}: ([0-9A-F ]+)$', log, re.MULTILINE)
+        assert peek, log[-2000:]
+        results.append((peek[1], (folder / 'shot-5400.png').read_bytes()))
+    assert results[0] == results[1], f'{engine.name}: different score state or frame on playback'
+    assert int(results[0][0].split()[0], 16) > 0, 'Run did not earn a gameplay score'
+    data = tape.read_bytes()
+    assert int.from_bytes(data[6:10], 'little') == 5400 and data[5] & 4
+    assert bool(data[5] & 2) == oubu
+    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(10, len(data) - 4, 9)), 'P2 was not recorded'
+    assert save.read_bytes() == b'preserve existing save'
+    assert not list(work.glob('personal-save.*'))
+    damaged = work / 'damaged.tdr'
+    damaged.write_bytes(data[:-1])
+    refused = subprocess.run([*command, '--play-replay', damaged], cwd=work, capture_output=True)
+    assert refused.returncode == 2 and b'replay' in refused.stderr.lower()
+    print(f'{engine.name}: both ports, exact frame and score RAM, isolated save, damaged file rejected.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('saturn', 'cue', 'stv', 'cartridge'):
+        parser.add_argument(name, type=lambda s: Path(s).resolve(strict=True))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        verify(args.saturn, args.cue, False, root)
+        verify(args.stv, args.cartridge, True, root)
+        wrong = subprocess.run([args.saturn, '--cue', args.cue, '--headless', '--play-replay', root / 'arcade.tdr'],
+                               cwd=root, capture_output=True)
+        assert wrong.returncode == 2 and b'matching edition' in wrong.stderr

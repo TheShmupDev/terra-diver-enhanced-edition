@@ -12,10 +12,16 @@ int main() {
         if (clock.line_number(begin) != line || clock.line_number(next - 1) != line ||
             next - begin < 63555 || next - begin > 63556) return 1;
     }
-    for (const unsigned dots : {427u, 455u}) {
+    for (const uint16_t mode : {0, 1, 2, 3}) {
+        const unsigned dots = ntsc_raster::line_dots(mode);
+        const unsigned width = (mode & 1) ? 352 : 320;
         const uint64_t first_pixel = (80 * 572000 + 9 * dots - 1) / (9 * dots);
         if (ntsc_raster::dots_since_hsync(first_pixel - 1, dots) != 79 ||
             ntsc_raster::dots_since_hsync(first_pixel, dots) != 80) return 1;
+        for (unsigned dot = 0; dot < dots; ++dot) {
+            const bool visible = dot >= 80 && dot < 80 + width;
+            if (ntsc_raster::horizontal_blank(dot, mode) == visible) return 1;
+        }
     }
     clock.restore_rounded_clock(last_line);
     const auto old_boundary = last_line * 63556;

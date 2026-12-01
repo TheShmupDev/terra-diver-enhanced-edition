@@ -13,7 +13,7 @@ from saturnrecomp.recomp.__main__ import generate
 from saturnrecomp.recomp import emit
 from saturnrecomp.sh2 import Image
 
-from .combat_codegen import charge_combat_blocks
+from .combat_codegen import add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
 from .stv_overlays import stage_images
 
@@ -242,6 +242,7 @@ class FirmwareBody(ShipBody):
                             " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, kind) for a, i, kind in self.locations]
+        add_state_continuations(self, lines, True)
         return lines
 
     def _stmt(self, ins):
@@ -319,7 +320,7 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for header in combat_headers:
             write(header, b'#include "combat_timing.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
-        header.write_text('#include "oubu_homing.h"\n' + header.read_text())
+        header.write_text('#include "oubu_homing.h"\n#include "player_state.h"\n' + header.read_text())
     finally:
         emit.Body = original_body
     subprocess.run(["cmake", "-S", GENERATED, "-B", output, "-G", "Ninja",

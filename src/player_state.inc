@@ -1,0 +1,184 @@
+// Included by the machine serializer, which owns dump(), load() and the
+// master-loop unwind. The desktop menu and the headless QA agent queue the
+// same operations. Only the translated combat dispatch boundary can capture.
+#include "player_state.h"
+#include "host.h"
+#include "combat_timing.h"
+#include "replay.h"
+#include <fstream>
+#include <random>
+
+void agent_state_restored();
+
+namespace player_state {
+namespace fs = std::filesystem;
+static std::vector<uint8_t> checkpoint, disk_state;
+static int selected_slot;
+static uint64_t requested_at;
+static bool assisted;
+
+bool protect_scores() { return practising || assisted; }
+
+bool available() {
+    return g_cfg.sync < 0 && !g_cfg.realtime && terra_replay::mode == terra_replay::Mode::Off;
+}
+
+bool can_capture() {
+#ifdef TERRA_STATE_ARCADE
+    return ld16(0x0608da80) == 0x0602;
+#else
+    const auto scene = ld16(0x0608ffb8);
+    return scene == 0x0602 || scene == 0x0702;
+#endif
+}
+
+static const char* edition() {
+#ifdef TERRA_STATE_ARCADE
+    return oubu_variant ? "stv-oubu" : "stv";
+#else
+    return oubu_variant ? "saturn-oubu" : "saturn";
+#endif
+}
+
+static fs::path slot_path(int slot) {
+    fs::path folder;
+    if (!g_cfg.save.empty() && g_cfg.save != "-") {
+        folder = fs::u8path(g_cfg.save);
+        folder += ".states";
+    } else {
+        const auto root = sat_data_dir();
+        if (root.empty()) return {};
+        folder = fs::u8path(root) / "TerraDiver" / "states";
+    }
+    return folder / edition() / ("slot-" + std::to_string(slot) + ".tds");
+}
+
+bool occupied(int slot) {
+    std::error_code error;
+    return fs::is_regular_file(slot_path(slot), error);
+}
+
+static void notice(const std::string& title, const char* detail = "") {
+    sat_note("%s %s", title.c_str(), detail);
+    if (!g_cfg.headless) host_notify(title.c_str(), detail);
+}
+
+static std::string signature() {
+    // Native device layouts belong to this schema and ABI. Keep the edition
+    // inside the file as well so moving or renaming a slot cannot mix ROMs.
+    return std::string("TDSTATE/1/") + edition() + "/" + std::to_string(sizeof(size_t)) +
+           "/" + std::to_string(sizeof(long)) + "\n";
+}
+
+static bool write_slot(const std::vector<uint8_t>& bytes) {
+    auto path = slot_path(selected_slot);
+    if (path.empty()) return false;
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    if (ec) return false;
+    auto temp = path;
+    temp += "." + std::to_string(std::random_device{}()) + ".tmp";
+    std::ofstream out(temp, std::ios::binary);
+    const auto crc = sh2_crc32(bytes.data(), bytes.size());
+    out << signature();
+    out.write(reinterpret_cast<const char*>(&crc), sizeof crc);
+    out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    out.close();
+    if (out) fs::rename(temp, path, ec);
+    if (out && !ec) return true;
+    fs::remove(temp, ec);
+    return false;
+}
+
+static bool read_slot() {
+    std::ifstream in(slot_path(selected_slot), std::ios::binary | std::ios::ate);
+    const auto size = in.tellg();
+    const auto tag = signature();
+    const auto prefix = std::streamoff(tag.size() + sizeof(uint32_t));
+    if (size <= prefix || size > 64 * 1024 * 1024) return false;
+    in.seekg(0);
+    std::string actual(tag.size(), '\0');
+    uint32_t crc;
+    if (!in.read(actual.data(), actual.size()) || actual != tag ||
+        !in.read(reinterpret_cast<char*>(&crc), sizeof crc)) return false;
+    disk_state.resize(size - prefix);
+    return in.read(reinterpret_cast<char*>(disk_state.data()), disk_state.size()) &&
+           crc == sh2_crc32(disk_state.data(), disk_state.size());
+}
+
+static void capture_here() {
+    if (sat_in_interrupt() || !player_slave_parked() || !can_capture()) return;
+    capture = nullptr;
+    const Action action = pending;
+    pending = Action::None;
+    serializing = true;
+    if (action == Action::Practise) {
+        dump(checkpoint);
+        practising = true;
+        notice("Practise mode", "Retry this point from the pause menu.");
+    } else {
+        std::vector<uint8_t> bytes;
+        dump(bytes);
+        if (write_slot(bytes)) notice("Saved to slot " + std::to_string(selected_slot));
+        else notice("Could not save state", "Check free space and write access.");
+    }
+    serializing = false;
+}
+
+bool request(Action action, int slot) {
+    if (!available() || pending != Action::None || slot < 1 || slot > 3) return false;
+    if ((action == Action::Retry || action == Action::Finish) != practising) return false;
+    selected_slot = slot;
+    if (action == Action::Load && !read_slot()) {
+        notice("Could not load slot " + std::to_string(slot), "The slot is empty, damaged or incompatible.");
+        return false;
+    }
+    if (action == Action::Save || action == Action::Practise) {
+        if (!can_capture()) {
+            notice("Start a stage first", "You can capture a point during gameplay.");
+            return false;
+        }
+        capture = capture_here;
+    }
+    requested_at = sat_vblanks();
+    pending = action;
+    return true;
+}
+
+static void poll() {
+    if (pending == Action::None) return;
+    if (!capture && !sat_in_interrupt()) {
+        restoring = true;
+        g_going_back = pending == Action::Load ? &disk_state : &checkpoint;
+        throw StateRewind{};
+    }
+    if (sat_vblanks() - requested_at > 180) {
+        pending = Action::None;
+        capture = nullptr;
+        notice("State unavailable here", "Try again during gameplay.");
+    }
+}
+
+uint32_t resume_game() {
+    if (pending == Action::Finish) {
+        practising = false;
+        checkpoint.clear();
+        notice("Returned to your run");
+    } else if (pending == Action::Retry) notice("Practise point restarted");
+    else {
+        assisted = true;
+        disk_state.clear();
+        notice("Loaded slot " + std::to_string(selected_slot), "High scores are kept for this session only.");
+    }
+    pending = Action::None;
+    restoring = false;
+    resume_scene = resume_combat = true;
+    agent_state_restored();
+    host_restored();
+#ifdef TERRA_STATE_ARCADE
+    return 0x06005b2c;
+#else
+    return 0x06007a84;
+#endif
+}
+}

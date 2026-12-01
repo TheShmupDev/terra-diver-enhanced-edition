@@ -119,7 +119,7 @@ def tracking_target(age):
     return ((90 << 16) + age * vx, y, (20 << 16) + age * 0x3000, vx, 0xb300, 0x3000)
 
 
-def start_tracking(game, pool, shot_callback, homing_callback):
+def start_tracking(game, pool, shot_callback, web_callback, beam):
     # Reuse the real primary shot the game allocated this tick. A controlled
     # target in unused low work RAM gives both Sega programs the same input.
     target = 0x00270000
@@ -129,18 +129,18 @@ def start_tracking(game, pool, shot_callback, homing_callback):
     address = pool + (16 + slot) * 192
     shot = bytearray(192)
     shot[0], shot[2], shot[0x99] = bank[slot * 192], 1, 1
-    struct.pack_into('>III', shot, 4, homing_callback, target, target)
+    struct.pack_into('>III', shot, 4, web_callback, target, target)
     struct.pack_into('>9i', shot, 0x34, 10 << 16, 150 << 16, 0, 0, 0, 0, 7 << 16, 130 << 16, 3 << 16)
-    struct.pack_into('>H', shot, 0x78, 2)  # HO-SEN
+    struct.pack_into('>HH', shot, 0x78, 0 if beam else 2, 60 if beam else 0)
     struct.pack_into('>I', shot, 0x88, target + 192)
     game.write(address, shot)
     entity = bytearray(192)
     entity[0], entity[2], entity[0x90] = 1, 1, 0x20
-    game.write(target, entity + bytes(8))
+    game.write(target, entity + bytes([1]) + bytes(7))
     return address, target
 
 
-def sega(binary, data, arcade, work, power, bomb, tracking=False):
+def sega(binary, data, arcade, work, power, bomb, tracking=None):
     if arcade:
         args = ['--oubu', '--cartridge', str(data)]
         replay = '1950:X,1960:,2050:START,2060:,2160:RIGHT,2165:,2270:A,2280:,2700:A,2800:'
@@ -157,7 +157,8 @@ def sega(binary, data, arcade, work, power, bomb, tracking=False):
     positions = {}
     with agent.start(str(binary.resolve()), args, str(work)) as game:
         game.step(2400)
-        end = LAUNCH + 155 if tracking else (350 if bomb else 275)
+        beam = tracking == 'beam'
+        end = LAUNCH + (32 if beam else 155) if tracking else (350 if bomb else 275)
         for _ in range(2500):
             game.step()
             tick = game.read32(clock)
@@ -168,14 +169,18 @@ def sega(binary, data, arcade, work, power, bomb, tracking=False):
                     if tick == 220:
                         game.pad('A')
                     if tick == LAUNCH:
-                        address, target = start_tracking(game, pool, callback, 0x0601d4fc if arcade else 0x060205bc)
+                        web = (0x0601c506 if arcade else 0x0601f5ca) if beam else (0x0601d4fc if arcade else 0x060205bc)
+                        address, target = start_tracking(game, pool, callback, web, beam)
                         game.pad('')
                     if tick >= LAUNCH:
                         age = tick - LAUNCH
                         obj = game.read(address, 192)
-                        positions[tick] = (obj[2], int.from_bytes(obj[0x70:0x72], 'big'),
-                                           *struct.unpack_from('>6i', obj, 0x34))
-                        game.write(target + 0x34, struct.pack('>6i', *tracking_target(age + 1)))
+                        status = game.read(target + 192, 1)[0] if beam else int.from_bytes(obj[0x70:0x72], 'big')
+                        positions[tick] = (obj[2], status, *struct.unpack_from('>6i', obj, 0x34))
+                        motion = list(tracking_target(age + 1))
+                        if beam and age + 1 >= 31:
+                            motion[1] = (384 << 16) - int(age + 1 == 31)
+                        game.write(target + 0x34, struct.pack('>6i', *motion))
                     else:
                         positions[tick] = None
                 elif bomb:

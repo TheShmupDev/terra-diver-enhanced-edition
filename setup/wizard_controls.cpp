@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/control_assignment.h"
 #include <algorithm>
 #include <sstream>
 
@@ -59,20 +60,65 @@ int Wizard::pad_input(const std::string &name) {
     return SDL_GetGamepadButtonFromString(name.c_str());
 }
 
-bool Wizard::conflicts(bool pad, SDL_JoystickID id, int candidate) const {
+std::vector<Wizard::ControlRow> Wizard::control_rows() const {
+    std::vector<ControlRow> rows{{0, "Start"}, {1, "Fire / lock-on"}, {2, "Bomb"}, {3, "Switch web"}};
+    if (has_saturn) rows.push_back({11, "Autofire (Saturn)"});
+    if (has_arcade) {
+        rows.push_back({10, "Autofire (arcade)"});
+        rows.push_back({8, "Coin (arcade)"});
+    }
+    return rows;
+}
+
+void Wizard::select_control(int binding, bool pad) {
+    binding_index = binding;
+    binding_gamepad = pad;
+    scroll_to_binding = true;
+    feedback.clear();
+    error_message.clear();
+}
+
+void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
+    const auto section = pad ? pad_section(id) : std::string("keyboard");
+    terra_controls::Bindings before(13);
     for (int i = 0; i < 13; ++i) {
-        if (i == binding_index)
-            continue;
         std::istringstream names(pad ? gamepad_binding(id, i)
-                                     : preferences.get("keyboard", binding_keys[i], keyboard_defaults[i]));
+                                     : preferences.get(section, binding_keys[i], keyboard_defaults[i]));
         for (std::string name; std::getline(names, name, ',');) {
-            auto key = trim(name);
-            int bound = pad ? pad_input(key) : int(SDL_GetScancodeFromName(key.c_str()));
-            if (bound == candidate)
-                return true;
+            name = trim(name);
+            int value = pad ? pad_input(name) : name == "Comma" ? SDL_SCANCODE_COMMA
+                                                                : SDL_GetScancodeFromName(name.c_str());
+            if (pad ? value >= 0 : value != SDL_SCANCODE_UNKNOWN)
+                before[i].push_back(value);
         }
     }
-    return false;
+    auto after = before;
+    terra_controls::assign(after, binding_index, input);
+    if (before != after) {
+        auto next = preferences;
+        for (int i = 0; i < 13; ++i) {
+            if (before[i] == after[i]) continue;
+            std::string names;
+            for (int value : after[i]) {
+                if (!names.empty()) names += ", ";
+                if (!pad) names += value == SDL_SCANCODE_COMMA ? "Comma" : SDL_GetScancodeName(SDL_Scancode(value));
+                else if (value == SDL_GAMEPAD_BUTTON_COUNT) names += "lefttrigger";
+                else if (value == SDL_GAMEPAD_BUTTON_COUNT + 1) names += "righttrigger";
+                else names += SDL_GetGamepadStringForButton(SDL_GamepadButton(value));
+            }
+            next.set(section, binding_keys[i], names);
+        }
+        try {
+            next.save();
+            preferences = std::move(next);
+        } catch (const std::exception &e) {
+            error_message = e.what();
+            return;
+        }
+    }
+    auto rows = control_rows();
+    auto current = std::find_if(rows.begin(), rows.end(), [&](const ControlRow &r) { return r.binding == binding_index; });
+    select_control(current != rows.end() && ++current != rows.end() ? current->binding : -1, pad);
 }
 
 void Wizard::handle_event(const SDL_Event &e) {
@@ -85,6 +131,8 @@ void Wizard::handle_event(const SDL_Event &e) {
     }
     if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Disc)
         dropped_paths.emplace_back(e.drop.data);
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Replays && !dialog_open())
+        import_replay(fs::u8path(e.drop.data));
     if (e.type == SDL_EVENT_GAMEPAD_ADDED)
         open_controller(e.gdevice.which);
     if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
@@ -94,81 +142,42 @@ void Wizard::handle_event(const SDL_Event &e) {
             controllers.erase(it);
         }
     }
-    if (page != Page::Controls)
+    if (page != Page::Controls || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
         return;
     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         auto sc = e.key.scancode;
-        std::string key = SDL_GetScancodeName(sc);
-        if (binding_index >= 0) {
-            if (sc == SDL_SCANCODE_ESCAPE) {
-                binding_index = -1;
-                return;
+        if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_AC_BACK ||
+            (binding_index < 0 && sc == SDL_SCANCODE_RETURN)) {
+            show_page(Page::Ready);
+        } else if (binding_index >= 0) {
+            if (sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12 ||
+                (sc == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) {
+                feedback = "Game shortcut. Try another key.";
+            } else if (sc != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(sc)) {
+                assign_control(false, 0, int(sc));
             }
-            if (binding_gamepad)
-                return;
-            if (key.empty() || key.find_first_of(",=;#") != key.npos) {
-                feedback = "Choose a letter, number or function key.";
-                return;
-            }
-            if (sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12 || sc == SDL_SCANCODE_AC_BACK) {
-                feedback = "The game uses that key for a shortcut. Choose a different key.";
-                return;
-            }
-            if (conflicts(false, 0, sc)) {
-                feedback = "That key already drives another action. Choose a different key.";
-                return;
-            }
-            preferences.set("keyboard", binding_keys[binding_index], key);
-            binding_index = -1;
-            feedback = "Key saved for this setup.";
-        } else if (!key.empty())
-            feedback = "Keyboard detected  /  " + key;
+        }
     } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
-        bool axis = e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
-        auto it = controllers.find(axis ? e.gaxis.which : e.gbutton.which);
-        if (it == controllers.end())
-            return;
-        const char *b;
+        const bool axis = e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
+        auto id = axis ? e.gaxis.which : e.gbutton.which;
+        if (controllers.empty() || id != controllers.begin()->first) return;
         if (axis) {
-            if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER &&
-                e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
-                if (std::abs(int(e.gaxis.value)) > 23000)
-                    feedback = "Controller stick detected";
-                return;
+            if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return;
+            const int i = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+            if (e.gaxis.value < 8000) trigger_ready[i] = true;
+            if (e.gaxis.value > 16384 && trigger_ready[i]) {
+                trigger_ready[i] = false;
+                if (binding_index >= 0) assign_control(true, id, SDL_GAMEPAD_BUTTON_COUNT + i);
             }
-            int index = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
-            if (binding_index >= 0 && binding_gamepad && it == controllers.begin()) {
-                if (e.gaxis.value < 8000)
-                    trigger_ready[index] = true;
-                if (!trigger_ready[index])
-                    return;
-            }
-            if (e.gaxis.value <= 16384)
-                return;
-            b = index ? "righttrigger" : "lefttrigger";
         } else {
-            b = SDL_GetGamepadStringForButton(SDL_GamepadButton(e.gbutton.button));
+            const auto b = e.gbutton.button;
+            if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE ||
+                (binding_index < 0 && (b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START))) {
+                show_page(Page::Ready);
+            } else if (binding_index >= 0) {
+                assign_control(true, id, b);
+            }
         }
-        if (!b)
-            return;
-        if (binding_index >= 0 && binding_gamepad) {
-            if (it != controllers.begin()) {
-                feedback = "Use the first controller listed.";
-                return;
-            }
-            int input = pad_input(b);
-            if (input == SDL_GAMEPAD_BUTTON_BACK || input == SDL_GAMEPAD_BUTTON_GUIDE) {
-                feedback = "That button opens the pause menu. Choose another.";
-                return;
-            }
-            if (conflicts(true, it->first, input)) {
-                feedback = "That button already drives another action. Choose a different button.";
-                return;
-            }
-            preferences.set(pad_section(it->first), binding_keys[binding_index], b);
-            binding_index = -1;
-        }
-        feedback = std::string(SDL_GetGamepadName(it->second)) + "  /  " + friendly_pad(it->second, b);
     }
 }
 

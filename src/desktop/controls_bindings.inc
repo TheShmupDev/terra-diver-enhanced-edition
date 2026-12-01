@@ -97,65 +97,35 @@ static std::string binding_list(const std::vector<int>& list, bool pad, bool dis
     return result;
 }
 
-static void store(Settings next) {
+static bool store(Settings next) {
     std::swap(next, g_settings);
     if (host_settings_save()) {
         host_rebind();
-        notice = g_settings_path.empty() ? "Applied for this session." : "Saved.";
+        notice.clear();
+        return true;
     } else {
         std::swap(next, g_settings);
         notice = "Could not save. Your previous bindings are still active.";
     }
-    mode = Mode::Browse;
+    return false;
 }
 
-static void assign() {
-    Settings next = g_settings;
-    auto target = bindings(selected_row, controller);
-    const auto profile = section(controller);
-    if (mode == Mode::Swap) {
-        auto source = bindings(conflicting_action, controller);
-        auto it = std::find(source.begin(), source.end(), proposed_binding);
-        if (it == source.end()) {
-            mode = Mode::Browse;
-            return;
-        }
-        if (target.empty() || std::find(source.begin(), source.end(), target.front()) != source.end())
-            source.erase(it);
-        else
-            *it = target.front();
-        next.set(profile, actions[conflicting_action].key, binding_list(source, controller, false));
+static void accept_input(int value, bool pad) {
+    controller = pad;
+    terra_controls::Bindings before;
+    for (int i = 0; i < count; ++i)
+        before.push_back(bindings(i, pad));
+    auto after = before;
+    terra_controls::assign(after, selected_row, value);
+    if (after != before) {
+        Settings next = g_settings;
+        const auto profile = section(pad);
+        for (int i = 0; i < count; ++i)
+            if (before[i] != after[i])
+                next.set(profile, actions[i].key, binding_list(after[i], pad, false));
+        if (!store(std::move(next))) return;
     }
-    if (target.empty())
-        target.push_back(proposed_binding);
-    else
-        target.front() = proposed_binding;
-    next.set(profile, actions[selected_row].key, binding_list(target, controller, false));
-    store(std::move(next));
-}
-
-static void accept_input(int value) {
-    auto current = bindings(selected_row, controller);
-    if (std::find(current.begin(), current.end(), value) != current.end()) {
-        mode = Mode::Browse;
-        notice = "Already assigned.";
-        return;
-    }
-    proposed_binding = value;
-    conflicting_action = -1;
-    for (int i = 0; i < count; ++i) {
-        if (i == selected_row) continue;
-        auto list = bindings(i, controller);
-        if (std::find(list.begin(), list.end(), value) == list.end()) continue;
-        if (conflicting_action >= 0) {
-            notice = "Several actions use that input. Choose another.";
-            return;
-        }
-        conflicting_action = i;
-    }
-    if (conflicting_action >= 0) {
-        mode = Mode::Swap;
-        confirm_change = true;
-    } else
-        assign();
+    ++selected_row;
+    if (selected_row == count) selected_row = back_row;
+    notice.clear();
 }

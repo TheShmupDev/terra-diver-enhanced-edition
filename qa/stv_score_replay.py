@@ -12,7 +12,7 @@ import tempfile
 from typing import NamedTuple
 
 from campaign import LAST_FRAME
-from stv_accuracy import CLOCK, campaign_buttons, reference, stage_signatures
+from stv_accuracy import CLOCK, ORIGINAL_VIDEO, campaign_buttons, reference, stage_signatures
 from saturnrecomp import agent
 
 
@@ -218,7 +218,7 @@ def compare(args):
     stages = load_reference(args.reference, args.ship)
     tape = controller(args.ship)
     signatures = stage_signatures(args.cartridge)
-    command = ['--headless', '--settings', '-', '--save', '-', '--clock', CLOCK, '--cartridge', str(args.cartridge),
+    command = ['--headless', '--settings', str(ORIGINAL_VIDEO), '--save', '-', '--clock', CLOCK, '--cartridge', str(args.cartridge),
                '--cheat', 'STV:060BDA28=03']
     reports = []
     active = None

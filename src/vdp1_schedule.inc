@@ -26,6 +26,24 @@ static void draw() {
     ++g_draws;
 }
 
+static uint32_t next_command(uint32_t address, uint16_t control, uint32_t& saved_return) {
+    uint32_t next;
+    const uint32_t link = (uint32_t(vw(address + 2)) << 3) & 0x7FFE0;
+    switch ((control >> 12) & 3) {
+    case 0: next = address + 32; break;
+    case 1: next = link; break;
+    case 2:
+        if (saved_return == list_done) saved_return = (address + 32) & 0x7FFE0;
+        next = link;
+        break;
+    case 3:
+        next = saved_return == list_done ? address + 32 : saved_return;
+        saved_return = list_done;
+        break;
+    }
+    return next & 0x7FFE0;
+}
+
 static void advance_commands(uint64_t now) {
     while (command_address != list_done && now >= g_draw_end) {
 #ifdef TERRA_RASTER_ROWS
@@ -63,20 +81,7 @@ static void advance_commands(uint64_t now) {
                     g_rec_cur.draws.back().cmds.push_back(rc);
                 }
             }
-            const uint32_t link = (uint32_t(vw(address + 2)) << 3) & 0x7FFE0;
-            switch ((control >> 12) & 3) {
-            case 0: command_address = address + 32; break;
-            case 1: command_address = link; break;
-            case 2:
-                if (return_address == list_done) return_address = (address + 32) & 0x7FFE0;
-                command_address = link;
-                break;
-            case 3:
-                command_address = return_address == list_done ? address + 32 : return_address;
-                return_address = list_done;
-                break;
-            }
-            command_address &= 0x7FFE0;
+            command_address = next_command(address, control, return_address);
         }
         g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
     }

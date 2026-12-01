@@ -13,57 +13,35 @@
 #include "inter_regular.h"
 #include "../desktop/app_identity.h"
 #include "../desktop/collection.h"
-#include "../desktop/oubu_choice.h"
+
 
 namespace terra_edition {
 struct Edition {
     const char* id;
     const char* name;
-    const char* ship_id = nullptr;
-
-    Edition with_ship_available(bool available) const {
-        return {id, name, available ? ship_id : nullptr};
-    }
 };
-inline constexpr Edition saturn{"saturn", "Sega Saturn", "saturn-oubu"};
-inline constexpr Edition stv{"stv", "ST-V Arcade", "stv-oubu"};
+inline constexpr Edition saturn{"saturn", "Sega Saturn"};
+inline constexpr Edition stv{"stv", "ST-V Arcade"};
 inline constexpr Edition media{"media", "Saturn disc audio"};
 
 inline std::vector<Edition> packaged(const std::filesystem::path& assets) {
     auto has = [&](const char* file) { return std::filesystem::is_regular_file(assets / file); };
-    std::vector<Edition> choices{saturn.with_ship_available(has("saturn-oubu/game.cue") &&
-                                                           has("saturn-oubu/tables.txt"))};
-    if (has("stv/cartridge.bin"))
-        choices.push_back(stv.with_ship_available(has("stv/oubu-web.bin") && has("stv/oubu.bin")));
+    std::vector<Edition> choices{saturn};
+    if (has("stv/cartridge.bin")) choices.push_back(stv);
     if (terra_has_media(assets / "collection")) choices.push_back(media);
     return choices;
 }
 
-inline std::filesystem::path chooser_profile() {
-    char* pref = SDL_GetPrefPath("Terra Diver", "Playtest");
-    if (!pref) return {};
-    auto profile = std::filesystem::u8path(pref);
-    SDL_free(pref);
-    return profile;
-}
-
 // Closing the chooser leaves selection empty. A nonzero status means the UI could not open.
-inline int choose(const std::vector<Edition>& editions, std::string_view& selection,
-                  const std::filesystem::path& profile = chooser_profile()) {
+inline int choose(const std::vector<Edition>& editions, std::string_view& selection) {
     selection = {};
     const int count = static_cast<int>(editions.size());
     if (!count) return 0;
-    const auto available = std::find_if(editions.begin(), editions.end(), [](const Edition& e) { return e.ship_id; });
-    const bool has_ship = available != editions.end();
-    const bool partial = has_ship && std::any_of(editions.begin(), editions.end(), [](const Edition& e) {
-        return !e.ship_id && std::string_view(e.id) != media.id;
-    });
-    const int items = count + int(has_ship);
     const auto subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     if (!SDL_Init(subsystems) ||
-        !SDL_CreateWindowAndRenderer(terra_game_title, 480, 154 + count * 54 + (has_ship ? 76 : 0) + (partial ? 28 : 0),
+        !SDL_CreateWindowAndRenderer(terra_game_title, 448, 128 + count * 58,
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::fprintf(stderr, "Could not open the edition chooser: %s\n", SDL_GetError());
         SDL_QuitSubSystem(subsystems);
@@ -80,10 +58,10 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular), sizeof(inter_regular), 18, &font);
     auto& style = ImGui::GetStyle();
     style.FontSizeBase = 18;
-    style.WindowPadding = {26, 18};
-    style.ItemSpacing = {8, 10};
+    style.WindowPadding = {28, 24};
+    style.ItemSpacing = {12, 10};
     style.FramePadding = {16, 8};
-    style.FrameRounding = 4;
+    style.FrameRounding = 6;
     style.ButtonTextAlign = {0, .5f};
     style.Colors[ImGuiCol_WindowBg] = {.065f, .09f, .11f, 1};
     style.Colors[ImGuiCol_Button] = {.14f, .20f, .23f, 1};
@@ -94,7 +72,6 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
 
-    bool use_oubu = terra_oubu::enabled(profile), save_failed = false;
     int focused = 0;
     for (bool open = true; open;) {
         SDL_Event event;
@@ -110,46 +87,29 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
             ImGui::IsKeyPressed(ImGuiKey_GamepadBack)) open = false;
         const int stick = int(ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown, false)) -
                           int(ImGui::IsKeyPressed(ImGuiKey_GamepadLStickUp, false));
-        const int next = stick ? std::clamp(focused + stick, 0, items - 1) : -1;
+        const int next = stick ? std::clamp(focused + stick, 0, count - 1) : -1;
         const auto* vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
         ImGui::Begin("Editions", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        ImGui::PushFont(nullptr, 24);
-        ImGui::TextUnformatted("Choose a version");
+        ImGui::PushFont(nullptr, 28);
+        ImGui::TextUnformatted("Terra Diver");
         ImGui::PopFont();
         for (int i = 0; i < count; ++i) {
             if (i == next) ImGui::SetKeyboardFocusHere();
-            const bool chosen = ImGui::Button(editions[i].name, {-1, 44});
+            const bool music = std::string_view(editions[i].id) == media.id;
+            const std::string label = music ? "Saturn disc audio" : std::string("Play ") + editions[i].name;
+            const bool chosen = ImGui::Button(label.c_str(), {-1, 48});
             if (i == 0) ImGui::SetItemDefaultFocus();
             if (ImGui::IsItemFocused()) focused = i;
             if (open && (chosen || (ImGui::IsItemFocused() && ImGui::IsKeyReleased(ImGuiKey_GamepadStart)))) {
-                selection = use_oubu && editions[i].ship_id ? editions[i].ship_id : editions[i].id;
+                selection = editions[i].id;
                 open = false;
             }
         }
-        if (has_ship) {
-            if (next == count) ImGui::SetKeyboardFocusHere();
-            bool changed = ImGui::Checkbox(terra_oubu::checkbox_label, &use_oubu);
-            if (ImGui::IsItemFocused()) {
-                focused = count;
-                if (ImGui::IsKeyReleased(ImGuiKey_GamepadStart)) {
-                    use_oubu = !use_oubu;
-                    changed = true;
-                }
-            }
-            if (changed) save_failed = !terra_oubu::remember(profile, use_oubu);
-            if (save_failed) ImGui::TextUnformatted("Could not remember the ship choice for next time.");
-            else if (partial) ImGui::Text("Available for %s only.", available->name);
-            if (use_oubu) ImGui::TextUnformatted(terra_oubu::pilot_hint);
-        }
         ImGui::Spacing();
-        if (io.BackendFlags & ImGuiBackendFlags_HasGamepad) {
-            ImGui::TextUnformatted("D-pad or left stick to choose");
-            ImGui::TextUnformatted("Bottom face button or Start to select");
-        } else {
-            ImGui::TextUnformatted("Arrow keys to choose  ·  Enter to select");
-        }
+        ImGui::TextDisabled("%s", (io.BackendFlags & ImGuiBackendFlags_HasGamepad)
+            ? "D-pad to choose. Start to play." : "Arrow keys to choose. Enter to play.");
         ImGui::End();
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer, 16, 23, 28, 255);
@@ -173,7 +133,7 @@ inline int choose_source(int argc, char** argv) {
     };
     std::vector<Edition> choices;
     for (const auto& game : {saturn, stv}) {
-        if (requested(game.id)) choices.push_back(game.with_ship_available(requested(game.ship_id)));
+        if (requested(game.id)) choices.push_back(game);
     }
     if (requested(media.id) && terra_has_media("private/variants/collection")) choices.push_back(media);
     std::string_view selection;

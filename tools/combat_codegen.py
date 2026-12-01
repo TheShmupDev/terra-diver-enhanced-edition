@@ -46,3 +46,27 @@ def charge_combat_blocks(body, lines, timed_byte_reads=()):
             previous_line, block_units = None, 0
     if block_units:
         lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
+
+
+def add_state_continuations(body, lines, arcade):
+    """Resume the gameplay loop and its caller with an already-restored SH-2 stack."""
+    if body.img.base != 0x06004000:
+        return
+    scene, combat, loop, after = ((0x06005B2C, 0x06012206, 0x0601226C, 0x06005BFA) if arcade else
+                                  (0x06007A84, 0x06013FC8, 0x0601406C, 0x06007B58))
+    if body.f.entry not in (scene, combat):
+        return
+    def instruction(pc):
+        return next(i for addr, i, kind in body.locations if addr == pc and kind == "insn")
+    if body.f.entry == scene:
+        target = f"f_{combat:08X}" if arcade else f"dispatch_game_state_{combat:08X}"
+        i = instruction(after)
+        lines[i] = f"resume_scene_return: {lines[i].lstrip()}"
+        code = f"if (player_state::resume_scene) {{ player_state::resume_scene = false; {target}(c); terra_timing::combat_active = false; goto resume_scene_return; }}"
+        at = instruction(scene)
+    else:
+        i = instruction(loop)
+        lines[i] = "    if (player_state::capture) player_state::capture(); " + lines[i].lstrip()
+        code = f"if (player_state::resume_combat) {{ player_state::resume_combat = false; goto L_{loop:08X}; }}"
+        at = instruction(combat)
+    lines[at] = "    " + code + " " + lines[at].lstrip()

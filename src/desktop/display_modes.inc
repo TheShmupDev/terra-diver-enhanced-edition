@@ -1,6 +1,8 @@
 // Included in the SDL host so the pause menu and startup share the active state.
 #include "app_identity.h"
+#include "../replay.h"
 #include "window_mode.h"
+#include "picture_scale.h"
 
 namespace terra_window {
 Mode current() {
@@ -46,7 +48,12 @@ static const char* const vsync_values[] = {"off", "on", "adaptive"};
 static const char* const vsync_names[] = {"Off", "On", "Adaptive"};
 static const char* const reflex_values[] = {"off", "on", "boost"};
 static const char* const reflex_names[] = {"Off", "On", "Boost"};
-extern bool terra_early_sprites;
+extern bool terra_early_sprites, terra_preview_sprites;
+static void set_sprite_preview(bool enabled) {
+    terra_preview_sprites = enabled;
+    g_settings.set("display", "preview_sprites", enabled ? "true" : "false");
+    host_settings_save();
+}
 #ifdef TERRA_STV
 static constexpr const char* early_sprite_setting = "arcade_early_sprites";
 static constexpr const char* early_lag_label = "Reduce sprite lag";
@@ -54,38 +61,31 @@ static constexpr const char* early_lag_label = "Reduce sprite lag";
 static constexpr const char* early_sprite_setting = "early_sprites";
 static constexpr const char* early_lag_label = "Reduce input lag";
 #endif
+static bool replay_lag_setting(bool configured) {
+    using namespace terra_replay;
+    if (mode == Mode::Record) tape.early = configured;
+    return mode == Mode::Play ? tape.early : configured;
+}
 static void set_early_sprites(bool enabled) {
+    if (terra_replay::mode != terra_replay::Mode::Off) {
+        host_notify("Replay timing is fixed", "Change this setting before recording.");
+        return;
+    }
     terra_early_sprites = enabled;
     g_settings.set("display", early_sprite_setting, enabled ? "true" : "false");
     host_settings_save();
 }
-static bool integer_picture;
+static terra_picture::Mode picture_scale;
 
 static void set_picture_filter(SDL_Texture* texture) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    if (!integer_picture && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
+    if (picture_scale != terra_picture::SquarePixels && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
 #endif
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }
 
-static SDL_FRect picture_rect(int width, int height, int dots, int lines, bool pal, bool integer) {
-    const int tv_lines = pal ? std::max(lines, lines > 256 ? 512 : 256) : lines;
-    int w = width, h = width * 3 / 4;
-    if (h > height) { h = height; w = height * 4 / 3; }
-    h = h * lines / tv_lines;
-    if (integer) {
-        // An interlaced field has twice the lines, a high-resolution field twice the dots.
-        const int source_w = dots * (dots <= 352 && lines > 256 ? 2 : 1);
-        const int source_h = tv_lines * (dots > 352 && lines <= 256 ? 2 : 1);
-        const int scale = std::min(width / source_w, height / source_h);
-        if (scale) { w = source_w * scale; h = source_h * scale; }
-        else {
-            w = width;
-            h = w * source_h / source_w;
-            if (h > height) { h = height; w = h * source_w / source_h; }
-        }
-        h = h * lines / tv_lines;
-    }
+static SDL_FRect picture_rect(int width, int height, int dots, int lines, bool pal, terra_picture::Mode mode) {
+    auto [w, h] = terra_picture::size(width, height, dots, lines, pal, mode);
     return {float((width - w) / 2), float((height - h) / 2), float(w), float(h)};
 }
 
@@ -112,8 +112,9 @@ static bool set_vsync(int index) {
 
 static void setup_display_modes() {
     active_crt = mode_index(crt_values, g_settings.get("display", "crt_filter"));
-    integer_picture = g_settings.get("display", "picture_scale") == "integer";
-    terra_early_sprites = g_settings.flag("display", early_sprite_setting);
+    picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
+    terra_early_sprites = replay_lag_setting(g_settings.flag("display", early_sprite_setting));
+    terra_preview_sprites = g_settings.flag("display", "preview_sprites");
     adaptive_vsync = SDL_SetRenderVSync(g_ren, SDL_RENDERER_VSYNC_ADAPTIVE);
     int requested = mode_index(vsync_values, g_settings.get("display", "vsync"));
     if (requested == 2 && !adaptive_vsync) {

@@ -1,6 +1,7 @@
 // Additional target and reticle storage for the optional PlayStation ship.
 // Sega code can pass these guest addresses through registers and entity records.
 #pragma once
+#include "oubu_assets.h"
 #include <array>
 #include <cstdint>
 
@@ -34,10 +35,18 @@ inline uint8_t* byte(uint32_t address) {
 }
 
 inline bool mapped(uint32_t a) {
-    return (a - targets < markers - targets + 2 * 16 * 96 || a - web_base < webs.size()) && ld16(capacity) == 9;
+    if (a - 0x41001100u < 8 && roster::any()) return true;
+    return (a - targets < markers - targets + 2 * 16 * 96 || a - web_base < webs.size()) && (roster::any() || ld16(capacity) == 9);
 }
 
 inline uint32_t read(uint32_t address, int width) {
+    if (address == 0x41001100u) return 1;
+    if (address == 0x41001104u) return 2;
+    if (roster::available && address - web_base < webs.size() && !roster::legacy) {
+        uint32_t value = 0;
+        for (int i = 0; i < width; ++i) value = (value << 8) | roster::web_data[(address - web_base + i) % webs.size()];
+        return value;
+    }
     uint32_t value = 0;
     for (int i = 0; i < width; ++i) {
         auto* p = byte(address + i);

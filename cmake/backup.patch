@@ -1,5 +1,16 @@
 --- a/bios.cpp
 +++ b/bios.cpp
+@@ -1,1 +1,4 @@
++#ifdef TERRA_PLAYER_STATES
++#include "player_state.h"
++#endif
+ // saturn-recomp runtime — the BIOS, high level: the boot and the services.
+@@ -435,2 +435,5 @@
+ void bios_save() {
++#ifdef TERRA_PLAYER_STATES
++    if (player_state::protect_scores()) return;
++#endif
+     if (!g_bup_changed || g_bup_path.empty()) return;
 @@ -492,6 +492,13 @@
          if (g_bup.count(name) && r7 != 0) { c.r[0] = 6; return true; }   // exists, and r7 asks to keep it
          b.data.resize(size);

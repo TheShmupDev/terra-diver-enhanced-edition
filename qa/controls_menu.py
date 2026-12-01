@@ -63,11 +63,11 @@ def check(binary, cue, screenshot=None):
 
             def menu():
                 key('Escape')
-                key('Right')
+                key('Down')
+                key('Down')
                 key('Return')
 
             def resume():
-                key('Escape')
                 key('Escape')
 
             fixture = {
@@ -138,153 +138,108 @@ def check(binary, cue, screenshot=None):
                         pad('+')
                         pad('+', slot=1)
                         wait_for(lambda: 'player 2' in log.read_text(), game, 5)
+                        def cell(row, pad_column=False):
+                            bounds = win.get_geometry()
+                            click((bounds.width - 680) // 2 + (550 if pad_column else 330),
+                                  (bounds.height - 662) // 2 + 103 + 36 * row)
+
+                        def pad_profile():
+                            return [name for name in ini() if name.startswith('gamepad ')]
+
                         if launch == 0:
-                            received('L', lambda: key('q', X.KeyPress))
-                            key('q', X.KeyRelease)
-                            received(r'2\.R', lambda: pad('b', 10, slot=1))
-                            pad('u', 10, slot=1)
-                            key('Escape')
-                            # Top-right Back button in the 960 x 720 test window.
-                            click(768, 229)
-                            received('A', lambda: key('z', X.KeyPress))
-                            key('z', X.KeyRelease)
-                            # The bindings editor is the last pause row. Down wraps directly to Resume.
-                            key('Escape')
-                            key('Right')
-                            key('Down')
-                            key('Return')
-                            received('A', lambda: key('z', X.KeyPress))
-                            key('z', X.KeyRelease)
                             menu()
                             if screenshot:
                                 from PIL import Image
-
                                 bounds = win.get_geometry()
-                                pixels = win.get_image(
-                                    0, 0, bounds.width, bounds.height, X.ZPixmap, 0xFFFFFFFF
-                                ).data
-                                Image.frombytes(
-                                    'RGB', (bounds.width, bounds.height), pixels, 'raw', 'BGRX'
-                                ).save(screenshot)
-                            for _ in range(3):
-                                key('Down')
-                            key('Return')
-                            key('h')
-                            assert ini()['keyboard']['l'] == 'H'
-                            resume()
-                            received('L', lambda: key('h', X.KeyPress))
-                            key('h', X.KeyRelease)
-                            menu()
+                                pixels = win.get_image(0, 0, bounds.width, bounds.height, X.ZPixmap, 0xFFFFFFFF).data
+                                Image.frombytes('RGB', (bounds.width, bounds.height), pixels, 'raw', 'BGRX').save(screenshot)
                             original = settings.read_bytes()
-                            key('Return')
                             key('F12')
-                            key('Escape')
                             assert settings.read_bytes() == original
-                            key('Return')
-                            key('x')
-                            key('Escape')
-                            assert settings.read_bytes() == original
-                            key('Return')
-                            key('x')
-                            key('Return')
+                            key('x')  # Fire takes Bomb's key. Bomb gets the old Fire key.
                             assert ini()['keyboard']['a'] == 'X, V' and ini()['keyboard']['b'] == 'Z'
-                            key('Right')
-                            key('Return')
-                            press(8, slot=1)  # Another connected controller must not take the binding.
-                            assert not any(s.startswith('gamepad ') for s in ini())
+                            key('z')  # Keeping Bomb's current binding also advances.
+                            key('h', X.KeyPress)
+                            time.sleep(.7)  # A held key must not fill later rows.
+                            key('h', X.KeyRelease)
+                            assert ini()['keyboard']['c'] == 'H'
+                            key('j')
+                            assert ini()['keyboard']['l'] == 'J'
+                            press(8, slot=1)
+                            assert not pad_profile()
+                            pad('t', 1)  # Start takes the right trigger.
                             pad('t', 1)
                             pad('t', 0)
-                            key('Return')  # Confirm the swap with Saturn Z.
-                            profiles = [s for s in ini() if s.startswith('gamepad ')]
-                            assert len(profiles) == 1 and ini()[profiles[0]]['a'] == 'righttrigger'
-                            key('Return')
-                            pad('-')
-                            pad('+')
-                            assert ini()[profiles[0]]['a'] == 'righttrigger'
+                            press(8)  # Move up takes a right stick click.
+                            profile, = pad_profile()
+                            assert ini()[profile]['start'] == 'righttrigger'
+                            assert ini()[profile]['up'] in ('rightstick', 'right_stick')
                             resume()
-                            for binding in ('x', 'v'):
-                                received('A', lambda binding=binding: key(binding, X.KeyPress))
-                                key(binding, X.KeyRelease)
-                            received('A', lambda: pad('t', 1))
-                            pad('t', 0)
+                            received('L', lambda: key('j', X.KeyPress))
+                            key('j', X.KeyRelease)
+                            for name in ('x', 'v'):
+                                received('A', lambda: key(name, X.KeyPress))
+                                key(name, X.KeyRelease)
                         elif launch == 1:
-                            received('L', lambda: key('h', X.KeyPress))
-                            key('h', X.KeyRelease)
-                            received('A', lambda: pad('t', 1))
-                            pad('t', 0)
                             received('B', lambda: key('z', X.KeyPress))
                             key('z', X.KeyRelease)
-                            # Open and navigate the editor entirely on the controller.
+                            received('START', lambda: pad('t', 1))
+                            pad('t', 0)
+                            # Open, skip a row with the stick and assign using only the pad.
                             press(4)
-                            pad('h', 120)
-                            pad('h', 0)
+                            for _ in range(2):
+                                pad('v', 120)
+                                pad('v', 0)
                             press(0)
                             pad('v', 120)
-                            pad('v', 110)  # A held tilt must advance just one row, to Bomb.
+                            pad('v', 110)
                             pad('v', 0)
-                            press(0)
-                            press(8)  # Capture a right-stick click.
-                            profiles = [s for s in ini() if s.startswith('gamepad ')]
-                            assert ini()[profiles[0]]['b'] in ('rightstick', 'right_stick')
-                            # The GUI reset must override the custom global model even after reload.
-                            for _ in range(12):
-                                press(12)
-                            press(0)
+                            press(12)  # D-pad down is bindable while a row is selected.
+                            profile, = pad_profile()
+                            assert ini()[profile]['b'] in ('dpdown', 'dpad_down')
                             press(4)
-                            assert ini()[profiles[0]]['b'] in ('rightstick', 'right_stick')
-                            press(0)
-                            press(14)
-                            press(0)
-                            assert ini()[profiles[0]]['b'] in ('a', 'south')
-                            assert ini()['gamepad']['b'] == 'y' and ini()['keyboard']['a'] == 'X, V'
-                            press(4)
-                            press(4)
-                            received('B', lambda: pad('b', 0))
-                            pad('u', 0)
-                        else:
-                            received('B', lambda: pad('b', 0))
-                            pad('u', 0)
+                            received('B', lambda: pad('b', 12))
+                            pad('u', 12)
                             menu()
-                            width, height = win.get_geometry().width, win.get_geometry().height
-                            px, py = (width - 680) // 2 + 320, (height - 606) // 2 + 91 + 32 * 6 + 15
-                            click(px, py)
+                            cell(6)
                             key('comma')
                             assert ini()['keyboard']['down'] == 'Comma'
-                            resume()
+                            # Switch controllers from the heading, then select any row directly.
+                            click(690, 96)
+                            cell(0, True)
+                            press(8, slot=1)
+                            assert len(pad_profile()) == 2
+                            pad('-', slot=1)
+                            pad('+', slot=1)
+                            click(733, 61)  # Back to game resumes immediately.
                             received('DOWN', lambda: key('comma', X.KeyPress))
                             key('comma', X.KeyRelease)
-                            menu()
-                            key('Right')
-                            key('Up')
-                            key('Right')
-                            key('Down')
-                            key('Return')
-                            press(8, slot=1)
-                            assert len([s for s in ini() if s.startswith('gamepad ')]) == 2
-                            resume()
-                            received(r'2\.A', lambda: pad('b', 8, 1))
-                            pad('u', 8, 1)
-                            pad('-')
-                            pad('-', slot=1)
+                        else:
                             menu()
                             previous = settings.read_bytes()
                             blocked_write = work / 'settings.ini.new'
                             blocked_write.mkdir()
-                            key('Return')
                             key('g')
-                            blocked_write.rmdir()
                             assert settings.read_bytes() == previous
-                            resume()
-                            received('A', lambda: key('x', X.KeyPress))
-                            key('x', X.KeyRelease)
-                            menu()
-                            key('Up')
-                            key('Return')
-                            key('Right')
-                            key('Return')
+                            blocked_write.rmdir()
+                            key('g')  # A failed save leaves the same row ready to retry.
+                            assert ini()['keyboard']['a'] == 'G, V'
+                            cell(12)
+                            key('k')
+                            finished = settings.read_bytes()
+                            key('p')  # Finishing the last row must not restart assignment.
+                            assert settings.read_bytes() == finished
+                            # Reset remains a separate bulk action.
+                            click(470, 610)
+                            click(375, 368)
+                            assert settings.read_bytes() == finished
+                            click(470, 610)
+                            click(600, 368)
                             assert ini()['keyboard']['a'] == 'Z' and ini()['keyboard']['down'] == 'Down'
-                            assert ini()['keyboard']['l'] == 'Q'
-                            assert len([s for s in ini() if s.startswith('gamepad ')]) == 2
+                            assert ini()['keyboard']['l'] == 'Q' and len(pad_profile()) == 2
+                            resume()
+                            received('A', lambda: key('z', X.KeyPress))
+                            key('z', X.KeyRelease)
                     finally:
                         game.terminate()
                         game.wait(timeout=5)
@@ -298,4 +253,4 @@ if __name__ == '__main__':
     cli.add_argument('--screenshot', type=Path)
     args = cli.parse_args()
     check(args.binary, args.cue, args.screenshot)
-    print('Passed editing, swaps, cancellation, gamepad reconnect, reset, persistence and live game input.')
+    print('Passed direct assignment, row advance, swaps, exit, reconnect, reset, persistence and live game input.')

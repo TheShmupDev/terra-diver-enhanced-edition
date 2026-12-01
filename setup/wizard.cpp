@@ -1,6 +1,5 @@
 #include "wizard.h"
 #include "oubu.h"
-#include "../src/desktop/oubu_choice.h"
 #include <fstream>
 #include <vector>
 #include <algorithm>
@@ -45,8 +44,9 @@ void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
     reduce_saturn_input_lag = preferences.get("display", "early_sprites", "true") == "true";
-    reduce_arcade_sprite_lag = preferences.get("display", "arcade_early_sprites", "false") == "true";
-    integer_scaling = preferences.get("display", "picture_scale", "tv") == "integer";
+    reduce_arcade_sprite_lag = preferences.get("display", "arcade_early_sprites", "true") == "true";
+    preview_sprites = preferences.get("display", "preview_sprites", "true") == "true";
+    picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
     for (int i = 0; i < 3; ++i) {
         if (preferences.get("display", "vsync", "off") == sync_ids[i])
             vsync = i;
@@ -67,11 +67,8 @@ void Wizard::load_choices() {
 
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
-    use_oubu = terra_oubu::enabled(files.home);
     refresh_games();
-    bool completed = (has_saturn && fs::exists(files.home / "setup-complete")) ||
-                     (has_arcade && fs::exists(files.home / "stv-setup-complete"));
-    show_page(completed ? Page::Ready : Page::Disc);
+    show_page(has_saturn || has_arcade ? Page::Ready : Page::Disc);
     load_choices();
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
@@ -81,6 +78,11 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
 }
 
 Wizard::~Wizard() {
+    if (replay_transfer.valid()) {
+        auto result = replay_transfer.get();
+        std::error_code ignored;
+        if (!result.download.empty()) fs::remove_all(result.download.parent_path(), ignored);
+    }
     progress.cancel = true;
     if (import_job.valid())
         import_job.wait();
@@ -100,15 +102,21 @@ void Wizard::open_controller(SDL_JoystickID id) {
 
 void Wizard::show_page(Page next_page) {
     page = next_page;
-    binding_index = -1;
+    focus_content = true;
+    binding_index = page == Page::Controls ? control_rows().front().binding : -1;
+    binding_gamepad = false;
+    if (page == Page::Controls) {
+        for (int i = 0; i < 2; ++i)
+            trigger_ready[i] = controllers.empty() || SDL_GetGamepadAxis(controllers.begin()->second,
+                i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) < 8000;
+    }
     feedback.clear();
     error_message.clear();
-    focus_next = true;
 }
 
 void Wizard::test_audio() {
     if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-        feedback = "No speaker is available. Check the selected audio output.";
+        feedback = "Check your speaker connection.";
         return;
     }
     if (!sound) {
@@ -116,7 +124,7 @@ void Wizard::test_audio() {
         sound = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     }
     if (!sound) {
-        feedback = "No speaker could be opened. Check your audio output and try again.";
+        feedback = "Check your speakers and try again.";
         return;
     }
     std::array<float, 13230> samples{};
@@ -129,30 +137,28 @@ void Wizard::test_audio() {
     SDL_SetAudioStreamGain(sound, volume / 100.f);
     if (!SDL_PutAudioStreamData(sound, samples.data(), int(samples.size() * sizeof(float))) ||
         !SDL_ResumeAudioStreamDevice(sound))
-        feedback = "The speaker test could not play. Check your audio output.";
+        feedback = "Check your speakers and try again.";
     else
-        feedback = volume ? "Playing a short tone." : "Volume is at zero. Raise it to hear the tone.";
+        feedback = volume ? "Playing test sound." : "Turn up the volume to hear the test.";
 }
 
-void Wizard::finish_setup() {
-    preferences.set("display", "vsync", sync_ids[vsync]);
-    preferences.set("display", "crt_filter", crt_ids[crt]);
-    preferences.set("display", "rank_hud", rank_ids[rank]);
-    preferences.set("display", "reflex", reflex_ids[reflex]);
-    preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
-    preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
-    preferences.set("display", "picture_scale", integer_scaling ? "integer" : "tv");
-    preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
-    if (window_mode != terra_window::Windowed)
-        preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
-    preferences.set("audio", "volume", std::to_string(volume));
+void Wizard::save_options() {
+    if (page == Page::Picture) {
+        preferences.set("display", "vsync", sync_ids[vsync]);
+        preferences.set("display", "crt_filter", crt_ids[crt]);
+        preferences.set("display", "rank_hud", rank_ids[rank]);
+        preferences.set("display", "reflex", reflex_ids[reflex]);
+        preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
+        preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
+        preferences.set("display", "preview_sprites", preview_sprites ? "true" : "false");
+        preferences.set("display", "picture_scale", terra_picture::values[picture_scale]);
+        preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
+        if (window_mode != terra_window::Windowed)
+            preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
+        preferences.set("audio", "volume", std::to_string(volume));
+    }
     try {
         preferences.save();
-        if (has_saturn)
-            write_settings_file(files.home / "setup-complete", "1\n");
-        if (has_arcade)
-            write_settings_file(files.home / "stv-setup-complete", "1\n");
-        managing_games = false;
         show_page(Page::Ready);
     } catch (const std::exception &e) {
         error_message = e.what();
@@ -171,14 +177,32 @@ bool Wizard::poll_running_game() {
     preferences = Preferences(files.home / "settings.ini");
     load_choices();
     refresh_games();
-    show_page(Page::Ready);
-    if (exit_code != 0)
-        error_message = "Game closed unexpectedly. Open Saves & logs.";
+    show_page(active_replay.empty() ? Page::Ready : Page::Replays);
+    if (!active_replay.empty()) {
+        if (recording_replay && exit_code == 0) selected_replay = active_replay;
+        refresh_replays();
+        if (recording_replay) {
+            std::error_code ignored;
+            if (fs::is_regular_file(active_replay, ignored)) {
+                if (!exit_code) feedback = "Recording saved. Play it here or export a copy.";
+            } else {
+                fs::remove(active_replay.parent_path(), ignored);
+                if (!exit_code) error_message = "The game closed before the replay was saved.";
+            }
+        }
+        active_replay.clear();
+    }
+    if (exit_code != 0) {
+        error_message = "Game closed unexpectedly. Find the log in Game files.";
+        std::ifstream log(files.home / "last-game.log");
+        for (std::string line; std::getline(log, line);)
+            if (line.rfind("Replay", 0) == 0) error_message = line;
+    }
     SDL_ShowWindow(window);
     return false;
 }
 
-void Wizard::launch(Game edition, bool ship) {
+void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record) {
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
@@ -186,10 +210,10 @@ void Wizard::launch(Game edition, bool ship) {
         error_message = "Game files missing. Add them again.";
         return;
     }
-    if (ship) {
+    {
         try {
             oubu::install(files.font.parent_path() / "oubu", files.home / "stv");
-            if (!arcade) {
+            if (ship && !arcade) {
                 progress.cancel = false;
                 oubu::prepare_saturn(files.home, progress);
             }
@@ -211,7 +235,10 @@ void Wizard::launch(Game edition, bool ship) {
         arcade ? "stv/cartridge.bin" : ship ? "saturn-oubu/game.cue" : "disc/game.cue",
         "--settings", "settings.ini", "--save", save};
     std::string tables;
-    if (ship && arcade) argv.push_back("--oubu");
+    const auto replay_path = replay.u8string();
+    if (!replay.empty())
+        argv.insert(argv.end(), {record ? "--record-replay" : "--play-replay", replay_path.c_str()});
+    if (ship) argv.push_back("--oubu");
     if (ship && !arcade) {
         std::ifstream in(files.home / "saturn-oubu/tables.txt");
         if (!std::getline(in,tables) || tables.empty()) {
@@ -239,6 +266,8 @@ void Wizard::launch(Game edition, bool ship) {
         error_message = "Cannot start the game. Reinstall the playtest.";
         return;
     }
+    active_replay = replay;
+    recording_replay = record;
     SDL_HideWindow(window);
 }
 

@@ -18,6 +18,7 @@ from saturnrecomp import agent
 from saturnrecomp.reference import Core, OPTIONS, PIXEL_XRGB8888, RETROPAD
 
 CLOCK = '1997-01-28T12:00:00'
+ORIGINAL_VIDEO = ROOT / 'qa/original-video.ini'
 MENU_SHOTS = (800, 1500, 1800, 2000, 2150, 2200, 2250, 2400, 2700)
 # Apply the input after sampling each update. Stage entry timing is measured independently.
 COMBAT_INPUT = {196: 'RIGHT+A', 256: 'A', 446: 'LEFT+A', 486: '', 996: 'A',
@@ -84,7 +85,7 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
 
 @contextmanager
 def native(binary, cart, folder, *, hold_lives=False, field_end_from=None):
-    args = ['--headless', '--settings', '-', '--save', '-', '--clock', CLOCK, '--cartridge', str(cart)]
+    args = ['--headless', '--settings', str(ORIGINAL_VIDEO), '--save', '-', '--clock', CLOCK, '--cartridge', str(cart)]
     if hold_lives:
         args.extend(['--cheat', 'STV:060BDA28=03'])
     with agent.start(str(binary), args, str(folder)) as game:
@@ -356,7 +357,7 @@ def campaign(args):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         (folder / 'inputs').write_text(','.join(campaign_buttons(args.ship)))
-        command = [args.binary, '--cartridge', args.cartridge, '--settings', '-', '--save', '-',
+        command = [args.binary, '--cartridge', args.cartridge, '--settings', str(ORIGINAL_VIDEO), '--save', '-',
                    '--clock', CLOCK, '--headless', '--input', '@inputs', '--cheat', 'STV:060BDA28=03',
                    '--out', '.']
 

@@ -1,17 +1,21 @@
 // In-game editor for the SDL input maps used by read_pads().
+#include "control_assignment.h"
+
+static void menu_close();
+
 namespace controls {
 struct Action {
     const char* key;
     const char* label;
     uint16_t bit;
 };
-static constexpr Action actions[] = {{"a", "A   Fire / lock-on", B_A},
-                                     {"b", "B   Bomb", B_B},
-                                     {"c", "C   Switch web", B_C},
+static constexpr Action actions[] = {{"a", "Fire / lock-on", B_A},
+                                     {"b", "Bomb", B_B},
+                                     {"c", "Switch web", B_C},
 #ifdef TERRA_STV
                                      {"z", "Autofire (hold)", B_Z},
 #else
-                                     {"l", "L   Autofire (hold)", B_L},
+                                     {"l", "Autofire (L)", B_L},
 #endif
                                      {"start", "Start", B_START},
                                      {"up", "Move up", B_UP},
@@ -29,13 +33,12 @@ static constexpr Action actions[] = {{"a", "A   Fire / lock-on", B_A},
                                      {"r", "Cabinet Service (P1)", B_R}};
 #else
                                      {"z", "Saturn Z", B_Z},
-                                     {"r", "R   Autofire (hold)", B_R}};
+                                     {"r", "Autofire (R)", B_R}};
 #endif
 static constexpr int count = int(std::size(actions));
-enum class Mode { Browse, Listen, Swap, Reset };
-static Mode mode;
-static bool active, controller, confirm_change, trigger_ready[2];
-static int selected_row, conflicting_action, proposed_binding;
+static bool active, controller, resetting, confirm_reset, trigger_ready[2];
+static int selected_row;
+static constexpr int back_row = count + 1;
 static SDL_JoystickID last_pad, device;
 static std::string notice;
 static int stick_direction[kHostSlots][2];
@@ -45,7 +48,7 @@ static int stick_direction[kHostSlots][2];
 static bool stick_step(const SDL_GamepadAxisEvent& event, int& dx, int& dy) {
     if (event.axis != SDL_GAMEPAD_AXIS_LEFTX && event.axis != SDL_GAMEPAD_AXIS_LEFTY) return false;
     const int slot = g_slots.slot_of(event.which);
-    if (slot < 0 || (active && mode == Mode::Listen)) return false;
+    if (slot < 0 || (active && device && device != event.which)) return false;
     int& held = stick_direction[slot][event.axis == SDL_GAMEPAD_AXIS_LEFTY];
     if (std::abs(int(event.value)) < 8000) held = 0;
     const int direction = (event.value > 20000) - (event.value < -20000);
@@ -64,10 +67,16 @@ static const OpenPad* selected() {
 
 static void open() {
     active = true;
-    mode = Mode::Browse;
+    resetting = false;
     device = last_pad;
     controller = last_pad && open_pad(last_pad);
-    if (auto* p = selected()) device = p->id;
+    if (const auto* p = selected()) {
+        device = p->id;
+        for (int i = 0; i < 2; ++i)
+            trigger_ready[i] = SDL_GetGamepadAxis(p->pad, i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) < 8000;
+    } else {
+        trigger_ready[0] = trigger_ready[1] = true;
+    }
     selected_row = 0;
     notice.clear();
 }

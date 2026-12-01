@@ -14,7 +14,7 @@ int main(int argc, char **argv) {
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
-        SDL_Window *window = SDL_CreateWindow("Terra Diver — Playtest setup", 760, 610,
+        SDL_Window *window = SDL_CreateWindow("Terra Diver", 680, 520,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
@@ -27,20 +27,33 @@ int main(int argc, char **argv) {
         ImGui::CreateContext();
         auto &io = ImGui::GetIO();
         io.IniFilename = nullptr;
+        io.ConfigNavCursorVisibleAlways = true;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         if (fs::exists(paths.font))
             io.Fonts->AddFontFromFileTTF(paths.font.u8string().c_str(), 17);
         auto &style = ImGui::GetStyle();
         style.FontSizeBase = 17;
-        style.WindowPadding = {28, 22};
-        style.FramePadding = {10, 6};
-        style.ItemSpacing = {10, 9};
-        style.FrameRounding = 5;
+        style.WindowPadding = {28, 24};
+        style.FramePadding = {14, 8};
+        style.CellPadding = {6, 4};
+        style.ItemSpacing = {12, 8};
+        style.FrameRounding = 6;
+        style.Colors[ImGuiCol_NavCursor] = mint;
         style.Colors[ImGuiCol_WindowBg] = {.075f, .105f, .13f, 1};
         style.Colors[ImGuiCol_FrameBg] = {.15f, .21f, .25f, 1};
         style.Colors[ImGuiCol_Button] = {.18f, .27f, .31f, 1};
         style.Colors[ImGuiCol_ButtonHovered] = {.25f, .40f, .43f, 1};
         style.Colors[ImGuiCol_ButtonActive] = {.18f, .48f, .40f, 1};
+        style.Colors[ImGuiCol_FrameBgHovered] = style.Colors[ImGuiCol_ButtonHovered];
+        style.Colors[ImGuiCol_FrameBgActive] = style.Colors[ImGuiCol_ButtonActive];
+        style.Colors[ImGuiCol_Header] = style.Colors[ImGuiCol_Button];
+        style.Colors[ImGuiCol_HeaderHovered] = style.Colors[ImGuiCol_ButtonHovered];
+        style.Colors[ImGuiCol_HeaderActive] = style.Colors[ImGuiCol_ButtonActive];
+        style.Colors[ImGuiCol_Tab] = style.Colors[ImGuiCol_WindowBg];
+        style.Colors[ImGuiCol_TabSelected] = style.Colors[ImGuiCol_FrameBg];
+        style.Colors[ImGuiCol_TabHovered] = style.Colors[ImGuiCol_ButtonHovered];
+        style.Colors[ImGuiCol_TabSelectedOverline] = mint;
+        style.Colors[ImGuiCol_TableHeaderBg] = style.Colors[ImGuiCol_WindowBg];
         style.Colors[ImGuiCol_CheckMark] = mint;
         style.Colors[ImGuiCol_SliderGrab] = mint;
         ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
@@ -51,7 +64,7 @@ int main(int argc, char **argv) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {
                     const bool capturing_binding =
-                        wizard.binding_index >= 0 &&
+                        wizard.page == Page::Controls &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
                     wizard.handle_event(event);
                     if (!capturing_binding)
@@ -62,6 +75,10 @@ int main(int argc, char **argv) {
                     continue;
                 }
                 wizard.poll_import();
+                const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+                if (wizard.page == Page::Controls) io.ConfigFlags &= ~navigation;
+                else io.ConfigFlags |= navigation;
+                io.ConfigNavCursorVisibleAlways = wizard.page != Page::Controls;
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();
                 ImGui::NewFrame();

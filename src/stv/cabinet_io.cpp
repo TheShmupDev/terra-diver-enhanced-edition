@@ -1,4 +1,5 @@
 #include "board.h"
+#include "state.h"
 #include "host.h"
 #include "saturn.h"
 #include <array>
@@ -106,5 +107,14 @@ void stv_io_write(uint32_t address, uint32_t value, int size) {
             output_latches[port] = byte;
         if (port == 8)
             port_direction = byte;
+    }
+}
+
+void stv_io_state(State& state) {
+    state(output_latches), state(port_direction);
+    for (auto& start : autofire_start) {
+        auto field = start.value_or(UINT64_MAX);
+        state(field);
+        if (state.loading) start = field == UINT64_MAX ? std::nullopt : std::optional(field);
     }
 }

@@ -164,3 +164,8 @@ if(MINGW)
         target_link_options(${target} PRIVATE -static-libgcc -static-libstdc++ -static)
     endforeach()
 endif()
+
+if(SDL3_FOUND AND NOT terra_arcade)
+    set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/machine.cpp")
+    include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")
+endif()

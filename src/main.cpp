@@ -1,3 +1,5 @@
+#include "replay_launch.h"
+#include "player_state.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -37,7 +39,7 @@ static fs::path find_disc(const fs::path& base) {
 int main(int argc, char** argv) {
     try {
         std::vector<char*> args{argv[0]};
-        bool supplied_disc = false, supplied_save = false;
+        bool supplied_disc = false, supplied_save = false, prepared_oubu = false;
         fs::path base = fs::absolute(argv[0]).parent_path();
 #ifdef TERRA_HAS_SDL
         terra_set_app_identity();
@@ -58,6 +60,8 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "Unknown edition %s.\n", argv[i]);
                     return 2;
                 }
+            } else if (arg == "--oubu") {
+                prepared_oubu = true; // Caller supplied the converted cue and ship tables.
             } else if (arg == "--accurate-drive" || arg == "--fast-drive") {
                 p_soq::saturn_load_timing = arg == "--accurate-drive";
             } else {
@@ -118,9 +122,8 @@ int main(int argc, char** argv) {
             args.push_back(cue_option.data());
             args.push_back(cue.data());
         }
-        const int count = static_cast<int>(args.size());
-        args.push_back(nullptr);
-        return terra_saturn_main(count, args.data());
+        player_state::oubu_variant = yellow || prepared_oubu;
+        return terra_run_game(args, false, yellow || prepared_oubu, p_soq::saturn_load_timing);
     } catch (const fs::filesystem_error& error) {
         std::fprintf(stderr, "Terra Diver: %s\n", error.what());
         return 2;

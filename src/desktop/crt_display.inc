@@ -2,7 +2,7 @@
 #include "crt_filters.h"
 #include <memory>
 static const char* const crt_values[] = {"off", "lottes-fast", "royale"};
-static const char* const crt_names[] = {"Off", "Lottes Fast", "Royale"};
+static const char* const crt_names[] = {"Off", "Lottes", "Royale"};
 static int active_crt;
 static bool crt_dirty = true, crt_unavailable;
 static SDL_Texture* crt_texture;
@@ -53,7 +53,7 @@ static bool draw_crt(const SDL_FRect& dest) {
                     crt_filter = std::make_unique<crt::Filter>();
                 crt_filter->render(active_crt == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
-                                   integer_picture, int(dest.x), int(dest.y));
+                                   picture_scale != terra_picture::Fit, int(dest.x), int(dest.y));
                 crt_x = int(dest.x);
                 crt_y = int(dest.y);
                 crt_dirty = false;

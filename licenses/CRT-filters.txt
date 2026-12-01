@@ -1,8 +1,8 @@
-Lottes Fast
-Timothy Lottes, CRTS 20180120b, adapted for RetroArch by hunterk.
-Original source and public domain dedication (The Unlicense):
-https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-lottes-fast.glsl
-The native scaler uses the eight-sample kernel on a screen-pixel grille.
+Lottes
+Timothy Lottes, public-domain CRT styled scan-line shader.
+The native implementation specializes the ReShade CRTLottes.fx technique to
+the [CRTLottes.fx] settings in the test workstation Quake preset identified below,
+with the vertical beam count supplied by the game frame.
 
 CRT Royale
 Copyright (C) 2010-2012 cgwg (border calculation)
@@ -11,8 +11,8 @@ Copyright (C) 2020 Alex Gunter (crt-royale-reshade)
 https://github.com/akgunter/crt-royale-reshade
 
 The native Royale renderer in src/desktop/crt_royale.cpp specializes the
-ReShade passes to the test workstation Quake preset. The Saturn adaptation keeps the reference
-1440p beam and phosphor spacing fixed in physical output pixels. The original preset
+ReShade passes to the test workstation Quake preset. The Saturn adaptation uses the game frame
+for scanline count and the reference 1440p phosphor pitch in output pixels. The original preset
 uniforms are in src/desktop/quake-royale.ini. The installed full preset was named
 960x540 royale.ini, SHA-256
 b5146127c51fee29472bfee7b42095a4982131a8d32417ee0a570f6b755b2637.

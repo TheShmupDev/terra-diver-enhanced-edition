@@ -2,12 +2,15 @@
 
 #include "arcade.h"
 #include "preferences.h"
+#include "replay_online.h"
 #include "../src/desktop/window_mode.h"
+#include "../src/desktop/picture_scale.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
 #include <map>
 #include <mutex>
+#include <vector>
 
 namespace setup {
 namespace fs = std::filesystem;
@@ -24,7 +27,8 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Saturn, Arcade };
-enum class Page { Disc, Controls, Picture, Ready };
+enum class Page { Disc, Controls, Picture, Ready, Replays };
+enum class FileDialog { GameFiles, ImportReplay, ExportReplay };
 
 struct Wizard {
     SDL_Window *window;
@@ -34,10 +38,17 @@ struct Wizard {
     disc::Progress progress;
     std::future<std::string> import_job;
     Page page;
+    FileDialog file_dialog = FileDialog::GameFiles;
+    std::vector<fs::path> replay_library;
+    fs::path selected_replay, active_replay;
+    bool recording_replay = false;
+    std::future<ReplayTransfer> replay_transfer;
+    std::string shared_link;
+    char pilot_name[21]{};
+    void poll_replay_transfer();
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
-    bool managing_games = false, use_oubu = false;
     bool has_saturn = false, has_arcade = false, editing_files = false;
     bool quit_requested = false, show_path = false;
     char path_input[2048]{};
@@ -46,12 +57,12 @@ struct Wizard {
     SDL_Process *game_process = nullptr;
     std::map<SDL_JoystickID, SDL_Gamepad *> controllers;
     int binding_index = -1;
-    bool binding_gamepad = false, focus_next = true;
+    bool binding_gamepad = false, focus_content = true;
     bool trigger_ready[2]{};
     int volume = 85;
     int window_mode = terra_window::Windowed;
-    bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = false,
-         integer_scaling = false;
+    bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
+    int picture_scale = terra_picture::Fit;
     int vsync = 0, reflex = 2, crt = 0, rank = 0;
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
     const char *rank_ids[4] = {"off", "number", "graph", "both"};
@@ -70,7 +81,11 @@ struct Wizard {
     std::string gamepad_binding(SDL_JoystickID id, int i) const;
     std::string friendly_pad(SDL_Gamepad *pad, const std::string &value) const;
     static int pad_input(const std::string &name);
-    bool conflicts(bool pad, SDL_JoystickID id, int candidate) const;
+    struct ControlRow { int binding; const char *name; };
+    std::vector<ControlRow> control_rows() const;
+    void assign_control(bool pad, SDL_JoystickID id, int input);
+    void select_control(int binding, bool pad);
+    bool scroll_to_binding = false;
     void refresh_games();
     void edit_files(Game game);
     void load_choices();
@@ -79,13 +94,19 @@ struct Wizard {
     void open_controller(SDL_JoystickID id);
     void show_page(Page next_page);
     bool dialog_open();
-    void browse(bool select_file = false);
+    void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
     void start_import(std::string path);
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();
-    void finish_setup();
-    void launch(Game game, bool ship);
+    void save_options();
+    void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false);
+    void refresh_replays();
+    void import_replay(const fs::path& path);
+    void export_replay(const fs::path& path);
+    void record_game(Game game);
+    void watch_replay();
+    void replays_page();
     bool poll_running_game();
     void files_page();
     void controls_page();

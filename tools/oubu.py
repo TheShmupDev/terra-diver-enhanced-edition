@@ -141,7 +141,8 @@ def saturn_tables(cue):
 def bundled_assets(folder):
     files = {}
     for name, digest in (("oubu.bin", "1746183261890fc59d944a4f678c3683f277a971"),
-                         ("oubu-web.bin", WEB_SHA1)):
+                         ("oubu-web.bin", WEB_SHA1),
+                         ("oubu-select.bin", "a4fd2a0adf284e06cbfffb021a7d41cdb6cf6b61")):
         data = (folder / name).read_bytes()
         if hashlib.sha1(data).hexdigest() != digest:
             raise ValueError(f"Invalid bundled ship file: {name}")

@@ -77,20 +77,21 @@
          scu_raise(IRQ_HBLANK_IN);
          scu_line(line);
          if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
-@@ -196,8 +204,10 @@
+@@ -195,9 +203,10 @@
+     off = a & 0x1FF;
      if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
          int line = (int)(g_line_abs % kLines);
-         // HBLANK: the last sixth of every line (about 10.9 of NTSC's 63.6 us)
+-        // HBLANK: the last sixth of every line (about 10.9 of NTSC's 63.6 us)
 -        const uint64_t line_ns = kLineNs;
 -        bool hblank = sat_now() % line_ns >= line_ns - line_ns / 6;
-+        const auto now = sat_now();
-+        const auto beam = raster.line_number(now);
-+        const uint64_t line_ns = raster.line_time(beam + 1) - raster.line_time(beam);
-+        bool hblank = raster.elapsed_in_line(now) >= line_ns - line_ns / 6;
++        const uint16_t mode = reg16(g_vdp2_regs, 0);
++        const uint64_t elapsed = raster.elapsed_in_line(master_bus_time());
++        const unsigned dot = ntsc_raster::dots_since_hsync(elapsed, ntsc_raster::line_dots(mode));
++        const bool hblank = ntsc_raster::horizontal_blank(dot, mode);
          uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
          set16(g_vdp2_regs, 0x04, tvstat);
          set16(g_vdp2_regs, 0x0A, (uint16_t)line);
-@@ -213,6 +223,7 @@
+@@ -213,6 +222,7 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -98,7 +99,7 @@
          if (p == g_vdp2_cram) {
              const unsigned line = g_line_abs % kLines;
              if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
-@@ -227,12 +238,15 @@
+@@ -227,12 +237,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
@@ -116,7 +117,7 @@
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -242,4 +256,6 @@
+@@ -242,4 +255,6 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }

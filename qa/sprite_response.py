@@ -1,4 +1,4 @@
-"""Measure the first visible response to Stage 1 movement and fire, in game fields."""
+"""Measure the first visible Stage 1 movement and shot against an idle replay."""
 import argparse
 from pathlib import Path
 import re
@@ -6,62 +6,73 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-PRESS = 3964
-FIELDS = range(PRESS - 1, PRESS + 7)
 
 
-def capture(binary, cue, out, action, original, ship=1):
+def capture(binary, media, out, action, mode, ship, arcade):
     out.mkdir()
-    # Start each pilot at rest. On this field all three ships are controllable
-    # and both movement and fire are visible against an idle run.
-    steps = [s for s in (HERE / 'stage1.input').read_text().strip().split(',')
-             if int(s.split(':')[0]) < 2980]
-    steps += {1: [], 2: ['2010:RIGHT', '2018:'],
-              3: ['2008:RIGHT', '2015:', '2032:RIGHT', '2040:']}[ship]
-    steps.extend(['2980:A', '2982:', f'{PRESS}:{action}', f'{PRESS + 3}:'])
+    if arcade:
+        from stv_accuracy import menu
+        steps = [f"{f}:{'X' if key == 'COIN' else key}" for f, key in menu(ship).items()]
+        press, pilot_word = 3050, '060BD9F4'
+    else:
+        steps = [s for s in (HERE / 'stage1.input').read_text().strip().split(',')
+                 if int(s.partition(':')[0]) < 2980]
+        steps += {1: [], 2: ['2010:RIGHT', '2018:'],
+                  3: ['2008:RIGHT', '2015:', '2032:RIGHT', '2040:']}[ship]
+        steps += ['2980:A', '2982:']
+        press, pilot_word = 3964, '060C5574'
+
+    fields = range(press - 1, press + 7)
+    steps += [f'{press}:{action}', f'{press + 3}:']
     steps.sort(key=lambda s: int(s.partition(':')[0]))
-    command = [str(binary), '--cue', str(cue), '--headless', '--save', '-',
-               '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps),
-               '--watch', '060C55A0:060C55A1', '--watch-vblanks', f'{PRESS - 1}:{PRESS + 5}',
-               '--peek', '060C5574', '--shot', ','.join(map(str, FIELDS)),
-               '--vblanks', str(max(FIELDS)), '--out', str(out)]
-    command.extend(['--settings', str(HERE / 'original-video.ini') if original else '-'])
+    settings = '-'
+    if mode == 'original':
+        settings = HERE / 'original-video.ini'
+    if mode == 'reduced':
+        settings = out / 'settings.ini'
+        settings.write_text('[display]\npreview_sprites = false\n')
+    command = [binary, '--cartridge' if arcade else '--cue', media, '--headless', '--save', '-',
+               '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps), '--settings', settings,
+               '--peek', pilot_word, '--shot', ','.join(map(str, fields)),
+               '--vblanks', str(max(fields)), '--out', out]
+    if not arcade:
+        command += ['--watch', '060C55A0:060C55A1', '--watch-vblanks', f'{press - 1}:{press + 5}']
     log = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
     text = log.stdout.decode(errors='replace')
     if log.returncode:
         raise RuntimeError(text[-1200:])
-    selected = re.search(r'^\s*060C5574: ([0-9A-F]{8})', text, re.M)
+    selected = re.search(rf'^\s*{pilot_word}: ([0-9A-F]{{8}})', text, re.M)
     if not selected or int(selected[1], 16) >> 8 & 255 != ship:
         raise RuntimeError(f'The input replay did not select ship {ship}.')
-    if action:
+    if action and not arcade:
         marker = r'store16 060C55A0 = ([0-9A-F]{4}) in \S+ \(pr 06007F48, VBlank (\d+)'
         bit = {'RIGHT': 0x8000, 'A': 0x0400}[action]
         held = [int(field) for value, field in re.findall(marker, text) if int(value, 16) & bit]
-        start = PRESS + int(original)
+        start = press + int(mode == 'original')
         if held != list(range(start, start + 3)):
             raise RuntimeError(f'Ship {ship}, {action}: unexpected press or release fields {held}')
-    return [(out / f'shot-{f}.png').read_bytes() for f in FIELDS]
+    return [(out / f'shot-{f}.png').read_bytes() for f in fields]
 
 
-def verify(binary, cue, ships=(1,)):
+def verify(binary, media, ships=(1,), arcade=False):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         for ship in ships:
-            for original in (True, False):
-                mode = 'original' if original else 'responsive'
-                idle = capture(binary, cue, work / f'{ship}-{mode}-idle', '', original, ship)
+            for mode, expected in [('default', 1), ('reduced', 2), ('original', 3 if arcade else 4)]:
+                idle = capture(binary, media, work / f'{ship}-{mode}-idle', '', mode, ship, arcade)
                 for action in ('RIGHT', 'A'):
-                    active = capture(binary, cue, work / f'{ship}-{mode}-{action}', action, original, ship)
-                    first = next((f for f, a, b in zip(FIELDS, idle, active) if a != b), None)
-                    if first != PRESS + (4 if original else 2):
-                        raise RuntimeError(f'Ship {ship}, {mode}, {action}: input at {PRESS}, first difference at {first}')
-                    print(f'Ship {ship}, {mode}, {action}: first visible change {first - PRESS} fields after input')
+                    frames = capture(binary, media, work / f'{ship}-{mode}-{action}', action, mode, ship, arcade)
+                    first = next((i - 1 for i, (a, b) in enumerate(zip(idle, frames)) if a != b), None)
+                    if first != expected:
+                        raise RuntimeError(f'Ship {ship}, {mode}, {action}: expected {expected} fields, got {first}')
+                    print(f'Ship {ship}, {mode}, {action}: first visible change at input + {first}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
-    parser.add_argument('cue', type=Path)
+    parser.add_argument('media', type=Path)
     parser.add_argument('--all-ships', action='store_true')
+    parser.add_argument('--arcade', action='store_true')
     args = parser.parse_args()
-    verify(args.binary.resolve(), args.cue.resolve(), (1, 2, 3) if args.all_ships else (1,))
+    verify(args.binary.resolve(), args.media.resolve(), (1, 2, 3) if args.all_ships else (1,), args.arcade)

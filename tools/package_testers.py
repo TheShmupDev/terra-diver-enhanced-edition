@@ -33,13 +33,15 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Add the editions you want\n'
+            '2. Add a game\n'
             'Saturn: Choose your Japanese Rev A BIN folder (T-10616G V2.000). Allow 650 MB.\n'
             'ST-V Arcade: Choose sokyugrt.zip and stvbios.zip. Keep them zipped. Allow 25 MB.\n'
             '\n'
-            '3. Play\nSet controls and sound once. Select Done, then the game to play. Esc pauses.\n'
+            '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
             'To fly Ōbu, check "Use Oubu ship" before launching either game and select the second pilot.\n'
-            'Arcade defaults: A adds a coin. Enter starts.\n')
+            'Arcade defaults: A adds a coin. Enter starts.\n\n'
+            '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
+            'Export replay shares a .tdr file. Import it in Replays and choose Play replay.\n')
 
 
 def make_kit(output):
@@ -159,7 +161,7 @@ def linux_packages(work, output, root):
     meta.mkdir()
     (meta / 'control').write_text(f'Package: terra-diver-playtest\nVersion: {VERSION}\nArchitecture: amd64\n'
                                    'Maintainer: Terra Diver Playtest\nSection: games\nPriority: optional\n'
-                                   'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1\n'
+                                   'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1, curl\n'
                                    'Description: Terra Diver native game and first-time setup\n')
     launcher = deb / 'usr/share/applications/terra-diver-playtest.desktop'
     launcher.parent.mkdir(parents=True)

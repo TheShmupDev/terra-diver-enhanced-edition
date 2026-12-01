@@ -1,4 +1,5 @@
 // The two Sega programs select their own English text and art during startup.
+#include "oubu_roster.h"
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -67,7 +68,13 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 #endif
 
 static void load_game_language(const Settings& settings) {
-    if (settings.get("game", "language") != "english") return;
+    using namespace terra_replay;
+    roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
+    if (mode == Mode::Record) tape.four_ships = roster::enabled;
+    bool english = settings.get("game", "language") == "english";
+    if (mode == Mode::Record) tape.english = english;
+    roster::english = mode == Mode::Play ? tape.english : english;
+    if (!roster::english) return;
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
@@ -77,4 +84,19 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x060091ac, english_title_choice);
     sh2_hook_add(0x0603a15c, english_city_caption);
 #endif
+}
+
+static void set_oubu(bool enabled) {
+    if (terra_replay::mode != terra_replay::Mode::Off) {
+        host_notify("Replay roster is fixed", "Change the ship lineup outside a recording or playback.");
+        return;
+    }
+    auto key = roster::setting();
+    auto previous = g_settings.get("game", key);
+    g_settings.set("game", key, enabled ? "true" : "false");
+    if (host_settings_save()) roster::set(enabled);
+    else {
+        g_settings.set("game", key, previous);
+        host_notify("Could not save ship selection", "Check write access to the settings file.");
+    }
 }

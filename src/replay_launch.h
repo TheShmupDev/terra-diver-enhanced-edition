@@ -1,0 +1,83 @@
+#pragma once
+#include "replay.h"
+#include "oubu_assets.h"
+#include <cstdio>
+#include <string_view>
+
+int terra_saturn_main(int argc, char** argv);
+
+inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool accurate = true) {
+    using namespace terra_replay;
+    uint64_t limit = max_fields;
+    std::vector<std::string> options;
+    try {
+        roster::arcade = arcade;
+        roster::legacy = oubu;
+        if (!oubu) {
+            fs::path media, base = fs::absolute(args.front()).parent_path();
+            for (size_t i = 1; i + 1 < args.size(); ++i)
+                if (std::string_view(args[i]) == (arcade ? "--cartridge" : "--cue"))
+                    media = fs::absolute(fs::u8path(args[i + 1])).parent_path();
+            for (const auto& dir : {media, media.parent_path() / "stv", base / "stv", base / "oubu",
+                                    base.parent_path() / "Resources/stv", base.parent_path() / "Resources/oubu",
+                                    base.parent_path().parent_path() / "private/variants/stv"}) {
+                if (!dir.empty() && roster::load(dir)) break;
+            }
+        }
+        for (size_t i = 1; i < args.size(); ++i) {
+            const std::string_view flag(args[i]);
+            if (flag != "--record-replay" && flag != "--play-replay") continue;
+            if (mode != Mode::Off || i + 1 == args.size())
+                throw std::runtime_error("Choose one replay action and file.");
+            mode = flag == "--record-replay" ? Mode::Record : Mode::Play;
+            destination = fs::u8path(args[i + 1]);
+            args.erase(args.begin() + i, args.begin() + i + 2);
+            --i;
+        }
+        if (mode != Mode::Off) {
+#ifndef TERRA_HAS_SDL
+            throw std::runtime_error("Replays require a desktop build with SDL.");
+#endif
+            if (!accurate) throw std::runtime_error("Replays require the original drive timing.");
+            // Only presentation, diagnostic output and trusted local media may vary.
+            // Other machine/debug options could change a run without being in its tape.
+            for (size_t i = 1; i < args.size(); ++i) {
+                const std::string_view arg(args[i]);
+                if (arg == "--headless" || arg == "--fullscreen" || arg == "--accurate-drive") continue;
+                if (arg == "--settings" || arg == "--save" || arg == "--cue" || arg == "--cartridge" ||
+                    arg == "--out" || arg == "--peek" || arg == "--shot" || arg == "--scale" ||
+                    (mode == Mode::Play && (arg == "--progress" || arg == "--progress-keep")) ||
+                    (arg == "--cheat" && !arcade && oubu) ||
+                    (mode == Mode::Record && (arg == "--input" || arg == "--vblanks" || arg == "--virtual-input"))) {
+                    if (++i < args.size()) {
+                        if (arg == "--vblanks") {
+                            const auto requested = std::stoull(args[i]);
+                            if (requested && requested < limit) limit = requested;
+                        }
+                        continue;
+                    }
+                }
+                throw std::runtime_error("Unsupported replay option: " + std::string(arg));
+            }
+            if (mode == Mode::Play) {
+                tape = read(destination);
+                if (tape.four_ships && !roster::available) throw std::runtime_error("This replay needs the Oubu ship assets.");
+                if (tape.arcade != arcade || tape.oubu != oubu)
+                    throw std::runtime_error("This replay needs the matching edition and Oubu ship setting.");
+            } else {
+                tape.arcade = arcade;
+                tape.oubu = oubu;
+            }
+            options = {"--save", "-", "--clock", "1997-01-28T12:00:00"};
+            options.push_back("--vblanks");
+            options.push_back(std::to_string(mode == Mode::Play ? tape.fields : limit));
+            for (auto& arg : options) args.push_back(arg.data());
+        }
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "Replay: %s\n", error.what());
+        return 2;
+    }
+    const int count = int(args.size());
+    args.push_back(nullptr);
+    return terra_saturn_main(count, args.data());
+}

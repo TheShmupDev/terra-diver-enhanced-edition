@@ -83,7 +83,7 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media
                 for filename in ('cartridge.bin', 'firmware.bin', 'cabinet.bin'):
                     shutil.copyfile(stv_assets / filename, target / filename)
                 if all((stv_assets / f).is_file() for f in ('oubu.bin', 'oubu-web.bin')):
-                    for filename in ('oubu.bin', 'oubu-web.bin'):
+                    for filename in ('oubu.bin', 'oubu-web.bin', 'oubu-select.bin'):
                         shutil.copyfile(stv_assets / filename, target / filename)
         notices = assets / 'licenses'
         notices.mkdir()

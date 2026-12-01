@@ -1,102 +1,130 @@
-// The Lottes Fast scaler is based on Timothy Lottes' public-domain CRTS.
-// See licenses/CRT-filters.txt for authorship, sources and license terms.
+// Timothy Lottes' public-domain CRTLottes.fx, specialized to the saved
+// Quake ReShade settings. See licenses/CRT-filters.txt.
 #include "crt_filter_state.h"
 
 namespace crt {
 namespace {
-constexpr RGB grille[] = {{0.5f, 1, 1}, {1, 0.5f, 1}, {1, 1, 0.5f}};
-RGB lottes_tone(RGB c) {
-    constexpr float mid = 0.18f / (0.75f * 0.875f);
-    constexpr float tone_y = (mid - 0.18f) / (0.82f * mid), tone_z = 1 - tone_y;
-    return c * (1 / (std::max({c.r, c.g, c.b}) * tone_y + tone_z));
+// At 2560x1440 the preset's 640x360 sampling grid has four physical pixels
+// per horizontal cell. Vertical reconstruction follows the game scanlines.
+constexpr int cell = 4;
+constexpr RGB grille[] = {{1.5f, .5f, .5f}, {.5f, 1.5f, .5f}, {.5f, .5f, 1.5f}};
+
+struct Weights {
+    std::array<float, 3> horz3;
+    std::array<float, 5> horz5;
+};
+
+const auto weights = [] {
+    std::array<Weights, cell> result;
+    for (int phase = 0; phase < cell; ++phase) {
+        float dist = .5f - (phase + .5f) / cell;
+        auto gaussian = [&](int offset, float hardness) {
+            float d = dist + offset;
+            return std::exp2(hardness * d * d);
+        };
+        auto horizontal = [&](auto& kernel) {
+            float sum = 0;
+            for (int i = 0; i < int(kernel.size()); ++i)
+                sum += kernel[i] = gaussian(i - int(kernel.size()) / 2, -3.f);
+            for (auto& k : kernel)
+                k /= sum;
+        };
+        horizontal(result[phase].horz3);
+        horizontal(result[phase].horz5);
+    }
+    return result;
+}();
+
+const auto scan_weights = [] {
+    std::array<std::array<float, 3>, beam_phases + 1> table;
+    for (int phase = 0; phase <= beam_phases; ++phase) {
+        for (int i = 0; i < 3; ++i) {
+            float d = .5f - float(phase) / beam_phases + i - 1;
+            table[phase][i] = std::exp2(-8.f * d * d);
+        }
+    }
+    return table;
+}();
+
+// Fetch reads the two backbuffer pixels straddling a Quake cell centre.
+// When the source is too dense for that grid, sample each output pixel in
+// this axis to keep narrow details. The grille always uses screen phase.
+LottesAxis source_axis(int size, int origin, int source) {
+    LottesAxis axis;
+    axis.step = size < cell * source ? 1 : cell;
+    axis.count = axis.step == cell ? 2 : 1;
+    int phase = origin % axis.step;
+    axis.taps.resize((size + phase + axis.step - 1) / axis.step);
+    for (int group = 0; group < int(axis.taps.size()); ++group) {
+        int first = group * axis.step - phase + (axis.step - axis.count) / 2;
+        for (int k = 0; k < axis.count; ++k) {
+            int pos = first + k;
+            axis.taps[group][k] = pos < 0 || pos >= size ? -1 : int((pos + .5) * source / size);
+        }
+    }
+    return axis;
 }
 
+template<size_t N>
+RGB horizontal(const RGB* center, const std::array<float, N>& k) {
+    RGB c{};
+    for (int i = 0; i < int(N); ++i)
+        c = c + center[i - int(N) / 2] * k[i];
+    return c;
+}
 } // namespace
 
 void Filter::State::setup_lottes() {
-    linear_source.resize(source_width + 4, source_height + 2);
-    for (int i = 0; i < 256; ++i) {
-        float c = i / 255.f;
-        linear[i] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    lottes_x = source_axis(raster_width, screen_x, source_width);
+    // Pad Horz5 horizontally and the adjacent Horz3 lines vertically with black.
+    lottes_grid.resize(int(lottes_x.taps.size()) + 4, source_height);
+    std::fill(lottes_grid.pixels.begin(), lottes_grid.pixels.end(), RGB{});
+    lottes_horz3.resize(raster_width, source_height + 2);
+    lottes_horz5.resize(raster_width, source_height);
+    std::fill(lottes_horz3.pixels.begin(), lottes_horz3.pixels.end(), RGB{});
+    int total = lottes_x.count * 255;
+    for (int i = 0; i <= total; ++i) {
+        float c = float(i) / total;
+        lottes_linear[i] = c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f);
     }
-    for (int i = 0; i <= phases; ++i) {
-        float f = float(i) / phases, sum = 0;
-        for (int k = 0; k < 4; ++k) {
-            float d = 1 + f - k;
-            sum += lottes_weights[i][k] = std::exp2(-2.5f * d * d);
-        }
-        for (auto& weight : lottes_weights[i])
-            weight /= sum;
-    }
-    if (flat && source_width == raster_width)
-        lottes_weights[0] = {0, 1, 0, 0};
-    lottes_pixels.resize(size_t(raster_width) * raster_height);
-    workers.render(raster_height, [&](int from, int to) {
-        for (int y = from; y < to; ++y)
-            for (int x = 0; x < raster_width; ++x) {
-                float u = 2 * (x + 0.5f) / raster_width - 1, v = 2 * (y + 0.5f) / raster_height - 1;
-                float warped_u = flat ? u : u * (1 + v * v * 0.02f);
-                float warped_v = flat ? v : v * (1 + u * u * 0.015f);
-                float corner = 1 - (1 - unit(warped_u * warped_u)) * (1 - unit(warped_v * warped_v));
-                float vignette = flat ? 1.f : unit((1 - corner * 1.001f) * source_height);
-                float px = unit((warped_u + 1) * 0.5f) * source_width - 0.5f,
-                      py = unit((warped_v + 1) * 0.5f) * source_height - 0.5f;
-                int left = int(std::floor(px)), top = int(std::floor(py));
-                lottes_pixels[size_t(y) * raster_width + x] = {
-                    (top + 1) * linear_source.width + left + 1, uint16_t((px - left) * phases + 0.5f),
-                    uint16_t((py - top) * phases + 0.5f), vignette};
-            }
-    });
 }
 
-void Filter::State::read_lottes_source(const uint32_t* source) {
+void Filter::State::lottes(const uint32_t* source, uint32_t* output, int pitch) {
     workers.render(source_height, [&](int from, int to) {
         for (int y = from; y < to; ++y) {
-            RGB* in = linear_source.row(y + 1) + 2;
-            for (int x = 0; x < source_width; ++x) {
-                uint32_t c = source[size_t(y) * source_width + x];
-                in[x] = {linear[(c >> 16) & 255], linear[(c >> 8) & 255], linear[c & 255]};
+            RGB* row = lottes_grid.row(y) + 2;
+            for (int x = 0; x < int(lottes_x.taps.size()); ++x) {
+                RGB sum{};
+                for (int i = 0; i < lottes_x.count; ++i) {
+                    int sx = lottes_x.taps[x][i];
+                    if (sx >= 0)
+                        sum = sum + unpack(source[size_t(y) * source_width + sx]);
+                }
+                row[x] = {lottes_linear[int(sum.r)], lottes_linear[int(sum.g)], lottes_linear[int(sum.b)]};
             }
-            in[-2] = in[-1] = in[0];
-            in[source_width] = in[source_width + 1] = in[source_width - 1];
+            for (int x = 0; x < raster_width; ++x) {
+                int gx = (x + screen_x % lottes_x.step) / lottes_x.step;
+                const auto& k = weights[(x + screen_x) % cell];
+                lottes_horz3.row(y + 1)[x] = horizontal(row + gx, k.horz3);
+                lottes_horz5.row(y)[x] = horizontal(row + gx, k.horz5);
+            }
         }
     });
-    std::copy_n(linear_source.row(1), linear_source.width, linear_source.row(0));
-    std::copy_n(linear_source.row(source_height), linear_source.width,
-                linear_source.row(source_height + 1));
-}
-RGB Filter::State::lottes_sample(int texel, int horizontal_phase,
-                                 const std::array<float, 2>& weights) const {
-    const auto& k = lottes_weights[horizontal_phase];
-    const auto* a = linear_source.pixels.data() + texel;
-    const auto* b = a + linear_source.width;
-    RGB first = a[0] * k[0] + a[1] * k[1] + a[2] * k[2] + a[3] * k[3];
-    RGB second = b[0] * k[0] + b[1] * k[1] + b[2] * k[2] + b[3] * k[3];
-    return first * weights[0] + second * weights[1];
-}
-void Filter::State::lottes(uint32_t* output, int pitch) {
-    // A four-display-row beam and a three-display-column grille. Curvature
-    // and source interpolation affect the picture underneath this grid.
-    std::array<float, 4> beam;
-    auto cosine = [](float f) {
-        return 0.5f + 0.5f * std::cos(std::min(0.5f, f * 0.75f) * 6.283185307f);
-    };
-    for (int i = 0; i < 4; ++i) {
-        float distance = std::abs((i + 0.5f) / 4 - 0.5f);
-        beam[i] = cosine(distance) + cosine(1 - distance);
-    }
     workers.render(raster_height, [&](int from, int to) {
         for (int y = from; y < to; ++y) {
-            float light = beam[(y + screen_y) % 4];
             for (int x = 0; x < raster_width; ++x) {
-                const auto& p = lottes_pixels[size_t(y) * raster_width + x];
-                float f = float(p.vertical) / phases;
-                RGB c = lottes_sample(p.texel, p.horizontal, {1 - f, f});
-                RGB mask = grille[(x + screen_x) % 3];
-                output[size_t(y) * pitch + x] = pack(lottes_tone(c * mask * (p.vignette * light)), encoder);
+                RGB c{};
+                for (int i = 0; i < taps_per_pixel; ++i) {
+                    auto [line, phase] = beam_taps[size_t(y) * taps_per_pixel + i];
+                    const auto& v = scan_weights[phase];
+                    c = c + lottes_horz3.row(line)[x] * v[0] + lottes_horz5.row(line)[x] * v[1] +
+                        lottes_horz3.row(line + 2)[x] * v[2];
+                }
+                // The installed shader adds Tri to itself when bloom is off.
+                RGB mask = grille[(x + screen_x) % 3] * (2.f / taps_per_pixel);
+                output[size_t(y) * pitch + x] = pack(c * mask, encoder);
             }
         }
     });
 }
-
 } // namespace crt

@@ -22,7 +22,7 @@ class ShipBody(emit.Body):
         tracking = 0x0601c85c if arcade else 0x0601f91c
         if self.img.base == 0x06004000 and self.f.entry == hosen and target == tracking:
             cap = 0x06063ff4 if arcade else 0x0606d104
-            return (f"if (ld16(0x{cap:x}) == 9 && ld16(c.r[4] + 0x78) == 2) "
+            return (f"if ((roster::any() || ld16(0x{cap:x}) == 9) && ld16(c.r[4] + 0x78) == 2) "
                     f"terra_oubu_homing(c, {emit.fname(target)}); else {{ {original} }}")
         return original
 
@@ -33,9 +33,34 @@ class ShipBody(emit.Body):
         arcade = self.ship_platform == "stv"
         records = 0x060c10ac if arcade else 0x060c8c30
         cap = 0x06063ff4 if arcade else 0x0606d104
-        enabled = f"(ld16(0x{cap:08x}u) == 9)"
+        enabled = f"(roster::any() || ld16(0x{cap:08x}u) == 9)"
+        player = 0x060bda20 if arcade else 0x060c55a4
+        current = f"roster::pilot(ld32(0x{player:x}u))"
         reg = f"c.r[{ins.n}]"
         value = self._literal(ins)
+        # Both native carousels call this on a horizontal button edge. Keep
+        # their transitions and sounds, while comparing logical seats in co-op.
+        if ins.pc == (0x06009e02 if arcade else 0x06009fec):
+            mask = 0xc0 if arcade else 0xc000
+            flags = 0x060bd9a2 if arcade else 0x060c5526
+            return (f"if (roster::enabled) c.r[14] = roster::move(c.r[0], c.r[13], {mask}, "
+                    f"!(ld16(0x{flags:x}) & 0x30)); {original}")
+        if ins.pc == (0x06009e10 if arcade else 0x06009ffa):
+            return f"{original} if (roster::enabled) c.t = false;"
+        if ins.pc == (0x06009fa4 if arcade else 0x0600a17c):
+            return f"roster::fourth[c.r[13] & 1] = 0; {original}"
+        # The original resident parameter tables stay read-only. Select the
+        # extra pilot's row for the player whose object is being updated.
+        if ins.pc == (0x0601969e if arcade else 0x0601bc76):
+            return f"if ({current}) {reg} = 0x480; else {{ {original} }}"
+        if value == (0x0606f450 if arcade else 0x06073c4c):
+            return f"{original} if ({current}) {reg} += 32;"
+        if ins.pc == (0x0601bf18 if arcade else 0x0601ea58):
+            return f"if ({current}) c.r[3] = 9; else {{ {original} }}"
+        if ins.pc == (0x0601bf2a if arcade else 0x0601ea6a):
+            return f"if ({current}) c.r[2] = 1; else {{ {original} }}"
+        if value == (0x06063fd0 if arcade else 0x0606d0e0):
+            return f"{original} if ({current}) {reg} = 0x41001100u - 16;"
         # The PS primary shot increments its local counter before alternating
         # bounds checks and collision registration (AC.BIN at 800D6560).
         # This word is unused by the Sega primary-shot routine. Mark the
@@ -45,7 +70,7 @@ class ShipBody(emit.Body):
             assert ins.text == "mov.w r0,@(20,r14)"
             ship = 0x060bda24 if arcade else 0x060c55a8
             # Special Mode adds one to the template damage (800D6334).
-            return (f"{original} if {enabled} {{ bool oubu = ld32(0x{ship:x}) == 2; "
+            return (f"{original} if {enabled} {{ bool oubu = {current} || (ld16(0x{cap:x}) == 9 && ld32(0x{ship:x}) == 2); "
                     f"st16({phase}, oubu ? 0x8000 : 0); "
                     f"if (oubu) st8(c.r[14] + 0x98, ld8(c.r[14] + 0x98) + 1); }}")
         register_hit = 0x06016fbe if arcade else 0x060193a4
@@ -90,11 +115,14 @@ class ShipBody(emit.Body):
             assert ins.text == "mov #124,r0"
             return (f"if {converted} st16(c.r[4] + 0x78, "
                     f"ld16(c.r[11] + 2 * {release_player}) == 1 ? 2 : 0); {original}")
-        if ins.pc == (0x0601d612 if arcade else 0x060206d2):
-            # The PS1 lock validator also drops a target at Y >= 384. At this
-            # instruction the original Sega routine has already checked its owner.
+        homing_validator = 0x0601d612 if arcade else 0x060206d2
+        beam_validator = 0x0601c5ea if arcade else 0x0601f6aa
+        if ins.pc in (homing_validator, beam_validator):
+            # Both PS1 webs call 800E2874. The Sega validator checks the owner
+            # and target flags, then the converted web also checks the target Y.
             assert ins.text == "cmp/eq #-1,r0"
-            return (f"if (c.r[0] == 0 && {subtype_two} && "
+            converted_web = subtype_two if ins.pc == homing_validator else projectile
+            return (f"if (c.r[0] == 0 && {converted_web} && "
                     f"(int32_t)ld32(ld32(c.r[14] + 12) + 0x38) >= 0x01800000) "
                     f"c.r[0] = 0xffffffffu; {original}")
         # SLPS-01172 supplies an extra row of trail colours and eight homing

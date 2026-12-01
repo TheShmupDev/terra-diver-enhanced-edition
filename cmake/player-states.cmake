@@ -1,0 +1,7 @@
+target_compile_definitions(saturn_machine PRIVATE TERRA_PLAYER_STATES)
+target_include_directories(saturn_host PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
+terra_patch_runtime(player-states
+    "saturn_machine|${state_machine}"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-oubu/state.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-sample-phase/agent.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/host.cpp")

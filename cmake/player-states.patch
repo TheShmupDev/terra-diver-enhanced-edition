@@ -1,0 +1,278 @@
+--- a/state.cpp
++++ b/state.cpp
+@@ -17,4 +17,17 @@
+ #include "saturn.h"
+ #include "state.h"
++#include "player_state.h"
++#include "combat_timing.h"
++bool player_slave_parked();
++#ifdef TERRA_STATE_ARCADE
++void stv_board_state(State&);
++#endif
++static void gameplay_state(State& s) {
++    s(terra_timing::pending_issue_units), s(terra_timing::combat_active), s(g_slave);
++#ifdef TERRA_STATE_ARCADE
++    stv_board_state(s);
++#endif
++}
++namespace player_state { static void poll(); }
+ #include <atomic>
+ #include <chrono>
+@@ -35,5 +48,5 @@
+     {"sound", sound_state},     {"scsp", scsp_state},       {"tasks", tasks_state},     {"cddrive", cddrive_state, true},
+     {"cdfs", cdfs_state, true},   {"clock", clock_state, true}, {"cdpos", cdpos_state, true},
+-    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true},
++    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true}, {"terra-gameplay", gameplay_state, true},
+ };
+ 
+@@ -61,4 +74,5 @@
+         sh2_set_active_slot(i, m);
+     }
++    if (s.loading && player_state::restoring) slave_on(); // Park at the guest FTCSR read before restoring on-chip registers.
+     // Stock dumps and older eight-lock conversions end at the module list.
+     constexpr size_t lock_bytes = 2 * (8 + 96);
+@@ -120,4 +134,5 @@
+ // From the master's polls: a dump is due by the host's clock, or a stop has waited long enough.
+ void state_poll() {
++    player_state::poll();
+     if (g_cfg.state_out.empty()) return;
+     if (sat_vblanks() >= g_at_vblank) g_wanted = true;
+@@ -155,4 +170,6 @@
+     }
+ }
++
++#include "player_state.inc"
+ 
+ static void forget_oldest() {
+--- a/machine.cpp
++++ b/machine.cpp
+@@ -37,4 +37,5 @@
+ #include "host.h"
+ #include "video.h"
++#include "player_state.h"
+ #include "state.h"
+ #include <atomic>
+@@ -446,4 +447,8 @@
+ 
+ bool state_slave_busy() { return g_slave_on; }
++bool player_slave_parked() {
++    // Both kernels park their slave in the outer FTCSR read, with no guest call on its stack.
++    return g_slave_on && g_slave_idle && g_slave.r[14] == 0xfffffe11 && g_slave.r[15] == 0x06001000;
++}
+ 
+ void slave_on() {
+@@ -486,6 +491,6 @@
+     std::memcpy(ip, g_wram_h + 0x2020, sizeof ip);     // IP.BIN's product number and version
+     s(ip);
+-    if (s.loading && std::memcmp(ip, g_wram_h + 0x2020, sizeof ip)) state_fail("a dump of another disc");
+-    if (!s.loading && g_slave_on) state_fail("taken with the slave on");
++    if (s.loading && !player_state::restoring && std::memcmp(ip, g_wram_h + 0x2020, sizeof ip)) state_fail("a dump of another disc");
++    if (!s.loading && g_slave_on && !(player_state::serializing && player_slave_parked())) state_fail("taken with the slave on");
+     s(g_vtime);
+     s(g_starts);
+@@ -719,6 +724,12 @@
+             const uint64_t from = sat_vblanks();
+             tasks_reset();
++            if (player_state::restoring) slave_off();
+             state_rewind();
+             writes_skip_past();
++            if (player_state::restoring) {
++                entry = player_state::resume_game();
++                tasks = false;
++                continue;
++            }
+             online_sync_went_back(from);
+             entry = g_master.pc;
+--- a/agent.cpp
++++ b/agent.cpp
+@@ -16,4 +16,5 @@
+ // the same VBlanks play the same as an --input script.
+ #include "saturn.h"
++#include "player_state.h"
+ #include "video.h"
+ #include <sstream>
+@@ -101,4 +102,6 @@
+ }
+ 
++void agent_state_restored() { g_until = sat_vblanks() + 1; }
++
+ void agent_poll() {
+     if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
+@@ -116,5 +119,14 @@
+             return;
+         }
+-        if (cmd == "sample-phase") {
++        if (cmd == "player-state") {
++            std::string name;
++            int slot = 1;
++            args >> name >> slot;
++            using player_state::Action;
++            Action action = name == "save" ? Action::Save : name == "load" ? Action::Load :
++                name == "practise" ? Action::Practise : name == "retry" ? Action::Retry :
++                name == "finish" ? Action::Finish : Action::None;
++            say(action != Action::None && player_state::request(action, slot) ? "ok" : "error unavailable");
++        } else if (cmd == "sample-phase") {
+             std::string phase;
+             args >> phase;
+--- a/host.cpp
++++ b/host.cpp
+@@ -34,4 +34,5 @@
+ #include "host_sdl.h"
+ #include "reflex.h"
++#include "player_state.h"
+ #include "online_card.h"
+ #include "pace.h"
+@@ -598,5 +599,5 @@
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum MenuId { M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
+ enum class Control { Action, Choice, Switch };
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+@@ -604,8 +605,11 @@
+ 
+ static bool g_menu_open, g_quitting, g_video_options;
++static bool state_menu, slot_filled;
++static int state_slot = 1;
+ static int g_video_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+ 
+ static int choice_count(MenuId id) {
++    if (id == M_SLOT) return 3;
+     if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
+     if (id == M_RANK) return 4;
+@@ -614,4 +618,5 @@
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_SLOT) return i == 0 ? "1" : i == 1 ? "2" : "3";
+     if (id == M_WINDOW_MODE) return terra_window::names[i];
+     if (id == M_LANGUAGE) return i ? "English" : "Japanese";
+@@ -625,4 +630,5 @@
+ 
+ static int choice_at(MenuId id) {
++    if (id == M_SLOT) return state_slot - 1;
+     if (id == M_WINDOW_MODE) return terra_window::current();
+     if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
+@@ -637,4 +643,9 @@
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_SLOT) {
++        state_slot = i + 1;
++        slot_filled = player_state::occupied(state_slot);
++        return;
++    }
+     if (id == M_WINDOW_MODE) {
+         terra_window::select(static_cast<terra_window::Mode>(i));
+@@ -680,4 +691,11 @@
+ static const char* menu_label(MenuId id) {
+     switch (id) {
++    case M_STATES: return "Save states & practise";
++    case M_SLOT: return slot_filled ? "Save slot" : "Save slot (empty)";
++    case M_SAVE_POINT: return slot_filled ? "Overwrite selected slot" : "Save to selected slot";
++    case M_LOAD_POINT: return "Load selected slot";
++    case M_PRACTISE: return "Practise from here";
++    case M_RETRY: return "Retry practise point";
++    case M_FINISH: return "Finish practise and return to run";
+     case M_CONTROLS: return "Controls";
+     case M_RESUME: return "Keep playing";
+@@ -700,5 +718,9 @@
+ static MenuLayout menu_layout() {
+     std::vector<std::pair<MenuId, Control>> items;
+-    if (g_video_options) {
++    if (state_menu) {
++        items = {{M_SLOT, Control::Choice}, {M_SAVE_POINT, Control::Action}};
++        if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
++        items.push_back({M_PRACTISE, Control::Action});
++    } else if (g_video_options) {
+         items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+                  {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
+@@ -709,5 +731,8 @@
+         items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
+                  {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
++        if (player_state::practising) {
++            items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
++        } else if (player_state::available()) items.push_back({M_STATES, Control::Action});
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+         if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
+         items.push_back({M_QUIT, Control::Action});
+@@ -722,5 +747,5 @@
+     float y = l.panel.y + pad * u;
+     l.title_y = y + 16 * u;
+-    if (g_video_options)
++    if (g_video_options || state_menu)
+         l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
+     y += header * u;
+@@ -749,4 +774,5 @@
+ static void menu_close() {
+     controls::active = false;
++    state_menu = false;
+     g_video_options = false;
+     g_menu_open = false;
+@@ -755,5 +781,6 @@
+ 
+ static void menu_back() {
+-    if (g_video_options) {
++    if (g_video_options || state_menu) {
++        state_menu = false;
+         g_video_options = false;
+         g_menu_at = g_video_parent_row;
+@@ -776,4 +803,18 @@
+ static void menu_activate(MenuId id) {
+     switch (id) {
++    case M_STATES:
++        state_menu = true;
++        slot_filled = player_state::occupied(state_slot);
++        g_video_parent_row = g_menu_at;
++        g_menu_at = 0;
++        break;
++    case M_SLOT: choose(id, state_slot); break;
++    case M_SAVE_POINT: case M_LOAD_POINT: case M_PRACTISE: case M_RETRY: case M_FINISH: {
++        using player_state::Action;
++        Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load :
++                        id == M_PRACTISE ? Action::Practise : id == M_RETRY ? Action::Retry : Action::Finish;
++        if (player_state::request(action, state_slot)) menu_close();
++        break;
++    }
+     case M_VIDEO:
+         g_video_parent_row = g_menu_at;
+@@ -1031,6 +1072,6 @@
+     float u = l.u;
+     ui_fill_rounded(l.panel, 16 * u, panel);
+-    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, g_video_options ? "Picture" : "Paused", text, true, UiAlign::Left);
+-    if (g_video_options) {
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
++    if (g_video_options || state_menu) {
+         ui_fill_rounded(l.back_button, 6 * u, row);
+         ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
+@@ -1047,5 +1088,5 @@
+         switch (r.control) {
+         case Control::Action:
+-            if (r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
++            if (r.id == M_STATES || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
+             break;
+         case Control::Choice: {
+@@ -1138,4 +1179,10 @@
+         if (menu_button_shown()) draw_menu_button();
+     }
++    if (player_state::practising && !g_menu_open) {
++        float u = display_scale();
++        SDL_FRect tag{8 * u, 8 * u, 84 * u, 24 * u};
++        ui_fill_rounded(tag, 6 * u, rgba(.09f, .1f, .13f, .88f));
++        ui_text(tag.x + tag.w / 2, tag.y + tag.h / 2, 14 * u, "Practising", rgba(1, 1, 1, 1), true);
++    }
+     draw_notice();
+     if (g_quitting) {
+@@ -1209,4 +1256,13 @@
+     if (!g_win) return;
+     tasks_on_thread_stack([](void* f) { present(*static_cast<const Frame*>(f)); }, const_cast<Frame*>(&f));
++}
++
++void player_state::host_restored() {
++    g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
++    if (g_audio) SDL_ClearAudioStream(g_audio);
++    rank_history = {};
++    rank_painted = false;
++    std::fill_n(pending_presses, kHostSlots, 0);
++    for (auto& held : g_held_over) held = 0xffff;
+ }
+ 

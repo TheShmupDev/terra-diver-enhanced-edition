@@ -38,3 +38,8 @@ target_compile_definitions(terra_check_oubu PRIVATE TERRA_STV)
 target_compile_definitions(saturn_core PRIVATE TERRA_STV)
 target_compile_definitions(saturn PRIVATE TERRA_STV)
 target_compile_definitions(saturn_host PRIVATE TERRA_STV)
+target_compile_definitions(saturn_machine PRIVATE TERRA_ARCADE_VIDEO)
+
+set(state_machine "${stv_dir}/machine.cpp")
+target_compile_definitions(saturn_machine PRIVATE TERRA_STATE_ARCADE)
+include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")

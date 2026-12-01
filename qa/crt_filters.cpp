@@ -1,7 +1,9 @@
-// Original test workstation Quake ReShadeFX preset rendered on a 2560x1440 backbuffer.
-// The 352x224 synthetic picture below occupies its central 1920x1440 pixels.
+// Original ReShade shaders at four output rows per source line. The
+// 352x224 input occupies the central 1920x896 of a 2560x896 backbuffer.
 #include "crt_filters.h"
+#include "picture_scale.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -9,17 +11,17 @@
 
 struct Sample {
     int x, y;
-    uint32_t royale;
+    uint32_t royale, lottes;
 };
 constexpr Sample golden[] = {
-    {50, 39, 0x29001d}, {187, 122, 0x1641ff}, {324, 205, 0xffdcdc},
-    {461, 288, 0xc6da30}, {598, 371, 0x991f9a}, {735, 454, 0x78b3ef},
-    {872, 537, 0xa1ffff}, {1009, 620, 0x11271b}, {1146, 703, 0x3164b0},
-    {1283, 786, 0xffffff}, {1420, 869, 0xe06ed9}, {1557, 952, 0x6678a4},
-    {1694, 1035, 0x31e2e4}, {1831, 1118, 0x201a88}, {148, 1201, 0xffff48},
-    {285, 1284, 0xb513c5}, {422, 1367, 0x836ee3}, {559, 100, 0xe7c406},
-    {696, 183, 0xc510d7}, {833, 266, 0xc28460}, {970, 349, 0xd5ffdb},
-    {1107, 432, 0x2a189b}, {1244, 515, 0x0f6145}, {1381, 598, 0xaaf514},
+    {50, 39, 0x310002, 0x450002}, {187, 122, 0x32421b, 0x76572b}, {324, 205, 0x6aff52, 0x33d348},
+    {461, 288, 0x0c1566, 0x194566}, {598, 371, 0x0674e9, 0x186ebf}, {735, 454, 0xdc0bff, 0xc70dff},
+    {872, 537, 0xffc4de, 0xe8a7a4}, {1009, 620, 0xd0b69d, 0xff9785}, {1146, 703, 0xc20d70, 0x9e1cbd},
+    {1283, 786, 0xe3b3ff, 0xb1f7e2}, {1420, 59, 0x220216, 0x5b0528}, {1557, 142, 0x228c23, 0x32845b},
+    {1694, 225, 0x47ff87, 0x21ff44}, {1831, 308, 0x062213, 0x1a4045}, {148, 391, 0xd70b36, 0xff104b},
+    {285, 474, 0xfd5937, 0xc76e7e}, {422, 557, 0xebffff, 0xb7ffd7}, {559, 640, 0x9a21d0, 0xda35ae},
+    {696, 723, 0x8198dd, 0x7681e8}, {833, 806, 0x8400a5, 0x7f0090}, {970, 79, 0x067b12, 0x1a7121},
+    {1107, 162, 0x92ff52, 0xc7e5ad}, {1244, 245, 0xff8786, 0xe97345}, {1381, 328, 0xd2b937, 0xff9a4f},
 };
 
 static bool check_scanlines(crt::Filter& filter, crt::Mode mode, int lines, int w, int h) {
@@ -44,42 +46,69 @@ static bool check_scanlines(crt::Filter& filter, crt::Mode mode, int lines, int 
     return true;
 }
 
-// A uniform patch isolates the CRT from the game. Its waveform must stay
-// fixed in physical screen coordinates through resizes, field and mode changes.
+// Count distinct bright scanline bands in a uniform patch, excluding the bezel.
 static bool check_screen_grid(crt::Filter& filter, crt::Mode mode) {
     constexpr int dots = 352;
-    const int period = mode == crt::Mode::Lottes ? 3 : 2;
-    uint32_t tile[4][3]{};
-    bool first = true;
+    int mask_period = mode == crt::Mode::Royale ? 2 : 3;
     for (int lines : {224, 448}) {
         std::vector<uint32_t> field(dots * lines, 0x808080);
-        for (auto [w, h] : {std::pair{1920, 1440}, {2112, 1344}, {713, 535}, {352, lines}, {83, 67}}) {
-            const int pitch = w + 3;
+        for (auto [w, h] : {std::pair{1920, 1440}, {2112, 1344}, {713, 535}, {704, 2 * lines}, {352, lines}, {83, 67}}) {
+            int pitch = w + 3;
             std::vector<uint32_t> out(pitch * h, 0xdeadbeef);
             for (bool integer : {false, true}) {
                 int ox = integer ? 5 : 320, oy = integer ? 7 : 0;
                 filter.render(mode, field.data(), dots, lines, out.data(), w, h, pitch, integer, ox, oy);
-                if (first) {
-                    for (int y = h / 2; y < h / 2 + 4; ++y)
-                        for (int x = w / 2; x < w / 2 + period; ++x)
-                            tile[(y + oy) % 4][(x + ox) % period] = out[y * pitch + x];
-                    first = false;
-                }
-                for (int y = h / 2; y < h / 2 + 12; ++y) {
-                    for (int x = w / 2; x < w / 2 + 12; ++x)
-                        if (out[y * pitch + x] != tile[(y + oy) % 4][(x + ox) % period])
-                            return false;
-                    if (out[y * pitch + w] != 0xdeadbeef)
+                // Sample the same screen mask phase, including odd letterbox origins.
+                int x = w / 2;
+                x += (mask_period - (x + ox) % mask_period) % mask_period;
+                int peaks = 0, darkest = 255, brightest = 0;
+                int first = int(std::lround(12.0 * h / lines));
+                int last = int(std::lround(double(lines - 12) * h / lines));
+                for (int y = first; y <= last; ++y) {
+                    const auto* row = out.data() + size_t(y) * pitch;
+                    if (row[x] != row[x + mask_period] || row[w] != 0xdeadbeef)
                         return false;
+                    int value = row[x] & 255;
+                    darkest = std::min(darkest, value);
+                    brightest = std::max(brightest, value);
                 }
+                int threshold = (darkest + brightest) / 2;
+                for (int y = first; y < last; ++y) {
+                    if (int(out[y * pitch + x] & 255) > threshold &&
+                        int(out[(y - 1) * pitch + x] & 255) <= threshold)
+                        ++peaks;
+                }
+                if ((h >= 3 * lines || h == 2 * lines) && peaks != lines - 24) {
+                    std::fprintf(stderr, "Counted %d interior beams for %d source rows at %dx%d\n",
+                                 peaks, lines - 24, w, h);
+                    return false;
+                }
+                if (out[(h / 2) * pitch + x] == out[(h / 2) * pitch + x + 1])
+                    return false;
             }
         }
     }
-    return tile[0][0] != tile[0][1] && tile[0][0] != tile[1][0];
+    return true;
 }
 
 int main() {
-    constexpr int sw = 352, sh = 224, w = 1920, h = 1440, pitch = w + 3;
+    using namespace terra_picture;
+    // These are physical picture dimensions, excluding PAL blanking.
+    if (size(2560, 1440, 352, 224, false, Fit) != std::pair{1920, 1440} ||
+        size(2560, 1440, 352, 224, false, Integer4x3) != std::pair{1792, 1344} ||
+        size(2560, 1440, 352, 224, false, SquarePixels) != std::pair{2112, 1344} ||
+        size(2560, 1440, 352, 448, false, Integer4x3) != std::pair{1792, 1344} ||
+        size(2560, 1440, 704, 224, false, Integer4x3) != std::pair{1792, 1344} ||
+        size(1000, 1440, 352, 224, false, Integer4x3) != std::pair{896, 672} ||
+        size(2560, 1440, 352, 224, true, Integer4x3) != std::pair{1707, 1120} ||
+        size(201, 100, 352, 224, false, Integer4x3) != std::pair{133, 100} ||
+        from_setting("integer") != SquarePixels || from_setting("integer-4x3") != Integer4x3 ||
+        from_setting("tv") != Fit || from_setting("") != Fit) {
+        std::fprintf(stderr, "Picture scale dimensions or saved selection changed\n");
+        return 1;
+    }
+
+    constexpr int sw = 352, sh = 224, w = 1920, h = 896, pitch = w + 3;
     constexpr uint32_t guard = 0xdec0de;
     std::vector<uint32_t> source(sw * sh);
     for (int y = 0; y < sh; ++y)
@@ -94,21 +123,21 @@ int main() {
     for (auto mode : {crt::Mode::Lottes, crt::Mode::Royale}) {
         std::fill(output.begin(), output.end(), guard);
         filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch, false, 320, 0);
-        if (mode == crt::Mode::Royale) {
-            int sum = 0, worst = 0;
-            for (auto p : golden) {
-                auto actual = output[p.y * pitch + p.x];
-                for (int shift : {0, 8, 16}) {
-                    int error = std::abs(int((actual >> shift) & 255) - int((p.royale >> shift) & 255));
-                    sum += error;
-                    worst = std::max(worst, error);
-                }
+        int sum = 0, worst = 0;
+        for (auto p : golden) {
+            auto actual = output[p.y * pitch + p.x];
+            auto expected = mode == crt::Mode::Lottes ? p.lottes : p.royale;
+            for (int shift : {0, 8, 16}) {
+                int error = std::abs(int((actual >> shift) & 255) - int((expected >> shift) & 255));
+                sum += error;
+                worst = std::max(worst, error);
             }
-            double mean = double(sum) / (3 * std::size(golden));
-            std::printf("Royale reference error: %.2f mean, %d maximum\n", mean, worst);
-            if (mean > 1.6 || worst > 9)
-                return 1;
         }
+        double mean = double(sum) / (3 * std::size(golden));
+        std::printf("%s reference error: %.2f mean, %d maximum\n",
+                    mode == crt::Mode::Lottes ? "Lottes" : "Royale", mean, worst);
+        if (mean > 1.6 || worst > 9)
+            return 1;
         for (int y = 0; y < h; ++y)
             for (int x = w; x < pitch; ++x)
                 if (output[y * pitch + x] != guard)

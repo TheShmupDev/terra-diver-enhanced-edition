@@ -9,6 +9,8 @@
 #include "../desktop/app_identity.h"
 #include "../desktop/collection.h"
 #include "board.h"
+#include "../player_state.h"
+#include "../replay_launch.h"
 #ifdef _WIN32
 #include <SDL3/SDL_main.h>
 #endif
@@ -43,7 +45,6 @@ int main(int argc, char** argv) {
         args.push_back(flag.data());
         args.push_back(image.data());
     }
-    int count = static_cast<int>(args.size());
-    args.push_back(nullptr);
-    return terra_saturn_main(count, args.data());
+    player_state::oubu_variant = stv_oubu;
+    return terra_run_game(args, true, stv_oubu);
 }

@@ -1,4 +1,6 @@
 #include "board.h"
+#include "state.h"
+#include "../player_state.h"
 #include "transfer_timing.h"
 #include "cabinet_clock.h"
 #include "serial_eeprom.h"
@@ -134,7 +136,7 @@ bool stv_open(const std::string& name, std::string& error) {
 }
 
 void stv_save() {
-    if (save_path == "-") return;
+    if (save_path == "-" || player_state::protect_scores()) return;
     persist(fs::u8path(save_path), eeprom.bytes, eeprom_dirty);
     persist(fs::u8path(save_path + ".bram"), backup, backup_dirty);
     persist(fs::u8path(save_path + ".rtc"), cabinet_clock.bytes, clock_dirty);
@@ -256,4 +258,13 @@ uint8_t stv_pins(unsigned port, uint8_t output, uint8_t ddr) {
         external = 0x7e | eeprom.output();
     }
     return (output & ddr) | (external & ~ddr);
+}
+
+void stv_io_state(State& state);
+
+void stv_board_state(State& state) {
+    state(eeprom), state(backup), state(cabinet_clock.bytes), state(sound_pins);
+    state(eeprom_dirty), state(backup_dirty), state(clock_dirty), state(save_delay);
+    state(stv_timing::remainder_ns);
+    stv_io_state(state);
 }

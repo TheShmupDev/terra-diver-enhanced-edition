@@ -10,7 +10,7 @@ static void SDLCALL picked(void *context, const char *const *files, int) {
     auto &s = *static_cast<Selection *>(context);
     std::lock_guard<std::mutex> lock(s.mutex);
     if (!files)
-        s.error = "Drop the folder here or paste its path.";
+        s.error = "Could not open the file chooser. " + std::string(SDL_GetError());
     else if (files[0])
         s.path = files[0];
     s.open = false;
@@ -21,15 +21,22 @@ bool Wizard::dialog_open() {
     return selection.open;
 }
 
-void Wizard::browse(bool select_file) {
+void Wizard::browse(bool select_file, FileDialog action) {
     {
         std::lock_guard<std::mutex> l(selection.mutex);
         if (selection.open)
             return;
         selection.open = true;
+        file_dialog = action;
     }
     static const SDL_DialogFileFilter filter{"Arcade ZIP", "zip"};
-    if (select_file)
+    static const SDL_DialogFileFilter replay_filter{"Terra Diver replay", "tdr"};
+    if (action == FileDialog::ImportReplay)
+        SDL_ShowOpenFileDialog(picked, &selection, window, &replay_filter, 1, nullptr, false);
+    else if (action == FileDialog::ExportReplay) {
+        const auto name = selected_replay.filename().u8string();
+        SDL_ShowSaveFileDialog(picked, &selection, window, &replay_filter, 1, name.c_str());
+    } else if (select_file)
         SDL_ShowOpenFileDialog(picked, &selection, window, &filter, 1, nullptr, false);
     else
         SDL_ShowOpenFolderDialog(picked, &selection, window, nullptr, false);
@@ -91,6 +98,7 @@ void Wizard::start_import(std::string path) {
 }
 
 void Wizard::poll_import() {
+    poll_replay_transfer();
     std::string path;
     {
         std::lock_guard<std::mutex> l(selection.mutex);
@@ -101,8 +109,11 @@ void Wizard::poll_import() {
             show_path = true;
         }
     }
-    if (!path.empty())
-        start_import(path);
+    if (!path.empty()) {
+        if (file_dialog == FileDialog::ImportReplay) import_replay(fs::u8path(path));
+        else if (file_dialog == FileDialog::ExportReplay) export_replay(fs::u8path(path));
+        else start_import(path);
+    }
     if (import_job.valid() && import_job.wait_for(0ms) == std::future_status::ready) {
         error_message = import_job.get();
         if (error_message.empty()) {
@@ -110,7 +121,15 @@ void Wizard::poll_import() {
             editing_files = false;
             show_path = false;
             path_input[0] = 0;
-            show_page(Page::Disc);
+            arcade_files = {};
+            if (dropped_paths.empty()) {
+                show_page(Page::Ready);
+                try {
+                    write_settings_file(files.home / (importing == Game::Arcade ? "stv-setup-complete" : "setup-complete"), "1\n");
+                } catch (const std::exception &e) {
+                    error_message = e.what();
+                }
+            }
         }
     }
     if (!import_job.valid() && !dropped_paths.empty()) {

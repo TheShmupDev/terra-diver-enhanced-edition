@@ -5,7 +5,7 @@ from unittest.mock import patch
 from saturnrecomp import build
 from saturnrecomp.recomp import discover, emit
 from saturnrecomp.recomp.__main__ import generate
-from .combat_codegen import charge_combat_blocks
+from .combat_codegen import add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
 from .saturn_symbols import function_name
 
@@ -64,6 +64,7 @@ class TerraBody(ShipBody):
             lines[index] = "    combat.select(c, c.r[0] == 2); " + lines[index].lstrip()
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
+        add_state_continuations(self, lines, False)
         return lines
 
     def _graphics_body(self):
@@ -119,6 +120,6 @@ def generate_native(game, destination):
         for header in Path(destination).glob("p_*_funcs.h"):
             contents = header.read_text()
             if header.name == "p_soq_funcs.h":
-                contents = '#include "oubu_homing.h"\n' + contents
+                contents = '#include "oubu_homing.h"\n#include "player_state.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
                                                '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"', 1))

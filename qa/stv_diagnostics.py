@@ -16,8 +16,9 @@ def check(binary, cartridge):
     }
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
+        settings = Path(__file__).with_name('original-video.ini').resolve()
         run = subprocess.run(
-            [binary, '--cartridge', cartridge, '--headless', '--save', '-', '--settings', '-',
+            [binary, '--cartridge', cartridge, '--headless', '--save', '-', '--settings', settings,
              '--clock', '1997-01-28T12:00:00', '--input', inputs, '--shot', '20000,32000',
              '--vblanks', '32000', '--out', folder],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

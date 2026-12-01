@@ -30,6 +30,7 @@ bool oubu::installed(const fs::path &folder) {
 void oubu::install(const fs::path &bundle, const fs::path &target) {
     fs::create_directories(target);
     for (auto [file, sha] : {std::pair{"oubu.bin", "1746183261890fc59d944a4f678c3683f277a971"},
+                             std::pair{"oubu-select.bin", "a4fd2a0adf284e06cbfffb021a7d41cdb6cf6b61"},
                              std::pair{"oubu-web.bin", "5b5b85f673607273b7b40a8d306bbb5a4f97503e"}}) {
         if (fs::is_regular_file(target / file)) {
             const auto bytes = read_file(target / file);

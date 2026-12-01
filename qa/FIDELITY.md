@@ -2,6 +2,25 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Stage 1 combat input response, 1 December 2026
+
+The test presses Right or Fire and counts game refreshes from the input to the first rendered picture that differs from an idle replay. Each of the three original ships gave the same result.
+
+| Picture settings | Saturn | ST-V Arcade |
+| --- | ---: | ---: |
+| Lag reduction and **Preview combat sprites** on (default) | 1 | 1 |
+| Lag reduction on, preview off | 2 | 2 |
+| Lag reduction off | 4 | 3 |
+
+On both Mac builds, Ōbu also moved and fired after one refresh. The first stock ship repeated that result at six additional input times spanning 630 refreshes in Stage 1. The preview displays the latest sprite positions using the artwork already in video memory. A ship can begin moving one refresh before its banking artwork catches up.
+
+On each Mac edition, a separate 960-refresh combat replay with preview on and off produced identical audio and identical work RAM and video dumps at 11 checkpoints. These measurements end at the rendered picture. Controller polling, presentation and monitor scanout can add time on a player's setup.
+
+```sh
+python3 qa/sprite_response.py SATURN_BINARY CUE --all-ships
+python3 qa/sprite_response.py ARCADE_BINARY CARTRIDGE --arcade --all-ships
+```
+
 ## Six stages on the original refresh schedule, 1 December 2026
 
 All nine routes reached the ending using the existing reference recordings. The game chose each stage's random seed. Both machines held three spare lives on Normal difficulty. Saturn aligned the first playable update once to account for the shorter native boot, then kept the original button schedule through all six stages. ST-V used the original schedule from boot. Both replay drivers sampled at the reference core's end-of-field scanline.
@@ -100,7 +119,7 @@ Busy scenes still run faster overall. The original repeated 663 refreshes and th
 
 The table samples the native game at the start of vertical blanking, just after the last visible line. A second test reads the native update counter at the same blanking scanline as the original core. At that later point, it observed 683,112 paired updates and 185 differing intervals between comparable adjacent updates. 363 original counters had no separate native sample at that scanline. Every paired score matched.
 
-Use **Reduce input lag Off** to reproduce the original controller and sprite timing. Movement and firing first appeared four refreshes after input in that mode, and two refreshes after input with the option on. Windows, macOS and Linux agreed for all three ships. A separate accelerated-drive replay produced 31 identical cross-platform screenshots over 180,000 refreshes. [Saturn results by ship, route and stage](campaign-fidelity-results.json)
+Use **Reduce input lag Off** to reproduce the original controller and sprite timing. In this earlier build, movement and firing first appeared four refreshes after input in that mode, and two refreshes after input with the option on. Windows, macOS and Linux agreed for all three ships. A separate accelerated-drive replay produced 31 identical cross-platform screenshots over 180,000 refreshes. [Saturn results by ship, route and stage](campaign-fidelity-results.json)
 
 ## Previously packaged ST-V Arcade build
 

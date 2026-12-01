@@ -30,4 +30,12 @@ struct Clock {
 constexpr unsigned dots_since_hsync(uint64_t elapsed_ns, unsigned line_dots) {
     return unsigned(elapsed_ns * 9 * line_dots / 572000);
 }
+
+constexpr unsigned line_dots(uint16_t tvmd) { return (tvmd & 1) ? 455 : 427; }
+
+// VCounter advances at HSYNC. HBlank spans the right border of the old
+// line and the first 80 dots of the new one in both horizontal modes.
+constexpr bool horizontal_blank(unsigned dot, uint16_t tvmd) {
+    return dot < 80 || dot >= 80 + ((tvmd & 1) ? 352u : 320u);
+}
 } // namespace ntsc_raster
