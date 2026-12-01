@@ -14,3 +14,9 @@ Play offline with your own game files. Both editions offer rapid fire, custom co
 - Play Special Mode’s seventh stage.
 - Fly the yellow Ōbu ship on Saturn or Arcade. Add PS1 music and difficulty settings to Arcade.
 - Hear the soundtracks and radio calls, browse artwork and watch the endings.
+
+## How it runs natively
+
+We translate the game code from the Saturn disc or ST-V cartridge into C++, then build a program your computer runs directly. The port handles graphics, sound and controls. Your copy supplies the artwork and music.
+
+The PS1 version also runs translated game code and interprets any remaining instructions as you play.
