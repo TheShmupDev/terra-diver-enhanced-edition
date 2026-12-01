@@ -48,7 +48,7 @@
      case M_OUBU: set_oubu(!roster::enabled); break;
      case M_PREVIEW_SPRITES: set_sprite_preview(!terra_preview_sprites); break;
      case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
-@@ -975,13 +987,17 @@
+@@ -975,14 +987,18 @@
      else if (activate) menu_activate(r.id);
      else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
@@ -64,6 +64,7 @@
  static void on_event(const SDL_Event& e) {
 +    if (terra_scores::handle(e)) return;
      if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
      if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
          int dx, dy;
 @@ -1227,7 +1243,8 @@

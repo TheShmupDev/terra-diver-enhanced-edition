@@ -520,3 +520,27 @@
 +    if (s.loading) master_divider_ready = 0;
 +    if (!s.loading || s.pos < s.data.size()) s(master_divider_ready);
 +}
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -231,10 +231,18 @@
+         for (int q = 0; q < count; ++q) out[q] = q == 0 ? pads.first : q == 1 ? pads.second : 0;
+         return;
+     }
++    extern bool terra_low_lag_combat();
+     extern void terra_latch_inputs();
+-    if (host_drives()) terra_latch_inputs();
++    // Take one snapshot for the cabinet scan. Reading another port in the
++    // same field must not consume the other player's brief button press.
+     advance_script();
++    const bool combat_sample = host_drives() && terra_low_lag_combat();
++    if (combat_sample) sample_host();
++    else if (host_drives()) terra_latch_inputs();
+-    for (int q = 0; q < count && q < kPads; ++q)
+-        out[q] = g_script_pressed[q] | (host_drives() && q < kHostSlots ? host_pad(q) : 0);
++    for (int q = 0; q < count && q < kPads; ++q) {
++        out[q] = g_script_pressed[q];
++        if (host_drives() && q < kHostSlots)
++            out[q] |= combat_sample ? g_host_pressed[q] : host_pad(q);
++    }
+     if (count && practise::phase == practise::Phase::Waiting) out[0] |= practise::start_buttons();
+ }

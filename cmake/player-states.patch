@@ -201,7 +201,7 @@
 -struct PadMap { std::vector<PadInput> inputs; int stick, trigger; };
 -struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; };
 +struct PadMap { std::vector<PadInput> inputs; StateBindings shortcuts; int stick, trigger; };
-+struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; bool held_triggers[2]{}; };
++struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; bool held_triggers[2]{}; int16_t last_axis[SDL_GAMEPAD_AXIS_COUNT]{}; };
  static std::vector<OpenPad> g_pads;
 
 @@ -278,12 +301,22 @@
@@ -459,10 +459,11 @@
 +    else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
      else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
-@@ -847,4 +983,5 @@
+@@ -847,5 +983,6 @@
 
  static void on_event(const SDL_Event& e) {
 +    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
      if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
          int dx, dy;
 @@ -882,5 +1019,12 @@

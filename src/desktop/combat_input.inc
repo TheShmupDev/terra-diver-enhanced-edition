@@ -4,7 +4,8 @@ static uint16_t pending_presses[kHostSlots]{};
 
 bool terra_low_lag_combat() {
 #ifdef TERRA_STV
-    return false;
+    // JUET reads the two cabinet ports separately in the combat dispatcher.
+    return terra_early_sprites && g_cfg.sync < 0 && ld16(0x0608DA80u) == 0x0602;
 #else
     // State 2 is the Rev A combat dispatcher. Multiplayer synchronization
     // and multitap reports retain their original sampling points.
@@ -37,8 +38,41 @@ static void remember_combat_press(const SDL_Event& event) {
     }
 }
 
+static void remember_combat_axis(const SDL_GamepadAxisEvent& event, bool playing) {
+    if (event.axis >= SDL_GAMEPAD_AXIS_COUNT) return;
+    for (auto& pad : g_pads) {
+        if (pad.id != event.which) continue;
+        const int before = pad.last_axis[event.axis];
+        pad.last_axis[event.axis] = event.value;
+        if (!playing || sat_resuming() || !terra_low_lag_combat()) return;
+        const int slot = g_slots.slot_of(pad.id);
+        if (slot < 0) return;
+        auto& pressed = pending_presses[slot];
+        if (event.axis == SDL_GAMEPAD_AXIS_LEFTX || event.axis == SDL_GAMEPAD_AXIS_LEFTY) {
+            const bool horizontal = event.axis == SDL_GAMEPAD_AXIS_LEFTX;
+            const uint16_t positive = horizontal ? B_RIGHT : B_DOWN;
+            const uint16_t negative = horizontal ? B_LEFT : B_UP;
+            if (event.value > pad.map.stick && before <= pad.map.stick)
+                pressed = (pressed & ~negative) | positive;
+            if (event.value < -pad.map.stick && before >= -pad.map.stick)
+                pressed = (pressed & ~positive) | negative;
+        } else if (before <= pad.map.trigger && event.value > pad.map.trigger) {
+            for (const auto& binding : pad.map.inputs)
+                if (binding.axis == event.axis) pressed |= binding.bit;
+        }
+        return;
+    }
+}
+
 static uint16_t apply_combat_presses(int slot, uint16_t held) {
-    uint16_t pressed = pending_presses[slot] & ~B_START;
+#ifdef TERRA_STV
+    // Only stretch gameplay switches. Cabinet coin, test, service and start
+    // keep their original operator-panel behaviour.
+    constexpr uint16_t mask = B_A | B_B | B_C | B_Z | B_LEFT | B_RIGHT | B_UP | B_DOWN;
+#else
+    constexpr uint16_t mask = uint16_t(~B_START);
+#endif
+    uint16_t pressed = pending_presses[slot] & mask;
     pending_presses[slot] = 0;
     if (!pressed || !terra_low_lag_combat()) return held;
     // A new held direction takes precedence over a released tap on that axis.

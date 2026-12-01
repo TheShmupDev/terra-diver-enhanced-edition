@@ -1,4 +1,4 @@
-// Linux QA fixture for controls_menu.py. Feed actual SDL virtual joystick state
+// QA fixture for the desktop controls. Feed actual SDL virtual joystick state
 // into the game's event loop, including while its simulation is paused.
 #define _GNU_SOURCE
 #include <SDL3/SDL.h>
@@ -7,12 +7,17 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+static bool poll_with_controls(SDL_Event* event) {
+    bool (*poll_event)(SDL_Event*) = SDL_PollEvent;
+#else
 bool SDL_PollEvent(SDL_Event* event) {
     static bool (*poll_event)(SDL_Event*);
+    if (!poll_event) poll_event = dlsym(RTLD_NEXT, "SDL_PollEvent");
+#endif
     static SDL_JoystickID id[2];
     static SDL_Joystick* joystick[2];
     static int commands = -1;
-    if (!poll_event) poll_event = dlsym(RTLD_NEXT, "SDL_PollEvent");
     if (commands == -1) commands = open(getenv("TERRA_QA_CONTROLLERS"), O_RDONLY | O_NONBLOCK);
     unsigned char msg[3];
     while (commands >= 0 && read(commands, msg, sizeof(msg)) == sizeof(msg)) {
@@ -39,6 +44,17 @@ bool SDL_PollEvent(SDL_Event* event) {
             SDL_DetachVirtualJoystick(id[slot]);
             joystick[slot] = NULL;
             break;
+        case 'k': {
+            SDL_Event key = {0};
+            key.key.scancode = control;
+            key.type = SDL_EVENT_KEY_DOWN;
+            key.key.down = true;
+            SDL_PushEvent(&key);
+            key.type = SDL_EVENT_KEY_UP;
+            key.key.down = false;
+            SDL_PushEvent(&key);
+            break;
+        }
         case 'b':
         case 'u':
             SDL_SetJoystickVirtualButton(joystick[slot], control, msg[0] == 'b');
@@ -57,3 +73,8 @@ bool SDL_PollEvent(SDL_Event* event) {
     }
     return poll_event(event);
 }
+
+#ifdef __APPLE__
+__attribute__((used, section("__DATA,__interpose")))
+static const struct { const void* replacement; const void* original; } hook = {poll_with_controls, SDL_PollEvent};
+#endif

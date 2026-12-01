@@ -799,7 +799,7 @@
      g_menu_at = 0;
      g_fingers.clear();
      g_lifted.clear();
-@@ -756,27 +827,39 @@
+@@ -756,27 +827,40 @@
  }
 
  // ---- the events -------------------------------------------------------------------------------
@@ -826,6 +826,7 @@
  }
 
  static void on_event(const SDL_Event& e) {
++    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
 +    if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
 +        int dx, dy;
 +        if (controls::stick_step(e.gaxis, dx, dy)) {

@@ -10,7 +10,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 
 
-def capture(binary, media, out, action, mode, ship, arcade):
+def capture(binary, media, out, action, mode, ship, arcade, enhanced=False):
     out.mkdir()
     if arcade:
         from stv_accuracy import menu
@@ -37,6 +37,8 @@ def capture(binary, media, out, action, mode, ship, arcade):
                '--clock', '1997-01-28T12:00:00', '--input', ','.join(steps), '--settings', settings,
                '--peek', pilot_word, '--shot', ','.join(map(str, fields)),
                '--vblanks', str(max(fields)), '--out', out]
+    if enhanced:
+        command.append('--enhanced')
     pad_word, caller = ('060BDA1C', '06005FE8') if arcade else ('060C55A0', '06007F48')
     command += ['--watch', f'{pad_word}:{int(pad_word, 16) + 1:08X}',
                 '--watch-vblanks', f'{press - 1}:{press + 5}']
@@ -62,14 +64,15 @@ def capture(binary, media, out, action, mode, ship, arcade):
     return frames
 
 
-def verify(binary, media, ships=(1,), arcade=False):
+def verify(binary, media, ships=(1,), arcade=False, enhanced=False):
+    arcade = arcade or enhanced
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         for ship in ships:
             for mode, expected in [('default', 1), ('reduced', 2), ('original', 3 if arcade else 4)]:
-                idle = capture(binary, media, work / f'{ship}-{mode}-idle', '', mode, ship, arcade)
+                idle = capture(binary, media, work / f'{ship}-{mode}-idle', '', mode, ship, arcade, enhanced)
                 for action in ('RIGHT', 'A'):
-                    frames = capture(binary, media, work / f'{ship}-{mode}-{action}', action, mode, ship, arcade)
+                    frames = capture(binary, media, work / f'{ship}-{mode}-{action}', action, mode, ship, arcade, enhanced)
                     first = next((i - 1 for i, (a, b) in enumerate(zip(idle, frames)) if a != b), None)
                     if first != expected:
                         raise RuntimeError(f'Ship {ship}, {mode}, {action}: expected {expected} fields, got {first}')
@@ -81,6 +84,8 @@ if __name__ == '__main__':
     parser.add_argument('binary', type=Path)
     parser.add_argument('media', type=Path)
     parser.add_argument('--all-ships', action='store_true')
-    parser.add_argument('--arcade', action='store_true')
+    edition = parser.add_mutually_exclusive_group()
+    edition.add_argument('--arcade', action='store_true')
+    edition.add_argument('--enhanced', action='store_true')
     args = parser.parse_args()
-    verify(args.binary.resolve(), args.media.resolve(), (1, 2, 3) if args.all_ships else (1,), args.arcade)
+    verify(args.binary.resolve(), args.media.resolve(), (1, 2, 3) if args.all_ships else (1,), args.arcade, args.enhanced)

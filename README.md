@@ -51,7 +51,7 @@ Choose **Restart game** in the same menu to boot the current edition again, or c
 
 ## Picture settings and the bonus ship
 
-Both editions enable **Reduce sprite lag** and **Preview combat sprites** by default. In the pause menu under **Picture**, you can turn preview off while keeping lag reduction on. With preview enabled, a ship can start moving before its banking animation changes.
+All three editions start with lag reduction and **Preview combat sprites** enabled. Under **Esc → Picture**, the switch is called **Reduce input lag** on Saturn and **Reduce sprite lag** on ST-V and Enhanced. During combat it also catches brief keyboard, controller button, trigger and stick inputs between game samples. You can turn sprite preview off independently. With preview enabled, a ship can start moving before its banking animation changes.
 
 In **Video options → Picture size**, **4:3 Fit** gives the largest 4:3 picture. **4:3 Integer** keeps that shape and uses a whole number of display rows per source scanline. **Square Pixels** scales the native pixel grid in whole steps. If the window is too small for 1×, the picture shrinks to fit.
 
