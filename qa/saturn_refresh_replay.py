@@ -10,7 +10,7 @@ from saturnrecomp import agent
 # The original BIOS takes longer to boot. With the first playable fields
 # aligned, this power-on clock reproduces the second boundaries observed in
 # the original Stage 1 capture. Later stages read the same free-running RTC.
-POWER_ON_CLOCK = '1997-01-28T11:59:48.3625'
+POWER_ON_CLOCK = '1997-01-28T11:59:48.329069778'
 
 
 def compare(binary, cue, trace, ship, alternate_weapons):
@@ -45,7 +45,7 @@ def compare(binary, cue, trace, ship, alternate_weapons):
                 if overlay == 'STG_E':
                     if list(stages) != list(STAGES):
                         raise ValueError('Ending reached before completing all six stages.')
-                    return dict(ship=ship, alternate_weapons=alternate_weapons,
+                    return dict(ship=ship, alternate_weapons=alternate_weapons, power_on_clock=POWER_ON_CLOCK,
                                 stage_one_refresh_offset=origin, stages=stages)
                 label, seed, expected, pads, _ = next(original)
                 if label != overlay or expected[1][5] != ship:
@@ -113,6 +113,8 @@ if __name__ == '__main__':
         print(f"{stage} ended at {item['stage_end_score']:,} (original {item['reference_stage_end_score']:,}).")
     if args.require_match and any(
             item['last_update'] != item['reference_last_update'] or
+            item['stage_end_score'] != item['reference_stage_end_score'] or
+            item['native_seed_at_first_update'] != item['reference_seed_at_first_update'] or
             any(item['first_' + field + '_difference'] for field in ('score', 'controller', 'refresh'))
             for item in result['stages'].values()):
         raise SystemExit('The fixed-refresh replay differs from the reference.')

@@ -36,6 +36,11 @@ class TerraBody(ShipBody):
     def emit(self):
         lines = self._graphics_body()
         charge_combat_blocks(self, lines)
+        # The resident Rev A CD library uses the master SH-2 while it sets
+        # filters, drains sectors and polls the drive during a stage load.
+        if self.img.base == 0x06004000 and 0x06063000 <= self.f.entry < 0x06067000:
+            lines.insert(1, "    terra_timing::StageFileTiming file_timing(c);")
+            self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         if self.img.base == 0x06004000 and self.f.entry == 0x0601250E:
             # The stage loader selects /STG_L (directory 6) immediately before
             # arming the fade. Its SH-2 directory scan crosses VBlank on Rev A.
@@ -80,10 +85,15 @@ class TerraBody(ShipBody):
         branches = {'bra', 'braf', 'bsr', 'jmp', 'jsr', 'rts', 'bt/s', 'bf/s', 'bt', 'bf'}
 
         def instruction_clocks(instruction):
+            if instruction.op in ('bt', 'bf'):
+                condition = 'c.t' if instruction.op == 'bt' else '!c.t'
+                return f'transfer.branch_clocks({condition})'
             if instruction.op in branches:
                 return '8'
             if instruction.op.startswith('mov.') and '@' in instruction.text:
                 # R5 advances through the compressed input in low work RAM.
+                if decoder == 'tile_transfer' and instruction.text == 'mov.b @r5+,r3':
+                    return 'transfer.tile_literal_clocks(c.r[5])'
                 if instruction.text.startswith('mov.b @r5+,'):
                     return 'transfer.input_clocks'
                 return 'transfer.memory_clocks'

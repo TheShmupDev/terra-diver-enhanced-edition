@@ -1,9 +1,18 @@
 --- a/cdblock.cpp
 +++ b/cdblock.cpp
-@@ -108,10 +108,33 @@
+@@ -19,6 +19,7 @@
+ // SBL's CDC library; where the documents leave a value open, the choice is
+ // noted here.
+ #include "saturn.h"
++#include "cd_command_timing.h"
+ #include "state.h"
+ #include <cstring>
+ #include <deque>
+@@ -108,10 +109,33 @@
      return k + 1;
  }
 
+-static void report() {
 +// The drive checks the newly read subcode 17,712 CD clocks after each sector.
 +// Data may already be in the selector while Get Status still reports SEEK.
 +static constexpr uint64_t kIdleReportNs = 187065ull * 1000000000 / (44100 * 256);
@@ -27,24 +36,24 @@
 +    return ST_PLAY;
 +}
 +
- static void report() {
++static void report(uint8_t flags = 0) {
      uint32_t ctrladr;
      int track = track_of(g_fad, &ctrladr);
 -    uint8_t st = g_status | (g_xfer != X_NONE ? ST_TRNS : 0);
-+    uint8_t st = position_status() | (g_xfer != X_NONE ? ST_TRNS : 0);
++    const uint8_t st = position_status() | flags;
      g_out[0] = (uint16_t)(st << 8 | (g_is_cdrom ? 0x80 : 0) | (g_repeat & 0xF));
      g_out[1] = (uint16_t)(ctrladr << 8 | track);
      g_out[2] = (uint16_t)(1 << 8 | (g_fad >> 16 & 0xFF));
-@@ -122,7 +145,7 @@
+@@ -122,7 +146,7 @@
      g_out[0] = a; g_out[1] = b; g_out[2] = c; g_out[3] = d;
  }
 
 -static uint16_t status_hi() { return (uint16_t)((g_status | (g_xfer != X_NONE ? ST_TRNS : 0)) << 8); }
-+static uint16_t status_hi() { return (uint16_t)((position_status() | (g_xfer != X_NONE ? ST_TRNS : 0)) << 8); }
++static uint16_t status_hi() { return (uint16_t)(position_status() << 8); }
 
  static uint32_t track_fad(int track, bool end) {
      CdTrack t[99];
-@@ -231,8 +254,8 @@
+@@ -231,13 +255,32 @@
  // Mednafen's drive reads a sector at `t0` and every sector's time after, and checks its status 17 712 of
  // its clocks after each read: the first check after `now`.
  uint64_t cd_pause_ns(uint64_t now, uint64_t t0, int rate) {
@@ -55,7 +64,31 @@
      if (now >= at) at += ((now - at) / sector + 1) * sector;
      return at;
  }
-@@ -249,18 +272,42 @@
+
++static uint64_t command_due;
++static uint16_t issued_command[4];
++
++#ifdef TERRA_PLAYER_STATES
++extern uint64_t master_bus_time();
++#else
++static uint64_t master_bus_time() { return sat_now(); }
++#endif
++
++static void command(const uint16_t* registers);
++
++static void complete_command(uint64_t now) {
++    if (command_due && now >= command_due) {
++        command_due = 0;
++        command(issued_command);
++    }
++}
++
+ void cd_tick() {
++    complete_command(sat_now());
+     uint64_t now = sat_now();
+     if (g_cdrom_clear_at && now >= g_cdrom_clear_at) g_is_cdrom = false, g_cdrom_clear_at = 0;
+     if (g_fs_data_at && now >= g_fs_data_at) g_is_cdrom = true, g_fs_data_at = 0;
+@@ -249,18 +292,42 @@
      } else if (g_fs_done && now >= g_seek_from) {
          g_status = ST_SEEK;
      }
@@ -102,7 +135,7 @@
              if (!g_audio_play && !deliver_sector()) {       // the buffer is full: wait
                  g_play_t0 = now - g_play_done * 1000000000ull / rate;
                  break;
-@@ -270,10 +317,18 @@
+@@ -270,10 +337,18 @@
                  for (int i = 0; i < 2352; i += 2) g_cdda.push_back((int16_t)(raw[i] | raw[i + 1] << 8));
              ++g_fad;
              ++g_play_done;
@@ -122,7 +155,7 @@
          g_hirq |= SCDQ;
          if (!g_cmd_busy) {
              report();
-@@ -337,6 +392,7 @@
+@@ -337,6 +412,7 @@
      const uint64_t now = sat_now();
      const uint32_t n = (size + 2047) / 2048;
      uint64_t busy;
@@ -130,7 +163,7 @@
      g_fs_done = now + cd_fs_read_ns(g_fad, fad, n, !g_root_known, &busy);
      g_seek_from = now + busy;
      g_seek_until = 0;
-@@ -356,6 +412,7 @@
+@@ -356,6 +432,7 @@
 
  // ---- commands -------------------------------------------------------------------------------
  static void start_play(uint32_t start, uint32_t end, int mode) {
@@ -138,7 +171,37 @@
      const uint32_t head = g_fad;
      if (start != 0xFFFFFF) {
          if (start & 0x800000) g_fad = start & 0x7FFFFF;
-@@ -458,8 +515,30 @@
+@@ -390,8 +467,8 @@
+         sat_trace("CD: read FAD %u-%u into filter %d", g_fad, g_play_end, g_cddev);
+ }
+
+-static void command() {
+-    uint16_t cr1 = g_cr[0], cr2 = g_cr[1], cr3 = g_cr[2], cr4 = g_cr[3];
++static void command(const uint16_t* registers) {
++    uint16_t cr1 = registers[0], cr2 = registers[1], cr3 = registers[2], cr4 = registers[3];
+     uint8_t cmd = cr1 >> 8;
+     int f = cr3 >> 8;
+     switch (cmd) {
+@@ -435,12 +512,16 @@
+         if (g_xfer == X_SECTORS && g_xdelete) { remove_blocks(g_xpart, g_xblocks); g_hirq |= EHST; }
+         else if (g_xfer == X_SECTORS) g_hirq |= EHST;
+         g_xfer = X_NONE; g_xblocks.clear(); g_xcount = 0;
+-        g_out[0] = (uint16_t)(g_out[0] & ~(ST_TRNS << 8));
+         g_hirq |= CMOK;
+         break;
+     case 0x10:                                  // Play Disc
++        // The command acknowledges the current pickup position before the seek begins.
++        if (g_cfg.accurate_drive) {
++            g_status = ST_BUSY;
++            report();
++        }
+         start_play((uint32_t)(cr1 & 0xFF) << 16 | cr2, (uint32_t)(cr3 & 0xFF) << 16 | cr4, cr3 >> 8);
+-        report();
++        if (!g_cfg.accurate_drive) report();
+         g_hirq |= CMOK;
+         break;
+     case 0x11: {                                // Seek Disc
+@@ -458,8 +539,30 @@
              }
          } else {
              g_pause_at = 0;
@@ -171,19 +234,169 @@
          }
          report();
          g_hirq |= CMOK;
-@@ -633,6 +712,12 @@
-         return (uint16_t)(p[0] << 8 | p[1]);
+@@ -476,16 +579,16 @@
+         g_words.clear();
+         for (int i = 0; i < 10; i += 2) g_words.push_back((uint16_t)(q[i] << 8 | q[i + 1]));
+         g_xfer = X_WORDS; g_xpos = 0; g_xcount = 0;
+-        answer(status_hi(), 5, 0, 0);
++        answer(status_hi() | (ST_TRNS << 8), 5, 0, 0);
+         g_hirq |= CMOK | DRDY;
+         break;
      }
+-    case 0x30: g_cddev = (uint8_t)f; answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL; break;
++    case 0x30: g_cddev = (uint8_t)f; report(); g_hirq |= CMOK | ESEL; break;
+     case 0x31: answer(status_hi(), 0, (uint16_t)(g_cddev << 8), 0); g_hirq |= CMOK; break;
+     case 0x32: answer(status_hi(), 0, (uint16_t)(g_lastbuf << 8), 0); g_hirq |= CMOK; break;
+     case 0x40:                                  // Set Filter Range
+         if (f < kFilters) { g_filter[f].fad = (uint32_t)(cr1 & 0xFF) << 16 | cr2; g_filter[f].range = (uint32_t)(cr3 & 0xFF) << 16 | cr4; }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     case 0x41: {
+         Filter& F = g_filter[f % kFilters];
+@@ -499,7 +602,7 @@
+             F.chan = cr1 & 0xFF; F.smmask = cr2 >> 8; F.cimask = cr2 & 0xFF; F.fid = cr3 & 0xFF;
+             F.smval = cr4 >> 8; F.cival = cr4 & 0xFF;
+         }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     case 0x43: {
+         Filter& F = g_filter[f % kFilters];
+@@ -512,7 +615,7 @@
+             if (cr1 & 0x80) { uint8_t t = g_filter[f].tru, fl = g_filter[f].fals; reset_filter(f); g_filter[f].tru = t; g_filter[f].fals = fl; }
+             else g_filter[f].mode = cr1 & 0xFF;
+         }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     case 0x45: answer((uint16_t)(status_hi() | g_filter[f % kFilters].mode), 0, (uint16_t)(f << 8), 0); g_hirq |= CMOK | ESEL; break;
+     case 0x46:                                  // Set Filter Connection
+@@ -520,7 +623,7 @@
+             if (cr1 & 1) g_filter[f].tru = cr2 >> 8;
+             if (cr1 & 2) g_filter[f].fals = cr2 & 0xFF;
+         }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     case 0x47: answer(status_hi(), (uint16_t)(g_filter[f % kFilters].tru << 8 | g_filter[f % kFilters].fals), (uint16_t)(f << 8), 0); g_hirq |= CMOK | ESEL; break;
+     case 0x48: {                                // Reset Selector
+@@ -533,7 +636,7 @@
+             if (fl & 0x40) for (int i = 0; i < kFilters; ++i) g_filter[i].tru = (uint8_t)i;
+             if (fl & 0x80) for (int i = 0; i < kFilters; ++i) g_filter[i].fals = 0xFF;
+         }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     }
+     case 0x50: answer(status_hi(), (uint16_t)g_free.size(), 0x1800, kBlocks); g_hirq |= CMOK; break;
+@@ -541,7 +644,7 @@
+     case 0x52: {                                // Calculate Actual Size (words)
+         g_calcsize = 0;
+         for (int b : pick(f, cr2, cr4)) { (void)b; g_calcsize += g_getlen / 2; }
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     }
+     case 0x53: answer((uint16_t)(status_hi() | (g_calcsize >> 16 & 0xFF)), (uint16_t)g_calcsize, 0, 0); g_hirq |= CMOK; break;
+@@ -556,19 +659,19 @@
+     case 0x60: {                                // Set Sector Length
+         static const int len[4] = {2048, 2336, 2340, 2352};
+         if ((cr1 & 0xFF) < 4) g_getlen = len[cr1 & 0xFF];
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | ESEL;
++        report(); g_hirq |= CMOK | ESEL;
+         break;
+     }
+     case 0x61: case 0x63: {                     // Get (Then Delete) Sector Data
+         g_xblocks = pick(f, cr2, cr4);
+         g_xfer = X_SECTORS; g_xpos = 0; g_xcount = 0; g_xdelete = cmd == 0x63; g_xpart = f;
+-        answer(status_hi(), 0, 0, 0);
++        report(ST_TRNS);
+         g_hirq |= CMOK | DRDY;
+         break;
+     }
+     case 0x62:                                  // Delete Sector Data
+         remove_blocks(f, pick(f, cr2, cr4));
+-        answer(status_hi(), 0, 0, 0); g_hirq |= CMOK | EHST;
++        report(); g_hirq |= CMOK | EHST;
+         break;
+     case 0x67: answer(status_hi(), 0, 0, 0); g_hirq |= CMOK; break;   // Get Copy Error: none
+     case 0x70: {                                // Change Directory
+@@ -596,7 +699,7 @@
+         if (fid == 0xFFFFFF) for (size_t i = 2; i < g_dir.size() && i < 256; ++i) put_info(g_dir[i]);
+         else if (fid < g_dir.size()) put_info(g_dir[fid]);
+         g_xfer = X_WORDS; g_xpos = 0; g_xcount = 0;
+-        answer(status_hi(), (uint16_t)g_words.size(), 0, 0);
++        answer(status_hi() | (ST_TRNS << 8), (uint16_t)g_words.size(), 0, 0);
+         g_hirq |= CMOK | DRDY;
+         break;
+     }
+@@ -635,7 +738,14 @@
      return 0;
-+}
-+
+ }
+
 +// A cold BIOS reads all four result registers before the next periodic report.
 +void cd_power_on_signature() {
 +    g_cmd_busy = true;
 +    answer(0x0043, 0x4442, 0x4C4F, 0x434B);
++}
++
+ void cd_init() {
++    command_due = 0;
+     reset_all();
+     g_cddev = 0;                                // as the BIOS leaves it after reading the boot files
+     g_status = ST_PAUSE;
+@@ -655,6 +765,7 @@
  }
 
- void cd_init() {
+ uint32_t cd_read(uint32_t off, int size) {
++    if (command_due) complete_command(master_bus_time());
+     if ((off & ~1u) == 0x18000 || (off & ~1u) == 0x98000) {     // the data port
+         if (size == 4) { uint32_t hi = next_word(); return hi << 16 | next_word(); }
+         uint16_t w = next_word();
+@@ -673,6 +784,7 @@
+ }
+
+ void cd_write(uint32_t off, uint32_t v, int size) {
++    if (command_due) complete_command(master_bus_time());
+     (void)size;
+     switch (off & ~3u) {
+     case 0x90008: g_hirq &= (uint16_t)v; return;
+@@ -680,7 +792,18 @@
+     case 0x90018: g_cr[0] = (uint16_t)v; g_cmd_busy = true; return;
+     case 0x9001C: g_cr[1] = (uint16_t)v; return;
+     case 0x90020: g_cr[2] = (uint16_t)v; return;
+-    case 0x90024: g_cr[3] = (uint16_t)v; command(); return;
++    case 0x90024:
++        g_cr[3] = (uint16_t)v;
++        if (terra_cd::timed_access && g_cfg.accurate_drive) {
++            // The controller latches CR1-CR4 and takes 84 CD clocks to answer.
++            std::memcpy(issued_command, g_cr, sizeof issued_command);
++            constexpr uint64_t cd_hz = 44100 * 256;
++            command_due = master_bus_time() + (84ull * 1000000000 + cd_hz - 1) / cd_hz;
++        } else {
++            command_due = 0;
++            command(g_cr);
++        }
++        return;
+     }
+     sat_fatal("CD block write %05X = %X (%d bytes)", off, v, size);
+ }
+@@ -703,7 +826,13 @@
+     for (auto& f : g_dir) s(f.fad), s(f.size), s(f.attr), s(f.fn), s.str(f.name);
+ }
+
+-void cddrive_state(State& s) { s(g_seek_from), s(g_seek_until); }
++void cddrive_state(State& s) {
++    s(g_seek_from), s(g_seek_until);
++    if (s.loading) command_due = 0;
++    if (s.loading ? s.pos < s.data.size() : command_due != 0) {
++        s(command_due), s(issued_command);
++    }
++}
+ void cdfs_state(State& s) { s(g_fs_done), s(g_root_known); }
+ void cdpos_state(State& s) { s(g_is_cdrom), s(g_cdrom_clear_at), s(g_fs_data_at); }
+ void cdpause_state(State& s) { s(g_pause_at); }
 --- a/scu.cpp
 +++ b/scu.cpp
 @@ -102,7 +102,9 @@

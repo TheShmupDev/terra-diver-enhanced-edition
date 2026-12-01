@@ -1,6 +1,8 @@
 #pragma once
 
 #include "saturn/sh2.h"
+#include "combat_timing.h"
+#include "cd_command_timing.h"
 
 namespace p_soq {
 extern bool saturn_load_timing;
@@ -16,7 +18,22 @@ struct GraphicsTransfer {
     unsigned memory_clocks;
     unsigned input_clocks;
     unsigned poll_threshold;
+    bool stage_load = false;
     unsigned accumulated = 0;
+    uint32_t previous_literal_line = ~0u;
+
+    unsigned branch_clocks(bool taken) const {
+        return stage_load ? (taken ? 12u : 4u) : 8u;
+    }
+
+    unsigned tile_literal_clocks(uint32_t address) {
+        // Repeated literal reads from one 16-byte SH-2 data-cache line hit
+        // after its first fetch. A decoder call starts with no assumed hit.
+        const uint32_t line = address >> 4;
+        const bool hit = stage_load && line == previous_literal_line;
+        previous_literal_line = line;
+        return hit ? 4u : input_clocks;
+    }
 
     void advance(SH2Context& cpu, unsigned cost) {
         if (!timed)
@@ -34,7 +51,7 @@ inline bool menu_overlay_loaded() {
     return ld32(0x060E0000u) == 0x2FE62FD6u && ld32(0x060E0004u) == 0x2FC62FB6u;
 }
 
-// Combat stages load in 352-dot mode. A 400 ns scheduler slot spans
+// Combat stages and the game-over sprite list load in 352-dot mode. A 400 ns scheduler slot spans
 // 11.455 SH-2 clocks, or 229 units in the decoder's fifths of a quarter clock.
 inline constexpr unsigned stage_load_poll_threshold = 229;
 
@@ -43,6 +60,20 @@ inline bool loading_combat_stage() {
     // can start its first playable update.
     return p_soq::saturn_load_timing && ld16(0x0608FFB8u) == 0x0601u;
 }
+
+class StageFileTiming {
+    CombatLoop issue;
+    bool previous = terra_cd::timed_access;
+
+  public:
+    explicit StageFileTiming(const SH2Context& cpu) {
+        if (!cpu.cpu && loading_combat_stage()) {
+            issue.select(cpu, true);
+            terra_cd::timed_access = true;
+        }
+    }
+    ~StageFileTiming() { terra_cd::timed_access = previous; }
+};
 
 inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     const uint32_t return_pc = cpu.pr;
@@ -55,12 +86,12 @@ inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     const bool continue_tiles =
         p_soq::saturn_load_timing && return_pc == 0x060118ECu && ld32(stack + 8) == 0x06023714u;
     const bool stage_load = loading_combat_stage();
-    const bool timed =
-        continue_tiles || stage_load ||
-        (loading_sprite_list &&
-         (menu_overlay_loaded() || (return_pc == 0x0600DC60u && ld32(stack + 40) == 0x0600DDC6u &&
-                                    ld32(stack + 64) == 0x06014872u)));
-    return {timed, continue_tiles ? 8u : 16u, 20, stage_load ? stage_load_poll_threshold : 220u};
+    const bool game_over_sprites = loading_sprite_list && return_pc == 0x0600DC60u &&
+                                   ld32(stack + 40) == 0x0600DDC6u && ld32(stack + 64) == 0x06014872u;
+    const bool timed = continue_tiles || stage_load || game_over_sprites ||
+                       (loading_sprite_list && menu_overlay_loaded());
+    const unsigned poll_threshold = stage_load || game_over_sprites ? stage_load_poll_threshold : 220u;
+    return {timed, continue_tiles ? 8u : 16u, 20, poll_threshold, stage_load};
 }
 
 inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
@@ -75,7 +106,7 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     const bool timed = upload && (ranking || title_image || menu_overlay_loaded());
     const bool stage_load = loading_combat_stage();
     if (!timed && stage_load)
-        return {true, 16, 20, stage_load_poll_threshold};
+        return {true, 16, 20, stage_load_poll_threshold, true};
 
     // The training map and credit slides use a two-pass tile upload. The first
     // slide comes through the shared image dispatcher. The demo has its own ranking caller.
@@ -91,7 +122,7 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     // The unattended list uses the demo's tile transfer path. Its three
     // uploads complete one refresh earlier than a menu-speed transfer.
     const unsigned memory_clocks = attract_ranking ? 6u : menu_tiles ? 8u : ranking ? 9u : 16u;
-    return {timed, memory_clocks, menu_tiles ? 12u : 20u, stage_load ? stage_load_poll_threshold : poll_threshold};
+    return {timed, memory_clocks, menu_tiles ? 12u : 20u, stage_load ? stage_load_poll_threshold : poll_threshold, stage_load};
 }
 
 } // namespace terra_timing

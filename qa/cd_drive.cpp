@@ -1,5 +1,7 @@
 // Exercise the CD block through its SH-2 command registers with a controlled clock.
 #include "saturn.h"
+#include "state.h"
+#include "cd_command_timing.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +90,54 @@ static void play(unsigned count, uint64_t first_poll_delay = 0) {
     check(command(0) == 1 && (cd_read(0x90008, 2) & 0x10), "PAUSE and PEND must coincide");
 }
 
+static void selector_reports() {
+    now = 0;
+    cd_init();
+    command(0x1080, 400, 0x80, 3);
+    check(cd_read(0x90024, 2) == 150, "Play acknowledgement must identify the position before seeking");
+    advance(cd_seek_ns(150, 400, 150, nullptr) + sector_ns + check_ns + 1);
+    // At the first subcode check, one sector is buffered and the pickup
+    // reports data track 1, index 1, FAD 401. Reading a command result does
+    // not advance the fake clock or change the pickup's position.
+    const unsigned commands[] = {0x3000, 0x4000, 0x4200, 0x4400, 0x4600,
+                                 0x5200, 0x6000, 0x6100, 0x0600, 0x6200, 0x4800};
+    for (unsigned cmd : commands) {
+        command(cmd, 0, 0, 1);
+        if (cmd == 0x0600) continue;  // End Transfer returns the word count.
+        check(cd_read(0x90018, 2) == (cmd == 0x6100 ? 0x4380u : 0x0380u), "command status and data-track bit");
+        check(cd_read(0x9001c, 2) == 0x4101 && cd_read(0x90020, 2) == 0x0100 &&
+              cd_read(0x90024, 2) == 401, "command must return the pickup position");
+        if (cmd == 0x6100) {
+            check(command(0) == 3, "Get Status must return PLAY during a data transfer");
+            check(cd_read(0x90008, 2) & 2, "reading status must preserve data readiness");
+        }
+    }
+}
+
+static void timed_command() {
+    now = 0;
+    cd_init();
+    cd_write(0x90008, 0, 2);
+    terra_cd::timed_access = true;
+    command(0x5000);  // Buffer size
+    terra_cd::timed_access = false;
+    cd_write(0x90018, 0x5100, 2); // Stage the next command without issuing it.
+    State saved;
+    cddrive_state(saved);
+    advance(7440);
+    check(!(cd_read(0x90008, 2) & 1), "command finished before 84 CD clocks");
+    advance(7441);
+    check((cd_read(0x90008, 2) & 1) && cd_read(0x9001c, 2) == 200, "latched buffer-size command");
+    now = 7000;
+    cd_init();
+    cd_write(0x90008, 0, 2);
+    saved.loading = true;
+    saved.pos = 0;
+    cddrive_state(saved);
+    advance(7441);
+    check((cd_read(0x90008, 2) & 1) && cd_read(0x9001c, 2) == 200, "restored command and deadline");
+}
+
 int main() {
     g_cfg.accurate_drive = true;
     positioned_seek();
@@ -95,4 +145,6 @@ int main() {
     play(3);
     // Poll halfway into the first sector. The physical delivery deadline is unchanged.
     play(3, sector_ns / 2);
+    selector_reports();
+    timed_command();
 }
