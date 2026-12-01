@@ -136,14 +136,19 @@ def saturn_tables(cue):
             data[row:row + 32].hex() + ',SOQ:41001000=' + webs.hex())
 
 
-def prepare(saturn_cue, ps_cue, destination):
-    saturn_cue, ps_cue = saturn_cue.resolve(), ps_cue.resolve()
+def prepare_from_ship(saturn_cue, assets, destination):
+    saturn_cue = saturn_cue.resolve()
     saturn = Disc(str(saturn_cue))
     track = Path(saturn.data.path)
     spec = json.loads((Path(__file__).resolve().parents[1] / 'disc-rev-a.json').read_text())[0]
     if hashlib.sha1(track.read_bytes()).hexdigest() != spec['sha1']:
         raise ValueError('The Saturn conversion requires the Japanese Rev A data track.')
-    images, palette, ac = ship_assets(ps_cue)
+    art = (assets / "oubu.bin").read_bytes()
+    webs = (assets / "oubu-web.bin").read_bytes()
+    if (hashlib.sha1(art).hexdigest(), hashlib.sha1(webs).hexdigest()) != (
+            "1746183261890fc59d944a4f678c3683f277a971", "5b5b85f673607273b7b40a8d306bbb5a4f97503e"):
+        raise ValueError("Reimport the Ōbu ship from SLPS-01172.")
+    images, palette = art[:-30], art[-30:]
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as temp:
         work = Path(temp)
@@ -163,21 +168,6 @@ def prepare(saturn_cue, ps_cue, destination):
             for bank in (0x1b24, 0x1b64):
                 replace('MAP.BIN', bank + 2, palette)
 
-            # The PS1 fourth ship's HO-SEN and OUKA targeting parameters match
-            # Saturn web geometries 1 and 2 in each of these four tables.
-            program = saturn.iso.find("0SSSOQ.BIN")
-            old = saturn.read(program.lba, program.size)
-            shot_row(ac, old, 0x06073c8c, 0x0606b324)
-            if struct.unpack_from('<H', ac, 0x5058c)[0] != 9:
-                raise ValueError('Unexpected PlayStation Ōbu lock capacity.')
-            for sat_off, ps_off, width in [(0x68ff0, 0x5041c, 2), (0x68ffc, 0x5045c, 2),
-                                          (0x69008, 0x5042c, 2), (0x69014, 0x5043c, 4)]:
-                for native, playstation in [(1, 6), (2, 7)]:
-                    value = ac[ps_off + playstation*width:ps_off + (playstation+1)*width][::-1]
-                    if old[sat_off + native*width:sat_off + (native+1)*width] != value:
-                        raise ValueError('Unexpected targeting table for these disc revisions.')
-            if struct.unpack_from('<H', ac, 0x50598)[0] != 1:
-                raise ValueError('Unexpected fourth-ship parameter.')
         lines = saturn_cue.read_text().splitlines()
         tracks = iter(saturn.tracks)
         for i, line in enumerate(lines):
@@ -189,7 +179,7 @@ def prepare(saturn_cue, ps_cue, destination):
                 lines[i] = line.replace('MODE1/2352', 'MODE1/2048')
         cue = work / 'oubu.cue'
         cue.write_text('\n'.join(lines) + '\n')
-        (work / 'oubu-web.bin').write_bytes(web_projectiles(ac))
+        (work / 'oubu-web.bin').write_bytes(webs)
         os.replace(work / 'oubu-web.bin', destination / 'oubu-web.bin')
         os.replace(image, destination / image.name)
         os.replace(cue, destination / cue.name)

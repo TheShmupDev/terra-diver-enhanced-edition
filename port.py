@@ -117,14 +117,10 @@ def main():
     arcade.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1))
     arcade.add_argument("--output", type=Path, default=ROOT / "build" / "stv")
     arcade.add_argument("cmake", nargs="*", help="additional CMake definitions after --")
-    ps = actions.add_parser("prepare-playstation", help="build Special Mode and import Ōbu for Saturn")
-    ps.add_argument("disc", type=Path, help="SLPS-01172 split-track CUE or CHD")
-    ps.add_argument("--jobs", type=int, default=2)
-    media = actions.add_parser("prepare-media", help="import the collection's music, radio and movies")
-    media.add_argument("--ffmpeg", type=Path, help="FFmpeg executable for movie import")
-    media.add_argument("--core", type=Path, help="PCSX ReARMed library for missing sequenced music")
-    media.add_argument("--bios", type=Path, help="Japanese SCPH-5500 BIOS for music import")
-    player = actions.add_parser("play", help="choose the original Saturn game, Ōbu, or Special Mode")
+    ps = actions.add_parser("prepare-oubu", aliases=["prepare-playstation"], help="import the Ōbu ship for both Sega engines")
+    ps.add_argument("disc", type=Path, help="Japanese SLPS-01172 CUE or CHD")
+    actions.add_parser("prepare-media", help="import the Saturn disc audio")
+    player = actions.add_parser("play", help="choose Saturn or ST-V, with the optional Ōbu ship")
     player.add_argument("edition", choices=editions.EDITIONS, nargs="?")
     player.add_argument("options", nargs=argparse.REMAINDER, help="native runtime options after --")
     actions.add_parser("generate", help="translate the game to C++")
@@ -135,14 +131,15 @@ def main():
     args = cli.parse_args()
     if args.action == "prepare":
         prepare(args.cue)
+        editions.prepare_saturn_ship()
     elif args.action == "prepare-stv":
         from tools import stv
         stv.prepare(args.cartridge, args.bios, args.jobs, args.output.resolve(), args.cmake)
-    elif args.action == "prepare-playstation":
-        editions.prepare(args.disc, args.jobs)
+    elif args.action in ("prepare-oubu", "prepare-playstation"):
+        editions.prepare_ship(args.disc)
     elif args.action == "prepare-media":
         from tools import collection
-        collection.prepare(args.ffmpeg, args.core, args.bios)
+        collection.prepare()
     elif args.action == "play":
         options = args.options[1:] if args.options[:1] == ["--"] else args.options
         raise SystemExit(editions.play(args.edition, options))
