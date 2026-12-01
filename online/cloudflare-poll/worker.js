@@ -1,0 +1,173 @@
+import { DurableObject } from 'cloudflare:workers';
+import client from './poll.client.txt';
+
+const path = '/polls/after-mars-matrix/vote';
+const script = '/polls/check.js';
+const cookieName = '__Host-shmup-voter';
+const games = new Map([
+    ['battle-garegga', 'Battle Garegga'], ['armed-police-batrider', 'Armed Police Batrider'],
+    ['border-down', 'Border Down'], ['giga-wing', 'Giga Wing']
+]);
+const challengeHost = 'https://challenges.cloudflare.com';
+
+function cookie(request, name) {
+    const value = (request.headers.get('Cookie') || '').split(';').map(part => part.trim())
+        .find(part => part.startsWith(name + '='));
+    return value?.slice(name.length + 1) || '';
+}
+
+async function digest(text) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export class BallotBox extends DurableObject {
+    constructor(ctx, env) {
+        super(ctx, env);
+        this.sql = ctx.storage.sql;
+        this.sql.exec('CREATE TABLE IF NOT EXISTS votes (voter TEXT PRIMARY KEY, choice TEXT NOT NULL)');
+        this.sql.exec('CREATE TABLE IF NOT EXISTS opening (choice TEXT PRIMARY KEY, remaining INTEGER NOT NULL)');
+        this.sql.exec('CREATE TABLE IF NOT EXISTS used (proof TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+        for (const game of games.keys()) {
+            this.sql.exec('INSERT OR IGNORE INTO opening VALUES (?, ?)', game, env.OPENING_TOTALS[game]);
+        }
+    }
+
+    submit(choice, voter, previous, proof) {
+        return this.ctx.storage.transactionSync(() => {
+            if (proof) {
+                const now = Date.now();
+                this.sql.exec('DELETE FROM used WHERE expires <= ?', now);
+                const claim = this.sql.exec('INSERT OR IGNORE INTO used VALUES (?, ?)', proof, now + 360000);
+                if (!claim.rowsWritten) return null;
+            }
+            if (choice !== 'results') {
+                const existing = this.sql.exec('SELECT choice FROM votes WHERE voter=?', voter).toArray();
+                if (!existing.length && games.has(previous)) {
+                    this.sql.exec('UPDATE opening SET remaining=remaining-1 WHERE choice=? AND remaining>0', previous);
+                }
+                this.sql.exec('INSERT INTO votes VALUES (?,?) ON CONFLICT(voter) DO UPDATE SET choice=excluded.choice',
+                    voter, choice);
+            }
+            return this.sql.exec('SELECT opening.choice, remaining+count(voter) AS count FROM opening LEFT JOIN votes ON votes.choice=opening.choice GROUP BY opening.choice').toArray();
+        });
+    }
+
+    selection(voter) {
+        return this.sql.exec('SELECT choice FROM votes WHERE voter=?', voter).toArray()[0]?.choice || '';
+    }
+}
+
+function ballot(env, selected) {
+    const checking = env.POLL_BOT_CHECK !== 'off';
+    const options = Array.from(games, ([id, name]) =>
+        `<button name="choice" value="${id}" aria-pressed="${id === selected}"><span class="choice-title">${name}${id === selected ? ' <small>Your vote</small>' : ''}</span></button>`).join('');
+    return `<h2 class="bar" id="poll-title">Vote for the next shmup recomp</h2><div class="panel">
+<p>Mars Matrix is next in line. Which shmup should we recompile after it?</p>
+<form method="post" action="${path}" ${checking ? `data-poll-key="${env.TURNSTILE_SITE_KEY}"` : ''}>
+<p>Voting saves a cookie so you can change your choice. <a href="/privacy#voting">How voting works</a></p>
+<div class="choices">${options}</div><p><button name="choice" value="results">Just show me results</button></p>
+${checking ? '<div class="poll-check"></div><input type="hidden" name="proof"><output aria-live="polite"></output><noscript>Enable JavaScript for the poll’s browser check.</noscript>' : ''}
+</form></div>${checking ? `<script src="${script}" defer></script>` : ''}`;
+}
+
+function results(rows, selected, voted) {
+    const counts = new Map(rows.map(row => [row.choice, row.count]));
+    const total = rows.reduce((sum, row) => sum + row.count, 0);
+    const lines = Array.from(games, ([id, name]) => `<tr><th scope="row">${name}${id === selected ? ' · Your vote' : ''}</th><td>${counts.get(id)}</td></tr>`).join('');
+    return `<h2 class="bar" id="poll-title">Poll results</h2><div class="panel">${voted ? '<p>Your vote has been saved.</p>' : ''}
+<table><caption>Next shmup after Mars Matrix</caption><thead><tr><th>Game</th><th>Votes</th></tr></thead><tbody>${lines}</tbody></table>
+<p>${total} total ${total === 1 ? 'vote' : 'votes'}</p><a href="/#vote">${selected ? 'Change your vote' : 'Back to voting'}</a></div>`;
+}
+
+function page(response, content, checking) {
+    const copy = new Response(response.body, response);
+    copy.headers.set('Cache-Control', 'private, no-store');
+    if (checking) {
+        const policy = copy.headers.get('Content-Security-Policy');
+        if (policy) copy.headers.set('Content-Security-Policy', policy.replace("script-src 'self'", "script-src 'self' " + challengeHost) + '; frame-src ' + challengeHost);
+    }
+    return new HTMLRewriter().on('#vote', {element(el) { el.setInnerContent(content, {html:true}); }}).transform(copy);
+}
+
+async function verify(env, token) {
+    const response = await fetch(challengeHost + '/turnstile/v0/siteverify', {
+        method: 'POST', body: new URLSearchParams({secret:env.TURNSTILE_SECRET, response:token}),
+        signal: AbortSignal.timeout(6000)
+    });
+    if (!response.ok) throw new Error('Verification service unavailable');
+    const data = await response.json();
+    return data.success === true && data.action === 'community_poll' && data.hostname === 'shmupdev.com';
+}
+
+function failure(status, message) {
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Community poll · ShmupDev</title><link rel="stylesheet" href="/style.css"><main><h1>Community poll</h1><p>${message}</p><a href="/#vote">Return to the poll</a></main></html>`,
+        {status, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+}
+
+async function legacySelection(response) {
+    let selected = '';
+    await new HTMLRewriter().on('#vote button[aria-pressed="true"]', {element(el) {
+        const id = el.getAttribute('value');
+        if (games.has(id)) selected = id;
+    }}).transform(response).arrayBuffer();
+    return selected;
+}
+
+export default {
+    async fetch(request, env) {
+        const url = new URL(request.url);
+        if (url.pathname === script) return new Response(client, {headers:{'Content-Type':'text/javascript'}});
+        const isVote = url.pathname === path || url.pathname === path + '/confirm';
+        if (!isVote && !['/', '/poll', '/privacy'].includes(url.pathname)) return fetch(request);
+        if (url.pathname === '/privacy' && request.method === 'GET') {
+            return new HTMLRewriter().on('#voting', {element(el) {
+                el.setInnerContent('<h2>When you use the poll</h2><p>Cloudflare operates the poll and checks your browser when you vote or view the results. Viewing results leaves your ballot unchanged. Voting sets a first-party cookie called <code>__Host-shmup-voter</code> for up to one year. Cloudflare stores a pseudonymous ballot identifier and choice so you can update your vote. A returning browser can also use its earlier voting cookie to carry its vote forward. Only totals are public.</p><p>We rely on our legitimate interest in preventing automated voting and keeping the poll fair. We need individual ballots while the poll is open and any disputed count is checked. Clearing your voting cookies removes your ability to edit your existing ballot.</p>',{html:true});
+            }}).transform(await fetch(request));
+        }
+        if (isVote && request.method !== 'POST') return failure(405, 'Use the ballot to vote or see results.');
+        if (!isVote && !['GET','HEAD'].includes(request.method)) return failure(405, 'Open the poll to continue.');
+        if (!isVote && request.method === 'HEAD') return fetch(request);
+        const box = env.BALLOTS.getByName('after-mars-matrix');
+        const old = cookie(request, '__Host-shmup-ballot');
+        const legacy = /^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(old);
+        const current = cookie(request, cookieName);
+        const voter = legacy ? await digest(old) : (/^[a-f0-9-]{36}$/.test(current) ? await digest(current) : '');
+        if (!isVote) {
+            const origin = await fetch(request);
+            if (!origin.ok || !origin.headers.get('Content-Type')?.includes('text/html')) return origin;
+            const selected = voter ? await box.selection(voter) : '';
+            return page(origin, ballot(env, selected || (legacy ? await legacySelection(origin.clone()) : '')), env.POLL_BOT_CHECK !== 'off');
+        }
+        const originHeader = request.headers.get('Origin');
+        const fetchSite = request.headers.get('Sec-Fetch-Site');
+        const sameOrigin = originHeader === url.origin || ((!originHeader || originHeader === 'null') && fetchSite === 'same-origin');
+        if (!sameOrigin || fetchSite === 'cross-site') return failure(403, 'Open the poll on ShmupDev to continue.');
+        if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') return failure(415, 'Use the poll form to continue.');
+        const length = Number(request.headers.get('Content-Length'));
+        if (!(length > 0 && length <= 8192)) return failure(400, 'Choose a poll option and try again.');
+        const form = new URLSearchParams(await request.text());
+        const choice = form.get('choice');
+        if ((!games.has(choice) && choice !== 'results') || form.getAll('choice').length !== 1) return failure(400, 'Choose a poll option.');
+        const token = form.get('proof') || '';
+        const checking = env.POLL_BOT_CHECK !== 'off';
+        if (checking && (!token || token.length > 2048)) return failure(403, 'Complete the browser check and try again.');
+        if (choice !== 'results' && !voter) {
+            if (url.pathname.endsWith('/confirm')) return failure(403, 'Allow voting cookies and try again.');
+            return new Response(null, {status:307,headers:{Location:path + '/confirm','Cache-Control':'no-store',
+                'Set-Cookie':cookieName + '=' + crypto.randomUUID() + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax'}});
+        }
+        try {
+            if (checking && !await verify(env, token)) return failure(403, 'The browser check expired or was unsuccessful. Please try again.');
+            const origin = await fetch(new Request(url.origin + '/poll', {headers: legacy ? {Cookie:'__Host-shmup-ballot=' + old} : {}}));
+            if (!origin.ok) return failure(503, 'The poll is temporarily unavailable. Please try again.');
+            const previous = legacy ? await legacySelection(origin.clone()) : '';
+            const selected = choice === 'results' ? (voter && await box.selection(voter)) || previous : choice;
+            const rows = await box.submit(choice, voter, previous, checking ? await digest(token) : '');
+            if (!rows) return failure(403, 'This browser check has already been used. Please try again.');
+            return page(origin, results(rows, selected, choice !== 'results'), false);
+        } catch {
+            return failure(503, 'The poll could not complete your request. Please try again.');
+        }
+    }
+};

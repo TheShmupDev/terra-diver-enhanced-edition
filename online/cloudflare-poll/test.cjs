@@ -1,0 +1,48 @@
+const {Miniflare,convertV4MiniflareOptions} = require('miniflare');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const site = 'https://shmupdev.com';
+const folder = __dirname;
+const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
+const previous = '<section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section>';
+const mf = new Miniflare(convertV4MiniflareOptions({
+  modules:[{type:'ESModule',path:'worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:'poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')}],
+  compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
+  bindings:{...config.vars,TURNSTILE_SECRET:'local'},
+  outboundService:async req=>{
+    if(req.url.startsWith('https://challenges.cloudflare.com/')){
+      const token=(await req.formData()).get('response');
+      return Response.json({success:token!=='invalid',hostname:token==='wrong-host'?'other.example':'shmupdev.com',action:token==='other-action'?'other':'community_poll'});
+    }
+    const html=req.headers.get('Cookie')?.includes('__Host-shmup-ballot=') ? previous.replace('value="armed-police-batrider" aria-pressed="false"','value="armed-police-batrider" aria-pressed="true"'): previous;
+    return new Response(html,{headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'"}});
+  }
+}));
+async function submit(choice,proof,cookie='',confirm=false) {
+  const body=new URLSearchParams({choice,proof}).toString();
+  return mf.dispatchFetch(site+'/polls/after-mars-matrix/vote'+(confirm?'/confirm':''),{method:'POST',headers:{Origin:site,Cookie:cookie,'Content-Type':'application/x-www-form-urlencoded','Content-Length':String(body.length)},body,redirect:'manual'});
+}
+(async()=>{
+ try{
+   for(const route of ['/','/poll','/?preview=1']){
+     const r=await mf.dispatchFetch(site+route);const html=await r.text();
+     assert(html.includes('Just show me results') && !html.includes('total vote'));
+     assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
+   }
+   for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
+   const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
+   const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);
+   assert((await (await submit('giga-wing','migrate',legacy)).text()).includes('1 total vote'));
+   const first=await submit('border-down','v1');assert.equal(first.status,307);
+   const cookie=first.headers.get('Set-Cookie').split(';')[0];
+   assert.equal((await submit('border-down','v1','',true)).status,403);
+   assert((await (await submit('border-down','v1',cookie,true)).text()).includes('2 total votes'));
+   assert.equal((await submit('battle-garegga','v1',cookie)).status,403);
+   assert((await (await submit('giga-wing','edit',cookie)).text()).includes('2 total votes'));
+   const concurrency=await Promise.all([submit('results','race'),submit('results','race')]);
+   assert.deepEqual(concurrency.map(r=>r.status).sort(),[200,403]);
+   const re=await submit('results','r2',cookie);
+   const html=await re.text(); assert(html.includes('Giga Wing · Your vote</th><td>2') && html.includes('2 total votes'));
+   console.log('PASS: home, private results, cookie-free viewing, denied tokens, replay and concurrent reuse, first votes, vote edits and legacy vote migration.');
+ }finally{await mf.dispose()}
+})().catch(e=>{console.error(e);process.exitCode=1});

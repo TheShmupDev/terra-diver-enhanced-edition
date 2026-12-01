@@ -1,0 +1,55 @@
+// Load the human check only when someone uses the poll.
+const form = document.querySelector('form[data-poll-key]');
+if (form) {
+    const message = form.querySelector('output');
+    let pending;
+    let widget;
+    let loader;
+
+    function fail() {
+        pending = null;
+        message.textContent = 'The browser check could not finish. Try your choice again.';
+    }
+
+    function check() {
+        if (widget !== undefined) window.turnstile.remove(widget);
+        widget = window.turnstile.render(form.querySelector('.poll-check'), {
+            sitekey: form.dataset.pollKey,
+            action: 'community_poll',
+            appearance: 'interaction-only',
+            size: 'flexible',
+            callback(token) {
+                if (!pending) return;
+                form.elements.proof.value = token;
+                form.requestSubmit(pending);
+            },
+            'response-field': false,
+            'error-callback': fail,
+            'timeout-callback': fail,
+            'expired-callback': fail
+        });
+    }
+
+    form.addEventListener('submit', event => {
+        if (form.elements.proof.value) return;
+        event.preventDefault();
+        if (pending) return;
+        pending = event.submitter;
+        message.textContent = 'Checking your browser…';
+        if (window.turnstile) {
+            check();
+        } else {
+            window.shmupPollReady = check;
+            loader?.remove();
+            loader = document.createElement('script');
+            loader.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=shmupPollReady';
+            loader.onerror = fail;
+            document.head.append(loader);
+        }
+    });
+    window.addEventListener('pageshow', () => {
+        pending = null;
+        form.elements.proof.value = '';
+        message.textContent = '';
+    });
+}

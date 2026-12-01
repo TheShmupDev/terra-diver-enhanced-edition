@@ -1,0 +1,16 @@
+{
+  "name": "shmupdev-poll",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "shmupdev.com/*", "zone_name": "shmupdev.com" }],
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGbOdyHA80DL12MV",
+    "POLL_BOT_CHECK": "on",
+    "OPENING_TOTALS": { "battle-garegga": 0, "armed-police-batrider": 1, "border-down": 0, "giga-wing": 0 }
+  },
+  "durable_objects": { "bindings": [{ "name": "BALLOTS", "class_name": "BallotBox" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BallotBox"] }],
+  "rules": [{ "type": "Text", "globs": ["**/*.client.txt"], "fallthrough": false }]
+}
