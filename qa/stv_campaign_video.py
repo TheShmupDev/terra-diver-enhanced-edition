@@ -1,0 +1,106 @@
+"""Compare complete ST-V gameplay pictures on the fixed-input campaign."""
+import argparse
+import csv
+import gzip
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+
+from campaign import LAST_FRAME
+from stv_accuracy import campaign_buttons, native, reference, stage_signatures
+
+
+def capture(args):
+    original = args.mode == 'reference'
+    signatures = stage_signatures(args.cartridge)
+    buttons = {int(field): 'COIN' if keys == 'X' else keys
+               for field, keys in (event.split(':', 1) for event in campaign_buttons(args.ship))}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
+        folder = Path(tmp)
+        if original:
+            (folder / (args.rom.stem + '.stveep')).write_bytes(args.cabinet.read_bytes())
+            machine = reference(args.core, args.bios, args.rom, folder, hold_lives=True)
+        else:
+            machine = native(args.binary, args.cartridge, folder, hold_lives=True)
+        output = folder / 'pictures.csv.gz'
+        with machine as (step, read, pad, frame), gzip.open(output, 'wt', newline='', compresslevel=1) as stream:
+            writer = csv.writer(stream)
+            writer.writerow(('stage', 'tick', 'field', 'sha256'))
+            active_stage = previous_tick = 0
+            for field in range(1, LAST_FRAME + 1):
+                # The native agent starts at field one. Libretro returns its first picture after step().
+                if original:
+                    step()
+                if field in buttons:
+                    pad(buttons[field])
+                if field >= 2980:
+                    stage = signatures.get(read(0x060e0000, 16))
+                    tick = int.from_bytes(read(0x060bd9a8, 4), 'big')
+                    if active_stage == args.last_stage and stage and stage != active_stage:
+                        break
+                    if tick == 1 and stage == active_stage + 1 and read(0x0608da80, 1) == b'\x06':
+                        active_stage, previous_tick = stage, 0
+                        if read(0x060bd9f6, 1)[0] != args.ship:
+                            raise ValueError(f'Unexpected pilot in Stage {stage}.')
+                    if active_stage and stage == active_stage and tick > previous_tick:
+                        image = frame()
+                        if image.size != (352, 224):
+                            raise ValueError(f'Unexpected image dimensions at field {field}.')
+                        writer.writerow((stage, tick, field, hashlib.sha256(image.tobytes()).hexdigest()))
+                        previous_tick = tick
+                if not original:
+                    step()
+            else:
+                raise ValueError(f'Did not finish Stage {args.last_stage}.')
+        output.replace(args.out)
+
+
+def read_trace(path):
+    stages = {}
+    with gzip.open(path, 'rt', newline='') as stream:
+        for row in csv.DictReader(stream):
+            stage = stages.setdefault(int(row['stage']), {})
+            tick = int(row['tick'])
+            if tick in stage:
+                raise ValueError(f'Duplicate update {tick} in {path}.')
+            stage[tick] = row['sha256']
+    return stages
+
+
+def compare(original, native_trace):
+    expected, actual = read_trace(original), read_trace(native_trace)
+    if not expected or expected.keys() != actual.keys():
+        raise ValueError('Campaigns cover different stages or contain no pictures.')
+    result = {}
+    for stage, reference_images in expected.items():
+        native_images = actual[stage]
+        paired = reference_images.keys() & native_images.keys()
+        different = sorted(tick for tick in paired if reference_images[tick] != native_images[tick])
+        result[stage] = dict(paired=len(paired), exact=len(paired) - len(different),
+                             different=len(different), first_different=next(iter(different), None),
+                             missing_native=len(reference_images.keys() - native_images.keys()),
+                             extra_native=len(native_images.keys() - reference_images.keys()))
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest='mode', required=True)
+    for mode, paths in [('reference', ('core', 'bios', 'rom', 'cabinet', 'cartridge', 'out')),
+                        ('native', ('binary', 'cartridge', 'out')),
+                        ('report', ('original', 'native_trace'))]:
+        command = modes.add_parser(mode)
+        for name in paths:
+            command.add_argument(name, type=lambda path: Path(path).resolve())
+        if mode != 'report':
+            command.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
+            command.add_argument('--last-stage', type=int, choices=range(1, 7), default=6)
+    args = parser.parse_args()
+    if args.mode == 'report':
+        rows = compare(args.original, args.native_trace)
+        print(json.dumps(rows, indent=2))
+        raise SystemExit(any(row['different'] or row['missing_native'] or row['extra_native']
+                             for row in rows.values()))
+    capture(args)
