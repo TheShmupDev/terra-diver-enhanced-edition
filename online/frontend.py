@@ -9,10 +9,11 @@ import poll
 ROOT = Path(__file__).parent
 SAMPLE_ID = "e3b7d71bafeb6f34aedfb9797fb44730"
 ASSETS = {
+    "/assets/rank-hud.css": "text/css",
     "/assets/terra-diver-release.css": "text/css",
     "/assets/terra-diver.webp": "image/webp",
     "/assets/arcade-replay.webp": "image/webp",
-    "/assets/rank-stage2.png": "image/png",
+    "/assets/terra-diver-rank-hud.png": "image/png",
     "/assets/BarlowCondensed-ExtraBoldItalic.ttf": "font/ttf",
     "/assets/BarlowCondensed-OFL.txt": "text/plain; charset=utf-8",
     "/style.css": "text/css",

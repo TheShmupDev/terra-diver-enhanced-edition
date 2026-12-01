@@ -1,5 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import client from './poll.client.txt';
+import gameFeatures from '../features.html';
+import rankHud from '../assets/terra-diver-rank-hud.png';
+import rankStyle from '../assets/rank-hud.css';
 import releaseStory from '../terra-diver-release.html';
 import releaseStyle from '../assets/terra-diver-release.css';
 
@@ -119,6 +122,12 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
+        if (url.pathname === '/assets/terra-diver-rank-hud.png') {
+            return new Response(request.method === 'HEAD' ? null : rankHud, {headers: {'Content-Type': 'image/png'}});
+        }
+        if (url.pathname === '/assets/rank-hud.css') {
+            return new Response(request.method === 'HEAD' ? null : rankStyle, {headers: {'Content-Type': 'text/css'}});
+        }
         if (url.pathname === '/assets/terra-diver-release.css') {
             return new Response(request.method === 'HEAD' ? null : releaseStyle, {headers: {'Content-Type': 'text/css'}});
         }
@@ -181,7 +190,8 @@ export default {
     async fetch(request, env) {
         const response = await pollWorker.fetch(request, env);
         if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
-        const home = new URL(request.url).pathname === '/';
+        const pathname = new URL(request.url).pathname;
+        const home = pathname === '/';
         let title = '';
         const rewriter = new HTMLRewriter()
             .on('head', {element(head) {
@@ -203,6 +213,9 @@ export default {
             rewriter.on('article#terra-diver-rankings', {element(el) { el.replace(releaseStory, {html: true}); }})
                 .on('main > h1', {element(el) { el.setInnerContent('Home'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
+        }
+        if (pathname === '/games/terra-diver') {
+            rewriter.on('section#features', {element(el) { el.replace(gameFeatures, {html: true}); }});
         }
         return rewriter.transform(response);
     }

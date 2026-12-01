@@ -8,7 +8,8 @@ const previous = '<!doctype html><html><head><title>Community poll · TheShmupDe
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
-    ...['../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    {type:'Data',path:folder+'/../assets/terra-diver-rank-hud.png',contents:fs.readFileSync(folder+'/../assets/terra-diver-rank-hud.png')},
+    ...['../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
