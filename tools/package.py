@@ -82,9 +82,6 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media
                 target.mkdir()
                 for filename in ('cartridge.bin', 'firmware.bin', 'cabinet.bin'):
                     shutil.copyfile(stv_assets / filename, target / filename)
-                if all((stv_assets / f).is_file() for f in ('oubu.bin', 'oubu-web.bin')):
-                    for filename in ('oubu.bin', 'oubu-web.bin', 'oubu-select.bin'):
-                        shutil.copyfile(stv_assets / filename, target / filename)
         notices = assets / 'licenses'
         notices.mkdir()
         runtime = ROOT / 'vendor' / 'saturn-recomp'
@@ -116,17 +113,6 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media
                     shutil.copyfile(LIBRARY / name, target / name)
                 (target / index.name).write_text('\n'.join(rows) + '\n', encoding='utf-8')
             pack_disc(cue, assets / 'disc')
-            variant = PRIVATE / 'variants/saturn-oubu'
-            if all((variant / f).is_file() for f in ('oubu.cue', 'oubu.iso', 'oubu-web.bin')):
-                from tools.oubu import saturn_tables
-                folder = assets / 'saturn-oubu'
-                folder.mkdir()
-                shutil.copyfile(variant / 'oubu.iso', folder / 'oubu.iso')
-                layout = (assets / 'disc/game.cue').read_text(encoding='ascii')
-                layout = layout.replace('FILE "track', 'FILE "../disc/track')
-                layout = layout.replace('../disc/track01.bin', 'oubu.iso').replace('MODE1/2352', 'MODE1/2048')
-                (folder / 'game.cue').write_text(layout, encoding='ascii')
-                (folder / 'tables.txt').write_text(saturn_tables(variant / 'oubu.cue') + '\n', encoding='ascii')
         else:
             (assets / 'disc-location.txt').write_text(str(cue) + '\n', encoding='utf-8')
         if kind == 'macos':

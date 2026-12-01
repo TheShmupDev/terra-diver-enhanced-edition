@@ -7,6 +7,11 @@ from pathlib import Path
 from behavior import STAGES, campaign_input, native_replay_args, reference_stages, signatures
 from saturnrecomp import agent
 
+# The original BIOS takes longer to boot. With the first playable fields
+# aligned, this power-on clock reproduces the second boundaries observed in
+# the original Stage 1 capture. Later stages read the same free-running RTC.
+POWER_ON_CLOCK = '1997-01-28T11:59:48.3625'
+
 
 def compare(binary, cue, trace, ship, alternate_weapons):
     # record() sends the first combat button (script field 2980) on original
@@ -19,7 +24,7 @@ def compare(binary, cue, trace, ship, alternate_weapons):
     stages = {}
     origin = stage = None
     with tempfile.TemporaryDirectory() as work, agent.start(
-            str(binary), native_replay_args(cue, ship), work) as run:
+            str(binary), native_replay_args(cue, ship, clock=POWER_ON_CLOCK), work) as run:
         # The reference reads RAM and changes the next field's input after retro_run returns.
         run._ask('sample-phase field-end')
         run.step(3200 - run.vblank)

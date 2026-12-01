@@ -85,24 +85,39 @@
              entry = g_master.pc;
 --- a/agent.cpp
 +++ b/agent.cpp
-@@ -16,4 +16,5 @@
+@@ -16,4 +16,6 @@
  // the same VBlanks play the same as an --input script.
  #include "saturn.h"
 +#include "player_state.h"
++#include "practise.h"
  #include "video.h"
  #include <sstream>
-@@ -101,4 +102,6 @@
+@@ -101,4 +103,6 @@
  }
- 
+
 +void agent_state_restored() { g_until = sat_vblanks() + 1; }
 +
  void agent_poll() {
      if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
-@@ -116,5 +119,14 @@
+@@ -116,5 +120,28 @@
              return;
          }
 -        if (cmd == "sample-phase") {
-+        if (cmd == "player-state") {
++        if (cmd == "practise-stage") {
++            practise::Options o;
++            bool valid = bool(args >> o.stage >> o.rank >> o.power >> o.bombs >> o.lives);
++            std::string section, after, extra;
++            if (args >> section) {
++                o.boss = section == "boss";
++                valid &= o.boss || section == "stage";
++            }
++            if (args >> after) valid &= after == "repeat" || after == "continue";
++            if (args >> extra) valid = false;
++            if (valid && practise::start(o)) {
++                practise::repeat_section = after != "continue";
++                say("ok");
++            } else say("error unavailable");
++        } else if (cmd == "player-state") {
 +            std::string name;
 +            int slot = 1;
 +            args >> name >> slot;
@@ -116,56 +131,157 @@
              args >> phase;
 --- a/host.cpp
 +++ b/host.cpp
-@@ -34,4 +34,5 @@
+@@ -34,4 +34,8 @@
  #include "host_sdl.h"
  #include "reflex.h"
 +#include "player_state.h"
++#include "practise.h"
++#include "state_shortcuts.h"
++#include <array>
  #include "online_card.h"
  #include "pace.h"
-@@ -598,5 +599,5 @@
+@@ -61,6 +65,9 @@
+ static bool g_paced;
+
+-bool host_wants_frame() { return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0); }
+-uint16_t host_pad(int slot) { return g_buttons[slot]; }
++bool host_wants_frame() {
++    if (practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 120 == 0;
++    return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
++}
++uint16_t host_pad(int slot) { return practise::phase == practise::Phase::SeekingBoss ? 0 : g_buttons[slot]; }
+ bool host_pad_connected(int slot) { return g_win && (slot == 0 || g_slots.taken(slot)); }
+
+@@ -212,5 +219,5 @@
+
+ void host_audio_push(const int16_t* lr, int frames) {
+-    if (sat_resuming()) return;
++    if (sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
+     int queued = [] { HostCall in("SDL_GetAudioStreamQueued"); return SDL_GetAudioStreamQueued(g_audio) / 4; }();
+     if (queued + frames > kMax) { ++g_dropped; return; }
+@@ -259,18 +266,34 @@
+ }
+
++using StateBindings = std::array<std::vector<int>, terra_shortcuts::Count>;
++static StateBindings keyboard_shortcuts;
++
++template <typename Parse, typename Used>
++static StateBindings bind_shortcuts(const std::string& section, Parse parse, Used used) {
++    StateBindings map;
++    for (int i = 0; i < terra_shortcuts::Count; ++i)
++        for (int input : names(g_settings, section, terra_shortcuts::definitions[i].key, parse))
++            if (!used(input)) map[i].push_back(input);  // Preserve older, custom gameplay bindings.
++    return map;
++}
++
+ static void bind_keyboard() {
+     g_keys.clear();
++    auto parse = [](const std::string& name) {
++        auto key = keyboard_scancode(name);
++        return key == SDL_SCANCODE_UNKNOWN ? -1 : int(key);
++    };
+     for (auto& b : kSaturn)
+-        for (int k : names(g_settings, "keyboard", b.name, [](const std::string& n) {
+-                 SDL_Scancode c = keyboard_scancode(n);
+-                 return c == SDL_SCANCODE_UNKNOWN ? -1 : (int)c;
+-             }))
+-            g_keys.push_back({(SDL_Scancode)k, b.bit});
++        for (int k : names(g_settings, "keyboard", b.name, parse))
++            g_keys.push_back({SDL_Scancode(k), b.bit});
++    keyboard_shortcuts = bind_shortcuts("keyboard", parse, [](int k) {
++        return std::any_of(g_keys.begin(), g_keys.end(), [k](const auto& input) { return input.first == k; });
++    });
+ }
+
+ // A gamepad's bindings: its buttons and trigger axes, with the stick's and the triggers' travel.
+ struct PadInput { int button, axis; uint16_t bit; };
+-struct PadMap { std::vector<PadInput> inputs; int stick, trigger; };
+-struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; };
++struct PadMap { std::vector<PadInput> inputs; StateBindings shortcuts; int stick, trigger; };
++struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; bool held_triggers[2]{}; };
+ static std::vector<OpenPad> g_pads;
+
+@@ -278,12 +301,22 @@
+     std::string section = g_settings.has_section("gamepad " + guid) ? "gamepad " + guid : "gamepad";
+     PadMap m;
++    auto parse = [](const std::string& name) {
++        if (name == "lefttrigger") return int(SDL_GAMEPAD_BUTTON_COUNT);
++        if (name == "righttrigger") return int(SDL_GAMEPAD_BUTTON_COUNT) + 1;
++        return int(SDL_GetGamepadButtonFromString(name.c_str()));
++    };
++    const auto to_input = [](int value, uint16_t bit) {
++        if (value < SDL_GAMEPAD_BUTTON_COUNT) return PadInput{value, -1, bit};
++        return PadInput{-1, value == SDL_GAMEPAD_BUTTON_COUNT ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, bit};
++    };
+     for (auto& b : kSaturn)
+-        for (int v : names(g_settings, section, b.name, [](const std::string& n) {
+-                 if (n == "lefttrigger") return 1000 + (int)SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+-                 if (n == "righttrigger") return 1000 + (int)SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+-                 SDL_GamepadButton btn = SDL_GetGamepadButtonFromString(n.c_str());
+-                 return btn == SDL_GAMEPAD_BUTTON_INVALID ? -1 : (int)btn;
+-             }))
+-            m.inputs.push_back(v >= 1000 ? PadInput{-1, v - 1000, b.bit} : PadInput{v, -1, b.bit});
++        for (int v : names(g_settings, section, b.name, parse))
++            m.inputs.push_back(to_input(v, b.bit));
++    m.shortcuts = bind_shortcuts(section, parse, [&](int v) {
++        const auto candidate = to_input(v, 0);
++        return std::any_of(m.inputs.begin(), m.inputs.end(), [&](const PadInput& input) {
++            return input.button == candidate.button && input.axis == candidate.axis;
++        });
++    });
+     m.stick = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "stick") / 100;
+     m.trigger = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "trigger") / 100;
+@@ -328,4 +361,5 @@
+         g_buttons[s] = b[s] & (uint16_t)~g_held_over[s];
+     }
++    if (practise::phase == practise::Phase::Waiting) g_buttons[0] |= practise::start_buttons();
+     if (online_card_takes_start(g_buttons[0])) {
+         g_held_over[0] |= B_START;
+@@ -598,10 +632,12 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
-+enum MenuId { M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
- enum class Control { Action, Choice, Switch };
+-enum class Control { Action, Choice, Switch };
++enum MenuId { M_PRACTISE_SETUP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_STATES, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum class Control { Action, Choice, Switch, Number };
  struct MenuRow { MenuId id; Control control; SDL_FRect r; };
-@@ -604,8 +605,11 @@
- 
+ struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
+
  static bool g_menu_open, g_quitting, g_video_options;
-+static bool state_menu, slot_filled;
-+static int state_slot = 1;
++#include "state_shortcuts.inc"
++#include "practise_menu.inc"
  static int g_video_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
- 
- static int choice_count(MenuId id) {
-+    if (id == M_SLOT) return 3;
-     if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
-     if (id == M_RANK) return 4;
-@@ -614,4 +618,5 @@
+@@ -614,4 +650,6 @@
  }
  static const char* choice_name(MenuId id, int i) {
-+    if (id == M_SLOT) return i == 0 ? "1" : i == 1 ? "2" : "3";
++    if (id == M_SECTION) return i ? "Boss" : "Stage start";
++    if (id == M_AFTER_SECTION) return i ? "Continue" : "Repeat";
      if (id == M_WINDOW_MODE) return terra_window::names[i];
      if (id == M_LANGUAGE) return i ? "English" : "Japanese";
-@@ -625,4 +630,5 @@
- 
+@@ -625,4 +663,6 @@
+
  static int choice_at(MenuId id) {
-+    if (id == M_SLOT) return state_slot - 1;
++    if (id == M_SECTION) return practise_options.boss;
++    if (id == M_AFTER_SECTION) return !practise::repeat_section;
      if (id == M_WINDOW_MODE) return terra_window::current();
      if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
-@@ -637,4 +643,9 @@
+@@ -637,4 +677,6 @@
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
-+    if (id == M_SLOT) {
-+        state_slot = i + 1;
-+        slot_filled = player_state::occupied(state_slot);
-+        return;
-+    }
++    if (id == M_SECTION) { practise_options.boss = i != 0; return; }
++    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
      if (id == M_WINDOW_MODE) {
          terra_window::select(static_cast<terra_window::Mode>(i));
-@@ -680,4 +691,11 @@
+@@ -680,4 +722,17 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
++    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
++    case M_PRACTISE_SETUP: return "Practise setup";
++    case M_SECTION: return "Start at";
++    case M_AFTER_SECTION: return "After section";
++    case M_BEGIN_STAGE: return practise_options.boss ? "Start selected boss" : "Start selected stage";
++    case M_CANCEL_WAIT: return "Cancel practise";
 +    case M_STATES: return "Save states & practise";
 +    case M_SLOT: return slot_filled ? "Save slot" : "Save slot (empty)";
 +    case M_SAVE_POINT: return slot_filled ? "Overwrite selected slot" : "Save to selected slot";
@@ -175,18 +291,32 @@
 +    case M_FINISH: return "Finish practise and return to run";
      case M_CONTROLS: return "Controls";
      case M_RESUME: return "Keep playing";
-@@ -700,5 +718,9 @@
+@@ -701,5 +756,23 @@
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
 -    if (g_video_options) {
-+    if (state_menu) {
-+        items = {{M_SLOT, Control::Choice}, {M_SAVE_POINT, Control::Action}};
++    if (practise_screen) {
++        if (!practise::preparing()) {
++            for (const auto& row : practise_rows) {
++                items.push_back({row.id, Control::Number});
++                if (row.id == M_STAGE) items.push_back({M_SECTION, Control::Choice});
++            }
++            items.push_back({M_AFTER_SECTION, Control::Choice});
++            items.push_back({M_BEGIN_STAGE, Control::Action});
++            if (player_state::practising) items.push_back({M_RETRY, Control::Action});
++            else if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
++            else if (player_state::can_capture()) items.push_back({M_PRACTISE, Control::Action});
++        }
++        if (player_state::practising) items.push_back({M_FINISH, Control::Action});
++    } else if (state_menu) {
++        items = {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action}};
 +        if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
 +        items.push_back({M_PRACTISE, Control::Action});
++        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
 +    } else if (g_video_options) {
          items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
                   {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
-@@ -709,5 +731,8 @@
+@@ -710,4 +783,7 @@
          items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
                   {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}};
 +        if (player_state::practising) {
@@ -194,79 +324,181 @@
 +        } else if (player_state::available()) items.push_back({M_STATES, Control::Action});
          if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
-         items.push_back({M_QUIT, Control::Action});
-@@ -722,5 +747,5 @@
+@@ -724,5 +800,5 @@
      float y = l.panel.y + pad * u;
      l.title_y = y + 16 * u;
 -    if (g_video_options)
-+    if (g_video_options || state_menu)
++    if (g_video_options || state_menu || practise_screen)
          l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
      y += header * u;
-@@ -749,4 +774,5 @@
+@@ -751,4 +827,6 @@
  static void menu_close() {
      controls::active = false;
++    practise_screen = false;
 +    state_menu = false;
      g_video_options = false;
      g_menu_open = false;
-@@ -755,5 +781,6 @@
- 
+@@ -757,5 +835,12 @@
+
  static void menu_back() {
 -    if (g_video_options) {
++    if (practise_screen) {
++        practise_screen = false;
++        if (state_menu) g_menu_at = practise_parent_row;
++        else menu_close();
++        return;
++    }
 +    if (g_video_options || state_menu) {
 +        state_menu = false;
          g_video_options = false;
          g_menu_at = g_video_parent_row;
-@@ -776,4 +803,18 @@
+@@ -778,4 +863,27 @@
  static void menu_activate(MenuId id) {
      switch (id) {
++    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
++        step_number(id, 1);
++        break;
++    case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
++    case M_PRACTISE_SETUP: open_practise(); break;
++    case M_BEGIN_STAGE:
++        if (practise::start(practise_options)) menu_close();
++        break;
++    case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
 +    case M_STATES:
 +        state_menu = true;
-+        slot_filled = player_state::occupied(state_slot);
++        slot_filled = player_state::occupied(current_slot());
 +        g_video_parent_row = g_menu_at;
 +        g_menu_at = 0;
 +        break;
-+    case M_SLOT: choose(id, state_slot); break;
++    case M_SLOT: step_slot(1); break;
 +    case M_SAVE_POINT: case M_LOAD_POINT: case M_PRACTISE: case M_RETRY: case M_FINISH: {
 +        using player_state::Action;
 +        Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load :
 +                        id == M_PRACTISE ? Action::Practise : id == M_RETRY ? Action::Retry : Action::Finish;
-+        if (player_state::request(action, state_slot)) menu_close();
++        if (player_state::request(action, current_slot())) menu_close();
 +        break;
 +    }
      case M_VIDEO:
          g_video_parent_row = g_menu_at;
-@@ -1031,6 +1072,6 @@
+@@ -805,5 +913,11 @@
+         g_menu_at = (int)i;
+         SDL_FRect a = control_area(l, r);
+-        if (r.control == Control::Choice && inside(a, x, y)) {
++        if (r.control == Control::Number && inside(a, x, y)) {
++            const bool wide = large_range(r.id);
++            const int count = wide ? 5 : 3;
++            const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
++            static constexpr int steps[] = {-10, -1, 0, 1, 10};
++            step_number(r.id, steps[part + (wide ? 0 : 1)]);
++        } else if (r.control == Control::Choice && inside(a, x, y)) {
+             for (int k = 0; k < choice_count(r.id); ++k)
+                 if (inside(segment(l, r, k), x, y)) choose(r.id, k);
+@@ -824,4 +938,6 @@
+ }
+
++#include "practise_entry.inc"
++
+ static bool escape_is_a_button() {
+     for (auto& [key, bit] : g_keys)
+@@ -839,4 +955,5 @@
+     if (back) menu_back();
+     else if (activate) menu_activate(r.id);
++    else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+@@ -847,4 +964,5 @@
+
+ static void on_event(const SDL_Event& e) {
++    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+         int dx, dy;
+@@ -882,5 +1000,12 @@
+         if (!g_menu_open) {
+             if (back && !e.key.repeat) menu_open();
+-            else if (!back) remember_combat_press(e);
++            else if (!back && !e.key.repeat) {
++                state_shortcut(keyboard_shortcuts, k);
++                remember_combat_press(e);
++            }
++            break;
++        }
++        if (((state_menu && !practise_screen && g_menu_at == 0) || (practise_screen && menu_layout().rows[g_menu_at].id == M_START_RANK)) && (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN)) {
++            step_number(practise_screen ? M_START_RANK : M_SLOT, k == SDL_SCANCODE_PAGEUP ? -10 : 10);
+             break;
+         }
+@@ -895,5 +1020,12 @@
+         if (!g_menu_open) {
+             if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) menu_open();
+-            else remember_combat_press(e);
++            else if (const auto* pad = open_pad(e.gbutton.which)) {
++                state_shortcut(pad->map.shortcuts, b);
++                remember_combat_press(e);
++            }
++            break;
++        }
++        if (((state_menu && !practise_screen && g_menu_at == 0) || (practise_screen && menu_layout().rows[g_menu_at].id == M_START_RANK)) && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
++            step_number(practise_screen ? M_START_RANK : M_SLOT, b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
+             break;
+         }
+@@ -905,9 +1037,10 @@
+     }
+     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+-        if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
++        if (e.button.which != SDL_TOUCH_MOUSEID && (g_menu_open || e.button.button == SDL_BUTTON_LEFT)) {
+             controls::last_pad = 0;
+             float x = e.button.x, y = e.button.y;
+             SDL_RenderCoordinatesFromWindow(g_ren, e.button.x, e.button.y, &x, &y);
+-            menu_tap(x, y);
++            if (g_menu_open) menu_tap(x, y);
++            else tap_practise_entry(x, y);
+         }
+         break;
+@@ -920,4 +1053,5 @@
+             break;
+         }
++        if (e.type == SDL_EVENT_FINGER_DOWN && tap_practise_entry(x, y)) break;
+         TouchLayout l = pad_layout();
+         if (e.type == SDL_EVENT_FINGER_DOWN && menu_button_shown() && touch_on_menu(l, x, y)) {
+@@ -1035,6 +1169,6 @@
      float u = l.u;
      ui_fill_rounded(l.panel, 16 * u, panel);
 -    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, g_video_options ? "Picture" : "Paused", text, true, UiAlign::Left);
 -    if (g_video_options) {
-+    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
-+    if (g_video_options || state_menu) {
++    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, practise_screen ? "Practise" : state_menu ? menu_label(M_STATES) : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
++    if (g_video_options || state_menu || practise_screen) {
          ui_fill_rounded(l.back_button, 6 * u, row);
          ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
-@@ -1047,5 +1088,5 @@
+@@ -1051,6 +1185,19 @@
          switch (r.control) {
          case Control::Action:
 -            if (r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
 +            if (r.id == M_STATES || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
              break;
++        case Control::Number: {
++            ui_fill_rounded(a, a.h / 2, well);
++            const auto* field = practise_row(r.id);
++            const auto slot = std::to_string(field ? practise_options.*field->value : current_slot());
++            const char* labels[] = {"-10", "-1", slot.c_str(), "+1", "+10"};
++            const bool wide = large_range(r.id);
++            const int count = wide ? 5 : 3;
++            const float width = a.w / count;
++            ui_fill_rounded({a.x + (count / 2) * width, a.y, width, a.h}, a.h / 2, accent);
++            for (int k = 0; k < count; ++k)
++                ui_text(a.x + (k + .5f) * width, cy, 16 * u, labels[k + (wide ? 0 : 1)], text, k == count / 2);
++            break;
++        }
          case Control::Choice: {
-@@ -1138,4 +1179,10 @@
+             ui_fill_rounded(a, a.h / 2, well);
+@@ -1142,4 +1292,6 @@
          if (menu_button_shown()) draw_menu_button();
      }
-+    if (player_state::practising && !g_menu_open) {
-+        float u = display_scale();
-+        SDL_FRect tag{8 * u, 8 * u, 84 * u, 24 * u};
-+        ui_fill_rounded(tag, 6 * u, rgba(.09f, .1f, .13f, .88f));
-+        ui_text(tag.x + tag.w / 2, tag.y + tag.h / 2, 14 * u, "Practising", rgba(1, 1, 1, 1), true);
-+    }
++    draw_practise_entry();
++    if (!g_menu_open) draw_slot_indicator();
      draw_notice();
      if (g_quitting) {
-@@ -1209,4 +1256,13 @@
-     if (!g_win) return;
-     tasks_on_thread_stack([](void* f) { present(*static_cast<const Frame*>(f)); }, const_cast<Frame*>(&f));
-+}
-+
+@@ -1215,9 +1367,18 @@
+ }
+
 +void player_state::host_restored() {
 +    g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
 +    if (g_audio) SDL_ClearAudioStream(g_audio);
@@ -274,5 +506,48 @@
 +    rank_painted = false;
 +    std::fill_n(pending_presses, kHostSlots, 0);
 +    for (auto& held : g_held_over) held = 0xffff;
- }
- 
++}
++
+ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
+
+ void host_pace(uint64_t now) {
+     if (!g_win) return;
+-    if (sat_resuming()) {
++    if (sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
+         g_base = Clock::now() - std::chrono::nanoseconds(now);
+         return;
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -14,4 +14,5 @@
+
+ [game]
++save_slot = 1
+ language = japanese
+ saturn_oubu = false
+@@ -44,4 +45,9 @@
+ ; "SDL_SCANCODE_"): several keys for one button go comma-separated.
+ [keyboard]
++save_state = F5
++load_state = F8
++previous_slot = F6
++next_slot = F7
++practise = F2
+ up = Up
+ down = Down
+@@ -64,4 +70,9 @@
+ ; bottom and right face buttons, in the Saturn's order, and Y and Z the triggers, which few games use.
+ [gamepad]
++save_state =
++load_state =
++previous_slot =
++next_slot =
++practise = rightstick
+ up = dpup
+ down = dpdown
+@@ -109,5 +120,5 @@
+ // The range a number may take, by key.
+ static const struct { const char* key; int lo, hi; } kRanges[] = {
+-    {"scale", 1, 8}, {"size", 50, 200}, {"volume", 0, 100}, {"stick", 5, 95}, {"trigger", 5, 95}, {"multitap", 0, 2}};
++    {"save_slot", 0, 99}, {"scale", 1, 8}, {"size", 50, 200}, {"volume", 0, 100}, {"stick", 5, 95}, {"trigger", 5, 95}, {"multitap", 0, 2}};
+
+ static std::string trim(const std::string& s) {

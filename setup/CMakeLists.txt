@@ -30,17 +30,25 @@ FetchContent_Declare(miniz
     URL https://codeload.github.com/richgel999/miniz/tar.gz/293d4db1b7d0ffee9756d035b9ac6f7431ef8492
     URL_HASH SHA256=27d99216e9127d1678085639f3059f6907a02c044e8a38392a39f96163ddbbf0)
 FetchContent_MakeAvailable(miniz)
-add_library(terra_disc STATIC disc.cpp arcade.cpp oubu.cpp)
+# Our English translation labels are independent of the imported PlayStation graphics.
+set(translation "${CMAKE_CURRENT_LIST_DIR}/oubu-english.bin")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${translation}")
+file(READ "${translation}" label_bytes HEX)
+string(REGEX REPLACE "(..)" "0x\\1," label_bytes "${label_bytes}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/oubu_english.inc" CONTENT "${label_bytes}")
+add_library(terra_disc STATIC disc.cpp arcade.cpp oubu.cpp ps_disc.cpp)
 target_link_libraries(terra_disc PRIVATE miniz)
 target_include_directories(terra_disc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_executable(TerraDiverSetup WIN32
-    main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
+    game_download.cpp main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
 target_include_directories(TerraDiverSetup PRIVATE "${imgui}" "${imgui}/backends")
-target_link_libraries(TerraDiverSetup PRIVATE SDL3::SDL3 terra_disc Threads::Threads)
+target_link_libraries(TerraDiverSetup PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
 if(MINGW)
     target_link_options(TerraDiverSetup PRIVATE -static -static-libgcc -static-libstdc++)
 elseif(UNIX AND NOT APPLE)
     set_target_properties(TerraDiverSetup PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/Game/lib")
 endif()
+add_executable(terra_check_ps_import EXCLUDE_FROM_ALL ../qa/ps_disc_import.cpp)
+target_link_libraries(terra_check_ps_import PRIVATE terra_disc)

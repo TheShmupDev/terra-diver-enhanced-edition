@@ -30,6 +30,7 @@ void Wizard::browse(bool select_file, FileDialog action) {
         file_dialog = action;
     }
     static const SDL_DialogFileFilter filter{"Arcade ZIP", "zip"};
+    static const SDL_DialogFileFilter ps_filter{"PlayStation disc (ISO, CUE or BIN)", "iso;cue;bin"};
     static const SDL_DialogFileFilter replay_filter{"Terra Diver replay", "tdr"};
     if (action == FileDialog::ImportReplay)
         SDL_ShowOpenFileDialog(picked, &selection, window, &replay_filter, 1, nullptr, false);
@@ -37,7 +38,7 @@ void Wizard::browse(bool select_file, FileDialog action) {
         const auto name = selected_replay.filename().u8string();
         SDL_ShowSaveFileDialog(picked, &selection, window, &replay_filter, 1, name.c_str());
     } else if (select_file)
-        SDL_ShowOpenFileDialog(picked, &selection, window, &filter, 1, nullptr, false);
+        SDL_ShowOpenFileDialog(picked, &selection, window, importing == Game::PlayStation ? &ps_filter : &filter, 1, nullptr, false);
     else
         SDL_ShowOpenFolderDialog(picked, &selection, window, nullptr, false);
 }
@@ -54,7 +55,9 @@ void Wizard::start_import(std::string path) {
         auto name = source.filename().u8string();
         std::transform(name.begin(), name.end(), name.begin(),
                        [](unsigned char c) { return char(std::tolower(c)); });
-        if (name == "stvbios.zip" || name == "sokyugrt.zip")
+        if (!editing_files && ps_disc::recognizes(source))
+            importing = Game::PlayStation;
+        else if (name == "stvbios.zip" || name == "sokyugrt.zip")
             importing = Game::Arcade;
         else if (!editing_files) {
             if (fs::is_directory(source) && (fs::exists(source / "sokyugrt.zip") ||
@@ -81,10 +84,13 @@ void Wizard::start_import(std::string path) {
     }
     progress.cancel = false;
     progress.tracks = 0;
+    progress.begin_bytes(0);
     import_job =
         std::async(std::launch::async, [this, source, game = importing, zips = arcade_files] {
             try {
-                if (game == Game::Arcade)
+                if (game == Game::PlayStation)
+                    ps_disc::import(source, files.home / "ps1-oubu", progress);
+                else if (game == Game::Arcade)
                     arcade::import(zips, files.home / "stv", progress);
                 else
                     disc::import(source, files.home / "disc", progress);
@@ -95,6 +101,88 @@ void Wizard::start_import(std::string path) {
                 return std::string(e.what());
             }
         });
+}
+
+bool Wizard::save_setup_choice(const char *key, const char *value) {
+    if (preferences.get("setup", key, "") == value) return true;
+    try {
+        preferences.set("setup", key, value);
+        preferences.save();
+        return true;
+    } catch (const std::exception &e) {
+        preferences = Preferences(files.home / "settings.ini");
+        error_message = e.what();
+        return false;
+    }
+}
+
+void Wizard::begin_quick_install() {
+    if (import_job.valid() || dialog_open()) return;
+    show_page(Page::Setup);
+    if (!save_setup_choice("downloads", "active")) return;
+    refresh_games();
+    quick_install = true;
+    install_step = 0;
+    failed_downloads.clear();
+    download_errors.clear();
+    next_download();
+}
+
+bool Wizard::needs_download(Game game) const {
+    const bool missing = game == Game::Arcade ? !has_arcade :
+                         game == Game::Saturn ? !has_saturn : include_oubu && !has_oubu;
+    return missing && std::find(failed_downloads.begin(), failed_downloads.end(), game) == failed_downloads.end();
+}
+
+void Wizard::next_download() {
+    for (Game game : install_order) {
+        if (needs_download(game)) {
+            ++install_step;
+            importing = game;
+            start_download();
+            return;
+        }
+    }
+    quick_install = false;
+    if (!download_errors.empty()) {
+        save_setup_choice("downloads", "paused");
+        error_message = download_errors;
+        return;
+    }
+    show_page(Page::Ready);
+    save_setup_choice("downloads", "complete");
+    if (include_oubu && has_oubu) feedback = "Obu is ready in the Escape menu.";
+}
+
+void Wizard::pause_install(bool manual) {
+    quick_install = false;
+    progress.cancel = true;
+    editing_files = false;
+    show_page(manual ? Page::Disc : Page::Setup);
+    save_setup_choice("downloads", "paused");
+}
+
+void Wizard::start_download() {
+    if (import_job.valid() || dialog_open()) return;
+    error_message.clear();
+    feedback.clear();
+    progress.cancel = false;
+    progress.tracks = 0;
+    progress.begin_bytes(0);
+    download_status.attempt = 1;
+    download_status.total = 0;
+    download_status.bytes = 0;
+    download_status.phase = game_download::Phase::Download;
+    import_job = std::async(std::launch::async, [this, media = importing] {
+        try {
+            game_download::install(media, files.home, progress, download_status);
+            return std::string{};
+        } catch (const fs::filesystem_error &) {
+            return std::string("Could not save game files. Check folder access and free space.");
+        } catch (const std::exception &e) {
+            return std::string(e.what());
+        }
+    });
 }
 
 void Wizard::poll_import() {
@@ -115,21 +203,35 @@ void Wizard::poll_import() {
         else start_import(path);
     }
     if (import_job.valid() && import_job.wait_for(0ms) == std::future_status::ready) {
-        error_message = import_job.get();
-        if (error_message.empty()) {
-            refresh_games();
+        const auto failure = import_job.get();
+        download_status.phase = game_download::Phase::Idle;
+        refresh_games();
+        if (failure.empty()) {
             editing_files = false;
             show_path = false;
             path_input[0] = 0;
             arcade_files = {};
-            if (dropped_paths.empty()) {
-                show_page(Page::Ready);
+            if (importing != Game::PlayStation) {
                 try {
                     write_settings_file(files.home / (importing == Game::Arcade ? "stv-setup-complete" : "setup-complete"), "1\n");
                 } catch (const std::exception &e) {
                     error_message = e.what();
                 }
             }
+        } else if (!progress.cancel) {
+            error_message = failure;
+        }
+        if (quit_requested) return;
+        if (quick_install) {
+            if (!error_message.empty()) {
+                failed_downloads.push_back(importing);
+                if (!download_errors.empty()) download_errors += "\n";
+                const char *name = importing == Game::Arcade ? "ST-V Arcade" : importing == Game::Saturn ? "Saturn" : "Obu";
+                download_errors += std::string(name) + " · " + error_message;
+            }
+            next_download();
+        } else if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
+            show_page(has_saturn || has_arcade ? Page::Ready : Page::Disc);
         }
     }
     if (!import_job.valid() && !dropped_paths.empty()) {

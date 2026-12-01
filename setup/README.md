@@ -1,6 +1,21 @@
 # Playtest packages
 
-The player imports either their Japanese Rev A Saturn disc or the ST-V cartridge and BIOS. The installers include Ōbu's ship graphics, palette and lock-on data. Check **Use Oubu ship** on the Play screen, launch either game and select the second pilot. An existing Sega installation also gets the ship when the player upgrades.
+Open the launcher. Setup downloads ST-V Arcade and Saturn automatically. Tick **Include Obu ship (PS1, 232 MiB)** for the optional fourth pilot. When setup finishes, choose **Play Saturn** or **Play ST-V Arcade**.
+
+To add Obu later, open **Options → Manage downloads**. Enable **Fourth ship (Obu)** in each game’s Escape menu. For local media or individual editions, use **Game setup → Advanced → Use local files**. Saturn uses the Japanese Rev A disc folder, ST-V uses `sokyugrt.zip` and `stvbios.zip`, and Obu uses the Japanese PS1 ISO or BIN/CUE (SLPS-01172).
+
+## Download sources
+
+Each of the four downloads has three public URLs. Setup tries each row from left to right. If a server is unreachable, a transfer fails, or an archive differs from its expected size or SHA-1, setup discards that attempt and tries the next URL. Cancelling or running out of writable space stops the download.
+
+| Game file | Primary | Backup 1 | Backup 2 |
+| --- | --- | --- | --- |
+| Saturn Japanese Rev A | [Saturn Redump](https://archive.org/download/sega-saturn-redump/Soukyuu%20Gurentai%20%28Japan%29%20%28Rev%20A%29.zip) | [Alternate Saturn collection](https://archive.org/download/ef_sega_stturn_redump_2374/Soukyuu%20Gurentai%20%28Japan%29%20%28Rev%20A%29.zip) | [Storage mirror](https://ia800904.us.archive.org/30/items/ef_sega_stturn_redump_2374/Soukyuu%20Gurentai%20%28Japan%29%20%28Rev%20A%29.zip) |
+| ST-V cartridge | [MAME 0.221](https://archive.org/download/mame-0.221-roms-merged/sokyugrt.zip) | [MDK](https://mdk.cab/download/split/sokyugrt.zip) | [MAME 0.224](https://ia600608.us.archive.org/30/items/MAME_0.224_ROMs_merged/sokyugrt.zip) |
+| Japanese ST-V BIOS | [MAME 0.221](https://archive.org/download/mame-0.221-roms-merged/stvbios.zip) | [MDK](https://mdk.cab/download/split/stvbios.zip) | [MAME 0.224](https://ia600608.us.archive.org/30/items/MAME_0.224_ROMs_merged/stvbios.zip) |
+| PS1 Japanese SLPS-01172 | [PlayStation Redump](https://archive.org/download/ef_Sony_PlayStation1_Redump_Collection_4of4/Soukyuu%20Gurentai%20-%20Oubu%20Shutsugeki%20%28Japan%29.zip) | [Storage mirror A](https://ia801909.us.archive.org/12/items/ef_Sony_PlayStation1_Redump_Collection_4of4/Soukyuu%20Gurentai%20-%20Oubu%20Shutsugeki%20%28Japan%29.zip) | [Storage mirror B](https://ia601909.us.archive.org/12/items/ef_Sony_PlayStation1_Redump_Collection_4of4/Soukyuu%20Gurentai%20-%20Oubu%20Shutsugeki%20%28Japan%29.zip) |
+
+The two PS1 backups are storage replicas of the same Internet Archive item. Saturn also depends on Internet Archive. MDK provides a separate host for the two ST-V files.
 
 ## Build
 
@@ -11,7 +26,7 @@ cmake -S setup -B build/setup -DCMAKE_BUILD_TYPE=Release
 cmake --build build/setup --config Release
 ```
 
-Package on the target platform with the prepared `oubu.bin` and `oubu-web.bin` in `private/variants/stv`. The packager checks both hashes. These are the only assets from the PlayStation game in the installers. Mac requires macOS packaging tools, Windows requires NSIS 3, and Linux requires dpkg-deb.
+The playtest installers contain the setup wizard, game programs and runtime dependencies. Mac requires macOS packaging tools, Windows requires NSIS 3, and Linux requires dpkg-deb.
 
 ```sh
 python3 tools/package_testers.py macos <saturn> <arcade> <wizard> <libSDL3.0.dylib> dist/Playtest
@@ -22,4 +37,4 @@ python3 tools/package_testers.py kit dist/Playtest
 
 ## Check
 
-Start with a fresh profile and import one Sega edition. Launch the game with **Use Oubu ship** unchecked. Check it, launch the same game, select the second pilot and verify its separate save. Repeat with the other Sega edition. Check an existing Sega profile after upgrading.
+Start with a fresh profile and leave the PS1 checkbox clear. Let both Sega editions install. Check that its pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** from Escape and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.

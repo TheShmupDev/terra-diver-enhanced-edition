@@ -11,8 +11,8 @@ std::string Wizard::pad_section(SDL_JoystickID id) const {
 }
 
 std::string Wizard::gamepad_binding(SDL_JoystickID id, int i) const {
-    return preferences.get(pad_section(id), binding_keys[i],
-                           preferences.get("gamepad", binding_keys[i], pad_defaults[i]));
+    return preferences.get(pad_section(id), binding_key(i),
+                           preferences.get("gamepad", binding_key(i), pad_default(i)));
 }
 
 std::string Wizard::friendly_pad(SDL_Gamepad *pad, const std::string &value) const {
@@ -67,6 +67,8 @@ std::vector<Wizard::ControlRow> Wizard::control_rows() const {
         rows.push_back({10, "Autofire (arcade)"});
         rows.push_back({8, "Coin (arcade)"});
     }
+    for (int i = 0; i < terra_shortcuts::Count; ++i)
+        rows.push_back({guest_bindings + i, terra_shortcuts::definitions[i].label});
     return rows;
 }
 
@@ -80,10 +82,10 @@ void Wizard::select_control(int binding, bool pad) {
 
 void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
     const auto section = pad ? pad_section(id) : std::string("keyboard");
-    terra_controls::Bindings before(13);
-    for (int i = 0; i < 13; ++i) {
+    terra_controls::Bindings before(binding_count);
+    for (int i = 0; i < binding_count; ++i) {
         std::istringstream names(pad ? gamepad_binding(id, i)
-                                     : preferences.get(section, binding_keys[i], keyboard_defaults[i]));
+                                     : preferences.get(section, binding_key(i), keyboard_default(i)));
         for (std::string name; std::getline(names, name, ',');) {
             name = trim(name);
             int value = pad ? pad_input(name) : name == "Comma" ? SDL_SCANCODE_COMMA
@@ -96,7 +98,7 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
     terra_controls::assign(after, binding_index, input);
     if (before != after) {
         auto next = preferences;
-        for (int i = 0; i < 13; ++i) {
+        for (int i = 0; i < binding_count; ++i) {
             if (before[i] == after[i]) continue;
             std::string names;
             for (int value : after[i]) {
@@ -106,7 +108,7 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
                 else if (value == SDL_GAMEPAD_BUTTON_COUNT + 1) names += "righttrigger";
                 else names += SDL_GetGamepadStringForButton(SDL_GamepadButton(value));
             }
-            next.set(section, binding_keys[i], names);
+            next.set(section, binding_key(i), names);
         }
         try {
             next.save();
@@ -129,9 +131,14 @@ void Wizard::handle_event(const SDL_Event &e) {
             progress.cancel = true;
         }
     }
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Setup && !dialog_open())
+        pause_install(true);
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Ready &&
+        !dialog_open() && ps_disc::recognizes(fs::u8path(e.drop.data)))
+        edit_files(Game::PlayStation);
     if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Disc)
         dropped_paths.emplace_back(e.drop.data);
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Replays && !dialog_open())
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && page == Page::Replays && !dialog_open() && !replay_transfer.valid())
         import_replay(fs::u8path(e.drop.data));
     if (e.type == SDL_EVENT_GAMEPAD_ADDED)
         open_controller(e.gdevice.which);

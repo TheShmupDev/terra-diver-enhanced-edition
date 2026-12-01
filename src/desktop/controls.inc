@@ -35,7 +35,14 @@ static constexpr Action actions[] = {{"a", "Fire / lock-on", B_A},
                                      {"z", "Saturn Z", B_Z},
                                      {"r", "Autofire (R)", B_R}};
 #endif
-static constexpr int count = int(std::size(actions));
+static constexpr int guest_count = int(std::size(actions));
+static constexpr int count = guest_count + terra_shortcuts::Count;
+static const char* action_key(int i) {
+    return i < guest_count ? actions[i].key : terra_shortcuts::definitions[i - guest_count].key;
+}
+static const char* action_label(int i) {
+    return i < guest_count ? actions[i].label : terra_shortcuts::definitions[i - guest_count].label;
+}
 static bool active, controller, resetting, confirm_reset, trigger_ready[2];
 static int selected_row;
 static constexpr int back_row = count + 1;

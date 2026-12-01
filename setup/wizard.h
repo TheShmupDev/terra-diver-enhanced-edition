@@ -1,6 +1,9 @@
 #pragma once
+#include "../src/desktop/state_shortcuts.h"
 
 #include "arcade.h"
+#include "ps_disc.h"
+#include "game_download.h"
 #include "preferences.h"
 #include "replay_online.h"
 #include "../src/desktop/window_mode.h"
@@ -26,8 +29,8 @@ struct Paths {
 };
 Paths setup_paths();
 
-enum class Game { Saturn, Arcade };
-enum class Page { Disc, Controls, Picture, Ready, Replays };
+using Game = game_download::Media;
+enum class Page { Setup, Disc, Controls, Picture, Ready, Replays };
 enum class FileDialog { GameFiles, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -36,6 +39,7 @@ struct Wizard {
     Preferences preferences;
     Selection selection;
     disc::Progress progress;
+    game_download::Status download_status;
     std::future<std::string> import_job;
     Page page;
     FileDialog file_dialog = FileDialog::GameFiles;
@@ -45,11 +49,13 @@ struct Wizard {
     std::future<ReplayTransfer> replay_transfer;
     std::string shared_link;
     char pilot_name[21]{};
+    bool submit_score = false;
+    std::string suggested_pilot;
     void poll_replay_transfer();
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
-    bool has_saturn = false, has_arcade = false, editing_files = false;
+    bool has_saturn = false, has_arcade = false, has_oubu = false, editing_files = false;
     bool quit_requested = false, show_path = false;
     char path_input[2048]{};
     std::string error_message, feedback;
@@ -68,14 +74,22 @@ struct Wizard {
     const char *rank_ids[4] = {"off", "number", "graph", "both"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
-    const char *binding_keys[13] = {"start", "a", "b", "c", "up", "down", "left",
-                                    "right", "x", "y", "z", "l",  "r"};
-    const char *pad_defaults[13] = {
-        "start",        "x",       "a", "b",           "dpup",         "dpdown",
-        "dpleft",       "dpright", "y", "lefttrigger", "righttrigger", "leftshoulder",
-        "rightshoulder"};
-    const char *keyboard_defaults[13] = {"Return", "Z", "X", "C", "Up", "Down", "Left",
-                                         "Right",  "A", "S", "D", "Q",  "W"};
+    static constexpr int guest_bindings = 13;
+    static constexpr int binding_count = guest_bindings + terra_shortcuts::Count;
+    struct GuestBinding { const char *key, *keyboard, *pad; };
+    static constexpr GuestBinding guest[guest_bindings] = {
+        {"start", "Return", "start"}, {"a", "Z", "x"}, {"b", "X", "a"}, {"c", "C", "b"},
+        {"up", "Up", "dpup"}, {"down", "Down", "dpdown"}, {"left", "Left", "dpleft"},
+        {"right", "Right", "dpright"}, {"x", "A", "y"}, {"y", "S", "lefttrigger"},
+        {"z", "D", "righttrigger"}, {"l", "Q", "leftshoulder"}, {"r", "W", "rightshoulder"}
+    };
+    static const char *binding_key(int i) {
+        return i < guest_bindings ? guest[i].key : terra_shortcuts::definitions[i - guest_bindings].key;
+    }
+    static const char *keyboard_default(int i) {
+        return i < guest_bindings ? guest[i].keyboard : terra_shortcuts::definitions[i - guest_bindings].keyboard;
+    }
+    static const char *pad_default(int i) { return i < guest_bindings ? guest[i].pad : i - guest_bindings == terra_shortcuts::Practise ? "rightstick" : ""; }
 
     std::string pad_section(SDL_JoystickID id) const;
     std::string gamepad_binding(SDL_JoystickID id, int i) const;
@@ -86,6 +100,19 @@ struct Wizard {
     void assign_control(bool pad, SDL_JoystickID id, int input);
     void select_control(int binding, bool pad);
     bool scroll_to_binding = false;
+    bool quick_install = false, include_oubu = false;
+    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn, Game::PlayStation};
+    int install_step = 0;
+    bool needs_download(Game game) const;
+    std::vector<Game> failed_downloads;
+    std::string download_errors;
+    bool save_setup_choice(const char *key, const char *value);
+    void begin_quick_install();
+    void next_download();
+    void pause_install(bool manual);
+    void setup_page();
+    void download_progress();
+    void obu_checkbox();
     void refresh_games();
     void edit_files(Game game);
     void load_choices();
@@ -96,6 +123,7 @@ struct Wizard {
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
     void start_import(std::string path);
+    void start_download();
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();

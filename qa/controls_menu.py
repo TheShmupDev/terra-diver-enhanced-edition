@@ -85,7 +85,7 @@ def check(binary, cue, screenshot=None):
                     str(cue.resolve()),
                     '--fast-drive',
                     '--save',
-                    '-',
+                    str(work / 'backup'),
                     '--settings',
                     str(settings),
                     '--input',
@@ -141,7 +141,7 @@ def check(binary, cue, screenshot=None):
                         def cell(row, pad_column=False):
                             bounds = win.get_geometry()
                             click((bounds.width - 680) // 2 + (550 if pad_column else 330),
-                                  (bounds.height - 662) // 2 + 103 + 36 * row)
+                                  (bounds.height - 662) // 2 + 100 + 26 * row)
 
                         def pad_profile():
                             return [name for name in ini() if name.startswith('gamepad ')]
@@ -214,7 +214,41 @@ def check(binary, cue, screenshot=None):
                             click(733, 61)  # Back to game resumes immediately.
                             received('DOWN', lambda: key('comma', X.KeyPress))
                             key('comma', X.KeyRelease)
+                            menu()
+                            cell(13)
+                            key('i')
+                            key('o')  # The next row is Load state.
+                            cell(13, True)
+                            press(7)  # Left stick click.
+                            press(8)  # Right stick click.
+                            assert ini()['keyboard']['save_state'] == 'I'
+                            assert ini()['keyboard']['load_state'] == 'O'
+                            resume()
+                            key('F6')
+                            key('F6')
+                            assert ini()['game']['save_slot'] == '99'
+                            key('i')
+                            wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)
+                            press(8)
+                            wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
+                            key('F2')
+                            key('Left')  # Wrap from stage 1 to stage 6.
+                            for _ in range(7):
+                                key('Down')
+                            key('Return')
+                            wait_for(lambda: 'Practising stage 6' in log.read_text(), game, 15)
+                            key('F2')
+                            key('Return')
+                            wait_for(lambda: 'Practise point restarted' in log.read_text(), game, 5)
+                            key('F2')
+                            key('Down')
+                            key('Return')
+                            wait_for(lambda: 'Returned to your run' in log.read_text(), game, 5)
                         else:
+                            press(7)
+                            wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)
+                            key('o')
+                            wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
                             menu()
                             previous = settings.read_bytes()
                             blocked_write = work / 'settings.ini.new'
@@ -224,8 +258,10 @@ def check(binary, cue, screenshot=None):
                             blocked_write.rmdir()
                             key('g')  # A failed save leaves the same row ready to retry.
                             assert ini()['keyboard']['a'] == 'G, V'
-                            cell(12)
+                            cell(16)
                             key('k')
+                            assert ini()['keyboard']['next_slot'] == 'K'
+                            key('F2')  # Keep the practise shortcut on the last row.
                             finished = settings.read_bytes()
                             key('p')  # Finishing the last row must not restart assignment.
                             assert settings.read_bytes() == finished

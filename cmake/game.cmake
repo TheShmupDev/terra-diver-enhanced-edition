@@ -142,8 +142,10 @@ if(NOT terra_arcade)
     if(SDL3_FOUND)
         set(smpc_source "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/smpc.cpp")
     endif()
-    terra_patch_runtime(backup "saturn_machine|${smpc_source}"
+    terra_patch_runtime(backup "saturn|app/main.cpp" "saturn_machine|${smpc_source}"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-bios/bios.cpp")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/terra-backup/main.cpp"
+        PROPERTIES COMPILE_DEFINITIONS "main=terra_saturn_main")
 endif()
 
 add_executable(terra_check_vdp1_colour EXCLUDE_FROM_ALL

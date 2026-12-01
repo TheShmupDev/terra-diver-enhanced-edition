@@ -1,6 +1,10 @@
 #pragma once
 #include "replay.h"
 #include "oubu_assets.h"
+#include "oubu_library.h"
+#ifdef TERRA_HAS_SDL
+#include <SDL3/SDL_filesystem.h>
+#endif
 #include <cstdio>
 #include <string_view>
 
@@ -13,17 +17,22 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
     try {
         roster::arcade = arcade;
         roster::legacy = oubu;
-        if (!oubu) {
-            fs::path media, base = fs::absolute(args.front()).parent_path();
-            for (size_t i = 1; i + 1 < args.size(); ++i)
-                if (std::string_view(args[i]) == (arcade ? "--cartridge" : "--cue"))
-                    media = fs::absolute(fs::u8path(args[i + 1])).parent_path();
-            for (const auto& dir : {media, media.parent_path() / "stv", base / "stv", base / "oubu",
-                                    base.parent_path() / "Resources/stv", base.parent_path() / "Resources/oubu",
-                                    base.parent_path().parent_path() / "private/variants/stv"}) {
-                if (!dir.empty() && roster::load(dir)) break;
-            }
+        for (size_t i = 1; i < args.size(); ++i) {
+            if (std::string_view(args[i]) != "--ship-library") continue;
+            if (i + 1 == args.size()) throw std::runtime_error("Missing imported PS1 ship folder.");
+            roster::library = fs::absolute(fs::u8path(args[i + 1]));
+            args.erase(args.begin() + i, args.begin() + i + 2);
+            break;
         }
+        if (!oubu && roster::library.empty()) {
+#ifdef TERRA_HAS_SDL
+            if (auto *profile = SDL_GetPrefPath("Terra Diver", "Playtest")) {
+                roster::library = fs::u8path(profile) / "ps1-oubu";
+                SDL_free(profile);
+            }
+#endif
+        }
+        if (!oubu && !roster::library.empty()) roster::load(roster::library);
         for (size_t i = 1; i < args.size(); ++i) {
             const std::string_view flag(args[i]);
             if (flag != "--record-replay" && flag != "--play-replay") continue;
@@ -61,7 +70,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             }
             if (mode == Mode::Play) {
                 tape = read(destination);
-                if (tape.four_ships && !roster::available) throw std::runtime_error("This replay needs the Oubu ship assets.");
+                if (tape.four_ships && !roster::available) throw std::runtime_error("Import your PS1 disc in Game files to watch this Ōbu replay.");
                 if (tape.arcade != arcade || tape.oubu != oubu)
                     throw std::runtime_error("This replay needs the matching edition and Oubu ship setting.");
             } else {

@@ -1,0 +1,140 @@
+"""Public pages for TheShmupDev's Terra Diver leaderboard and replay library."""
+import html
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode
+
+import poll
+
+ROOT = Path(__file__).parent
+SAMPLE_ID = "e3b7d71bafeb6f34aedfb9797fb44730"
+ASSETS = {
+    "/assets/terra-diver.webp": "image/webp",
+    "/assets/arcade-replay.webp": "image/webp",
+    "/assets/rank-stage2.png": "image/png",
+    "/assets/BarlowCondensed-ExtraBoldItalic.ttf": "font/ttf",
+    "/assets/BarlowCondensed-OFL.txt": "text/plain; charset=utf-8",
+    "/style.css": "text/css",
+    "/share.js": "text/javascript",
+    "/news.js": "text/javascript",
+}
+
+
+def page(title, body):
+    label = html.escape(title)
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{label} · TheShmupDev</title><link rel="stylesheet" href="/style.css"></head><body>
+<a href="#main" class="skip">Skip to content</a>
+<header class="mast"><a href="/" class="site-name">TheShmupDev</a>
+<nav aria-label="Main navigation"><a href="/">News</a><a href="/games/terra-diver">Terra Diver</a>
+<a href="/poll">Vote</a></nav></header>
+<main id="main"><h1>{label}</h1>{body}</main></body></html>'''
+
+
+def edition(flags):
+    return ("ST-V Arcade" if flags & 1 else "Sega Saturn") + (" · Ōbu variant" if flags & 2 else "")
+
+
+SHIPS = {"toryu": (1, "Toryū"), "shiden": (2, "Shiden"), "hoga": (3, "Hōga"), "oubu": (4, "Ōbu")}
+EDITIONS = {"all": "All editions", "stv": "ST-V Arcade", "saturn": "Sega Saturn"}
+
+
+def ship_name(ship):
+    return next((name for number, name in SHIPS.values() if number == ship), "Ship unconfirmed")
+
+
+def score_rows(db, version, ship, limit, offset=0):
+    conditions = ["status='ranked'"]
+    values = []
+    if version != "all":
+        conditions.append("(flags & 1)=?")
+        values.append(int(version == "stv"))
+    if ship != "all":
+        conditions.append("ship=?")
+        values.append(SHIPS[ship][0])
+    return db.execute("SELECT id,pilot,score,flags,ship FROM runs WHERE " + " AND ".join(conditions)
+                      + " ORDER BY score DESC,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
+
+
+def rankings(db, query, *, top_ten=False):
+    params = parse_qs(query)
+    version = params.get("edition", ["all"])[0]
+    ship = params.get("ship", ["all"])[0]
+    version = version if version in EDITIONS else "all"
+    ship = ship if ship in SHIPS else "all"
+    page_value = params.get("page", ["1"])[0]
+    page_no = max(1, int(page_value)) if not top_ten and re.fullmatch(r"[0-9]{1,8}", page_value) else 1
+    route = "/games/terra-diver" if top_ten else "/leaderboard"
+
+    def url(version, ship, page=1, destination=route):
+        choices = {"edition": version, "ship": ship}
+        args = {k: v for k, v in choices.items() if v != "all"}
+        if page != 1:
+            args["page"] = str(page)
+        return destination + ("?" + html.escape(urlencode(args)) if args else "") + "#rankings"
+
+    def filters(label, choices, selected, links):
+        items = []
+        for key, name in choices.items():
+            current = ' aria-current="true"' if key == selected else ""
+            items.append(f'<a href="{links(key)}"{current}>{name}</a>')
+        return (f'<nav class="filters" aria-label="Filter leaderboard by {label}"><b>{label}</b>'
+                + "".join(items) + "</nav>")
+
+    controls = filters("edition", EDITIONS, version, lambda key: url(key, ship))
+    controls += filters("ship", {"all": "All ships", **{k: name for k, (_, name) in SHIPS.items()}},
+                        ship, lambda key: url(version, key))
+    if version != "all" or ship != "all":
+        controls += f'<a class="text-link" href="{url("all", "all")}">Clear filters</a>'
+
+    offset = (page_no - 1) * 100
+    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset)
+    if rows:
+        entries = []
+        for place, row in enumerate(rows[:100], offset + 1):
+            pilot = html.escape(row["pilot"])
+            path = "/r/" + row["id"]
+            entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>'
+                           f'<small>{ship_name(row["ship"])} · {edition(row["flags"])}</small></td>'
+                           f'<td class="points">{row["score"]:,}</td><td><a href="{path}.tdr" '
+                           f'aria-label="Download replay by {pilot}">Replay ↓</a></td></tr>')
+        results = ('<table aria-label="Verified scores"><thead><tr><th>Rank</th><th>Pilot / ship / edition</th>'
+                   '<th class="points">Score</th><th>Download</th></tr></thead><tbody>'
+                   + "".join(entries) + '</tbody></table>')
+    else:
+        results = ('<div class="empty"><h3>No verified scores yet</h3>'
+                   '<p>Submit a run to put your pilot name on this board.</p>'
+                   '<a class="text-link" href="/share">Submit a replay ↗</a></div>')
+    pages = []
+    if top_ten:
+        pages.append(f'<a href="{url(version, ship, destination="/leaderboard")}">Full leaderboard</a>')
+    if page_no > 1:
+        pages.append(f'<a href="{url(version, ship, page_no - 1)}">Previous</a>')
+    if len(rows) > 100:
+        pages.append(f'<a href="{url(version, ship, page_no + 1)}">Next</a>')
+    if pages:
+        results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
+    heading = "Top 10 leaderboard" if top_ten else "All verified scores"
+    return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board">'
+            + controls + results + '</div></section>')
+
+
+def sample_replay(db):
+    # This published demonstration is the only unlisted tape promoted by the site.
+    available = db.execute("SELECT 1 FROM runs WHERE id=? AND status='shared'", (SAMPLE_ID,)).fetchone()
+    if not available:
+        return ""
+    return f'''<section><h2 class="bar">Sample replay</h2><div class="panel">
+<strong>ST-V Arcade, Stage 1</strong> · 90 seconds. Import the file in the launcher to play it back.
+<p><a href="/r/{SAMPLE_ID}.tdr" download>Download replay</a> · <a href="/r/{SAMPLE_ID}">Replay page</a></p>
+</div></section>'''
+
+
+def terra_diver(db, query):
+    return page("Terra Diver / 蒼穹紅蓮隊", rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
+                + sample_replay(db) + (ROOT / "features.html").read_text())
+
+
+def homepage(db, voter):
+    return page("News", (ROOT / "home.html").read_text() + poll.section(db, voter))

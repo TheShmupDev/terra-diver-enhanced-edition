@@ -4,4 +4,7 @@ terra_patch_runtime(player-states
     "saturn_machine|${state_machine}"
     "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-oubu/state.cpp"
     "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-sample-phase/agent.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/settings.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/host.cpp")
+
+terra_patch_runtime(online-rankings "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-player-states/host.cpp")

@@ -9,6 +9,12 @@ static std::string section(bool pad) {
 }
 
 static std::vector<int> bindings(int action, bool pad) {
+    if (action >= guest_count) {
+        const auto shortcut = action - guest_count;
+        if (!pad) return keyboard_shortcuts[shortcut];
+        if (const auto* p = selected()) return p->map.shortcuts[shortcut];
+        return {};
+    }
     std::vector<int> inputs;
     if (!pad) {
         for (const auto& [key, bit] : g_keys)
@@ -122,7 +128,7 @@ static void accept_input(int value, bool pad) {
         const auto profile = section(pad);
         for (int i = 0; i < count; ++i)
             if (before[i] != after[i])
-                next.set(profile, actions[i].key, binding_list(after[i], pad, false));
+                next.set(profile, action_key(i), binding_list(after[i], pad, false));
         if (!store(std::move(next))) return;
     }
     ++selected_row;

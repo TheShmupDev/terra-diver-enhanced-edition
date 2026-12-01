@@ -143,6 +143,7 @@ std::string copy_hash(std::istream &in, uint64_t count, const fs::path &file, di
                 "There is not enough writable space for the game. Free 650 MB and try again.");
         hash.add(buf.data(), n);
         count -= n;
+        p.bytes += n;
     }
     out.close();
     if (!out)
@@ -154,6 +155,20 @@ std::string copy_hash(std::istream &in, uint64_t count, const fs::path &file, di
 std::string disc::sha1(const uint8_t *bytes, size_t length) {
     Sha1 hash;
     hash.add(bytes, length);
+    return hash.finish();
+}
+std::string disc::file_sha1(const fs::path &path, Progress &progress) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Cannot open the downloaded file.");
+    Sha1 hash;
+    std::array<uint8_t, 65536> buffer;
+    while (file) {
+        if (progress.cancel) throw std::runtime_error("Download cancelled.");
+        file.read(reinterpret_cast<char *>(buffer.data()), buffer.size());
+        hash.add(buffer.data(), static_cast<size_t>(file.gcount()));
+        progress.bytes += static_cast<uint64_t>(file.gcount());
+    }
+    if (!file.eof() || file.bad()) throw std::runtime_error("Cannot read the downloaded file.");
     return hash.finish();
 }
 bool disc::installed(const fs::path &library) {
@@ -182,6 +197,8 @@ void disc::import(const fs::path &selected, const fs::path &library, Progress &p
     uint64_t total = 0;
     for (const auto &t : tracks)
         total += t.size;
+    progress.begin_bytes(total);
+    uint64_t verified_bytes = 0;
     std::vector<fs::path> candidates;
     if (!folder && ext != ".cue" && fs::file_size(source) == total)
         candidates.push_back(source);
@@ -214,21 +231,29 @@ void disc::import(const fs::path &selected, const fs::path &library, Progress &p
         std::ifstream in(path, std::ios::binary);
         if (length == total) {
             for (const auto &t : tracks) {
+                if (found.count(t.number)) {
+                    in.seekg(static_cast<std::streamoff>(t.size), std::ios::cur);
+                    continue;
+                }
+                progress.bytes = verified_bytes;
                 if (copy_hash(in, t.size, temporary / "candidate", progress) != t.sha1)
                     break;
                 fs::rename(temporary / "candidate", temporary / name(t.number));
                 found.insert(t.number);
+                verified_bytes += t.size;
                 progress.tracks = int(found.size());
             }
         } else {
             if (std::none_of(std::begin(tracks), std::end(tracks),
                              [&](auto &t) { return t.size == length && !found.count(t.number); }))
                 continue;
+            progress.bytes = verified_bytes;
             auto hash = copy_hash(in, length, temporary / "candidate", progress);
             for (const auto &t : tracks)
                 if (hash == t.sha1) {
                     if (found.insert(t.number).second) {
                         fs::rename(temporary / "candidate", temporary / name(t.number));
+                        verified_bytes += t.size;
                         progress.tracks = int(found.size());
                     }
                     break;

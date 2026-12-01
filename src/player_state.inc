@@ -2,6 +2,7 @@
 // master-loop unwind. The desktop menu and the headless QA agent queue the
 // same operations. Only the translated combat dispatch boundary can capture.
 #include "player_state.h"
+#include "practise.h"
 #include "host.h"
 #include "combat_timing.h"
 #include "replay.h"
@@ -17,7 +18,7 @@ static int selected_slot;
 static uint64_t requested_at;
 static bool assisted;
 
-bool protect_scores() { return practising || assisted; }
+bool protect_scores() { return practising || assisted || practise::phase == practise::Phase::Waiting; }
 
 bool available() {
     return g_cfg.sync < 0 && !g_cfg.realtime && terra_replay::mode == terra_replay::Mode::Off;
@@ -115,7 +116,8 @@ static void capture_here() {
     if (action == Action::Practise) {
         dump(checkpoint);
         practising = true;
-        notice("Practise mode", "Retry this point from the pause menu.");
+        practise::mark_section();
+        notice("Practise mode", "Open Practise to retry this point.");
     } else {
         std::vector<uint8_t> bytes;
         dump(bytes);
@@ -125,9 +127,15 @@ static void capture_here() {
     serializing = false;
 }
 
+}
+#include "practise.inc"
+namespace player_state {
+
 bool request(Action action, int slot) {
-    if (!available() || pending != Action::None || slot < 1 || slot > 3) return false;
+    if (!available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
     if ((action == Action::Retry || action == Action::Finish) != practising) return false;
+    if (practise::phase == practise::Phase::Waiting && !practising) return false;
+    if (practise::preparing() && action != Action::Finish) return false;
     selected_slot = slot;
     if (action == Action::Load && !read_slot()) {
         notice("Could not load slot " + std::to_string(slot), "The slot is empty, damaged or incompatible.");
@@ -140,16 +148,28 @@ bool request(Action action, int slot) {
         }
         capture = capture_here;
     }
+    if (action == Action::Retry || action == Action::Finish) capture = nullptr;
     requested_at = sat_vblanks();
     pending = action;
     return true;
 }
 
 static void poll() {
+    if (practise::phase == practise::Phase::Playing && practise::repeat_section && pending == Action::None &&
+        (!can_capture() || ld32(practise::stage_index) != practise::checkpoint_stage))
+        request(Action::Retry);
+    const bool seeking = practise::phase == practise::Phase::SeekingBoss;
+    if (practise::preparing() && pending == Action::None &&
+        ((seeking && !can_capture()) || sat_vblanks() - practise::load_field > (seeking ? 90000u : 1800u))) {
+        notice(seeking ? "Boss entrance could not be reached" : "Stage could not be loaded");
+        request(Action::Finish);
+    }
     if (pending == Action::None) return;
     if (!capture && !sat_in_interrupt()) {
         restoring = true;
         g_going_back = pending == Action::Load ? &disk_state : &checkpoint;
+        if ((pending == Action::Finish || practise::changing_stage) && !practise::origin.empty())
+            g_going_back = &practise::origin;
         throw StateRewind{};
     }
     if (sat_vblanks() - requested_at > 180) {
@@ -163,8 +183,17 @@ uint32_t resume_game() {
     if (pending == Action::Finish) {
         practising = false;
         checkpoint.clear();
+        practise::origin.clear();
+        practise::phase = practise::Phase::Off;
+        capture = nullptr;
         notice("Returned to your run");
-    } else if (pending == Action::Retry) notice("Practise point restarted");
+    } else if (practise::changing_stage) {
+        practise::changing_stage = false;
+        practise::phase = practise::Phase::Waiting;
+        capture = practise::begin_stage;
+    } else if (pending == Action::Retry) {
+        notice("Practise point restarted");
+    }
     else {
         assisted = true;
         disk_state.clear();

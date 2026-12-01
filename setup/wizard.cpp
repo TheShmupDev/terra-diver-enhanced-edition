@@ -30,6 +30,7 @@ Paths setup_paths() {
 void Wizard::refresh_games() {
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
+    has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
 void Wizard::edit_files(Game game) {
@@ -68,7 +69,11 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
     refresh_games();
-    show_page(has_saturn || has_arcade ? Page::Ready : Page::Disc);
+    show_page(has_saturn || has_arcade ? Page::Ready : Page::Setup);
+    include_oubu = preferences.get("setup", "include_oubu", "false") == "true";
+    const auto state = preferences.get("setup", "downloads", "");
+    if (state == "active" || (state.empty() && !has_saturn && !has_arcade))
+        begin_quick_install();
     load_choices();
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
@@ -193,7 +198,7 @@ bool Wizard::poll_running_game() {
         active_replay.clear();
     }
     if (exit_code != 0) {
-        error_message = "Game closed unexpectedly. Find the log in Game files.";
+        error_message = "Game closed unexpectedly. Open saves & logs in Options.";
         std::ifstream log(files.home / "last-game.log");
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
@@ -206,14 +211,14 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
-        edit_files(edition);
-        error_message = "Game files missing. Add them again.";
+        show_page(Page::Setup);
+        error_message = "Game files missing. Run setup again.";
         return;
     }
-    {
+    if (ship) {
         try {
-            oubu::install(files.font.parent_path() / "oubu", files.home / "stv");
-            if (ship && !arcade) {
+            if (!has_oubu) throw std::runtime_error("Include the Obu ship in Game setup.");
+            if (!arcade) {
                 progress.cancel = false;
                 oubu::prepare_saturn(files.home, progress);
             }
@@ -233,7 +238,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const char *save = arcade ? (ship ? "stv-oubu.eep" : "stv.eep") : (ship ? "saturn-oubu.bup" : "backup.bin");
     std::vector<const char *> argv{engine.c_str(), arcade ? "--cartridge" : "--cue",
         arcade ? "stv/cartridge.bin" : ship ? "saturn-oubu/game.cue" : "disc/game.cue",
-        "--settings", "settings.ini", "--save", save};
+        "--ship-library", "ps1-oubu", "--settings", "settings.ini", "--save", save};
     std::string tables;
     const auto replay_path = replay.u8string();
     if (!replay.empty())

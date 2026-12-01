@@ -34,7 +34,7 @@ static void draw() {
     else
         label(layout.device_button(), device_name, 16, pad ? ink : muted, true);
     for (int i = 0; i < count; ++i) {
-        label(layout.box(19, 88 + 36 * i, 203, 30), actions[i].label, 16, selected_row == i ? outline : ink, selected_row == i, true);
+        label(layout.row(i, 19, 203), action_label(i), 16, selected_row == i ? outline : ink, selected_row == i, true);
         for (bool is_pad : {false, true}) {
             if (is_pad && !pad) {
                 label(layout.cell(i, true), "-", 16, muted, false);
@@ -50,7 +50,7 @@ static void draw() {
     button(layout.reset(true), "Reset controller", selected_row == count && controller);
     std::string hint = notice;
     if (hint.empty() && selected_row >= 0 && selected_row < count)
-        hint = std::string("Press a key or button for ") + actions[selected_row].label + ".";
+        hint = std::string("Press a key or button for ") + action_label(selected_row) + ".";
     if (hint.empty() && selected_row == back_row) hint = "All set.";
     label(layout.box(19, 611, 637, 28), hint, 16, muted, false, true);
     if (!resetting) return;

@@ -40,12 +40,20 @@ class ShipBody(emit.Body):
         value = self._literal(ins)
         # Both native carousels call this on a horizontal button edge. Keep
         # their transitions and sounds, while comparing logical seats in co-op.
-        if ins.pc == (0x06009e02 if arcade else 0x06009fec):
-            mask = 0xc0 if arcade else 0xc000
+        full_select = 0x06009e02 if arcade else 0x06009fec
+        continue_select = 0x06018bd8 if arcade else 0x0601b176
+        if ins.pc in (full_select, continue_select):
+            register = 13 if ins.pc == full_select else 12
+            forward = (f"(c.r[{register}] & 0xc0) == 0x40" if arcade else
+                       f"(c.r[{register}] & 0xc000) == 0x8000")
             flags = 0x060bd9a2 if arcade else 0x060c5526
-            return (f"if (roster::enabled) c.r[14] = roster::move(c.r[0], c.r[13], {mask}, "
-                    f"!(ld16(0x{flags:x}) & 0x30)); {original}")
-        if ins.pc == (0x06009e10 if arcade else 0x06009ffa):
+            exclude = f"!(ld16(0x{flags:x}) & 0x30)"
+            if ins.pc == continue_select:
+                masks = 0x06061fd8 if arcade else 0x0606b0c0
+                exclude += f" || (ld16(0x{flags:x}) & ld16(0x{masks:x} + 2*c.r[0]))"
+            return (f"if (roster::enabled) c.r[14] = roster::move(c.r[0], {forward}, {exclude}); "
+                    f"else roster::fourth[c.r[0] & 1] = 0; {original}")
+        if ins.pc in ((0x06009e10, 0x06018bf4) if arcade else (0x06009ffa, 0x0601b192)):
             return f"{original} if (roster::enabled) c.t = false;"
         if ins.pc == (0x06009fa4 if arcade else 0x0600a17c):
             return f"roster::fourth[c.r[13] & 1] = 0; {original}"

@@ -16,45 +16,65 @@ BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 MAX_BYTES = 14 + 9 * (6 * 60 * 60 * 60 + 1)
 
 
-def post(path, data=b""):
+def post(path, data=b"", limit=1024):
+    token_file = os.environ.get("REPLAY_WORKER_TOKEN_FILE")
+    token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
-        "Authorization": "Bearer " + os.environ["REPLAY_WORKER_TOKEN"],
+        "Authorization": "Bearer " + token,
         "Content-Type": "application/octet-stream"})
     with urlopen(request, timeout=30) as response:
-        return response.read(1024)
+        return response.read(limit)
 
 
 def verify(job, data, work):
-    if len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest()[:32] != job["id"]:
+    digest = hashlib.sha256(b"ranked\0" if job["ranked"] else b"")
+    digest.update(data)
+    if len(data) > MAX_BYTES or digest.hexdigest()[:32] != job["id"]:
         raise ValueError("Downloaded replay differs from job")
     arcade, oubu = job["flags"] & 1, job["flags"] & 2
     # Cabinet service/test switches can change difficulty and scoring. Such
     # sessions can still be shared. Exclude them from competitive rankings.
-    if arcade and any(pad & 0x88 for _, pad, _, _ in struct.iter_unpack("<IHHB", data[10:-4])):
-        return 0
-    if not any(pad & 0x800 for _, pad, _, _ in struct.iter_unpack("<IHHB", data[10:-4])):
-        return 0
+    changes = memoryview(data)[10:-4]
+    start_field = next((field for field, pad, _, _ in struct.iter_unpack("<IHHB", changes) if pad & 0x800), None)
+    operator = arcade and any(pad & 0x88 for _, pad, _, _ in struct.iter_unpack("<IHHB", changes))
+    fields = struct.unpack_from("<I", data, 6)[0]
+    if fields != job["fields"] or data[5] != job["flags"]:
+        raise ValueError("Replay metadata differs from job")
     tape, trace = work / "run.tdr", work / "score.trace"
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
     command = [BIN / ("TerraDiverSTV" if arcade else "TerraDiver"), "--cartridge" if arcade else "--cue", media]
+    if oubu or job["flags"] & 16:
+        command.extend(["--ship-library", MEDIA / "stv"])
     if oubu:
         command.append("--oubu")
         if not arcade:
             command.extend(["--cheat", (media.parent / "tables.txt").read_text().strip()])
-    keep = "060BDA30:4,0608DA80:2,060BD9A8:4" if arcade else "060C55B4:4,0608FFB8:2,060C552C:4"
+    # Sample the P1 ship selector and P1 lock capacity alongside each score change.
+    # Fourth-pilot Ōbu uses Shiden's internal slot with nine locks.
+    keep = ("060BDA30:4,0608DA80:2,060BD9A8:4,060BD9F6:1,060C1076:2" if arcade else
+            "060C55B4:4,0608FFB8:2,060C552C:4,060C5576:1,060C8BFA:2")
     with (work / "engine.log").open("wb") as log:
         subprocess.run([*command, "--headless", "--settings", "-", "--play-replay", tape,
-                        "--progress", trace, "--progress-keep", keep, "--out", work],
+                        "--shot", str(fields), "--progress", trace, "--progress-keep", keep, "--out", work],
                        stdout=log, stderr=subprocess.STDOUT, cwd=work, check=True, timeout=3*3600)
-    best = 0
-    if trace.exists():
+    if not (work / f"shot-{fields}.png").is_file():
+        raise ValueError("Playback ended before the final field")
+    if not job["ranked"] or start_field is None or operator:
+        return 0, None
+    best, ship = 0, None
+    if trace.is_file():
         with trace.open() as rows:
             for line in rows:
-                _, score, scene, tick = line.split()
-                if scene == "0602" and int(tick, 16):
-                    best = max(best, int(score, 16))
-    return best
+                field, score, scene, tick, slot, locks = line.split()
+                points = int(score, 16)
+                if int(field) >= start_field and scene == "0602" and int(tick, 16) and points > best:
+                    best, ship = points, int(slot, 16)
+                    if ship == 2 and (oubu or (job["flags"] & 16 and int(locks, 16) == 9)):
+                        ship = 4
+    if best and ship not in (1, 2, 3, 4):
+        raise ValueError("Unknown player-one ship at the highest score")
+    return best, ship
 
 
 def once():
@@ -64,16 +84,16 @@ def once():
     job = json.loads(raw)
     if not all(re.fullmatch("[0-9a-f]{32}", job[k]) for k in ("id", "lease")):
         raise ValueError("Unexpected job identifier")
-    with urlopen(BASE + "/r/" + job["id"] + ".tdr", timeout=60) as response:
-        data = response.read(MAX_BYTES + 1)
+    result_path = "/worker/" + job["id"] + "/" + job["lease"]
+    data = post(result_path + "/tape", limit=MAX_BYTES + 1)
     try:
         with tempfile.TemporaryDirectory() as folder:
-            score = verify(job, data, Path(folder))
-        result = str(score).encode()
+            score, ship = verify(job, data, Path(folder))
+        result = f"{score}:{ship}".encode() if score else b"0"
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print("Verification failed", job["id"], type(exc).__name__, flush=True)
         result = b"failed"
-    post("/worker/" + job["id"] + "/" + job["lease"], result)
+    post(result_path, result)
     return True
 
 

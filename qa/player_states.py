@@ -46,6 +46,7 @@ def check(binary, media, arcade, work, oubu=False):
         raise AssertionError(f'{name} unexpectedly succeeded')
 
     slots = work / ('backup.states/' + edition)
+    boundaries = {}
     with open_game('original') as game:
         refused(game, 'load', 3)
         refused(game, 'practise', 1)
@@ -53,6 +54,13 @@ def check(binary, media, arcade, work, oubu=False):
         if oubu:
             pilot = 0x060bd9f6 if arcade else 0x060c5576
             assert game.read(pilot, 1) == b'\x02', 'Second pilot was not selected'
+        for invalid in (-1, 100):
+            refused(game, 'save', invalid)
+        for slot in (0, 99):
+            action(game, 'save', slot)
+            game.step(12)
+            assert (slots / f'slot-{slot}.tds').is_file()
+            boundaries[slot] = snapshot(game)
         action(game, 'save', 2)
         game.step(30)
         previous = (slots / 'slot-2.tds').read_bytes()
@@ -94,6 +102,11 @@ def check(binary, media, arcade, work, oubu=False):
             assert backup.read_bytes() == regular_bram, 'Loading a slot overwrote the regular cabinet save'
 
     with open_game('cold') as game:
+        for slot in (99, 0):
+            action(game, 'load', slot)
+            game.step()
+            game.step(boundaries[slot][0] - game.vblank)
+            assert snapshot(game) == boundaries[slot], f'{edition} slot {slot} cold load diverged'
         action(game, 'load', 2)
         game.step()
         game.step(expected[0] - game.vblank)

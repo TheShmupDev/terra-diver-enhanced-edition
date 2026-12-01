@@ -118,7 +118,7 @@ def main():
     arcade.add_argument("--output", type=Path, default=ROOT / "build" / "stv")
     arcade.add_argument("cmake", nargs="*", help="additional CMake definitions after --")
     ps = actions.add_parser("prepare-oubu", help="import the Ōbu ship for both Sega engines")
-    ps.add_argument("folder", type=Path, help="oubu folder from the game bundle")
+    ps.add_argument("folder", type=Path, help="ps1-oubu folder created by the optional PS1 disc import")
     actions.add_parser("prepare-media", help="import the Saturn disc audio")
     player = actions.add_parser("play", help="choose Saturn or ST-V, with the optional Ōbu ship")
     player.add_argument("edition", choices=editions.EDITIONS, nargs="?", metavar="{saturn,stv,media}")
@@ -131,7 +131,6 @@ def main():
     args = cli.parse_args()
     if args.action == "prepare":
         prepare(args.cue)
-        editions.prepare_saturn_ship()
     elif args.action == "prepare-stv":
         from tools import stv
         stv.prepare(args.cartridge, args.bios, args.jobs, args.output.resolve(), args.cmake)

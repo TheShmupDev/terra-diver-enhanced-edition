@@ -1,5 +1,6 @@
-<p>Share a Terra Diver recording with anyone who owns the same edition.</p>
-<form id="upload"><label>Replay file <input type="file" name="tape" accept=".tdr" required></label>
-<label>Pilot name for the leaderboard (optional) <input name="pilot" maxlength="20" pattern="[A-Za-z0-9 ._\-]{1,20}"></label>
-<p>Leave the name blank to share only by link. Named runs appear on the leaderboard after playback verifies the score.</p>
+<p>Upload your recording to share it with anyone who owns the same edition. Downloads open after the replay plays through to its final frame.</p>
+<form id="upload">
+<label>Replay file <input type="file" name="tape" accept=".tdr" required></label>
+<label><input type="checkbox" name="ranked"> Submit my score to the public leaderboard</label>
+<label id="pilot-label" hidden>Pilot name <input name="pilot" maxlength="20" pattern="[A-Za-z0-9 ._\-]{1,20}" disabled></label>
 <button type="submit">Get share link</button></form><output aria-live="polite"></output><script src="/share.js"></script>

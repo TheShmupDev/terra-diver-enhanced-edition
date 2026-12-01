@@ -1,5 +1,6 @@
-// Install the bundled ship and apply its assets to the verified Saturn Rev A layout.
+// Prepare the legacy Saturn image used by older Ōbu replays.
 #include "oubu.h"
+#include "ps_disc.h"
 #include <array>
 #include <fstream>
 #include <iomanip>
@@ -22,40 +23,9 @@ std::string hex(const uint8_t *bytes, size_t size) {
     return out.str();
 }
 }
-bool oubu::installed(const fs::path &folder) {
-    std::error_code ec;
-    return fs::file_size(folder / "oubu.bin", ec) == 128030 &&
-           fs::file_size(folder / "oubu-web.bin", ec) == 160;
-}
-void oubu::install(const fs::path &bundle, const fs::path &target) {
-    fs::create_directories(target);
-    for (auto [file, sha] : {std::pair{"oubu.bin", "1746183261890fc59d944a4f678c3683f277a971"},
-                             std::pair{"oubu-select.bin", "a4fd2a0adf284e06cbfffb021a7d41cdb6cf6b61"},
-                             std::pair{"oubu-web.bin", "5b5b85f673607273b7b40a8d306bbb5a4f97503e"}}) {
-        if (fs::is_regular_file(target / file)) {
-            const auto bytes = read_file(target / file);
-            if (disc::sha1(bytes.data(), bytes.size()) == sha) continue;
-        }
-        const auto bytes = read_file(bundle / file);
-        if (disc::sha1(bytes.data(), bytes.size()) != sha) throw std::runtime_error("Reinstall the bundled Oubu ship.");
-        auto tmp = target / (std::string(file) + "." + std::to_string(std::random_device{}()));
-        try {
-            std::ofstream out(tmp, std::ios::binary);
-            out.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
-            out.close();
-            if (!out) throw std::runtime_error("Could not install the Oubu ship.");
-            fs::rename(tmp, target / file);
-        } catch (...) {
-            std::error_code ec;
-            fs::remove(tmp, ec);
-            throw;
-        }
-    }
-}
-
 void oubu::prepare_saturn(const fs::path &home, disc::Progress &progress) {
-    const auto donor = home / "stv", original = home / "disc", variant = home / "saturn-oubu";
-    if (!installed(donor) || !disc::installed(original))
+    const auto donor = home / "ps1-oubu", original = home / "disc", variant = home / "saturn-oubu";
+    if (!ps_disc::installed(donor) || !disc::installed(original))
         throw std::runtime_error("Missing Saturn disc or Oubu ship files.");
     const auto image_size = fs::file_size(original / "track01.bin") / 2352 * 2048;
     if (fs::is_regular_file(variant / "oubu.iso") && fs::file_size(variant / "oubu.iso") == image_size &&

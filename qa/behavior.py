@@ -150,7 +150,7 @@ def reference_stages(path):
             yield stage, seed, ticks, pads, controller
 
 
-def native_replay_args(cue, ship):
+def native_replay_args(cue, ship, clock='1997-01-28T11:59:48'):
     # Send ordinary controller transitions. The original menu selects the ship.
     intro = [s for s in campaign_input().split(',') if int(s.partition(':')[0]) < 2980]
     intro += {1: [], 2: ['2010:RIGHT', '2018:'],
@@ -158,7 +158,7 @@ def native_replay_args(cue, ship):
     intro.extend(('2980:A', '2982:'))
     intro.sort(key=lambda s: int(s.partition(':')[0]))
     return ['--headless', '--accurate-drive', '--cue', str(cue), '--save', '-',
-            '--clock', '1997-01-28T11:59:48', '--input', ','.join(intro),
+            '--clock', clock, '--input', ','.join(intro),
             '--settings', str(ROOT / 'qa/original-video.ini')]
 
 

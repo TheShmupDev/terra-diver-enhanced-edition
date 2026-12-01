@@ -27,7 +27,34 @@
          g_bup_changed = true;
 --- a/smpc.cpp
 +++ b/smpc.cpp
-@@ -155,7 +155,10 @@
+@@ -136,8 +136,25 @@
+
+ static uint8_t bcd(int v) { return (uint8_t)((v / 10) << 4 | (v % 10)); }
+
++// Subsecond position of the battery clock at emulated power-on.
++static uint32_t clock_fraction_ns;
++
++bool smpc_set_clock_fraction(const char* suffix) {
++    uint32_t fraction = 0;
++    if (*suffix) {
++        if (*suffix++ != '.' || !*suffix) return false;
++        uint32_t place = 100000000;
++        for (; *suffix; ++suffix, place /= 10) {
++            if (*suffix < '0' || *suffix > '9' || !place) return false;
++            fraction += (*suffix - '0') * place;
++        }
++    }
++    clock_fraction_ns = fraction;
++    return true;
++}
++
+ static void intback_status() {
+-    std::time_t t = g_cfg.clock >= 0 ? (std::time_t)(g_cfg.clock + (int64_t)(sat_now() / 1000000000)) : std::time(nullptr);
++    std::time_t t = g_cfg.clock >= 0 ? (std::time_t)(g_cfg.clock + (int64_t)((sat_now() + clock_fraction_ns) / 1000000000)) : std::time(nullptr);
+     std::tm* tm = g_cfg.clock >= 0 ? std::gmtime(&t) : std::localtime(&t);
+     int year = tm->tm_year + 1900;
+     g_oreg[0] = 0x80;                        // STE: the clock is set; RESD 0
+@@ -156,7 +173,10 @@
      g_oreg[31] = 0x10;
  }
 
@@ -38,7 +65,7 @@
      static const char kSymbols[] = "JTUBKAEL";
      static const uint8_t kCodes[] = {0x1, 0x2, 0x4, 0x5, 0x6, 0xA, 0xC, 0xD};
      for (int i = 0; i < 8; ++i)
-@@ -332,6 +335,22 @@
+@@ -357,6 +377,22 @@
          break;
      case 0x10: {                             // INTBACK
          bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
@@ -61,7 +88,7 @@
          g_peri.clear();
          g_peri_pos = 0;
          if (status) {
-@@ -349,7 +368,11 @@
+@@ -374,7 +410,11 @@
      case 0x16: sat_trace("SMPC SETTIME"); break;
      case 0x17: for (int i = 0; i < 4; ++i) g_smem[i] = g_ireg[i]; break;
      case 0x18: sat_trace("SMPC NMIREQ"); break;
@@ -74,7 +101,7 @@
      default: sat_fatal("SMPC command %02X", cmd);
      }
      if (!(cmd == 0x10 && g_oreg_peri)) g_oreg[31] = cmd;
-@@ -392,6 +415,10 @@
+@@ -417,6 +457,10 @@
  }
 
  void smpc_tick() {
@@ -85,7 +112,7 @@
      if (g_irq) {
          g_irq = false;
          scu_raise(IRQ_SMPC);
-@@ -407,6 +434,11 @@
+@@ -432,6 +476,13 @@
      for (int p = 0; p < kPads; ++p) held[p] = g_script_pressed[p] | g_host_pressed[p], named[p] = g_script_names[p];
      s(held), s(named);
      s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
@@ -94,6 +121,54 @@
 +    } else {
 +        port_scan_end = reset_command_end = 0;
 +    }
++    if (s.loading) clock_fraction_ns = 0;
++    if (s.loading ? s.pos < s.data.size() : clock_fraction_ns != 0) s(clock_fraction_ns);
      if (!s.loading) return;
      g_host_vblank = ~0ull;
      for (int p = 0; p < kPads; ++p) {
+--- a/main.cpp
++++ b/main.cpp
+@@ -5,7 +5,7 @@
+ //            [--vblanks N] [--starts N] [--trace] [--realtime] [--accurate-drive] [--input VBLANK:BUTTONS,...|@FILE]
+ //            [--record-input FILE] [--resume N] [--shot N,...] [--dump N,...] [--peek ADDR[:WORDS],...] [--watch LO:HI]
+ //            [--watch-vblanks FROM:TO] [--wav FILE] [--interp] [--hook ADDR:rN=VALUE ...]
+-//            [--tasks SETJMP:LONGJMP] [--multitap N] [--clock YYYY-MM-DDTHH:MM:SS] [--agent FD]
++//            [--tasks SETJMP:LONGJMP] [--multitap N] [--clock YYYY-MM-DDTHH:MM:SS[.fraction]] [--agent FD]
+ //            [--write VBLANK:ADDR=HEX,...] [--video FILE] [--save FILE|-] [--coverage FILE] [--checkpoint SECONDS]
+ //            [--log FILE] [--state-in FILE] [--state-out FILE] [--state-every SECONDS] [--state-at VBLANK]
+ //            [--progress FILE --progress-keep ADDR:BYTES,...] [--after FILE] [--launcher]
+@@ -109,10 +109,13 @@
+ // Every --sync peer's SMPC clock at power-on, 2000-01-01, so their machines start the same.
+ static const int64_t kSyncClock = 946684800;
+
+-// YYYY-MM-DDTHH:MM:SS as seconds since 1970, no time zone; -1 if it does not parse.
++bool smpc_set_clock_fraction(const char* suffix);
++
++// YYYY-MM-DDTHH:MM:SS[.fraction] as seconds since 1970, no time zone; -1 if it does not parse.
+ static int64_t clock_seconds(const char* s) {
+-    int y, mo, d, h, mi, se;
+-    if (std::sscanf(s, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &se) != 6 || y < 1970 || mo < 1 || mo > 12) return -1;
++    int y, mo, d, h, mi, se, end;
++    if (std::sscanf(s, "%d-%d-%dT%d:%d:%d%n", &y, &mo, &d, &h, &mi, &se, &end) != 6 || y < 1970 || mo < 1 || mo > 12) return -1;
++    if (!smpc_set_clock_fraction(s + end)) return -1;
+     y -= mo <= 2;                                // days from civil (H. Hinnant's algorithm)
+     int64_t era = y / 400, yoe = y - era * 400;
+     int64_t doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+@@ -208,7 +211,7 @@
+         else if (!std::strcmp(a, "--options") && more) cfg.options = argv[++i];
+         else if (!std::strcmp(a, "--clock") && more) {
+             cfg.clock = clock_seconds(argv[++i]);
+-            if (cfg.clock < 0) { std::fprintf(stderr, "--clock: YYYY-MM-DDTHH:MM:SS\n"); return 2; }
++            if (cfg.clock < 0) { std::fprintf(stderr, "--clock: YYYY-MM-DDTHH:MM:SS[.fraction]\n"); return 2; }
+         }
+         else if (!std::strcmp(a, "--tasks") && more) {
+             if (std::sscanf(argv[++i], "%x:%x", &cfg.task_setjmp, &cfg.task_longjmp) != 2) {
+@@ -230,7 +233,7 @@
+                                  "             [--vblanks N] [--starts N] [--trace] [--realtime] [--accurate-drive] [--input VBLANK:BUTTONS,...|@FILE]\n"
+                                  "             [--record-input FILE] [--resume N] [--shot N,...] [--dump N,...] [--peek ADDR[:WORDS],...] [--watch LO:HI]\n"
+                                  "             [--wav FILE] [--hook ADDR:rN=VALUE ...] [--tasks SETJMP:LONGJMP] [--multitap N]\n"
+-                                 "             [--clock YYYY-MM-DDTHH:MM:SS] [--agent FD] [--write VBLANK:ADDR=HEX,...] [--video FILE]\n"
++                                 "             [--clock YYYY-MM-DDTHH:MM:SS[.fraction]] [--agent FD] [--write VBLANK:ADDR=HEX,...] [--video FILE]\n"
+                                  "             [--save FILE|-] [--coverage FILE] [--checkpoint SECONDS] [--log FILE]\n"
+                                  "             [--state-in FILE] [--state-out FILE] [--state-every SECONDS] [--state-at VBLANK] [--rewind FROM:AT]\n"
+                                  "             [--progress FILE --progress-keep ADDR:BYTES,...] [--after FILE] [--launcher [--options FILE]]\n"

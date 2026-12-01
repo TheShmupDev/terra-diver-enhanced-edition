@@ -138,14 +138,19 @@ def saturn_tables(cue):
             data[row:row + 32].hex() + ',SOQ:41001000=' + webs.hex())
 
 
-def bundled_assets(folder):
+SELECT_SHA1 = "c32b8d70a51ac62f6f2607ed5a1950b3352f7555"
+
+
+def bundled_assets(folder, *, selector=True):
     files = {}
     for name, digest in (("oubu.bin", "1746183261890fc59d944a4f678c3683f277a971"),
                          ("oubu-web.bin", WEB_SHA1),
-                         ("oubu-select.bin", "a4fd2a0adf284e06cbfffb021a7d41cdb6cf6b61")):
+                         ("oubu-select.bin", SELECT_SHA1)):
+        if name == "oubu-select.bin" and not selector:
+            continue
         data = (folder / name).read_bytes()
         if hashlib.sha1(data).hexdigest() != digest:
-            raise ValueError(f"Invalid bundled ship file: {name}")
+            raise ValueError(f"Invalid imported ship file: {name}")
         files[name] = data
     return files
 
@@ -157,7 +162,7 @@ def prepare_from_ship(saturn_cue, assets, destination):
     spec = json.loads((Path(__file__).resolve().parents[1] / 'disc-rev-a.json').read_text())[0]
     if hashlib.sha1(track.read_bytes()).hexdigest() != spec['sha1']:
         raise ValueError('The Saturn conversion requires the Japanese Rev A data track.')
-    files = bundled_assets(assets)
+    files = bundled_assets(assets, selector=False)
     art, webs = files["oubu.bin"], files["oubu-web.bin"]
     images, palette = art[:-30], art[-30:]
     destination.mkdir(parents=True, exist_ok=True)

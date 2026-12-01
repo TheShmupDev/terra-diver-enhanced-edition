@@ -1,0 +1,152 @@
+// Included in the machine serializer. The combat loop invokes the two setup
+// callbacks at the same stack-safe boundary used for player save states.
+namespace practise {
+using namespace player_state;
+#ifdef TERRA_STATE_ARCADE
+static constexpr uint32_t scene = 0x0608da80, stage_index = 0x0608db98, rank = 0x0608dba4;
+static constexpr uint32_t tick = 0x060bd9a8, spawn_bombs = 0x0608dbdf;
+static constexpr uint32_t power = 0x060bd9f2, spare_lives = 0x060bda28, bombs = 0x060bda2a;
+static constexpr uint32_t tasks = 0x0607b9c0;
+#else
+static constexpr uint32_t scene = 0x0608ffb8, stage_index = 0x06090114, rank = 0x06090120;
+static constexpr uint32_t tick = 0x060c552c, spawn_bombs = 0x06090143;
+static constexpr uint32_t power = 0x060c5572, spare_lives = 0x060c55ac, bombs = 0x060c55ae;
+static constexpr uint32_t tasks = 0x0607def8;
+#endif
+static Options options;
+static std::vector<uint8_t> origin;
+static bool changing_stage;
+static uint64_t load_field;
+static uint8_t regular_spawn_bombs;
+static uint32_t checkpoint_stage;
+
+void mark_section() {
+    checkpoint_stage = ld32(stage_index);
+    phase = Phase::Playing;
+}
+
+bool front_end() {
+    const auto id = ld8(scene);
+#ifdef TERRA_STATE_ARCADE
+    return id == 2 || id == 4 || id == 10 || id == 14;
+#else
+    return id == 2 || id == 4 || id == 11 || id == 14 || id == 15;
+#endif
+}
+
+// Use the title's normal start flow, then leave the native pilot selector
+// under the player's control. The introductory briefing accepts Fire.
+uint16_t start_buttons() {
+    if (phase != Phase::Waiting || practising) return 0;
+    const auto id = ld8(scene);
+    if (sat_vblanks() % 32 >= 8) return 0;
+    if (id == 4) return B_A;
+#ifdef TERRA_STATE_ARCADE
+    if (id == 14) return B_X;
+    if (id == 2) return B_START;
+#else
+    if (id == 14 || id == 15) return B_START;
+    if (id == 2) {
+        if (ld8(scene + 1) == 3) {
+            st8(0x06094f68, 0); // Launch on the Saturn title carousel.
+            return B_A;
+        }
+        return B_START;
+    }
+#endif
+    return 0;
+}
+
+static void equip_players() {
+    for (unsigned player = 0; player < 2; ++player) {
+        if (!ld8(power + 4 + player)) continue;  // No pilot selected at this port.
+        st8(power + player, options.power);
+        st8(bombs + player, options.bombs);
+        st8(spare_lives + player, options.lives - 1);
+    }
+}
+
+static void capture_section() {
+    equip_players();
+    // The guest combines a base, an accumulated adjustment and a power
+    // contribution. Seed that calculation so rank can evolve during play.
+    st32(rank - 4, options.rank);
+    st32(rank + 8, 0);
+    st32(rank + 16, 0);
+    st32(rank, options.rank);
+    serializing = true;
+    dump(checkpoint);
+    serializing = false;
+    mark_section();
+    capture = nullptr;
+    notice("Practising stage " + std::to_string(options.stage) + (options.boss ? " boss" : ""));
+}
+
+static void seek_boss() {
+    const bool ready = boss_announced && !sat_in_interrupt() && player_slave_parked();
+    for (unsigned player = 0; player < 2; ++player) {
+        if (!ld8(power + 4 + player)) continue;
+        const auto ship = tasks + 192 * (14 + player);
+        // Keep the ship alive while advancing to the encounter. Clear any
+        // pending collision before handing back control at the boss entrance.
+        st8(ship + 0x9a, ready ? 0 : 2);
+        st16(ship + 0x7e, 0);
+    }
+    if (ready) capture_section();
+}
+
+static void stage_ready() {
+    if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
+    if (ld32(stage_index) != unsigned(options.stage - 1) || ld32(tick) < 2) return;
+    st8(spawn_bombs, regular_spawn_bombs);
+    if (options.boss) {
+        boss_announced = false;
+        phase = Phase::SeekingBoss;
+        capture = seek_boss;
+        seek_boss();
+    } else capture_section();
+}
+
+static void begin_stage() {
+    if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
+    if (origin.empty()) {
+        serializing = true;
+        dump(origin);
+        serializing = false;
+    }
+    practising = true;
+    phase = Phase::Loading;
+    load_field = sat_vblanks();
+    capture = stage_ready;
+    regular_spawn_bombs = ld8(spawn_bombs);
+    st8(spawn_bombs, options.bombs);
+    equip_players();
+    st8(scene, 6);  // Normal combat rules also apply when entered from Saturn Training.
+    st32(stage_index, options.stage - 1);
+    st8(scene + 1, 1); // The same load-and-initialise phase used between campaign stages.
+}
+
+bool start(Options selected) {
+    if (!available() || !selected.valid() || pending != Action::None || preparing())
+        return false;
+    if (!practising && !can_capture() && !front_end()) return false;
+    options = selected;
+    if (practising) {
+        // Re-enter from a live ship even when the current attempt has ended.
+        if (origin.empty()) origin = checkpoint;
+        changing_stage = true;
+        capture = nullptr;
+        return request(Action::Retry);
+    }
+    phase = Phase::Waiting;
+    capture = begin_stage;
+    return true;
+}
+
+void cancel_wait() {
+    if (phase == Phase::Waiting && !practising) {
+        phase = Phase::Off;
+        capture = nullptr;
+    }
+}
+}

@@ -1,4 +1,4 @@
-"""Launch the Sega editions and prepare their bundled Ōbu ship."""
+"""Launch the Sega editions and prepare their optional Ōbu ship."""
 import hashlib
 import mmap
 import os
@@ -29,12 +29,9 @@ def verify_cue(cue):
 
 def prepare_ship(folder):
     from . import stv
-    if folder.resolve() != stv.ASSETS.resolve():
-        for name, data in oubu.bundled_assets(folder).items():
-            stv.write(stv.ASSETS / name, data)
-    else:
-        oubu.bundled_assets(folder)
-    prepare_saturn_ship()
+    for name, data in oubu.bundled_assets(folder).items():
+        stv.write(VARIANTS / "ps1-oubu" / name, data)
+        stv.write(stv.ASSETS / name, data)  # Legacy Ōbu replay conversion.
     print("Ōbu is ready for the Sega editions.")
 
 
@@ -80,10 +77,7 @@ def available_editions():
              "stv": (stv.ASSETS / "cartridge.bin").is_file(),
              "media": index.is_file() and any(row.startswith("Saturn disc audio\t")
                                              for row in index.read_text(encoding="utf-8").splitlines())}
-    ship_assets = all((stv.ASSETS / name).is_file() for name in ("oubu.bin", "oubu-web.bin"))
-    flags["saturn-oubu"] = flags["saturn"] and (ship_assets or saturn_ship_ready())
-    flags["stv-oubu"] = flags["stv"] and ship_assets
-    return [edition for edition in EDITIONS if flags[edition]]
+    return [edition for edition in EDITIONS if flags.get(edition)]
 
 
 def collection_launcher():
@@ -137,6 +131,9 @@ def play(edition, extra):
         if not program.is_file():
             program = saturn_executable()
         return subprocess.run([program, "--media-library", collection.LIBRARY], cwd=ROOT).returncode
+    library = VARIANTS / "ps1-oubu"
+    if library.is_dir() and "--ship-library" not in extra:
+        extra = ["--ship-library", library, *extra]
     if edition in ("stv", "stv-oubu"):
         from . import stv
         if edition == "stv-oubu":

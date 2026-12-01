@@ -1,8 +1,8 @@
 # Ōbu in the Sega editions
 
-Check **Use Oubu ship** at startup, launch Saturn or ST-V Arcade and select the second, blue pilot card. The checkbox starts off and remembers your choice. Each game uses its own six-stage Sega campaign, sound and difficulty, and keeps separate scores when Ōbu is enabled.
+Tick **Include Obu ship (PS1, 232 MiB)** during setup, or add it later under **Options → Manage downloads**. One download unlocks the ship for both games. To use your own Japanese PS1 disc (SLPS-01172), open **Advanced → Use local files → Obu (PS1)** and choose an ISO, CUE or data BIN.
 
-From a source checkout, run `python port.py play` to open the same ship choice. To install the two prepared ship files into a fresh checkout, run `python port.py prepare-oubu /path/to/oubu` using the **oubu** folder in a playtest installation. You can import the Saturn disc or ST-V cartridge before or after this step.
+Launch Saturn or ST-V Arcade, open the Escape menu and enable **Fourth ship (Obu)**. Cycle past the third pilot to select S.O.Q-026 Ōbu. Each edition saves its own choice, initially off. Turn the option off to return to three ships.
 
 ## Ship accuracy
 
@@ -20,6 +20,12 @@ The tested ship uses each Sega game's enemies, collision system and stage bonuse
 | ST-V Arcade | 588,110 | 881,720 | 1,487,030 | 1,656,980 | 2,147,570 | 4,546,660 |
 
 ## Verify the installed ship
+
+Run `python qa/oubu_roster.py SATURN_EXE SATURN_CUE STV_EXE CARTRIDGE` to cycle through the three- and four-ship selections in both games and fly Ōbu alongside the blue ship on either controller. Pass `--output DIRECTORY` to keep the pilot screen captures.
+
+Setup reads the original selector graphics directly from the PlayStation disc. To reproduce the selector capture independently, run `python tools/oubu_select_art.py --disc SLPS-01172.cue --core PCSX_REARMED_LIBRETRO --bios BIOS_DIRECTORY --font "Times New Roman Bold.ttf" oubu-select.bin` with Pillow installed. The tool checks the complete packed artwork against the shipped digest.
+
+### Legacy ship conversion
 
 Run the headless replay with the two Sega executables and prepared Sega game files. It compares the installed artwork and gameplay measurements to recorded PS1 ship data. These checks run offline without a PS1 ISO, core or BIOS.
 

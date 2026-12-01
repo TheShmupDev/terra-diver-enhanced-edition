@@ -1,6 +1,5 @@
 """Build a tester download from a native game, setup wizard and matching SDL3 library."""
 import argparse
-import sys
 import os
 from pathlib import Path
 import plistlib
@@ -14,9 +13,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'vendor/saturn-recomp'
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(VENDOR / 'src'))
-from tools.oubu import bundled_assets
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Playtest'
 VERSION = '0.4.0'
@@ -33,15 +29,14 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Add a game\n'
-            'Saturn: Choose your Japanese Rev A BIN folder (T-10616G V2.000). Allow 650 MB.\n'
-            'ST-V Arcade: Choose sokyugrt.zip and stvbios.zip. Keep them zipped. Allow 25 MB.\n'
-            '\n'
+            '2. Open Terra Diver\nSaturn and ST-V Arcade download automatically. Tick Include Obu ship for the optional PS1 download.\n'
+            'For your own files, use Advanced > Use local files.\n\n'
             '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
-            'To fly Ōbu, check "Use Oubu ship" before launching either game and select the second pilot.\n'
+            'With Obu installed, enable Fourth ship (Obu) in each game’s Escape menu.\n'
             'Arcade defaults: A adds a coin. Enter starts.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
-            'Export replay shares a .tdr file. Import it in Replays and choose Play replay.\n')
+            'Choose Share & copy link to share online, or Export replay for a .tdr file.\n'
+            'Use Import copied link to watch. To enter the leaderboard, tick the score box and keep or edit your suggested pilot name.\n')
 
 
 def make_kit(output):
@@ -84,14 +79,6 @@ def notices(target, windows):
         shutil.copyfile(source, target / name)
 
 
-def pack_ship(assets):
-    files = bundled_assets(ROOT / 'private/variants/stv')
-    folder = assets / 'oubu'
-    folder.mkdir()
-    for name, data in files.items():
-        (folder / name).write_bytes(data)
-
-
 def mac_bundle(work, output, engine, arcade, wizard, sdl):
     volume = work / 'volume'
     app = volume / (TITLE + '.app')
@@ -109,7 +96,6 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
         subprocess.run(['install_name_tool', '-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib', target], check=True)
     shutil.copy2(sdl, libs / 'libSDL3.0.dylib')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
-    pack_ship(assets)
     make_icon(assets / 'Playtest.icns')
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
@@ -143,7 +129,6 @@ def payload(work, platform, engine, arcade, wizard, sdl):
         shutil.copy2(sdl, game / 'lib/libSDL3.so.0')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', root)
     notices(root / 'licenses', windows)
-    pack_ship(root)
     make_icon(root / ('Playtest.ico' if windows else 'Playtest.png'))
     (root / 'Start Here.txt').write_text(guide(platform), encoding='utf-8')
     return root

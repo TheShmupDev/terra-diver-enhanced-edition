@@ -1,0 +1,21 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -946,7 +946,10 @@
+     else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
+ }
+ 
++#include "online_rankings.inc"
++
+ static void on_event(const SDL_Event& e) {
++    if (terra_scores::handle(e)) return;
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+         int dx, dy;
+@@ -1265,6 +1268,7 @@
+         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
+         if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
+     }
++    terra_scores::draw();
+     if (sat_resuming()) draw_catching_up();
+     else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
+     if (g_menu_open) draw_menu();

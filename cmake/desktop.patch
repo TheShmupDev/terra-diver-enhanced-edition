@@ -134,11 +134,12 @@
  // coordinates stay from one draw to the next, as on the chip.
  //
  // Shapes become pixels in vdp1_raster.inc, or with SATURN_VDP1_GPL in
-@@ -34,6 +30,7 @@
+@@ -34,6 +30,8 @@
  #include "saturn.h"
  #include "state.h"
  #include "video.h"
 +#include "vdp1_colour.h"
++#include "oubu_video.h"
  #include <algorithm>
  #include <array>
  #include <climits>
@@ -604,7 +605,7 @@
 +    case M_PREVIEW_SPRITES: return "Preview combat sprites";
 +    case M_CRT: return "TV filter";
 +    case M_RANK: return "Show difficulty";
-+    case M_OUBU: return "Fourth ship (Ōbu)";
++    case M_OUBU: return "Fourth ship (Obu)";
 +    case M_LANGUAGE: return "Next game language";
 +    case M_PICTURE_SCALE: return "Picture size";
 +    case M_VSYNC: return "Screen sync";
@@ -1245,3 +1246,18 @@
              save();
          }
          int volume = set_.number("audio", "volume");
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -116,5 +116,5 @@
+     }
+     case 2: case 3: case 4: {
+-        raw = g_tex[(c.srca + i) & 0x7FFFF];
++        raw = c.srca >= roster::select_texture ? roster::sample(c.srca, i) : g_tex[(c.srca + i) & 0x7FFFF];
+         is_end = raw == 0xFF;
+         is_zero = raw == 0;
+@@ -223,4 +223,5 @@
+     c.w = (size >> 8 & 0x3F) * 8;
+     c.h = size & 0xFF;
++    roster::sprite(c.srca, c.colr, c.ctrl, c.w, c.h, g_tex);
+     int comm = c.ctrl & 0xF;
+     Pt p[4];

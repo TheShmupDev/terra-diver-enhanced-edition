@@ -16,10 +16,10 @@ inline bool selecting() { return ld8(scene()) == (arcade ? 10u : 11u); }
 inline bool dual() { return !(ld16(cursors() - (arcade ? 84 : 80)) & 0x40); }
 inline const char* setting() { return arcade ? "arcade_oubu" : "saturn_oubu"; }
 
-inline unsigned move(unsigned player, unsigned direction, unsigned mask, bool exclude_other) {
+inline unsigned move(unsigned player, bool forward, bool exclude_other) {
     const unsigned old = pilot(player) ? 4 : ld8(cursors() + player);
     const unsigned other = pilot(player ^ 1) ? 4 : ld8(cursors() + (player ^ 1));
-    const int step = (direction & mask) == mask / 3 * 2 ? 1 : -1;
+    const int step = forward ? 1 : -1;
     auto next = [&](int n) { return (n - 1 + step + 4) % 4 + 1; };
     unsigned choice = next(old);
     if (exclude_other && choice == other) choice = next(choice);

@@ -52,6 +52,15 @@ def add_state_continuations(body, lines, arcade):
     """Resume the gameplay loop and its caller with an already-restored SH-2 stack."""
     if body.img.base != 0x06004000:
         return
+    # Read the original target selector before the briefing renderer reuses
+    # it as a text cursor. Selector 1 announces the actual stage boss.
+    briefing = 0x06033B10 if arcade else 0x060372B4
+    if body.f.entry == briefing:
+        at = next(i for addr, i, kind in body.locations if addr == briefing and kind == "insn")
+        lines[at] = ("    if (practise::phase == practise::Phase::SeekingBoss && "
+                     "ld8(c.r[4] + 2) <= 1 && ld16(c.r[4] + 0x70) == 1) "
+                     "practise::boss_announced = true; " + lines[at].lstrip())
+        return
     scene, combat, loop, after = ((0x06005B2C, 0x06012206, 0x0601226C, 0x06005BFA) if arcade else
                                   (0x06007A84, 0x06013FC8, 0x0601406C, 0x06007B58))
     if body.f.entry not in (scene, combat):

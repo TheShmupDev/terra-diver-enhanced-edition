@@ -1,10 +1,11 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -30,4 +30,6 @@
+@@ -30,4 +30,7 @@
  #include "video.h"
  #include <algorithm>
 +#include <array>
 +#include "scanlines.h"
++#include "oubu_video.h"
  #include <cstring>
  #include <vector>
 @@ -101,5 +103,5 @@
@@ -176,3 +177,53 @@
 +      }
 +    });
  }
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -105,4 +105,6 @@
+ // ---- the scroll screens ---------------------------------------------------------------------
+ struct Nbg {
++    int roster_layer = -1;
++    bool device_hud = false;
+     bool on, opaque, bitmap, cell2x2, word1, cnsm;
+     int colors;                                 // 0 16, 1 256, 2 2048, 3 32K RGB, 4 16M RGB
+@@ -124,4 +125,6 @@
+     s = Nbg{};
+     uint16_t bgon = reg(0x20);
++    if (roster::any() && roster::available && roster::selecting()) s.roster_layer = n;
++    s.device_hud = n == 3 && roster::available && (roster::enabled || roster::any()) && !roster::selecting();
+     s.on = bgon >> n & 1;
+     s.opaque = bgon >> (8 + n) & 1;
+@@ -218,4 +220,18 @@
++#include "oubu_devices.inc"
++
+ static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
++    if (s.device_hud && y < 32) {
++        const int drawn = device_pixel(s, x, y, p);
++        if (drawn >= 0) return drawn != 0;
++    }
+     uint32_t sx = (uint32_t)(s.sx + x * s.dx) >> 8, sy = (uint32_t)(s.sy + y * s.dy) >> 8;
++    if (s.roster_layer >= 0) {
++        const int ink = roster::panel(s.roster_layer, x, y);
++        if (ink >= 0) {
++            p.rgb = rgb555(uint16_t(ink));
++            p.msb = true;
++            return ink != 0;
++        }
++    }
+     if (s.bitmap) {
+         sx &= (uint32_t)s.bm_w - 1;
+@@ -284,4 +294,8 @@
+     int type = spctl & 0xF;
+     bool window = spctl >> 4 & 1;
++    const bool oubu_ink = roster::available && roster::any() && ((d & 0xff00) == roster::select_ink ||
++                          ((d & 0xfff0) == roster::flight_ink && (d & 15)));
++    const uint16_t original_ink = d;
++    if (oubu_ink) d = ((d & 0xff00) == roster::select_ink ? 0x400 : 0x40) | (d & 255);
+     bool mixed = spctl >> 5 & 1;
+     int ccmode = spctl >> 12 & 3, ccnum = spctl >> 8 & 7;
+@@ -314,4 +328,5 @@
+         uint32_t caos = (uint32_t)(reg(0xE6) >> 4 & 7) << 8;
+         p.rgb = cram(dc + caos, &msb);
++        if (oubu_ink) p.rgb = rgb555(roster::sprite_colour(original_ink));
+     }
+     switch (ccmode) {

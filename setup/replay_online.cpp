@@ -1,4 +1,5 @@
 #include "replay_online.h"
+#include "system_curl.h"
 #include "../src/replay.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -12,15 +13,7 @@ bool valid_id(const std::string& id) {
     return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
 std::string transfer(std::vector<std::string> options, size_t limit) {
-#ifdef _WIN32
-    // The Windows system curl uses the native certificate store.
-    const char* system = SDL_getenv("SystemRoot");
-    if (!system) throw std::runtime_error("Windows system folder unavailable.");
-    const std::string curl = (fs::u8path(system) / "System32/curl.exe").u8string();
-#else
-    const std::string curl = "/usr/bin/curl";
-#endif
-    std::vector<std::string> arguments{curl, "--disable", "--silent", "--proto", "=https",
+    std::vector<std::string> arguments{system_curl(), "--disable", "--silent", "--proto", "=https",
         "--connect-timeout", "8", "--max-time", "90", "--max-filesize", std::to_string(limit),
         "--write-out", "%{http_code}"};
     arguments.insert(arguments.end(), options.begin(), options.end());
@@ -40,7 +33,7 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     if (http == "429") throw std::runtime_error("Too many uploads. Try again in a minute.");
     if (http == "404") throw std::runtime_error("This replay link could not be found.");
     if (http != "200") {
-        if (http == "400" && result.size() <= 200) throw std::runtime_error(result);
+        if ((http == "400" || http == "409" || http == "422") && result.size() <= 200) throw std::runtime_error(result);
         throw std::runtime_error("Replay server returned HTTP " + http + ".");
     }
     return result;

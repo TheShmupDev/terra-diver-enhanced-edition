@@ -12,8 +12,8 @@ static void cycle_device(int step) {
 static void reset_device() {
     Settings next = g_settings, defaults;
     const auto profile = section(controller);
-    for (const auto& action : actions)
-        next.set(profile, action.key, defaults.get(controller ? "gamepad" : "keyboard", action.key));
+    for (int i = 0; i < count; ++i)
+        next.set(profile, action_key(i), defaults.get(controller ? "gamepad" : "keyboard", action_key(i)));
     if (store(std::move(next))) selected_row = 0;
     resetting = false;
 }
@@ -24,7 +24,11 @@ struct Layout {
     SDL_FRect box(float x, float y, float w, float h) const {
         return {panel.x + x * u, panel.y + y * u, w * u, h * u};
     }
-    SDL_FRect cell(int i, bool pad) const { return box(pad ? 448 : 230, 88 + 36 * i, 208, 30); }
+    SDL_FRect row(int i, float x, float width) const {
+        constexpr int pitch = 472 / count;
+        return box(x, 88 + pitch * i, width, pitch - 3);
+    }
+    SDL_FRect cell(int i, bool pad) const { return row(i, pad ? 448 : 230, 208); }
     SDL_FRect reset(bool pad) const { return box(pad ? 448 : 230, 564, 208, 36); }
     SDL_FRect back_button() const { return box(520, 16, 136, 34); }
     SDL_FRect device_button() const { return box(448, 52, 208, 32); }
@@ -64,7 +68,7 @@ static void click(float x, float y) {
             confirm_reset = false;
             return;
         }
-        if (i < count && hits(layout.box(19, 88 + 36 * i, 203, 30), x, y)) {
+        if (i < count && hits(layout.row(i, 19, 203), x, y)) {
             selected_row = i;
             notice.clear();
             return;

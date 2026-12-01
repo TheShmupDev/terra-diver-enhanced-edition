@@ -1,4 +1,5 @@
 #include "board.h"
+#include "../oubu_library.h"
 #include "state.h"
 #include "../player_state.h"
 #include "transfer_timing.h"
@@ -78,14 +79,15 @@ bool stv_open(const std::string& name, std::string& error) {
         return false;
     }
     if (stv_oubu) {
+        const auto &ship_folder = roster::library.empty() ? folder : roster::library;
         std::vector<uint8_t> ship;
         constexpr size_t art = 80 * 40 * 40;
-        if (!load(folder / "oubu.bin", art + 30, 0x734b324cu, ship)) {
+        if (!load(ship_folder / "oubu.bin", art + 30, 0x734b324cu, ship)) {
             error = "The bundled Ōbu ship is missing or damaged.";
             return false;
         }
         std::vector<uint8_t> webs;
-        if (!load(folder / "oubu-web.bin", 160, 0x6fb40c0cu, webs)) {
+        if (!load(ship_folder / "oubu-web.bin", 160, 0x6fb40c0cu, webs)) {
             error = "The bundled Ōbu weapon data is missing or damaged.";
             return false;
         }

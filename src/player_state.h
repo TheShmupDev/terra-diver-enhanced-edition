@@ -1,7 +1,9 @@
 #pragma once
 #include <cstdint>
+#include "practise.h"
 
 namespace player_state {
+inline constexpr int slot_count = 100;
 enum class Action { None, Save, Load, Practise, Retry, Finish };
 inline Action pending{};
 inline bool practising{}, serializing{}, restoring{}, resume_scene{}, resume_combat{};
