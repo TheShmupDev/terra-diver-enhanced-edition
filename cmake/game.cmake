@@ -146,6 +146,7 @@ if(NOT terra_arcade)
     endif()
     terra_patch_runtime(backup "saturn|app/main.cpp" "saturn_machine|${smpc_source}"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-bios/bios.cpp")
+    terra_patch_runtime(saturn-interrupts "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-backup/bios.cpp")
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/terra-backup/main.cpp"
         PROPERTIES COMPILE_DEFINITIONS "main=terra_saturn_main")
 endif()

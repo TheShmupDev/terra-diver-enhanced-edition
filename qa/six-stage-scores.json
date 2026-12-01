@@ -4,7 +4,7 @@
   "spare_lives_held": 3,
   "saturn_clock": "1997-01-28T11:59:48.329069778",
   "binary_sha256": {
-    "Saturn": "b54989cd55b0ca414c4f16ba4e9e700094d24dbb000ade8d4e21fe7229d8f8ab",
+    "Saturn": "a47990d99cdd91204381cae40a58b16eb68841fa4f98d165dd1b66080b25beb2",
     "ST-V": "37abd63cf61cf036e4a588e504b59832d43871475734c23feeb7033fa9a8b6d5"
   },
   "all_scores_matched": false,
@@ -695,9 +695,9 @@
         {
           "stage": 4,
           "original": 1115080,
-          "native": 1170070,
+          "native": 1671930,
           "original_updates": 13761,
-          "native_updates": 13563,
+          "native_updates": 13538,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
@@ -716,18 +716,18 @@
         {
           "stage": 5,
           "original": 1565830,
-          "native": 1847680,
+          "native": 2117540,
           "original_updates": 12869,
-          "native_updates": 12821,
+          "native_updates": 12790,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1170070,
+            "native": 1671930,
             "original": 1115080
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 63447,
+            "native": 63422,
             "original": 62948
           },
           "original_seed_at_first_update": 672274007,
@@ -737,18 +737,18 @@
         {
           "stage": 6,
           "original": 2572990,
-          "native": 3210050,
+          "native": 3687700,
           "original_updates": 40655,
-          "native_updates": 43764,
+          "native_updates": 40127,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1847680,
+            "native": 2117540,
             "original": 1565830
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 76753,
+            "native": 76708,
             "original": 76303
           },
           "original_seed_at_first_update": 672276544,
@@ -758,9 +758,9 @@
       ],
       "ending": {
         "original_refresh": 117071,
-        "native_refresh": 120605,
+        "native_refresh": 116855,
         "original_score": 2572990,
-        "native_score": 3210050
+        "native_score": 3687700
       },
       "final_score_matched": false,
       "all_scores_matched": false

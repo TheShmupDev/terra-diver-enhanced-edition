@@ -32,7 +32,7 @@ The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **5 o
 | Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,185,200 | 2, update 913 | -2,764 |
 | Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 2,032,880 | 2, update 4,824 | +5,180 |
 | Saturn | S.O.Q.-010 | Alternate | 4/6 | 1,728,490 | 2,678,000 | 5, update 5,479 | +480 |
-| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 3,210,050 | 2, update 822 | +3,534 |
+| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 3,687,700 | 2, update 822 | -216 |
 | ST-V | S.O.Q.-004 | Alternate | 3/6 | 2,724,830 | 3,119,180 | 4, update 454 | -1,808 |
 | ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,689,640 | 2, update 4,764 | +1,402 |
 | ST-V | S.O.Q.-025 | Alternate | 1/6 | 4,254,650 | 3,306,310 | 2, update 7,727 | +2,386 |
@@ -40,6 +40,8 @@ The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **5 o
 Both Saturn S.O.Q.-010 routes matched every score and update refresh through Stage 4. The primary route ended that stage at 1,460,910 after 57,880 updates. The alternate ended at 1,052,970 after 57,573 updates. Their first score differences in Stage 5 were 20 points at primary update 5,183 and 10 points at alternate update 5,479. Saturn S.O.Q.-004 now starts Stage 2 on the original refresh with both weapon sets. S.O.Q.-025 starts one refresh early. Both editions generated the original Stage 2 seed on all nine routes.
 
 During stage loads the Saturn CD block now separates the command reply from the interrupt that signals completion of selector or sector-buffer work. Seek and play use the command execution time. The SH-2 accounts for CD register accesses and same-line reads from the tile decoder’s history buffer.
+
+The Saturn interrupt dispatcher now writes the eleven longwords that the Japanese BIOS saves in work RAM, including the previous interrupt mask. A handler sees the firmware return address and the priority installed for its interrupt. Replaying all six moving Saturn routes and the stationary route preserved the stage-end match counts. On the alternate S.O.Q.-004 diagnostic, the Stage 5 boss still produced 91 consecutive enemy-record differences starting at update 12,749. Its score matched the disc on every aligned update.
 
 The Saturn CD library now charges for copying each longword according to its destination. The measured intervals were 24 SH-2 clocks for high work RAM, 33 for low work RAM and 32 for sound RAM. The sprite decoder accounts for back-references on the same cache line. The sound-bank loader also spends time scanning sound RAM and polling the command mailbox. The SCU reads two halfwords even for a byte access. In the Stage 5 primary S.O.Q.-010 capture, the next CD Play command after the last sector of `SND_MP07.BIN` moved from 1.73 ms to 15.19 ms. The original interval was 15.19 ms.
 
