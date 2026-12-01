@@ -194,18 +194,13 @@ class FirmwareBody(ShipBody):
     stage_ring_costs = {0x06004800: 724, 0x06004856: 892}
     stage_token_costs = {0x0600487e: 1187, 0x060047ca: 1397}
 
-    # The BIOS sound uploader shifts command bits out of a byte. Short and
-    # long back references take separate paths and can both refill that byte.
-    bios_sound_tokens = {0x178a: 478, 0x17c2: 394, 0x1774: 153, 0x1782: 153,
-                         0x1792: 153, 0x17a2: 153}
-
     # Extra ns per operation, above the translator's normal loop/call polls.
     # Estimated from the SH-2 PCs and transfer pointers on successive VBlanks.
     # Generic copies are charged only when accessing the measured memory banks.
     transfer_costs = {
         0x00000d16: ("mov.l", 490),   # relocate BIOS from ROM to work RAM
-        0x00001768: ("mov.b", 329),   # unpack the BIOS sound program, literal
-        0x000017b2: ("mov.b", 2056),  # read back from sound RAM and copy
+        0x00001768: ("mov.b", 370),   # unpack the BIOS sound program, literal
+        0x000017b2: ("mov.b", 2150),  # read back from sound RAM and copy
         0x00002cba: ("mov.b", 263),   # clear sound memory
         0x00003f4c: ("mov.l", 1030),  # upload BIOS sound tables
         0x00003f60: ("mov.l", 1030),
@@ -279,9 +274,6 @@ class FirmwareBody(ShipBody):
             return "stv_timing::advance(c, 1410); " + original
         if self.img.base == 0x06004000 and ins.pc in self.stage_token_costs:
             return f"if (scene == 6) stv_timing::advance(c, {self.stage_token_costs[ins.pc]}); " + original
-        if self.img.base == 0x200 and ins.pc in self.bios_sound_tokens:
-            return (f"if (stv_timing::sound_ram(c.r[5])) stv_timing::advance(c, "
-                    f"{self.bios_sound_tokens[ins.pc]}); " + original)
         if self.img.base not in (0x200, 0x06004000) or ins.pc not in self.transfer_costs:
             return original
         opcode, ns = self.transfer_costs[ins.pc]
