@@ -163,7 +163,7 @@ def worker(env, start, path):
 def app(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     try:
-        if method == "POST" and path == poll.PATH:
+        if method == "POST" and path in (poll.PATH, poll.CONFIRM_PATH):
             if env.get("HTTP_SEC_FETCH_SITE") == "cross-site":
                 return reply(start, "403 Forbidden")
             if env.get("CONTENT_TYPE", "").split(";", 1)[0] != "application/x-www-form-urlencoded":
@@ -172,13 +172,19 @@ def app(env, start):
             if not 0 < size <= 128:
                 return reply(start, "400 Bad Request", "Choose a game on the ballot.")
             form = parse_qs(env["wsgi.input"].read(size).decode("ascii"), max_num_fields=1, strict_parsing=True)
+            choice = form.get("choice", [""])[0]
+            if choice not in poll.CHOICES:
+                raise ValueError("Choose one of the games on the ballot.")
             with closing(connect()) as db, db:
-                voter, _ = poll.ballot(db, env)
+                voter, headers = poll.ballot(db, env, issue=(path == poll.PATH))
+                if headers:
+                    # Preserve the submitted choice and count it only after the browser returns the cookie.
+                    return reply(start, "307 Temporary Redirect", headers=[("Location", poll.CONFIRM_PATH), *headers])
                 if not voter:
                     body = frontend.page("Vote for the next recomp", '<p>Allow cookies for this site, then '
                                          '<a href="/#vote">return to the poll</a> to cast your vote.</p>')
                     return reply(start, "403 Forbidden", body, "text/html; charset=utf-8")
-                poll.record(db, voter, form.get("choice", [""])[0])
+                poll.record(db, voter, choice)
             return reply(start, "303 See Other", headers=[("Location", "/#vote")])
         if method == "POST" and path.startswith("/worker/"):
             return worker(env, start, path)
@@ -202,6 +208,10 @@ def app(env, start):
             return reply(start, "405 Method Not Allowed")
         if path in frontend.ASSETS:
             return reply(start, "200 OK", (STATIC / path[1:]).read_bytes(), frontend.ASSETS[path])
+        if path in ("/privacy", "/accessibility"):
+            title = "Privacy and cookies" if path == "/privacy" else "Accessibility"
+            return reply(start, "200 OK", frontend.page(title, (STATIC / (path[1:] + ".html")).read_text()),
+                         "text/html; charset=utf-8")
         if path == "/share":
             return reply(start, "200 OK", frontend.page("Share a replay", '<div class="panel">' +
                          (STATIC / "upload.html").read_text() + '</div>'), "text/html; charset=utf-8")
@@ -214,7 +224,7 @@ def app(env, start):
                     location = route + "?" + urlencode(filters) + "#rankings"
                     return reply(start, "302 Found", headers=[("Location", location)])
             if path in ("/", "/poll"):
-                voter, headers = poll.ballot(db, env, issue=True)
+                voter, headers = poll.ballot(db, env)
                 body = frontend.homepage(db, voter) if path == "/" else frontend.page("Community poll", poll.section(db, voter))
                 return reply(start, "200 OK", body, "text/html; charset=utf-8", headers)
             if path == "/games/terra-diver":

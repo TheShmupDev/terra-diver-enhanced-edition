@@ -22,6 +22,7 @@ ASSETS = {
 
 def page(title, body):
     label = html.escape(title)
+    heading = label.replace("蒼穹紅蓮隊", '<span lang="ja">蒼穹紅蓮隊</span>')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{label} · TheShmupDev</title><link rel="stylesheet" href="/style.css"></head><body>
@@ -29,7 +30,9 @@ def page(title, body):
 <header class="mast"><a href="/" class="site-name">TheShmupDev</a>
 <nav aria-label="Main navigation"><a href="/">News</a><a href="/games/terra-diver">Terra Diver</a>
 <a href="/poll">Vote</a></nav></header>
-<main id="main"><h1>{label}</h1>{body}</main></body></html>'''
+<main id="main" tabindex="-1"><h1>{heading}</h1>{body}</main>
+<footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
+<a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
 
 
 def edition(flags):
@@ -98,7 +101,7 @@ def rankings(db, query, *, top_ten=False):
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>'
                            f'<small>{ship_name(row["ship"])} · {edition(row["flags"])}</small></td>'
                            f'<td class="points">{row["score"]:,}</td><td><a href="{path}.tdr" '
-                           f'aria-label="Download replay by {pilot}">Replay ↓</a></td></tr>')
+                           f'aria-label="Replay download for {pilot}">Replay ↓</a></td></tr>')
         results = ('<table aria-label="Verified scores"><thead><tr><th>Rank</th><th>Pilot / ship / edition</th>'
                    '<th class="points">Score</th><th>Download</th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table>')

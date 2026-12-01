@@ -7,6 +7,7 @@ from http.cookies import SimpleCookie, CookieError
 
 POLL = "after-mars-matrix"
 PATH = "/polls/" + POLL + "/vote"
+CONFIRM_PATH = PATH + "/confirm"
 COOKIE = "__Host-shmup-ballot"
 CHOICES = {
     "battle-garegga": "Battle Garegga",
@@ -69,6 +70,6 @@ def section(db, voter):
                        f'<progress aria-hidden="true" max="{max(total, 1)}" value="{count}"></progress></button>')
     return f'''<section id="vote" aria-labelledby="poll-title"><h2 class="bar" id="poll-title">Vote for the next shmup recomp</h2>
 <div class="panel"><p>Mars Matrix won the previous poll and is next in line. Which shmup should we recompile after it?</p>
-<form class="ballot" method="post" action="{PATH}"><p>Choose a game below. You can change your vote in this browser.</p>
+<form class="ballot" method="post" action="{PATH}"><p>Choosing a game saves a voting cookie for up to one year so you can change your vote in this browser. Only totals are public. <a href="/privacy#voting">How voting works</a>.</p>
 <div class="choices">{"".join(options)}</div><p class="vote-total">{total} total {"vote" if total == 1 else "votes"}</p>
 </form></div></section>'''

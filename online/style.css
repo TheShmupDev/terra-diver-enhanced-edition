@@ -134,3 +134,11 @@ progress::-webkit-progress-bar { background: var(--band); } progress::-webkit-pr
     .specs div { grid-template-columns: 1fr; }
     th, td { padding: 8px 4px; } .choices button { grid-template-columns: minmax(0,1fr) 47px 36px; }
 }
+
+footer { border-top: 1px solid var(--line); padding: 12px 20px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+footer a, .mast nav a, .filters a, .text-link { display: inline-block; min-height: 24px; }
+main { overflow-wrap: anywhere; }
+input[type=file] { width: 100%; }
+button, input { border-color: #97aec4; }
+.skip:focus { z-index: 1; }
