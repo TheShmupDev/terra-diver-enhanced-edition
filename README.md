@@ -5,7 +5,7 @@ Play the original **ST-V arcade game** and **Sega Saturn edition** natively on W
 - **Extremely low input lag.** Two frames in the Saturn test, down from four.
 - **[Hardware accuracy](qa/FIDELITY.md).** Both ports model the original machines, including slowdown during busy fights.
 - **Live rank graph.** See how the game's hidden difficulty changes over time.
-- **CRT filters.** Lottes and Royale.
+- **CRT filters.** Lottes and Royale draw their scanlines and phosphor masks directly in screen pixels at every picture size.
 
 Both editions offer rapid fire, custom controls, English briefings and saved high scores.
 

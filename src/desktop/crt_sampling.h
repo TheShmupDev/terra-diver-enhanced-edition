@@ -44,35 +44,6 @@ struct Image {
             result[x] = mix(a[x], b[x], y.fraction);
     }
 };
-// Reconstruct a line of CRT samples at display-pixel centres. Widen the
-// triangle when shrinking so each pixel collects light across its footprint.
-struct ResampleAxis {
-    struct Span {
-        int first, count;
-        size_t offset;
-    };
-    std::vector<Span> spans;
-    std::vector<float> weights;
-    void setup(int input, int output) {
-        spans.resize(output);
-        weights.clear();
-        const double scale = double(input) / output, radius = std::max(1., scale);
-        for (int i = 0; i < output; ++i) {
-            double center = (i + 0.5) * scale - 0.5;
-            int first = clip(int(std::floor(center - radius)) + 1, input);
-            int last = clip(int(std::ceil(center + radius)) - 1, input);
-            spans[i] = {first, last - first + 1, weights.size()};
-            float sum = 0;
-            for (int j = first; j <= last; ++j) {
-                float weight = float(1 - std::abs(j - center) / radius);
-                weights.push_back(weight);
-                sum += weight;
-            }
-            for (size_t k = spans[i].offset; k < weights.size(); ++k)
-                weights[k] /= sum;
-        }
-    }
-};
 struct Kernel {
     std::vector<float> weights;
     Kernel() = default;

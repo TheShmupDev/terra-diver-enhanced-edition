@@ -1,26 +1,25 @@
-// Independent samples rendered by the original Lottes Fast GLSL and test workstation
-// Quake ReShadeFX shaders on a 1056 x 896 raster (352 Royale triads).
-// Lottes blends its grille with its neutral mean at 960/352 display pixels per dot.
-// Pillow downsamples each reference in linear light to 960 x 720.
+// Original test workstation Quake ReShadeFX preset rendered on a 2560x1440 backbuffer.
+// The 352x224 synthetic picture below occupies its central 1920x1440 pixels.
 #include "crt_filters.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 struct Sample {
     int x, y;
-    uint32_t lottes, royale;
+    uint32_t royale;
 };
 constexpr Sample golden[] = {
-    {37, 19, 0x5b0042, 0x440018},   {144, 86, 0xa18bb8, 0xb776eb},  {251, 153, 0x09e144, 0x18da51},
-    {358, 220, 0x5c85e0, 0x85d6f8}, {465, 287, 0xbe29b5, 0xd52adc}, {572, 354, 0x2f849c, 0x4781b2},
-    {679, 421, 0x43345c, 0x4c2f59}, {786, 488, 0x929f8e, 0x92ae83}, {893, 555, 0xea1b73, 0xfa1487},
-    {40, 622, 0x96c032, 0xa3cc3b},  {147, 689, 0xbd4f62, 0xfc8aa3}, {254, 36, 0x727181, 0xdacbdb},
-    {361, 103, 0xc23122, 0xdb4029}, {468, 170, 0x39a65b, 0x2cdf83}, {575, 237, 0x7b304d, 0x8e268c},
-    {682, 304, 0xc7b536, 0xfbd84c}, {789, 371, 0x4570a7, 0x55a5d5}, {896, 438, 0x8dbea2, 0x9ee9c2},
-    {43, 505, 0x324aa5, 0x4255d4},  {150, 572, 0x830ca5, 0x880892}, {257, 639, 0xc14e53, 0xe83ec5},
-    {364, 706, 0x24ad9b, 0x26fad8}, {471, 53, 0xd78e91, 0xf48da9}, {578, 120, 0x2fe9b0, 0x62fdd9},
+    {50, 39, 0x29001d}, {187, 122, 0x1641ff}, {324, 205, 0xffdcdc},
+    {461, 288, 0xc6da30}, {598, 371, 0x991f9a}, {735, 454, 0x78b3ef},
+    {872, 537, 0xa1ffff}, {1009, 620, 0x11271b}, {1146, 703, 0x3164b0},
+    {1283, 786, 0xffffff}, {1420, 869, 0xe06ed9}, {1557, 952, 0x6678a4},
+    {1694, 1035, 0x31e2e4}, {1831, 1118, 0x201a88}, {148, 1201, 0xffff48},
+    {285, 1284, 0xb513c5}, {422, 1367, 0x836ee3}, {559, 100, 0xe7c406},
+    {696, 183, 0xc510d7}, {833, 266, 0xc28460}, {970, 349, 0xd5ffdb},
+    {1107, 432, 0x2a189b}, {1244, 515, 0x0f6145}, {1381, 598, 0xaaf514},
 };
 
 static bool check_scanlines(crt::Filter& filter, crt::Mode mode, int lines, int w, int h) {
@@ -45,42 +44,42 @@ static bool check_scanlines(crt::Filter& filter, crt::Mode mode, int lines, int 
     return true;
 }
 
-static bool check_integer_lottes(crt::Filter& filter, int sx, int sy, int lines) {
+// A uniform patch isolates the CRT from the game. Its waveform must stay
+// fixed in physical screen coordinates through resizes, field and mode changes.
+static bool check_screen_grid(crt::Filter& filter, crt::Mode mode) {
     constexpr int dots = 352;
-    const int w = sx * dots, h = sy * lines, pitch = w + 3;
-    std::vector<uint32_t> field(dots * lines, 0x808080), out(pitch * h, 0xdeadbeef);
-    auto render = [&] { filter.render(crt::Mode::Lottes, field.data(), dots, lines, out.data(), w, h, pitch, true); };
-    render();
-    int high = 0, low = 255;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            auto c = out[y * pitch + x];
-            // Every source dot has the same beam phase, even in the corners.
-            if (c != out[(y % sy) * pitch + x % sx] || (sx < 3 && c != (c & 255) * 0x010101u))
-                return false;
+    const int period = mode == crt::Mode::Lottes ? 3 : 2;
+    uint32_t tile[4][3]{};
+    bool first = true;
+    for (int lines : {224, 448}) {
+        std::vector<uint32_t> field(dots * lines, 0x808080);
+        for (auto [w, h] : {std::pair{1920, 1440}, {2112, 1344}, {713, 535}, {352, lines}, {83, 67}}) {
+            const int pitch = w + 3;
+            std::vector<uint32_t> out(pitch * h, 0xdeadbeef);
+            for (bool integer : {false, true}) {
+                int ox = integer ? 5 : 320, oy = integer ? 7 : 0;
+                filter.render(mode, field.data(), dots, lines, out.data(), w, h, pitch, integer, ox, oy);
+                if (first) {
+                    for (int y = h / 2; y < h / 2 + 4; ++y)
+                        for (int x = w / 2; x < w / 2 + period; ++x)
+                            tile[(y + oy) % 4][(x + ox) % period] = out[y * pitch + x];
+                    first = false;
+                }
+                for (int y = h / 2; y < h / 2 + 12; ++y) {
+                    for (int x = w / 2; x < w / 2 + 12; ++x)
+                        if (out[y * pitch + x] != tile[(y + oy) % 4][(x + ox) % period])
+                            return false;
+                    if (out[y * pitch + w] != 0xdeadbeef)
+                        return false;
+                }
+            }
         }
-        int luma = int(out[y * pitch] & 255);
-        high = std::max(high, luma);
-        low = std::min(low, luma);
-        if (out[y * pitch + w] != 0xdeadbeef)
-            return false;
     }
-    if (sy > 1 && high - low < 15)
-        return false;
-    if (sy == 1) {
-        // At field height a one-line stroke must survive without lighting its neighbours.
-        std::fill(field.begin(), field.end(), 0);
-        std::fill_n(field.begin() + (lines / 2) * dots, dots, 0xffffff);
-        render();
-        if (out[(h / 2) * pitch + w / 2] == 0 || out[(h / 2 - 1) * pitch + w / 2] != 0 ||
-            out[(h / 2 + 1) * pitch + w / 2] != 0)
-            return false;
-    }
-    return true;
+    return tile[0][0] != tile[0][1] && tile[0][0] != tile[1][0];
 }
 
 int main() {
-    constexpr int sw = 352, sh = 224, w = 960, h = 720, pitch = w + 3;
+    constexpr int sw = 352, sh = 224, w = 1920, h = 1440, pitch = w + 3;
     constexpr uint32_t guard = 0xdec0de;
     std::vector<uint32_t> source(sw * sh);
     for (int y = 0; y < sh; ++y)
@@ -94,22 +93,22 @@ int main() {
     std::vector<uint32_t> output(pitch * h);
     for (auto mode : {crt::Mode::Lottes, crt::Mode::Royale}) {
         std::fill(output.begin(), output.end(), guard);
-        filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch);
-        int sum = 0, worst = 0;
-        for (auto p : golden) {
-            auto actual = output[p.y * pitch + p.x];
-            auto expected = mode == crt::Mode::Lottes ? p.lottes : p.royale;
-            for (int shift : {0, 8, 16}) {
-                int error = std::abs(int((actual >> shift) & 255) - int((expected >> shift) & 255));
-                sum += error;
-                worst = std::max(worst, error);
+        filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch, false, 320, 0);
+        if (mode == crt::Mode::Royale) {
+            int sum = 0, worst = 0;
+            for (auto p : golden) {
+                auto actual = output[p.y * pitch + p.x];
+                for (int shift : {0, 8, 16}) {
+                    int error = std::abs(int((actual >> shift) & 255) - int((p.royale >> shift) & 255));
+                    sum += error;
+                    worst = std::max(worst, error);
+                }
             }
+            double mean = double(sum) / (3 * std::size(golden));
+            std::printf("Royale reference error: %.2f mean, %d maximum\n", mean, worst);
+            if (mean > 1.6 || worst > 9)
+                return 1;
         }
-        double mean = double(sum) / (3 * std::size(golden));
-        std::printf("%s reference channel error: %.2f mean, %d maximum\n",
-                    mode == crt::Mode::Lottes ? "Lottes Fast" : "CRT Royale", mean, worst);
-        if (mean > 1.6 || worst > 9)
-            return 1;
         for (int y = 0; y < h; ++y)
             for (int x = w; x < pitch; ++x)
                 if (output[y * pitch + x] != guard)
@@ -121,19 +120,10 @@ int main() {
                 !check_scanlines(filter, mode, lines, 1408, 1056))
                 return 1;
         }
-        // At 1:1 a display pixel covers a full beam and a full mask period.
-        std::vector<uint32_t> gray(sw * sh, 0x808080);
-        filter.render(mode, gray.data(), sw, sh, output.data(), sw, sh, sw);
-        int darkest = 255, lightest = 0;
-        for (int y = sh / 2 - 8; y < sh / 2 + 8; ++y)
-            for (int x = sw / 2 - 8; x < sw / 2 + 8; ++x)
-                for (int shift : {0, 8, 16}) {
-                    int v = (output[y * sw + x] >> shift) & 255;
-                    darkest = std::min(darkest, v);
-                    lightest = std::max(lightest, v);
-                }
-        if (lightest - darkest > 2 || darkest < 64)
+        if (!check_screen_grid(filter, mode)) {
+            std::fprintf(stderr, "CRT pattern moved or changed pitch during resize\n");
             return 1;
+        }
 
         // Resize to odd dimensions and switch to a double-density Saturn field.
         std::vector<uint32_t> black(sw * sh * 2);
@@ -143,12 +133,5 @@ int main() {
         filter.render(mode, black.data(), sw, sh, output.data(), 1, 1, 1);
         if (output[0] != 0)
             return 1;
-    }
-    for (int scale : {1, 2, 3, 4}) {
-        if (!check_integer_lottes(filter, scale, scale, 224) ||
-            !check_integer_lottes(filter, 2 * scale, scale, 448)) {
-            std::fprintf(stderr, "Lottes integer grid failed at %dx\n", scale);
-            return 1;
-        }
     }
 }

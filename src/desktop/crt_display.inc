@@ -6,7 +6,7 @@ static const char* const crt_names[] = {"Off", "Lottes Fast", "Royale"};
 static int active_crt;
 static bool crt_dirty = true, crt_unavailable;
 static SDL_Texture* crt_texture;
-static int crt_width, crt_height;
+static int crt_width, crt_height, crt_x, crt_y;
 static std::unique_ptr<crt::Filter> crt_filter;
 
 static void set_crt(int index) {
@@ -43,7 +43,8 @@ static bool draw_crt(const SDL_FRect& dest) {
         if (crt_texture)
             SDL_SetTextureScaleMode(crt_texture, SDL_SCALEMODE_NEAREST);
     }
-    if (crt_texture && crt_dirty) {
+    if (crt_texture && (crt_dirty || int(dest.x) != crt_x || int(dest.y) != crt_y)) {
+        crt_dirty = true;
         void* pixels;
         int pitch;
         if (SDL_LockTexture(crt_texture, nullptr, &pixels, &pitch)) {
@@ -51,7 +52,10 @@ static bool draw_crt(const SDL_FRect& dest) {
                 if (!crt_filter)
                     crt_filter = std::make_unique<crt::Filter>();
                 crt_filter->render(active_crt == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
-                                   g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4, integer_picture);
+                                   g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
+                                   integer_picture, int(dest.x), int(dest.y));
+                crt_x = int(dest.x);
+                crt_y = int(dest.y);
                 crt_dirty = false;
             } catch (const std::bad_alloc&) {
                 SDL_SetError("Not enough memory for the CRT picture");

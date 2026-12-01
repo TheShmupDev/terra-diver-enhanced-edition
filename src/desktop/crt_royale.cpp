@@ -11,16 +11,18 @@ static_assert(quake::beam_shape_mode == 2 && quake::scanline_thickness == 4 && q
               quake::preblur_sampling_radius[1] == 0);
 
 RGB Filter::State::beam(int x, int y) const {
-    auto& b = beams[size_t(y / 4) * raster_width + x];
-    return (y % 4 == 1 || y % 4 == 2) ? b.inner : b.outer;
+    auto& b = beams[size_t((y + screen_y % 4) / 4) * raster_width + x];
+    int phase = (y + screen_y) % 4;
+    return (phase == 1 || phase == 2) ? b.inner : b.outer;
 }
 
 void Filter::State::setup_royale() {
-    int low_w = std::max(1, raster_width / 4), low_h = std::max(1, raster_height / 4);
+    int low_w = (raster_width + screen_x % 4 + 3) / 4;
+    int low_h = (raster_height + screen_y % 4 + 3) / 4;
     bloom_approximation.resize(low_w, low_h);
     diffuse.resize(low_w, low_h);
     intermediate.resize(low_w, low_h);
-    beams.resize(size_t(source_height) * raster_width);
+    beams.resize(size_t(low_h) * raster_width);
     for (int phase = 0; phase < 2; ++phase) {
         // ReShade stores the beam distribution in a bilinearly sampled
         // 1024 x 120 RGB10A2 texture. The four output phases hit exact rows.
@@ -41,15 +43,17 @@ void Filter::State::setup_royale() {
             float beam = float(c * beta / (2 * alpha * gamma) * std::exp(-std::pow(dist / alpha, beta)));
             distribution[i] = std::round(unit(beam) * 1023) / 1023;
         }
-        for (int i = 0; i <= 3 * 255; ++i) {
-            // The three horizontal preblur taps all belong to this source line.
-            float c = i / (3 * 255.f);
+        for (int i = 0; i <= 12 * 255; ++i) {
+            // Three horizontal preblur taps averaged over the sampled output rows.
+            float c = i / (12 * 255.f);
             c = c < 0.081f ? c / 4.5f : std::pow((c + 0.099f) / 1.099f, 1 / 0.45f);
             auto s = sample(c * 1024 - 0.5f, 1024);
             beam_lut[phase][i] = distribution[s.a] + s.fraction * (distribution[s.b] - distribution[s.a]);
         }
     }
-    float triad = float(raster_width) / source_width;
+    // Preserve the physical pitch of the reference 2560-wide Quake setup
+    // inside a letterboxed viewport and at every other window size.
+    constexpr float triad = 2560.f / quake::mask_num_triads_across;
     float sigma =
         std::max(0.01f, -0.05168f + triad * (0.6113f - 1.122f * std::sqrt(0.000416f + 1 / 256.f)));
     bloom = Kernel(sigma, 21);
@@ -74,7 +78,7 @@ void Filter::State::setup_royale() {
         // The preset moves green by half a triad. All three centres coincide.
         static_assert(0.75 + quake::phosphor_offset_x[1] * 0.5 == 0.25 &&
                       quake::phosphor_offset_x[0] == 0 && quake::phosphor_offset_x[2] == 0);
-        float theta = triangle((x + 0.5f) / triad - 0.25f);
+        float theta = triangle((x + screen_x + 0.5f) / triad - 0.25f);
         float p = 1 / std::expm1(quake::phosphor_thickness[0]);
         float alpha = std::exp((theta - 0.5f) * quake::phosphor_sharpness[0]);
         columns[x] = {nearest(x - 1),
@@ -82,17 +86,34 @@ void Filter::State::setup_royale() {
                       nearest(x + 1),
                       std::sqrt(alpha / (alpha + p)),
                       float(std::max(0., 1 - std::min(u, 1 - u) * aspect_x / quake::border_size)),
-                      sample(u * low_w - 0.5f, low_w)};
+                      sample((x + screen_x % 4 + 0.5f) / 4 - 0.5f, low_w)};
     }
 }
 
 void Filter::State::prepare_royale(const uint32_t* source) {
-    workers.render(source_height, [&](int from, int to) {
+    workers.render(int(beams.size() / raster_width), [&](int from, int to) {
         for (int group = from; group < to; ++group) {
-            auto* row = source + size_t(group) * source_width;
+            auto source_y = [&](int y) {
+                return int((clip(y, raster_height) + 0.5) * source_height / raster_height);
+            };
+            int start = 4 * group - screen_y % 4;
+            auto row = [&](int offset) { return source + size_t(source_y(start + offset)) * source_width; };
+            const auto* a = row(1);
+            const auto* b = row(2);
+            // In a small viewport, integrate the full beam footprint so thin
+            // source features between beam centres still contribute light.
+            bool integrate = raster_height < 4 * source_height;
+            const auto* c = integrate ? row(0) : a;
+            const auto* d = integrate ? row(3) : b;
             for (int x = 0; x < raster_width; ++x) {
                 auto& col = columns[x];
-                RGB sum = unpack(row[col.left]) + unpack(row[col.mid]) + unpack(row[col.right]);
+                auto preblur = [&](const uint32_t* pixels) {
+                    return unpack(pixels[col.left]) + unpack(pixels[col.mid]) + unpack(pixels[col.right]);
+                };
+                RGB top = preblur(a);
+                RGB bottom = a == b ? top : preblur(b);
+                RGB sum = top + bottom;
+                sum = sum + (c == a ? top : preblur(c)) + (d == b ? bottom : preblur(d));
                 auto lookup = [&](int phase) {
                     auto& lut = beam_lut[phase];
                     return RGB{lut[int(sum.r)], lut[int(sum.g)], lut[int(sum.b)]};
@@ -104,38 +125,17 @@ void Filter::State::prepare_royale(const uint32_t* source) {
     // Two three-tap downsampling passes, followed by the nine-tap
     // separable diffusion filter on the quarter-size beam image.
     workers.render(bloom_approximation.height, [&](int from, int to) {
-        if (raster_width == 4 * bloom_approximation.width &&
-            raster_height == 4 * bloom_approximation.height) {
-            // At these sample centres the two linear three-tap passes
-            // reduce to weights 1,2,2,1 in each direction.
-            auto vertical = [](const Beam& b) { return b.outer + b.inner * 2; };
-            for (int y = from; y < to; ++y) {
-                auto* stripe = &beams[size_t(y) * raster_width];
-                for (int x = 0; x < bloom_approximation.width; ++x) {
-                    auto* b = stripe + 4 * x;
-                    bloom_approximation.row(y)[x] =
-                        (vertical(b[0]) + vertical(b[3]) + (vertical(b[1]) + vertical(b[2])) * 2) *
-                        (1 / 18.f);
-                }
-            }
-            return;
-        }
-        for (int y = from; y < to; ++y)
+        // Keep the low-resolution bloom samples on fixed four-pixel bins
+        // even at odd viewport sizes. Clamp the two partial edge bins.
+        auto vertical = [](const Beam& b) { return b.outer + b.inner * 2; };
+        for (int y = from; y < to; ++y) {
+            const auto* stripe = beams.data() + size_t(y) * raster_width;
             for (int x = 0; x < bloom_approximation.width; ++x) {
-                RGB total{};
-                for (int dy = -1; dy <= 1; ++dy) {
-                    auto yy = sample((y + 0.5f) * raster_height / bloom_approximation.height - 0.5f + dy,
-                                     raster_height);
-                    for (int dx = -1; dx <= 1; ++dx) {
-                        auto xx = sample((x + 0.5f) * raster_width / bloom_approximation.width - 0.5f + dx,
-                                         raster_width);
-                        total =
-                            total + mix(mix(beam(xx.a, yy.a), beam(xx.b, yy.a), xx.fraction),
-                                        mix(beam(xx.a, yy.b), beam(xx.b, yy.b), xx.fraction), yy.fraction);
-                    }
-                }
-                bloom_approximation.row(y)[x] = total * (1 / 9.f);
+                int left = 4 * x - screen_x % 4;
+                auto tap = [&](int dx) { return vertical(stripe[clip(left + dx, raster_width)]); };
+                bloom_approximation.row(y)[x] = (tap(0) + tap(3) + (tap(1) + tap(2)) * 2) * (1 / 18.f);
             }
+        }
     });
     workers.render(bloom_approximation.height, [&](int from, int to) {
         for (int y = from; y < to; ++y) {
@@ -152,7 +152,7 @@ void Filter::State::prepare_royale(const uint32_t* source) {
         }
     });
 }
-void Filter::State::bloom_stripe(int stripe) {
+void Filter::State::bloom_stripe(int stripe, uint32_t* output, int pitch) {
     const int stripes = int(bloom_rows.size());
     int from = raster_height * stripe / stripes, to = raster_height * (stripe + 1) / stripes;
     if (from == to)
@@ -173,7 +173,7 @@ void Filter::State::bloom_stripe(int stripe) {
     };
     for (int row = from - radius; row < to + radius; ++row) {
         int y = clip(row, raster_height), at = slot(row);
-        auto sy = sample((y + 0.5f) * bloom_approximation.height / raster_height - 0.5f,
+        auto sy = sample((y + screen_y % 4 + 0.5f) / 4 - 0.5f,
                          bloom_approximation.height);
         bloom_approximation.interpolate_row(sy, low_row.data());
         for (int x = 0; x < raster_width; ++x) {
@@ -200,7 +200,7 @@ void Filter::State::bloom_stripe(int stripe) {
             std::max(0., 1 - std::min(v, 1 - v) *
                                  (raster_height / std::hypot(float(raster_width), float(raster_height))) /
                                  quake::border_size);
-        sy = sample(v * bloom_approximation.height - 0.5f, bloom_approximation.height);
+        sy = sample((out + screen_y % 4 + 0.5f) / 4 - 0.5f, bloom_approximation.height);
         diffuse.interpolate_row(sy, low_row.data());
         for (int x = 0; x < raster_width; ++x) {
             RGB c = mix(residual[size_t(slot(out)) * raster_width + x] + sum[x],
@@ -209,15 +209,15 @@ void Filter::State::bloom_stripe(int stripe) {
                 float border = std::max(0.f, 1 - std::hypot(columns[x].border, edge_y));
                 c = c * std::min(1.f, float(quake::border_compress) * border * border);
             }
-            raster.row(out)[x] = {unit(c.r), unit(c.g), unit(c.b)};
+            output[size_t(out) * pitch + x] = pack(c, encoder);
         }
     }
 }
-void Filter::State::royale(const uint32_t* source) {
+void Filter::State::royale(const uint32_t* source, uint32_t* output, int pitch) {
     prepare_royale(source);
     workers.render(int(bloom_rows.size()), [&](int first, int last) {
         for (int stripe = first; stripe < last; ++stripe)
-            bloom_stripe(stripe);
+            bloom_stripe(stripe, output, pitch);
     });
 }
 

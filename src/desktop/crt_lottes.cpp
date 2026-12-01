@@ -4,30 +4,7 @@
 
 namespace crt {
 namespace {
-constexpr RGB mean_grille{5.f / 6, 5.f / 6, 5.f / 6};
 constexpr RGB grille[] = {{0.5f, 1, 1}, {1, 0.5f, 1}, {1, 1, 0.5f}};
-RGB integer_grille(int x, int scale) {
-    if (scale < 3)
-        return mean_grille;
-    // Integrate all three stripes across one source dot, including scales
-    // such as 4x where a stripe boundary cuts through a display pixel.
-    float left = 3.f * (x % scale) / scale, right = 3.f * (x % scale + 1) / scale;
-    auto channel = [&](float stripe) {
-        float overlap = std::max(0.f, std::min(right, stripe + 1) - std::max(left, stripe));
-        return 1 - 0.5f * overlap / (right - left);
-    };
-    return {channel(0), channel(1), channel(2)};
-}
-float lottes_beam_average(double distance, int scale) {
-    // Integral of the Lottes raised cosine over one output pixel.
-    auto integral = [](double d) {
-        constexpr double frequency = 1.5 * 3.141592653589793;
-        d = std::clamp(d, -2. / 3, 2. / 3);
-        return 0.5 * (d + std::sin(frequency * d) / frequency);
-    };
-    double half = 0.5 / scale;
-    return float(scale * (integral(distance + half) - integral(distance - half)));
-}
 RGB lottes_tone(RGB c) {
     constexpr float mid = 0.18f / (0.75f * 0.875f);
     constexpr float tone_y = (mid - 0.18f) / (0.82f * mid), tone_z = 1 - tone_y;
@@ -50,44 +27,18 @@ void Filter::State::setup_lottes() {
         }
         for (auto& weight : lottes_weights[i])
             weight /= sum;
-        auto cosine = [](float f) {
-            return 0.5f + 0.5f * std::cos(std::min(0.5f, f * 0.75f) * 6.283185307f);
-        };
-        scan[i] = {cosine(f), cosine(1 - f)};
     }
-    if (integer_scale_x) {
-        lottes_columns.resize(raster_width);
-        for (int x = 0; x < raster_width; ++x) {
-            double px = (x + 0.5) / integer_scale_x - 0.5;
-            int left = int(std::floor(px));
-            lottes_columns[x] = {left + 1, int((px - left) * phases + 0.5),
-                                 integer_grille(x, integer_scale_x)};
-        }
-        if (integer_scale_x == 1)
-            lottes_weights[0] = {0, 1, 0, 0};
-        lottes_rows.resize(raster_height);
-        for (int y = 0; y < raster_height; ++y) {
-            // Put the beam centre on a real output row for even scales.
-            // At 2x a centre between rows gives both pixels the same light.
-            double py = double(y - (integer_scale_y - 1) / 2) / integer_scale_y;
-            int top = int(std::floor(py));
-            double f = py - top;
-            lottes_rows[y] = {(top + 1) * linear_source.width,
-                              integer_scale_y == 1
-                                  ? std::array<float, 2>{2.f / 3, 0}
-                                  : std::array<float, 2>{lottes_beam_average(f, integer_scale_y),
-                                                         lottes_beam_average(1 - f, integer_scale_y)}};
-        }
-        return;
-    }
+    if (flat && source_width == raster_width)
+        lottes_weights[0] = {0, 1, 0, 0};
     lottes_pixels.resize(size_t(raster_width) * raster_height);
     workers.render(raster_height, [&](int from, int to) {
         for (int y = from; y < to; ++y)
             for (int x = 0; x < raster_width; ++x) {
                 float u = 2 * (x + 0.5f) / raster_width - 1, v = 2 * (y + 0.5f) / raster_height - 1;
-                float warped_u = u * (1 + v * v * 0.02f), warped_v = v * (1 + u * u * 0.015f);
+                float warped_u = flat ? u : u * (1 + v * v * 0.02f);
+                float warped_v = flat ? v : v * (1 + u * u * 0.015f);
                 float corner = 1 - (1 - unit(warped_u * warped_u)) * (1 - unit(warped_v * warped_v));
-                float vignette = unit((1 - corner * 1.001f) * source_height);
+                float vignette = flat ? 1.f : unit((1 - corner * 1.001f) * source_height);
                 float px = unit((warped_u + 1) * 0.5f) * source_width - 0.5f,
                       py = unit((warped_v + 1) * 0.5f) * source_height - 0.5f;
                 int left = int(std::floor(px)), top = int(std::floor(py));
@@ -123,35 +74,26 @@ RGB Filter::State::lottes_sample(int texel, int horizontal_phase,
     RGB second = b[0] * k[0] + b[1] * k[1] + b[2] * k[2] + b[3] * k[3];
     return first * weights[0] + second * weights[1];
 }
-void Filter::State::lottes_integer(uint32_t* output, int pitch) {
-    if (!output)
-        raster.resize(raster_width, raster_height);
+void Filter::State::lottes(uint32_t* output, int pitch) {
+    // A four-display-row beam and a three-display-column grille. Curvature
+    // and source interpolation affect the picture underneath this grid.
+    std::array<float, 4> beam;
+    auto cosine = [](float f) {
+        return 0.5f + 0.5f * std::cos(std::min(0.5f, f * 0.75f) * 6.283185307f);
+    };
+    for (int i = 0; i < 4; ++i) {
+        float distance = std::abs((i + 0.5f) / 4 - 0.5f);
+        beam[i] = cosine(distance) + cosine(1 - distance);
+    }
     workers.render(raster_height, [&](int from, int to) {
         for (int y = from; y < to; ++y) {
-            const auto& row = lottes_rows[y];
+            float light = beam[(y + screen_y) % 4];
             for (int x = 0; x < raster_width; ++x) {
-                const auto& col = lottes_columns[x];
-                RGB c = lottes_tone(lottes_sample(row.offset + col.texel, col.phase, row.beam) * col.mask);
-                if (output)
-                    output[size_t(y) * pitch + x] = pack(c, encoder);
-                else
-                    raster.row(y)[x] = c;
-            }
-        }
-    });
-}
-void Filter::State::lottes_tv(int width) {
-    // Fade the coloured grille as its pitch drops below three display pixels.
-    float strength = unit(float(width) / source_width - 2);
-    RGB mask[3];
-    for (int i = 0; i < 3; ++i)
-        mask[i] = mix(mean_grille, grille[i], strength);
-    workers.render(raster_height, [&](int from, int to) {
-        for (int y = from; y < to; ++y) {
-            for (int x = 0; x < raster_width; ++x) {
-                const auto& pixel = lottes_pixels[size_t(y) * raster_width + x];
-                RGB c = lottes_sample(pixel.texel, pixel.horizontal, scan[pixel.vertical]) * pixel.vignette;
-                raster.row(y)[x] = lottes_tone(c * mask[x % 3]);
+                const auto& p = lottes_pixels[size_t(y) * raster_width + x];
+                float f = float(p.vertical) / phases;
+                RGB c = lottes_sample(p.texel, p.horizontal, {1 - f, f});
+                RGB mask = grille[(x + screen_x) % 3];
+                output[size_t(y) * pitch + x] = pack(lottes_tone(c * mask * (p.vignette * light)), encoder);
             }
         }
     });
