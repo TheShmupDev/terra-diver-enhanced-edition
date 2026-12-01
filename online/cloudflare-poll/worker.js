@@ -215,7 +215,10 @@ export default {
                 .on('article#next-recomp', {element(el) { el.remove(); }});
         }
         if (pathname === '/games/terra-diver') {
-            rewriter.on('section#features', {element(el) { el.replace(gameFeatures, {html: true}); }});
+            rewriter.on('#setup .panel > ol', {element(steps) {
+                steps.before('<link rel="stylesheet" href="/assets/terra-diver-release.css"><div class="release-story">', {html: true});
+                steps.after('<img src="/assets/terra-diver.webp" width="352" height="224" loading="lazy" alt="A player ship fires at a broad-winged enemy aircraft in Terra Diver."></div>', {html: true});
+            }}).on('section#features', {element(el) { el.replace(gameFeatures, {html: true}); }});
         }
         return rewriter.transform(response);
     }
