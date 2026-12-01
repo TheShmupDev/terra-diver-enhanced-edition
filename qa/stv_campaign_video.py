@@ -6,9 +6,15 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 from campaign import LAST_FRAME
 from stv_accuracy import campaign_buttons, native, reference, stage_signatures
+
+
+class Picture(NamedTuple):
+    field: int
+    digest: str
 
 
 def capture(args):
@@ -71,17 +77,17 @@ def read_trace(path):
             digest = row['sha256']
             if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
                 raise ValueError(f'Invalid picture hash in Stage {stage_number}, update {tick} of {path}.')
-            stage[tick] = (field, digest)
+            stage[tick] = Picture(field, digest)
             previous_field = field
     return stages
 
 
 def stage_timing(updates):
-    first_field = next(iter(updates.values()))[0]
-    last_field = updates[next(reversed(updates))][0]
+    first_field = next(iter(updates.values())).field
+    last_field = next(reversed(updates.values())).field
     return dict(first_field=first_field, last_field=last_field,
                 elapsed_fields=last_field - first_field,
-                fields_without_a_new_picture=last_field - first_field + 1 - len(updates))
+                fields_without_a_new_update=last_field - first_field + 1 - len(updates))
 
 
 def compare(original, native_trace):
@@ -92,12 +98,12 @@ def compare(original, native_trace):
     for stage, reference_images in expected.items():
         native_images = actual[stage]
         paired = reference_images.keys() & native_images.keys()
-        different = sorted(tick for tick in paired if reference_images[tick][1] != native_images[tick][1])
+        different = sorted(tick for tick in paired if reference_images[tick].digest != native_images[tick].digest)
         # Compare adjacent observed updates only. An absent update is already
         # reported separately and cannot establish the length of either interval.
         interval_differences = [tick for tick in paired if tick - 1 in paired and
-                                native_images[tick][0] - native_images[tick - 1][0] !=
-                                reference_images[tick][0] - reference_images[tick - 1][0]]
+                                native_images[tick].field - native_images[tick - 1].field !=
+                                reference_images[tick].field - reference_images[tick - 1].field]
         result[stage] = dict(paired=len(paired), exact=len(paired) - len(different),
                              different=len(different), first_different=next(iter(different), None),
                              missing_native=len(reference_images.keys() - native_images.keys()),

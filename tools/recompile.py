@@ -55,7 +55,7 @@ class TerraBody(ShipBody):
                 if kind == "insn" and address in (0x06056D44, 0x06056D66):
                     assert "st8(" in lines[index]
                     lines[index] = "    terra_timing::advance(c, texture_wait); " + lines[index].lstrip()
-            lines.insert(1, "    const unsigned texture_wait = (c.r[4] & 0x1FF80000u) == 0x05C00000u ? 8 : 0;")
+            lines.insert(1, "    const unsigned texture_wait = (c.r[4] & 0x1FF80000u) == 0x05C00000u ? 10 : 0;")
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         if self.img.base == 0x06004000 and self.f.entry == 0x06013FC8:
             # The dispatcher uses state 2 for combat. Other states handle disc
