@@ -39,11 +39,17 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/oubu_english.inc" CONTENT "${l
 add_library(terra_disc STATIC disc.cpp arcade.cpp oubu.cpp ps_disc.cpp)
 target_link_libraries(terra_disc PRIVATE miniz)
 target_include_directories(terra_disc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-add_executable(TerraDiverSetup WIN32
+set(runtime "${CMAKE_CURRENT_LIST_DIR}/../vendor/saturn-recomp/runtime")
+set(semibold "${runtime}/third_party/inter/Inter-SemiBold.ttf")
+set(font_header "${CMAKE_CURRENT_BINARY_DIR}/inter_semibold.h")
+add_custom_command(OUTPUT "${font_header}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${semibold}" "-DOUTPUT=${font_header}" -DNAME=inter_semibold -P "${runtime}/embed.cmake"
+    DEPENDS "${semibold}" "${runtime}/embed.cmake" VERBATIM)
+add_executable(TerraDiverSetup WIN32 "${font_header}"
     game_download.cpp system_curl.cpp main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
-target_include_directories(TerraDiverSetup PRIVATE "${imgui}" "${imgui}/backends")
+target_include_directories(TerraDiverSetup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${imgui}" "${imgui}/backends")
 target_link_libraries(TerraDiverSetup PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
 if(MINGW)
     target_link_options(TerraDiverSetup PRIVATE -static -static-libgcc -static-libstdc++)

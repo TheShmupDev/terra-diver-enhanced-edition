@@ -31,7 +31,7 @@ def guide(platform=None):
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
             '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
             'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
+            '3. Play\nSelect Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'

@@ -10,7 +10,7 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 
 1. Unzip the playtest kit. On Windows, run the launcher’s `.exe`. On macOS 13 or later, open the `.dmg` and drag **Terra Diver Playtest** to Applications. On Ubuntu 24.04 or a compatible distribution, install the `.deb` or extract the `.tar.gz`.
 2. On the **Files** tab, choose **Download both editions**, download one edition, or import your own files.
-3. Choose **Play Saturn** or **Play ST-V Arcade**. In ST-V and Enhanced, click the **left stick (L3)** to insert a coin, then press **Start / Menu** to play. On the keyboard, use **A** for Coin and **Enter** for Start. The cabinet operator controls are keyboard-only (**Q** for Test and **W** for Service).
+3. Choose **Play Enhanced Edition** (selected by default when installed), **Play ST-V Arcade**, or **Play Saturn**. In ST-V and Enhanced, click the **left stick (L3)** to insert a coin, then press **Start / Menu** to play. On the keyboard, use **A** for Coin and **Enter** for Start. The cabinet operator controls are keyboard-only (**Q** for Test and **W** for Service).
 
 ## Enhanced Edition (source build)
 

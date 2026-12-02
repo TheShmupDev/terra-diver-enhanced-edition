@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / "private"
 VARIANTS = PRIVATE / "variants"
 TRACK_SHA1 = "8e4df26bf94b5f9a2c29b95f5ea43ce7dec8a02c"
-EDITIONS = ("saturn", "saturn-oubu", "stv", "stv-oubu", "enhanced", "media")
+EDITIONS = ("enhanced", "stv", "stv-oubu", "saturn", "saturn-oubu", "media")
 
 
 def verify_cue(cue):
@@ -109,7 +109,7 @@ def choose_edition():
             if not choice or choice in choices:
                 return choice
     names = {"saturn": "Sega Saturn", "stv": "ST-V Arcade", "enhanced": "Enhanced Edition", "media": "Saturn disc audio"}
-    menu = [game for game in names if game in choices]
+    menu = choices
     try:
         while True:
             for i, game in enumerate(menu, 1):

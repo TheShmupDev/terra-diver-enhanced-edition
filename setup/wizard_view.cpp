@@ -75,6 +75,7 @@ void Wizard::draw() {
     ImGui::BeginChild("content", {0, 0}, ImGuiChildFlags_NavFlattened);
     if (focus_content && page != Page::Controls) {
         ImGui::SetKeyboardFocusHere();
+        if (page == Page::Ready) ImGui::SetNavCursorVisible(true);
         focus_content = false;
     }
     switch (page) {

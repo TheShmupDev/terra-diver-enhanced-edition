@@ -12,6 +12,7 @@
 #include "imgui_impl_sdlrenderer3.h"
 #include "inter_regular.h"
 #include "../desktop/app_identity.h"
+#include "../desktop/edition_font.h"
 #include "../desktop/collection.h"
 
 
@@ -25,10 +26,12 @@ inline constexpr Edition stv{"stv", "ST-V Arcade"};
 inline constexpr Edition enhanced{"enhanced", "Enhanced Edition"};
 inline constexpr Edition media{"media", "Saturn disc audio"};
 
+inline constexpr Edition games[] = {enhanced, stv, saturn};
+
 inline std::vector<Edition> packaged(const std::filesystem::path& assets) {
     auto has = [&](const char* file) { return std::filesystem::is_regular_file(assets / file); };
-    std::vector<Edition> choices{saturn};
-    if (has("stv/cartridge.bin")) choices.insert(choices.end(), {stv, enhanced});
+    std::vector<Edition> choices(std::begin(games), std::end(games));
+    if (!has("stv/cartridge.bin")) choices = {saturn};
     if (terra_has_media(assets / "collection")) choices.push_back(media);
     return choices;
 }
@@ -57,6 +60,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     ImFontConfig font;
     font.FontDataOwnedByAtlas = false;
     io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular), sizeof(inter_regular), 18, &font);
+    auto* enhanced_font = terra_edition_font();
     auto& style = ImGui::GetStyle();
     style.FontSizeBase = 18;
     style.WindowPadding = {28, 24};
@@ -100,7 +104,10 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
             if (i == next) ImGui::SetKeyboardFocusHere();
             const bool music = std::string_view(editions[i].id) == media.id;
             const std::string label = music ? "Saturn disc audio" : std::string("Play ") + editions[i].name;
+            const bool featured = std::string_view(editions[i].id) == enhanced.id;
+            if (featured) ImGui::PushFont(enhanced_font, 20);
             const bool chosen = ImGui::Button(label.c_str(), {-1, 48});
+            if (featured) ImGui::PopFont();
             if (i == 0) ImGui::SetItemDefaultFocus();
             if (ImGui::IsItemFocused()) focused = i;
             if (open && (chosen || (ImGui::IsItemFocused() && ImGui::IsKeyReleased(ImGuiKey_GamepadStart)))) {
@@ -133,7 +140,7 @@ inline int choose_source(int argc, char** argv) {
         return argc <= 2 || std::find(argv + 2, argv + argc, std::string_view(id)) != argv + argc;
     };
     std::vector<Edition> choices;
-    for (const auto& game : {saturn, stv, enhanced}) {
+    for (const auto& game : games) {
         if (requested(game.id)) choices.push_back(game);
     }
     if (requested(media.id) && terra_has_media("private/variants/collection")) choices.push_back(media);

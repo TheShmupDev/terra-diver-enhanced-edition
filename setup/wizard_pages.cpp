@@ -239,20 +239,18 @@ void Wizard::picture_page() {
 }
 
 void Wizard::ready_page() {
-    const float width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2;
-    const float play_width = has_saturn && has_arcade ? width : -1;
-    if (has_saturn && button("Play Saturn", true, {play_width, 52}))
-        launch(Game::Saturn, false);
-    if (has_saturn && has_arcade)
-        ImGui::SameLine();
-    if (has_arcade && button("Play ST-V Arcade", true, {play_width, 52}))
-        launch(Game::Arcade, false);
+    if (has_arcade) {
+        ImGui::PushFont(enhanced_font, 20);
+        const bool enhanced = button("Play Enhanced Edition", true, {-1, 52});
+        ImGui::PopFont();
+        if (enhanced) launch(Game::Arcade, false, {}, false, true);
+        if (button("Play ST-V Arcade", false, {-1, 48})) launch(Game::Arcade, false);
+    }
+    if (has_saturn && button("Play Saturn", false, {-1, 48})) launch(Game::Saturn, false);
     if (has_arcade) {
         bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
         if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
     }
-    if (has_arcade && button("Play Enhanced Edition", true, {-1, 48}))
-        launch(Game::Arcade, false, {}, false, true);
     if (has_arcade && ImGui::CollapsingHeader("Enhanced Edition settings")) {
         auto option = [&](const char* label, const char* key, bool initial) {
             bool value = preferences.get("game", key, initial ? "true" : "false") == "true";

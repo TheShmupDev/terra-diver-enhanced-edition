@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "../src/desktop/app_identity.h"
+#include "../src/desktop/edition_font.h"
 #include "wizard_widgets.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -31,6 +32,9 @@ int main(int argc, char **argv) {
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         if (fs::exists(paths.font))
             io.Fonts->AddFontFromFileTTF(paths.font.u8string().c_str(), 17);
+        else
+            io.Fonts->AddFontDefault();
+        auto* enhanced_font = terra_edition_font();
         auto &style = ImGui::GetStyle();
         style.FontSizeBase = 17;
         style.WindowPadding = {28, 24};
@@ -58,6 +62,7 @@ int main(int argc, char **argv) {
         ImGui_ImplSDLRenderer3_Init(renderer);
         {
             Wizard wizard(window, paths);
+            wizard.enhanced_font = enhanced_font;
             while (!wizard.quit_requested) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {

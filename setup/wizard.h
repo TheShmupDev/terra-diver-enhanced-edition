@@ -16,6 +16,8 @@
 #include <optional>
 #include <vector>
 
+struct ImFont;
+
 namespace setup {
 namespace fs = std::filesystem;
 
@@ -36,6 +38,7 @@ enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, Exp
 
 struct Wizard {
     SDL_Window *window;
+    ImFont *enhanced_font = nullptr;
     Paths files;
     Preferences preferences;
     Selection selection;

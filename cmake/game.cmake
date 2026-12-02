@@ -9,7 +9,7 @@ if(SDL3_FOUND)
     target_include_directories(saturn PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts")
     add_executable(terra_check_edition_controller EXCLUDE_FROM_ALL
         "${CMAKE_CURRENT_LIST_DIR}/../qa/edition_controller.cpp"
-        "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts/inter_regular.h")
+        "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts/inter_regular.h" "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts/inter_semibold.h")
     target_include_directories(terra_check_edition_controller PRIVATE
         "${CMAKE_CURRENT_LIST_DIR}/../src" "${CMAKE_CURRENT_BINARY_DIR}/saturn-fonts")
     target_link_libraries(terra_check_edition_controller PRIVATE saturn_imgui Threads::Threads)
