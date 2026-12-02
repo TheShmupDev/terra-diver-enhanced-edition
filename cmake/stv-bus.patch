@@ -92,7 +92,24 @@
      c = saved;
 --- a/video.cpp
 +++ b/video.cpp
-@@ -138,6 +138,23 @@
+@@ -1,13 +1,9 @@
+ // saturn-recomp runtime — the raster timing that drives the frame, and the video
+ // and sound chips' place on the bus (the sound side is sound.cpp's).
+ //
+-// Timing is NTSC: 263 lines at 59.826 Hz, whatever the disc's area (TVSTAT's
+-// PAL bit reads 0). Each line reached runs the SCU's timer 0 compare and
+-// raises HBlank-IN; line 0 raises VBlank-OUT, the first line after the
+-// display (224, or 240 with TVMD's VRESO 1; 224 too for VRESO 2, PAL's 256
+-// lines, which a 60 Hz raster has no room for) VBlank-IN. At VBlank-IN the
+-// field that has ended is composed (vdp2.cpp) when a window or a picture
+-// file wants it; at VBlank-OUT VDP1 erases and changes frame (vdp1.cpp).
++// The NTSC raster has 263 lines. SCU VBlank-IN follows the 224 or 240
++// displayed lines and triggers composition of the finished field. VBlank-OUT
++// occurs on line 262. VDP1 changes the framebuffer on line zero.
+ //
+ // VDP1 is vdp1.cpp, VDP2's picture vdp2.cpp; VDP2's registers, VRAM and
+ // colour RAM keep what is written.
+@@ -138,9 +134,30 @@
      if (!again) host_pace(now);
  }
 
@@ -115,9 +132,51 @@
 +
  uint64_t video_next_blanking_line(uint64_t now) {
      uint64_t m = raster.line_number(now) + 1;
-     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+-    if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
++    const unsigned next = m % kLines;
++    if (next > 1) {
++        const unsigned blank_in = unsigned(display_lines());
++        m += (next <= blank_in ? blank_in : kLines - 1) - next;
++    }
+     return raster.line_time(m);
+ }
+
+@@ -168,18 +185,21 @@
+         ++g_line_abs;
+         if (raster.line_time(g_line_abs) < sync_resumes) continue;
+         int line = (int)(g_line_abs % kLines);
++        // VDP2 deasserts vertical blank on the last line of the field.
++        if (line == kLines - 1) {
++            scu_raise(IRQ_VBLANK_OUT);
++            scu_frame_event(1);
++        }
+         if (line == 0) {
+             scanned_lines = 0;
+             field_palettes.clear();
+-            scu_raise(IRQ_VBLANK_OUT);
+-            scu_frame_event(1);
+             // On JUET, the new command list starts on raster line zero.
+             vdp1_vblank_out();
+         }
+         if (line == display_lines()) vblank_in(raster.line_time(g_line_abs));
+         scu_raise(IRQ_HBLANK_IN);
+         scu_line(line);
+-        if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
++        if (line == 0) break;                   // let the CPU run after the framebuffer changes
+     }
+     vdp1_tick(now);
+ }
 --- a/smpc.cpp
 +++ b/smpc.cpp
+@@ -5,7 +5,7 @@
+ // OREG0-31 0x21-0x5F, SR 0x61, SF 0x63, the ports 0x75-0x7F). A command
+ // written to COMREG completes at once: OREG31 holds its code and SF drops.
+ // INTBACK answers with the status (time, area, system state) and/or the
+-// peripheral data, and raises the SMPC interrupt at the next poll; the
++// peripheral data and raises the SMPC interrupt when that reply is ready. The
+ // peripheral data comes when the program asks to continue (inverts IREG0 bit 7), 32
+ // bytes at a time, SR.PDE set while more is left. Each port holds a standard
+ // digital pad, or with --multitap a 6-player multitap (1: port 1's, 2: both),
 @@ -317,42 +317,34 @@
  static size_t g_peri_pos;
  static bool g_oreg_peri;                   // OREG31 holds data, not the command code
@@ -171,17 +230,20 @@
 +
 +uint64_t stv_peripheral_scan_end(uint64_t now, uint8_t options);
 +uint64_t master_bus_time();
-+static uint64_t command_ready;
++static uint64_t command_ready, intback_irq_ready;
 
  static void command(uint8_t cmd) {
      switch (cmd) {
-@@ -373,12 +365,15 @@
+@@ -373,12 +365,18 @@
          break;
      case 0x10: {                             // INTBACK
          bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
 +        const uint64_t now = master_bus_time();
++        // The status response precedes the controller scan when both are requested.
++        const uint64_t status_ready = now + 261000;
 +        command_ready = peri ? stv_peripheral_scan_end(now, g_ireg[1])
-+                             : now + (status ? 261000 : 23000);
++                             : (status ? status_ready : now + 23000);
++        intback_irq_ready = status ? status_ready : command_ready;
          g_peri.clear();
          g_peri_pos = 0;
          if (status) {
@@ -192,7 +254,7 @@
              g_peri_pending = peri;
          } else if (peri) {
              collect_peripheral();
-@@ -402,7 +397,7 @@
+@@ -402,7 +400,7 @@
      if (off >= 0x01 && off <= 0x0D) return g_ireg[(off - 1) / 2];
      switch (off) {
      case 0x61: return g_sr;
@@ -201,7 +263,15 @@
      case 0x75: return stv_pins(0, g_port[5], g_port[9]);   // PDR1: direct mode when IOSEL1 is set
      case 0x77: return stv_pins(1, g_port[7], g_port[11]);                  // PDR2: nothing pulled low
      }
-@@ -426,8 +421,11 @@
+@@ -418,6 +416,7 @@
+             bool first = g_peri.empty();
+             if (first) collect_peripheral();
+             send_peripheral(first);
++            intback_irq_ready = command_ready;
+             g_irq = true;
+         } else if (off == 0x01 && g_peri_pending && (v & 0x40)) {   // break
+             g_peri_pending = false;
+@@ -426,8 +425,11 @@
          return;
      }
      switch (off) {
@@ -215,20 +285,29 @@
      }
      if (off >= 0x70) {
          g_port[off & 0xF] = uint8_t(v);
-@@ -444,6 +442,7 @@
+@@ -444,12 +446,13 @@
          std::memset(g_ireg, 0, sizeof g_ireg);
          std::memset(g_oreg, 0, sizeof g_oreg);
          std::memset(g_port, 0, sizeof g_port);
-+        command_ready = 0;
++        command_ready = intback_irq_ready = 0;
          g_sr = g_sf = 0;
          g_irq = g_peri_pending = g_oreg_peri = false;
          g_oreg[31] = 0x0D;
-@@ -466,6 +465,8 @@
+         stv_system_reset();
+     }
+-    if (g_irq) {
++    if (g_irq && master_bus_time() >= intback_irq_ready) {
+         g_irq = false;
+         scu_raise(IRQ_SMPC);
+     }
+@@ -466,6 +469,10 @@
      s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
      if (!s.loading || s.pos < s.data.size()) s(reset_field);
      else reset_field = 0;
 +    if (!s.loading || s.pos < s.data.size()) s(command_ready);
 +    else command_ready = 0;
++    if (!s.loading || s.pos < s.data.size()) s(intback_irq_ready);
++    else intback_irq_ready = 0;
      if (!s.loading) return;
      g_host_vblank = ~0ull;
      for (int p = 0; p < kPads; ++p) {

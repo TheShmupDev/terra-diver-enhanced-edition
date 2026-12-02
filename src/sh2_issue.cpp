@@ -64,8 +64,24 @@ struct Pipeline : TimingState {
             // A cartridge read fetches both halves, even for a byte read.
             bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
         } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
-            unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
+            const unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
+#ifdef TERRA_SATURN_COMBAT
             bus += write ? (size == 4 ? 4 : 2) : (fill ? 8 : 2) * read_clocks;
+#else
+            // The SCU accepts a posted write in two clocks. Its second half
+            // overlaps the CPU, but the next B-bus access waits for completion.
+            bus = std::max(bus, bbus_write_end);
+            if (write) {
+                const bool sound = physical < 0x05c00000;
+                const unsigned first = sound ? 17 : physical < 0x05e00000 ? 9 : 3;
+                const bool sprite_registers = physical >= 0x05d00000 && physical < 0x05e00000;
+                const unsigned second = sound ? 13 : sprite_registers ? 0 : 1;
+                bus += 2;
+                bbus_write_end = bus + first + (size == 4 ? second : 0);
+            } else {
+                bus += (fill ? 8 : 2) * read_clocks;
+            }
+#endif
         } else if ((physical & 0xffff0000) == 0x05fe0000) {
             bus += write ? 4 : 8;
         } else {
@@ -107,8 +123,10 @@ struct Pipeline : TimingState {
         } else if (region == 7) {
             if ((address & 0xffffffc0u) == 0xffffff00u) {
                 memory = std::max(memory, divide);
+#ifdef TERRA_SATURN_COMBAT
                 const unsigned offset = address & 0x1f;
                 if (write && (offset == 4 || offset == 0x14)) divide = memory + 40;
+#endif
             } else {
                 ++memory;
             }
@@ -172,7 +190,6 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
         master.fetch(target, true);
         return;
     }
-#ifdef TERRA_SATURN_COMBAT
     if ((opcode & 0xb00f) == 0x000f) {  // MAC.L / MAC.W read both post-increment operands.
         const unsigned width = opcode & 0x4000 ? 2 : 4;
         const unsigned m = (opcode >> 4) & 15, n = (opcode >> 8) & 15;
@@ -182,7 +199,6 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
         ++master.clock;
         return;
     }
-#endif
     const Instruction& ins = instructions[opcode];
     const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
     const auto operand = [&] {

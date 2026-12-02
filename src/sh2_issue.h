@@ -30,6 +30,7 @@ struct TimingState {
     unsigned fraction{};
     uint32_t next_pc{}, return_pc{};
     bool inhibit_interrupt{};
+    uint64_t bbus_write_end{};  // Completion of the last posted ST-V peripheral write.
 
     // The arcade format stores a bus remainder before the interrupt flag.
     // Both save formats use this same ordering for the pipeline itself.

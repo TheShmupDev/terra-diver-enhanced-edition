@@ -231,4 +231,6 @@ void stv_board_state(State& state) {
     if (!state.loading || state.pos < state.data.size()) state(p.inhibit_interrupt);
     else p.inhibit_interrupt = false;
     if (enhanced::active) state(enhanced::reserve);
+    if (!state.loading || state.pos < state.data.size()) state(p.bbus_write_end);
+    else p.bbus_write_end = 0;
 }
