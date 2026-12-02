@@ -24,8 +24,8 @@
  #include "oubu_devices.inc"
  
  static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
-+    if (s.export_title && x < 352 && y < 448) {
-+        p.rgb = rgb555(s.export_title[(y / 2) * 352 + x]);
++    if (s.export_title && x < 352 && y < (reg(0) & 0xc0 ? 448 : 224)) {
++        p.rgb = rgb555(s.export_title[(reg(0) & 0xc0 ? y / 2 : y) * 352 + x]);
 +        p.msb = true;
 +        return true;
 +    }
@@ -36,13 +36,18 @@
      if (s.device_hud && y < 32) {
          const int drawn = device_pixel(s, x, y, p);
          if (drawn >= 0) return drawn != 0;
-@@ -467,6 +481,12 @@
+@@ -467,6 +481,17 @@
      const bool sprite_window = (spctl & 0x30) == 0x10 && sprite_type >= 2 && sprite_type <= 7;
      std::array<Nbg, 4> screens;
      for (int n = 0; n < 4; ++n) setup_nbg(n, screens[n]);
 +    screens[0].export_title = saturn_options::title_image();
 +    static saturn_options::Page options;
 +    if (saturn_options::prepare(options)) {
++        if (options.crop_cover) {
++            screens[0].sx += 72 * screens[0].dx;
++            screens[0].dx /= 2;
++            screens[0].dy /= 2;
++        }
 +        screens[1].options_text = options.base.data();
 +        screens[3].options_text = options.active.data();
 +    }

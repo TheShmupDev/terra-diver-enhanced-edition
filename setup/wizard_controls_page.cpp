@@ -18,8 +18,7 @@ void Wizard::controls_page() {
         quick_controls.begin();
     }
     if (has_arcade && has_saturn) {
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Arcade / Enhanced", quick_arcade)) quick_arcade = true;
+        if (ImGui::RadioButton((std::string("ST-V Arcade / ") + terra_game_title).c_str(), quick_arcade)) quick_arcade = true;
         ImGui::SameLine();
         if (ImGui::RadioButton("Saturn", !quick_arcade)) quick_arcade = false;
     }

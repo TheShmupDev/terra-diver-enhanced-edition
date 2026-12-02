@@ -6,20 +6,20 @@ struct Aircraft {
 };
 
 constexpr Aircraft aircraft[] = {
-    {"Kaoru Yashida", "Toryu", "S.O.Q-004",
+    {"Kaoru Yashida", "Swordfish", "S.O.Q-004",
      "Kaoru, 24, heads Defense Section 2 of Jin-Sei Heavy Industry's Orbital Division. She leads the J.D.F. As computers grow more capable, she values instinct as much as planning. Her temper sometimes gets her into trouble. She rents company housing in Ota Ward and loves hamsters.",
-     "Jin-Sei built the fourth S.O.Q. as a general-purpose space fighter. The first three designs tested space flight, atmospheric flight and automatic aiming. Toryu was the first built for combat on Earth and in space, and for missions deep inside the solar system.",
-     "Toryu's firepower and versatility made it the face of the J.D.F. Repeated upgrades drew offers from advanced nations and foreign firms for aircraft and production rights. Chairman Mifune refused to turn the group into an arms maker. Only group units fly it.",
+     "Jin-Sei built the fourth S.O.Q. as a general-purpose space fighter. The first three designs tested space flight, atmospheric flight and automatic aiming. Swordfish was the first built for combat on Earth and in space, and for missions deep inside the solar system.",
+     "Swordfish's firepower and versatility made it the face of the J.D.F. Repeated upgrades drew offers from advanced nations and foreign firms for aircraft and production rights. Chairman Mifune refused to turn the group into an arms maker. Only group units fly it.",
      "18.8 m", "17.7 m", "10.5 m", "EI-DOU", "PINPOINT"},
-    {"Ryota Mikazuki", "Shiden", "S.O.Q-010",
+    {"Ryota Mikazuki", "Mackerel", "S.O.Q-010",
      "Ryota, 19, is a first-year member of Jin-Sei's Orbital Division, Defense Section 2. His skill and confidence often put him at odds with his superiors. Kaoru took him under her wing. Few know he is Chairman Mifune's illegitimate son. Ryota knows, and has mixed feelings about her.",
-     "The tenth S.O.Q. trades weight for agility. Its web lens was completely redesigned. Prototype eight became the basis for the orbital data-gathering Shiden. Its all-range weapon first served on prototype six, but that craft lacked engine power and put too much strain on its pilot.",
-     "Shiden alone carries micro-missile pods to offset its lighter armament. It weighs much less than Toryu or Hoga. A medium low-speed transport can lift it to high altitude. With one booster it can reach orbit under its own power from a high-altitude platform.",
+     "The tenth S.O.Q. trades weight for agility. Its web lens was completely redesigned. Prototype eight became the basis for the orbital data-gathering Mackerel. Its all-range weapon first served on prototype six, but that craft lacked engine power and put too much strain on its pilot.",
+     "Mackerel alone carries micro-missile pods to offset its lighter armament. It weighs much less than Swordfish or Scallop. A medium low-speed transport can lift it to high altitude. With one booster it can reach orbit under its own power from a high-altitude platform.",
      "20.1 m", "17.8 m", "11.4 m", "ALLRANGE", "BOU-RYU"},
-    {"Rika Kunimura", "Hoga", "S.O.Q-025",
+    {"Rika Kunimura", "Scallop", "S.O.Q-025",
      "Rika, 22, is a senior officer in Toyoda Defense Systems' Air Defense Division. Her flying talent and sharp tongue nearly got her sent to an outpost on the Moon. A sudden vacancy at head office brought her back to Section 2. She and Kaoru go back to school. Beneath her barbs, Rika cares deeply.",
-     "Jin-Sei built S.O.Q. number 25 for special orbital warfare, including satellite interception. Its intended deployment never left the planning stage. Hoga combines the weapons of Toryu and Shiden with technology from prototypes 21 to 24. It is the largest craft in the series.",
-     "Hoga carries the most ammunition and has the most powerful engines in the series. In theory its top speed exceeds that of any craft, armed commercial ships included, if structure is no limit. Its handling is so demanding that even test pilots doubted its use. Only the orbital defense unit flies it.",
+     "Jin-Sei built S.O.Q. number 25 for special orbital warfare, including satellite interception. Its intended deployment never left the planning stage. Scallop combines the weapons of Swordfish and Mackerel with technology from prototypes 21 to 24. It is the largest craft in the series.",
+     "Scallop carries the most ammunition and has the most powerful engines in the series. In theory its top speed exceeds that of any craft, armed commercial ships included, if structure is no limit. Its handling is so demanding that even test pilots doubted its use. Only the orbital defense unit flies it.",
      "19.0 m", "18.6 m", "12.4 m", "RANDOM", "MU-SOU"}
 };
 

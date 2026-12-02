@@ -10,7 +10,7 @@ struct Cell {
     uint8_t palette, scale, dx, dy;
 };
 using Plane = std::array<Cell, rows * columns>;
-struct Page { Plane base, active; };
+struct Page { Plane base, active; bool crop_cover = false; };
 
 static uint16_t name(unsigned bank, int x, int y) {
     return vw(bank + 2 * (64 * y + x));
@@ -134,6 +134,7 @@ static bool prepare(Page& page) {
     if (!roster::english) return false;
     const unsigned scene = ld8(roster::scene());
     if (scene == 8) return training_page(page);
+    if (scene == 14) return controls_demo(page);
     if (scene == 17) return special_page(page);
     if (scene != 16) return false;
     const auto title = name(labels, 2, 3);

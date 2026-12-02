@@ -10,7 +10,7 @@
 +arcade_oubu = false
 +
 +[online]
-+leaderboards = true
++leaderboards = false
 +replay_uploads = true
 +score_uploads = true
 +automatic_scores =

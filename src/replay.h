@@ -59,9 +59,9 @@ inline Tape read(const fs::path& path) {
     if (!in.read(reinterpret_cast<char*>(bytes.data()), size))
         throw std::runtime_error("Could not read the complete replay.");
     if (bytes[0] != 'T' || bytes[1] != 'D' || bytes[2] != 'R' || bytes[3] != 'P')
-        throw std::runtime_error("Choose a Terra Diver replay (.tdr).");
+        throw std::runtime_error("Choose a replay file (.tdr).");
     const bool enhanced = bytes[4] == 2;
-    if (!enhanced && bytes[4] != 1) throw std::runtime_error("Unsupported Terra Diver replay version.");
+    if (!enhanced && bytes[4] != 1) throw std::runtime_error("Unsupported replay file version.");
     auto read_little_endian = [&](size_t offset, unsigned width) {
         uint32_t value = 0;
         for (unsigned i = 0; i < width; ++i) value |= uint32_t(bytes[offset + i]) << (8 * i);

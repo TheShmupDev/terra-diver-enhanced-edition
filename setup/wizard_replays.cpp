@@ -80,7 +80,7 @@ void Wizard::watch_replay() {
         }
         if ((tape.rules & terra_replay::SaturnBullets) && !has_saturn) {
             show_page(Page::Files);
-            feedback = "Install the Saturn disc to watch this Enhanced replay with Saturn bullet graphics.";
+            feedback = "Install the Saturn disc to watch this replay with Saturn bullet graphics.";
             return;
         }
         launch(tape.arcade ? Game::Arcade : Game::Saturn, tape.oubu, selected_replay, false, tape.enhanced);
@@ -150,7 +150,7 @@ void Wizard::replays_page() {
     if (button("Leaderboard settings")) show_page(Page::LeaderboardSettings);
     if (has_arcade || has_saturn)
         body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
-    if (has_arcade && button("Record Enhanced Edition", true)) record_game(Game::Arcade, true);
+    if (has_arcade && button((std::string("Record ") + terra_game_title).c_str(), true)) record_game(Game::Arcade, true);
     if (has_saturn && button("Record Saturn", true)) record_game(Game::Saturn);
     if (has_arcade && has_saturn) ImGui::SameLine();
     if (has_arcade && button("Record ST-V Arcade", true)) record_game(Game::Arcade);

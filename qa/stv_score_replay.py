@@ -215,19 +215,34 @@ class StageReplay:
         return pad_field
 
 
+@contextmanager
+def native_campaign(args):
+    with tempfile.TemporaryDirectory() as temp:
+        settings = ORIGINAL_VIDEO
+        rules = getattr(args, 'enhanced', None)
+        command = ['--headless', '--save', '-', '--clock', CLOCK, '--cartridge', str(args.cartridge),
+                   '--cheat', 'STV:060BDA28=03']
+        if rules:
+            command.append('--enhanced')
+            if rules == 'stock':
+                settings = Path(temp) / 'stock-rules.ini'
+                settings.write_text(ORIGINAL_VIDEO.read_text() + '\n[game]\n'
+                                    'enhanced_bonus_step = false\nenhanced_bonus_cap = false\n'
+                                    'enhanced_bomb_stock = false\n')
+        with agent.start(str(args.binary), [*command, '--settings', str(settings)], temp) as game:
+            yield game
+
+
 def compare(args):
     stages = load_reference(args.reference, args.ship)
     tape = controller(args.ship, steady_fire=getattr(args, 'steady_fire', False))
     signatures = stage_signatures(args.cartridge)
-    command = ['--headless', '--settings', str(ORIGINAL_VIDEO), '--save', '-', '--clock', CLOCK, '--cartridge', str(args.cartridge),
-               '--cheat', 'STV:060BDA28=03']
     reports = []
     active = None
     last_pad = ''
     fixed = getattr(args, 'fixed_refresh', False)
     phase_field = 1 if fixed else stages[0].last_fields[0] - 1
-    with tempfile.TemporaryDirectory() as temp, agent.start(str(args.binary), command, temp) as game, \
-            video_trace(args.video_out) as video:
+    with native_campaign(args) as game, video_trace(args.video_out) as video:
         for field in range(1, LAST_FRAME + 1):
             if field == phase_field:
                 # The recorder returns at field end, after the visible picture.
@@ -265,6 +280,8 @@ def compare(args):
               f"{row['different_update_intervals']:,} differing update intervals, "
               f"clear {row['clear_refresh_delta']:+d} refreshes from original.", flush=True)
     result = dict(ship=args.ship, stages=reports)
+    if getattr(args, 'enhanced', None):
+        result.update(edition='Enhanced', enhanced_rules=args.enhanced)
     if fixed:
         result['controller_schedule'] = 'original_refresh'
     args.out.write_text(json.dumps(result, indent=2) + '\n')
@@ -287,6 +304,8 @@ if __name__ == '__main__':
         sub.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
         sub.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
         if mode == 'compare':
+            sub.add_argument('--enhanced', choices=('stock', 'default'),
+                             help='launch Enhanced with cartridge bomb rules or the Enhanced defaults')
             sub.add_argument('--fixed-refresh', action='store_true',
                              help='play the recorded buttons by refresh from boot and let the game choose each seed')
             sub.add_argument('--require-exact-timing', action='store_true',

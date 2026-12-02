@@ -54,7 +54,7 @@ void Wizard::picture_page() {
 void Wizard::ready_page() {
     if (has_arcade) {
         ImGui::PushFont(enhanced_font, 20);
-        const bool enhanced = button("Play Enhanced Edition", true, {-1, 52});
+        const bool enhanced = button(terra_play_label.c_str(), true, {-1, 52});
         ImGui::PopFont();
         if (enhanced) launch(Game::Arcade, false, {}, false, true);
         if (button("Play ST-V Arcade", false, {-1, 48})) launch(Game::Arcade, false);
@@ -65,7 +65,7 @@ void Wizard::ready_page() {
         bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
         if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
     }
-    if (has_arcade && ImGui::CollapsingHeader("Enhanced Edition settings")) {
+    if (has_arcade && ImGui::CollapsingHeader((std::string(terra_game_title) + " settings").c_str())) {
         auto option = [&](const char* label, const char* key, bool initial) {
             bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
             if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");

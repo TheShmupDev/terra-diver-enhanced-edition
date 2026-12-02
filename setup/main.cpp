@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 0;
     } catch (const std::exception &e) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Terra Diver setup", e.what(), nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, terra_game_title, e.what(), nullptr);
         SDL_Quit();
         return 1;
     }

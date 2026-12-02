@@ -27,11 +27,11 @@ void Wizard::draw() {
     ImGui::SetNextWindowSize(viewport->WorkSize);
     const float margin = std::max(20.f, (viewport->WorkSize.x - 790.f) / 2);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 18.f});
-    ImGui::Begin("Terra Diver setup", nullptr, ImGuiWindowFlags_NoDecoration |
+    ImGui::Begin("###setup", nullptr, ImGuiWindowFlags_NoDecoration |
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
 
-    terra_menu::heading("Terra Diver");
+    terra_menu::heading(terra_game_title);
     const bool playable = has_arcade || has_saturn;
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool first_setup = preferences.get("online", "automatic_scores", "").empty();

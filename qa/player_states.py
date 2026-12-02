@@ -1,5 +1,6 @@
 """Compare a live stage with repeated practise retries and a cold save-slot load."""
 import argparse
+import fcntl
 import hashlib
 from pathlib import Path
 import struct
@@ -63,6 +64,7 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
     original_config.write_text(f'[game]\n{speed_key} = {str(enhanced).lower()}\n')
     with open_game('original', original_config) as game:
         refused(game, 'load', 3)
+        refused(game, 'previous', 2)
         refused(game, 'practise', 1)
         game.step(3250 - game.vblank)
         # The disc can still be streaming the stage on the normal drive setting.
@@ -91,10 +93,13 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         action(game, 'save', 2)
         game.step(30)
         previous = (slots / 'slot-2.tds').read_bytes()
+        previous_point = snapshot(game)
+        refused(game, 'previous', 2)
         action(game, 'save', 2)
         game.step(60)
         expected = snapshot(game)
         assert (slots / 'slot-2.tds').read_bytes() != previous, 'Slot overwrite failed'
+        assert (slots / 'slot-2.previous.tds').read_bytes() == previous
         action(game, 'practise')
         game.step(70)
         practice = snapshot(game)
@@ -126,11 +131,15 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         game.step(expected[0] - game.vblank)
         assert snapshot(game) == expected
         refused(game, 'load', 3)
+        action(game, 'previous', 2)
+        game.step()
+        game.step(previous_point[0] - game.vblank)
+        assert snapshot(game) == previous_point
         for _ in range(2):
             action(game, 'retry')
             game.step()
-            game.step(expected[0] - game.vblank)
-            assert snapshot(game) == expected, 'Retry lost the loaded drill'
+            game.step(previous_point[0] - game.vblank)
+            assert snapshot(game) == previous_point, 'Retry lost the recovered drill'
         action(game, 'finish')
         assert game.step() < practice[0]
         game.step(practice[0] - game.vblank)
@@ -155,6 +164,10 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
     config = work / 'cold.ini'
     config.write_text(f'[game]\n{speed_key} = {str(not enhanced).lower()}\n')
     with open_game('cold', config) as game:
+        action(game, 'previous', 2)
+        game.step()
+        game.step(previous_point[0] - game.vblank)
+        assert snapshot(game) == previous_point, 'Cold recovery diverged'
         for slot in (99, 0):
             action(game, 'load', slot)
             game.step()
@@ -174,6 +187,28 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         (slots / 'slot-3.tds').write_bytes(corrupt)
         refused(game, 'load', 3)
         game.step()
+
+    with open_game('blocked-backup') as game:
+        action(game, 'load', 0)
+        game.step()
+        primary = slots / 'slot-0.tds'
+        before = primary.read_bytes()
+        (slots / 'slot-0.previous.tds').mkdir()
+        action(game, 'save', 0)
+        game.step(12)
+        assert primary.read_bytes() == before, 'Failed backup replaced the original slot'
+        assert not list(slots.glob('*.tmp*')), 'Failed backup left temporary files'
+        (slots / 'slot-0.previous.tds').rmdir()
+
+        with (slots / 'slot-0.tds.lock').open('ab') as competing_writer:
+            fcntl.flock(competing_writer, fcntl.LOCK_EX)
+            action(game, 'save', 0)
+            game.step(12)
+            assert primary.read_bytes() == before, 'Competing save replaced the slot'
+        action(game, 'save', 0)
+        game.step(12)
+        assert primary.read_bytes() != before, 'Saving stayed locked after the competing writer exited'
+        assert (slots / 'slot-0.previous.tds').read_bytes() == before
 
     # Original TDSTATE/1 files start directly with the machine part.
     header, data = (slots / 'slot-2.tds').read_bytes().split(b'\n', 1)

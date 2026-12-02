@@ -63,11 +63,11 @@ All three editions start with lag reduction and **Preview combat sprites** enabl
 
 In **Video options → Picture size**, **4:3 Fit** gives the largest 4:3 picture. **4:3 Integer** keeps that shape and uses a whole number of display rows per source scanline. **Square Pixels** scales the native pixel grid in whole steps. If the window is too small for 1×, the picture shrinks to fit.
 
-Both editions save high scores. Choose Japanese or English on the launcher’s **Play** tab or under **Language (restart required)** in the Esc menu. Restart the game to apply a change. English enables the cartridge’s export text on ST-V and translates the Saturn Options screen. When you load an ST-V slot saved in another language, a briefing already on screen finishes in its saved language. If you installed Ōbu, open **Esc → Experimental**, enable **Fourth ship (Obu)** and cycle past the third pilot. Each edition remembers its own setting. The launcher’s **Experimental** tab lets you download or import Ōbu and enable it per edition.
+All three editions save high scores. Choose Japanese or English on the launcher’s **Play** tab or under **Language (restart required)** in the Esc menu. Restart the game to apply a change. ST-V Arcade and Enhanced use the cartridge’s English export text. Saturn uses the English title artwork from the disc and translates Training, its pilot and mission files, Options, Special Settings and Sound History. When you load an ST-V slot saved in another language, a briefing already on screen finishes in its saved language. If you installed Ōbu, open **Esc → Experimental**, enable **Fourth ship (Obu)** and cycle past the third pilot. Each edition remembers its own setting. The launcher’s **Experimental** tab lets you download or import Ōbu and enable it per edition.
 
 ## In-game leaderboards
 
-Open **Esc → Online leaderboard** at any time to browse the verified scores while the game is paused. Press **Esc** or controller **B** to return to the pause menu. Raizing’s original ranking table and initials are local. If **Show in game** is enabled under **Experimental** in the launcher, the game alternates between that table and an online overlay after initials entry and during attract mode. Press **Tab** or click the controller’s **right stick** to switch manually. On the Internet board, **F3 / left shoulder** cycles editions and **F4 / right shoulder** cycles ships. The board opens on the current edition. Use **Left / Right** or the controller’s **D-pad** to show all runs, slowdown on, or slowdown off. Each row keeps its rank within the edition. If the service is offline, local scores remain available.
+Open **Esc → Online leaderboard** at any time to browse the verified scores while the game is paused. Press **Esc** or controller **B** to return to the pause menu. Raizing’s original ranking table and initials are local. **Show in game** defaults to off. If enabled under **Experimental** in the launcher, the game alternates between that table and an online overlay after initials entry and during attract mode. Press **Tab** or click the controller’s **right stick** to switch manually. On the Internet board, **F3 / left shoulder** cycles editions and **F4 / right shoulder** cycles ships. The board opens on the current edition. Use **Left / Right** or the controller’s **D-pad** to show all runs, slowdown on, or slowdown off. Each row keeps its rank within the edition. If the service is offline, local scores remain available.
 
 ## Replays
 
@@ -91,9 +91,10 @@ Press **Esc** or the controller’s **Back** button to pause. If the Saturn disc
 
 - Select a slot from **0–99**. Left and right move one slot. Page Up and Page Down, or the controller shoulders, move ten. New saves show the stage, gameplay update and rank so you can recognise the point. The game remembers your selection. **Load state** stays visible for empty slots and works with occupied slots, including after you quit and reopen the game. Each edition and Ōbu variant has its own slots.
 - During play, **F5** saves, **F8** loads, and **F6 / F7** select the previous or next slot. These shortcuts also work during Practise. For example, save just before a boss pattern with **F5**, then press **F8** to make that point your retry point. **F3** repeats it, and **Finish practise** still takes you back to your original run. Open **Controls** to change the keys or assign controller buttons.
+- If you overwrite a checkpoint, open the pause menu and choose **Load previous save in slot**. Each slot remembers one previous save across restarts. **F8** still loads the newest one.
 - New saves restore the **No slowdown** setting used when you captured the point. Older saves use your current setting.
 
-Practise attempts leave your regular high scores intact. After loading a slot, scores stay in memory until you quit. Relaunch for a fresh scoring run.
+Practise keeps your regular high scores intact, including when you load a different slot during a drill. Loading a slot outside Practise makes scores session-only until you quit. Relaunch for a fresh scoring run.
 
 ## How it runs natively
 

@@ -34,6 +34,7 @@ static std::string menu_help(MenuId id) {
     case M_CANCEL_WAIT: return "Cancel the pending practise session.";
     case M_PRACTISE_SETUP: return "Choose a stage, boss, ship and starting loadout.";
     case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_description : "This slot is empty.";
+    case M_LOAD_PREVIOUS: return previous_slot_description;
     case M_LOAD_POINT:
         if (slot_filled && player_state::practising) return slot_description + "  /  Load as your new retry point.";
         return slot_filled ? slot_description : "Choose an occupied slot to load a save.";
@@ -97,8 +98,8 @@ static void draw_menu() {
         SDL_SetRenderDrawColor(g_ren, c.r, c.g, c.b, c.a);
         SDL_RenderFillRect(g_ren, &r);
     });
-    const char* edition = enhanced::active ? "TERRA DIVER   /   ENHANCED EDITION" :
-                          roster::arcade ? "TERRA DIVER   /   ST-V ARCADE" : "TERRA DIVER   /   SEGA SATURN";
+    std::string edition = terra_game_title;
+    if (!enhanced::active) edition += roster::arcade ? "   /   ST-V Arcade" : "   /   Sega Saturn";
     menu_text(box(82, 10, 510, 22), edition, 16 * u, gold, true, UiAlign::Left);
     const char* title = practise_loadout ? "Starting loadout" : practise_screen ? "Practise setup" :
                         options_page ? menu_label(*options_page) : g_video_options ? "Picture" :

@@ -19,7 +19,7 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
-+enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_LOADOUT, M_LOADOUT_DONE, M_MENU_MUSIC, M_SCORE_BOARD };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_LOADOUT, M_LOADOUT_DONE, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS };
  #include "stv/enhanced_options.h"
  #include <bitset>
 @@ -655,5 +655,12 @@
@@ -42,9 +42,10 @@
 +static bool pause_music_available, pause_board_open;
  static int g_video_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
-@@ -760,6 +768,10 @@
+@@ -760,6 +768,11 @@
      case M_BUG_FIXES: return "Bug fixes";
      case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
++    case M_LOAD_PREVIOUS: return "Load previous save in slot";
 +    case M_SCORE_BOARD: return "Online leaderboard";
 +    case M_MENU_MUSIC: return "Menu music";
 +    case M_LOADOUT: return "Starting loadout";
@@ -78,7 +79,7 @@
 +                     {M_AFTER_SECTION, Control::Choice}, {M_BEGIN_STAGE, Control::Action}};
              if (player_state::practising) items.push_back({M_RETRY, Control::Action});
              else if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
-@@ -839,12 +849,15 @@
+@@ -839,12 +849,17 @@
                   {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
          if (enhanced::active) items.push_back({M_BUG_FIXES, Control::Action});
 -        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
@@ -88,8 +89,10 @@
 -            items.insert(items.begin() + 1, {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
 +        }
 +        if (player_state::slots_available()) {
-+            items.insert(items.begin() + (player_state::practising ? 3 : 1), {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
++            auto slots = items.insert(items.begin() + (player_state::practising ? 3 : 1), {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
                                               {M_LOAD_POINT, Control::Action}});
++            if (!previous_slot_description.empty())
++                items.insert(slots + 3, {M_LOAD_PREVIOUS, Control::Action});
          }
 +        if (practise_available()) items.insert(items.begin() + 1, {M_PRACTISE_SETUP, Control::Action});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
@@ -185,13 +188,16 @@
 +
  static void menu_activate(MenuId id) {
      switch (id) {
-@@ -953,7 +978,16 @@
+@@ -953,7 +978,19 @@
          break;
      case M_SHIP: case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
 +    case M_LOADOUT:
 +        loadout_parent_row = g_menu_at;
 +        practise_loadout = true;
 +        g_menu_at = 0;
++        break;
++    case M_LOAD_PREVIOUS:
++        if (player_state::load_previous(current_slot())) menu_close();
 +        break;
 +    case M_SCORE_BOARD: pause_board_open = true; break;
 +    case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
@@ -454,7 +460,7 @@
 +            (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
 +             ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false));
 +        if (back && page_ != Page::Play) { page_ = Page::Play; focus_page_ = true; }
-+        terra_menu::heading(page_ == Page::Play ? "Terra Diver" : page_ == Page::Controls ? "Controls" : "Picture & sound");
++        terra_menu::heading(page_ == Page::Play ? terra_game_title : page_ == Page::Controls ? "Controls" : "Picture & sound");
 +        if (focus_page_) {
 +            ImGui::SetKeyboardFocusHere();
 +            ImGui::SetNavCursorVisible(true);

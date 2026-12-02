@@ -24,7 +24,7 @@ struct Edition {
 };
 inline constexpr Edition saturn{"saturn", "Sega Saturn"};
 inline constexpr Edition stv{"stv", "ST-V Arcade"};
-inline constexpr Edition enhanced{"enhanced", "Enhanced Edition"};
+inline constexpr Edition enhanced{"enhanced", terra_game_title};
 inline constexpr Edition media{"media", "Saturn disc audio"};
 
 inline constexpr Edition games[] = {enhanced, stv, saturn};
@@ -94,7 +94,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
         ImGui::Begin("Editions", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        terra_menu::heading("Terra Diver");
+        terra_menu::heading(terra_game_title);
         for (int i = 0; i < count; ++i) {
             if (i == next) ImGui::SetKeyboardFocusHere();
             const bool music = std::string_view(editions[i].id) == media.id;
@@ -157,7 +157,7 @@ inline int arcade(const std::filesystem::path& folder, const std::vector<char*>&
     if (!fs::is_regular_file(program)) {
         const char* message = "Import the arcade cartridge and BIOS with port.py prepare-stv and select ST-V again.";
         std::fprintf(stderr, "%s\n", message);
-        if (graphical) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Terra Diver", message, nullptr);
+        if (graphical) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, terra_game_title, message, nullptr);
         return 2;
     }
     auto path8 = program.u8string();

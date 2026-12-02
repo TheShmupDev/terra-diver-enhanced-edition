@@ -31,7 +31,7 @@ def guide(platform=None):
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
             '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
             'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nDuring setup, leave Online highscores on and enter your leaderboard name. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
+            '3. Play\nDuring setup, keep the suggested leaderboard name, roll another or enter your own. Online highscores are on by default. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
             'Select Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'

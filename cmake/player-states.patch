@@ -105,7 +105,7 @@
 +
  void agent_poll() {
      if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
-@@ -116,5 +120,30 @@
+@@ -116,5 +120,32 @@
              return;
          }
 -        if (cmd == "sample-phase") {
@@ -133,7 +133,9 @@
 +            Action action = name == "save" ? Action::Save : name == "load" ? Action::Load :
 +                name == "practise" ? Action::Practise : name == "retry" ? Action::Retry :
 +                name == "finish" ? Action::Finish : Action::None;
-+            say(action != Action::None && player_state::request(action, slot) ? "ok" : "error unavailable");
++            const bool accepted = name == "previous" ? player_state::load_previous(slot) :
++                action != Action::None && player_state::request(action, slot);
++            say(accepted ? "ok" : "error unavailable");
 +        } else if (cmd == "sample-phase") {
              std::string phase;
              args >> phase;

@@ -43,7 +43,7 @@ void Wizard::browse(bool select_file, FileDialog action) {
     }
     static const SDL_DialogFileFilter filter{"Arcade ZIP", "zip"};
     static const SDL_DialogFileFilter ps_filter{"PlayStation disc (ISO, CUE or BIN)", "iso;cue;bin"};
-    static const SDL_DialogFileFilter replay_filter{"Terra Diver replay", "tdr"};
+    static const SDL_DialogFileFilter replay_filter{"Replay (.tdr)", "tdr"};
     if (action == FileDialog::ImportReplay)
         SDL_ShowOpenFileDialog(picked, &selection, window, &replay_filter, 1, nullptr, false);
     else if (action == FileDialog::ExportReplay) {

@@ -8,7 +8,13 @@
 #include "combat_timing.h"
 #include "replay.h"
 #include <fstream>
+#include <memory>
 #include <random>
+#ifdef _WIN32
+#include <share.h>
+#else
+#include <sys/file.h>
+#endif
 
 void agent_state_restored();
 
@@ -17,7 +23,7 @@ namespace fs = std::filesystem;
 static std::vector<uint8_t> checkpoint, disk_state;
 static int selected_slot;
 static uint64_t requested_at;
-static bool assisted;
+static bool assisted, loading_previous;
 
 bool protect_scores() { return practising || assisted || practise::phase == practise::Phase::Waiting; }
 
@@ -49,7 +55,7 @@ static const char* edition() {
 #endif
 }
 
-static fs::path slot_path(int slot) {
+static fs::path slot_path(int slot, bool previous = false) {
     fs::path folder;
     auto save = terra_replay::local_save.empty() ? fs::u8path(g_cfg.save) : terra_replay::local_save;
     if (!save.empty() && save != "-") {
@@ -60,7 +66,7 @@ static fs::path slot_path(int slot) {
         if (root.empty()) return {};
         folder = fs::u8path(root) / "TerraDiver" / "states";
     }
-    return folder / edition() / ("slot-" + std::to_string(slot) + ".tds");
+    return folder / edition() / ("slot-" + std::to_string(slot) + (previous ? ".previous.tds" : ".tds"));
 }
 
 bool slots_available() {
@@ -96,8 +102,8 @@ struct TrainingPoint {
 };
 static_assert(sizeof(TrainingPoint) == 5 * sizeof(uint32_t));
 
-std::string slot_description(int slot) {
-    const auto path = slot_path(slot);
+std::string slot_description(int slot, bool previous) {
+    const auto path = slot_path(slot, previous);
     std::error_code error;
     if (!fs::is_regular_file(path, error)) return {};
     std::ifstream in(path, std::ios::binary);
@@ -122,6 +128,20 @@ static bool write_slot(const std::vector<uint8_t>& bytes) {
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
     if (ec) return false;
+    // Serialise publishers across game processes. The OS releases the lock
+    // if a game exits mid-save. Other slots and readers remain available.
+    auto lock_path = path;
+    lock_path += ".lock";
+#ifdef _WIN32
+    FILE* file = _wfsopen(lock_path.c_str(), L"ab", _SH_DENYRW);
+#else
+    FILE* file = std::fopen(lock_path.c_str(), "ab");
+#endif
+    std::unique_ptr<FILE, decltype(&std::fclose)> lock(file, std::fclose);
+    if (!lock) return false;
+#ifndef _WIN32
+    if (flock(fileno(file), LOCK_EX | LOCK_NB) != 0) return false;
+#endif
     auto temp = path;
     temp += "." + std::to_string(std::random_device{}()) + ".tmp";
     std::ofstream out(temp, std::ios::binary);
@@ -130,14 +150,27 @@ static bool write_slot(const std::vector<uint8_t>& bytes) {
     out.write(reinterpret_cast<const char*>(&crc), sizeof crc);
     out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     out.close();
-    if (out) fs::rename(temp, path, ec);
+    if (out && fs::exists(path, ec)) {
+        auto backup_temp = temp;
+        backup_temp += ".previous";
+        // Slots are immutable after publication. A hard link keeps recovery
+        // cheap and a copy supports volumes without hard links.
+        fs::create_hard_link(path, backup_temp, ec);
+        if (ec) fs::copy_file(path, backup_temp, fs::copy_options::none, ec);
+        if (!ec) fs::rename(backup_temp, slot_path(selected_slot, true), ec);
+        // POSIX rename can succeed without unlinking the source when both
+        // names already point to the same inode (retry after an interruption).
+        std::error_code ignored;
+        fs::remove(backup_temp, ignored);
+    }
+    if (out && !ec) fs::rename(temp, path, ec);
     if (out && !ec) return true;
     fs::remove(temp, ec);
     return false;
 }
 
-static bool read_slot() {
-    std::ifstream in(slot_path(selected_slot), std::ios::binary | std::ios::ate);
+static bool read_slot(bool previous) {
+    std::ifstream in(slot_path(selected_slot, previous), std::ios::binary | std::ios::ate);
     const auto size = in.tellg();
     const auto tag = signature();
     const auto prefix = std::streamoff(tag.size() + sizeof(uint32_t));
@@ -167,7 +200,7 @@ static void capture_here() {
         std::vector<uint8_t> bytes;
         dump(bytes);
         if (write_slot(bytes)) notice("Saved to slot " + std::to_string(selected_slot));
-        else notice("Could not save state", "Check free space and write access.");
+        else notice("Could not save state", "Check free space, write access and other open games.");
     }
     serializing = false;
 }
@@ -189,7 +222,7 @@ static void training_state(State& s) {
     }
 }
 
-bool request(Action action, int slot) {
+static bool request_state(Action action, int slot, bool previous) {
     if (!available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
     if ((action == Action::Retry || action == Action::Finish) && !practising) return false;
     if (action == Action::Practise && practising) return false;
@@ -197,7 +230,7 @@ bool request(Action action, int slot) {
     if (practise::phase == practise::Phase::Waiting && !practising) return false;
     if (practise::preparing() && action != Action::Finish) return false;
     selected_slot = slot;
-    if (action == Action::Load && !read_slot()) {
+    if (action == Action::Load && !read_slot(previous)) {
         notice("Could not load slot " + std::to_string(slot), "The slot is empty, damaged or incompatible.");
         return false;
     }
@@ -212,8 +245,12 @@ bool request(Action action, int slot) {
     if (action == Action::Load || action == Action::Practise) end_ranked_play();
     requested_at = sat_vblanks();
     pending = action;
+    loading_previous = previous;
     return true;
 }
+
+bool request(Action action, int slot) { return request_state(action, slot, false); }
+bool load_previous(int slot) { return request_state(Action::Load, slot, true); }
 
 static void poll() {
     if (practise::phase == practise::Phase::Playing && practise::repeat_section && pending == Action::None &&
@@ -243,6 +280,7 @@ static void poll() {
 }
 
 uint32_t resume_game() {
+    const char* loaded = loading_previous ? "Loaded previous save in slot " : "Loaded slot ";
     if (pending == Action::Finish) {
         practising = false;
         checkpoint.clear();
@@ -262,11 +300,11 @@ uint32_t resume_game() {
         if (practise::origin.empty()) practise::origin = std::move(checkpoint);
         checkpoint = std::move(disk_state);
         practise::mark_section();
-        notice("Loaded slot " + std::to_string(selected_slot), "This is your new practise retry point.");
+        notice(loaded + std::to_string(selected_slot), "This is your new practise retry point.");
     } else {
         assisted = true;
         disk_state.clear();
-        notice("Loaded slot " + std::to_string(selected_slot), "High scores are kept for this session only.");
+        notice(loaded + std::to_string(selected_slot), "High scores are kept for this session only.");
     }
     // Both translated dispatchers originally entered from outside combat.
     // Recreate their outer timing scope before they latch their instruction

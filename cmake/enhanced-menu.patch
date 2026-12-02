@@ -67,9 +67,9 @@
 -    case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" : "Play ST-V Arcade";
 +    case M_RESTART: return options_page ? "Restart to apply changes" : "Restart game";
 +    case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" :
-+        terra_session::other_enhanced ? "Play Enhanced Edition" : "Play ST-V Arcade";
++        terra_session::other_enhanced ? terra_play_label.c_str() : "Play ST-V Arcade";
 +    case M_ARCADE_VARIANT: return (enhanced::active || (!roster::arcade && terra_session::other_enhanced)) ?
-+        "Play ST-V Arcade" : "Play Enhanced Edition";
++        "Play ST-V Arcade" : terra_play_label.c_str();
      case M_NO_SLOWDOWN: return "No slowdown";
      case M_QUIT: return "Quit";
 @@ -800,11 +816,21 @@

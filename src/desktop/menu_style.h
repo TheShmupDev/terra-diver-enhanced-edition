@@ -1,5 +1,6 @@
 #pragma once
 #include "pause_theme.h"
+#include "app_identity.h"
 #include "menu_favicon.h"
 #include "imgui.h"
 
@@ -36,7 +37,9 @@ inline void heading(const char* title) {
     });
     ImGui::Dummy({size, size});
     ImGui::SameLine();
+    ImGui::PushTextWrapPos(0);
     ImGui::TextUnformatted(title);
+    ImGui::PopTextWrapPos();
     ImGui::PopFont();
 }
 }

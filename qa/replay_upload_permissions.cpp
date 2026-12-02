@@ -64,13 +64,16 @@ int main(int argc, char** argv) {
         }
         fresh.save_leaderboard_profile(true, "First Pilot");
         const auto first_queue = fresh.score_queue();
-        if (!fs::is_directory(first_queue) || !fresh.online_enabled("leaderboards"))
-            throw std::runtime_error("Completing default setup failed to enable the online features");
+        if (!fs::is_directory(first_queue) || fresh.online_enabled("leaderboards"))
+            throw std::runtime_error("Default ranked setup should enable submissions with the in-game overlay off");
         setup::Preferences reopened(profile_file);
+        reopened.set("online", "leaderboards", "true");
         reopened.save_leaderboard_profile(true, "New Pilot");
         setup::Preferences renamed(profile_file);
         if (renamed.leaderboard_name() != "New Pilot" || renamed.score_queue() != first_queue)
             throw std::runtime_error("Renaming must persist and preserve pending submissions");
+        if (!renamed.online_enabled("leaderboards"))
+            throw std::runtime_error("Saving the board name lost the chosen overlay setting");
         auto pending_dir = first_queue / "pending";
         fs::create_directories(pending_dir);
         fs::copy_file(replay, pending_dir / "run.tdr");
@@ -87,6 +90,8 @@ int main(int argc, char** argv) {
         opted_out.save_leaderboard_profile(true, "New Pilot");
         if (opted_out.score_queue().empty() || opted_out.score_queue() == first_queue)
             throw std::runtime_error("Opting back in must exclude abandoned uploads");
+        if (opted_out.online_enabled("leaderboards"))
+            throw std::runtime_error("Enabling uploads also enabled the in-game overlay");
         setup::write_settings_file(profile_file, "[online]\nreplay_uploads=false\nboard_name=\n[replays]\npilot=Old Pilot\n");
         setup::Preferences legacy(profile_file);
         if (legacy.ranked_by_default() || legacy.leaderboard_name() != "Old Pilot")

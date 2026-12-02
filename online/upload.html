@@ -1,9 +1,10 @@
-<p>Upload an Enhanced Edition, ST-V Arcade or Sega Saturn recording to share it with anyone who owns the same edition. Downloads open after the verifier observes player-controlled gameplay and reaches the final frame. Record your run using the game’s normal controls.</p>
-<p>Anyone with the link can access a shared replay. If you choose the leaderboard, your pilot name, eligible score and replay are public. Use a nickname. <a href="/privacy#replays">How we use replays and handle removal requests</a>.</p>
+<p>Share a Terra Diver replay from Saturn, ST-V or Enhanced Edition. Downloads open after the run is verified.</p>
+<p>Your leaderboard name, score and replay will be public. Turn off score submission for an unlisted replay that anyone with the link can watch. <a href="/privacy#replays">Replay privacy and removal</a></p>
 <noscript><p>The browser uploader needs JavaScript. You can also select a recording in the launcher’s Replays menu and choose Share &amp; copy link.</p></noscript>
 <form id="upload">
 <label>Replay file <input type="file" name="tape" accept=".tdr" required></label>
-<label><input type="checkbox" name="ranked"> Submit my score to the public leaderboard</label>
+<label><input type="checkbox" name="ranked" checked> Submit my score to the public leaderboard</label>
 <label id="pilot-label" hidden>Pilot name (up to 20 letters, numbers, spaces, dots, underscores or hyphens) <input name="pilot" maxlength="20" pattern="[A-Za-z0-9 ._\-]{1,20}" disabled></label>
+<button type="button" id="suggest-pilot" hidden>Suggest another name</button>
 <label id="remember-label" hidden><input type="checkbox" name="remember"> Use and remember my pilot name on this device</label>
 <button type="submit" disabled>Get share link</button></form><output aria-live="polite"></output><script src="/share.js"></script>

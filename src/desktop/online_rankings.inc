@@ -8,7 +8,7 @@ static void notify_highscore(const score_notice::Notice& message);
 
 namespace terra_scores {
 constexpr const char* edition_keys[] = {"saturn", "stv", "enhanced"};
-constexpr const char* edition_labels[] = {"Saturn", "ST-V", "Enhanced"};
+constexpr const char* edition_labels[] = {"Saturn", "ST-V", terra_game_title};
 constexpr const char* ship_keys[] = {"all", "toryu", "shiden", "hoga", "oubu"};
 constexpr const char* ship_labels[] = {"All ships", "Toryu", "Shiden", "Hoga", "Obu"};
 

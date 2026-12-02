@@ -3,14 +3,19 @@ const upload = document.querySelector("#upload");
 if (upload) {
     const pilot = upload.elements.pilot;
     const remember = upload.elements.remember;
-    upload.querySelector("button").disabled = false;
+    upload.querySelector('button[type="submit"]').disabled = false;
     const pick = names => names[Math.floor(Math.random() * names.length)];
-    const generated = pick(["Admiral", "Captain", "Cosmic", "Turbo", "Wobbly", "Major", "Sneaky", "Orbital"]) +
-        " " + pick(["Waffle", "Turnip", "Crouton", "Noodle", "Pickle", "Muffin", "Teapot", "Pudding"]);
+    const suggest = () => pick(["Cosmic", "Lunar", "Orbital", "Solar", "Turbo", "Silver", "Amber", "Nova",
+        "Neon", "Crimson", "Golden", "Copper", "Stray", "Polar", "Lucky", "Silent"]) + " " +
+        pick(["Comet", "Falcon", "Kestrel", "Wasp", "Heron", "Sparrow", "Badger", "Mantis",
+            "Lynx", "Kite", "Raven", "Finch", "Orca", "Gecko", "Moth", "Swift"]) + (1000 + Math.floor(Math.random() * 9000));
+    const reroll = document.querySelector("#suggest-pilot");
+    let generated = suggest();
     pilot.value = generated;
     const update = () => {
         const ranked = upload.elements.ranked.checked;
         pilot.disabled = !ranked;
+        reroll.hidden = !ranked;
         document.querySelector("#pilot-label").hidden = !ranked;
         document.querySelector("#remember-label").hidden = !ranked;
     };
@@ -20,6 +25,11 @@ if (upload) {
             try { localStorage.setItem("terra-pilot", pilot.value); } catch {}
         }
     };
+    reroll.addEventListener("click", () => {
+        generated = suggest();
+        pilot.value = generated;
+        save();
+    });
     remember.addEventListener("change", () => {
         try {
             if (remember.checked) {
@@ -39,7 +49,7 @@ if (upload) {
 upload?.addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
-    const button = form.querySelector("button");
+    const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     output.textContent = "Uploading replay…";
     try {

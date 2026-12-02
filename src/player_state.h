@@ -19,6 +19,7 @@ uint32_t resume_game();
 bool protect_scores();
 bool can_capture();
 bool slots_available();
-std::string slot_description(int slot);
+std::string slot_description(int slot, bool previous = false);
+bool load_previous(int slot);
 void host_restored();
 }

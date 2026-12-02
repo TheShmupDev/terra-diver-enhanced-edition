@@ -1,4 +1,4 @@
-"""Exercise both languages, the Saturn Options screens, title return and boss announcements."""
+"""Exercise Japanese and English gameplay across all three editions and the Saturn menus."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -78,6 +78,27 @@ def check_options(saturn, cue, settings, out):
         check('balance', (80, 324, 335, 358), '757ebfaad99d6cc3')
 
 
+def check_training(saturn, cue, settings, out):
+    args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
+            '--save', '-', '--settings', str(settings), '--input', '1450:START,1454:,1670:START,1674:']
+    with agent.start(str(saturn), args, str(out)) as game:
+        def tap(button, wait):
+            game.pad(button)
+            game.step(4)
+            game.pad('')
+            game.step(wait)
+
+        game.step(1780 - game.vblank)
+        tap('DOWN', 30)
+        tap('A', 260)
+        game.frame().save_png(out / 'training.png')
+        check_region(out / 'training.png', (16, 24, 160, 74), '9a0a7ae6d4c1a6c3')
+        tap('DOWN', 30)
+        tap('A', 350)
+        game.frame().save_png(out / 'pilot-file.png')
+        check_region(out / 'pilot-file.png', (174, 90, 347, 295), '63456b5bc395c27b')
+
+
 def check_arcade(arcade, cartridge, inputs, root):
     args = ['--cartridge', str(cartridge), '--headless', '--clock', CLOCK]
     settings = root / 'arcade-language.ini'
@@ -146,6 +167,7 @@ def verify(saturn, cue, arcade, cartridge, root):
     editions = [
         ('Saturn', [saturn, '--cue', cue, '--fast-drive'], route, 1960, 2630),
         ('ST-V', [arcade, '--cartridge', cartridge], arcade_inputs, 2200, 2880),
+        ('Enhanced', [arcade, '--enhanced', '--cartridge', cartridge], arcade_inputs, 2200, 2880),
     ]
     settings = root / 'settings.ini'
     for language, profile in [('Japanese', '[display]\nvsync = off\n'),
@@ -200,8 +222,9 @@ def verify(saturn, cue, arcade, cartridge, root):
             crop = Image.frombytes('RGB', (frame.width, frame.height), frame.rgb).crop((10, 31, 345, 116))
             lettering.append(bytes(crop.getpixel((x, y)) in ((248, 248, 248), (248, 0, 0))
                                    for y in range(crop.height) for x in range(crop.width)))
-    assert sum(lettering[0]) > 4500 and lettering[0] == lettering[1], 'Stage 1 English boss lettering'
+    assert sum(lettering[0]) > 4500 and len(set(lettering)) == 1, 'Stage 1 English boss lettering'
     check_options(saturn, cue, settings, root / 'saturn-options')
+    check_training(saturn, cue, settings, root / 'saturn-training')
     # Loading a gameplay slot on a fresh process skips the title font upload.
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
             '--settings', str(settings), '--save', str(root / 'slot-profile')]

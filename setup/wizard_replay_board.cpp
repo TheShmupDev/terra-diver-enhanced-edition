@@ -79,7 +79,8 @@ void Wizard::online_replays_page() {
     ImGui::Spacing();
     body_text("Single-credit high scores");
     ImGui::BeginDisabled(board_request.valid());
-    const bool edition_changed = ImGui::Combo("Edition", &board_edition, "ST-V Arcade\0Sega Saturn\0Enhanced Edition\0");
+    static constexpr const char* names[] = {"ST-V Arcade", "Sega Saturn", terra_game_title};
+    const bool edition_changed = ImGui::Combo("Edition", &board_edition, names, IM_ARRAYSIZE(names));
     const bool settings_changed = ImGui::Combo("Settings", &board_settings,
         "All settings\0Slowdown on\0Slowdown off\0Original roster and timing\0Four-ship roster\0Reduced lag\0Bonus step fix\0Bonus cap\0Extended bomb stock\0");
     const char* levels[] = {"All levels", "1", "2", "3", "4", "5", "6", "7", "8"};
