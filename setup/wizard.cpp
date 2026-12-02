@@ -204,7 +204,8 @@ bool Wizard::poll_running_game() {
     game_process = nullptr;
     std::error_code ignored_notice;
     // The game can exit between the launcher publishing a toast and its next frame.
-    if (fs::remove(game_notice_file, ignored_notice)) toast_until = SDL_GetTicks() + 4000;
+    if (fs::remove(game_notice_file, ignored_notice))
+        toast_until = SDL_GetTicks() + 1000 * score_notice::display_seconds(score_toast.icon);
     game_notice_file.clear();
     preferences = Preferences(files.home / "settings.ini");
     load_choices();

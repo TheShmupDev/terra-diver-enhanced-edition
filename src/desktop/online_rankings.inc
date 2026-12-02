@@ -177,6 +177,10 @@ static void draw() {
         edition = 0;
 #endif
     }
+    if (terra_replay::new_local_score) {
+        notify_highscore(score_notice::pending(terra_replay::new_local_score));
+        terra_replay::new_local_score = 0;
+    }
     poll_score_toast();
     poll_request();
     if (!pause_board_open && (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards"))) {

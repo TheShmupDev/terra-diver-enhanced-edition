@@ -32,7 +32,7 @@ static std::string menu_help(MenuId id) {
                                                            : "Carry your remaining ships and bombs into the next stage.";
     case M_BEGIN_STAGE: return "Launch " + std::string(choice_name(M_SHIP, choice_at(M_SHIP))) + " into stage " +
                                 std::to_string(practise_options.stage) + (practise_options.boss ? " at the boss." : " from the start.");
-    case M_RETRY: return "Restart this attempt from your practise point.";
+    case M_RETRY: return "Restart the selected stage or boss with your starting loadout.";
     case M_CANCEL_WAIT: return "Cancel the pending practise session.";
     case M_PRACTISE_SETUP: return "Choose a stage, boss, ship and starting loadout.";
     case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_description : "This slot is empty.";

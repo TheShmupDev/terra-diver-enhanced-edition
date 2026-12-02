@@ -16,19 +16,20 @@ static constexpr uint32_t power = 0x060c5572, spare_lives = 0x060c55ac, bombs = 
 static constexpr uint32_t tasks = 0x0607def8, update_objects = 0x06013e60;
 #endif
 static Options options;
-// The Saturn boss announcement streams from disc. Switch drills from the
-// loaded practise stage, before that transfer starts.
-#ifndef TERRA_STATE_ARCADE
-static std::vector<uint8_t> boss_stage_start;
-#endif
 static bool changing_stage;
 static uint64_t load_field;
 static uint8_t regular_spawn_bombs;
 static uint32_t checkpoint_stage;
 
-void mark_section() {
-    checkpoint_stage = ld32(stage_index);
-    phase = Phase::Playing;
+bool setting_up_boss() {
+    return options.boss && (phase == Phase::Waiting || preparing());
+}
+
+float boss_progress() {
+    if (phase != Phase::SeekingBoss) return 0;
+    // The briefing time varies slightly with frame timing and midbosses.
+    constexpr unsigned entrance_updates[] = {4500, 5800, 8750, 7300, 6480, 19000};
+    return std::min(.99f, float(ld32(tick)) / entrance_updates[options.stage - 1]);
 }
 
 bool front_end() {
@@ -93,7 +94,8 @@ static void capture_section() {
     serializing = true;
     dump(checkpoint);
     serializing = false;
-    mark_section();
+    checkpoint_stage = ld32(stage_index);
+    phase = Phase::Playing;
     capture = nullptr;
     notice("Practising stage " + std::to_string(options.stage) + (options.boss ? " boss" : ""));
 }
@@ -109,6 +111,19 @@ static void protect_ships(bool protect) {
     }
 }
 
+static bool streaming_stage_art() {
+#ifndef TERRA_STATE_ARCADE
+    // Rev A allocates both asynchronous disc readers in slots 7–13.
+    // Let them finish before the stage loader changes the disc directory.
+    for (unsigned slot = 7; slot < 14; ++slot) {
+        const auto task = tasks + slot * 192;
+        const auto callback = ld32(task + 4);
+        if (ld8(task) && (callback == 0x060135c4 || callback == 0x060136b0)) return true;
+    }
+#endif
+    return false;
+}
+
 static void seek_boss() {
     if (sat_in_interrupt() || !player_slave_parked() || !can_capture()) return;
     if (boss_announced) {
@@ -120,33 +135,31 @@ static void seek_boss() {
     // Both guests call their object update several times per draw in their
     // own fast-forward path. Run bounded batches up to the boss briefing,
     // leaving the outer loop to service video, disc, audio and host input.
+    // The opening palette and scrolling layers initialise on displayed fields.
+    // Give them the first three seconds of stage time at the normal cadence.
+    protect_ships(true);
+    if (ld32(tick) <= 180) return;
     const auto saved = g_master;
     terra_timing::CombatLoop timing;
     timing.select(g_master, false);
     terra_timing::fast_combat = true;
-    for (int i = 0; i < 64 && !boss_announced && can_capture(); ++i) {
+    for (int i = 0; i < 64; ++i) {
+        if (phase != Phase::SeekingBoss || boss_announced || !can_capture() || streaming_stage_art()) break;
         protect_ships(true);
         sh2_call(g_master, update_objects);
     }
     const int budget = g_master.budget;
     g_master = saved;
     g_master.budget = budget;
-    protect_ships(true);
+    if (phase == Phase::SeekingBoss) protect_ships(true);
 }
 
 static void stage_ready() {
     if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
     if (ld32(stage_index) != unsigned(options.stage - 1) || ld32(tick) < 2) return;
     st8(spawn_bombs, regular_spawn_bombs);
-#ifndef TERRA_STATE_ARCADE
-    boss_stage_start.clear();
     if (options.boss) {
-        serializing = true;
-        dump(boss_stage_start);
-        serializing = false;
-    }
-#endif
-    if (options.boss) {
+        load_field = sat_vblanks();
         boss_announced = false;
         phase = Phase::SeekingBoss;
         capture = seek_boss;
@@ -156,6 +169,7 @@ static void stage_ready() {
 
 static void begin_stage() {
     if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
+    if (streaming_stage_art()) return;
     practising = true;
     phase = Phase::Loading;
     load_field = sat_vblanks();
@@ -186,11 +200,11 @@ bool start(Options selected) {
         return false;
     if (!practising && !can_capture() && !front_end()) return false;
     options = selected;
+    if (phase == Phase::Waiting) return true;
     if (practising) {
         // Re-enter from a live ship even when the current attempt has ended.
-        changing_stage = true;
-        capture = nullptr;
-        return request(Action::Retry);
+        changing_stage = request(Action::Retry);
+        return changing_stage;
     }
     end_ranked_play();
     phase = Phase::Waiting;
@@ -199,8 +213,8 @@ bool start(Options selected) {
 }
 
 void cancel_wait() {
-    if (phase == Phase::Waiting && !practising) {
-        phase = Phase::Off;
+    if (phase == Phase::Waiting) {
+        phase = practising ? Phase::Playing : Phase::Off;
         capture = nullptr;
     }
 }

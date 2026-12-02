@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
+#include "../src/desktop/launcher_menu.h"
 #include <algorithm>
 
 namespace setup {
@@ -115,7 +116,7 @@ void Wizard::files_page() {
                         (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     if (fresh || resume) {
         body_text("Download the game files for Enhanced Edition, ST-V Arcade and Sega Saturn.");
-        if (button(resume ? "Resume download" : "Download", true, {-1, 52}))
+        if (terra_launcher::action(resume ? "Resume download" : "Download", true, 52))
             begin_quick_install();
         if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
             if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;

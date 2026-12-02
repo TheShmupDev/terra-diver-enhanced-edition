@@ -150,13 +150,14 @@
 +#include <array>
  #include "online_card.h"
  #include "pace.h"
-@@ -61,6 +65,9 @@
+@@ -61,6 +65,10 @@
  static bool g_paced;
 
 -bool host_wants_frame() { return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0); }
 -uint16_t host_pad(int slot) { return g_buttons[slot]; }
 +bool host_wants_frame() {
-+    if (enhanced::quick_boot || practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 120 == 0;
++    if (practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 8 == 0;
++    if (enhanced::quick_boot) return g_win && sat_vblanks() % 120 == 0;
 +    return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
 +}
 +uint16_t host_pad(int slot) { return practise::phase == practise::Phase::SeekingBoss ? 0 : g_buttons[slot]; }
@@ -320,7 +321,7 @@
 +    case M_SLOT: return slot_filled ? "Save slot (occupied)" : "Save slot (empty)";
 +    case M_SAVE_POINT: return slot_filled ? "Save state (overwrite)" : "Save state";
 +    case M_LOAD_POINT: return "Load state";
-+    case M_RETRY: return "Retry practise point";
++    case M_RETRY: return "Retry practise section";
      case M_CONTROLS: return "Controls";
      case M_RESUME: return "Keep playing";
 @@ -689,5 +752,5 @@
@@ -550,9 +551,9 @@
 @@ -1142,4 +1306,6 @@
          if (menu_button_shown()) draw_menu_button();
      }
-+    draw_boss_preparation();
 +    if (!g_menu_open) draw_slot_indicator();
      draw_notice();
++    draw_boss_preparation();
      if (g_quitting) {
 @@ -1215,9 +1381,21 @@
  }

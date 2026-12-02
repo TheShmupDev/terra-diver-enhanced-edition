@@ -254,9 +254,6 @@ static void poll() {
         if (seeking) practise::protect_ships(false);
         else st8(practise::spawn_bombs, practise::regular_spawn_bombs);
         capture = nullptr;
-#ifndef TERRA_STATE_ARCADE
-        practise::boss_stage_start.clear();
-#endif
         checkpoint.clear();
         practising = false;
         assisted = true;
@@ -268,10 +265,6 @@ static void poll() {
         // Legacy snapshots predate the optional speed part.
         terra_timing::fast_combat = terra_timing::no_slowdown;
         g_going_back = pending == Action::Load ? &disk_state : &checkpoint;
-#ifndef TERRA_STATE_ARCADE
-        if (practise::changing_stage && !practise::boss_stage_start.empty())
-            g_going_back = &practise::boss_stage_start;
-#endif
         throw StateRewind{};
     }
     if (sat_vblanks() - requested_at > 180) {
@@ -288,13 +281,10 @@ uint32_t resume_game() {
         practise::phase = practise::Phase::Waiting;
         capture = practise::begin_stage;
     } else if (pending == Action::Retry) {
-        notice("Practise point restarted");
+        notice("Practise section restarted");
     } else {
         practising = false;
         practise::phase = practise::Phase::Off;
-#ifndef TERRA_STATE_ARCADE
-        practise::boss_stage_start.clear();
-#endif
         checkpoint.clear();
         assisted = true;
         disk_state.clear();

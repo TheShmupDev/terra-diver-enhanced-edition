@@ -151,6 +151,23 @@ namespace terra_replay {
 inline fs::path score_queue, local_save;
 inline uint16_t last_score_scene = 0xffff;
 inline uint32_t best_score = 0, queued_score = 0;
+inline uint32_t new_local_score = 0;
+
+// Only automatic queue directories carry a local estimate. Legacy queues and
+// imported replay files can still be submitted for playback without one.
+inline uint32_t reported_score(const fs::path& replay) {
+    const auto name = replay.parent_path().filename().string();
+    if (name.compare(0, 6, "score-") != 0) return 0;
+    const auto end = name.find('-', 6);
+    if (end == name.npos || end == 6 || end > 16) return 0;
+    uint64_t points = 0;
+    for (size_t i = 6; i < end; ++i) {
+        if (name[i] < '0' || name[i] > '9') return 0;
+        points = points * 10 + unsigned(name[i] - '0');
+    }
+    return points <= UINT32_MAX ? uint32_t(points) : 0;
+}
+
 inline bool score_started = false, score_selected = false, score_played = false, scoring_credit = false;
 
 inline void queue_score(uint32_t field) {
@@ -159,7 +176,7 @@ inline void queue_score(uint32_t field) {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     try {
         for (unsigned i = 0;; ++i) {
-            auto folder = score_queue / (std::to_string(stamp) + "-" + std::to_string(i));
+            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-" + std::to_string(stamp) + "-" + std::to_string(i));
             if (!fs::create_directory(folder)) continue;
             try {
                 write(folder / "run.tdr", tape);
@@ -168,7 +185,7 @@ inline void queue_score(uint32_t field) {
                 fs::remove(folder, ignored);
                 throw;
             }
-            queued_score = best_score;
+            new_local_score = queued_score = best_score;
             break;
         }
     } catch (const std::exception& e) {

@@ -16,6 +16,7 @@ ASSETS = {
     "/assets/leaderboard-options.css": "text/css",
     "/assets/rank-hud.css": "text/css",
     "/assets/terra-diver-release.css": "text/css",
+    "/assets/terra-diver-logo.png": "image/png",
     "/assets/terra-diver.webp": "image/webp",
     "/assets/arcade-replay.webp": "image/webp",
     "/assets/terra-diver-rank-hud.png": "image/png",
@@ -31,7 +32,9 @@ ASSETS = {
 def page(title, body):
     label = html.escape(title)
     browser_title = "ShmupDev" if title == "Home" else f"{label} · ShmupDev"
+    heading = f"<h1>{label}</h1>"
     if title == GAME_TITLE:
+        heading = (ROOT / "terra-diver-heading.html").read_text().strip()
         browser_title = label
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,7 +42,7 @@ def page(title, body):
 <a href="#main" class="skip">Skip to content</a>
 <header class="mast"><a href="/" class="site-name">ShmupDev</a>
 <nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
-<main id="main" tabindex="-1"><h1>{label}</h1>{body}</main>
+<main id="main" tabindex="-1">{heading}{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
 

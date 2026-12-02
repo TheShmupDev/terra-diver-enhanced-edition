@@ -77,43 +77,44 @@
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1276,9 +1293,13 @@
+@@ -1269,12 +1269,18 @@
+     ui_fill_rounded({track.x, track.y, std::max(track.h, track.w * std::clamp(done, 0.0f, 1.0f)), track.h}, 4 * u, rgba(0.27f, 0.47f, 0.95f, 1));
+ }
 
++#include "score_toast.inc"
++
  // host_notify's cards, shown one at a time
 -struct Notice { std::string title, text; };
-+struct Notice { std::string title, text; score_notice::Icon icon = score_notice::Icon::None; };
++struct Notice { std::string title, text; std::optional<score_notice::Icon> score_icon; };
  static std::deque<Notice> g_notices;
  static Clock::time_point g_notice_until;
 
- void host_notify(const char* title, const char* text) { g_notices.push_back({title, text}); }
+-void host_notify(const char* title, const char* text) { g_notices.push_back({title, text}); }
++void host_notify(const char* title, const char* text) { g_notices.push_back({title, text, std::nullopt}); }
 +
 +static void notify_highscore(const score_notice::Notice& message) {
-+    g_notices.push_back({"Online highscore", message.text, message.icon});
++    g_notices.push_back({{}, message.text, message.icon});
 +}
 
  static void draw_notice() {
-@@ -1298,10 +1319,19 @@
+     Clock::time_point now = Clock::now();
+@@ -1283,8 +1289,15 @@
+         g_notice_until = {};
      }
-     float u = display_scale(), pad = 18 * u;
--    float w = ui_text_width(17 * u, n.title, true);
-+    const float icon_space = n.icon == score_notice::Icon::None ? 0 : 24 * u;
-+    float w = icon_space + ui_text_width(17 * u, n.title, true);
-     for (const std::string& line : lines) w = std::max(w, ui_text_width(14 * u, line));
-     w = std::min(w + 2 * pad, g_out_w - 32 * u);
-     SDL_FRect card = {g_out_w - w - 16 * u, 16 * u, w, (52 + 22 * (float)lines.size()) * u};
-     ui_fill_rounded(card, 16 * u, rgba(0.09f, 0.1f, 0.13f, 0.92f));
--    ui_text(card.x + pad, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
-+    if (icon_space) {
-+        SDL_SetRenderDrawColor(g_ren, 255, 178, 94, 255);
-+        score_notice::draw(n.icon, card.x + pad, card.y + 17 * u, 18 * u,
-+            [](float x, float y, float w, float h) {
-+                const SDL_FRect pixel{x, y, w, h};
-+                SDL_RenderFillRect(g_ren, &pixel);
-+            });
+     if (g_notices.empty()) return;
+-    if (g_notice_until == Clock::time_point{}) g_notice_until = now + std::chrono::seconds(4);
+     const Notice& n = g_notices.front();
++    if (g_notice_until == Clock::time_point{}) {
++        const int seconds = n.score_icon ? score_notice::display_seconds(*n.score_icon) : 4;
++        g_notice_until = now + std::chrono::seconds(seconds);
 +    }
-+    ui_text(card.x + pad + icon_space, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
-     for (size_t i = 0; i < lines.size(); ++i)
-         ui_text(card.x + pad, card.y + (50 + 22 * (float)i) * u, 14 * u, lines[i], rgba(0.6f, 0.63f, 0.69f, 1), false, UiAlign::Left);
++    if (n.score_icon) {
++        terra_scores::draw_score_toast(*n.score_icon, n.text);
++        return;
++    }
+     std::vector<std::string> lines;
+     for (size_t from = 0; !n.text.empty() && from <= n.text.size();) {
+         size_t to = std::min(n.text.find('\n', from), n.text.size());
 @@ -1319,4 +1349,5 @@
          if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
      }

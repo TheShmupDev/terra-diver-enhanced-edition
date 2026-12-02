@@ -2,6 +2,7 @@
 #include "../src/game_language.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
+#include "../src/desktop/launcher_menu.h"
 
 namespace setup {
 // Keep values in a single column, including when the window is narrow.
@@ -54,7 +55,7 @@ void Wizard::picture_page() {
 
 void Wizard::play_enhanced_button() {
     ImGui::PushFont(enhanced_font, 20);
-    const bool selected = button(terra_play_label.c_str(), true, {-1, 52});
+    const bool selected = terra_launcher::action(terra_play_label.c_str(), true, 52);
     ImGui::PopFont();
     if (selected) launch(Game::Arcade, false, {}, false, true);
 }
@@ -62,9 +63,9 @@ void Wizard::play_enhanced_button() {
 void Wizard::ready_page() {
     if (has_arcade) {
         play_enhanced_button();
-        if (button("Play ST-V Arcade", false, {-1, 48})) launch(Game::Arcade, false);
+        if (terra_launcher::action("Play ST-V Arcade", false, 48)) launch(Game::Arcade, false);
     }
-    if (button(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, {-1, 48})) {
+    if (terra_launcher::action(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, 48)) {
         if (has_saturn) launch(Game::Saturn, false);
         else {
             show_page(Page::Files);
@@ -72,8 +73,8 @@ void Wizard::ready_page() {
         }
     }
     if (!has_arcade) {
-        const bool enhanced = button("Set up Terra Diver Enhanced Edition", false, {-1, 48});
-        const bool arcade = button("Set up ST-V Arcade", false, {-1, 48});
+        const bool enhanced = terra_launcher::action("Set up Terra Diver Enhanced Edition", false, 48);
+        const bool arcade = terra_launcher::action("Set up ST-V Arcade", false, 48);
         if (enhanced || arcade) {
             show_page(Page::Files);
             feedback = "Download ST-V Arcade or import its ZIP files. Enhanced Edition uses the same files.";

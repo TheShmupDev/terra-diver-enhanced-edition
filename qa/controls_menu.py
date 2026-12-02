@@ -298,7 +298,7 @@ def check(binary, cue, screenshot=None):
                             key('Return')
                             wait_for(lambda: 'Practising stage 6' in log.read_text(), game, 15)
                             key('F3')
-                            wait_for(lambda: 'Practise point restarted' in log.read_text(), game, 5)
+                            wait_for(lambda: 'Practise section restarted' in log.read_text(), game, 5)
                         else:
                             press(7)
                             wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)

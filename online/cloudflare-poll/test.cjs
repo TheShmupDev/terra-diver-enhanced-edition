@@ -8,8 +8,8 @@ const previous = '<!doctype html><html><head><title>Community poll · TheShmupDe
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
-    {type:'Data',path:folder+'/../assets/terra-diver-rank-hud.png',contents:fs.readFileSync(folder+'/../assets/terra-diver-rank-hud.png')},
-    ...['../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    ...['terra-diver-rank-hud.png','terra-diver-logo.png'].map(file=>({type:'Data',path:folder+'/../assets/'+file,contents:fs.readFileSync(folder+'/../assets/'+file)})),
+    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
@@ -40,12 +40,12 @@ async function submit(choice,proof,cookie='',confirm=false) {
    for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(archive,{method,redirect:'manual'});
      assert.equal(redirected.status,307);
-     assert.equal(redirected.headers.get('location'),archive+'?v=playtest-0a5a851a');
+     assert.equal(redirected.headers.get('location'),'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-01/Terra-Diver-Playtest-Kit.zip');
    }
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();
      assert(html.includes(route === '/poll' ? '<title>Community poll · ShmupDev</title>' : '<title>ShmupDev</title>'));
-     assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('TheShmupDev'));
+     assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('>TheShmupDev</a>'));
      assert(html.includes('<a href="/">Home</a>') && !html.includes('<a href="/poll">Vote</a>'));
      if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('src="/assets/arcade-replay.webp"') && !html.includes('id="terra-diver-rankings"'));
      assert(html.includes('Just show me results') && !html.includes('total vote'));
@@ -58,7 +58,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert.equal(moved.status,308);
    assert.equal(moved.headers.get('Location'),newUrl);
    const gamePage=await (await mf.dispatchFetch(newUrl)).text();
-   for (const fragment of [`<title>${gameTitle}</title>`, `<h1>${gameTitle}</h1>`, `<a href="/games/terra-diver-enhanced-edition">${gameTitle}</a>`]) {
+   for (const fragment of [`<title>${gameTitle}</title>`, fs.readFileSync(folder+'/../terra-diver-heading.html','utf8').trim(), `<a href="/games/terra-diver-enhanced-edition">${gameTitle}</a>`]) {
      assert(gamePage.includes(fragment));
    }
    for (const id of ['setup','faq','features','how-to-play']) {

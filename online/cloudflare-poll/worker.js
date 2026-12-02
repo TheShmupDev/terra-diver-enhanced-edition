@@ -2,6 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import client from './poll.client.txt';
 import siteStyle from '../style.css';
 import homeEthos from '../home-ethos.html';
+import gameHeading from '../terra-diver-heading.html';
+import gameLogo from '../assets/terra-diver-logo.png';
 import gameGuide from '../terra-diver-guide.html';
 import howToPlay from '../terra-diver-how-to-play.html';
 import gameFeatures from '../features.html';
@@ -131,16 +133,17 @@ const pollWorker = {
         // Bookmarks to the unversioned kit must follow each release immediately.
         if (url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip' && url.searchParams.get('v') !== 'playtest-0a5a851a' &&
             (request.method === 'GET' || request.method === 'HEAD')) {
-            url.searchParams.set('v', 'playtest-0a5a851a');
-            return new Response(null, {status: 307, headers: {Location: url.href, 'Cache-Control': 'no-store'}});
+            const releaseKit = 'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-01/Terra-Diver-Playtest-Kit.zip';
+            return new Response(null, {status: 307, headers: {Location: releaseKit, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
             return new Response(request.method === 'HEAD' ? null : siteStyle, {
                 headers: {'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache'}
             });
         }
-        if (url.pathname === '/assets/terra-diver-rank-hud.png') {
-            return new Response(request.method === 'HEAD' ? null : rankHud, {headers: {'Content-Type': 'image/png'}});
+        if (url.pathname === '/assets/terra-diver-rank-hud.png' || url.pathname === '/assets/terra-diver-logo.png') {
+            const image = url.pathname === '/assets/terra-diver-logo.png' ? gameLogo : rankHud;
+            return new Response(request.method === 'HEAD' ? null : image, {headers: {'Content-Type': 'image/png'}});
         }
         if (url.pathname === '/assets/rank-hud.css') {
             return new Response(request.method === 'HEAD' ? null : rankStyle, {headers: {'Content-Type': 'text/css'}});
@@ -265,7 +268,7 @@ export default {
                 .on('title', setText(gameTitle + ' leaderboard · ShmupDev'));
         }
         if (game) {
-            rewriter.on('main > h1', setText(gameTitle))
+            rewriter.on('main > h1', replaceHtml(gameHeading.trim()))
                 .on('section#setup', replaceHtml(gameGuide))
                 .on('section#faq', {element(el) { el.remove(); }})
                 .on('section#features', replaceHtml(gameFeatures))

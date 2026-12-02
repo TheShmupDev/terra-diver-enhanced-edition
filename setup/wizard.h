@@ -187,6 +187,6 @@ struct Wizard {
     void ready_page();
     void game_settings_page();
     void play_enhanced_button();
-    void draw();
+    void draw(SDL_Texture* logo);
 };
 } // namespace setup

@@ -58,6 +58,8 @@ add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
     wizard_replays.cpp wizard_replay_board.cpp wizard_scores.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/launcher-art.cmake")
+terra_launcher_art(TerraDiverSetup)
 target_include_directories(TerraDiverSetup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${imgui}" "${imgui}/backends")
 target_link_libraries(TerraDiverSetup PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
 if(WIN32)

@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/replay.h"
 #include "wizard_widgets.h"
 #include <chrono>
 #include <algorithm>
@@ -91,7 +92,7 @@ void Wizard::poll_scores() {
         if (score_upload.wait_for(0ms) != std::future_status::ready) return;
         auto result = score_upload.get();
         if (result.retry) {
-            score_notices.push_back({score_notice::Icon::Retry, "Highscore saved. Upload will retry when online."});
+            score_notices.push_back({score_notice::Icon::Retry, "Score saved. Upload will retry when online. Verification pending."});
             next_score_check = now + 60000;
         } else if (!result.error.empty()) {
             score_notices.push_back({score_notice::Icon::Error, result.error});
@@ -105,7 +106,9 @@ void Wizard::poll_scores() {
     for (fs::directory_iterator it(queue, error), end; !error && it != end; it.increment(error)) {
         const auto file = it->path() / "run.tdr";
         if (!fs::is_regular_file(file, error)) { error.clear(); continue; }
-        score_notices.push_back({score_notice::Icon::Upload, "Uploading highscore…"});
+        const auto points = terra_replay::reported_score(file);
+        if (points && !game_process) score_notices.push_back(score_notice::pending(points));
+        score_notices.push_back({score_notice::Icon::Upload, "Uploading score. Verification pending."});
         score_upload = std::async(std::launch::async, submit_pending_score, file, files.home / "settings.ini");
         break;
     }
@@ -125,7 +128,7 @@ void Wizard::poll_score_notices() {
             }
         }
         score_toast = message;
-        toast_until = now + 4000;
+        toast_until = now + 1000 * score_notice::display_seconds(message.icon);
         return true;
     };
     if (now >= toast_until && !score_notices.empty() && display(score_notices.front()))

@@ -205,8 +205,7 @@ def verify(saturn, cue, arcade, cartridge, root):
 
 
     # Rev A reuses the title alphabet's VRAM for Options and stage graphics.
-    # The two visits must produce identical lettering. Compare boss text to
-    # the arcade edition's working English glyphs, excluding the scenery.
+    # The two visits must produce identical lettering.
     out = root / 'english-options'
     inputs = ','.join(options_route('RIGHT')[0])
     with agent.start(str(saturn), ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
@@ -217,17 +216,18 @@ def verify(saturn, cue, arcade, cartridge, root):
             game.frame().save_png(path)
             check_region(path, (80, 352, 275, 381), '199f31ec66a1e01c', (248, 248, 248))
 
-    lettering = []
     for edition, program, _, _, _ in editions:
         with agent.start(str(program[0]), [*map(str, program[1:]), '--headless', '--clock', CLOCK,
                          '--save', '-', '--settings', str(settings)], str(root / (edition + '-boss'))) as game:
             game.step(1730 if edition == 'Saturn' else 1950)
             step_to_boss(game, edition)
-            frame = game.frame()
-            crop = Image.frombytes('RGB', (frame.width, frame.height), frame.rgb).crop((10, 31, 345, 116))
-            lettering.append(bytes(crop.getpixel((x, y)) in ((248, 248, 248), (248, 0, 0))
-                                   for y in range(crop.height) for x in range(crop.width)))
-    assert sum(lettering[0]) > 4500 and len(set(lettering)) == 1, 'Stage 1 English boss lettering'
+            png = root / (edition + '-boss') / 'briefing.png'
+            game.frame().save_png(png)
+            # Check the three lines against the original briefing. Pickups can
+            # move through the gaps between lines at different display fields.
+            check_region(png, (14, 31, 344, 56), 'b1083afd3e4cc82f', (248, 248, 248))
+            check_region(png, (190, 56, 335, 81), '504ce3f62b12789a', (248, 0, 0))
+            check_region(png, (125, 91, 342, 112), '24a002d1cea56724', (248, 248, 248))
     check_options(saturn, cue, settings, root / 'saturn-options')
     # Loading a gameplay slot on a fresh process skips the title font upload.
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,

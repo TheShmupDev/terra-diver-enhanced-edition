@@ -58,9 +58,11 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
         if (automatic && (pilot.empty() || settings.score_queue().empty() ||
             path.parent_path().parent_path() != settings.score_queue()))
             throw std::runtime_error("Online highscore settings changed.");
-        const auto id = transfer({"--header", "Content-Type: application/octet-stream", "--header",
-                                  "X-Terra-Pilot: " + pilot, "--data-binary", "@" + path.u8string(),
-                                  std::string(replay_server) + "/api/replays"}, 2048);
+        std::vector<std::string> args{"--header", "Content-Type: application/octet-stream", "--header", "X-Terra-Pilot: " + pilot};
+        const auto points = automatic ? terra_replay::reported_score(path) : 0;
+        if (points) args.insert(args.end(), {"--header", "X-Terra-Reported-Score: " + std::to_string(points)});
+        args.insert(args.end(), {"--data-binary", "@" + path.u8string(), std::string(replay_server) + "/api/replays"});
+        const auto id = transfer(std::move(args), 2048);
         if (!valid_id(id)) throw RetryTransfer("The server returned an invalid replay link.");
         if (!pilot.empty()) {
             const auto folder = settings_file.parent_path() / "score-receipts";

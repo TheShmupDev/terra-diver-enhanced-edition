@@ -17,7 +17,8 @@ inline Phase phase = Phase::Off;
 inline bool boss_announced = false;
 inline bool repeat_section = true;
 inline bool preparing() { return phase == Phase::Loading || phase == Phase::SeekingBoss; }
-void mark_section();
+bool setting_up_boss();
+float boss_progress();
 bool start(Options options);
 void cancel_wait();
 bool front_end();

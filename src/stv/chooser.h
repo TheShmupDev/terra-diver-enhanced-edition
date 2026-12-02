@@ -8,7 +8,7 @@
 #include <vector>
 #include <SDL3/SDL.h>
 #include "imgui.h"
-#include "../desktop/menu_style.h"
+#include "../desktop/launcher_menu.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "inter_regular.h"
@@ -46,7 +46,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     if (!SDL_Init(subsystems) ||
-        !SDL_CreateWindowAndRenderer(terra_game_title, 500, 150 + count * 60,
+        !SDL_CreateWindowAndRenderer(terra_game_title, 500, 176 + count * 60,
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::fprintf(stderr, "Could not open the edition chooser: %s\n", SDL_GetError());
         SDL_QuitSubSystem(subsystems);
@@ -74,6 +74,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
 
+    auto logo = terra_launcher::load_logo(renderer);
     int focused = 0;
     for (bool open = true; open;) {
         SDL_Event event;
@@ -94,14 +95,14 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
         ImGui::Begin("Editions", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        terra_menu::heading(terra_game_title);
+        terra_launcher::banner(logo.get(), enhanced_font, "Select edition");
         for (int i = 0; i < count; ++i) {
             if (i == next) ImGui::SetKeyboardFocusHere();
             const bool music = std::string_view(editions[i].id) == media.id;
             const std::string label = music ? "Saturn disc audio" : std::string("Play ") + editions[i].name;
             const bool featured = std::string_view(editions[i].id) == enhanced.id;
             if (featured) ImGui::PushFont(enhanced_font, 20);
-            const bool chosen = ImGui::Button(label.c_str(), {-1, 48});
+            const bool chosen = terra_launcher::action(label.c_str(), featured, 48);
             if (featured) ImGui::PopFont();
             if (i == 0) ImGui::SetItemDefaultFocus();
             if (ImGui::IsItemFocused()) focused = i;
@@ -121,6 +122,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         SDL_RenderPresent(renderer);
         SDL_Delay(8);
     }
+    logo.reset();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

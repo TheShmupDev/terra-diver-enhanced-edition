@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/launcher_menu.h"
 #include "inter_regular.h"
 #include "../src/desktop/app_identity.h"
 #include "../src/desktop/edition_font.h"
@@ -51,6 +52,7 @@ int main(int argc, char **argv) {
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
         ImGui_ImplSDLRenderer3_Init(renderer);
         {
+            const auto logo = terra_launcher::load_logo(renderer);
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
             SDL_JoystickID settling_pad = 0;
@@ -87,7 +89,7 @@ int main(int argc, char **argv) {
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();
                 ImGui::NewFrame();
-                wizard.draw();
+                wizard.draw(logo.get());
                 ImGui::Render();
                 SDL_SetRenderDrawColor(renderer, 20, 27, 32, 255);
                 SDL_RenderClear(renderer);

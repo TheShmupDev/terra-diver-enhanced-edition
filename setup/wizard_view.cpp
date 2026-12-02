@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
+#include "../src/desktop/launcher_menu.h"
 #include <algorithm>
 
 namespace setup {
@@ -21,7 +22,7 @@ bool button(const char *text, bool primary, ImVec2 size) {
     return clicked;
 }
 
-void Wizard::draw() {
+void Wizard::draw(SDL_Texture* logo) {
     const auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -31,7 +32,6 @@ void Wizard::draw() {
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
 
-    terra_menu::heading(terra_game_title);
     const bool playable = has_arcade || has_saturn;
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool first_setup = page == Page::Files && (!playable || quick_install);
@@ -48,11 +48,11 @@ void Wizard::draw() {
         destination = (page == Page::OnlineReplays || page == Page::LeaderboardSettings) ? return_page :
                       playable ? Page::Ready : Page::Files;
     }
-    if (!entry && !busy && !capturing_control() && (first_setup || page == (playable ? Page::Ready : Page::Files))) {
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - 78.f));
-        if (button("Exit", false, {78, 34})) quit_requested = true;
-    }
+    const bool show_exit = !entry && !busy && !capturing_control() &&
+        (first_setup || page == (playable ? Page::Ready : Page::Files));
+    if (terra_launcher::banner(logo, enhanced_font, first_setup ? "Game setup" :
+                               page == Page::Ready && !entry ? "Select edition" : "Launcher", show_exit))
+        quit_requested = true;
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
                             {Page::Picture, "Picture & sound"}, {Page::Experimental, "Experimental"},
@@ -147,23 +147,46 @@ void Wizard::draw() {
     if (!score_toast.text.empty() && SDL_GetTicks() < toast_until) {
         ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 14,
                                  viewport->WorkPos.y + viewport->WorkSize.y - 14}, ImGuiCond_Always, {1, 1});
-        ImGui::SetNextWindowBgAlpha(.97f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16, 14});
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, terra_menu::color(pause_theme::panel));
         ImGui::Begin("##highscore-toast", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
                      ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
                      ImGuiWindowFlags_NoSavedSettings);
+        const auto p = ImGui::GetWindowPos();
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(p, {p.x + ImGui::GetWindowWidth(), p.y + 3},
+                            ImGui::GetColorU32(terra_menu::color(pause_theme::ember)));
+        ImGui::PushFont(enhanced_font, 24);
         const auto origin = ImGui::GetCursorScreenPos();
         const float size = ImGui::GetTextLineHeight();
-        auto* draw = ImGui::GetWindowDrawList();
-        const auto ink = ImGui::GetColorU32(accent);
-        score_notice::draw(score_toast.icon, origin.x, origin.y, size,
-            [&](float x, float y, float w, float h) { draw->AddRectFilled({x,y}, {x+w,y+h}, ink); });
-        ImGui::Dummy({size, size});
-        ImGui::SameLine();
-        ImGui::TextColored(accent, "Online highscore");
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(360.f, viewport->WorkSize.x - 64));
-        ImGui::TextUnformatted(score_toast.text.c_str());
-        ImGui::PopTextWrapPos();
+        const auto gold = terra_menu::color(pause_theme::gold);
+        if (score_toast.icon != score_notice::Icon::None) {
+            score_notice::draw(score_toast.icon, origin.x, origin.y, size,
+                [&](float x, float y, float w, float h) {
+                    draw->AddRectFilled({x,y}, {x+w,y+h}, ImGui::GetColorU32(gold));
+                });
+            ImGui::Dummy({size, size});
+            ImGui::SameLine();
+        }
+        std::string_view details(score_toast.text);
+        const auto rank = score_notice::take_verified_rank(details);
+        ImGui::TextColored(gold, "%s", rank.empty() ? "HI-SCORE" : "VERIFIED");
+        ImGui::PopFont();
+        if (!rank.empty()) {
+            ImGui::PushFont(enhanced_font, 36);
+            ImGui::TextUnformatted(rank.data(), rank.data() + rank.size());
+            ImGui::PopFont();
+        }
+        if (!details.empty()) {
+            ImGui::PushFont(enhanced_font, 23);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(400.f, viewport->WorkSize.x - 64));
+            ImGui::TextUnformatted(details.data(), details.data() + details.size());
+            ImGui::PopTextWrapPos();
+            ImGui::PopFont();
+        }
         ImGui::End();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
     }
 }
 } // namespace setup

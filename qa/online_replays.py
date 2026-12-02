@@ -240,7 +240,7 @@ def check():
         game = call('/games/terra-diver-enhanced-edition', QUERY_STRING=filters)[1]
         assert b'<title>Terra Diver Enhanced Edition</title>' in game
         assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
-        assert '<h1>Terra Diver Enhanced Edition</h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
+        assert 'alt="Terra Diver"> <span>Enhanced Edition</span></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert b'aria-current="page">Saturn (13)</a>' in game
         assert game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
@@ -249,7 +249,7 @@ def check():
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
-    assert b'href="/downloads/Terra-Diver-Playtest-Kit.zip?v=playtest-0a5a851a"' in game
+    assert b'href="https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-01/Terra-Diver-Playtest-Kit.zip"' in game
     with closing(service.connect()) as db, db:
         db.execute("DELETE FROM runs WHERE pilot LIKE 'Pilot %'")
         db.execute('DELETE FROM runs WHERE id=?', (sat,))
