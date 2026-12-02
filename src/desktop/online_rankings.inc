@@ -137,7 +137,7 @@ static bool handle(const SDL_Event& event) {
     }
     if (!action || (!pause_board_open && !internet && action != 1)) return false;
     if (pause_board_open && action == 1) { pause_board_open = false; return true; }
-    manual = true;
+    if (!pause_board_open) manual = true;
     if (action == 1) internet = !internet;
     if (action == 2) edition = (edition + 1) % std::size(edition_keys);
     if (action == 3) ship = (ship + 1) % std::size(ship_keys);
@@ -184,11 +184,15 @@ static void draw() {
         return;
     }
     if (g_menu_open && !pause_board_open) return;
-    const auto field = sat_vblanks();
-    if (!active || field < entered) {
-        active = true; manual = false; entered = field;
+    if (!pause_board_open) {
+        const auto field = sat_vblanks();
+        if (!active || field < entered) {
+            active = true;
+            manual = false;
+            entered = field;
+        }
+        if (!manual) internet = ((field - entered) / 300) % 2 != 0;
     }
-    if (!manual) internet = ((field - entered) / 300) % 2 != 0;
     auto& board = boards[edition][ship][timing][difficulty];
     request(board);
     const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);

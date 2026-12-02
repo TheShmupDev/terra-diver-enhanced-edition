@@ -93,7 +93,7 @@
          }
 +        if (practise_available()) items.insert(items.begin() + 1, {M_PRACTISE_SETUP, Control::Action});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
-+        if (g_settings.flag("online", "leaderboards")) items.push_back({M_SCORE_BOARD, Control::Action});
++        items.push_back({M_SCORE_BOARD, Control::Action});
 +        if (pause_music_available) items.push_back({M_MENU_MUSIC, Control::Switch});
          items.push_back({M_NO_SLOWDOWN, Control::Switch});
          items.push_back({M_RESTART, Control::Action});

@@ -67,7 +67,7 @@ Both editions save high scores. Choose Japanese or English on the launcher’s *
 
 ## In-game leaderboards
 
-Enable **Show in game** on the launcher’s **Experimental** tab, or **Online leaderboards** under **Esc → Experimental**. After initials entry and during attract mode, the ranking screen then alternates between local high scores and the top ten verified Internet runs. Press **Tab** or click the controller’s **right stick** to switch manually. On the Internet board, **F3 / left shoulder** cycles editions and **F4 / right shoulder** cycles ships. The board opens on the current edition. Use **Left / Right** or the controller’s **D-pad** to show all runs, slowdown on, or slowdown off. Each row keeps its rank within the edition. If the service is offline, local scores remain available.
+Open **Esc → Online leaderboard** at any time to browse the verified scores while the game is paused. Press **Esc** or controller **B** to return to the pause menu. Raizing’s original ranking table and initials are local. If **Show in game** is enabled under **Experimental** in the launcher, the game alternates between that table and an online overlay after initials entry and during attract mode. Press **Tab** or click the controller’s **right stick** to switch manually. On the Internet board, **F3 / left shoulder** cycles editions and **F4 / right shoulder** cycles ships. The board opens on the current edition. Use **Left / Right** or the controller’s **D-pad** to show all runs, slowdown on, or slowdown off. Each row keeps its rank within the edition. If the service is offline, local scores remain available.
 
 ## Replays
 
