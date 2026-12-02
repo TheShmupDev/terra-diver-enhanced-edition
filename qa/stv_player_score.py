@@ -81,13 +81,16 @@ class Credit:
             if index + 1 == self.inspect_stage and tick > 0 and pad is not None:
                 self.updates.setdefault(tick, Update(f, pad, score))
         if scene >> 8 in (2, 5, 7, 10, 11, 14, 15):
-            cleared = scene >> 8 == 5 and index == 5 and len(self.stages) == 6
+            # JUET advances its stage index as it enters the ending. Use the
+            # six playable stages already observed on this credit.
+            cleared = scene >> 8 == 5 and len(self.stages) == 6
             if cleared:
                 self.clears.append(StageClear(6, f, score))
             self.outcome = 'stage 6 cleared' if cleared else 'credit ended'
             self.ending_refresh = f
         if score != self.score:
-            self.awards.append(Award(f, index + 1, tick, score))
+            stage = 6 if len(self.stages) == 6 else index + 1
+            self.awards.append(Award(f, stage, tick, score))
             self.score = score
 
 

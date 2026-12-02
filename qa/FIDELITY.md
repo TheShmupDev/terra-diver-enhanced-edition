@@ -90,6 +90,46 @@ python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE q
 python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE qa/stock-score-replays/moving-010.tdr --require-through-refresh 40768
 ```
 
+#### S.O.Q.-025 one-credit clear on the cartridge reference
+
+S.O.Q.-025 cleared all six stages on the JUET cartridge in Beetle with **4,290,670 points on refresh 108,508**, with three spare lives. The assisted recording contains one coin and one start. A script used emulator save states to find dodges. A fresh playback verified the score using only the recorded buttons, with normal lives and stock bombs. [S.O.Q.-025 controller tape](stock-score-replays/moving-025.tdr)
+
+JUET advanced its stage index from 5 to 6 one refresh before entering the ending. The Stage 6 overlay stayed loaded. The credit checker now recognizes the ending after observing all six playable stages and assigns any points on that transition to Stage 6.
+
+| Stage | JUET clear score | Clear refresh |
+| --- | ---: | ---: |
+| 1 | 173,400 | 15,551 |
+| 2 | 675,710 | 28,488 |
+| 3 | 1,338,920 | 44,943 |
+| 4 | 1,668,950 | 58,906 |
+| 5 | 2,111,690 | 71,839 |
+| 6 | 4,290,670 | 108,508 |
+
+The desktop baseline matched the Stage 1 clear and 2,411 consecutive awards. Its credit ended in Stage 2 at 354,700 on refresh 22,510. The Stage 3 timing trial ended in Stage 2 at 379,410 on refresh 23,050. Arcade and Enhanced with either tested bomb configuration gave the same result on each build.
+
+Stage 2 update 4,695 first appeared at refresh 20,256 on JUET and 20,257 in both desktop builds. The award at refresh 20,256 was 330,630 on all three, with the ports still on update 4,694. The baseline briefly caught up. On update 4,746 the cartridge spent 16.711 ms in the wait after submitting sprites and the baseline spent 0.024 ms there. The baseline started the next update a full refresh early. By update 4,754 the latched buttons differed, and at update 4,766 the cartridge showed 334,310 against 334,320 on the desktop.
+
+Use `--require-through-refresh 20255` to check the matching prefix. Running the command below on the baseline reports the full credit and returns a failing status for the unequal ending.
+
+```sh
+python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE qa/stock-score-replays/moving-025.tdr --inspect-stage 2 --require-clear
+```
+
+#### Stage 3 timing trial on ST-V and Enhanced
+
+The arcade and Enhanced players were tested with the same button changes, on their recorded refreshes from power-on. The trial changed how the SH-2 accounts for peripheral writes, divider completion and blanking interrupts. On the 004 and 010 normal-lives recordings, every point award and every stage clear through Stage 4 matched JUET.
+
+| Ship | Stage 3 clear, points at refresh | Stage 4 clear, points at refresh | Consecutive awards matched | First differing award, JUET / trial refresh | Trial credit ended in Stage 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 687,410 at 46,502 | 920,410 at 60,124 | 13,848 | 1,019,740 at 65,259 / 65,258 | 1,022,650 |
+| S.O.Q.-010 | 1,029,500 at 45,944 | 1,255,550 at 59,604 | 16,810 | 1,479,120 at 64,758 / 64,757 | 1,479,870 |
+
+On both ships, the first differing award arrived one refresh early on Stage 5 update 5,130. Arcade and Enhanced reproduced the results with stock and default bomb rules. To repeat the four-stage check on the trial build, use either tape with `--inspect-stage 3 --require-through-stage 4`.
+
+The default timing was retained. In the six-stage moving controls with spare lives held, the trial matched 6 of 18 stage-end scores across the three ships. The default matched 7 of 18. The stationary control on the default matched all six stage scores and finished at 863,800 on refresh 118,551. The trial finished at 866,800 on refresh 117,955. [Trial source](https://github.com/TheShmupDev/terra-diver-enhanced-edition/commit/fcd2071f099229a0ebca96a0e92069aad15e5de7) · [Results by ship and stage](stock-score-replays/stage3-timing.json)
+
+#### Saturn normal-lives scores
+
 On Saturn, the three Normal-difficulty single credits matched the disc on all 14,151 refreshes from the first playable update until game over in Stage 1. Across those refreshes, the score, latched buttons, update counter, lives and bombs all matched. The scores were 305,140, 112,820 and 40,760 in ship order. Every credit reset on the disc refresh. Each ship had one refresh with a different random state. This check aligns once at the first update, replays the recorded controller on the original schedule and lets the game generate its own seeds. Record with `behavior.py record --unassisted` and compare with the Saturn credit verifier. [Verification script](saturn_credit_score.py) · [Per-ship scores and first differing random states](saturn-credit-scores.json)
 
 ```sh
