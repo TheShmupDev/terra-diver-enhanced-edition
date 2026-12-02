@@ -1396,6 +1396,24 @@
         "checked_pictures": 13,
         "same_as_juet": 7
       }
+    },
+    "isolated_vdp1_fraction": {
+      "arcade": {
+        "changed_pictures": 31,
+        "improved_pictures": 31,
+        "previously_exact_pictures_lost": 0,
+        "newly_exact_pictures": 0,
+        "differing_pixels_before": 24279,
+        "differing_pixels_after": 24088
+      },
+      "stock": {
+        "changed_pictures": 28,
+        "improved_pictures": 28,
+        "previously_exact_pictures_lost": 0,
+        "newly_exact_pictures": 0,
+        "differing_pixels_before": 25579,
+        "differing_pixels_after": 25388
+      }
     }
   }
 }
