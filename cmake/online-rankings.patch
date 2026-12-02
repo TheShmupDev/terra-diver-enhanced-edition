@@ -77,11 +77,46 @@
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1298,6 +1315,7 @@
-         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
+@@ -1276,9 +1293,13 @@
+
+ // host_notify's cards, shown one at a time
+-struct Notice { std::string title, text; };
++struct Notice { std::string title, text; score_notice::Icon icon = score_notice::Icon::None; };
+ static std::deque<Notice> g_notices;
+ static Clock::time_point g_notice_until;
+
+ void host_notify(const char* title, const char* text) { g_notices.push_back({title, text}); }
++
++static void notify_highscore(const score_notice::Notice& message) {
++    g_notices.push_back({"Online highscore", message.text, message.icon});
++}
+
+ static void draw_notice() {
+@@ -1298,10 +1319,19 @@
+     }
+     float u = display_scale(), pad = 18 * u;
+-    float w = ui_text_width(17 * u, n.title, true);
++    const float icon_space = n.icon == score_notice::Icon::None ? 0 : 24 * u;
++    float w = icon_space + ui_text_width(17 * u, n.title, true);
+     for (const std::string& line : lines) w = std::max(w, ui_text_width(14 * u, line));
+     w = std::min(w + 2 * pad, g_out_w - 32 * u);
+     SDL_FRect card = {g_out_w - w - 16 * u, 16 * u, w, (52 + 22 * (float)lines.size()) * u};
+     ui_fill_rounded(card, 16 * u, rgba(0.09f, 0.1f, 0.13f, 0.92f));
+-    ui_text(card.x + pad, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
++    if (icon_space) {
++        SDL_SetRenderDrawColor(g_ren, 255, 178, 94, 255);
++        score_notice::draw(n.icon, card.x + pad, card.y + 17 * u, 18 * u,
++            [](float x, float y, float w, float h) {
++                const SDL_FRect pixel{x, y, w, h};
++                SDL_RenderFillRect(g_ren, &pixel);
++            });
++    }
++    ui_text(card.x + pad + icon_space, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
+     for (size_t i = 0; i < lines.size(); ++i)
+         ui_text(card.x + pad, card.y + (50 + 22 * (float)i) * u, 14 * u, lines[i], rgba(0.6f, 0.63f, 0.69f, 1), false, UiAlign::Left);
+@@ -1319,4 +1349,5 @@
          if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
      }
 +    terra_scores::draw();
      if (sat_resuming()) draw_catching_up();
      else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
-     if (g_menu_open) draw_menu();

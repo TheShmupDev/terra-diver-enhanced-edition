@@ -152,6 +152,14 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
 }
 
 void Wizard::handle_event(const SDL_Event &e) {
+    if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+        (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(int(e.gaxis.value)) > 16000)) {
+        pad_mode = true;
+        const auto id = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? e.gbutton.which : e.gaxis.which;
+        if (!capturing_control() && id != active_controller) use_controller(id);
+    }
+    if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_FINGER_DOWN)
+        pad_mode = false;
     if (e.type == SDL_EVENT_QUIT ||
         (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
         if (!dialog_open() && (page != Page::Picture || save_options())) {
@@ -159,7 +167,7 @@ void Wizard::handle_event(const SDL_Event &e) {
             progress.cancel = true;
         }
     }
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open()) {
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open() && !choosing_path && !editing_name) {
         if (page == Page::Replays && !replay_transfer.valid()) {
             import_replay(fs::u8path(e.drop.data));
         } else if (page == Page::Files || page == Page::Experimental ||
@@ -173,13 +181,18 @@ void Wizard::handle_event(const SDL_Event &e) {
     if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
         auto it = controllers.find(e.gdevice.which);
         if (it != controllers.end()) {
-            if (it == controllers.begin() && capturing_control() &&
+            if (it->first == active_controller && capturing_control() &&
                 (quick_controls.active() ? (quick_controls.step == 0 || quick_controls.gamepad) : binding_gamepad)) {
                 select_control(-1, false);
                 feedback = "Controller disconnected.";
             }
             SDL_CloseGamepad(it->second);
             controllers.erase(it);
+            if (active_controller == e.gdevice.which) {
+                active_controller = 0;
+                if (!controllers.empty()) use_controller(controllers.begin()->first);
+                else pad_mode = false;
+            }
         }
     }
     if (page != Page::Controls || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
@@ -188,7 +201,6 @@ void Wizard::handle_event(const SDL_Event &e) {
         auto sc = e.key.scancode;
         if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_AC_BACK) {
             if (capturing_control()) select_control(-1, false);
-            else show_page(Page::Ready);
         } else if (capturing_control()) {
             if (sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12 ||
                 (sc == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) {
@@ -200,7 +212,7 @@ void Wizard::handle_event(const SDL_Event &e) {
     } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
         const bool axis = e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
         auto id = axis ? e.gaxis.which : e.gbutton.which;
-        if (controllers.empty() || id != controllers.begin()->first) return;
+        if (id != active_controller) return;
         if (axis) {
             if (quick_controls.active() && (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)) {
                 const int direction = (e.gaxis.value > 20000) - (e.gaxis.value < -20000);
@@ -220,7 +232,6 @@ void Wizard::handle_event(const SDL_Event &e) {
             const auto b = e.gbutton.button;
             if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) {
                 if (capturing_control()) select_control(-1, false);
-                else show_page(Page::Ready);
             } else if (capturing_control()) {
                 assign_control(true, id, b);
             }

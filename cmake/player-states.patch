@@ -17,10 +17,16 @@
 +    stv_board_state(s);
 +#endif
 +}
-+namespace player_state { static void poll(); }
++namespace player_state { static void poll(); static void training_state(State&); }
  #include <atomic>
  #include <chrono>
-@@ -35,5 +50,5 @@
+@@ -31,4 +46,5 @@
+ static const struct { const char* name; void (*fn)(State&); bool optional; } kParts[] = {
++    {"training", player_state::training_state, true},
+     {"machine", machine_state}, {"video", video_state},     {"core", core_state},       {"mmio", mmio_state},
+     {"bios", bios_state},       {"scu", scu_state},         {"scudsp", scudsp_state},   {"onchip", onchip_state},
+     {"smpc", smpc_state},       {"cdblock", cdblock_state}, {"vdp1", vdp1_state},       {"vdp2", vdp2_state},
+@@ -35,5 +51,5 @@
      {"sound", sound_state},     {"scsp", scsp_state},       {"tasks", tasks_state},     {"cddrive", cddrive_state, true},
      {"cdfs", cdfs_state, true},   {"clock", clock_state, true}, {"cdpos", cdpos_state, true},
 -    {"scspdsp", scspdsp_state, true}, {"cdpause", cdpause_state, true},
@@ -453,7 +459,7 @@
 @@ -816,5 +949,6 @@
      std::fill_n(pending_presses, kHostSlots, 0);
      if (g_menu_open || g_quitting) return;
-+    slot_filled = player_state::available() && player_state::occupied(current_slot());
++    refresh_slot();
      g_menu_open = true;
      for (auto& axes : controls::stick_direction) axes[0] = axes[1] = 0;
      g_menu_at = 0;
@@ -584,7 +590,7 @@
 +save_slot = 1
  language = japanese
  saturn_oubu = false
-@@ -44,4 +45,9 @@
+@@ -44,4 +45,10 @@
  ; "SDL_SCANCODE_"): several keys for one button go comma-separated.
  [keyboard]
 +save_state = F5
@@ -592,9 +598,10 @@
 +previous_slot = F6
 +next_slot = F7
 +practise = F2
++retry_practise = F3
  up = Up
  down = Down
-@@ -64,4 +70,10 @@
+@@ -64,4 +71,11 @@
  ; bottom and right face buttons, in the Saturn's order, and Y and Z the triggers, which few games use.
  [gamepad]
 +arcade_coin = leftstick
@@ -603,6 +610,7 @@
 +previous_slot =
 +next_slot =
 +practise = rightstick
++retry_practise =
  up = dpup
  down = dpdown
 @@ -109,5 +120,5 @@

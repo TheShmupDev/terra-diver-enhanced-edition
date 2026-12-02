@@ -2,20 +2,27 @@
 #include <memory>
 #include <sstream>
 
+#include "score_notice.h"
+#include "ship_icons.h"
+static void notify_highscore(const score_notice::Notice& message);
+
 namespace terra_scores {
-constexpr const char* edition_keys[] = {"all", "saturn", "stv", "enhanced"};
-constexpr const char* edition_labels[] = {"All editions", "Saturn", "ST-V", "Enhanced"};
+constexpr const char* edition_keys[] = {"saturn", "stv", "enhanced"};
+constexpr const char* edition_labels[] = {"Saturn", "ST-V", "Enhanced"};
 constexpr const char* ship_keys[] = {"all", "toryu", "shiden", "hoga", "oubu"};
 constexpr const char* ship_labels[] = {"All ships", "Toryu", "Shiden", "Hoga", "Obu"};
 
-struct Score { std::string pilot, value; int edition, ship; };
+constexpr const char* timing_keys[] = {"all", "slowdown", "no-slowdown"};
+constexpr const char* timing_labels[] = {"All", "On", "Off"};
+
+struct Score { std::string pilot, value, place; int ship, level; bool slowdown; };
 struct Board {
     std::vector<Score> rows;
     Uint64 retry_at = 0;
     bool verified = false, offline = false;
 };
-static Board boards[std::size(edition_keys)][std::size(ship_keys)];
-static int edition = 0, ship = 0;
+static Board boards[std::size(edition_keys)][std::size(ship_keys)][std::size(timing_keys)][9];
+static int edition = -1, ship = 0, timing = 0, difficulty = 0;
 static SDL_Process* process = nullptr;
 static Board* fetching = nullptr;
 static bool active = false, internet = false, manual = false;
@@ -32,20 +39,22 @@ static bool showing_rankings() {
 static bool read_board(const std::string& body, Board& board) {
     std::istringstream lines(body);
     std::string line;
-    if (!std::getline(lines, line) || (line != "TDS1" && line != "TDS2")) return false;
+    if (!std::getline(lines, line) || line != "TDC2") return false;
     std::vector<Score> rows;
     while (std::getline(lines, line)) {
         std::istringstream fields(line);
-        std::string value, version, craft, pilot;
-        if (!std::getline(fields, value, '\t') || !std::getline(fields, version, '\t') ||
-            !std::getline(fields, craft, '\t') || !std::getline(fields, pilot) ||
+        std::string value, craft, slowdown, place, level, pilot;
+        if (!std::getline(fields, value, '\t') || !std::getline(fields, craft, '\t') ||
+            !std::getline(fields, slowdown, '\t') || !std::getline(fields, place, '\t') || !std::getline(fields, level, '\t') || !std::getline(fields, pilot) ||
+            level.size() != 1 || level[0] < '0' || level[0] > '8' ||
             value.empty() || value.size() > 10 || value.find_first_not_of("0123456789") != value.npos ||
-            (version != "0" && version != "1" && version != "2") || craft.size() != 1 || craft[0] < '0' || craft[0] > '4' ||
+            place.empty() || place.size() > 10 || place[0] == '0' || place.find_first_not_of("0123456789") != place.npos ||
+            (slowdown != "0" && slowdown != "1") || craft.size() != 1 || craft[0] < '0' || craft[0] > '4' ||
             pilot.empty() || pilot.size() > 20 || pilot.find_first_not_of(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos || rows.size() == 10)
             return false;
         for (int i = int(value.size()) - 3; i > 0; i -= 3) value.insert(size_t(i), ",");
-        rows.push_back({pilot, value, version[0] - '0', craft[0] - '0'});
+        rows.push_back({pilot, value, place, craft[0] - '0', level[0] - '0', slowdown == "1"});
     }
     board.rows = std::move(rows);
     board.verified = true;
@@ -73,8 +82,9 @@ static void request(Board& board) {
 #else
     const std::string curl = "/usr/bin/curl";
 #endif
-    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=2&edition=") +
-                     edition_keys[edition] + "&ship=" + ship_keys[ship];
+    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&edition=") +
+                     edition_keys[edition] + "&ship=" + ship_keys[ship] + "&settings=" + timing_keys[timing] +
+                     "&difficulty=" + (difficulty ? std::to_string(difficulty) : "all");
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
                           "--connect-timeout", "3", "--max-time", "6", "--max-filesize", "2048", url.c_str(), nullptr};
     process = SDL_CreateProcess(args, true);
@@ -83,22 +93,56 @@ static void request(Board& board) {
 }
 
 static bool handle(const SDL_Event& event) {
-    if (g_menu_open || !active || !showing_rankings() || !g_settings.flag("online", "leaderboards")) return false;
+    if (!pause_board_open && (g_menu_open || !active || !showing_rankings() || !g_settings.flag("online", "leaderboards")))
+        return false;
     int action = 0;
-    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+    if (pause_board_open && (event.type == SDL_EVENT_FINGER_DOWN ||
+        (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which != SDL_TOUCH_MOUSEID))) {
+        float x = event.tfinger.x * g_out_w, y = event.tfinger.y * g_out_h;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+            SDL_RenderCoordinatesFromWindow(g_ren, event.button.x, event.button.y, &x, &y);
+        const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
+        if (u <= 0) return true;
+        x = (x - g_out_w/2.f)/u + 224;
+        y = (y - g_out_h/2.f)/u + 148;
+        if (x >= 0 && x <= 448) {
+            if (y >= 0 && y < 31 && x > 335) action = 1;
+            if (y >= 31 && y < 52) action = x < 224 ? 2 : 3;
+            if (y >= 52 && y < 73) action = x < 224 ? 5 : 6;
+        }
+    } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+        if (pause_board_open && event.key.scancode == SDL_SCANCODE_ESCAPE) action = 1;
+        if (event.key.scancode == SDL_SCANCODE_F5) action = 6;
         if (event.key.scancode == SDL_SCANCODE_TAB) action = 1;
         if (event.key.scancode == SDL_SCANCODE_F3) action = 2;
         if (event.key.scancode == SDL_SCANCODE_F4) action = 3;
+        if (event.key.scancode == SDL_SCANCODE_LEFT) action = 4;
+        if (event.key.scancode == SDL_SCANCODE_RIGHT) action = 5;
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        if (pause_board_open && (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST ||
+            event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK)) action = 1;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH) action = 6;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) action = 1;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) action = 2;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) action = 3;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) action = 4;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) action = 5;
     }
-    if (!action || (!internet && action != 1)) return false;
+    if (!action && pause_board_open) {
+        return event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ||
+               (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event.type <= SDL_EVENT_GAMEPAD_BUTTON_UP) ||
+               (event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL) ||
+               (event.type >= SDL_EVENT_FINGER_DOWN && event.type <= SDL_EVENT_FINGER_CANCELED);
+    }
+    if (!action || (!pause_board_open && !internet && action != 1)) return false;
+    if (pause_board_open && action == 1) { pause_board_open = false; return true; }
     manual = true;
     if (action == 1) internet = !internet;
     if (action == 2) edition = (edition + 1) % std::size(edition_keys);
-    if (action == 3) ship = (ship + 1) % 5;
+    if (action == 3) ship = (ship + 1) % std::size(ship_keys);
+    if (action == 6) difficulty = (difficulty + 1) % 9;
+    if (action == 4) timing = (timing + std::size(timing_keys) - 1) % std::size(timing_keys);
+    if (action == 5) timing = (timing + 1) % std::size(timing_keys);
     return true;
 }
 
@@ -109,63 +153,83 @@ static void poll_score_toast() {
     if (!file || SDL_GetTicks() < next_check) return;
     next_check = SDL_GetTicks() + 250;
     const std::string_view name(file);
-    if (name.size() < 16 || name.size() > 35 || name.substr(0, 11) != "score-toast-" ||
-        name.substr(name.size() - 4) != ".txt" ||
-        name.substr(11, name.size() - 15).find_first_not_of("0123456789") != name.npos) return;
+    constexpr std::string_view prefix = "score-toast-", suffix = ".txt";
+    if (name.size() <= prefix.size() + suffix.size() || name.size() > prefix.size() + 20 + suffix.size() ||
+        name.substr(0, prefix.size()) != prefix || name.substr(name.size() - suffix.size()) != suffix) return;
+    const auto serial = name.substr(prefix.size(), name.size() - prefix.size() - suffix.size());
+    if (serial.find_first_not_of("0123456789") != serial.npos) return;
     std::ifstream input(file, std::ios::binary);
     char message[257]{};
     if (!input) return;
     input.read(message, sizeof(message));
     const auto length = input.gcount();
     input.close();
-    if (length > 0 && length < sizeof(message)) host_notify("Online highscore", message);
+    if (length > 0 && length < sizeof(message)) notify_highscore(score_notice::decode({message, static_cast<size_t>(length)}));
     std::remove(file);
 }
 
 static void draw() {
+    if (edition < 0) {
+#ifdef TERRA_STV
+        edition = enhanced::active ? 2 : 1;
+#else
+        edition = 0;
+#endif
+    }
     poll_score_toast();
     poll_request();
-    if (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards")) { active = false; return; }
-    if (g_menu_open) return;
+    if (!pause_board_open && (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards"))) {
+        active = false;
+        return;
+    }
+    if (g_menu_open && !pause_board_open) return;
     const auto field = sat_vblanks();
     if (!active || field < entered) {
         active = true; manual = false; entered = field;
     }
     if (!manual) internet = ((field - entered) / 300) % 2 != 0;
-    auto& board = boards[edition][ship];
+    auto& board = boards[edition][ship][timing][difficulty];
     request(board);
     const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
     if (u <= 0) return;
-    const SDL_FColor panel{.07f,.08f,.09f,.97f}, ink{.98f,.97f,.92f,1}, accent{1,.48f,.31f,1}, muted{.74f,.79f,.76f,1};
+    using namespace pause_theme;
+    const auto accent = gold;
     const float mid = g_out_w * .5f;
-    if (!internet) {
+    if (!internet && !pause_board_open) {
         const float bottom = g_out_h - 13*u;
         ui_fill_rounded({mid-105*u,bottom-9*u,210*u,18*u},4*u,panel);
         ui_text(mid,bottom,10*u,"Local scores   |   Tab / R3: Internet",ink,true);
         return;
     }
     const float w = 448*u, h = 296*u, x = mid - w/2, y = (g_out_h-h)/2;
-    ui_fill_rounded({x,y,w,h},8*u,panel);
+    ui_fill_rounded({x,y,w,h},2*u,panel);
+    ui_fill_rounded({x,y,w,2*u},0,ember);
     auto label = [&](float dx,float dy,float size,const std::string& value, SDL_FColor color,bool bold=false,
                      UiAlign align=UiAlign::Left) { ui_text(x+dx*u,y+dy*u,size*u,value,color,bold,align); };
     label(16,19,19,"Internet leaderboard",ink,true);
-    label(432,19,10,"Tab / R3: Local",muted,false,UiAlign::Right);
+    label(432,19,10,pause_board_open ? "Esc / B: Back" : "Tab / R3: Local",muted,false,UiAlign::Right);
     label(16,43,11,std::string("F3 / LB: ") + edition_labels[edition],accent,true);
-    label(226,43,11,std::string("F4 / RB: ") + ship_labels[ship],accent,true);
-    label(16,66,10,"RANK",muted); label(58,66,10,"PILOT",muted);
-    label(244,66,10,"SHIP / EDITION",muted); label(432,66,10,"SCORE",muted,false,UiAlign::Right);
+    label(228,43,11,std::string("F4 / RB: ") + ship_labels[ship],accent,true);
+    label(16,63,11,std::string("< > Slowdown: ") + timing_labels[timing],accent,true);
+    label(228,63,11,std::string("F5 / Y: Difficulty ") + (difficulty ? std::to_string(difficulty) : "All"),accent,true);
+    label(16,85,10,"RANK",muted); label(58,85,10,"PILOT",muted);
+    label(244,85,10,"SHIP / SLOWDOWN / LEVEL",muted); label(432,85,10,"SCORE",muted,false,UiAlign::Right);
     if (board.rows.empty()) {
         const char* message = board.offline && !board.verified ? "Internet scores unavailable." :
                               board.verified ? "No verified scores for this selection." : "Loading verified scores...";
         label(224,145,14,message,ink,false,UiAlign::Centre);
     }
     for (size_t i=0; i<board.rows.size(); ++i) {
-        const auto& row=board.rows[i]; const float dy=88+18*i;
-        label(16,dy,12,std::to_string(i+1),accent,true);
-        const float pilot_size = std::min(12.f, 12.f*174*u/std::max(1.f,ui_text_width(12*u,row.pilot,true)));
+        const auto& row=board.rows[i]; const float dy=104+18*i;
+        label(16,dy,12,row.place,accent,true);
+        const float pilot_size = std::min(12.f, 12.f*160*u/std::max(1.f,ui_text_width(12*u,row.pilot,true)));
         label(58,dy,pilot_size,row.pilot,ink,true);
+        if (row.ship) ship_icon::draw(row.ship, x+226*u, y+(dy-6.5f)*u, u, [](const SDL_FRect& r, unsigned rgb) {
+            SDL_SetRenderDrawColor(g_ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255);
+            SDL_RenderFillRect(g_ren, &r);
+        });
         label(244,dy,10,std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
-                         edition_labels[row.edition + 1],muted);
+                         (row.slowdown ? "On" : "Off") + " / " + (row.level ? std::to_string(row.level) : "?"),muted);
         label(432,dy,12,row.value,ink,true,UiAlign::Right);
     }
     label(16,280,10,board.offline && board.verified ? "Offline - last verified scores" : "TheShmupDev",muted);

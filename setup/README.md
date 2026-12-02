@@ -2,9 +2,13 @@
 
 On **Files**, choose **Download both editions**, download one edition, or import local files. Saturn uses the Japanese Rev A disc folder. ST-V uses `sokyugrt.zip` and `stvbios.zip`. On **Play**, Enhanced Edition is selected first when the arcade files are installed. ST-V Arcade and Saturn appear below it when available.
 
+Use the D-pad or left stick to move and the shoulder buttons to change tabs. The button guide at the bottom shows Select and Back for your controller. Select the public name to open the on-screen keyboard, or choose an import or export button to browse folders with the controller.
+
 Under **Replays → Online leaderboard**, choose **Watch** beside a high score or the Stage 1 sample. The launcher downloads the replay, plays it and keeps a copy for later. You can watch with uploads turned off.
 
-Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. During setup, leave **Online highscores** on and enter a public leaderboard name, or turn it off to play locally. Press **Play** as usual. When you reach rankings or exit, the launcher sends your new session highscore and replay for verification. Pending uploads retry when the launcher is online. Change your public name or opt out under **Play → Leaderboard settings** or **Replays → Leaderboard settings**.
+When a highscore uploads, a toast appears in the game or launcher. After verification, it shows the run’s place in its edition and the number of places gained over the previous best for that leaderboard name in the same edition. Slowdown on and off share that board. The settings filter keeps each run’s edition rank visible.
+
+Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. During setup, leave **Online highscores** on and enter a public leaderboard name, or turn it off to play locally. Press **Play** as usual. When your first credit ends or you exit, the launcher sends your single-credit highscore and replay for verification. Pending uploads retry when the launcher is online. Change your public name or opt out under **Play → Leaderboard settings** or **Replays → Leaderboard settings**.
 
 ## Download sources
 

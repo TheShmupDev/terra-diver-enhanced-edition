@@ -60,7 +60,7 @@ void Wizard::load_choices() {
 }
 
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
-    : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini") {
+    : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini"), page(Page::Files) {
     refresh_games();
     const auto state = preferences.get("setup", "downloads", "");
     const bool interrupted = state == "active" && (!has_saturn || !has_arcade);
@@ -72,6 +72,7 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     for (int i = 0; i < count; ++i)
         open_controller(ids[i]);
     SDL_free(ids);
+    pad_mode = !controllers.empty();
 }
 
 Wizard::~Wizard() {
@@ -96,11 +97,24 @@ Wizard::~Wizard() {
 
 void Wizard::open_controller(SDL_JoystickID id) {
     if (!controllers.count(id))
-        if (auto *c = SDL_OpenGamepad(id))
+        if (auto *c = SDL_OpenGamepad(id)) {
             controllers[id] = c;
+            if (!active_controller) use_controller(id);
+        }
+}
+
+void Wizard::use_controller(SDL_JoystickID id) {
+    const auto it = controllers.find(id);
+    if (it == controllers.end()) return;
+    active_controller = id;
+    for (int i = 0; i < 2; ++i)
+        trigger_ready[i] = SDL_GetGamepadAxis(it->second,
+            i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) < 8000;
 }
 
 void Wizard::show_page(Page next_page) {
+    if (next_page != page && (next_page == Page::LeaderboardSettings || next_page == Page::OnlineReplays))
+        return_page = page;
     page = next_page;
     feedback.clear();
     error_message.clear();
@@ -111,11 +125,7 @@ void Wizard::show_page(Page next_page) {
     binding_index = -1;
     quick_controls.cancel();
     binding_gamepad = false;
-    if (page == Page::Controls) {
-        for (int i = 0; i < 2; ++i)
-            trigger_ready[i] = controllers.empty() || SDL_GetGamepadAxis(controllers.begin()->second,
-                i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) < 8000;
-    }
+    if (page == Page::Controls) use_controller(active_controller);
 }
 
 void Wizard::test_audio() {
@@ -181,7 +191,8 @@ bool Wizard::poll_running_game() {
     SDL_DestroyProcess(game_process);
     game_process = nullptr;
     std::error_code ignored_notice;
-    fs::remove(game_notice_file, ignored_notice);
+    // The game can exit between the launcher publishing a toast and its next frame.
+    if (fs::remove(game_notice_file, ignored_notice)) toast_until = SDL_GetTicks() + 4000;
     game_notice_file.clear();
     preferences = Preferences(files.home / "settings.ini");
     load_choices();

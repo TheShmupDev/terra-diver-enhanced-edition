@@ -1,3 +1,5 @@
+#include "menu_favicon.h"
+
 // Coordinates are shared with menu_tap so each visible control is also a touch target.
 static void menu_text(SDL_FRect box, const std::string& value, float size, SDL_FColor color,
                       bool bold = true, UiAlign align = UiAlign::Centre) {
@@ -31,7 +33,10 @@ static std::string menu_help(MenuId id) {
     case M_FINISH: return "Leave practise and return to your original run.";
     case M_CANCEL_WAIT: return "Cancel the pending practise session.";
     case M_PRACTISE_SETUP: return "Choose a stage, boss, ship and starting loadout.";
-    case M_LOAD_POINT: return slot_filled ? "Return to the point saved in this slot." : "Choose an occupied slot to load a save.";
+    case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_description : "This slot is empty.";
+    case M_LOAD_POINT:
+        if (slot_filled && player_state::practising) return slot_description + "  /  Load as your new retry point.";
+        return slot_filled ? slot_description : "Choose an occupied slot to load a save.";
     case M_RESTART: return "Restart the current edition.";
     default: return {};
     }
@@ -51,6 +56,7 @@ static bool menu_switch_on(MenuId id) {
 }
 
 static void draw_menu() {
+    if (pause_board_open) return;
     if (controls::active) { controls::draw(); return; }
     using namespace pause_theme;
     const auto l = menu_layout();
@@ -86,13 +92,11 @@ static void draw_menu() {
     }
     fill(box(0, 0, 744, 3), ember);
     fill(box(0, 0, 128, 3), gold);
-    // The four corner sights echo the game's lock-on reticle.
-    for (int x : {0, 1}) for (int y : {0, 1}) {
-        fill(box(21 + x * 33, 28 + y * 31, 10, 3), gold);
-        fill(box(21 + x * 40, 28 + y * 24, 3, 10), gold);
-    }
-    fill(box(34, 43, 17, 3), ember);
-    fill(box(41, 36, 3, 17), ember);
+    const auto icon = box(21, 19, 48, 48);
+    menu_favicon::draw(icon.x, icon.y, icon.w, [](SDL_FRect r, SDL_Color c) {
+        SDL_SetRenderDrawColor(g_ren, c.r, c.g, c.b, c.a);
+        SDL_RenderFillRect(g_ren, &r);
+    });
     const char* edition = enhanced::active ? "TERRA DIVER   /   ENHANCED EDITION" :
                           roster::arcade ? "TERRA DIVER   /   ST-V ARCADE" : "TERRA DIVER   /   SEGA SATURN";
     menu_text(box(82, 10, 510, 22), edition, 16 * u, gold, true, UiAlign::Left);

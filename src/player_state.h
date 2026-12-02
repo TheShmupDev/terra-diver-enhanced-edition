@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include "practise.h"
 
 namespace player_state {
@@ -17,6 +18,7 @@ bool available();
 uint32_t resume_game();
 bool protect_scores();
 bool can_capture();
-bool occupied(int slot);
+bool slots_available();
+std::string slot_description(int slot);
 void host_restored();
 }

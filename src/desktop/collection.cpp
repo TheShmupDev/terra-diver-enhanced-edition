@@ -1,5 +1,6 @@
 #include "collection.h"
 #include "app_identity.h"
+#include "menu_style.h"
 #include <SDL3/SDL.h>
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -186,8 +187,7 @@ int terra_media_library(const std::filesystem::path& folder) {
     style.ItemSpacing = {8, 8};
     style.FramePadding = {8, 6};
     style.FrameRounding = 4;
-    style.Colors[ImGuiCol_WindowBg] = {.065f, .09f, .11f, 1};
-    style.Colors[ImGuiCol_NavCursor] = {.50f, .91f, .78f, 1};
+    terra_menu::style();
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
@@ -204,14 +204,14 @@ int terra_media_library(const std::filesystem::path& folder) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if ((ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight)) &&
+        if ((ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight) || ImGui::IsKeyPressed(ImGuiKey_GamepadBack)) &&
             !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) open = false;
         const auto* vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
         ImGui::Begin("Saturn disc audio", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
         ImGui::SetNextItemWidth(-1);
-        if (shelves.size() == 1) ImGui::TextUnformatted(shelves.front().c_str());
+        if (shelves.size() == 1) terra_menu::heading(shelves.front().c_str());
         else if (ImGui::BeginCombo("##Shelf", shelves[shelf].c_str())) {
             for (size_t i = 0; i < shelves.size(); ++i) {
                 if (ImGui::Selectable(shelves[i].c_str(), shelf == i)) shelf = i;
@@ -219,10 +219,13 @@ int terra_media_library(const std::filesystem::path& folder) {
             }
             ImGui::EndCombo();
         }
-        ImGui::BeginChild("Tracks", {std::clamp(vp->WorkSize.x * .28f, 145.f, 280.f), 0}, ImGuiChildFlags_Borders);
+        ImGui::TextDisabled("%s", (io.BackendFlags & ImGuiBackendFlags_HasGamepad)
+            ? "D-pad to browse    Start to pause / resume    Back to exit"
+            : "Arrows to browse    Enter to select    Esc to exit");
+        ImGui::BeginChild("Tracks", {std::clamp(vp->WorkSize.x * .28f, 145.f, 280.f), 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened);
         for (const auto& item : items) {
             if (item.shelf != shelves[shelf]) continue;
-            if (ImGui::Selectable(item.title.c_str(), selected == &item)) {
+            if (ImGui::Selectable(item.title.c_str(), selected == &item, 0, {0, 29})) {
                 selected = &item;
                 player = std::make_unique<Player>();
                 error.clear();
@@ -231,7 +234,7 @@ int terra_media_library(const std::filesystem::path& folder) {
         }
         ImGui::EndChild();
         ImGui::SameLine();
-        ImGui::BeginChild("Playback");
+        ImGui::BeginChild("Playback", {0, 0}, ImGuiChildFlags_NavFlattened);
         ImGui::TextUnformatted(selected ? selected->title.c_str() : "Choose a recording");
         if (!error.empty()) ImGui::TextWrapped("%s", error.c_str());
         if (player && !error.empty()) player.reset();

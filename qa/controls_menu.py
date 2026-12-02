@@ -61,7 +61,11 @@ def check(binary, cue, screenshot=None):
                     x.sync()
                 time.sleep(0.08)
 
+            binding_page = 0
+
             def menu():
+                nonlocal binding_page
+                binding_page = 0
                 key('Escape')
                 for _ in range(6):  # Practise, Slot, Save, Load, Picture, Controls.
                     key('Down')
@@ -138,10 +142,19 @@ def check(binary, cue, screenshot=None):
                         pad('+')
                         pad('+', slot=1)
                         wait_for(lambda: 'player 2' in log.read_text(), game, 5)
-                        def cell(row, pad_column=False):
+                        def controls_click(x, y):
                             bounds = win.get_geometry()
-                            click((bounds.width - 680) // 2 + (550 if pad_column else 330),
-                                  (bounds.height - 662) // 2 + 100 + 26 * row)
+                            scale = min(.96 * bounds.width / 680, .96 * bounds.height / 490)
+                            click(round((bounds.width - 680 * scale) / 2 + x * scale),
+                                  round((bounds.height - 490 * scale) / 2 + y * scale))
+
+                        def cell(row, pad_column=False):
+                            nonlocal binding_page
+                            while row // 9 != binding_page:
+                                forward = row // 9 > binding_page
+                                controls_click(172 if forward else 42, 420)
+                                binding_page += 1 if forward else -1
+                            controls_click(550 if pad_column else 330, 104 + 34 * (row % 9))
 
                         def pad_profile():
                             return [name for name in ini() if name.startswith('gamepad ')]
@@ -241,7 +254,7 @@ def check(binary, cue, screenshot=None):
                             key('comma')
                             assert ini()['keyboard']['down'] == 'Comma'
                             # Switch controllers from the heading, then select any row directly.
-                            click(690, 96)
+                            controls_click(550, 68)
                             cell(0, True)
                             press(8, slot=1)
                             key('Right')  # Confirm the swap with Practise.
@@ -249,7 +262,7 @@ def check(binary, cue, screenshot=None):
                             assert len(pad_profile()) == 2
                             pad('-', slot=1)
                             pad('+', slot=1)
-                            click(733, 61)  # Back to game resumes immediately.
+                            controls_click(588, 33)  # Back to game resumes immediately.
                             received('DOWN', lambda: key('comma', X.KeyPress))
                             key('comma', X.KeyRelease)
                             menu()
@@ -305,16 +318,18 @@ def check(binary, cue, screenshot=None):
                             key('k')
                             assert ini()['keyboard']['next_slot'] == 'K'
                             cell(17)
-                            key('F2')  # Keep the practise shortcut on the last row.
+                            key('F2')
+                            cell(18)
+                            key('F3')  # Keep the retry shortcut on the last row.
                             finished = settings.read_bytes()
                             key('p')  # Finishing the last row must not restart assignment.
                             assert settings.read_bytes() == finished
                             # Reset remains a separate bulk action.
-                            click(470, 610)
-                            click(375, 368)
+                            controls_click(334, 420)
+                            controls_click(235, 340)
                             assert settings.read_bytes() == finished
-                            click(470, 610)
-                            click(600, 368)
+                            controls_click(334, 420)
+                            controls_click(442, 340)
                             assert ini()['keyboard']['a'] == 'Z' and ini()['keyboard']['down'] == 'Down'
                             assert ini()['keyboard']['l'] == 'Q' and len(pad_profile()) == 2
                             resume()

@@ -8,6 +8,7 @@
 #include <vector>
 #include <SDL3/SDL.h>
 #include "imgui.h"
+#include "../desktop/menu_style.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "inter_regular.h"
@@ -45,7 +46,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     if (!SDL_Init(subsystems) ||
-        !SDL_CreateWindowAndRenderer(terra_game_title, 448, 128 + count * 58,
+        !SDL_CreateWindowAndRenderer(terra_game_title, 500, 150 + count * 60,
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::fprintf(stderr, "Could not open the edition chooser: %s\n", SDL_GetError());
         SDL_QuitSubSystem(subsystems);
@@ -68,11 +69,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
     style.FramePadding = {16, 8};
     style.FrameRounding = 6;
     style.ButtonTextAlign = {0, .5f};
-    style.Colors[ImGuiCol_WindowBg] = {.065f, .09f, .11f, 1};
-    style.Colors[ImGuiCol_Button] = {.14f, .20f, .23f, 1};
-    style.Colors[ImGuiCol_ButtonHovered] = {.20f, .31f, .34f, 1};
-    style.Colors[ImGuiCol_ButtonActive] = {.18f, .40f, .36f, 1};
-    style.Colors[ImGuiCol_NavCursor] = {.50f, .91f, .78f, 1};
+    terra_menu::style();
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
@@ -97,9 +94,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
         ImGui::Begin("Editions", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-        ImGui::PushFont(nullptr, 28);
-        ImGui::TextUnformatted("Terra Diver");
-        ImGui::PopFont();
+        terra_menu::heading("Terra Diver");
         for (int i = 0; i < count; ++i) {
             if (i == next) ImGui::SetKeyboardFocusHere();
             const bool music = std::string_view(editions[i].id) == media.id;
@@ -117,7 +112,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         }
         ImGui::Spacing();
         ImGui::TextDisabled("%s", (io.BackendFlags & ImGuiBackendFlags_HasGamepad)
-            ? "D-pad to choose. Start to play." : "Arrow keys to choose. Enter to play.");
+            ? "D-pad / stick to move    Start to select    Back to exit" : "Arrow keys to choose. Enter to play.");
         ImGui::End();
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer, 16, 23, 28, 255);

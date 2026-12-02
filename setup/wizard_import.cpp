@@ -22,6 +22,18 @@ bool Wizard::dialog_open() {
 }
 
 void Wizard::browse(bool select_file, FileDialog action) {
+    if (pad_mode) {
+        file_dialog = action;
+        choosing_path = true;
+        focus_content = true;
+        if (!browse_folder.empty()) list_folder(browse_folder);
+        else {
+            const char* start = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS);
+            if (!start) start = SDL_GetUserFolder(SDL_FOLDER_HOME);
+            list_folder(start ? fs::u8path(start) : files.home);
+        }
+        return;
+    }
     {
         std::lock_guard<std::mutex> l(selection.mutex);
         if (selection.open)

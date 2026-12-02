@@ -22,6 +22,9 @@ void Wizard::picture_page() {
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
         test_audio();
+    bool music = preferences.get("audio", "menu_music", "true") == "true";
+    if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
+        save_preference("audio", "menu_music", music ? "true" : "false");
     if (!feedback.empty())
         body_text(feedback, muted);
     ImGui::Spacing();
@@ -92,7 +95,7 @@ void Wizard::ready_page() {
     ImGui::SameLine();
     if (ImGui::RadioButton("English", english) && !english) save_preference("game", "language", "english");
 
-    if (!feedback.empty()) body_text(feedback, mint);
+    if (!feedback.empty()) body_text(feedback, accent);
 }
 
 void Wizard::save_preference(const char *section, const char *key, const char *value) {
@@ -156,7 +159,7 @@ void Wizard::experimental_page() {
         ImGui::EndDisabled();
         return;
     }
-    if (!has_saturn && !has_arcade) body_text("Installed. Add an edition on the Files tab to play.", mint);
+    if (!has_saturn && !has_arcade) body_text("Installed. Add an edition on the Files tab to play.", accent);
     auto ship_toggle = [&](const char *label, const char *key) {
         bool enabled = preferences.get("game", key, "false") == "true";
         if (ImGui::Checkbox(label, &enabled)) save_preference("game", key, enabled ? "true" : "false");

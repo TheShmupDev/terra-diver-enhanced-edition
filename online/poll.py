@@ -68,8 +68,9 @@ def section(db, voter):
                        f'<span class="choice-title">{title} {marked}</span>'
                        f'<span class="tally">{count} {"vote" if count == 1 else "votes"}</span>'
                        f'<progress aria-hidden="true" max="{max(total, 1)}" value="{count}"></progress></button>')
-    return f'''<section id="vote" aria-labelledby="poll-title"><h2 class="bar" id="poll-title">Which shmup should follow Mars Matrix?</h2>
+    return f'''<section id="vote" aria-labelledby="poll-title"><h2 class="bar" id="poll-title">Vote for the next native recomp</h2>
 <div class="panel">
+<p>We’re working on Mars Matrix now. Vote for the shmup you’d like us to recompile after it.</p>
 <form class="ballot" method="post" action="{PATH}"><p>Choosing a game saves a voting cookie for up to one year so you can change your vote in this browser. Only totals are public. <a href="/privacy#voting">How voting works</a>.</p>
 <div class="choices">{"".join(options)}</div><p class="vote-total">{total} total {"vote" if total == 1 else "votes"}</p>
 </form></div></section>'''

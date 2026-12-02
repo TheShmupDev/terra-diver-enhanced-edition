@@ -47,12 +47,10 @@ void Wizard::download_progress() {
         const auto percent = std::to_string(100 * done / total) + "%";
         ImGui::SameLine();
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(percent.c_str()).x);
-        body_text(percent, mint);
+        body_text(percent, accent);
     }
     const float fill = measurable ? float(done) / float(total) : -1.f - float(ImGui::GetTime());
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(.32f, .76f, .61f, 1));
     ImGui::ProgressBar(fill, {-1, 16}, "");
-    ImGui::PopStyleColor();
 
     std::string detail;
     if (quick_install) {
@@ -83,6 +81,7 @@ void Wizard::transfer_progress() {
 }
 
 void Wizard::path_entry() {
+    if (pad_mode) return;
     const float width = ImGui::CalcTextSize("Import").x + 2 * ImGui::GetStyle().FramePadding.x;
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - width - ImGui::GetStyle().ItemSpacing.x);
     auto &path_input = page == Page::Experimental ? ship_path : files_path;
@@ -115,7 +114,7 @@ void Wizard::files_page() {
         ImGui::SameLine(150);
         if (installed) {
             ImGui::AlignTextToFramePadding();
-            body_text("Installed", mint);
+            body_text("Installed", accent);
         } else if (button("Download", false, {0, 0})) {
             importing = game;
             start_download();
@@ -125,7 +124,7 @@ void Wizard::files_page() {
 
     ImGui::Spacing();
     body_text("Import local files");
-    body_text("Drop a Saturn Rev A disc folder or the ST-V ZIPs (sokyugrt.zip and stvbios.zip).", muted);
+    body_text("Choose a Saturn Rev A disc folder or the ST-V ZIPs (sokyugrt.zip and stvbios.zip).", muted);
     if (button("Choose folder", false, {0, 0})) browse();
     ImGui::SameLine();
     if (button("Choose ZIP", false, {0, 0})) browse(true, FileDialog::ArcadeZip);

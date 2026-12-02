@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "inter_regular.h"
 #include "../src/desktop/app_identity.h"
 #include "../src/desktop/edition_font.h"
 #include "wizard_widgets.h"
@@ -16,7 +17,7 @@ int main(int argc, char **argv) {
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
-        SDL_Window *window = SDL_CreateWindow(terra_game_title, 680, 520,
+        SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
@@ -31,38 +32,28 @@ int main(int argc, char **argv) {
         io.IniFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         if (fs::exists(paths.font))
-            io.Fonts->AddFontFromFileTTF(paths.font.u8string().c_str(), 17);
-        else
-            io.Fonts->AddFontDefault();
+            io.Fonts->AddFontFromFileTTF(paths.font.u8string().c_str(), 19);
+        else {
+            ImFontConfig font;
+            font.FontDataOwnedByAtlas = false;
+            io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular), sizeof(inter_regular), 19, &font);
+        }
         auto* enhanced_font = terra_edition_font();
         auto &style = ImGui::GetStyle();
-        style.FontSizeBase = 17;
+        style.FontSizeBase = 19;
         style.WindowPadding = {28, 24};
         style.FramePadding = {14, 8};
         style.CellPadding = {6, 4};
         style.ItemSpacing = {12, 8};
-        style.WindowBorderSize = style.ChildBorderSize = style.FrameBorderSize = style.PopupBorderSize = 0;
-        style.FrameRounding = 12;
-        style.PopupRounding = style.GrabRounding = style.ScrollbarRounding = 10;
-        style.Colors[ImGuiCol_NavCursor] = mint;
-        style.Colors[ImGuiCol_WindowBg] = {.075f, .09f, .10f, 1};
-        style.Colors[ImGuiCol_FrameBg] = {.13f, .16f, .17f, 1};
-        style.Colors[ImGuiCol_Button] = {.17f, .20f, .21f, 1};
-        style.Colors[ImGuiCol_ButtonHovered] = {.25f, .40f, .43f, 1};
-        style.Colors[ImGuiCol_ButtonActive] = {.18f, .48f, .40f, 1};
-        style.Colors[ImGuiCol_FrameBgHovered] = style.Colors[ImGuiCol_ButtonHovered];
-        style.Colors[ImGuiCol_FrameBgActive] = style.Colors[ImGuiCol_ButtonActive];
-        style.Colors[ImGuiCol_Header] = style.Colors[ImGuiCol_Button];
-        style.Colors[ImGuiCol_HeaderHovered] = style.Colors[ImGuiCol_ButtonHovered];
-        style.Colors[ImGuiCol_HeaderActive] = style.Colors[ImGuiCol_ButtonActive];
-        style.Colors[ImGuiCol_TableHeaderBg] = style.Colors[ImGuiCol_WindowBg];
-        style.Colors[ImGuiCol_CheckMark] = mint;
-        style.Colors[ImGuiCol_SliderGrab] = mint;
+        terra_menu::style();
         ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+        ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
         ImGui_ImplSDLRenderer3_Init(renderer);
         {
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
+            SDL_JoystickID settling_pad = 0;
+            SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {
@@ -70,6 +61,10 @@ int main(int argc, char **argv) {
                         wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
                     wizard.handle_event(event);
+                    if (capturing_binding && !wizard.capturing_control() && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                        settling_pad = event.gbutton.which;
+                        settling_button = SDL_GamepadButton(event.gbutton.button);
+                    }
                     if (!capturing_binding)
                         ImGui_ImplSDL3_ProcessEvent(&event);
                 }
@@ -80,7 +75,11 @@ int main(int argc, char **argv) {
                 }
                 wizard.poll_import();
                 const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-                if (wizard.capturing_control()) io.ConfigFlags &= ~navigation;
+                if (settling_pad) {
+                    auto* pad = SDL_GetGamepadFromID(settling_pad);
+                    if (!pad || !SDL_GetGamepadButton(pad, settling_button)) settling_pad = 0;
+                }
+                if (wizard.capturing_control() || settling_pad) io.ConfigFlags &= ~navigation;
                 else io.ConfigFlags |= navigation;
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();

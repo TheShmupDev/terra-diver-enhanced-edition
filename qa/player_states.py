@@ -2,34 +2,45 @@
 import argparse
 import hashlib
 from pathlib import Path
+import struct
 import tempfile
+import zlib
 
 from stv_accuracy import CLOCK, agent, menu
 
 
-def check(binary, media, arcade, work, oubu=False):
+def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=False):
     edition = 'stv' if arcade else 'saturn'
+    if enhanced:
+        edition = 'enhanced'
     if oubu:
         edition += '-oubu'
     profile = work / 'backup'
     args = ['--headless', '--settings', '-', '--save', str(profile), '--clock', CLOCK]
     if arcade:
         args += ['--cartridge', str(media)]
+        if enhanced:
+            args += ['--enhanced']
         if oubu:
             args += ['--oubu']
         script = ','.join(f'{field}:{"X" if buttons == "COIN" else buttons}'
                           for field, buttons in menu(2 if oubu else 1).items())
+        script += ',3280:RIGHT+A,3300:LEFT+A,3360:RIGHT,3400:B,3404:,3410:A'
     else:
-        args += ['--cue', str(media), '--fast-drive']
+        args += ['--cue', str(media), '--fast-drive' if fast_drive else '--accurate-drive']
         if oubu:
             from tools.oubu import saturn_tables
             args += ['--oubu', '--cheat', saturn_tables(media)]
         script = Path(__file__).with_name('stage1.input').read_text().strip()
         if oubu:
-            script = script.replace('2050:A', '1970:RIGHT,1980:,2050:A')
+            select_ship = '1970:RIGHT,1980:' if fast_drive else '2010:RIGHT,2018:'
+            script = script.replace('2050:A', select_ship + ',2050:A')
 
-    def open_game(name):
-        return agent.start(str(binary), [*args, '--input', script], str(work / name))
+    def open_game(name, settings=None):
+        launch = list(args)
+        if settings:
+            launch[launch.index('--settings') + 1] = str(settings)
+        return agent.start(str(binary), [*launch, '--input', script], str(work / name))
 
     def action(game, name, slot=1):
         assert game._ask(f'player-state {name} {slot}') == 'ok'
@@ -47,10 +58,18 @@ def check(binary, media, arcade, work, oubu=False):
 
     slots = work / ('backup.states/' + edition)
     boundaries = {}
-    with open_game('original') as game:
+    speed_key = 'enhanced_no_slowdown' if enhanced else 'no_slowdown'
+    original_config = work / 'original.ini'
+    original_config.write_text(f'[game]\n{speed_key} = {str(enhanced).lower()}\n')
+    with open_game('original', original_config) as game:
         refused(game, 'load', 3)
         refused(game, 'practise', 1)
         game.step(3250 - game.vblank)
+        # The disc can still be streaming the stage on the normal drive setting.
+        if not arcade:
+            while game.vblank < 5000 and (game.read(0x0608ffb8, 2) != b'\x06\x02' or game.read32(0x060c552c) < 40):
+                game.step(20)
+            assert game.read(0x0608ffb8, 2) == b'\x06\x02', 'Stage did not start'
         # The Sega firmware publishes the slave-ready word before the first sprite job.
         ready = b'D2RD' if arcade else b'2RDS'
         assert game.read(0x06000244, 4) == ready, 'Missing slave firmware handshake'
@@ -79,6 +98,17 @@ def check(binary, media, arcade, work, oubu=False):
         action(game, 'practise')
         game.step(70)
         practice = snapshot(game)
+        # Capture the same future dispatch twice inside practice. Both passes
+        # have the same cabinet persistence rules, so every device byte can match.
+        action(game, 'save', 4)
+        game.step(12)
+        drill = snapshot(game)
+        action(game, 'retry')
+        game.step()
+        game.step(practice[0] - game.vblank)
+        action(game, 'save', 5)
+        game.step(12)
+        assert (slots / 'slot-4.tds').read_bytes() == (slots / 'slot-5.tds').read_bytes(), 'Retry changed machine state'
         if arcade:
             backup = Path(str(profile) + '.bram')
             original_bram = backup.read_bytes()
@@ -88,11 +118,23 @@ def check(binary, media, arcade, work, oubu=False):
             game.write(marker, bytes([original_byte[0] ^ 0xff]))
             game.step(4)
             assert backup.read_bytes() == original_bram, 'Practise wrote to the cabinet save'
-        for kind in ['retry', 'retry', 'finish']:
-            action(game, kind)
-            assert game.step() < practice[0]
-            game.step(practice[0] - game.vblank)
-            assert snapshot(game) == practice, f'{edition} diverged after {kind}'
+
+        # Load a different slot mid-attempt, retry it twice, then recover the
+        # original credit. A failed load must leave both return points intact.
+        action(game, 'load', 2)
+        game.step()
+        game.step(expected[0] - game.vblank)
+        assert snapshot(game) == expected
+        refused(game, 'load', 3)
+        for _ in range(2):
+            action(game, 'retry')
+            game.step()
+            game.step(expected[0] - game.vblank)
+            assert snapshot(game) == expected, 'Retry lost the loaded drill'
+        action(game, 'finish')
+        assert game.step() < practice[0]
+        game.step(practice[0] - game.vblank)
+        assert snapshot(game) == practice, f'{edition} diverged after finish'
         refused(game, 'retry', 1)
         if arcade:
             assert game.read(marker, 1) == original_byte, 'Finish did not restore cabinet RAM'
@@ -109,7 +151,10 @@ def check(binary, media, arcade, work, oubu=False):
             game.step(4)
             assert backup.read_bytes() == regular_bram, 'Loading a slot overwrote the regular cabinet save'
 
-    with open_game('cold') as game:
+    # A new process has a different speed preference and no current credit.
+    config = work / 'cold.ini'
+    config.write_text(f'[game]\n{speed_key} = {str(not enhanced).lower()}\n')
+    with open_game('cold', config) as game:
         for slot in (99, 0):
             action(game, 'load', slot)
             game.step()
@@ -119,20 +164,42 @@ def check(binary, media, arcade, work, oubu=False):
         game.step()
         game.step(expected[0] - game.vblank)
         assert snapshot(game) == expected, f'{edition} cold load diverged'
+        action(game, 'load', 4)
+        game.step()
+        game.step(drill[0] - game.vblank)
+        assert snapshot(game) == drill, 'Cold practice slot diverged'
+
         corrupt = bytearray((slots / 'slot-2.tds').read_bytes())
         corrupt[-100] ^= 1
         (slots / 'slot-3.tds').write_bytes(corrupt)
         refused(game, 'load', 3)
         game.step()
+
+    # Original TDSTATE/1 files start directly with the machine part.
+    header, data = (slots / 'slot-2.tds').read_bytes().split(b'\n', 1)
+    payload = data[4:]
+    assert payload[12:21] == b'\x08training'
+    size = struct.unpack_from('=Q', payload, 21)[0]
+    old_payload = payload[:12] + payload[29 + size:]
+    (slots / 'slot-6.tds').write_bytes(header + b'\n' + struct.pack('=I', zlib.crc32(old_payload)) + old_payload)
+    with open_game('legacy', original_config) as game:
+        action(game, 'load', 6)
+        game.step()
+        game.step(expected[0] - game.vblank)
+        assert snapshot(game) == expected, 'Legacy slot diverged'
     print(f'{edition} passed save, live load, cold load, repeated retries, finish and damaged-slot checks.')
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('edition', choices=('saturn', 'stv'))
+    cli.add_argument('edition', choices=('saturn', 'stv', 'enhanced'))
     cli.add_argument('binary', type=Path)
     cli.add_argument('media', type=Path)
     cli.add_argument('--oubu', action='store_true')
+    cli.add_argument('--fast-drive', action='store_true', help='use accelerated Saturn disc timing')
     options = cli.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        check(options.binary.resolve(), options.media.resolve(), options.edition == 'stv', Path(folder), options.oubu)
+        if options.edition == 'enhanced' and options.oubu:
+            cli.error('Enhanced uses the standard arcade cartridge')
+        check(options.binary.resolve(), options.media.resolve(), options.edition != 'saturn', Path(folder),
+              options.oubu, options.edition == 'enhanced', options.fast_drive)

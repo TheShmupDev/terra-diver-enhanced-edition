@@ -4,11 +4,14 @@
 #include <chrono>
 
 namespace setup {
+static constexpr const char* editions[] = {"stv", "saturn", "enhanced"};
+static constexpr const char* settings[] = {"all", "slowdown", "no-slowdown", "original", "four-ships", "reduced-lag", "bonus-step", "bonus-cap", "bomb-stock"};
+
 void Wizard::request_board(unsigned number) {
     if (number != board_page) online_board.reset();
     board_page = number;
     board_error.clear();
-    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home);
+    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings]);
 }
 
 void Wizard::online_run_controls(const OnlineRun& run) {
@@ -61,18 +64,26 @@ void Wizard::online_replays_page() {
         row(sample_run, "Sample replay · Stage 1");
         ImGui::EndTable();
     }
-    if (!feedback.empty()) body_text(feedback, mint);
+    if (!feedback.empty()) body_text(feedback, accent);
     ImGui::Spacing();
-    body_text("Online high scores");
+    body_text("Single-credit high scores");
+    ImGui::BeginDisabled(board_request.valid());
+    const bool edition_changed = ImGui::Combo("Edition", &board_edition, "ST-V Arcade\0Sega Saturn\0Enhanced Edition\0");
+    const bool settings_changed = ImGui::Combo("Settings", &board_settings,
+        "All settings\0Slowdown on\0Slowdown off\0Original roster and timing\0Four-ship roster\0Reduced lag\0Bonus step fix\0Bonus cap\0Extended bomb stock\0");
+    if (edition_changed || settings_changed) {
+        online_board.reset();
+        request_board(1);
+    }
+    ImGui::EndDisabled();
     if (board_request.valid()) body_text("Loading verified scores…", muted);
     if (!board_error.empty()) body_text(board_error, error_color);
     if (online_board) {
         if (!online_board->notice.empty()) body_text(online_board->notice, muted);
         if (online_board->runs.empty()) body_text("No verified scores on this page yet.", muted);
         else if (table("rankings")) {
-            unsigned rank = (board_page - 1) * 100;
             for (const auto& run : online_board->runs)
-                row(run, std::to_string(++rank) + ". " + run.pilot + "   " + run.score + " pts");
+                row(run, run.place + ". " + run.pilot + "   " + run.score + " pts");
             ImGui::EndTable();
         }
     }

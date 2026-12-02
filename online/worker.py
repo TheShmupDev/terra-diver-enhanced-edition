@@ -1,4 +1,5 @@
 """Play queued runs against the operator's private game files and submit the observed score."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -9,7 +10,7 @@ import tempfile
 import time
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from gameplay import played_combat
+from gameplay import played_combat, single_credit_score
 from replay_format import MAX_BYTES, validate_replay
 
 BASE = os.environ.get("REPLAY_SERVER", "https://shmupdev.com")
@@ -29,7 +30,7 @@ def post(path, data=b"", limit=1024):
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
-        "X-Terra-Gameplay-Verification": "1", "Content-Type": "application/octet-stream"})
+        "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
         return response.read(limit)
 
@@ -44,7 +45,7 @@ def verify(job, data, work):
     if fields != job["fields"] or flags != job["flags"]:
         raise ValueError("Replay metadata differs from job")
     enhanced = bool(flags & 64)
-    tape, trace = work / "run.tdr", work / "score.trace"
+    tape = work / "run.tdr"
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
     command = [BIN / ("TerraDiverSTV" if arcade else "TerraDiver"), "--cartridge" if arcade else "--cue", media]
@@ -66,18 +67,15 @@ def verify(job, data, work):
         command.append("--oubu")
         if not arcade:
             command.extend(["--cheat", (media.parent / "tables.txt").read_text().strip()])
-    # Sample the P1 ship selector and P1 lock capacity alongside each score change.
-    # Fourth-pilot Ōbu uses Shiden's internal slot with nine locks.
-    keep = ("060BDA30:4,0608DA80:2,060BD9A8:4,060BD9F6:1,060C1076:2" if arcade else
-            "060C55B4:4,0608FFB8:2,060C552C:4,060C5576:1,060C8BFA:2")
     command.extend(["--headless", "--settings", "-", "--play-replay", tape, "--out", work])
     final_frame = work / f"shot-{fields}.png"
     engine_env = {k: v for k, v in os.environ.items() if not k.startswith("REPLAY_WORKER_TOKEN")}
 
-    def playback(output, ranges):
+    def playback(output, ranges, pass_fds=()):
         final_frame.unlink(missing_ok=True)
         subprocess.run([*command, "--shot", str(fields), "--progress", output, "--progress-keep", ranges],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, env=engine_env, check=True, timeout=3*3600)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, env=engine_env, check=True, timeout=3*3600,
+                       pass_fds=pass_fds)
         if not final_frame.is_file():
             raise ValueError("Playback ended before the final field")
 
@@ -88,30 +86,25 @@ def verify(job, data, work):
     if not played:
         raise ValueError("No player-controlled gameplay observed")
     if not job["ranked"] or not windows:
-        return 0, None
+        return 0, None, None
 
-    # The reference engines trace on changes to the first watched register.
-    # A second pass captures score changes in exactly the confirmed play intervals.
-    trace.touch()
-    playback(trace, keep)
-    best, ship = 0, None
-    periods = iter(windows)
-    period = next(periods)
-    with trace.open() as rows:
-        for line in rows:
-            field, score, scene, tick, slot, locks = line.split()
-            field, points = int(field), int(score, 16)
-            while period and field >= period[1]:
-                period = next(periods, None)
-            if not period:
-                break
-            if field >= period[0] and scene == "0602" and int(tick, 16) and points > best:
-                best, ship = points, int(slot, 16)
-                if ship == 2 and (oubu or (flags & 16 and int(locks, 16) == 9)):
-                    ship = 4
-    if best and ship not in (1, 2, 3, 4):
-        raise ValueError("Unknown player-one ship at the highest score")
-    return best, ship
+    # Watch the free-running SH-2 counter to capture every field, including
+    # a continue that stays in the same combat scene and resets the score.
+    ranges = ("0608DA80:2,0608DB98:4,060BDA30:4,060BD9A8:4,060BD9F6:2,060C1076:2,060BD9A1:1,060BD9C0:2,060BDA28:1,0608DBB8:4"
+              if arcade else
+              "0608FFB8:2,06090114:4,060C55B4:4,060C552C:4,060C5576:2,060C8BFA:2,060C5525:1,060C5540:2,060C55AC:1,060901A3:1")
+    # Stream the full-field trace. A six-hour recording can exceed the
+    # verifier container's temporary volume if the trace is stored there.
+    read_fd, write_fd = os.pipe()
+    def measure():
+        with os.fdopen(read_fd, encoding="ascii") as rows:
+            return single_credit_score(data, rows, fields, arcade)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with os.fdopen(write_fd, "wb") as output:
+            result = pool.submit(measure)
+            playback(f"/dev/fd/{output.fileno()}", "FFFFFE12:2," + ranges, (output.fileno(),))
+        return result.result()
 
 
 def once():
@@ -125,8 +118,12 @@ def once():
     data = post(result_path + "/tape", limit=MAX_BYTES + 1)
     try:
         with tempfile.TemporaryDirectory() as folder:
-            score, ship = verify(job, data, Path(folder))
-        result = f"{score}:{ship}".encode() if score else b"played"
+            score, ship, difficulty = verify(job, data, Path(folder))
+        result = b"played"
+        if score:
+            result = f"{score}:{ship}".encode()
+            if difficulty is not None:
+                result += f":{difficulty}".encode()
     except (ValueError, subprocess.CalledProcessError) as exc:
         print("Verification failed", job["id"], type(exc).__name__, flush=True)
         result = b"failed"

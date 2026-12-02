@@ -151,7 +151,7 @@ namespace terra_replay {
 inline fs::path score_queue, local_save;
 inline uint16_t last_score_scene = 0xffff;
 inline uint32_t best_score = 0, queued_score = 0;
-inline bool score_started = false, score_selected = false, score_played = false;
+inline bool score_started = false, score_selected = false, score_played = false, scoring_credit = false;
 
 inline void queue_score(uint32_t field) {
     if (score_queue.empty() || best_score <= queued_score || tape.assisted_input) return;
@@ -176,20 +176,33 @@ inline void queue_score(uint32_t field) {
     }
 }
 
-inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8_t ship, uint16_t pad) {
+inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8_t ship, uint16_t pad,
+                          uint32_t stage = 0, bool credit_ended = false) {
+    const auto screen = scene >> 8;
     if (scene == 0x0200 && last_score_scene != scene) score_started = false;
     last_score_scene = scene;
-    const auto screen = scene >> 8;
-    if (screen == 2 || screen == (tape.arcade ? 7 : 9) || screen == 14 || screen == 15) {
-        if (score_selected) queue_score(field);
-        score_selected = score_played = false;
-        score_started = screen == 2 && (score_started ||
-                                        (pad & (tape.arcade ? 0x0800 : 0x0c00)));
-    } else if (screen == (tape.arcade ? 10 : 11)) {
+    const bool selection = screen == (tape.arcade ? 10 : 11);
+    const bool left_campaign = screen == 2 || screen == 5 || screen == (tape.arcade ? 7 : 9) ||
+                               screen == 12 || screen == 14 || screen == 15 || (!tape.arcade && screen == 7);
+    if (scoring_credit && (left_campaign || selection || (scene == 0x0602 && credit_ended))) {
+        queue_score(field);
+        scoring_credit = false;
+    }
+    if (left_campaign) {
+        score_selected = false;
+        score_started = screen == 2 && (score_started || (pad & (tape.arcade ? 0x0800 : 0x0c00)));
+    } else if (selection) {
         score_selected = score_started;
-    } else if (score_selected && scene == 0x0602 && ship >= 1 && ship <= 4) {
-        score_played |= (pad & (tape.arcade ? 0xf710 : 0xf708)) != 0;
-        if (score_played && points > best_score) best_score = points;
+    } else if (scene == 0x0602 && ship >= 1 && ship <= 4) {
+        if (score_selected && stage == 0) {
+            scoring_credit = !credit_ended;
+            score_selected = score_started = score_played = false;
+            best_score = queued_score = 0;
+        }
+        if (scoring_credit) {
+            score_played |= (pad & (tape.arcade ? 0xf710 : 0xf708)) != 0;
+            if (score_played && points > best_score) best_score = points;
+        }
     }
 }
 

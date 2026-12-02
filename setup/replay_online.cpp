@@ -90,12 +90,13 @@ ReplayTransfer submit_pending_score(fs::path path, fs::path settings_file) {
     return result;
 }
 
-std::string fetch_score_placement(const std::string& id) {
+score_notice::Notice fetch_score_placement(const std::string& id) {
+    using score_notice::Icon;
     if (!valid_id(id)) throw std::runtime_error("Invalid highscore receipt.");
     const auto body = transfer({std::string(replay_server) + "/api/replays/" + id + "/placement"}, 128);
     if (body == "pending") return {};
-    if (body == "unranked") return "Replay verified. This run did not earn a leaderboard place.";
-    if (body == "failed") return "Replay verification failed. This run did not earn a leaderboard place.";
+    if (body == "unranked") return {Icon::Unranked, "Replay verified. This run did not earn a leaderboard place."};
+    if (body == "failed") return {Icon::Error, "Replay verification failed. This run did not earn a leaderboard place."};
     std::istringstream fields(body);
     std::string status, extra;
     int place, previous;
@@ -103,14 +104,14 @@ std::string fetch_score_placement(const std::string& id) {
         status != "ranked" || place < 1 || previous < -1)
         throw std::runtime_error("Invalid leaderboard placement.");
     auto message = "Verified at #" + std::to_string(place);
-    if (previous == -1) return message;
-    if (!previous) return message + " · First entry on the board";
+    if (previous == -1) return {Icon::Place, message};
+    if (!previous) return {Icon::Place, message + " · First entry on the board"};
     if (place < previous) {
         const int gain = previous - place;
-        return message + " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") +
-               " from #" + std::to_string(previous);
+        return {Icon::Gain, message + " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") +
+               " from #" + std::to_string(previous)};
     }
-    return message + " · Best #" + std::to_string(previous) + " · 0 places gained";
+    return {Icon::Place, message + " · Best #" + std::to_string(previous) + " · 0 places gained"};
 }
 
 ReplayTransfer fetch_online(std::string link, fs::path home) {
@@ -141,12 +142,13 @@ ReplayTransfer fetch_online(std::string link, fs::path home) {
     }
 }
 
-ReplayBoard fetch_replay_board(unsigned page, fs::path home) {
+ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings) {
     constexpr size_t limit = 128 * 1024;
-    auto cache = home / "leaderboard" / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=launcher&page=" + std::to_string(page);
+    auto cache = home / "single-credit-boards" / edition / settings / (std::to_string(page) + ".scores");
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&edition=" + edition + "&settings=" + settings + "&page=" + std::to_string(page);
     try {
         auto body = transfer({url}, limit);
+        if (body.compare(0, 5, "TDS4\t") != 0) throw std::runtime_error("Single-credit scores are unavailable.");
         auto board = parse_replay_board(body);
         try {
             fs::create_directories(cache.parent_path());
@@ -162,6 +164,7 @@ ReplayBoard fetch_replay_board(unsigned page, fs::path home) {
         std::string body(static_cast<size_t>(size), '\0');
         file.seekg(0);
         if (!file.read(body.data(), size)) throw;
+        if (body.compare(0, 5, "TDS4\t") != 0) throw std::runtime_error("Single-credit scores are unavailable.");
         auto board = parse_replay_board(body);
         board.notice = std::string(error.what()) + " Showing saved scores.";
         return board;

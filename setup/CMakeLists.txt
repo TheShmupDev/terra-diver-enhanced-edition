@@ -45,10 +45,15 @@ set(font_header "${CMAKE_CURRENT_BINARY_DIR}/inter_semibold.h")
 add_custom_command(OUTPUT "${font_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${semibold}" "-DOUTPUT=${font_header}" -DNAME=inter_semibold -P "${runtime}/embed.cmake"
     DEPENDS "${semibold}" "${runtime}/embed.cmake" VERBATIM)
-add_executable(TerraDiverSetup WIN32 "${font_header}"
+set(regular_header "${CMAKE_CURRENT_BINARY_DIR}/inter_regular.h")
+set(regular "${runtime}/third_party/inter/Inter-Regular.ttf")
+add_custom_command(OUTPUT "${regular_header}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${regular}" "-DOUTPUT=${regular_header}" -DNAME=inter_regular -P "${runtime}/embed.cmake"
+    DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
+add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
     main.cpp game_download.cpp preferences.cpp system_curl.cpp
     replay_board.cpp replay_online.cpp
-    wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp
+    wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp
     wizard_replays.cpp wizard_replay_board.cpp wizard_scores.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"

@@ -63,9 +63,8 @@ static fs::path slot_path(int slot) {
     return folder / edition() / ("slot-" + std::to_string(slot) + ".tds");
 }
 
-bool occupied(int slot) {
-    std::error_code error;
-    return fs::is_regular_file(slot_path(slot), error);
+bool slots_available() {
+    return available() && (practise::phase == practise::Phase::Off || practise::phase == practise::Phase::Playing);
 }
 
 static void notice(const std::string& title, const char* detail = "") {
@@ -88,6 +87,33 @@ static std::string signature() {
 #endif
     return std::string("TDSTATE/1/") + profile + "/" + std::to_string(sizeof(size_t)) +
            "/" + std::to_string(sizeof(long)) + "\n";
+}
+
+// The first optional SATSTATE part gives the slot picker a small, fixed-size
+// preview. Older slots start with the machine part and still load normally.
+struct TrainingPoint {
+    uint32_t stage, update, rank, no_slowdown, fast_combat;
+};
+static_assert(sizeof(TrainingPoint) == 5 * sizeof(uint32_t));
+
+std::string slot_description(int slot) {
+    const auto path = slot_path(slot);
+    std::error_code error;
+    if (!fs::is_regular_file(path, error)) return {};
+    std::ifstream in(path, std::ios::binary);
+    const auto tag = signature();
+    std::string actual(tag.size(), '\0');
+    if (!in.read(actual.data(), actual.size()) || actual != tag) return "Incompatible slot";
+    in.seekg(sizeof(uint32_t) + sizeof kMagic + sizeof kVersion, std::ios::cur);
+    char name[9]{};
+    uint64_t size{};
+    TrainingPoint point{};
+    if (!in.read(name, sizeof name) || std::memcmp(name, "\x08training", sizeof name) != 0 ||
+        !in.read(reinterpret_cast<char*>(&size), sizeof size) || size != sizeof point ||
+        !in.read(reinterpret_cast<char*>(&point), sizeof point) || point.stage < 1 || point.stage > 6)
+        return "Occupied";
+    return "Stage " + std::to_string(point.stage) + "  /  Update " + std::to_string(point.update) +
+           "  /  Rank " + std::to_string(point.rank);
 }
 
 static bool write_slot(const std::vector<uint8_t>& bytes) {
@@ -150,9 +176,24 @@ static void capture_here() {
 #include "practise.inc"
 namespace player_state {
 
+static void training_state(State& s) {
+    if (s.loading && s.data.empty()) return;
+    if (!s.loading && !serializing) return;
+    TrainingPoint point{};
+    if (!s.loading) point = {ld32(practise::stage_index) + 1, ld32(practise::tick), ld32(practise::rank),
+                             terra_timing::no_slowdown, terra_timing::fast_combat};
+    s(point);
+    if (s.loading && restoring) {
+        terra_timing::no_slowdown = point.no_slowdown != 0;
+        terra_timing::fast_combat = point.fast_combat != 0;
+    }
+}
+
 bool request(Action action, int slot) {
     if (!available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
-    if ((action == Action::Retry || action == Action::Finish) != practising) return false;
+    if ((action == Action::Retry || action == Action::Finish) && !practising) return false;
+    if (action == Action::Practise && practising) return false;
+    if ((action == Action::Save || action == Action::Load) && !slots_available()) return false;
     if (practise::phase == practise::Phase::Waiting && !practising) return false;
     if (practise::preparing() && action != Action::Finish) return false;
     selected_slot = slot;
@@ -187,6 +228,8 @@ static void poll() {
     if (pending == Action::None) return;
     if (!capture && !sat_in_interrupt()) {
         restoring = true;
+        // Legacy snapshots predate the optional speed part.
+        terra_timing::fast_combat = terra_timing::no_slowdown;
         g_going_back = pending == Action::Load ? &disk_state : &checkpoint;
         if ((pending == Action::Finish || practise::changing_stage) && !practise::origin.empty())
             g_going_back = &practise::origin;
@@ -213,12 +256,33 @@ uint32_t resume_game() {
         capture = practise::begin_stage;
     } else if (pending == Action::Retry) {
         notice("Practise point restarted");
-    }
-    else {
+    } else if (practising) {
+        // Practise from here uses its checkpoint as the original run until
+        // the first change of drill. Retain it before replacing the retry point.
+        if (practise::origin.empty()) practise::origin = std::move(checkpoint);
+        checkpoint = std::move(disk_state);
+        practise::mark_section();
+        notice("Loaded slot " + std::to_string(selected_slot), "This is your new practise retry point.");
+    } else {
         assisted = true;
         disk_state.clear();
         notice("Loaded slot " + std::to_string(selected_slot), "High scores are kept for this session only.");
     }
+    // Both translated dispatchers originally entered from outside combat.
+    // Recreate their outer timing scope before they latch their instruction
+    // mode, then reinstate the saved inner timing at the first loop boundary.
+    static bool saved_active, saved_fast;
+    static void (*after_reentry)();
+    saved_active = terra_timing::combat_active;
+    saved_fast = terra_timing::fast_combat;
+    terra_timing::combat_active = terra_timing::fast_combat = false;
+    after_reentry = capture;
+    capture = [] {
+        terra_timing::combat_active = saved_active;
+        terra_timing::fast_combat = saved_fast;
+        capture = after_reentry;
+        if (capture) capture();
+    };
     pending = Action::None;
     restoring = false;
     resume_scene = resume_combat = true;

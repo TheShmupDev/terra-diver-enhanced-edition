@@ -41,13 +41,21 @@ def initialize():
             created INTEGER NOT NULL)""")
         if "ship" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN ship INTEGER CHECK(ship BETWEEN 0 AND 4)")
+        if "difficulty" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
+            db.execute("ALTER TABLE runs ADD COLUMN difficulty INTEGER CHECK(difficulty BETWEEN 1 AND 8)")
         db.execute("""CREATE TABLE IF NOT EXISTS score_placements(
             run_id TEXT PRIMARY KEY, place INTEGER NOT NULL, previous_best INTEGER NOT NULL)""")
         # Existing links keep their IDs and files. Withdraw older verdicts until
         # the gameplay-aware worker has checked them, including private shares.
         if db.execute("PRAGMA user_version").fetchone()[0] < 2:
-            db.execute("UPDATE runs SET status='queued',score=NULL,ship=NULL,lease=NULL,expires=NULL WHERE status!='failed'")
+            db.execute("UPDATE runs SET status='queued',score=NULL,ship=NULL,difficulty=NULL,lease=NULL,expires=NULL WHERE status!='failed'")
             db.execute("PRAGMA user_version=2")
+        if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+            db.execute("UPDATE runs SET status='queued',score=NULL,ship=NULL,difficulty=NULL,lease=NULL,expires=NULL "
+                       "WHERE pilot!='' AND status!='failed'")
+            db.execute("DELETE FROM score_placements")
+            db.execute("PRAGMA user_version=3")
+        db.execute("CREATE INDEX IF NOT EXISTS edition_rank ON runs((flags & 65),score DESC,created,id) WHERE status='ranked'")
         db.execute("CREATE INDEX IF NOT EXISTS rankings ON runs(status,flags,score DESC)")
 
 
@@ -101,15 +109,15 @@ def store(data, pilot):
     return key
 
 
-def board_place(db, score, created, key):
-    # Match the global board's displayed row numbers, including its tie-breaks.
-    return db.execute("""SELECT count(*) + 1 FROM runs WHERE status='ranked' AND
+def board_place(db, edition, score, created, key):
+    # Match the edition board's displayed row numbers, including its tie-breaks.
+    return db.execute("""SELECT count(*) + 1 FROM runs WHERE status='ranked' AND (flags & 65)=? AND
         (score > ? OR (score = ? AND (created,id) < (?,?)))""",
-        (score, score, created, key)).fetchone()[0]
+        (edition, score, score, created, key)).fetchone()[0]
 
 
 def placement_receipt(db, key):
-    row = db.execute("""SELECT r.status,r.score,r.created,p.place,p.previous_best
+    row = db.execute("""SELECT r.status,r.score,r.created,(r.flags & 65) AS edition,p.place,p.previous_best
         FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
@@ -119,7 +127,7 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        return f'ranked {board_place(db, row["score"], row["created"], key)} -1'
+        return f'ranked {board_place(db, row["edition"], row["score"], row["created"], key)} -1'
     return f'ranked {row["place"]} {row["previous_best"]}'
 
 
@@ -131,7 +139,7 @@ def worker(env, start, path):
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if path == "/worker/next":
-            if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1":
+            if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
             job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
                              "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
@@ -147,7 +155,7 @@ def worker(env, start, path):
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot,created FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
+        row = db.execute("SELECT pilot,created,(flags & 65) AS edition FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -158,24 +166,25 @@ def worker(env, start, path):
         if not 1 <= size <= 32:
             raise ValueError("Invalid verification result.")
         result = env["wsgi.input"].read(size)
-        ship = None
+        ship = difficulty = None
         if result == b"failed":
             score, status = None, "failed"
         elif result == b"played":
             score, status = (0, "unranked") if row["pilot"] else (None, "shared")
         else:
-            ranked = re.fullmatch(rb"([1-9][0-9]{0,9}):([1-4])", result)
+            ranked = re.fullmatch(rb"([1-9][0-9]{0,9}):([1-4])(?::([1-8]))?", result)
             if not ranked or not row["pilot"] or int(ranked[1]) > 0xffffffff:
                 raise ValueError("Invalid score or ship.")
+            difficulty = int(ranked[3]) if ranked[3] else None
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
         if status == "ranked":
-            best = db.execute("""SELECT score,created,id FROM runs WHERE status='ranked' AND pilot=?
-                ORDER BY score DESC,created,id LIMIT 1""", (row["pilot"],)).fetchone()
-            previous = board_place(db, *best) if best else 0
-            place = board_place(db, score, row["created"], key)
+            best = db.execute("""SELECT score,created,id FROM runs WHERE status='ranked' AND pilot=? AND (flags & 65)=?
+                ORDER BY score DESC,created,id LIMIT 1""", (row["pilot"], row["edition"])).fetchone()
+            previous = board_place(db, row["edition"], *best) if best else 0
+            place = board_place(db, row["edition"], score, row["created"], key)
             db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)", (key, place, previous))
-        changed = db.execute("UPDATE runs SET score=?,ship=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
-                             (score, ship, status, key, lease)).rowcount
+        changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
+                             (score, ship, difficulty, status, key, lease)).rowcount
         return reply(start, "204 No Content" if changed else "409 Conflict")
 
 
@@ -237,7 +246,7 @@ def app(env, start):
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
             if path in ("/", "/games/terra-diver"):
-                filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "page")}
+                filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver"
                     location = route + "?" + urlencode(filters) + "#rankings"
@@ -249,7 +258,7 @@ def app(env, start):
             if path == "/games/terra-diver":
                 return reply(start, "200 OK", frontend.terra_diver(db, query), "text/html; charset=utf-8")
             if path == "/leaderboard":
-                if parse_qs(query).get("format") == ["launcher"]:
+                if parse_qs(query).get("format") in (["launcher"], ["single-credit"]):
                     return reply(start, "200 OK", frontend.launcher_rankings(db, query))
                 return reply(start, "200 OK", frontend.page(f"{frontend.GAME_TITLE} leaderboard", frontend.rankings(db, query)),
                              "text/html; charset=utf-8")
@@ -259,21 +268,26 @@ def app(env, start):
                 return reply(start, "200 OK", status) if status else reply(start, "404 Not Found")
             if path == "/api/leaderboard":
                 filters = parse_qs(query)
-                version = filters.get("edition", ["all"])[0]
+                version = frontend.board_edition(filters)
                 ship = filters.get("ship", ["all"])[0]
                 if version not in frontend.EDITIONS or (ship != "all" and ship not in frontend.SHIPS):
                     raise ValueError("Unknown edition or ship.")
                 # Pilot names are printable ASCII and cannot contain tabs or newlines.
                 extended = filters.get("format") == ["2"] or version == "enhanced"
-                if version == "all" and not extended:
-                    version = "originals"
-                lines = [f'{row["score"]}\t{2 if row["flags"] & 64 else row["flags"] & 1}\t{row["ship"] or 0}\t{row["pilot"]}\n'
-                         for row in frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", ["all"])[0])]
-                return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines), "text/plain; charset=utf-8")
+                rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", ["all"])[0],
+                                           difficulty=filters.get("difficulty", ["all"])[0])
+                if filters.get("format") == ["single-credit"]:
+                    levels = filters.get("levels") == ["1"]
+                    lines = [f'{r["score"]}\t{r["ship"] or 0}\t{int(not (r["flags"] & 32))}\t{r["place"]}\t'
+                             + (f'{r["difficulty"] or 0}\t' if levels else "") + r["pilot"] + "\n" for r in rows]
+                    return reply(start, "200 OK", ("TDC2\n" if levels else "TDC1\n") + "".join(lines))
+                lines = [f'{r["score"]}\t{2 if r["flags"] & 64 else r["flags"] & 1}\t{r["ship"] or 0}\t{r["pilot"]}\n'
+                         for r in rows]
+                return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines))
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,status,score,ship,substr(tape,11,1) AS rules"
+                columns = "status,tape" if download else "flags,fields,pilot,status,score,ship,difficulty,substr(tape,11,1) AS rules"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):

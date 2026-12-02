@@ -167,7 +167,7 @@ void Wizard::replays_page() {
         feedback = "Importing replay…";
     }
     if (selected_replay.empty()) {
-        body_text("You can also drop a .tdr replay here.", muted);
+        body_text(pad_mode ? "Record a game or import a .tdr replay to start your library." : "You can also drop a .tdr replay here.", muted);
     } else {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##recording", selected_replay.stem().u8string().c_str())) {
@@ -195,7 +195,7 @@ void Wizard::replays_page() {
         body_text(shared_link);
         if (button("Copy link again")) SDL_SetClipboardText(shared_link.c_str());
     }
-    if (!feedback.empty()) body_text(feedback, mint);
+    if (!feedback.empty()) body_text(feedback, accent);
 }
 
 void Wizard::share_replay_controls() {
@@ -208,7 +208,7 @@ void Wizard::share_replay_controls() {
         body_text(name.empty() ? "Enter your public name in Leaderboard settings." : "Leaderboard name: " + name, muted);
     ImGui::BeginDisabled(ranked && name.empty());
     if (button("Share & copy link", true)) {
-        if (ranked) score_notices.emplace_back("Uploading highscore…");
+        if (ranked) score_notices.push_back({score_notice::Icon::Upload, "Uploading highscore…"});
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
                                      ranked ? name : std::string(), files.home / "settings.ini");
         shared_link.clear();

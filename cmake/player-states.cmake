@@ -17,5 +17,6 @@ terra_patch_runtime(game-session
 
 terra_patch_runtime(enhanced-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-game-session/host.cpp")
 terra_patch_runtime(pause-menu
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/launcher.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-enhanced-menu/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-game-session/settings.cpp")

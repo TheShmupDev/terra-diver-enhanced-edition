@@ -98,6 +98,11 @@ static void main_page(Page& page) {
         if (name(selections, x, 42) >> 12 == 1) text(active, x, 41, label, 1);
     }
 
+    if (name(labels, 3, 48) == 0x2e32) {
+        clear(base, 2, 48, 40, 4);
+        text(base, 4, 48, "More options are in Special Settings", 2);
+    }
+
     // Tracks 000–021 have Japanese title artwork. Later sound effects
     // already have English names. Read the three displayed decimal digits.
     constexpr const char* tracks[] = {
@@ -123,8 +128,14 @@ static void main_page(Page& page) {
     }
 }
 
+#include "saturn_training_english.inc"
+
 static bool prepare(Page& page) {
-    if (!roster::english || ld8(roster::scene()) != 16) return false;
+    if (!roster::english) return false;
+    const unsigned scene = ld8(roster::scene());
+    if (scene == 8) return training_page(page);
+    if (scene == 17) return special_page(page);
+    if (scene != 16) return false;
     const auto title = name(labels, 2, 3);
     const bool main = title == 0xc01, controls = title == 0xa01, scores = title == 0xbaa;
     if (!main && !controls && !scores) return false;
@@ -150,6 +161,7 @@ static int pixel(const Cell* cells, int x, int y, Pix& pixel) {
     const auto& cell = cells[(y / 8) * columns + x / 8];
     if (!cell.tile) return -1;
     if (cell.tile == 1) return 0;
+    if (cell.palette >= training_ink) return training_pixel(cell, x, y, pixel);
     const int px = cell.dx + ((x & 7) >> (cell.scale & 1));
     const int py = cell.dy + ((y & 7) >> (cell.scale >> 1));
     const int packed = vb(cell.tile * 32 + 4 * py + px / 2);

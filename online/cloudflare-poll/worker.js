@@ -71,7 +71,8 @@ function ballot(env, selected) {
     const checking = env.POLL_BOT_CHECK !== 'off';
     const options = Array.from(games, ([id, name]) =>
         `<button name="choice" value="${id}" aria-pressed="${id === selected}"><span class="choice-title">${name}${id === selected ? ' <small>Your vote</small>' : ''}</span></button>`).join('');
-    return `<h2 class="bar" id="poll-title">Which shmup should follow Mars Matrix?</h2><div class="panel">
+    return `<h2 class="bar" id="poll-title">Vote for the next native recomp</h2><div class="panel">
+<p>We’re working on Mars Matrix now. Vote for the shmup you’d like us to recompile after it.</p>
 <form method="post" action="${path}" ${checking ? `data-poll-key="${env.TURNSTILE_SITE_KEY}"` : ''}>
 <p>Voting saves a cookie so you can change your choice. <a href="/privacy#voting">How voting works</a></p>
 <div class="choices">${options}</div><p><button name="choice" value="results">Just show me results</button></p>

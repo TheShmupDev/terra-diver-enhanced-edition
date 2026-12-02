@@ -56,3 +56,58 @@ def played_combat(data, scene_trace, fields, arcade):
             eligible.append((first_p1, end))
         current = following
     return played, eligible
+
+
+def single_credit_score(data, rows, fields, arcade):
+    """Measure P1's first credit in the most recent game started from the title."""
+    inputs = iter(changes(data))
+    change = next(inputs, None)
+    pad = 0
+    started = selected = active = controlled = False
+    best, ship, difficulty = 0, None, None
+    previous_scene = previous_field = 0
+    for line in rows:
+        field, _, scene, stage, score, tick, slots, locks, state, players, lives, base = line.split()
+        field = int(field)
+        # The arcade counter can repeat once during the initial hardware reset.
+        if field != previous_field + 1 and not (arcade and previous_field == 1 and field == 3):
+            raise ValueError("Incomplete single-credit playback trace")
+        previous_field = field
+        scene, stage, points, tick, slots, locks, state, players, lives = (
+            int(x, 16) for x in (scene, stage, score, tick, slots, locks, state, players, lives))
+        while change is not None and change[0] <= field:
+            pad = change[1]
+            change = next(inputs, None)
+        mode = scene >> 8
+        if scene == 0x0200 and previous_scene != scene:
+            started = False
+        previous_scene = scene
+        if mode == 2:
+            active = selected = False
+            started |= bool(pad & (START if arcade else START | CONFIRM))
+        elif mode == (10 if arcade else 11):
+            active = False
+            selected = started
+        elif mode in (5, 7 if arcade else 9, 12, 14, 15) or (not arcade and mode == 7):
+            active = selected = started = False
+        elif scene == 0x0602:
+            p1 = slots >> 8
+            if selected and stage == 0 and 1 <= p1 <= 4:
+                active, controlled = True, False
+                selected = started = False
+                best, ship, difficulty = 0, None, None
+            # Both originals set bit 3 when the ship dies. With no
+            # spare and P1 inactive this is the final death, including
+            # the countdown before a continue can respawn the ship.
+            if slots & 255 or players & 255 or (state & 8 and not lives and not (players >> 8)):
+                active = False
+            if active and 1 <= p1 <= 4 and tick:
+                controlled |= bool(pad & controls_mask(arcade))
+                if controlled and points > best:
+                    best = points
+                    level = int(base, 16)
+                    difficulty = level + 1 if level < 8 else None
+                    ship = 4 if p1 == 2 and (data[5] & 2 or (data[5] & 16 and locks == 9)) else p1
+    if previous_field != fields:
+        raise ValueError("Incomplete single-credit playback trace")
+    return best, ship, difficulty

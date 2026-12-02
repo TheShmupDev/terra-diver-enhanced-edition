@@ -17,7 +17,7 @@ static void draw() {
     auto button = [&](SDL_FRect r, const std::string& value, bool chosen) {
         if (chosen) ui_fill_rounded({r.x - layout.u, r.y - layout.u, r.w + 2 * layout.u, r.h + 2 * layout.u}, 6 * layout.u, outline);
         ui_fill_rounded(r, 5 * layout.u, chosen ? focus : field);
-        label(r, value, 16, ink, chosen);
+        label(r, value, 20, ink, chosen);
     };
     label(layout.box(19, 15, 200, 36), "Controls", 25, ink, true, true);
     button(layout.back_button(), quick.active() || mode == Mode::Listen ? "Cancel" : "Back to game",
@@ -45,8 +45,8 @@ static void draw() {
         button(layout.device_button(), device_name, selected_row == -1);
     else
         label(layout.device_button(), device_name, 16, pad ? ink : muted, true);
-    for (int i = 0; i < count; ++i) {
-        label(layout.row(i, 19, 203), action_label(i), 16, selected_row == i ? outline : ink, selected_row == i, true);
+    for (int i = layout.page * Layout::per_page; i < std::min(count, (layout.page + 1) * Layout::per_page); ++i) {
+        label(layout.row(i, 19, 203), action_label(i), 20, selected_row == i ? outline : ink, selected_row == i, true);
         for (bool is_pad : {false, true}) {
             if (is_pad && keyboard_only(i)) {
                 label(layout.cell(i, true), "Keyboard only", 16, muted, false);
@@ -63,12 +63,15 @@ static void draw() {
             button(layout.cell(i, is_pad), value, chosen);
         }
     }
+    button(layout.page_button(false), "‹", false);
+    button(layout.page_button(true), "›", false);
+    label(layout.box(66,403,84,36), std::to_string(layout.page + 1) + " / " + std::to_string(Layout::pages), 19, ink, true);
     button(layout.reset(false), "Reset keyboard", selected_row == count && !controller);
     button(layout.reset(true), "Reset controller", selected_row == count && controller);
     std::string hint = notice;
     if (hint.empty() && mode == Mode::Listen) hint = std::string("Assign ") + action_label(selected_row) + ".";
-    if (hint.empty()) hint = "Select a binding to change it, or choose Quick Setup.";
-    label(layout.box(19, 611, 637, 28), hint, 16, muted, false, true);
+    if (hint.empty()) hint = "Move up or down for more bindings. Select one to change it.";
+    label(layout.box(19, 447, 637, 32), hint, 18, muted, false, true);
     if (mode != Mode::Reset && mode != Mode::Swap) return;
     SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, .68f);
     SDL_RenderFillRect(g_ren, &layout.panel);

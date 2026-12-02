@@ -31,6 +31,7 @@ def call(path, data=None, pilot='', auth='', **headers):
     env.update(PATH_INFO=path, REQUEST_METHOD='GET' if data is None else 'POST', HTTP_X_TERRA_PILOT=pilot,
                HTTP_AUTHORIZATION=auth, CONTENT_LENGTH=str(len(data or b'')), CONTENT_TYPE='application/octet-stream')
     env["HTTP_X_TERRA_GAMEPLAY_VERIFICATION"] = "1"
+    env["HTTP_X_TERRA_SINGLE_CREDIT"] = "1"
     env.update(headers)
     env['wsgi.input'] = io.BytesIO(data or b'')
     status = []
@@ -56,6 +57,27 @@ def check_gameplay():
             if not arcade:
                 trace.write_text(scenes.replace('0602', '0702'))
                 assert observed([(12, 0x800, 0, 0), (43, 0x400, 0, 0)]) == (True, [])
+
+
+def check_single_credit():
+    for arcade, select in ((True, '0A02'), (False, '0B02')):
+        with tempfile.TemporaryDirectory() as work:
+            trace = Path(work) / 'credit.trace'
+            data = tape(flags=int(arcade), events=((1, 0x800, 0, 0), (3, 0x400, 0, 0)))
+            # Two deaths in the same combat scene. A spare permits the first
+            # respawn. A later continue and a much larger score are ineligible.
+            states = [('0202', 0, 0, 0, 0, 0), (select, 0, 0, 0, 0, 0),
+                      ('0602', 100, 0x100, 0, 0x100, 1), ('0602', 100, 0x100, 8, 0, 1),
+                      ('0602', 250, 0x100, 0, 0x100, 0), ('0602', 250, 0x100, 8, 0, 0),
+                      ('0602', 1000, 0x100, 0, 0x100, 2)]
+            def measure(states):
+                trace.write_text(''.join(f'{f} 00 {scene} 0 {pts:x} 1 {slots:04x} 0 {state:x} {players:04x} {lives:x} 03\n'
+                                         for f, (scene, pts, slots, state, players, lives) in enumerate(states, 1)))
+                with trace.open() as rows:
+                    return worker.single_credit_score(data, rows, len(states), arcade)
+            assert measure(states) == (250, 1, 4)
+            joined = states[:3] + [('0602', 200, 0x101, 0, 0x101, 1)] + states[4:]
+            assert measure(joined) == (100, 1, 4)
 
 
 def check():
@@ -109,6 +131,7 @@ def check():
     assert call(complete, b'9999', auth=auth.replace('example', 'wrong'))[0] == 403
     assert call(complete, b'1200', auth=auth)[0] == 400
     assert call(complete, b'1200:5', auth=auth)[0] == 400
+    assert call(complete, b'1200:2:9', auth=auth)[0] == 400
     assert call(complete, b'1200:2', auth=auth)[0] == 204
     assert call(complete, b'9999', auth=auth)[0] == 409
     assert b'1,200' in call('/leaderboard')[1] and ranked in call('/leaderboard')[1]
@@ -121,6 +144,19 @@ def check():
         assert ranked not in call(route, QUERY_STRING='edition=saturn&ship=shiden')[1]
         assert ranked in call(route, QUERY_STRING='ship=shiden')[1]
         assert ranked not in call(route, QUERY_STRING='ship=oubu')[1]
+    # Legacy scores remain on the all-levels board. Filtering never guesses their difficulty.
+    assert ranked not in call('/leaderboard', QUERY_STRING='difficulty=4')[1]
+    with closing(service.connect()) as db, db:
+        db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
+    for route in ('/leaderboard', '/games/terra-diver'):
+        filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
+        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and b'Difficulty 4' in filtered
+        assert ranked not in call(route, QUERY_STRING='difficulty=5')[1]
+    assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
+        b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')
+    assert call('/api/leaderboard', QUERY_STRING='difficulty=9')[0] == 400
+    with closing(service.connect()) as db, db:
+        db.execute("UPDATE runs SET difficulty=NULL WHERE id=?", (ranked.decode(),))
     news = call('/')[1]
     assert b'id="ethos"' in news and b'id="vote"' in news and b'id="rankings"' not in news
     assert call('/', QUERY_STRING='edition=stv&ship=hoga')[0] == 302
@@ -133,28 +169,27 @@ def check():
                    "VALUES(?,?,0,6000,'Saturn QA','ranked',4500,3,0)", (sat, data))
     for route in ('/games/terra-diver', '/leaderboard'):
         overall = call(route)[1]
-        assert overall.index(sat.encode()) < overall.index(ranked)
+        assert sat.encode() not in overall and ranked in overall
         assert sat.encode() in call(route, QUERY_STRING='ship=hoga&edition=saturn')[1]
         assert sat.encode() not in call(route, QUERY_STRING='ship=hoga&edition=stv')[1]
         assert sat.encode() not in call(route, QUERY_STRING='ship=shiden')[1]
     # The desktop feed and website share the ordered query and privacy boundary.
-    assert call('/api/leaderboard') == (200, b'TDS1\n4500\t0\t3\tSaturn QA\n1200\t1\t2\tCaptain Waffle\n')
+    assert call('/api/leaderboard') == (200, b'TDS1\n1200\t1\t2\tCaptain Waffle\n')
     assert call('/api/leaderboard', QUERY_STRING='edition=stv&ship=shiden')[1] == b'TDS1\n1200\t1\t2\tCaptain Waffle\n'
     assert call('/api/leaderboard', QUERY_STRING='ship=oubu')[1] == b'TDS1\n'
     # The launcher can watch only ranked runs listed here. Private shares stay link-only.
     feed = call('/leaderboard', QUERY_STRING='format=launcher&page=1')
-    assert feed == (200, f'TDS3\t0\n{sat}\tSaturn QA\t4,500\tHōga · Sega Saturn\n'
-                         f'{ranked.decode()}\tCaptain Waffle\t1,200\tShiden · ST-V Arcade · Four-ship roster · Reduced sprite lag\n'.encode())
+    assert feed == (200, f'TDS3\t0\n{ranked.decode()}\tCaptain Waffle\t1,200\tShiden · ST-V Arcade · Four-ship roster · Slowdown on · Reduced sprite lag\n'.encode())
     assert call('/leaderboard', QUERY_STRING='format=launcher&page=2') == (200, b'TDS3\t0\n')
     assert call('/leaderboard', QUERY_STRING='format=launcher&page=-1')[0] == 400
     # The website, launcher and replay page all disclose changed gameplay timing.
     with closing(service.connect()) as db, db:
         db.execute("UPDATE runs SET flags=40 WHERE id=?", (sat,))
-    label = "Sega Saturn · No slowdown · Reduced input lag".encode()
-    for route, query in (('/leaderboard', 'edition=saturn'), ('/leaderboard', 'format=launcher'),
+    label = "Sega Saturn · Slowdown off · Reduced input lag".encode()
+    for route, query in (('/leaderboard', 'edition=saturn'), ('/leaderboard', 'format=launcher&edition=saturn'),
                          ('/r/' + sat, '')):
         assert label in call(route, QUERY_STRING=query)[1]
-    assert service.frontend.edition(1 | 8 | 32) == "ST-V Arcade · No slowdown · Reduced sprite lag"
+    assert service.frontend.edition(1 | 8 | 32) == "ST-V Arcade · Slowdown off · Reduced sprite lag"
     assert call('/api/leaderboard', QUERY_STRING='settings=original')[1] == b'TDS1\n'
     with closing(service.connect()) as db, db:
         db.execute("UPDATE runs SET flags=0 WHERE id=?", (sat,))
@@ -170,10 +205,10 @@ def check():
     with closing(service.connect()) as db, db:
         for flags in (2, 8, 16, 32, 65, 128, 4):
             db.execute("UPDATE runs SET flags=? WHERE id=?", (flags, sat))
-            ids = {row['id'] for row in service.frontend.score_rows(db, 'all', 'all', 10, settings='original')}
+            ids = {row['id'] for row in service.frontend.score_rows(db, 'saturn', 'all', 10, settings='original')}
             assert (sat in ids) == (flags == 4)
         db.execute("UPDATE runs SET flags=0,ship=4 WHERE id=?", (sat,))
-        assert not service.frontend.score_rows(db, 'all', 'all', 10, settings='original')
+        assert not service.frontend.score_rows(db, 'saturn', 'all', 10, settings='original')
         db.execute("UPDATE runs SET ship=3 WHERE id=?", (sat,))
     # Test the cutoff with more than ten ranked runs in the same filtered board.
     with closing(service.connect()) as db, db:
@@ -181,7 +216,7 @@ def check():
                        "VALUES(?,?,0,6000,?,'ranked',?,3,0)",
                        [(f'{i:032x}', data, f'Pilot {i}', 10000 + i) for i in range(12)])
     query = 'edition=saturn&ship=hoga'
-    for filters in ('', query):
+    for filters in ('edition=saturn', query):
         game = call('/games/terra-diver', QUERY_STRING=filters)[1]
         assert b'<title>Terra Diver Enhanced Edition</title>' in game
         assert b'<a href="/games/terra-diver">Terra Diver Enhanced Edition</a>' in news
@@ -203,6 +238,7 @@ def check():
     service.initialize()
     assert call(path + '.tdr')[0] == call(ranked_path + '.tdr')[0] == 409
     assert call('/worker/next', b'', auth=auth, HTTP_X_TERRA_GAMEPLAY_VERIFICATION='')[0] == 204
+    assert call('/worker/next', b'', auth=auth, HTTP_X_TERRA_SINGLE_CREDIT='')[0] == 204
     for _ in range(2):
         _, raw = call('/worker/next', b'', auth=auth)
         job = json.loads(raw)
@@ -219,12 +255,56 @@ def check():
     print('Pending and failed files withheld, valid downloads intact, ranked evidence, lease expiry and migration passed.')
 
 
+def check_placements():
+    auth = "Bearer example-test-secret"
+
+    def submit(pilot, score, field, flags=25):
+        _, key = call("/api/replays", tape(flags=flags, events=((field, 0x800, 0, 0), (3050, 0x400, 0, 0))), pilot)
+        receipt = "/api/replays/" + key.decode() + "/placement"
+        assert call(receipt) == (200, b"pending")
+        job = json.loads(call("/worker/next", b"", auth=auth)[1])
+        assert job["id"] == key.decode()
+        assert call("/worker/" + job["id"] + "/" + job["lease"], score, auth=auth)[0] == 204
+        return receipt
+
+    submit("Ada", b"400:1", 5)
+    submit("Mo", b"300:1", 6)
+    first = submit("Kim", b"100:1", 7)
+    assert call(first) == (200, b"ranked 3 0")
+    improved = submit("Kim", b"500:1", 8)
+    assert call(improved) == (200, b"ranked 1 3")
+    assert call(submit("Kim", b"200:1", 9)) == (200, b"ranked 4 1")
+    assert call(submit("Kim", b"failed", 10)) == (200, b"failed")
+    assert call(submit("Kim", b"played", 11)) == (200, b"unranked")
+    assert call(submit("Kim", b"999:1", 14, flags=0)) == (200, b"ranked 1 0")
+    assert call(submit("Kim", b"450:1", 15, flags=33)) == (200, b"ranked 2 1")
+    filters = 'edition=stv&settings=no-slowdown'
+    assert call('/api/leaderboard', QUERY_STRING='format=single-credit&' + filters) == (200, b'TDC1\n450\t1\t0\t2\tKim\n')
+    launcher = call('/leaderboard', QUERY_STRING='format=single-credit&' + filters)[1]
+    assert launcher.startswith(b'TDS4\t0\n2\t') and b'Slowdown off' in launcher
+    assert b'<tr><td>02</td>' in call('/leaderboard', QUERY_STRING=filters)[1]
+    assert b'Slowdown off' not in call('/leaderboard', QUERY_STRING='format=single-credit&settings=slowdown')[1]
+    submit("Mo", b"600:1", 12)
+    assert call(improved) == (200, b"ranked 1 3")
+    tied = submit("Sol", b"500:1", 13)
+    with closing(service.connect()) as db:
+        key = tied.split("/")[-2]
+        ranked = service.frontend.score_rows(db, "stv", "all", 100)
+        expected = next(i for i, row in enumerate(ranked, 1) if row["id"] == key)
+        assert call(tied) == (200, f"ranked {expected} 0".encode())
+        db.execute("DELETE FROM score_placements WHERE run_id=?", (key,))
+        db.commit()
+        assert call(tied) == (200, f"ranked {expected} -1".encode())
+    print("Verified placement, previous best, unchanged rank and stable receipts passed.")
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         os.environ['REPLAY_WORKER_TOKEN'] = 'example-test-secret'
         service.DB = str(Path(folder) / 'test.sqlite')
         service.initialize()
         check_gameplay()
+        check_single_credit()
         check()
         enhanced = tape(2, 65, bytes([7]))
         for invalid in (tape(2, 1, bytes([7])), tape(2, 67, bytes([7])), tape(2, 65, bytes([32])),
@@ -242,13 +322,27 @@ if __name__ == '__main__':
             assert code == 200 and job['flags'] == 65 and job['id'] == key.decode()
             endpoint = '/worker/' + job['id'] + '/' + job['lease']
             assert call(endpoint + '/tape', b'', auth=auth) == (200, enhanced)
-            assert call(endpoint, b'3500:2' if pilot else b'played', auth=auth)[0] == 204
+            assert call(endpoint, b'3500:2:8' if pilot else b'played', auth=auth)[0] == 204
             assert call(replay + '.tdr') == (200, enhanced)
             assert b'Enhanced Edition' in call(replay)[1] and b'extended bomb stock' in call(replay)[1]
-        for edition in ('all', 'enhanced'):
-            assert key in call('/games/terra-diver', QUERY_STRING='edition=' + edition)[1]
-            assert b'3500\t2\t2\tEnhanced pilot' in call('/api/leaderboard', QUERY_STRING='format=2&edition=' + edition)[1]
-        for edition in ('saturn', 'stv'):
+        assert key in call('/games/terra-diver', QUERY_STRING='edition=enhanced')[1]
+        assert b'3500\t2\t2\tEnhanced pilot' in call('/api/leaderboard', QUERY_STRING='format=2&edition=enhanced')[1]
+        for edition in ('saturn', 'stv', 'all'):
             assert key not in call('/leaderboard', QUERY_STRING='edition=' + edition)[1]
         assert b'Enhanced pilot' not in call('/api/leaderboard')[1]
+        with closing(service.connect()) as db, db:
+            other = 'f' * 32
+            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,score,ship,created) "
+                       "VALUES(?,?,97,6000,'Fast pilot','ranked',4100,2,0)", (other, tape(2, 97, bytes([4]))))
+        enhanced_feed = 'format=single-credit&edition=enhanced&settings='
+        expected = { 'slowdown': (2, key, b'Slowdown on'), 'no-slowdown': (1, other.encode(), b'Slowdown off'),
+                     'bonus-step': (2, key, b'bonus step fix') }
+        for setting, (place, run, label) in expected.items():
+            rows = call('/leaderboard', QUERY_STRING=enhanced_feed + setting)[1].splitlines()
+            assert len(rows) == 2 and rows[1].split(b'\t')[:2] == [str(place).encode(), run] and label in rows[1]
         print('Enhanced uploads, version-aware verification leases, original feeds, filters and downloads passed.')
+
+    with tempfile.TemporaryDirectory() as folder:
+        service.DB = str(Path(folder) / "placements.sqlite")
+        service.initialize()
+        check_placements()

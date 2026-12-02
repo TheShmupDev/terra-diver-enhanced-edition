@@ -49,6 +49,10 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Explicit upload did not send the selected replay and pilot");
             }
         };
+        auto filtered = setup::parse_replay_board("TDS4\t0\n9\t0123456789abcdef0123456789abcdef\tPilot\t800\tToryu - Slowdown off\n");
+        if (filtered.runs.size() != 1 || filtered.runs.front().place != "9" ||
+            filtered.runs.front().details.find("Slowdown off") == std::string::npos)
+            throw std::runtime_error("Filtered leaderboard lost the edition rank or timing");
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
         if (!fresh.ranked_by_default() || !fresh.leaderboard_name().empty() || !fresh.score_queue().empty())
@@ -127,9 +131,11 @@ int main(int argc, char** argv) {
         observe_score(4, 0x0200, 0, 0, 0);
         observe_score(5, 0x0a02, 0, 1, 0);
         observe_score(6, 0x0602, 1234, 1, 0x0400);
-        observe_score(7, 0x0702, 0, 0, 0);
+        observe_score(7, 0x0602, 1234, 1, 0, 0, true); // Last life, still in combat.
+        observe_score(8, 0x0602, 999999, 1, 0x0400); // Continued score.
+        if (best_score != 1234) throw std::runtime_error("Counted post-continue points");
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
-        if (read(pending).fields != 7) throw std::runtime_error("Rankings did not queue the finished run");
+        if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
         finish_recording();
         if (std::distance(fs::directory_iterator(score_queue), fs::directory_iterator()) != 1)
@@ -143,9 +149,31 @@ int main(int argc, char** argv) {
         if (sent.link.empty() || fs::exists(pending) ||
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Pilot: Pilot") == curl_args.end())
             throw std::runtime_error("Automatic retry did not submit once with the configured name");
+        const std::string id = "0123456789abcdef0123456789abcdef";
+        if (!fs::is_regular_file(dir / "score-receipts" / (id + ".pending")))
+            throw std::runtime_error("Upload did not retain its verification receipt");
+        using score_notice::Icon;
+        struct Verdict { const char *wire, *text; Icon icon; };
+        for (auto [wire, expected, icon] : std::initializer_list<Verdict>{
+                {"pending200", "", Icon::None},
+                {"ranked 3 8200", "Verified at #3 · Up 5 places from #8", Icon::Gain},
+                {"ranked 3 4200", "Verified at #3 · Up 1 place from #4", Icon::Gain},
+                {"ranked 9 2200", "Verified at #9 · Best #2 · 0 places gained", Icon::Place},
+                {"ranked 4 0200", "Verified at #4 · First entry on the board", Icon::Place},
+                {"unranked200", "Replay verified. This run did not earn a leaderboard place.", Icon::Unranked},
+                {"failed200", "Replay verification failed. This run did not earn a leaderboard place.", Icon::Error}}) {
+            mock_response = wire;
+            auto notice = setup::fetch_score_placement(id);
+            if (notice.text != expected || notice.icon != icon) throw std::runtime_error("Wrong placement toast");
+        }
+        for (auto icon : {Icon::Upload, Icon::Place, Icon::Gain, Icon::Retry, Icon::Unranked, Icon::Error}) {
+            auto notice = score_notice::decode(score_notice::encode({icon, "Test"}));
+            if (notice.icon != icon || notice.text != "Test" || score_notice::glyph(icon).size() != 144)
+                throw std::runtime_error("Incorrect in-game toast icon");
+        }
         observe_score(10, 0x0202, 0, 0, 0x0800);
         observe_score(11, 0x0a02, 0, 1, 0);
-        observe_score(12, 0x0602, 5678, 1, 0x0400);
+        observe_score(12, 0x0602, 567, 1, 0x0400);
         tape.fields = 13;
         finish_recording();
         pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
