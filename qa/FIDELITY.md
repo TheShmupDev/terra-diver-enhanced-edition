@@ -69,6 +69,8 @@ The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 s
 
 In a separate Saturn replay aligned by gameplay update, all 801 ranking pictures after the credits and all 12,544 bytes of the Stage 6 turret texture matched the disc. Both macOS and Linux reproduced the same two of six fixed gameplay pictures. The differing pictures were Stage 5 updates 12,141 and 12,411 and Stage 6 updates 30 and 44,324.
 
+Independent macOS and Linux runs produced identical per-stage and ending reports on all eleven recordings. Both builds included the brief-input correction. The macOS ST-V build also included the subsequent video clock reset correction described above.
+
 The score report records each ending refresh, both final scores, the stage totals, every stage's initial seed and the first differing update. It includes the hashes of both tested executables and all nine recordings. It reports score equality and refresh equality separately. The refresh check covers every gameplay update and the transition to the ending. [Download the score comparisons](six-stage-scores.json)
 
 Run the original-refresh check with the six Rev A and three JUET recordings. The command below requires every score and gameplay update count to match. It also fails if a gameplay update or the ending lands on a different refresh. Omit the final option to check scores and counts alone.
