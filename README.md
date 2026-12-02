@@ -14,19 +14,27 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 
 ## Enhanced Edition (source build)
 
-Open **Play Terra Diver.command** and select **Enhanced Edition**, or run `python3 port.py play enhanced`. Enhanced starts from the ST-V cartridge, including its explosion sounds and arcade difficulty. With the PlayStation ship imported, cycle past the third pilot to select Ōbu.
+Open **Play Terra Diver.command** and select **Enhanced Edition**, or run `python3 port.py play enhanced`. With the PlayStation ship imported, cycle past the third pilot to select Ōbu.
 
-Open **Esc → Bug fixes** to set each bomb fix independently. All three start enabled. After changing a bomb fix, soundtrack, or bullet graphics, choose **Restart to apply changes** in **Bug fixes** or **Enhancements** when you’re ready to start a new run.
+### Why start from the Japanese arcade version?
 
-| Switch | What changes |
-| --- | --- |
-| Advance bomb bonuses one step per pickup | After reaching seven bombs, consecutive pickups visit every bonus tier. |
-| Cap bomb bonuses at 32,000 points | The last tier awards 32,000 each time. Disabling the cap permits the original 655,371-point award. |
-| Stockpile bombs beyond seven | Additional pickups remain available to fire. The HUD displays up to nine and spends the reserve first. |
+Programmer Yuichi Toyama wanted scores to reflect how efficiently a pilot destroyed enemies. He singled out the enormous arcade bomb bonus as a mistake he regretted. Raizing fixed arcade bugs for the Saturn port, he recalled, but that version had hardware problems of its own. He left the choice to players. [2010 Raizing developer interview](https://shmuplations.com/raizing/)
 
-Missing a bomb pickup resets the bonus progression. The corrected sequence is 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000. The original programmer described the counter error, and the wiki documents the skipped tiers and stock limit. [Raizing interview](https://shmuplations.com/raizing/) · [Shmups Wiki](https://shmups.wiki/library/Soukyugurentai)
+Enhanced is our closest match to that scoring goal. It corrects the bomb awards on the Japanese ST-V cartridge, keeping the arcade default difficulty and explosion sounds. The Saturn port starts one difficulty step lower, slows down more in busy scenes and drops some explosion sounds, particularly at the second boss, Shinsen. [Shmups Wiki version comparison](https://shmups.wiki/library/Soukyugurentai)
 
-**Esc → Enhancements** offers **Saturn soundtrack mix** and **Saturn bullet graphics** independently. The music option uses the Saturn volume levels for the 20 shared game cues. The graphics option reads projectile art from the imported Japanese Rev A disc. The 16 common enemy-bullet frames match the ST-V art pixel for pixel on the media tested. Both options default to ST-V.
+### What happens after the seventh bomb?
+
+The pickup that takes you from six bombs to seven gives no bonus. The next pickup is worth 1,000 points. From there, three independent fixes govern the score and the bombs you can actually fire.
+
+| Switch | Original Japanese arcade behaviour | Enhanced behaviour |
+| --- | --- | --- |
+| Advance bomb bonuses one step per pickup | The counter advances twice. Consecutive awards jump from 1,000 to 4,000 to 16,000 and then 655,371. | Each pickup advances one tier. The full sequence is 1,000 → 2,000 → 4,000 → 8,000 → 16,000 → 32,000 with the cap enabled. |
+| Cap bomb bonuses at 32,000 points | The counter can go one entry past the six bonuses. The game reads the next table’s data as a score and awards 655,371 points. | The counter stops on the sixth entry. Further qualifying pickups each pay 32,000. |
+| Stockpile bombs beyond seven | Extra pickups score points, but the player can only hold seven bombs. | Extra pickups also add usable bombs. The HUD shows up to nine. Collect a tenth and fire once, and the HUD still shows nine because you spent the reserve first. |
+
+Let a bomb pickup leave the screen and the next qualifying pickup starts again at 1,000. Firing a bomb or losing a life preserves the bonus tier. All three fixes are on by default. Change them separately under **Esc → Bug fixes**, then choose **Restart to apply changes** when you’re ready for a new run. [Bomb mechanics documented by trap15](https://shmups.wiki/library/Soukyugurentai) · [Pickup regression test](qa/enhanced_bombs.py)
+
+**Esc → Enhancements** offers **Saturn soundtrack mix** and **Saturn bullet graphics** independently. The music option uses the Saturn volume levels for the 20 shared game cues. The graphics option reads projectile art from the imported Japanese Rev A disc. The 16 common enemy-bullet frames match the ST-V art pixel for pixel on the media tested. Both options default to ST-V. After changing the soundtrack or bullet graphics, choose **Restart to apply changes** in **Enhancements** or **Bug fixes**.
 
 **Esc → No slowdown** has its own Enhanced setting. Choose English or Japanese under **Language**. **Practise** offers all six stages and bosses, ship selection, rank, shot power, lives and retries. With extended stock enabled you can start with up to 99 bombs. Enhanced has separate local scores and save slots. To load a slot, use the bomb and media settings it was saved with. Replay recording and verified online score uploads currently support the original editions.
 
