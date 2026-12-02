@@ -115,6 +115,27 @@ Use `--require-through-refresh 20255` to check the matching prefix. Running the 
 python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE qa/stock-score-replays/moving-025.tdr --inspect-stage 2 --require-clear
 ```
 
+#### Stage 2 display wait on ST-V and Enhanced
+
+On the S.O.Q.-025 one-credit recording, the first award with a different gameplay update still occurs at refresh 20,256. Both show 330,630 points there. The later split at update 4,746 determines whether the game waits a full refresh before it reads the next buttons.
+
+Both machines take the last two sprite DMA interrupts at the same SH-2 instruction, `0605ECE6`. On the cartridge in Beetle, the vertical-blank handler clears the flag at `060788CC` 88 SH-2 clocks (3.07 µs) before the game sets it. The game then waits for the following refresh. In the default port the game sets the flag about 20.8 µs before the handler clears it. The two wait durations are 16.711 ms and 0.024 ms.
+
+The ST-V dispatcher chooses whether combat timing is active on each trip around its loop. Its own translated instructions had kept the choice made at function entry, before combat began. Refreshing that choice when the loop selects gameplay puts the interrupt back before the flag write. The port now sets the flag about 5.2 µs after the clear and waits 16.709 ms. Moving only the blanking interrupt to the last raster line leaves this wait at 0.061 ms. The framebuffer swap stays on line zero in that trial. [Reference blanking counter](https://github.com/libretro/beetle-saturn-libretro/blob/7126d65b83b65b4316736434ecca2f5ff4f1a3dd/mednafen/ss/vdp2.c#L385-L396)
+
+On the dispatcher trial, S.O.Q.-025 cleared Stages 1–4 with the cartridge scores. The first three clears also matched the refresh. Stage 4 cleared one refresh late at 1,668,950. Consecutive score changes matching the cartridge value and refresh rose from 2,445 on the default to 15,416 on the dispatcher trial. The next change, to 1,831,550 in Stage 5, arrived two refreshes early. Including the gameplay update in the comparison still gives 2,411 consecutive matches. The cartridge recording clears Stage 6 at 4,290,670. The dispatcher trial lost its credit in Stage 5 at 1,847,310. Arcade and Enhanced reproduced the latter result with stock and default bomb settings.
+
+| ST-V timing | Moving stage-end scores matched | Median absolute final-score gap | Stationary final score | Normal-lives 004 final score | Normal-lives 025 final score |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 7/18 | 24.5% | 863,800 | 509,560 | 354,700 |
+| Gameplay dispatcher | 6/18 | 22.3% | 863,800 | 509,560 | 1,847,310 |
+| Blanking line | 6/18 | 8.2% | 865,800 | 1,022,650 | 354,700 |
+| Both changes | 6/18 | 11.6% | 864,800 | 1,022,650 | 354,700 |
+
+The first three result columns use four six-stage recordings with spare lives held. The median covers the three moving routes. The two normal-lives columns use separate single-credit recordings. The normal-lives 010 credit finished at 831,240 in all four builds. Each isolated trial was built from `9f624cf` with only its named change. The combined trial contains both commits and was tested on macOS Arcade. The isolated trials also ran on Linux Arcade and Enhanced with stock and default bomb rules.
+
+The default timing was retained. The blanking-line trial brought all three moving final scores closer to JUET, while losing a previously exact Stage 3 clear and the stationary ending. The dispatcher preserved all six stationary scores and clear refreshes, but its moving 004 Stage 3 clear dropped from the exact 1,305,250 to 1,155,240. All three trials finished the three moving routes with different scores from the cartridge. A physical JUET board replaying the 025 normal-lives inputs could settle whether the picture repeats at this Stage 2 boundary. [Dispatcher source](https://github.com/TheShmupDev/terra-diver-enhanced-edition/commit/20a43f7) · [Blanking-line change](https://github.com/TheShmupDev/terra-diver-enhanced-edition/commit/df70426) · [Results by ship and stage](stock-score-replays/display-wait.json)
+
 #### Stage 3 timing trial on ST-V and Enhanced
 
 The arcade and Enhanced players were tested with the same button changes, on their recorded refreshes from power-on. The trial changed how the SH-2 accounts for peripheral writes, divider completion and blanking interrupts. On the 004 and 010 normal-lives recordings, every point award and every stage clear through Stage 4 matched JUET.
