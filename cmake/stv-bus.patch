@@ -92,7 +92,7 @@
      c = saved;
 --- a/video.cpp
 +++ b/video.cpp
-@@ -138,6 +138,23 @@
+@@ -138,9 +138,26 @@
      if (!again) host_pace(now);
  }
 
@@ -115,7 +115,35 @@
 +
  uint64_t video_next_blanking_line(uint64_t now) {
      uint64_t m = raster.line_number(now) + 1;
-     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+-    if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
++    if (m % kLines > 1) m += kLines - 1 - m % kLines;  // next VBlank-OUT
+     return raster.line_time(m);
+ }
+
+@@ -168,18 +185,20 @@
+         ++g_line_abs;
+         if (raster.line_time(g_line_abs) < sync_resumes) continue;
+         int line = (int)(g_line_abs % kLines);
++        if (line == kLines - 1) {
++            scu_raise(IRQ_VBLANK_OUT);
++            scu_frame_event(1);
++        }
+         if (line == 0) {
+             scanned_lines = 0;
+             field_palettes.clear();
+-            scu_raise(IRQ_VBLANK_OUT);
+-            scu_frame_event(1);
+             // On JUET, the new command list starts on raster line zero.
+             vdp1_vblank_out();
+         }
+         if (line == display_lines()) vblank_in(raster.line_time(g_line_abs));
+         scu_raise(IRQ_HBLANK_IN);
+         scu_line(line);
+-        if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
++        if (line == 0) break;                   // end the batch at the framebuffer swap
+     }
+     vdp1_tick(now);
+ }
 --- a/smpc.cpp
 +++ b/smpc.cpp
 @@ -317,42 +317,34 @@
