@@ -80,7 +80,7 @@ class Credit:
             self.score = score
 
 
-def native_credit(binary, cartridge, replay, fields, folder):
+def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False):
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
     marker = folder / f'shot-{fields}.png'
 
@@ -88,7 +88,8 @@ def native_credit(binary, cartridge, replay, fields, folder):
         path = folder / 'credit.trace'
         path.write_text('')
         marker.unlink(missing_ok=True)
-        proc = subprocess.run([binary, '--headless', '--cartridge', cartridge, '--settings', '-',
+        edition = ['--enhanced'] if enhanced else []
+        proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', '-',
                                '--play-replay', replay, '--out', folder, '--shot', str(fields),
                                '--progress', path, '--progress-keep', ','.join([trigger, *ranges])],
                               cwd=folder, capture_output=True, text=True)
@@ -129,7 +130,8 @@ def native_credit(binary, cartridge, replay, fields, folder):
 
 
 def cartridge_credit(core, bios, rom, data, fields, folder):
-    changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[10:-4]))
+    header = 11 if data[4] == 2 else 10
+    changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[header:-4]))
     change = next(changes, None)
     buttons = (0, 0)
     rapid_start = [None, None]
@@ -197,17 +199,22 @@ def credit_report(data, original, native):
 
 def compare(args):
     data = args.replay.read_bytes()
-    # Stock ST-V permits the English translation and locally scripted controller tapes.
-    allowed_flags = 0x01 | 0x04 | 0x80
-    if len(data) < 14 or data[:5] != b'TDRP\x01' or not data[5] & 1 or data[5] & ~allowed_flags:
-        raise ValueError('Choose a stock ST-V replay with original timing and the three original ships.')
+    # Both editions can use the English translation and locally scripted inputs.
+    # The comparison cartridge always runs with the stock bomb rules.
+    enhanced = data[:5] == b'TDRP\x02'
+    allowed_flags = 0x01 | 0x04 | 0x80 | (0x40 if enhanced else 0)
+    if (len(data) < (15 if enhanced else 14) or data[:4] != b'TDRP' or data[4] not in (1, 2)
+            or not data[5] & 1 or bool(data[5] & 0x40) != enhanced or data[5] & ~allowed_flags):
+        raise ValueError('Choose an ST-V or Enhanced replay with original timing and the three Sega ships.')
     fields = int.from_bytes(data[6:10], 'little')
     # Native playback validates the whole tape, including its checksum, before the original consumes it.
     with TemporaryDirectory() as temp:
         folder = Path(temp)
-        native = native_credit(args.binary, args.cartridge, args.replay, fields, folder)
+        native = native_credit(args.binary, args.cartridge, args.replay, fields, folder, enhanced=enhanced)
         original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder)
     report = credit_report(data, original, native)
+    if enhanced:
+        report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
