@@ -18,11 +18,13 @@ struct ReplayBoard {
     std::vector<OnlineRun> runs;
     bool more = false;
     std::string notice;
+    bool from_cache = false;
 };
 struct RankEstimate {
     std::vector<uint32_t> rivals;
     uint32_t personal_best = 0;
     unsigned place = 0;
+    bool from_cache = false;
     score_notice::Notice record(uint32_t points);
 };
 RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,

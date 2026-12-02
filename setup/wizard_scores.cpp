@@ -107,7 +107,9 @@ void Wizard::poll_scores() {
         const auto file = it->path() / "run.tdr";
         if (!fs::is_regular_file(file, error)) { error.clear(); continue; }
         const auto points = terra_replay::reported_score(file);
-        if (points && !game_process) {
+        const auto name = it->path().filename().string();
+        const bool on_exit = name.size() >= 5 && name.compare(name.size() - 5, 5, "-exit") == 0;
+        if (points && (!game_process || on_exit)) {
             char header[6];
             std::ifstream replay(file, std::ios::binary);
             if (replay.read(header, sizeof header)) {

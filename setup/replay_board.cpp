@@ -86,6 +86,7 @@ static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
     if (!file.read(body.data(), size)) throw invalid_board;
     if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
     auto board = parse_replay_board(body);
+    board.from_cache = true;
     return board;
 }
 
@@ -125,6 +126,7 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
         const auto board = cached_only
             ? read_cached_board(home / "single-credit-boards" / edition / "all/all" / (std::to_string(page) + ".scores"), 0)
             : fetch_replay_board(page, home, edition, "all");
+        result.from_cache |= board.from_cache;
         for (const auto& run : board.runs) {
             if (run.place != std::to_string(expected_place)) throw invalid_board;
             auto value = run.score;

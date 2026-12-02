@@ -171,13 +171,13 @@ inline uint32_t reported_score(const fs::path& replay) {
 
 inline bool score_started = false, score_selected = false, score_played = false, scoring_credit = false;
 
-inline void queue_score(uint32_t field) {
+inline void queue_score(uint32_t field, bool on_exit = false) {
     if (score_queue.empty() || best_score <= queued_score || tape.assisted_input) return;
     tape.fields = field;
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     try {
         for (unsigned i = 0;; ++i) {
-            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-" + std::to_string(stamp) + "-" + std::to_string(i));
+            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
             if (!fs::create_directory(folder)) continue;
             try {
                 write(folder / "run.tdr", tape);
@@ -227,6 +227,6 @@ inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8
 
 inline void finish_recording() {
     if (score_queue.empty()) write(destination, tape);
-    else queue_score(tape.fields);
+    else queue_score(tape.fields, true);
 }
 }

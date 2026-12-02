@@ -77,7 +77,7 @@
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1269,12 +1286,18 @@
+@@ -1269,12 +1286,21 @@
      ui_fill_rounded({track.x, track.y, std::max(track.h, track.w * std::clamp(done, 0.0f, 1.0f)), track.h}, 4 * u, rgba(0.27f, 0.47f, 0.95f, 1));
  }
 
@@ -92,8 +92,11 @@
 -void host_notify(const char* title, const char* text) { g_notices.push_back({title, text}); }
 +void host_notify(const char* title, const char* text) { g_notices.push_back({title, text, std::nullopt}); }
 +
-+static void notify_highscore(const score_notice::Notice& message) {
-+    g_notices.push_back({{}, message.text, message.icon});
++static void notify_highscore(const score_notice::Notice& message, bool immediate) {
++    if (immediate) {
++        g_notice_until = {};
++        g_notices.push_front({{}, message.text, message.icon});
++    } else g_notices.push_back({{}, message.text, message.icon});
 +}
 
  static void draw_notice() {

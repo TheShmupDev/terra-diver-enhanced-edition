@@ -6,7 +6,7 @@
 
 #include "score_notice.h"
 #include "ship_icons.h"
-static void notify_highscore(const score_notice::Notice& message);
+static void notify_highscore(const score_notice::Notice& message, bool immediate = false);
 
 namespace terra_scores {
 constexpr const char* edition_keys[] = {"saturn", "stv", "enhanced"};
@@ -180,22 +180,27 @@ static void poll_rank_estimate() {
     using namespace terra_replay;
     static std::optional<setup::RankEstimate> board;
     static std::future<setup::RankEstimate> request;
+    static bool cached_only = true;
     static Uint64 refresh_at = 0;
     if (score_queue.empty() || tape.assisted_input) return;
     const auto now = SDL_GetTicks();
     if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        try { board = request.get(); refresh_at = now + 60000; }
-        catch (const std::exception&) { refresh_at = now + 15000; }
+        try {
+            auto latest = request.get();
+            if (!latest.from_cache || !board) board = std::move(latest);
+            refresh_at = now + 60000;
+        } catch (const std::exception&) { refresh_at = now + 15000; }
+        if (cached_only) { cached_only = false; refresh_at = now; }
     }
     if (!request.valid() && now >= refresh_at) {
         const auto home = score_queue.parent_path().parent_path();
         const std::string key = tape.enhanced ? "enhanced" : tape.arcade ? "stv" : "saturn";
         request = std::async(std::launch::async, setup::load_rank_estimate, home, key,
-                             g_settings.get("online", "board_name"), false);
+                             g_settings.get("online", "board_name"), cached_only);
     }
     if (new_local_score) {
         notify_highscore(board ? board->record(new_local_score) :
-            score_notice::Notice{score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(new_local_score).text});
+            score_notice::Notice{score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(new_local_score).text}, true);
         new_local_score = 0;
     }
 }
