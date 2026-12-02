@@ -15,7 +15,7 @@ constexpr const char* ship_labels[] = {"All ships", "Toryu", "Shiden", "Hoga", "
 constexpr const char* timing_keys[] = {"all", "slowdown", "no-slowdown"};
 constexpr const char* timing_labels[] = {"All", "On", "Off"};
 
-struct Score { std::string pilot, value, place; int ship, level; bool slowdown; };
+struct Score { std::string pilot, value, place; int ship, level; bool slowdown, pending; };
 struct Board {
     std::vector<Score> rows;
     Uint64 retry_at = 0;
@@ -39,13 +39,16 @@ static bool showing_rankings() {
 static bool read_board(const std::string& body, Board& board) {
     std::istringstream lines(body);
     std::string line;
-    if (!std::getline(lines, line) || line != "TDC2") return false;
+    if (!std::getline(lines, line) || (line != "TDC2" && line != "TDC3")) return false;
+    const bool with_status = line == "TDC3";
     std::vector<Score> rows;
     while (std::getline(lines, line)) {
         std::istringstream fields(line);
-        std::string value, craft, slowdown, place, level, pilot;
+        std::string value, craft, slowdown, place, level, pilot, pending = "0";
         if (!std::getline(fields, value, '\t') || !std::getline(fields, craft, '\t') ||
-            !std::getline(fields, slowdown, '\t') || !std::getline(fields, place, '\t') || !std::getline(fields, level, '\t') || !std::getline(fields, pilot) ||
+            !std::getline(fields, slowdown, '\t') || !std::getline(fields, place, '\t') || !std::getline(fields, level, '\t') ||
+            (with_status && !std::getline(fields, pending, '\t')) || !std::getline(fields, pilot) ||
+            (pending != "0" && pending != "1") ||
             level.size() != 1 || level[0] < '0' || level[0] > '8' ||
             value.empty() || value.size() > 10 || value.find_first_not_of("0123456789") != value.npos ||
             place.empty() || place.size() > 10 || place[0] == '0' || place.find_first_not_of("0123456789") != place.npos ||
@@ -54,7 +57,7 @@ static bool read_board(const std::string& body, Board& board) {
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos || rows.size() == 10)
             return false;
         for (int i = int(value.size()) - 3; i > 0; i -= 3) value.insert(size_t(i), ",");
-        rows.push_back({pilot, value, place, craft[0] - '0', level[0] - '0', slowdown == "1"});
+        rows.push_back({pilot, value, place, craft[0] - '0', level[0] - '0', slowdown == "1", pending == "1"});
     }
     board.rows = std::move(rows);
     board.verified = true;
@@ -82,7 +85,7 @@ static void request(Board& board) {
 #else
     const std::string curl = "/usr/bin/curl";
 #endif
-    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&edition=") +
+    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&pending=1&edition=") +
                      edition_keys[edition] + "&ship=" + ship_keys[ship] + "&settings=" + timing_keys[timing] +
                      "&difficulty=" + (difficulty ? std::to_string(difficulty) : "all");
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
@@ -225,7 +228,7 @@ static void draw() {
     label(244,85,10,"SHIP / SLOWDOWN / LEVEL",muted); label(432,85,10,"SCORE",muted,false,UiAlign::Right);
     if (board.rows.empty()) {
         const char* message = board.offline && !board.verified ? "Internet scores unavailable." :
-                              board.verified ? "No verified scores for this selection." : "Loading verified scores...";
+                              board.verified ? "No scores for this selection." : "Loading scores...";
         label(224,145,14,message,ink,false,UiAlign::Centre);
     }
     for (size_t i=0; i<board.rows.size(); ++i) {
@@ -237,10 +240,11 @@ static void draw() {
             SDL_SetRenderDrawColor(g_ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255);
             SDL_RenderFillRect(g_ren, &r);
         });
-        label(244,dy,10,std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
+        if (row.pending) label(244,dy,10,"Unverified",accent,true);
+        else label(244,dy,10,std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
                          (row.slowdown ? "On" : "Off") + " / " + (row.level ? std::to_string(row.level) : "?"),muted);
         label(432,dy,12,row.value,ink,true,UiAlign::Right);
     }
-    label(16,280,10,board.offline && board.verified ? "Offline - last verified scores" : "TheShmupDev",muted);
+    label(16,280,10,board.offline && board.verified ? "Offline - last loaded scores" : "TheShmupDev",muted);
 }
 } // namespace terra_scores

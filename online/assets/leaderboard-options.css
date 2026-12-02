@@ -65,3 +65,5 @@
 @media (max-width: 32rem) {
     .edition-tabs a { padding-inline: .3rem; font-size: .875rem; }
 }
+
+.unverified-badge { display: inline-block; padding: .1em .45em; border: 1px solid currentColor; border-radius: .25em; color: #ffc873; font-size: .8em; font-weight: 600; }

@@ -154,10 +154,10 @@ ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition
     constexpr size_t limit = 128 * 1024;
     const auto level = difficulty ? std::to_string(difficulty) : "all";
     auto cache = home / "single-credit-boards" / edition / settings / level / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&edition=" + edition + "&settings=" + settings + "&difficulty=" + level + "&page=" + std::to_string(page);
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + "&settings=" + settings + "&difficulty=" + level + "&page=" + std::to_string(page);
     try {
         auto body = transfer({url}, limit);
-        if (body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
         auto board = parse_replay_board(body);
         try {
             fs::create_directories(cache.parent_path());
@@ -173,7 +173,7 @@ ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition
         std::string body(static_cast<size_t>(size), '\0');
         file.seekg(0);
         if (!file.read(body.data(), size)) throw;
-        if (body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
         auto board = parse_replay_board(body);
         board.notice = std::string(error.what()) + " Showing saved scores.";
         return board;

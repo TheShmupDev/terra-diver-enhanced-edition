@@ -8,6 +8,7 @@ struct OnlineRun {
     std::string id, pilot, score, details;
     std::string place;
     unsigned ship = 0;
+    bool unverified = false;
     std::string title() const { return score.empty() ? pilot : pilot + " - " + score; }
 };
 inline const OnlineRun sample_run{"e3b7d71bafeb6f34aedfb9797fb44730", "Stage 1 sample", "", "ST-V Arcade · 90 seconds"};

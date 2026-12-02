@@ -15,6 +15,8 @@ if (upload) {
     const update = () => {
         const ranked = upload.elements.ranked.checked;
         pilot.disabled = !ranked;
+        upload.elements.score.disabled = !ranked;
+        document.querySelector('#score-label').hidden = !ranked;
         reroll.hidden = !ranked;
         document.querySelector("#pilot-label").hidden = !ranked;
         document.querySelector("#remember-label").hidden = !ranked;
@@ -54,8 +56,10 @@ upload?.addEventListener("submit", async event => {
     output.textContent = "Uploading replay…";
     try {
         const file = form.elements.tape.files[0];
-        const result = await fetch("/api/replays", {method: "POST", body: file,
-            headers: {"Content-Type": "application/octet-stream", "X-Terra-Pilot": form.elements.ranked.checked ? form.elements.pilot.value.trim() : ""}});
+        const headers = {"Content-Type": "application/octet-stream", "X-Terra-Pilot": form.elements.ranked.checked ? form.elements.pilot.value.trim() : ""};
+        if (form.elements.ranked.checked && form.elements.score.value)
+            headers["X-Terra-Reported-Score"] = String(form.elements.score.valueAsNumber);
+        const result = await fetch("/api/replays", {method: "POST", body: file, headers});
         const id = await result.text();
         if (!result.ok || !/^[a-f0-9]{32}$/.test(id)) throw Error(result.status === 429 ? "Too many uploads. Try again shortly." : id.slice(0, 180));
         location.assign("/r/" + id);

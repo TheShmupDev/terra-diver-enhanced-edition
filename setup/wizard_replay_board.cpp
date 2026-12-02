@@ -60,14 +60,15 @@ void Wizard::online_replays_page() {
         body_text(heading);
         body_text(run.details, muted);
         ImGui::TableSetColumnIndex(1);
-        online_run_controls(run);
+        if (run.unverified) body_text("Unverified", accent);
+        else online_run_controls(run);
         ImGui::PopID();
     };
     auto table = [](const char* id) {
         if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_BordersInnerH)) return false;
         ImGui::TableSetupColumn("Run", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("Replay", ImGuiTableColumnFlags_WidthFixed,
-            ImGui::CalcTextSize("Watch").x + 2 * ImGui::GetStyle().FramePadding.x);
+            ImGui::CalcTextSize("Unverified").x + 2 * ImGui::GetStyle().FramePadding.x);
         return true;
     };
 
@@ -90,11 +91,11 @@ void Wizard::online_replays_page() {
         request_board(1);
     }
     ImGui::EndDisabled();
-    if (board_request.valid()) body_text("Loading verified scores…", muted);
+    if (board_request.valid()) body_text("Loading scores…", muted);
     if (!board_error.empty()) body_text(board_error, error_color);
     if (online_board) {
         if (!online_board->notice.empty()) body_text(online_board->notice, muted);
-        if (online_board->runs.empty()) body_text("No verified scores on this page yet.", muted);
+        if (online_board->runs.empty()) body_text("No scores on this page yet.", muted);
         else if (table("rankings")) {
             for (const auto& run : online_board->runs)
                 row(run, run.place + ". " + run.pilot + "   " + run.score + " pts");

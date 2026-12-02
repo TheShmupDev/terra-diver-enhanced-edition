@@ -118,7 +118,7 @@ def rule_summary(row):
     return "Enabled options: " + (", ".join(active) if active else "none")
 
 
-def score_query(version, ship, settings, difficulty):
+def score_query(version, ship, settings, difficulty, include_pending=False):
     conditions = []
     edition_filter = "" if version == "all" else " AND (flags & 65)=?"
     values = [] if version == "all" else [EDITION_FLAGS[version]]
@@ -149,22 +149,28 @@ def score_query(version, ship, settings, difficulty):
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     # Pick each pilot's edition record before assigning places, filtering and paging.
-    query = f"""WITH attempts AS (
-        SELECT id, flags & 65 AS edition, score, created,
-               row_number() OVER (PARTITION BY flags & 65, pilot COLLATE NOCASE
-                                  ORDER BY score DESC,created,id) AS personal_place
-        FROM runs WHERE status='ranked'{edition_filter}
+    eligible = "status='ranked'"
+    if include_pending:
+        eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
+    query = f"""WITH eligible AS (
+        SELECT id, flags & 65 AS edition, pilot, created, status,
+               CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
+        FROM runs WHERE ({eligible}){edition_filter}
+    ), attempts AS (
+        SELECT *, row_number() OVER (PARTITION BY edition, pilot COLLATE NOCASE
+                                     ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
+        FROM eligible
     ), positions AS (
-        SELECT id, row_number() OVER (PARTITION BY edition ORDER BY score DESC,created,id) AS place
+        SELECT id, points, row_number() OVER (PARTITION BY edition ORDER BY points DESC,created,id) AS place
         FROM attempts WHERE personal_place=1
-    ) SELECT id,place,pilot,score,flags,ship,difficulty,substr(tape,11,1) AS rules
+    ) SELECT id,place,pilot,points AS score,flags,ship,difficulty,status,substr(tape,11,1) AS rules
       FROM positions JOIN runs USING(id)"""
     return query + where, values
 
 
-def score_rows(db, version, ship, limit, offset=0, *, settings="all", difficulty="all"):
-    query, values = score_query(version, ship, settings, difficulty)
-    return db.execute(query + " ORDER BY score DESC,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
+def score_rows(db, version, ship, limit, offset=0, *, settings="all", difficulty="all", include_pending=False):
+    query, values = score_query(version, ship, settings, difficulty, include_pending)
+    return db.execute(query + " ORDER BY place,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
 
 
 def launcher_rankings(db, query):
@@ -176,11 +182,12 @@ def launcher_rankings(db, query):
     ship = params.get("ship", ["all"])[0]
     if version not in EDITIONS or (ship != "all" and ship not in SHIPS):
         raise ValueError("Unknown edition or ship.")
+    pending = params.get("format") == ["single-credit"] and params.get("levels") == ["1"] and params.get("pending") == ["1"]
     rows = score_rows(db, version, ship, 101, (int(page) - 1) * 100, settings=params.get("settings", []),
-                      difficulty=params.get("difficulty", ["all"])[0])
+                      difficulty=params.get("difficulty", ["all"])[0], include_pending=pending)
     header = "TDS4" if params.get("format") == ["single-credit"] else "TDS3"
     if header == "TDS4" and params.get("levels") == ["1"]:
-        header = "TDS5"
+        header = "TDS6" if pending else "TDS5"
     lines = [f"{header}\t{int(len(rows) > 100)}\n"]
     for row in rows[:100]:
         details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
@@ -189,8 +196,10 @@ def launcher_rankings(db, query):
         if row["difficulty"]:
             details += f' · Difficulty {row["difficulty"]}'
         position = f'{row["place"]}\t' if header != "TDS3" else ""
-        if header == "TDS5":
+        if header in ("TDS5", "TDS6"):
             position += f'{row["ship"] or 0}\t'
+        if pending:
+            position += f'{int(row["status"] != "ranked")}\t'
         lines.append(f'{position}{row["id"]}\t{row["pilot"]}\t{row["score"]:,}\t{details}\n')
     return "".join(lines)
 
@@ -201,6 +210,7 @@ def rankings(db, query, *, top_ten=False):
     version = version if version in EDITIONS else "enhanced"
     ship = params.get("ship", ["all"])[0]
     ship = ship if ship in SHIPS else "all"
+    verified_only = params.get("verification") == ["verified"]
     defaults = SCORING_FIXES if version == "enhanced" else ()
     settings = set(params.get("settings", defaults)) - {"all"}
     difficulty = params.get("difficulty", ["all"])[0]
@@ -220,6 +230,8 @@ def rankings(db, query, *, top_ten=False):
 
     def url(page=1, destination=route, target=version):
         choices = {"edition": target}
+        if verified_only:
+            choices["verification"] = "verified"
         if ship != "all":
             choices["ship"] = ship
         if difficulty != "all":
@@ -236,7 +248,7 @@ def rankings(db, query, *, top_ten=False):
     counts = []
     for key, name in (("enhanced", "Enhanced Edition"), ("stv", "STV"), ("saturn", "Saturn")):
         current = ' aria-current="page"' if key == version else ""
-        query, values = score_query(key, ship, tab_settings(key), difficulty)
+        query, values = score_query(key, ship, tab_settings(key), difficulty, not verified_only)
         count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
         counts.append(count)
         tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
@@ -258,7 +270,9 @@ def rankings(db, query, *, top_ten=False):
         checked = " checked" if key in settings else ""
         checkboxes.append(f'<label><input type="checkbox" name="settings" value="{key}"{checked}> {label}</label>')
     fields.append('<fieldset><legend>Settings</legend>' + "".join(checkboxes) + '</fieldset>')
-    count = len(settings) + sum(selected != "all" for _, _, _, selected in groups)
+    checked = " checked" if verified_only else ""
+    fields.append(f'<label><input type="checkbox" name="verification" value="verified"{checked}> Verified scores only</label>')
+    count = int(verified_only) + len(settings) + sum(selected != "all" for _, _, _, selected in groups)
     trigger = f"Filters ({count})" if count else "Filters"
     controls = (f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>'
                 f'<details id="filter-options"><summary>{trigger}</summary>'
@@ -272,7 +286,7 @@ def rankings(db, query, *, top_ten=False):
                 '<button type="button" aria-label="Close filters">Close</button></header></dialog>')
 
     offset = (page_no - 1) * 100
-    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset, settings=settings, difficulty=difficulty)
+    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset, settings=settings, difficulty=difficulty, include_pending=not verified_only)
     if rows:
         entries = []
         for row in rows[:100]:
@@ -286,18 +300,21 @@ def rankings(db, query, *, top_ten=False):
             options = (f' <details class="run-options" name="run-options">'
                        f'<summary aria-label="Run settings for {pilot}" aria-describedby="{tip_id}">ⓘ</summary>'
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
-            entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{options}'
+            pending = row["status"] != "ranked"
+            badge = ' <span class="unverified-badge">Unverified</span>' if pending else ""
+            download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
+                        f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
+            entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
                            f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · {edition_label(row["flags"])} · {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
-                           f'<td class="points">{row["score"]:,}</td><td><a href="{path}.tdr" '
-                           f'class="replay-download" title="Download replay" aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a></td></tr>')
-        results = ('<div class="score-table-scroll"><table aria-label="Verified scores"><thead><tr><th>Edition rank</th><th>Pilot / ship / edition</th>'
+                           f'<td class="points">{row["score"]:,}</td><td>{download}</td></tr>')
+        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Edition rank</th><th>Pilot / ship / edition</th>'
                    '<th class="points">Score</th><th scope="col" aria-label="Download replay"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
-    elif settings or ship != "all" or difficulty != "all":
+    elif verified_only or settings or ship != "all" or difficulty != "all":
         results = (f'<div class="empty"><h3>No scores match these filters</h3>'
                    f'<a href="{clear_url}">Clear filters</a></div>')
     else:
-        results = ('<div class="empty"><h3>No verified scores yet</h3>'
+        results = ('<div class="empty"><h3>No scores yet</h3>'
                    '<p>Submit a run to put your pilot name on this board.</p>'
                    '<a class="text-link" href="/share">Submit a replay ↗</a></div>')
     pages = []
@@ -309,7 +326,7 @@ def rankings(db, query, *, top_ten=False):
         pages.append(f'<a href="{url(page_no + 1)}">Next</a>')
     if pages:
         results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
-    heading = "Top 10 leaderboard" if top_ten else "All verified scores"
+    heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
     size = "compact" if max(counts) <= 1 else "regular"
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
             '<link rel="stylesheet" href="/assets/leaderboard-options.css">' + tab_bar
@@ -336,6 +353,8 @@ def replay_details(replay_id, row):
         text += f'<p>{rule_summary(row)}</p>'
     status = row["status"]
     if status in ("queued", "checking"):
+        if row["reported_score"] and row["pilot"]:
+            text += f'<p>{html.escape(row["pilot"])} · {row["reported_score"]:,} points · <strong>Unverified</strong></p>'
         text += '<p>Checking playback. Refresh this page for the result.</p>'
     elif status == "failed":
         text += '<p>Playback could not be verified. This recording is unavailable.</p>'

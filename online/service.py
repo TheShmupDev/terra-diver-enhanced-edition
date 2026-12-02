@@ -43,6 +43,8 @@ def initialize():
             db.execute("ALTER TABLE runs ADD COLUMN ship INTEGER CHECK(ship BETWEEN 0 AND 4)")
         if "difficulty" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN difficulty INTEGER CHECK(difficulty BETWEEN 1 AND 8)")
+        if "reported_score" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
+            db.execute("ALTER TABLE runs ADD COLUMN reported_score INTEGER CHECK(reported_score BETWEEN 1 AND 4294967295)")
         db.execute("""CREATE TABLE IF NOT EXISTS score_placements(
             run_id TEXT PRIMARY KEY, place INTEGER NOT NULL, previous_best INTEGER NOT NULL)""")
         # Existing links keep their IDs and files. Withdraw older verdicts until
@@ -82,7 +84,7 @@ class PilotConflict(Exception):
     pass
 
 
-def store(data, pilot):
+def store(data, pilot, reported_score=None):
     flags, fields = validate_replay(data)
     # Publishing a leaderboard entry must never change the visibility of a
     # link previously shared without a pilot name.
@@ -100,12 +102,14 @@ def store(data, pilot):
             used = db.execute("SELECT coalesce(sum(length(tape)),0) FROM runs").fetchone()[0]
             if used + len(data) > DISK_BUDGET:
                 raise OverflowError("Replay storage is full.")
-            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created) VALUES(?,?,?,?,?,?,?)",
-                       (key, data, flags, fields, pilot, "queued", int(time.time())))
+            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created,reported_score) VALUES(?,?,?,?,?,?,?,?)",
+                       (key, data, flags, fields, pilot, "queued", int(time.time()), reported_score))
         elif row["status"] == "failed":
             raise RejectedReplay("Player-controlled gameplay could not be verified for this recording.")
         elif pilot and row["pilot"] and pilot != row["pilot"]:
             raise PilotConflict("This replay already has a leaderboard submission under another name.")
+        elif reported_score is not None and row["status"] in ("queued", "checking"):
+            db.execute("UPDATE runs SET reported_score=? WHERE id=? AND reported_score IS NULL", (reported_score, key))
     return key
 
 
@@ -243,7 +247,11 @@ def app(env, start):
             data = env["wsgi.input"].read(size)
             if len(data) != size:
                 raise ValueError("Incomplete upload.")
-            key = store(data, pilot)
+            reported = env.get("HTTP_X_TERRA_REPORTED_SCORE")
+            if reported is not None and (not pilot or not re.fullmatch(r"[1-9][0-9]{0,9}", reported)
+                                         or int(reported) > 0xffffffff):
+                raise ValueError("A reported score needs a pilot name and a positive 32-bit point total.")
+            key = store(data, pilot, int(reported) if reported is not None else None)
             return reply(start, "200 OK", key, headers=[("Location", "/r/" + key)])
         if method not in ("GET", "HEAD"):
             return reply(start, "405 Method Not Allowed")
@@ -263,7 +271,7 @@ def app(env, start):
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
             if path in ("/", "/games/terra-diver-enhanced-edition"):
-                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "page")}
+                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver-enhanced-edition"
                     location = route + "?" + urlencode(filters, doseq=True) + "#rankings"
@@ -291,20 +299,22 @@ def app(env, start):
                     raise ValueError("Unknown edition or ship.")
                 # Pilot names are printable ASCII and cannot contain tabs or newlines.
                 extended = filters.get("format") == ["2"] or version == "enhanced"
+                pending = filters.get("format") == ["single-credit"] and filters.get("levels") == ["1"] and filters.get("pending") == ["1"]
                 rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", []),
-                                           difficulty=filters.get("difficulty", ["all"])[0])
+                                           difficulty=filters.get("difficulty", ["all"])[0], include_pending=pending)
                 if filters.get("format") == ["single-credit"]:
                     levels = filters.get("levels") == ["1"]
                     lines = [f'{r["score"]}\t{r["ship"] or 0}\t{int(not (r["flags"] & 32))}\t{r["place"]}\t'
-                             + (f'{r["difficulty"] or 0}\t' if levels else "") + r["pilot"] + "\n" for r in rows]
-                    return reply(start, "200 OK", ("TDC2\n" if levels else "TDC1\n") + "".join(lines))
+                             + (f'{r["difficulty"] or 0}\t' if levels else "") + (f'{int(r["status"] != "ranked")}\t' if pending else "")
+                             + r["pilot"] + "\n" for r in rows]
+                    return reply(start, "200 OK", ("TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
                 lines = [f'{r["score"]}\t{2 if r["flags"] & 64 else r["flags"] & 1}\t{r["ship"] or 0}\t{r["pilot"]}\n'
                          for r in rows]
                 return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines))
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,status,score,ship,difficulty,substr(tape,11,1) AS rules"
+                columns = "status,tape" if download else "flags,fields,pilot,status,score,reported_score,ship,difficulty,substr(tape,11,1) AS rules"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):
