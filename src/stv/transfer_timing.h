@@ -27,6 +27,8 @@ inline bool enhanced_spend_reserve(unsigned address) {
 }
 
 namespace stv_timing {
+void poll_copy_dma();
+
 // The machine scheduler grants a poll slot per 400 ns. Carry the fraction
 // across transfers so short runs and individual literal bytes cost time too.
 inline unsigned remainder_ns[2]{};

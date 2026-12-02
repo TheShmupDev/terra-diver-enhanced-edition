@@ -14,6 +14,29 @@ static void dma_start(int level, uint64_t start_time);
 
 #ifdef TERRA_STATE_ARCADE
 static bool copying_dma;
+static uint64_t sprite_write_time = UINT64_MAX;
+
+uint64_t stv_vdp1_write_time() {
+    return sprite_write_time == UINT64_MAX ? master_bus_time() : sprite_write_time;
+}
+
+// The cartridge supplies a longword every 16 clocks. VDP1 can fetch a
+// sprite row between two writes even when the SCU services both in one poll.
+static void copy_arcade_dma(CdDma& transfer, uint32_t bytes, unsigned read_add) {
+    copying_dma = true;
+    if (transfer.dest >= 0x05c00000 && transfer.dest < 0x05c80000) {
+        const uint64_t now = master_bus_time();
+        for (uint32_t offset = 0; offset < bytes; offset += 4) {
+            // A shared-bus request can flush a pending burst at the current access.
+            sprite_write_time = std::min(now, cd_dma_time + onchip_phi_ns(uint64_t(offset / 4) * 16));
+            copy(transfer.source, transfer.dest, std::min(4u, bytes - offset), read_add, transfer.write_add);
+        }
+        sprite_write_time = UINT64_MAX;
+    } else {
+        copy(transfer.source, transfer.dest, bytes, read_add, transfer.write_add);
+    }
+    copying_dma = false;
+}
 
 static int active_dma_level() {
     for (int level = 2; level >= 0; --level) {
@@ -41,15 +64,10 @@ static void cd_dma_tick_until(uint64_t now) {
         const uint32_t bytes = units == needed ? transfer.remaining : units * 4u;
 #ifdef TERRA_STATE_ARCADE
         const unsigned read_add = sprite_read_add[level];
+        copy_arcade_dma(transfer, bytes, read_add);
 #else
         constexpr unsigned read_add = 0;
-#endif
-#ifdef TERRA_STATE_ARCADE
-        copying_dma = true;
-#endif
         copy(transfer.source, transfer.dest, bytes, read_add, transfer.write_add);
-#ifdef TERRA_STATE_ARCADE
-        copying_dma = false;
 #endif
         transfer.remaining -= bytes;
         words -= units;
@@ -76,6 +94,10 @@ static void cd_dma_tick() {
 }
 
 #ifdef TERRA_STATE_ARCADE
+void stv_timing::poll_copy_dma() {
+    if (cd_dma_active && !copying_dma) cd_dma_tick();
+}
+
 // A CPU access to the shared A or B bus completes the outstanding cartridge burst.
 // During the Stage 4 load the VBlank handler first requests it halfway through a 128 KiB copy.
 void stv_request_graphics_bus(uint32_t address) {

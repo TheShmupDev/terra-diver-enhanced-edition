@@ -90,11 +90,20 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
 
 
 @contextmanager
-def native(binary, cart, folder, *, hold_lives=False, field_end_from=None):
+def native(binary, cart, folder, *, hold_lives=False, field_end_from=None, enhanced=False,
+           latch_field_end_video=False):
     args = ['--headless', '--settings', str(ORIGINAL_VIDEO), '--save', '-', '--clock', CLOCK, '--cartridge', str(cart)]
+    if enhanced:
+        args.append('--enhanced')
     if hold_lives:
         args.extend(['--cheat', 'STV:060BDA28=03'])
     with agent.start(str(binary), args, str(folder)) as game:
+        phase = 'sample-phase field-end-video' if latch_field_end_video else 'sample-phase field-end'
+        if latch_field_end_video and field_end_from is None:
+            field_end_from = game.vblank
+        if field_end_from == game.vblank:
+            game._ask(phase)
+
         def frame():
             from PIL import Image
             f = game.frame()
@@ -103,7 +112,7 @@ def native(binary, cart, folder, *, hold_lives=False, field_end_from=None):
         def step():
             if field_end_from is not None and game.vblank + 1 == field_end_from:
                 # Compare at the reference core’s NTSC top-blanking boundary.
-                game._ask('sample-phase field-end')
+                game._ask(phase)
             game.step(1)
 
         yield step, game.read, lambda b: game.pad('X' if b == 'COIN' else b), frame
@@ -195,7 +204,8 @@ def compare(args):
         if digest != hashes.get(tick):
             changed[tick] = count_pixels(frames / f'{tick}.png', image)
 
-    with tempfile.TemporaryDirectory() as tmp, native(args.binary, args.cartridge, Path(tmp)) as io:
+    with tempfile.TemporaryDirectory() as tmp, native(args.binary, args.cartridge, Path(tmp),
+                                                     enhanced=args.enhanced) as io:
         out = replay(io, 1, ref['ship'], check_image, check_frame if frames.is_dir() else None)
     rows = {s[0]: s[1:] for s in out['updates']}
     original = {s[0]: s[1:] for s in ref['updates']}
@@ -212,7 +222,7 @@ def compare(args):
                                           worst_differing=max(changed.values(), default=0))
     print(json.dumps(result, indent=2))
     if args.check_baseline:
-        limits = json.loads(Path(__file__).with_name('stv_accuracy_results.json').read_text())
+        limits = json.loads(args.check_baseline.read_text())
         limit = limits['ships'][str(ref['ship'])]
         pixel_limit = limit['all_stage_pixels']
         full = result.get('all_stage_pixels')
@@ -451,9 +461,14 @@ if __name__ == '__main__':
             p.add_argument('--require-match', action='store_true',
                            help='fail if a stage score, overlay entry or post-game scene differs')
         elif mode == 'compare':
+            p.add_argument('--enhanced', action='store_true', help='run the Enhanced Edition with original sprite timing')
             result_mode = p.add_mutually_exclusive_group()
             result_mode.add_argument('--report-only', action='store_true')
-            result_mode.add_argument('--check-baseline', action='store_true')
+            result_mode.add_argument('--check-baseline', action='store_const',
+                                     const=Path(__file__).with_name('stv-short-replay.json'),
+                                     help='check the current short-replay limits')
+            result_mode.add_argument('--check-against', dest='check_baseline', type=Path, metavar='FILE',
+                                     help='check limits from another short-replay baseline')
     args = cli.parse_args()
     if args.mode == 'record':
         record(args)

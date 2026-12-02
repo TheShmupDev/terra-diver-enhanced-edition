@@ -241,6 +241,7 @@ def compare(args):
     active = None
     last_pad = ''
     fixed = getattr(args, 'fixed_refresh', False)
+    last_stage = getattr(args, 'last_stage', 6)
     phase_field = 1 if fixed else stages[0].last_fields[0] - 1
     with native_campaign(args) as game, video_trace(args.video_out) as video:
         for field in range(1, LAST_FRAME + 1):
@@ -258,6 +259,8 @@ def compare(args):
                     if overlay == len(reports) + 1:
                         if active:
                             active.clear(field, game)
+                            if len(reports) == last_stage:
+                                break
                         active = StageReplay(stages[overlay - 1], overlay, field, game, fixed)
                         reports.append(active.report)
                     if active and overlay == len(reports):
@@ -268,10 +271,10 @@ def compare(args):
                 last_pad = held
             game.step()
         else:
-            raise ValueError('Native campaign did not reach the ending.')
+            raise ValueError(f'Native campaign did not clear Stage {last_stage}.')
     seed_key = 'native_first_update_seed' if fixed else 'native_seed_before_sync'
-    if len(reports) != 6 or any(seed_key not in row for row in reports):
-        raise ValueError('The native trace did not complete all six stages with a recorded seed.')
+    if len(reports) != last_stage or any(seed_key not in row for row in reports):
+        raise ValueError(f'Incomplete native stage or seed through Stage {last_stage}.')
     for row in reports:
         row['missing'] = row['reference_updates'] - row['paired']
         print(f"Stage {row['stage']}: {row['clear_score']:,} points "
@@ -308,6 +311,8 @@ if __name__ == '__main__':
                              help='launch Enhanced with cartridge bomb rules or the Enhanced defaults')
             sub.add_argument('--fixed-refresh', action='store_true',
                              help='play the recorded buttons by refresh from boot and let the game choose each seed')
+            sub.add_argument('--last-stage', type=int, choices=range(1, 7), default=6,
+                             help='compare through this stage’s clear, including its transition refresh')
             sub.add_argument('--require-exact-timing', action='store_true',
                              help='also fail on differing update intervals, stage-clear refreshes or fixed-schedule updates')
             sub.add_argument('--video-out', type=lambda s: Path(s).resolve(),

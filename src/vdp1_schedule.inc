@@ -3,6 +3,11 @@
 static constexpr uint32_t list_done = 0x80000;
 static uint32_t command_address = list_done, return_address, commands_fetched;
 static uint64_t draw_start;
+extern uint64_t master_bus_time();
+#ifdef TERRA_STATE_ARCADE
+// A framebuffer swap can start another list while an SCU transfer owns VRAM.
+static uint64_t sprite_bus_busy_until;
+#endif
 
 static void draw() {
     g_reg[EDSR] = uint16_t((g_reg[EDSR] >> 1) & 1);
@@ -20,7 +25,11 @@ static void draw() {
     command_address = commands_fetched = 0;
     return_address = list_done;
     g_draw_steps = g_draw_cycles = g_dta = 0;
-    draw_start = g_draw_end = sat_now();
+    draw_start = sat_now();
+#ifdef TERRA_STATE_ARCADE
+    draw_start = std::max(draw_start, sprite_bus_busy_until);
+#endif
+    g_draw_end = draw_start;
     completed_list = false;
     g_drawing = true;
     ++g_draws;
@@ -89,6 +98,29 @@ static void advance_commands(uint64_t now) {
 
 void vdp1_before_cpu_write() {
     if (!g_drawing || command_address == list_done) return;
-    extern uint64_t master_bus_time();
+#ifdef TERRA_STATE_ARCADE
+    extern uint64_t stv_vdp1_write_time();
+    advance_commands(stv_vdp1_write_time());
+#else
     advance_commands(master_bus_time());
+#endif
 }
+
+#ifdef TERRA_STATE_ARCADE
+void stv_hold_sprite_bus(uint64_t ns) {
+    extern void stv_hold_bus(uint64_t ns);
+    const uint64_t now = master_bus_time();
+    const uint64_t previous_end = sprite_bus_busy_until;
+    sprite_bus_busy_until = std::max(previous_end, now + ns);
+    if (g_drawing && command_address != list_done) {
+        advance_commands(now);
+        if (command_address != list_done) {
+            const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
+            draw_start += pause;
+            g_draw_end += pause;
+        }
+    }
+    stv_hold_bus(ns);
+    sprite_bus_busy_until = previous_end;
+}
+#endif

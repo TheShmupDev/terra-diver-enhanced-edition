@@ -29,7 +29,9 @@ def capture(args):
             (folder / (args.rom.stem + '.stveep')).write_bytes(args.cabinet.read_bytes())
             machine = reference(args.core, args.bios, args.rom, folder, hold_lives=True)
         else:
-            machine = native(args.binary, args.cartridge, folder, hold_lives=True)
+            # Apply the switches and read the completed picture at the same end
+            # of the refresh as the cartridge recorder and the score replay.
+            machine = native(args.binary, args.cartridge, folder, hold_lives=True, latch_field_end_video=True)
         output = folder / 'pictures.csv.gz'
         with machine as (step, read, pad, frame), gzip.open(output, 'wt', newline='', compresslevel=1) as stream:
             writer = csv.writer(stream)
@@ -102,12 +104,23 @@ def compare(original, native_trace):
         native_images = actual[stage]
         paired = reference_images.keys() & native_images.keys()
         different = sorted(tick for tick in paired if reference_images[tick].digest != native_images[tick].digest)
+        different_fields = [tick for tick in paired if reference_images[tick].field != native_images[tick].field]
+        first_refresh_difference = None
+        if different_fields:
+            tick = min(different_fields)
+            first_refresh_difference = dict(tick=tick, original_field=reference_images[tick].field,
+                                            native_field=native_images[tick].field)
+        # Picture equality alone allows the same image one or more refreshes late.
+        exact_on_time = sum(reference_images[tick] == native_images[tick] for tick in paired)
         # Compare adjacent observed updates only. An absent update is already
         # reported separately and cannot establish the length of either interval.
         interval_differences = [tick for tick in paired if tick - 1 in paired and
                                 native_images[tick].field - native_images[tick - 1].field !=
                                 reference_images[tick].field - reference_images[tick - 1].field]
         result[stage] = dict(paired=len(paired), exact=len(paired) - len(different),
+                             exact_on_original_refresh=exact_on_time,
+                             updates_on_original_refresh=len(paired) - len(different_fields),
+                             first_refresh_difference=first_refresh_difference,
                              different=len(different), first_different=next(iter(different), None),
                              missing_native=len(reference_images.keys() - native_images.keys()),
                              extra_native=len(native_images.keys() - reference_images.keys()),
@@ -133,7 +146,6 @@ if __name__ == '__main__':
     if args.mode == 'report':
         rows = compare(args.original, args.native_trace)
         print(json.dumps(rows, indent=2))
-        raise SystemExit(any(row['different'] or row['missing_native'] or row['extra_native'] or
-                             row['different_intervals'] or row['reference'] != row['native']
-                             for row in rows.values()))
+        raise SystemExit(any(row['exact_on_original_refresh'] != row['paired'] or
+                             row['missing_native'] or row['extra_native'] for row in rows.values()))
     capture(args)

@@ -2,6 +2,71 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Late-stage ST-V Arcade and Enhanced Edition timing, 2 December 2026
+
+On the moving S.O.Q.-004 route, both editions now finish with the JUET reference's **2,724,830 points on refresh 118,915**. The previous build finished 2,785 refreshes early with 3,392,480. This diagnostic starts at power-on, replays the original button refreshes, lets the game choose its seeds and holds three spare lives. All 115,237 gameplay updates matched on score, position, ship, lives, bombs, rank and random state. Every update through the Stage 5 clear landed on the original refresh. In Stage 6 three updates landed one refresh off, at updates 19,017, 22,999 and 32,230. Each recovered on the following update.
+
+The first visible Stage 4 difference on this route is at update 184, refresh 47,093. Nine text tile entries reached video RAM on scanline 41 in the cartridge reference and line 44 in the port. The entries contained the same data. The difference covers 63 pixels at x = 33–55, y = 42–44 in the 352 × 224 picture.
+
+The first gameplay difference in the preceding build came at Stage 4 update 396. An enemy's angle calculation read a word left on the stack by an earlier interrupt. During Stage 3 update 8,929, the cartridge transferred 1,024 bytes into VDP1 RAM in 4,101 SH-2 clocks (143.2 µs). The native CPU previously finished a work-RAM copy before handling that completion, after 212.0 µs. Both editions now service pending DMA between four-byte groups in the game's copy routine. The transfer completes after 143.2 µs and the interrupt leaves vector `004B` at the original stack address, `060FFE26`. The enemy now aims at angle `75`. The previous random-state difference at update 537 and ten-point score difference at update 639 disappear.
+
+Each picture below matched all 78,848 RGB pixels **on the original refresh**. The aligned replay applies controls by gameplay update and supplies the recorded stage seeds. The original-button replay uses the recorded refreshes and the game's own seeds. The previous build gave the same late-stage picture counts under both schedules. The counts stop on the cartridge's independently recorded entry into the ending. The archived picture trace also contains 1,565 later credits updates.
+
+| S.O.Q.-004 stage | Original gameplay updates | Previous Enhanced, either schedule | Enhanced, aligned | ST-V Arcade, original buttons | Enhanced, original buttons |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4 | 13,624 | 522 | 13,338 | 13,338 | 13,339 |
+| 5 | 12,905 | 0 | 12,527 | 12,525 | 12,525 |
+| 6 | 45,166 | 0 | 42,802 | 42,802 | 42,801 |
+| **Stages 4–6** | **71,695** | **522** | **68,667** | **68,665** | **68,665** |
+
+On macOS, Enhanced with stock and default bomb rules produced identical six-stage picture traces on the original buttons. ST-V Arcade and Enhanced differed from each other on 172 late-stage pictures despite reaching the same total of 68,665 cartridge matches.
+
+On the original buttons in ST-V Arcade, 1,821 of the 2,364 differing Stage 6 pictures are isolated single updates. The longest uninterrupted difference covers updates 16,702–16,781. All 80 landed on the original refresh, with matching sampled gameplay state. Both Windows editions matched macOS on all 15 sampled late-stage pictures. Thirteen also matched JUET. The two differing samples were Stage 4 update 184 and Stage 6 update 16,735.
+
+With controls aligned to gameplay updates, all three moving ships now reproduce the recorded state on **339,373 of 339,373 updates** and all 18 stage-clear scores. On original button refreshes the moving routes match **10 of 18** stage-clear scores, up from seven. The stationary S.O.Q.-004 control still matches all six clears and finishes with 863,800 points on refresh 118,551. Enhanced Edition with its default bomb rules reproduced the ST-V Arcade stage reports on all four held-lives routes. The moving S.O.Q.-004 route also reproduced all six stage reports with Enhanced set to stock bomb rules.
+
+| Moving route, original buttons | First different score | Native ending | Original ending | Ending timing |
+| --- | --- | ---: | ---: | --- |
+| S.O.Q.-004 | All six stages match | 2,724,830 | 2,724,830 | Exact |
+| S.O.Q.-010 | Stage 2, update 4,765 | 1,888,530 | 3,075,130 | 2,510 refreshes late |
+| S.O.Q.-025 | Stage 4, update 1,691 | 2,821,670 | 4,254,650 | 1,823 refreshes late |
+
+Across Stages 4–6 on the original controller schedule, S.O.Q.-025 improved from 359 to **1,620 of 68,235** whole pictures on the correct refresh. All 1,620 are in Stage 4. S.O.Q.-010 matched **0 of 68,678** in both builds after diverging in Stage 2. Aligning its inputs and stage seeds recovered 66,202 late-stage pictures that were pixel-identical at the corresponding gameplay update. They arrived on different refreshes. These full-picture comparisons used Enhanced with stock bombs.
+
+S.O.Q.-025 previously diverged in score at Stage 4 update 475 and ended at 3,314,670, 511 refreshes early. Its first score difference is now later and its ending is farther from the cartridge. At update 1,659, reaching `06058954` from `06010460` took 5.195 ms in JUET and 5.070 ms in the port. JUET set the display-wait flag 1,512 SH-2 clocks (52.8 µs) after entering its VBlank-out handler. It waited for the next refresh. The port set the flag 34.0 µs before entering that handler and returned from the wait after 42.8 µs. This puts update 1,660 one refresh early. The random state diverges at 1,675.
+
+On the separate **normal-lives** tapes, ST-V Arcade and Enhanced with stock bomb rules gave identical award and clear reports. Their final scores remain 509,560, 831,240 and 354,700 in ship order. All three tapes diverge from the reference before the end of the credit. Physical-board timing and world-record equivalence remain unverified. [Late-stage measurements](stv-late-replay.json)
+
+To reproduce the strict five-stage timing check, use the moving S.O.Q.-004 recording from `stv_score_replay.py record`. Add `--enhanced stock` to the native replay commands for Enhanced Edition with original bomb bonuses. The six-stage commands capture both sets of pictures. The picture report returns a failing status while any original picture or timing differs.
+
+```sh
+python3 qa/stv_score_replay.py compare BINARY CARTRIDGE REFERENCE.csv.gz five.json --ship 1 --fixed-refresh --last-stage 5 --require-exact-timing
+python3 qa/stv_campaign_video.py reference CORE BIOS_DIR JUET_ZIP CABINET CARTRIDGE original-gameplay-pictures.csv.gz --ship 1
+python3 qa/stv_score_replay.py compare BINARY CARTRIDGE REFERENCE.csv.gz six.json --ship 1 --fixed-refresh --video-out native-pictures.csv.gz
+python3 qa/stv_campaign_video.py report original-gameplay-pictures.csv.gz native-pictures.csv.gz
+```
+
+## Earlier ST-V Arcade and Enhanced Edition sprite timing, 2 December 2026
+
+During combat the SCU uploads new textures while VDP1 draws the current sprite list. Both editions now pause VDP1 during a transfer from high work RAM to sprite RAM. During a cartridge transfer each longword becomes visible to VDP1 at its own bus time. This matters during explosions, where two rows of the same sprite can use different versions of the texture.
+
+On S.O.Q.-004 Stage 1 update 1,214, the cartridge reference fetched the sprite command at `0x140` 66,542 SH-2 clocks after the start of the list. The previous build fetched it 1,052 clocks early. The new build fetched it 36 clocks late. The reference also wrote 256 bytes of explosion texture every 1,024 clocks during that transfer.
+
+The short replay compares all 352 × 224 RGB pixels on the first 1,800 gameplay updates for each ship. ST-V Arcade and Enhanced Edition with its default bomb rules gave the same results. The comparison uses original slowdown and **Esc → Picture → Reduce sprite lag** off.
+
+| Ship | Differing pixels before | Differing pixels after | Whole pictures matched after |
+| --- | ---: | ---: | ---: |
+| S.O.Q.-004 | 161,328 | 108,058 | 1,693 / 1,800 |
+| S.O.Q.-010 | 97,785 | 62,964 | 1,709 / 1,800 |
+| S.O.Q.-025 | 126,093 | 84,745 | 1,698 / 1,800 |
+| **Total** | **385,206** | **255,767** | **5,100 / 5,400** |
+
+Both editions reached Stage 1 on refresh 2,805 for every ship. All 5,400 updates matched the reference on refresh, position, ship, lives, bombs, score, rank and random state. The macOS and Linux builds agreed on every short-replay measurement. On Windows, all eight sampled S.O.Q.-004 pictures per edition matched the Mac RGB output, including three explosion pictures. The title and pilot-selection checkpoints still differ. [Short-replay measurements](stv-short-replay.json)
+
+On the six-stage S.O.Q.-004 diagnostic, Enhanced Edition used stock bomb rules, inputs aligned by gameplay update and the reference seed at each stage entry. Of 111,330 paired pictures, 43,374 now match every pixel, up from 43,062. Of the 312 additional matches, 158 came in Stage 1, 87 in Stage 2, 65 in Stage 3 and two in Stage 4. The existing Stage 4 gameplay divergence persisted. Stages 5 and 6 had no fully matching pictures on this route. Across all stages, 5,472 reference updates had no native picture at the same update number and 357 native updates had no reference picture.
+
+In a separate test, ST-V Arcade replayed the original button refreshes from power-on. All 24 stage-clear scores and refreshes on the four held-lives routes reproduced the previous build. The stationary S.O.Q.-004 route still matched the reference ending at 863,800 points on refresh 118,551. The three moving routes still reached the ending 2,785 refreshes early, 2,510 late and 511 early respectively. The three normal-lives moving credits also retained their previous final scores of 509,560, 831,240 and 354,700. [Original fixed-input results](stock-score-replays/display-wait.json)
+
 ## Choosing a timing reference
 
 The reference check below uses Beetle Saturn revision `7126d65`. Its automatic SH-2 cache setting selects data-only caching for the Rev A disc and full instruction and data caching for the JUET cartridge. Keeping the core, BIOS, clock, settings and input tape fixed lets the tests identify the first refresh with a different score.
@@ -560,7 +625,7 @@ Use the unfiltered software picture and original sprite timing. The scripts acce
 
 - For Saturn, use [behavior.py](behavior.py) for controller traces, [behavior_boundary.py](behavior_boundary.py) for same-instruction enemy and score checks, and [campaign_video_trace.py](campaign_video_trace.py) for every gameplay picture. [campaign_pixels.py](campaign_pixels.py) counts differing RGB pixels in timestamped samples.
 - For the Stage 6 textures and ranking sequence, run `python3 qa/credits_timing.py /path/to/TerraDiver /path/to/game.cue /path/to/ship-one.csv.gz --sprite-uploads`. Add `--stage-frames` to check the six fixed pictures. The current differing checkpoints are listed in the six-stage verification above.
-- For arcade, use [stv_accuracy.py](stv_accuracy.py) for the short replay or the long score route. On the short replay, `compare --report-only` prints the measurements and `compare --check-baseline` checks the previously packaged build’s limits. The December build exceeds some of those picture limits. The [campaign video recorder](stv_campaign_video.py) accepts `--ship` and `--last-stage` for both native and reference captures.
+- For arcade, use [stv_accuracy.py](stv_accuracy.py) for the short replay or the long score route. Record each ship with `record --all-frames` to measure total differing pixels. On the short replay, `compare --report-only` prints the measurements and `compare --check-baseline` checks the current limits. Add `--enhanced` to compare Enhanced Edition. To check the previously packaged build's limits, use `--check-against qa/stv_accuracy_results.json`. The [campaign video recorder](stv_campaign_video.py) accepts `--ship` and `--last-stage` for both native and reference captures.
 
 To reproduce the aligned arcade replay, record the reference cartridge first, then run the native game against that recording. Select the same ship number in both commands. Add `--require-exact-timing` to the comparison to fail on a different update interval or stage-clear refresh as well as a score or state difference. The optional video trace hashes the displayed 352 × 224 RGB picture at each gameplay update.
 

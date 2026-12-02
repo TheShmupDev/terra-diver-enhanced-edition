@@ -1,0 +1,149 @@
+{
+  "reference": "Beetle Saturn 7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+  "cartridge": "JUET 960821",
+  "bios": "epr-20091.ic8",
+  "updates_per_ship": 1800,
+  "ships": {
+    "1": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 107
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 7884,
+        "field-1800": 53436,
+        "field-2000": 576,
+        "field-2150": 4432,
+        "field-2200": 6123,
+        "field-2250": 5216,
+        "field-2400": 0,
+        "field-2700": 10610,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 0,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 108058,
+        "worst_update": 1498,
+        "worst_differing": 3472
+      }
+    },
+    "2": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 91
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 7884,
+        "field-1800": 53436,
+        "field-2000": 576,
+        "field-2150": 4432,
+        "field-2200": 4980,
+        "field-2250": 6312,
+        "field-2400": 0,
+        "field-2700": 10610,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 0,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 62964,
+        "worst_update": 1240,
+        "worst_differing": 3445
+      }
+    },
+    "3": {
+      "entry_field": 2805,
+      "differing_updates": {
+        "timing": 0,
+        "position": 0,
+        "ship": 0,
+        "lives": 0,
+        "bombs": 0,
+        "score": 0,
+        "rank": 0,
+        "rng": 0,
+        "picture": 102
+      },
+      "differing_pixels": {
+        "field-800": 0,
+        "field-1500": 7884,
+        "field-1800": 53436,
+        "field-2000": 576,
+        "field-2150": 4432,
+        "field-2200": 4980,
+        "field-2250": 5216,
+        "field-2400": 0,
+        "field-2700": 10610,
+        "update-1": 0,
+        "update-120": 0,
+        "update-240": 0,
+        "update-360": 0,
+        "update-480": 0,
+        "update-600": 0,
+        "update-720": 0,
+        "update-840": 0,
+        "update-960": 42,
+        "update-1080": 0,
+        "update-1200": 0,
+        "update-1320": 0,
+        "update-1440": 0,
+        "update-1560": 0,
+        "update-1680": 0,
+        "update-1800": 0
+      },
+      "all_stage_pixels": {
+        "compared": 141926400,
+        "differing": 84745,
+        "worst_update": 1222,
+        "worst_differing": 3290
+      }
+    }
+  }
+}

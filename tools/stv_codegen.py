@@ -71,6 +71,12 @@ class FirmwareBody(ShipBody):
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(address, line + 1, kind) for address, line, kind in self.locations]
         time_body(self, lines)
+        if self.img.base == 0x06004000 and self.f.entry == 0x0605349C:
+            # This general byte-copy loop runs from work RAM while the SCU streams
+            # cartridge data to video RAM. Retire due DMA before its next group of
+            # four loads so the translated SH-2 can take the interrupt mid-copy.
+            loop = next(i for pc, i, kind in self.locations if pc == 0x060534AA and kind == "insn")
+            lines[loop] = "    if (count_cycles) stv_timing::poll_copy_dma(); " + lines[loop].lstrip()
         if self.img.base == 0x06004000 and self.f.entry in (0x06004790, 0x0600D9BC):
             # The ring decoder and SGL texture catalog execute before the stage counter starts.
             lines[1:1] = ["    terra_timing::CombatLoop loading;",

@@ -1,6 +1,6 @@
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -102,6 +102,13 @@
+@@ -102,6 +102,14 @@
      }
  }
 
@@ -8,13 +8,14 @@
 +extern SH2Context* g_cpu;
 +extern uint64_t master_bus_time();
 +extern void stv_hold_bus(uint64_t ns);
++extern void stv_hold_sprite_bus(uint64_t ns);
 +static unsigned sdram_phase;
 +static uint32_t sprite_read_add[3]{};
 +
  #include "cd_dma.inc"
 
  static void dma_start(int lvl, uint64_t start_time) {
-@@ -125,7 +131,26 @@
+@@ -125,7 +132,28 @@
          if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
          uint32_t src = d.r, dst = d.w;
          const bool cd_port = src == 0x05818000u || src == 0x05898000u;
@@ -34,14 +35,16 @@
 +            const unsigned words = (cnt + 3) / 4;
 +            const unsigned phase = sdram_phase + words;
 +            sdram_phase = phase % 31;
-+            stv_hold_bus(onchip_phi_ns(2 * words + 4 * (phase / 31)));
++            const uint64_t duration = onchip_phi_ns(2 * words + 4 * (phase / 31));
++            if (texture) stv_hold_sprite_bus(duration);
++            else stv_hold_bus(duration);
 +        }
          if (g_cfg.accurate_drive && cd_port && !radd) {
 +            sprite_read_add[lvl] = 0;
              if (!cd_dma_active) cd_dma_time = start_time;
              cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
              cd_dma_active |= 0x10u << (4 * lvl);
-@@ -253,4 +278,10 @@
+@@ -253,4 +281,10 @@
          s(pending_dma_start);
      else
          for (bool& pending : pending_dma_start) pending = false;
