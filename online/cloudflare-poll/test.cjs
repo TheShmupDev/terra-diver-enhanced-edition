@@ -19,7 +19,8 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     }
     if (new URL(req.url).pathname === '/games/terra-diver') {
       const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}</section>`).join('');
-      return new Response(previous.replace('</main>', sections + '</main>'), {headers:{'Content-Type':'text/html'}});
+      const sample = '<section><h2 class="bar">Sample replay</h2><div><a href="/sample.tdr">Download replay</a></div></section>';
+      return new Response(previous.replace('</main>', sections + sample + '</main>'), {headers:{'Content-Type':'text/html'}});
     }
     const html=req.headers.get('Cookie')?.includes('__Host-shmup-ballot=') ? previous.replace('value="armed-police-batrider" aria-pressed="false"','value="armed-police-batrider" aria-pressed="true"'): previous;
     return new Response(html,{headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'"}});
@@ -59,6 +60,8 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert(!gamePage.includes('Old '+id));
    }
    assert(gamePage.includes('Old rankings'));
+   assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
+   assert(gamePage.includes('Download both editions') && gamePage.includes('SLPS-01172'));
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
    const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);

@@ -229,20 +229,9 @@ def rankings(db, query, *, top_ten=False):
             + controls + results + '</div></section>')
 
 
-def sample_replay(db):
-    # This published demonstration is the only unlisted tape promoted by the site.
-    available = db.execute("SELECT 1 FROM runs WHERE id=? AND status='shared'", (SAMPLE_ID,)).fetchone()
-    if not available:
-        return ""
-    return f'''<section><h2 class="bar">Sample replay</h2><div class="panel">
-<strong>ST-V Arcade, Stage 1</strong> · 90 seconds. In the launcher, open <strong>Replays → Online leaderboard</strong> and choose <strong>Watch</strong> beside the sample.
-<p><a href="/r/{SAMPLE_ID}.tdr" download>Download replay</a> · <a href="/r/{SAMPLE_ID}">Replay page</a></p>
-</div></section>'''
-
-
 def terra_diver(db, query):
     return page(GAME_TITLE, rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
-                + sample_replay(db) + (ROOT / "features.html").read_text()
+                + (ROOT / "features.html").read_text()
                 + (ROOT / "terra-diver-how-to-play.html").read_text())
 
 

@@ -247,6 +247,14 @@ export default {
                 .on('section#features', replaceHtml(gameFeatures))
                 .on('section#how-to-play', replaceHtml(howToPlay));
         }
+        if (game) {
+            // Older origins include the sample as an unlabelled section.
+            const html = (await response.text()).replace(
+                /<section>\s*<h2 class="bar">Sample replay<\/h2>[\s\S]*?<\/section>/, '');
+            const page = new Response(html, response);
+            page.headers.delete('Content-Length');
+            return rewriter.transform(page);
+        }
         return rewriter.transform(response);
     }
 };
