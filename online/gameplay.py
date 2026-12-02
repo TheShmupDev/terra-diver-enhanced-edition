@@ -11,6 +11,11 @@ def scene_rows(path):
             yield int(field), int(scene, 16), int(slots[:2], 16), int(slots[2:], 16)
 
 
+def start_screen(mode, arcade):
+    # The cabinet accepts Start directly from its attract and ranking screens.
+    return mode == 2 or (arcade and mode in (7, 12, 14, 15))
+
+
 def played_combat(data, scene_trace, fields, arcade):
     """Return whether anyone played, and P1's eligible [start, end) score intervals."""
     inputs = iter(changes(data))
@@ -22,18 +27,22 @@ def played_combat(data, scene_trace, fields, arcade):
     start_mask = START if arcade else START | CONFIRM
     # The first keep range changes at each guest scene transition.
     current = (0, 0, 0, 0)
+    previous_mode = None
     for following in chain(scene_rows(scene_trace), [(fields + 1, 0, 0, 0)]):
         first, scene, slot1, slot2 = current
         end = following[0]
         if not first <= end <= fields + 1:
             raise ValueError("Invalid scene trace")
         mode = scene >> 8
-        if scene == 0x0200:
+        if start_screen(mode, arcade) and mode != previous_mode:
             started = selected = False
         if mode == (10 if arcade else 11):
             selected = started
-        if mode in (14, 15, 7 if arcade else 9):  # Attract loop or rankings.
-            started = selected = False
+        if start_screen(mode, arcade):
+            selected = False
+        elif not arcade and mode in (9, 12, 14, 15):
+            selected = started = False
+        previous_mode = mode
         combat = selected and (scene == 0x0602 or (not arcade and scene == 0x0702))
         first_p1 = None
         at = first
@@ -42,7 +51,7 @@ def played_combat(data, scene_trace, fields, arcade):
                 _, p1, p2, connected = change
                 pads = p1, p2 if connected else 0
                 change = next(inputs, None)
-            if mode == 2 and (pads[0] | pads[1]) & start_mask:
+            if start_screen(mode, arcade) and (pads[0] | pads[1]) & start_mask:
                 started = True
             if combat:
                 if 1 <= slot1 <= 4 and pads[0] & play_mask:
@@ -79,10 +88,10 @@ def single_credit_score(data, rows, fields, arcade):
             pad = change[1]
             change = next(inputs, None)
         mode = scene >> 8
-        if scene == 0x0200 and previous_scene != scene:
+        if start_screen(mode, arcade) and previous_scene >> 8 != mode:
             started = False
         previous_scene = scene
-        if mode == 2:
+        if start_screen(mode, arcade):
             active = selected = False
             started |= bool(pad & (START if arcade else START | CONFIRM))
         elif mode == (10 if arcade else 11):
@@ -99,7 +108,9 @@ def single_credit_score(data, rows, fields, arcade):
             # Both originals set bit 3 when the ship dies. With no
             # spare and P1 inactive this is the final death, including
             # the countdown before a continue can respawn the ship.
-            if slots & 255 or players & 255 or (state & 8 and not lives and not (players >> 8)):
+            # ST-V keeps the demo's P2 ship in the selection word during
+            # the next solo game. The live P2 flag identifies an actual join.
+            if (not arcade and slots & 255) or players & 255 or (state & 8 and not lives and not (players >> 8)):
                 active = False
             if active and 1 <= p1 <= 4 and tick:
                 controlled |= bool(pad & controls_mask(arcade))

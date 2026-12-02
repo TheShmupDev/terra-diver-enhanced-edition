@@ -78,6 +78,12 @@ def check_single_credit():
             assert measure(states) == (250, 1, 4)
             joined = states[:3] + [('0602', 200, 0x101, 0, 0x101, 1)] + states[4:]
             assert measure(joined) == (100, 1, 4)
+            if arcade:
+                # A new game can start from rankings with the demo's P2 ship
+                # still selected. Only an active P2 ends solo eligibility.
+                later = [('0702', 0, 0x102, 0, 0, 0), (select, 0, 0x302, 0, 0, 0),
+                         ('0602', 575, 0x302, 0, 0x100, 2), ('0602', 900, 0x302, 0, 0x101, 2)]
+                assert measure(later) == (575, 3, 4)
 
 
 def check():

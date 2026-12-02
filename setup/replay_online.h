@@ -5,7 +5,6 @@
 #include <string>
 
 namespace setup {
-inline constexpr char replay_server[] = "https://shmupdev.com";
 struct ReplayTransfer {
     std::string link, error;
     std::filesystem::path download, saved;

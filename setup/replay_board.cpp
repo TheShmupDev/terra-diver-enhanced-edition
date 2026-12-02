@@ -1,9 +1,14 @@
 #include "replay_board.h"
+#include "replay_transport.h"
+#include "preferences.h"
+#include <algorithm>
+#include <fstream>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 
 namespace setup {
+namespace fs = std::filesystem;
 namespace {
 const std::runtime_error invalid_board("Could not read the online leaderboard. Try refreshing it.");
 
@@ -70,5 +75,86 @@ ReplayBoard parse_replay_board(const std::string& body) {
         board.runs.push_back({match[1], match[2], match[3], match[4], place, ship, pending});
     }
     return board;
+}
+static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
+    constexpr size_t limit = 128 * 1024;
+    std::ifstream file(cache, std::ios::binary | std::ios::ate);
+    auto size = file.tellg();
+    if (size <= 0 || size > limit) throw invalid_board;
+    std::string body(static_cast<size_t>(size), '\0');
+    file.seekg(0);
+    if (!file.read(body.data(), size)) throw invalid_board;
+    if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+    auto board = parse_replay_board(body);
+    return board;
+}
+
+ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings, int difficulty) {
+    constexpr size_t limit = 128 * 1024;
+    const auto level = difficulty ? std::to_string(difficulty) : "all";
+    auto cache = home / "single-credit-boards" / edition / settings / level / (std::to_string(page) + ".scores");
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + "&settings=" + settings + "&difficulty=" + level + "&page=" + std::to_string(page);
+    try {
+        auto body = transfer({url}, limit);
+        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+        auto board = parse_replay_board(body);
+        try {
+            fs::create_directories(cache.parent_path());
+            write_settings_file(cache, body);
+        } catch (const std::exception&) {
+            board.notice = "Scores loaded. Could not save this page for offline viewing.";
+        }
+        return board;
+    } catch (const std::exception& error) {
+        auto board = read_cached_board(cache, difficulty);
+        board.notice = std::string(error.what()) + " Showing saved scores.";
+        return board;
+    }
+}
+
+RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition,
+                                const std::string& pilot, bool cached_only) {
+    RankEstimate result;
+    auto same_pilot = [](const std::string& a, const std::string& b) {
+        auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : int(c); };
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(),
+                                                 [&](char x, char y) { return lower(x) == lower(y); });
+    };
+    unsigned expected_place = 1;
+    for (unsigned page = 1;; ++page) {
+        const auto board = cached_only
+            ? read_cached_board(home / "single-credit-boards" / edition / "all/all" / (std::to_string(page) + ".scores"), 0)
+            : fetch_replay_board(page, home, edition, "all");
+        for (const auto& run : board.runs) {
+            if (run.place != std::to_string(expected_place)) throw invalid_board;
+            auto value = run.score;
+            value.erase(std::remove(value.begin(), value.end(), ','), value.end());
+            const auto points = std::stoull(value);
+            if (points > UINT32_MAX) throw invalid_board;
+            if (same_pilot(pilot, run.pilot)) {
+                result.personal_best = uint32_t(points);
+                result.place = expected_place;
+            } else result.rivals.push_back(uint32_t(points));
+            ++expected_place;
+        }
+        if (!board.more) return result;
+        if (board.runs.size() != 100) throw invalid_board;
+    }
+}
+
+score_notice::Notice RankEstimate::record(uint32_t points) {
+    const auto previous = place;
+    if (points > personal_best) {
+        personal_best = points;
+        // Existing ties precede this new submission.
+        place = 1 + std::count_if(rivals.begin(), rivals.end(), [points](uint32_t rival) { return rival >= points; });
+    }
+    auto message = "Estimated at #" + std::to_string(place) + " · ";
+    if (!previous) message += "First entry on the board";
+    else if (previous > place) {
+        const auto gain = previous - place;
+        message += "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") + " from #" + std::to_string(previous);
+    } else message += "0 places gained";
+    return {previous > place ? score_notice::Icon::Gain : score_notice::Icon::Place, std::move(message)};
 }
 }

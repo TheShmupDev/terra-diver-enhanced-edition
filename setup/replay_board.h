@@ -1,4 +1,5 @@
 #pragma once
+#include "../src/desktop/score_notice.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -18,6 +19,15 @@ struct ReplayBoard {
     bool more = false;
     std::string notice;
 };
+struct RankEstimate {
+    std::vector<uint32_t> rivals;
+    uint32_t personal_best = 0;
+    unsigned place = 0;
+    score_notice::Notice record(uint32_t points);
+};
+RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,
+                                const std::string& pilot, bool cached_only = false);
+
 ReplayBoard parse_replay_board(const std::string& body);
 ReplayBoard fetch_replay_board(unsigned page, std::filesystem::path home, std::string edition, std::string settings, int difficulty = 0);
 }

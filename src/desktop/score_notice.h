@@ -47,8 +47,8 @@ template<class Draw> inline void colored_numbers(std::string_view text, Draw dra
 }
 // A verified placement starts with "Verified at #3" and may have additional
 // clauses. Older launchers also use this wording in their plain-text notices.
-inline std::string_view take_verified_rank(std::string_view& details) {
-    constexpr std::string_view prefix = "Verified at #", separator = " · ";
+inline std::string_view take_rank(std::string_view& details, std::string_view prefix) {
+    constexpr std::string_view separator = " · ";
     if (details.substr(0, prefix.size()) != prefix) return {};
     const auto end = details.find_first_not_of("0123456789", prefix.size());
     const auto rank = details.substr(prefix.size() - 1, end - (prefix.size() - 1));
@@ -63,7 +63,8 @@ struct Presentation {
 };
 
 inline Presentation present(Icon icon, std::string_view text) {
-    if (auto rank = take_verified_rank(text); !rank.empty()) return {"RANK", rank, text};
+    if (auto rank = take_rank(text, "Estimated at #"); !rank.empty()) return {"EST. RANK", rank, text};
+    if (auto rank = take_rank(text, "Verified at #"); !rank.empty()) return {"RANK", rank, text};
     if (icon == Icon::Pending) return {"SCORE", pending_points(text), {}};
     if (icon == Icon::Upload) return {"HI-SCORE", {}, "Uploading score…"};
     if (icon == Icon::Unranked) return {"HI-SCORE", {}, "No leaderboard place for this run."};

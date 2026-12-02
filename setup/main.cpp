@@ -13,14 +13,15 @@ using namespace setup;
 
 int main(int argc, char **argv) {
     try {
-        if (argc > 1) return 2;
+        const bool play_enhanced = argc == 2 && std::string_view(argv[1]) == "--play-enhanced";
+        if (argc > 1 && !play_enhanced) return 2;
         terra_set_app_identity();
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
         SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
-                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (play_enhanced ? SDL_WINDOW_HIDDEN : 0));
         if (!window)
             throw std::runtime_error("The setup window could not open.");
         SDL_SetWindowMinimumSize(window, 560, 470);
@@ -55,6 +56,10 @@ int main(int argc, char **argv) {
             const auto logo = terra_launcher::load_logo(renderer);
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
+            if (play_enhanced) {
+                wizard.launch(Game::Arcade, false, {}, false, true);
+                if (!wizard.game_process) SDL_ShowWindow(window);
+            }
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {

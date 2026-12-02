@@ -109,6 +109,7 @@ inline void write(const fs::path& path, const Tape& run) {
                                (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
                                (run.enhanced ? Enhanced : 0) | (run.assisted_input ? AssistedInput : 0));
     std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', uint8_t(run.enhanced ? 2 : 1), flags};
+    bytes.reserve(15 + 9 * run.changes.size());
     append_little_endian(bytes, run.fields, 4);
     if (run.enhanced) bytes.push_back(run.rules);
     for (const auto& change : run.changes) {
@@ -196,7 +197,8 @@ inline void queue_score(uint32_t field) {
 inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8_t ship, uint16_t pad,
                           uint32_t stage = 0, bool credit_ended = false) {
     const auto screen = scene >> 8;
-    if (scene == 0x0200 && last_score_scene != scene) score_started = false;
+    const bool start_screen = screen == 2 || (tape.arcade && (screen == 7 || screen == 12 || screen == 14 || screen == 15));
+    if (start_screen && (last_score_scene >> 8) != screen) score_started = false;
     last_score_scene = scene;
     const bool selection = screen == (tape.arcade ? 10 : 11);
     const bool left_campaign = screen == 2 || screen == 5 || screen == (tape.arcade ? 7 : 9) ||
@@ -207,7 +209,7 @@ inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8
     }
     if (left_campaign) {
         score_selected = false;
-        score_started = screen == 2 && (score_started || (pad & (tape.arcade ? 0x0800 : 0x0c00)));
+        score_started = start_screen && (score_started || (pad & (tape.arcade ? 0x0800 : 0x0c00)));
     } else if (selection) {
         score_selected = score_started;
     } else if (scene == 0x0602 && ship >= 1 && ship <= 4) {

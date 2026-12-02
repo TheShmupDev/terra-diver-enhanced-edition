@@ -1,10 +1,9 @@
 #include "replay_online.h"
-#include "system_curl.h"
+#include "replay_transport.h"
 #include "preferences.h"
 #include "../src/replay.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
-#include <memory>
 #include <sstream>
 
 namespace setup {
@@ -14,34 +13,7 @@ const std::string prefix = std::string(replay_server) + "/r/";
 bool valid_id(const std::string& id) {
     return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
-struct RetryTransfer : std::runtime_error { using std::runtime_error::runtime_error; };
-std::string transfer(std::vector<std::string> options, size_t limit) {
-    std::vector<std::string> arguments{system_curl(), "--disable", "--silent", "--proto", "=https",
-        "--connect-timeout", "8", "--max-time", "90", "--max-filesize", std::to_string(limit),
-        "--write-out", "%{http_code}"};
-    arguments.insert(arguments.end(), options.begin(), options.end());
-    std::vector<const char*> argv;
-    for (const auto& arg : arguments) argv.push_back(arg.c_str());
-    argv.push_back(nullptr);
-    std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(start_curl(argv.data(), true), SDL_DestroyProcess);
-    if (!process) throw RetryTransfer("Cannot start curl. Install curl to use replay links.");
-    int status = -1;
-    size_t size = 0;
-    std::unique_ptr<void, decltype(&SDL_free)> output(SDL_ReadProcess(process.get(), &size, &status), SDL_free);
-    if (curl_exit_code(process.get(), status) || !output || size < 3 || size > limit + 3)
-        throw RetryTransfer("Could not reach the replay server. Please try again.");
-    std::string result(static_cast<const char*>(output.get()), size);
-    auto http = result.substr(size - 3);
-    result.resize(size - 3);
-    if (http == "429") throw RetryTransfer("Too many requests. Try again in a minute.");
-    if (http == "408" || http[0] == '5') throw RetryTransfer("Replay service temporarily unavailable.");
-    if (http == "404") throw std::runtime_error("This replay link could not be found.");
-    if (http != "200") {
-        if ((http == "400" || http == "409" || http == "422") && result.size() <= 200) throw std::runtime_error(result);
-        throw std::runtime_error("Replay server returned HTTP " + http + ".");
-    }
-    return result;
-}
+
 }
 static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings_file, bool automatic) {
     try {
@@ -147,36 +119,6 @@ ReplayTransfer fetch_online(std::string link, fs::path home) {
         std::error_code ignored;
         if (!folder.empty()) fs::remove_all(folder, ignored);
         return {{}, e.what(), {}};
-    }
-}
-
-ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings, int difficulty) {
-    constexpr size_t limit = 128 * 1024;
-    const auto level = difficulty ? std::to_string(difficulty) : "all";
-    auto cache = home / "single-credit-boards" / edition / settings / level / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + "&settings=" + settings + "&difficulty=" + level + "&page=" + std::to_string(page);
-    try {
-        auto body = transfer({url}, limit);
-        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
-        auto board = parse_replay_board(body);
-        try {
-            fs::create_directories(cache.parent_path());
-            write_settings_file(cache, body);
-        } catch (const std::exception&) {
-            board.notice = "Scores loaded. Could not save this page for offline viewing.";
-        }
-        return board;
-    } catch (const std::exception& error) {
-        std::ifstream file(cache, std::ios::binary | std::ios::ate);
-        auto size = file.tellg();
-        if (size <= 0 || size > limit) throw;
-        std::string body(static_cast<size_t>(size), '\0');
-        file.seekg(0);
-        if (!file.read(body.data(), size)) throw;
-        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
-        auto board = parse_replay_board(body);
-        board.notice = std::string(error.what()) + " Showing saved scores.";
-        return board;
     }
 }
 

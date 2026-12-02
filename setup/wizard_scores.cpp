@@ -107,8 +107,20 @@ void Wizard::poll_scores() {
         const auto file = it->path() / "run.tdr";
         if (!fs::is_regular_file(file, error)) { error.clear(); continue; }
         const auto points = terra_replay::reported_score(file);
-        if (points && !game_process) score_notices.push_back(score_notice::pending(points));
-        score_notices.push_back({score_notice::Icon::Upload, "Uploading score…"});
+        if (points && !game_process) {
+            char header[6];
+            std::ifstream replay(file, std::ios::binary);
+            if (replay.read(header, sizeof header)) {
+                const auto edition = header[5] & terra_replay::Enhanced ? "enhanced" :
+                                     header[5] & terra_replay::Arcade ? "stv" : "saturn";
+                try {
+                    auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true);
+                    score_notices.push_back(board.record(points));
+                } catch (const std::exception&) {
+                    score_notices.push_back({score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(points).text});
+                }
+            }
+        }
         score_upload = std::async(std::launch::async, submit_pending_score, file, files.home / "settings.ini");
         break;
     }

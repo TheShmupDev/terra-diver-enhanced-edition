@@ -176,6 +176,14 @@ int main(int argc, char** argv) {
             if (card.heading != "SCORE" || card.number != "1,234" || !card.details.empty())
                 throw std::runtime_error("Pending toast should show the score alone");
         }
+        setup::RankEstimate estimate{{5000, 4000, 3000, 2000}, 1500, 5};
+        auto projected = estimate.record(4000);
+        auto card = score_notice::present(projected.icon, projected.text);
+        if (card.heading != "EST. RANK" || card.number != "#3" || card.details != "Up 2 places from #5")
+            throw std::runtime_error("Projection lost earlier ties or movement");
+        if (estimate.record(3000).text != "Estimated at #3 · 0 places gained" ||
+            estimate.record(6000).text != "Estimated at #1 · Up 2 places from #3")
+            throw std::runtime_error("Lost previous projected place between runs");
         auto placement_card = score_notice::present(Icon::Gain, "Verified at #3 · Up 5 places from #8");
         if (placement_card.heading != "RANK" || placement_card.number != "#3" || placement_card.details != "Up 5 places from #8")
             throw std::runtime_error("Placement toast lost the rank or movement");
@@ -197,7 +205,7 @@ int main(int argc, char** argv) {
             if (notice.icon != icon || notice.text != "Test" || score_notice::glyph(icon).size() != 144)
                 throw std::runtime_error("Incorrect in-game toast icon");
         }
-        observe_score(10, 0x0202, 0, 0, 0x0800);
+        observe_score(10, 0x0702, 0, 0, 0x0800);
         observe_score(11, 0x0a02, 0, 1, 0);
         observe_score(12, 0x0602, 567, 1, 0x0400);
         tape.fields = 13;

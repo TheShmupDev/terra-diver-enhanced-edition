@@ -1,5 +1,7 @@
 // Presentation only. The local ranking and initials remain owned by the Sega game.
 #include <memory>
+#include <future>
+#include "../../setup/replay_board.h"
 #include <sstream>
 
 #include "score_notice.h"
@@ -172,6 +174,32 @@ static void poll_score_toast() {
     std::remove(file);
 }
 
+// Fetch the whole edition before the credit ends. The overlay's top ten may
+// be filtered, or may never have been opened during this session.
+static void poll_rank_estimate() {
+    using namespace terra_replay;
+    static std::optional<setup::RankEstimate> board;
+    static std::future<setup::RankEstimate> request;
+    static Uint64 refresh_at = 0;
+    if (score_queue.empty() || tape.assisted_input) return;
+    const auto now = SDL_GetTicks();
+    if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        try { board = request.get(); refresh_at = now + 60000; }
+        catch (const std::exception&) { refresh_at = now + 15000; }
+    }
+    if (!request.valid() && now >= refresh_at) {
+        const auto home = score_queue.parent_path().parent_path();
+        const std::string key = tape.enhanced ? "enhanced" : tape.arcade ? "stv" : "saturn";
+        request = std::async(std::launch::async, setup::load_rank_estimate, home, key,
+                             g_settings.get("online", "board_name"), false);
+    }
+    if (new_local_score) {
+        notify_highscore(board ? board->record(new_local_score) :
+            score_notice::Notice{score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(new_local_score).text});
+        new_local_score = 0;
+    }
+}
+
 static void draw() {
     if (edition < 0) {
 #ifdef TERRA_STV
@@ -180,10 +208,7 @@ static void draw() {
         edition = 0;
 #endif
     }
-    if (terra_replay::new_local_score) {
-        notify_highscore(score_notice::pending(terra_replay::new_local_score));
-        terra_replay::new_local_score = 0;
-    }
+    poll_rank_estimate();
     poll_score_toast();
     poll_request();
     if (!pause_board_open && (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards"))) {

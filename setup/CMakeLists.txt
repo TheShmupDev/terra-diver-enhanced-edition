@@ -52,7 +52,7 @@ add_custom_command(OUTPUT "${regular_header}"
     DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
 add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
     main.cpp game_download.cpp preferences.cpp system_curl.cpp
-    replay_board.cpp replay_online.cpp
+    replay_board.cpp replay_transport.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp
     wizard_replays.cpp wizard_replay_board.cpp wizard_scores.cpp
@@ -79,5 +79,5 @@ endif()
 add_executable(terra_check_ps_import EXCLUDE_FROM_ALL ../qa/ps_disc_import.cpp)
 target_link_libraries(terra_check_ps_import PRIVATE terra_disc)
 add_executable(terra_check_upload_permissions EXCLUDE_FROM_ALL
-    ../qa/replay_upload_permissions.cpp replay_board.cpp replay_online.cpp preferences.cpp)
+    ../qa/replay_upload_permissions.cpp replay_board.cpp replay_transport.cpp replay_online.cpp preferences.cpp)
 target_link_libraries(terra_check_upload_permissions PRIVATE SDL3::SDL3)

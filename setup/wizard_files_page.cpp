@@ -123,25 +123,36 @@ void Wizard::files_page() {
         }
         ImGui::Spacing();
     }
-    if (fresh && !ImGui::CollapsingHeader("More install options")) {
-        ImGui::EndDisabled();
-        return;
-    }
-    for (Game game : {Game::Arcade, Game::Saturn}) {
-        const bool arcade = game == Game::Arcade;
-        const bool installed = arcade ? has_arcade : has_saturn;
+    const bool show_options = !fresh || ImGui::CollapsingHeader("More install options");
+    auto file_row = [&](Game game, const char *label, bool installed) {
         ImGui::PushID(static_cast<int>(game));
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(arcade ? "ST-V Arcade" : "Sega Saturn");
+        ImGui::TextUnformatted(label);
         ImGui::SameLine(150);
         if (installed) {
             ImGui::AlignTextToFramePadding();
             body_text("Installed", accent);
-        } else if (button("Download", false, {0, 0})) {
-            importing = game;
-            start_download();
+        } else {
+            if (button("Download", false, {0, 0})) {
+                importing = game;
+                start_download();
+            }
+            if (game == Game::PlayStation) {
+                ImGui::SameLine();
+                if (button("Choose PS1 disc", false, {0, 0})) browse(true, FileDialog::PlayStationDisc);
+            }
         }
         ImGui::PopID();
+    };
+    if (show_options) {
+        file_row(Game::Arcade, "ST-V Arcade", has_arcade);
+        file_row(Game::Saturn, "Sega Saturn", has_saturn);
+    }
+    if (include_ps1 || has_oubu)
+        file_row(Game::PlayStation, "PS1 ship (Obu)", has_oubu);
+    if (!show_options) {
+        ImGui::EndDisabled();
+        return;
     }
 
     ImGui::Spacing();
