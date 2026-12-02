@@ -200,6 +200,22 @@ The Mac also ran the full game twice per build and edition with 180 measured fie
 
 Run `python3 qa/frame_pacing.py EDITION BINARY MEDIA` on macOS or Linux to measure a fixed Stage 1 sequence. The test reports intervals between successful SDL presentations and elapsed time from the most recent desktop pad sample to presentation. It uses a dummy display, software rendering, VSync off and 360 measured frames after warm-up. These figures exclude the physical controller, desktop compositor and monitor.
 
+### Skipping hidden pixels and reusing sprite rotation, 2 December 2026
+
+The compositor now skips a background pixel when the current top layer fully hides it, taking the pattern’s maximum possible priority into account. It also decodes the second colour only for pixels that blend and calculates rotated sprite coordinates once per row. The renderer matched all 55 original RGB captures and 192 additional comparisons covering priority, windows, blending, shadows and signed sprite transforms.
+
+Across the same eight captured scenes, the median of the per-scene 95th-percentile composition times fell from 0.704 to 0.595 ms on Apple Silicon and from 0.795 to 0.610 ms on Windows x64. Each scene improved on both machines. The Mac figures average four runs per build per scene and the Windows figures average two, with 120 timed compositions per run.
+
+A separate Linux Stage 1 comparison pooled 720 presentations per build and edition, reversing build order halfway through. The baseline already includes shared row batches. The differences in full-game presentation timing are small.
+
+| Edition | 95th-percentile presentation interval, ms | 95th-percentile pad sample to presentation, ms |
+| --- | ---: | ---: |
+| Saturn | 17.17 → 17.09 | 4.51 → 4.34 |
+| ST-V Arcade | 17.10 → 17.16 | 5.98 → 6.06 |
+| Enhanced | 17.17 → 17.23 | 6.11 → 5.98 |
+
+In all three Mac editions, Stage 1 movement and fire each changed the rendered picture on the next refresh. Movement also took one refresh at the tested busy checkpoint in each edition with **No slowdown** enabled. These tests end at the rendered picture or SDL presentation and exclude controller hardware and monitor scanout.
+
 ## Six stages on the original refresh schedule, 1 December 2026
 
 All nine routes reached the ending using the existing reference recordings. The game chose each stage's random seed. Both machines held three spare lives on Normal difficulty. Saturn aligned the first playable update once to account for the shorter native boot, then kept the original button schedule through all six stages. ST-V used the original schedule from boot. Both replay drivers sampled at the reference core's end-of-field scanline.
