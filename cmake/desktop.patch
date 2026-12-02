@@ -44,7 +44,7 @@
 +static const struct { const char* key; const char* values[4]; } kChoices[] = {
 +    {"crt_filter", {"off", "lottes-fast", "royale"}},
 +    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
-+    {"language", {"japanese", "english"}},
++    {"language", {"japanese", "raizing", "english"}},
 +    {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
 +    {"rank_hud", {"off", "number", "graph", "both"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
@@ -525,7 +525,7 @@
  }
 +static const char* choice_name(MenuId id, int i) {
 +    if (id == M_WINDOW_MODE) return terra_window::names[i];
-+    if (id == M_LANGUAGE) return i ? "English" : "Japanese";
++    if (id == M_LANGUAGE) return terra_language::names[i];
 +    if (id == M_RANK) return rank_names[i];
 +    if (id == M_CRT) return crt_names[i];
 +    if (id == M_PICTURE_SCALE) return terra_picture::names[i];
@@ -542,7 +542,7 @@
 -    for (int i = 0; i < choice_count(id); ++i)
 -        if (v == (id == M_PAD ? kPadModes[i] : kStyles[i])) return i;
 +    if (id == M_WINDOW_MODE) return terra_window::current();
-+    if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
++    if (id == M_LANGUAGE) return terra_language::from_setting(g_settings.get("game", "language"));
 +    if (id == M_RANK) return int(rank_display);
 +    if (id == M_CRT) return active_crt;
 +    if (id == M_PICTURE_SCALE) return picture_scale;
@@ -560,7 +560,7 @@
 +    }
 +    if (id == M_LANGUAGE) {
 +        const auto previous = g_settings.get("game", "language");
-+        g_settings.set("game", "language", i ? "english" : "japanese");
++        g_settings.set("game", "language", terra_language::keys[i]);
 +        if (!host_settings_save()) {
 +            g_settings.set("game", "language", previous);
 +            host_notify("Language could not be saved", "Check write access to the settings file.");

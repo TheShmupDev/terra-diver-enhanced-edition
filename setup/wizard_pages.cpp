@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/game_language.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
 
@@ -89,11 +90,10 @@ void Wizard::ready_page() {
     }
 
     ImGui::Spacing();
-    const bool english = preferences.get("game", "language", "japanese") == "english";
-    ImGui::TextUnformatted("Language (restart required)");
-    if (ImGui::RadioButton("Japanese", !english) && english) save_preference("game", "language", "japanese");
-    ImGui::SameLine();
-    if (ImGui::RadioButton("English", english) && !english) save_preference("game", "language", "english");
+    int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
+    setting_label("Language");
+    if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
+        save_preference("game", "language", terra_language::keys[language]);
 
     if (!feedback.empty()) body_text(feedback, accent);
 }

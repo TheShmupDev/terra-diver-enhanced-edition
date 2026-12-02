@@ -131,7 +131,7 @@ static void main_page(Page& page) {
 #include "saturn_training_english.inc"
 
 static bool prepare(Page& page) {
-    if (!roster::english) return false;
+    if (terra_language::active != terra_language::Full) return false;
     const unsigned scene = ld8(roster::scene());
     if (scene == 8) return training_page(page);
     if (scene == 14) return controls_demo(page);

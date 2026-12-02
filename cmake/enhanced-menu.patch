@@ -19,22 +19,23 @@
 +static std::bitset<std::size(enhanced::options)> pending_enhancements;
  #include "state_shortcuts.inc"
  #include "practise_menu.inc"
-@@ -661,5 +667,5 @@
+@@ -661,5 +667,6 @@
  static int choice_count(MenuId id) {
      if (id == M_SHIP) return roster::enabled ? 4 : 3;
 -    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
 +    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE || id == M_RANK_LOCATION) return 3;
++    if (id == M_LANGUAGE) return terra_language::Count;
      if (id == M_RANK) return 4;
      if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
 @@ -675,4 +681,5 @@
      if (id == M_WINDOW_MODE) return terra_window::names[i];
-     if (id == M_LANGUAGE) return i ? "English" : "Japanese";
+     if (id == M_LANGUAGE) return terra_language::names[i];
 +    if (id == M_RANK_LOCATION) return terra_rank::location_names[i];
      if (id == M_RANK) return rank_names[i];
      if (id == M_CRT) return crt_names[i];
 @@ -689,4 +696,5 @@
      if (id == M_WINDOW_MODE) return terra_window::current();
-     if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
+     if (id == M_LANGUAGE) return terra_language::from_setting(g_settings.get("game", "language"));
 +    if (id == M_RANK_LOCATION) return int(rank_location);
      if (id == M_RANK) return int(rank_display);
      if (id == M_CRT) return active_crt;

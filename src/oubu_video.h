@@ -143,7 +143,7 @@ inline int panel(int layer, int x, int y, uint32_t plane) {
         const bool lower = y >= 128;
         if ((!lower && y >= 96) || !pilot(lower ? 0 : 1)) return -1;
         const unsigned px = x * 320 / 352, py = (lower ? y - 128 : y) * 88 / 96;
-        if (english && px < 218) {
+        if (terra_language::active == terra_language::Full && px < 218) {
             const unsigned gray = card[english_profile + py * 218 + px] >> 3;
             return 0x8000 | gray * 0x421;
         }
@@ -162,7 +162,7 @@ inline int panel(int layer, int x, int y, uint32_t plane) {
         const unsigned name = (unsigned(entry[0]) << 8) | entry[1];
         if (name != 0x3c04 && name != 0x5c10) return -1;
         const unsigned index = ty * 144 + tx * 144 / 152;
-        if (english) {
+        if (terra_language::active == terra_language::Full) {
             const auto value = card[english_name + index];
             if (value > 215) return 0;
             return 0x8000 | ((31 - value / 8) * 0x421);

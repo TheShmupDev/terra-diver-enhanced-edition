@@ -1,13 +1,14 @@
 // The selection screen can offer a fourth logical pilot. The Sega player
 // object retains its three-entry art/AI index, separately for each controller.
 #pragma once
+#include "game_language.h"
 #include "saturn/sh2.h"
 #include "stv/enhanced.h"
 #include <array>
 #include <cstdint>
 
 namespace roster {
-inline bool available{}, enabled{}, arcade{}, english{}, legacy{};
+inline bool available{}, enabled{}, arcade{}, legacy{};
 inline std::array<uint8_t, 2> fourth{};
 inline bool any() { return fourth[0] || fourth[1]; }
 inline bool pilot(unsigned player) { return player < 2 && fourth[player]; }

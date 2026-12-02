@@ -12,7 +12,7 @@ static bool stv_language_pending;
 
 static void stv_scene_language(SH2Context&, uint32_t) {
     if (!stv_language_pending) return;
-    st32(stv_language, roster::english);
+    st32(stv_language, terra_language::uses_export_script());
     stv_language_pending = false;
 }
 
@@ -28,9 +28,9 @@ static void stv_briefing_language(SH2Context& cpu, uint32_t pc) {
     }
     if (mission < 1 || mission > std::size(japanese_fonts)) return;
     const unsigned message = ld16(cpu.r[14] + 0x70);
-    if (!roster::english && message > 1) return; // Keep the active bank for multi-part endings.
+    if (!terra_language::uses_export_script() && message > 1) return; // Keep the active bank for multi-part endings.
     const auto saved = cpu;
-    cpu.r[4] = roster::english ? 0x80 : japanese_fonts[mission - 1] + 2 * message;
+    cpu.r[4] = terra_language::uses_export_script() ? 0x80 : japanese_fonts[mission - 1] + 2 * message;
     cpu.pr = pc;
     sh2_call(cpu, 0x0601147c);
     const auto budget = cpu.budget;
@@ -170,9 +170,14 @@ static void load_game_language(const Settings& settings) {
     enhanced::extend_stock = enhanced::active && rule(BombStock, "enhanced_bomb_stock");
     roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
-    bool english = settings.get("game", "language") == "english";
-    if (mode == Mode::Record) tape.english = english;
-    roster::english = mode == Mode::Play ? tape.english : english;
+    terra_language::active = terra_language::from_setting(settings.get("game", "language"));
+    if (mode == Mode::Record) tape.english = terra_language::uses_export_script();
+    // Replays store the guest's script. For an English replay, use the
+    // viewer's preferred English presentation (legacy English defaults to Full).
+    if (mode == Mode::Play) {
+        if (!tape.english) terra_language::active = terra_language::Japanese;
+        else if (!terra_language::uses_export_script()) terra_language::active = terra_language::Full;
+    }
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
@@ -189,11 +194,11 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x06005b48, stv_scene_language);    // Next front-end scene.
     sh2_hook_add(0x06012362, stv_scene_language);    // Next stage load.
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
-    if (roster::english) sh2_hook_set(0x06005870, 2, 1);
+    if (terra_language::uses_export_script()) sh2_hook_set(0x06005870, 2, 1);
 #else
-    if (!roster::english) return;
+    if (!terra_language::uses_export_script()) return;
     sh2_hook_set(0x06007834, 3, 1);
-    sh2_hook_add(0x060091ac, english_title_choice);
+    if (terra_language::active == terra_language::Full) sh2_hook_add(0x060091ac, english_title_choice);
     sh2_hook_add(0x06037664, english_briefing_font);
     sh2_hook_add(0x0603a15c, english_city_caption);
 #endif

@@ -63,11 +63,11 @@ def check(binary, cue, screenshot=None):
 
             binding_page = 0
 
-            def menu():
+            def menu(has_previous=False):
                 nonlocal binding_page
                 binding_page = 0
                 key('Escape')
-                for _ in range(6):  # Practise, Slot, Save, Load, Picture, Controls.
+                for _ in range(7 if has_previous else 6):  # An overwritten slot adds a recovery row.
                     key('Down')
                 key('Return')
 
@@ -304,7 +304,12 @@ def check(binary, cue, screenshot=None):
                             wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)
                             key('o')
                             wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
-                            menu()
+                            key('Escape')
+                            for _ in range(5):
+                                key('Down')
+                            key('Return')
+                            wait_for(lambda: 'Loaded previous save in slot 99' in log.read_text(), game, 5)
+                            menu(has_previous=True)
                             previous = settings.read_bytes()
                             blocked_write = work / 'settings.ini.new'
                             blocked_write.mkdir()

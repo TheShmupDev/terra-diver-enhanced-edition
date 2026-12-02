@@ -38,7 +38,7 @@ struct ExportTitle {
 static const uint16_t* title_image() {
     // The Japanese title background is a 16x16 RGB tile map. Both title
     // phases use it, including the unattended PRESS START screen.
-    if (!roster::english) return nullptr;
+    if (!terra_language::uses_export_script()) return nullptr;
     const unsigned scene = ld16(roster::scene());
     const bool menu = (scene >> 8) == 2 && (reg(0x28) & 255) == 0x31 &&
                       vw(0x5d800) == 4 && vw(0x5d822) == 72 && vw(0x5d840) == 76;
