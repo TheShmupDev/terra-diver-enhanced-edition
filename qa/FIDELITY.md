@@ -44,12 +44,22 @@ Two longer ST-V recordings use a moving ship, normal lives, one coin and the sto
 | [S.O.Q.-004](stock-score-replays/moving-004.tdr) | 119,640 at 15,267 | 331,320 at 29,587 | 4,662 | 331,330 at 30,508 / 30,507 |
 | [S.O.Q.-010](stock-score-replays/moving-010.tdr) | 143,100 at 15,272 | 509,680 at 29,575 | 5,329 | 509,690 at 30,418 / 30,417 |
 
+Both cartridge credits reached Stage 6 and ended there. S.O.Q.-004 finished with 1,619,490 on the cartridge and 376,720 in Stage 3 on the port. S.O.Q.-010 finished with 1,976,800 on the cartridge and 567,730 in Stage 3 on the port.
+
 On both routes, the port and cartridge reach the playable scene on the same refresh with the same score and seed. The port has already completed gameplay update 1. The cartridge completes it on the following refresh. On S.O.Q.-004, 24 instruction checkpoints from the Stage 3 loader entry to the stage seed call give a total duration 5.68 ms shorter in the port. Both ships earn their first Stage 3 points on the same gameplay update as the cartridge, one refresh early in the port. [Complete credit results](stock-score-replays/moving-scores.json)
+
+A diagnostic on the published S.O.Q.-004 tape moved the native controls one refresh earlier from Stage 3. The first 13,024 point changes then matched in value and gameplay update. The Stage 3 and 4 clears matched at 687,410 and 920,410 points, both one refresh early. The next difference came in Stage 5, when the cartridge awarded 920,420 on update 522 and the port on update 520. The published comparison uses the original button schedule throughout.
 
 To protect the first two stages, run the command below with either moving tape. It checks every points change, its gameplay update and its refresh, plus both stage-clear scores and refreshes. It still reports the rest of the credit. Use `--require-clear` for a complete matching one-credit clear.
 
 ```sh
 python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE qa/stock-score-replays/moving-004.tdr --require-through-stage 2
+```
+
+On Saturn, the three Normal-difficulty single credits matched the disc on all 14,151 refreshes from the first playable update until game over in Stage 1. Across those refreshes, the score, latched buttons, update counter, lives and bombs all matched. The scores were 305,140, 112,820 and 40,760 in ship order. Every credit reset on the disc refresh. Each ship had one refresh with a different random state. This check aligns once at the first update, replays the recorded controller on the original schedule and lets the game generate its own seeds. Record with `behavior.py record --unassisted` and compare with the [Saturn credit verifier](saturn_credit_score.py).
+
+```sh
+python3 qa/saturn_credit_score.py SATURN_BINARY CUE credit-1.csv.gz result.json --ship 1 --require-score-match
 ```
 
 A separate Stage 1 test scheduled bomb pickups through each game's own handler on all three stock ships. On both the Rev A disc and JUET cartridge, the seventh bomb paid zero, then the next three paid 1,000, 4,000 and 16,000. Each further pickup paid 655,371. After 75 excess pickups the score was 47,207,712. Firing a bomb and collecting seven more brought it to 51,139,938. Across the six ship and edition combinations, the ports matched all 510 observations of points, bomb stock, bonus tier, spare lives and the next extra-life threshold. These pickups were supplied by the test. Earning them in a six-stage run also depends on enemy, item and controller timing.
@@ -97,6 +107,8 @@ ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through 
 Tracing the S.O.Q.-010 hit back to the score write shows both games adding ten at `060271DE`, called from `0602624E`. The cartridge credited the hit during update 4,764. The port first credited a hit during 4,765. The sampled player coordinates still matched. By then, the games were checking different collision records. Adjusting interrupt deferral for SH-2 control-register instructions and the timing of control-register loads left the first Stage 2 score difference in place on both ST-V S.O.Q.-010 and Saturn S.O.Q.-025.
 
 At S.O.Q.-010 Stage 2 update 4,672, the cartridge spent 16.704 ms in the display wait after submitting its sprite list. The port spent 0.034 ms there. A vertical blank interrupt fell on opposite sides of the wait. This accounts for the first one-refresh lead at update 4,673.
+
+Saturn's S.O.Q.-025 primary route shows the same effect in Stage 2. On update 4,748 the disc waited 16.667 ms for display and the port waited 0.321 ms. From object update to geometry the port took 12.220 ms against 12.476 ms on the disc. Geometry to sprite submission took 3.489 ms against 3.544 ms, and submission to the display wait took 0.627 ms against 0.659 ms. Those three shorter intervals put the port into the wait 0.343 ms sooner relative to the start of object processing. The score first differed on update 4,819.
 
 The ST-V controller processor (SMPC) now scans the cabinet pins that operate the EEPROM and sound hardware. The game reads both joysticks and their buttons through separate arcade I/O ports. In the gameplay capture the cabinet scan returned `00 F0` and preserved the other output bytes. The previous port reported a Saturn digital pad and zeroed the remaining bytes. The reference took 1,132 SMPC clocks to scan both ports. The corrected native scan takes 283 µs, down from 357.5 µs. [Cabinet register comparison](stv_cabinet_scan.py)
 

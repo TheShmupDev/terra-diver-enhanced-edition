@@ -5,6 +5,9 @@
   "spare_lives_held": false,
   "controller_schedule": "original_refresh",
   "reference": "Beetle Saturn",
+  "source_commit": "c3bd51eeac4ef7e27e966963f6b6160fbdb026c4",
+  "linux_binary_sha256": "74f823241e37381eff35ac42dcefd0f34efc64cdceb8a322e7429226ef233094",
+  "linux_reference_core_sha256": "29d21b528e3dd222c5bb43e417ed1b379924e0ebfdddbaceb9fec7039a8777dd",
   "recordings": {
     "moving-004.tdr": {
       "replay_sha256": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
@@ -96,8 +99,8 @@
       "exact": false
     },
     "moving-010.tdr": {
-      "replay_sha256": "fb7f6022f0f22fff4449359224b94f8676be6369a5a5b1f91387377d75a7beeb",
-      "recorded_refreshes": 51114,
+      "replay_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+      "recorded_refreshes": 83302,
       "scripted_input": true,
       "original": {
         "ship": 2,
@@ -105,7 +108,9 @@
           1,
           2,
           3,
-          4
+          4,
+          5,
+          6
         ],
         "stage_clears": [
           {
@@ -122,12 +127,22 @@
             "stage": 3,
             "refresh": 45944,
             "score": 1029500
+          },
+          {
+            "stage": 4,
+            "refresh": 59604,
+            "score": 1255550
+          },
+          {
+            "stage": 5,
+            "refresh": 72552,
+            "score": 1761840
           }
         ],
-        "score": 1158260,
-        "awards": 11837,
+        "score": 1976800,
+        "awards": 21874,
         "outcome": "credit ended",
-        "ending_refresh": 51054
+        "ending_refresh": 83242
       },
       "native": {
         "ship": 2,
@@ -168,9 +183,9 @@
           "score": 509690
         }
       },
+      "score_exact_through_stage": 2,
       "final_score_matched": false,
-      "exact": false,
-      "score_exact_through_stage": 2
+      "exact": false
     }
   }
 }
