@@ -1,3 +1,5 @@
+<p align="center"><img src="online/assets/terra-diver-logo.png" width="320" alt="Terra Diver Enhanced Edition"></p>
+
 # Terra Diver Enhanced Edition
 
 Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher includes Enhanced Edition, ST-V Arcade and Sega Saturn.

@@ -1,3 +1,15 @@
+#terra-diver-release header {
+    display: grid;
+    grid-template-columns: clamp(7rem, 19vw, 10rem) 1fr;
+    align-items: center;
+    gap: 1rem;
+}
+.release-logo img { display: block; width: 100%; height: auto; }
+.release-logo:focus-visible { outline-color: var(--header-link); }
+@media (max-width: 30rem) {
+    #terra-diver-release header { grid-template-columns: 1fr; gap: .5rem; }
+    .release-logo { width: 9rem; }
+}
 .release-story {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
