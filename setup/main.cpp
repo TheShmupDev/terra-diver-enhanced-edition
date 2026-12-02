@@ -71,6 +71,8 @@ int main(int argc, char **argv) {
                 }
                 wizard.poll_scores();
                 if (wizard.poll_running_game()) {
+                    // Start the next download during play. Present the final result on return.
+                    if (wizard.more_downloads_queued()) wizard.poll_import();
                     SDL_Delay(80);
                     continue;
                 }

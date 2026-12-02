@@ -18,9 +18,35 @@ void Wizard::load_score_setup() {
     automatic_scores = preferences.ranked_by_default();
     auto name = preferences.leaderboard_name();
     if (name.empty() && preferences.get("online", "automatic_scores", "").empty())
-        name = *board_name ? board_name : suggest_pilot();
+        name = valid_board_name(board_name) ? board_name : suggest_pilot();
     SDL_strlcpy(board_name, name.c_str(), sizeof board_name);
     submit_score = preferences.online_enabled("score_uploads");
+}
+
+bool Wizard::save_score_choice() {
+    try {
+        preferences.save_leaderboard_profile(automatic_scores, trim(board_name));
+        load_score_setup();
+        error_message.clear();
+        next_score_check = 0;
+        return true;
+    } catch (const std::exception& e) {
+        error_message = e.what();
+        return false;
+    }
+}
+
+bool Wizard::confirm_install_scores() {
+    return has_arcade || has_saturn || !preferences.get("online", "automatic_scores", "").empty() ||
+           save_score_choice();
+}
+
+void Wizard::score_choice() {
+    if (valid_board_name(board_name) && ImGui::Checkbox("Online highscores", &automatic_scores)) {
+        if (!save_score_choice()) load_score_setup();
+    }
+    if (automatic_scores && valid_board_name(board_name))
+        body_text(std::string("Your eligible scores and replays will be public as ") + board_name + ".", muted);
 }
 
 void Wizard::score_setup() {
@@ -50,15 +76,9 @@ void Wizard::score_setup() {
     const bool changed = first || automatic_scores != !preferences.score_queue().empty() ||
                          name != preferences.leaderboard_name();
     ImGui::BeginDisabled(!valid || !changed);
-    if (button(first ? "Continue" : "Save settings", true)) {
-        try {
-            preferences.save_leaderboard_profile(automatic_scores, name);
-            load_score_setup();
-            error_message.clear();
-            feedback = first ? "" : "Leaderboard settings saved.";
-            if (first) focus_content = true;
-            next_score_check = 0;
-        } catch (const std::exception& e) { error_message = e.what(); }
+    if (button("Save settings", true) && save_score_choice()) {
+        feedback = "Leaderboard settings saved.";
+        if (first) focus_content = true;
     }
     ImGui::EndDisabled();
 }

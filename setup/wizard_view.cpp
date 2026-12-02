@@ -34,7 +34,7 @@ void Wizard::draw() {
     terra_menu::heading(terra_game_title);
     const bool playable = has_arcade || has_saturn;
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
-    const bool first_setup = preferences.get("online", "automatic_scores", "").empty();
+    const bool first_setup = page == Page::Files && (!playable || quick_install);
     const bool entry = editing_name || choosing_path;
     const bool navigation = !busy && !capturing_control() && !back_owned &&
         !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
@@ -54,9 +54,9 @@ void Wizard::draw() {
         if (button("Exit", false, {78, 34})) quit_requested = true;
     }
     struct Tab { Page page; const char *label; };
-    constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Controls, "Controls"},
-                            {Page::Picture, "Picture & sound"}, {Page::Replays, "Replays"},
-                            {Page::Experimental, "Experimental"}, {Page::Files, "Files"}};
+    constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
+                            {Page::Picture, "Picture & sound"}, {Page::Experimental, "Experimental"},
+                            {Page::Replays, "Replays"}, {Page::Files, "Files"}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
         if (playable || tab.page == Page::Files || tab.page == Page::Experimental || tab.page == Page::Replays)
@@ -108,12 +108,12 @@ void Wizard::draw() {
     }
     if (editing_name) name_editor();
     else if (choosing_path) controller_files();
-    else if (first_setup) score_setup();
     else switch (page) {
     case Page::Files: files_page(); break;
     case Page::Controls: controls_page(); break;
     case Page::Picture: picture_page(); break;
     case Page::Ready: ready_page(); break;
+    case Page::GameSettings: game_settings_page(); break;
     case Page::LeaderboardSettings:
         score_setup();
         if (!feedback.empty()) body_text(feedback, accent);

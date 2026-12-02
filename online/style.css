@@ -84,8 +84,17 @@ section { margin-top: 22px; scroll-margin-top: 8px; }
 .panel li + li { margin-top: .35em; }
 .local-nav { font-size: .9375rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 14px; margin-bottom: 9px; font-size: .9375rem; }
-.filters b { min-width: 4em; text-transform: capitalize; }
-.filters a[aria-current=true] { background: var(--band); color: var(--ink); font-weight: bold; padding: 1px 6px; }
+#board-filter-dialog {
+    width: min(28rem, calc(100% - 2rem)); padding: 1rem;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+#board-filter-dialog::backdrop { background: rgb(8 15 32 / 70%); }
+#board-filter-dialog header, .filter-actions { display: flex; align-items: center; gap: .75rem; }
+#board-filter-dialog header { justify-content: space-between; }
+.board-filters { display: grid; gap: .75rem; margin-top: 1rem; }
+.board-filters label { display: grid; gap: .2rem; font-weight: bold; }
+.board-filters select { width: 100%; padding: .4rem; font: inherit; font-weight: normal; }
+.board-filters select:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
 .empty { margin-top: 8px; border-top: 1px dotted var(--line); padding-top: 7px; }
 table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: .9375rem; text-align: left; }
 th, td { border: 1px solid var(--line); padding: 8px 10px; }

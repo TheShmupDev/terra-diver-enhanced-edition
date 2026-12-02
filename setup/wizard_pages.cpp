@@ -52,21 +52,46 @@ void Wizard::picture_page() {
         ImGui::Checkbox("Preview combat sprites", &preview_sprites);
 }
 
+void Wizard::play_enhanced_button() {
+    ImGui::PushFont(enhanced_font, 20);
+    const bool selected = button(terra_play_label.c_str(), true, {-1, 52});
+    ImGui::PopFont();
+    if (selected) launch(Game::Arcade, false, {}, false, true);
+}
+
 void Wizard::ready_page() {
     if (has_arcade) {
-        ImGui::PushFont(enhanced_font, 20);
-        const bool enhanced = button(terra_play_label.c_str(), true, {-1, 52});
-        ImGui::PopFont();
-        if (enhanced) launch(Game::Arcade, false, {}, false, true);
+        play_enhanced_button();
         if (button("Play ST-V Arcade", false, {-1, 48})) launch(Game::Arcade, false);
     }
-    if (has_saturn && button("Play Saturn", false, {-1, 48})) launch(Game::Saturn, false);
-    if (button("Leaderboard settings")) show_page(Page::LeaderboardSettings);
+    if (button(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, {-1, 48})) {
+        if (has_saturn) launch(Game::Saturn, false);
+        else {
+            show_page(Page::Files);
+            feedback = "Download Sega Saturn or choose your Japanese Rev A disc folder.";
+        }
+    }
+    if (!has_arcade) {
+        const bool enhanced = button("Set up Terra Diver Enhanced Edition", false, {-1, 48});
+        const bool arcade = button("Set up ST-V Arcade", false, {-1, 48});
+        if (enhanced || arcade) {
+            show_page(Page::Files);
+            feedback = "Download ST-V Arcade or import its ZIP files. Enhanced Edition uses the same files.";
+        }
+    }
+}
+
+void Wizard::game_settings_page() {
+    int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
+    setting_label("Language");
+    if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
+        save_preference("game", "language", terra_language::keys[language]);
+
     if (has_arcade) {
         bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
         if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
-    }
-    if (has_arcade && ImGui::CollapsingHeader((std::string(terra_game_title) + " settings").c_str())) {
+
+        ImGui::SeparatorText(terra_game_title);
         auto option = [&](const char* label, const char* key, bool initial) {
             bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
             if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
@@ -88,14 +113,6 @@ void Wizard::ready_page() {
             if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
         }
     }
-
-    ImGui::Spacing();
-    int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
-    setting_label("Language");
-    if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
-        save_preference("game", "language", terra_language::keys[language]);
-
-    if (!feedback.empty()) body_text(feedback, accent);
 }
 
 void Wizard::save_preference(const char *section, const char *key, const char *value) {

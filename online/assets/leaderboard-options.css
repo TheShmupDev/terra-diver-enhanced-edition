@@ -1,0 +1,30 @@
+#rankings th, #rankings td.points { white-space: nowrap; }
+@media (max-width: 40rem) {
+    .score-table-scroll { overflow-x: auto; }
+}
+#rankings td:nth-child(2) { position: relative; }
+.run-options { display: inline-block; vertical-align: middle; }
+.run-options summary {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--link);
+    cursor: pointer;
+    list-style: none;
+}
+.run-options summary::-webkit-details-marker { display: none; }
+.run-options summary:focus-visible { outline: 2px dashed var(--link); }
+.run-options [role="tooltip"] {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 0;
+    width: max-content;
+    max-width: min(22rem, 100%);
+    padding: .4rem .65rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 5px rgb(0 0 0 / 25%);
+    font-size: .875rem;
+}

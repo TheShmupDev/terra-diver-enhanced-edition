@@ -109,15 +109,22 @@ def store(data, pilot):
     return key
 
 
-def board_place(db, edition, score, created, key):
-    # Match the edition board's displayed row numbers, including its tie-breaks.
-    return db.execute("""SELECT count(*) + 1 FROM runs WHERE status='ranked' AND (flags & 65)=? AND
+def pilot_best(db, edition, pilot):
+    return db.execute("""SELECT score,created,id FROM runs
+        WHERE status='ranked' AND (flags & 65)=? AND pilot=? COLLATE NOCASE
+        ORDER BY score DESC,created,id LIMIT 1""", (edition, pilot)).fetchone()
+
+
+def board_place(db, edition, pilot, score, created, key):
+    # Every rival with at least one better run occupies exactly one place ahead.
+    return db.execute("""SELECT count(DISTINCT pilot COLLATE NOCASE) + 1 FROM runs
+        WHERE status='ranked' AND (flags & 65)=? AND pilot!=? COLLATE NOCASE AND
         (score > ? OR (score = ? AND (created,id) < (?,?)))""",
-        (edition, score, score, created, key)).fetchone()[0]
+        (edition, pilot, score, score, created, key)).fetchone()[0]
 
 
 def placement_receipt(db, key):
-    row = db.execute("""SELECT r.status,r.score,r.created,(r.flags & 65) AS edition,p.place,p.previous_best
+    row = db.execute("""SELECT r.status,r.pilot,(r.flags & 65) AS edition,p.place,p.previous_best
         FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
@@ -127,7 +134,12 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        return f'ranked {board_place(db, row["edition"], row["score"], row["created"], key)} -1'
+        best = pilot_best(db, row["edition"], row["pilot"])
+        if best["id"] != key:
+            return "unranked"
+        return f'ranked {board_place(db, row["edition"], row["pilot"], *best)} -1'
+    if row["place"] == 0:
+        return "unranked"
     return f'ranked {row["place"]} {row["previous_best"]}'
 
 
@@ -178,10 +190,11 @@ def worker(env, start, path):
             difficulty = int(ranked[3]) if ranked[3] else None
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
         if status == "ranked":
-            best = db.execute("""SELECT score,created,id FROM runs WHERE status='ranked' AND pilot=? AND (flags & 65)=?
-                ORDER BY score DESC,created,id LIMIT 1""", (row["pilot"], row["edition"])).fetchone()
-            previous = board_place(db, row["edition"], *best) if best else 0
-            place = board_place(db, row["edition"], score, row["created"], key)
+            edition, pilot = row["edition"], row["pilot"]
+            best = pilot_best(db, edition, pilot)
+            previous = board_place(db, edition, pilot, *best) if best else 0
+            wins = not best or (-score, row["created"], key) < (-best["score"], best["created"], best["id"])
+            place = board_place(db, edition, pilot, score, row["created"], key) if wins else 0
             db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)", (key, place, previous))
         changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, difficulty, status, key, lease)).rowcount

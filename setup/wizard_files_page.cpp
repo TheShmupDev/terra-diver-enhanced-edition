@@ -99,23 +99,45 @@ void Wizard::path_entry() {
 void Wizard::files_page() {
     if (!feedback.empty()) body_text(feedback, muted);
     if (import_job.valid()) {
+        const bool can_play = quick_install && has_arcade;
+        if (can_play) {
+            play_enhanced_button();
+            body_text("You can play while the download finishes.", muted);
+        }
         transfer_progress();
+        if (can_play) score_choice();
         return;
     }
     ImGui::BeginDisabled(dialog_open());
-    if (!has_saturn && !has_arcade && button("Download both editions", true, {-1, 44}))
-        begin_quick_install();
-    for (Game game : install_order) {
+    const bool fresh = !has_saturn && !has_arcade;
+    const auto state = preferences.get("setup", "downloads", "");
+    const bool resume = (state == "paused" || state == "active") &&
+                        (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
+    if (fresh || resume) {
+        body_text("Download the game files for Enhanced Edition, ST-V Arcade and Sega Saturn.");
+        if (button(resume ? "Resume download" : "Download", true, {-1, 52}) && confirm_install_scores())
+            begin_quick_install();
+        if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
+            if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
+        }
+        if (fresh) score_choice();
+        ImGui::Spacing();
+    }
+    if (fresh && !ImGui::CollapsingHeader("More install options")) {
+        ImGui::EndDisabled();
+        return;
+    }
+    for (Game game : {Game::Arcade, Game::Saturn}) {
         const bool arcade = game == Game::Arcade;
         const bool installed = arcade ? has_arcade : has_saturn;
         ImGui::PushID(static_cast<int>(game));
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(arcade ? "ST-V Arcade" : "Saturn");
+        ImGui::TextUnformatted(arcade ? "ST-V Arcade" : "Sega Saturn");
         ImGui::SameLine(150);
         if (installed) {
             ImGui::AlignTextToFramePadding();
             body_text("Installed", accent);
-        } else if (button("Download", false, {0, 0})) {
+        } else if (button("Download", false, {0, 0}) && confirm_install_scores()) {
             importing = game;
             start_download();
         }

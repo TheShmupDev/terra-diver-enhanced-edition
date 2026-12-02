@@ -63,7 +63,8 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini"), page(Page::Files) {
     refresh_games();
     const auto state = preferences.get("setup", "downloads", "");
-    const bool interrupted = state == "active" && (!has_saturn || !has_arcade);
+    include_ps1 = preferences.get("setup", "include_ps1", "false") == "true";
+    const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
     load_choices();
     load_score_setup();
@@ -115,6 +116,7 @@ void Wizard::use_controller(SDL_JoystickID id) {
 void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::LeaderboardSettings || next_page == Page::OnlineReplays))
         return_page = page;
+    if (page == Page::LeaderboardSettings && next_page != page) load_score_setup();
     page = next_page;
     feedback.clear();
     error_message.clear();
@@ -199,7 +201,7 @@ bool Wizard::poll_running_game() {
     load_score_setup();
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
-    Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
+    Page destination = active_replay.empty() ? (quick_install ? Page::Files : Page::Ready) : Page::Replays;
     if (!active_replay.empty() && page == Page::OnlineReplays) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {

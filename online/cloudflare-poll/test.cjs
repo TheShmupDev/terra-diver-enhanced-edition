@@ -67,7 +67,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    }
    assert(gamePage.includes('Old rankings'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
-   assert(gamePage.includes('Download both editions') && gamePage.includes('SLPS-01172'));
+   assert(gamePage.includes('<strong>Download</strong>') && gamePage.includes('Include PS1 fourth ship') && gamePage.includes('SLPS-01172'));
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
    const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);

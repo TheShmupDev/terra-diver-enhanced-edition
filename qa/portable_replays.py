@@ -19,6 +19,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
     save.write_bytes(b'preserve existing save')
     command.extend(['--save', save])
     score = '060BDA30' if arcade else '060C55B4'
+    difficulty_word = '0608DBB8' if arcade else '060901A0'
     pads = ('1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2800:,3000:RIGHT+A,3060:A'
             if arcade else '1450:START,1460:,1670:START,1680:,1850:A,1860:,2050:A,2060:,2290:A,2300:,3000:RIGHT+A,3060:A')
     results = []
@@ -31,13 +32,20 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action == 'play':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
-        args = [*command, '--settings', settings, '--out', folder, '--shot', '5400', '--peek', score + ':4',
+        args = [*command, '--settings', settings, '--out', folder, '--shot', '5400',
+                '--peek', f'{score}:4,{difficulty_word}',
                 '--' + action + '-replay', tape]
         if action == 'record':
             args.extend(['--vblanks', '5400', '--input', pads + ',2750:2.A,3950:2.'])
         result = subprocess.run(args, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=150)
         log = result.stdout
         assert result.returncode == 0, log[-2000:]
+        # The cabinet stores a whole word. Saturn's Options byte is at 060901A3.
+        setting = re.search(rf'^  {difficulty_word}: ([0-9A-F]{{8}})$', log, re.MULTILINE)
+        assert setting, log[-2000:]
+        raw = int(setting[1], 16)
+        level = (raw if arcade else raw & 0xff) + 1
+        assert level == 4, f'{tape.stem} {action}: expected default difficulty 4, got {level}'
         peek = re.search(rf'^  {score}: ([0-9A-F ]+)$', log, re.MULTILINE)
         assert peek, log[-2000:]
         results.append((peek[1], (folder / 'shot-5400.png').read_bytes()))

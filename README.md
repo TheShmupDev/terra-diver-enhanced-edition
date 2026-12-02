@@ -8,7 +8,7 @@ Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon M
 
 ## Getting started
 
-Unzip the kit and install the launcher. Under **Files**, choose **Download both editions** or import your own game files. Once the ST-V files are installed, select **Play Enhanced Edition**. Press **A** to insert a coin and **Enter** to start.
+Unzip the kit and install the launcher. Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
 
 ## Arcade scoring fixes
 

@@ -95,6 +95,7 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         error_message = e.what();
         return;
     }
+    if (importing != Game::PlayStation && !confirm_install_scores()) return;
     progress.cancel = false;
     progress.tracks = 0;
     progress.begin_bytes(0);
@@ -143,8 +144,13 @@ void Wizard::begin_quick_install() {
 
 bool Wizard::needs_download(Game game) const {
     const bool missing = game == Game::Arcade ? !has_arcade :
-                         !has_saturn;
+                         game == Game::Saturn ? !has_saturn : include_ps1 && !has_oubu;
     return missing && std::find(failed_downloads.begin(), failed_downloads.end(), game) == failed_downloads.end();
+}
+
+bool Wizard::more_downloads_queued() const {
+    return quick_install && std::any_of(std::begin(install_order), std::end(install_order),
+        [this](Game game) { return game != importing && needs_download(game); });
 }
 
 void Wizard::next_download() {
@@ -159,6 +165,7 @@ void Wizard::next_download() {
     quick_install = false;
     if (!download_errors.empty()) {
         save_setup_choice("downloads", "paused");
+        focus_content = true;
         error_message = download_errors;
         return;
     }
@@ -232,6 +239,7 @@ void Wizard::poll_import() {
             error_message = failure;
         }
         if (quit_requested) return;
+        focus_content = true;
         if (quick_install) {
             if (!error_message.empty()) {
                 failed_downloads.push_back(importing);

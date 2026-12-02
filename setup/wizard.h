@@ -35,7 +35,7 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, LeaderboardSettings, Experimental };
+enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, LeaderboardSettings, Experimental, GameSettings };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -86,6 +86,9 @@ struct Wizard {
     void poll_score_notices();
     void load_score_setup();
     void score_setup();
+    bool save_score_choice();
+    bool confirm_install_scores();
+    void score_choice();
     void poll_scores();
     void poll_replay_transfer();
     arcade::Files arcade_files;
@@ -143,8 +146,8 @@ struct Wizard {
     terra_controls::QuickSetup quick_controls;
     bool quick_arcade = true;
     bool capturing_control() const { return binding_index >= 0 || quick_controls.active(); }
-    bool quick_install = false;
-    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn};
+    bool quick_install = false, include_ps1 = false;
+    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn, Game::PlayStation};
     int install_step = 0;
     bool needs_download(Game game) const;
     std::vector<Game> failed_downloads;
@@ -169,6 +172,7 @@ struct Wizard {
     void start_import(std::string path, std::optional<Game> edition = {});
     void start_download();
     void poll_import();
+    bool more_downloads_queued() const;
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();
@@ -185,6 +189,8 @@ struct Wizard {
     void controls_page();
     void picture_page();
     void ready_page();
+    void game_settings_page();
+    void play_enhanced_button();
     void draw();
 };
 } // namespace setup
