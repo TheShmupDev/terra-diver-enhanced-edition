@@ -86,7 +86,7 @@ def record(core_path, bios, cue, directory, until):
         raise RuntimeError(f'Missing reference stages: {set(modules.values()) - seen}')
 
 
-def video_sections(data):
+def state_sections(data, names):
     # The pinned core serializes each section as a sized list of named byte arrays.
     pos = 32
     end, = struct.unpack_from('<I', data, 20)
@@ -100,7 +100,7 @@ def video_sections(data):
         limit = pos + length
         if limit > end:
             raise ValueError('Truncated reference section')
-        if name in (b'VDP1', b'VDP2'):
+        if name in names:
             fields = sections[name] = {}
             while pos < limit:
                 n = data[pos]
@@ -113,6 +113,11 @@ def video_sections(data):
             if pos != limit:
                 raise ValueError('Truncated reference field')
         pos = limit
+    return sections
+
+
+def video_sections(data):
+    sections = state_sections(data, (b'VDP1', b'VDP2'))
     return sections[b'VDP1'], sections[b'VDP2']
 
 

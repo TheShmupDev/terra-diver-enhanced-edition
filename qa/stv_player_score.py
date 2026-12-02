@@ -33,11 +33,18 @@ class Award(NamedTuple):
     score: int
 
 
+class StageClear(NamedTuple):
+    stage: int
+    refresh: int
+    score: int
+
+
 @dataclass
 class Credit:
     ship: int = 0
     selected: bool = False
     stages: list[int] = member(default_factory=list)
+    clears: list[StageClear] = member(default_factory=list)
     awards: list[Award] = member(default_factory=list)
     score: int = 0
     outcome: str = 'recording ended'
@@ -59,9 +66,13 @@ class Credit:
             if ships & 255:
                 raise ValueError('A second pilot joined. Choose a solo P1 recording.')
             if index == len(self.stages) and index < 6:
+                if self.stages:
+                    self.clears.append(StageClear(index, f, score))
                 self.stages.append(index + 1)
         if scene >> 8 in (2, 5, 7, 10, 11, 14, 15):
             cleared = scene >> 8 == 5 and index == 5 and len(self.stages) == 6
+            if cleared:
+                self.clears.append(StageClear(6, f, score))
             self.outcome = 'stage 6 cleared' if cleared else 'credit ended'
             self.ending_refresh = f
         if score != self.score:
@@ -146,18 +157,24 @@ def compare(args):
         original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder)
     if not (original.ship and native.ship):
         raise ValueError('Normal Stage 1 P1 gameplay was missing in one or both playbacks.')
-    pairs = zip_longest(original.awards, native.awards)
-    first = next((dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
-                  for a, b in pairs if a != b), None)
+    matched_awards = 0
+    first = None
+    for a, b in zip_longest(original.awards, native.awards):
+        if a != b:
+            first = dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
+            break
+        matched_awards += 1
 
     def summary(credit):
-        return dict(ship=credit.ship, stages=credit.stages, score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
+        return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
+                    score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
                     ending_refresh=credit.ending_refresh)
 
     matched = original == native
     report = dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=fields,
                   scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
-                  first_different_award=first, final_score_matched=original.score == native.score, exact=matched)
+                  matching_awards_before_first_difference=matched_awards, first_different_award=first,
+                  final_score_matched=original.score == native.score, exact=matched)
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
