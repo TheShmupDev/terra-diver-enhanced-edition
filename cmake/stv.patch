@@ -374,7 +374,28 @@
 +}
 --- a/sound.cpp
 +++ b/sound.cpp
-@@ -58,6 +58,7 @@
+@@ -49,7 +49,20 @@
+ static uint64_t g_peak_frames;                   // samples not silent: the stop report
+ 
+ // ---- the 68000's bus -----------------------------------------------------------------------------
++// A sound RAM or SCSP access takes six 68000 clocks per 16-bit bus
++// transaction. Musashi includes four in the instruction timing. Only
++// accesses made during CPU execution count against the current sample.
++static int bus_wait_clocks = -1;
++
++static void sound_bus_wait(uint32_t address, int size) {
++    if (bus_wait_clocks < 0 || (address & 0xffffffu) >= 0x200000u) return;
++    const int clocks = size == 4 ? 4 : 2;
++    m68k_modify_timeslice(-clocks);
++    bus_wait_clocks += clocks;
++}
++
+ static uint32_t bus_read(uint32_t a, int size) {
++    sound_bus_wait(a, size);
+     a &= 0xFFFFFF;
+     if (a < 0x100000) {
+         a &= 0x7FFFF;
+@@ -58,10 +71,12 @@
          return v;
      }
      if (a < 0x200000) return scsp_read(a & 0xFFF, size);
@@ -382,6 +403,26 @@
      return 0;
  }
  
+ static void bus_write(uint32_t a, uint32_t v, int size) {
++    sound_bus_wait(a, size);
+     a &= 0xFFFFFF;
+     if (a < 0x100000) {
+         a &= 0x7FFFF;
+@@ -139,7 +154,13 @@
+     while (g_samples < due) {
+         if (g_on) {
+             g_debt += 256;
+-            if (g_debt > 0) g_debt -= m68k_execute(g_debt);
++            if (g_debt > 0) {
++                bus_wait_clocks = 0;
++                const int instruction_clocks = m68k_execute(g_debt);
++                // modify_timeslice also changes the cycle count returned by Musashi.
++                g_debt -= instruction_clocks + bus_wait_clocks;
++                bus_wait_clocks = -1;
++            }
+         }
+         int16_t cd[2], s[2];
+         cd_audio_sample(cd);
 --- a/runtime_main.cpp
 +++ b/runtime_main.cpp
 @@ -1,7 +1,7 @@
