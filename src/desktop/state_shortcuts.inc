@@ -25,16 +25,6 @@ static void step_slot(int delta) {
     if (!g_menu_open) show_slot_until = Clock::now() + std::chrono::milliseconds(1500);
 }
 
-static void draw_slot_indicator() {
-    if (Clock::now() >= show_slot_until) return;
-    const float u = display_scale();
-    const auto label = "Slot " + std::to_string(current_slot()) + "  •  " + (slot_filled ? slot_description : "Empty");
-    const float width = ui_text_width(15 * u, label, true) + 24 * u;
-    SDL_FRect box{8 * u, g_out_h - 38 * u, width, 30 * u};
-    ui_fill_rounded(box, 6 * u, {.09f, .1f, .13f, .90f});
-    ui_text(box.x + width / 2, box.y + box.h / 2, 15 * u, label, {1, 1, 1, 1}, true);
-}
-
 static void state_shortcut(const StateBindings& map, int input) {
     if (!player_state::available() || sat_resuming()) return;
     for (int action = 0; action < terra_shortcuts::Count; ++action) {

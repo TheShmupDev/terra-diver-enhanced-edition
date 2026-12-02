@@ -66,4 +66,14 @@
     .edition-tabs a { padding-inline: .3rem; font-size: .875rem; }
 }
 
-.unverified-badge { display: inline-block; padding: .1em .45em; border: 1px solid currentColor; border-radius: .25em; color: #ffc873; font-size: .8em; font-weight: 600; }
+.unverified-badge {
+    display: inline-block;
+    padding: .1em .45em;
+    border: 1px solid #84551e;
+    border-radius: .25em;
+    color: #4c310c;
+    background: #ffe2a9;
+    font-size: .8em;
+    font-weight: 600;
+}
+.board-filters .verification-filter { display: flex; align-items: center; gap: .4rem; }

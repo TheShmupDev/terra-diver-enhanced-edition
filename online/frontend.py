@@ -170,7 +170,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
 
 def score_rows(db, version, ship, limit, offset=0, *, settings="all", difficulty="all", include_pending=False):
     query, values = score_query(version, ship, settings, difficulty, include_pending)
-    return db.execute(query + " ORDER BY place,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
+    return db.execute(query + " ORDER BY points DESC,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
 
 
 def launcher_rankings(db, query):
@@ -271,7 +271,7 @@ def rankings(db, query, *, top_ten=False):
         checkboxes.append(f'<label><input type="checkbox" name="settings" value="{key}"{checked}> {label}</label>')
     fields.append('<fieldset><legend>Settings</legend>' + "".join(checkboxes) + '</fieldset>')
     checked = " checked" if verified_only else ""
-    fields.append(f'<label><input type="checkbox" name="verification" value="verified"{checked}> Verified scores only</label>')
+    fields.append(f'<label class="verification-filter"><input type="checkbox" name="verification" value="verified"{checked}> Verified scores only</label>')
     count = int(verified_only) + len(settings) + sum(selected != "all" for _, _, _, selected in groups)
     trigger = f"Filters ({count})" if count else "Filters"
     controls = (f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>'

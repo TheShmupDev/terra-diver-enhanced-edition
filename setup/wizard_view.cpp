@@ -147,7 +147,7 @@ void Wizard::draw(SDL_Texture* logo) {
     if (!score_toast.text.empty() && SDL_GetTicks() < toast_until) {
         ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 14,
                                  viewport->WorkPos.y + viewport->WorkSize.y - 14}, ImGuiCond_Always, {1, 1});
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16, 14});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {22, 18});
         ImGui::PushStyleColor(ImGuiCol_WindowBg, terra_menu::color(pause_theme::panel));
         ImGui::Begin("##highscore-toast", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
                      ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
@@ -156,7 +156,7 @@ void Wizard::draw(SDL_Texture* logo) {
         auto* draw = ImGui::GetWindowDrawList();
         draw->AddRectFilled(p, {p.x + ImGui::GetWindowWidth(), p.y + 3},
                             ImGui::GetColorU32(terra_menu::color(pause_theme::ember)));
-        ImGui::PushFont(enhanced_font, 24);
+        ImGui::PushFont(enhanced_font, 30);
         const auto origin = ImGui::GetCursorScreenPos();
         const float size = ImGui::GetTextLineHeight();
         const auto gold = terra_menu::color(pause_theme::gold);
@@ -168,22 +168,33 @@ void Wizard::draw(SDL_Texture* logo) {
             ImGui::Dummy({size, size});
             ImGui::SameLine();
         }
-        std::string_view details(score_toast.text);
-        const auto rank = score_notice::take_verified_rank(details);
-        ImGui::TextColored(gold, "%s", rank.empty() ? "HI-SCORE" : "VERIFIED");
+        const auto notice = score_notice::present(score_toast.icon, score_toast.text);
+        ImGui::TextColored(gold, "%.*s", int(notice.heading.size()), notice.heading.data());
         ImGui::PopFont();
-        if (!rank.empty()) {
-            ImGui::PushFont(enhanced_font, 36);
-            ImGui::TextUnformatted(rank.data(), rank.data() + rank.size());
+        const auto highlight = terra_menu::color(pause_theme::highlight);
+        const float width = std::min(460.f, viewport->WorkSize.x - 72);
+        if (!notice.number.empty()) {
+            const float natural = enhanced_font->CalcTextSizeA(52, FLT_MAX, 0, notice.number.data(),
+                                                               notice.number.data() + notice.number.size()).x;
+            ImGui::PushFont(enhanced_font, 52 * std::min(1.f, width / natural));
+            ImGui::TextColored(highlight, "%.*s", int(notice.number.size()), notice.number.data());
             ImGui::PopFont();
         }
-        if (!details.empty()) {
-            ImGui::PushFont(enhanced_font, 23);
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(400.f, viewport->WorkSize.x - 64));
-            ImGui::TextUnformatted(details.data(), details.data() + details.size());
-            ImGui::PopTextWrapPos();
-            ImGui::PopFont();
+        ImGui::PushFont(enhanced_font, 28);
+        auto measure = [&](std::string_view run) {
+            return ImGui::CalcTextSize(run.data(), run.data() + run.size()).x;
+        };
+        for (const auto& line : score_notice::wrap_lines(notice.details, width, measure)) {
+            auto cursor = ImGui::GetCursorScreenPos();
+            const float start = cursor.x;
+            score_notice::colored_numbers(line, [&](std::string_view span, bool numeric) {
+                const auto color = numeric ? ImGui::GetColorU32(highlight) : ImGui::GetColorU32(ImGuiCol_Text);
+                draw->AddText(cursor, color, span.data(), span.data() + span.size());
+                cursor.x += measure(span);
+            });
+            ImGui::Dummy({cursor.x - start, ImGui::GetTextLineHeight()});
         }
+        ImGui::PopFont();
         ImGui::End();
         ImGui::PopStyleColor();
         ImGui::PopStyleVar();

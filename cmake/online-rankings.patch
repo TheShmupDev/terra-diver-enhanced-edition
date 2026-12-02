@@ -77,7 +77,7 @@
              SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
              ui_fill_rounded(p, 14 * u, on ? accent : off);
              ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
-@@ -1269,12 +1269,18 @@
+@@ -1269,12 +1286,18 @@
      ui_fill_rounded({track.x, track.y, std::max(track.h, track.w * std::clamp(done, 0.0f, 1.0f)), track.h}, 4 * u, rgba(0.27f, 0.47f, 0.95f, 1));
  }
 
@@ -98,26 +98,68 @@
 
  static void draw_notice() {
      Clock::time_point now = Clock::now();
-@@ -1283,8 +1289,15 @@
+@@ -1283,23 +1306,17 @@
          g_notice_until = {};
      }
      if (g_notices.empty()) return;
 -    if (g_notice_until == Clock::time_point{}) g_notice_until = now + std::chrono::seconds(4);
      const Notice& n = g_notices.front();
+-    std::vector<std::string> lines;
+-    for (size_t from = 0; !n.text.empty() && from <= n.text.size();) {
+-        size_t to = std::min(n.text.find('\n', from), n.text.size());
+-        lines.push_back(n.text.substr(from, to - from));
+-        from = to + 1;
+-    }
+-    float u = display_scale(), pad = 18 * u;
+-    float w = ui_text_width(17 * u, n.title, true);
+-    for (const std::string& line : lines) w = std::max(w, ui_text_width(14 * u, line));
+-    w = std::min(w + 2 * pad, g_out_w - 32 * u);
+-    SDL_FRect card = {g_out_w - w - 16 * u, 16 * u, w, (52 + 22 * (float)lines.size()) * u};
+-    ui_fill_rounded(card, 16 * u, rgba(0.09f, 0.1f, 0.13f, 0.92f));
+-    ui_text(card.x + pad, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
+-    for (size_t i = 0; i < lines.size(); ++i)
+-        ui_text(card.x + pad, card.y + (50 + 22 * (float)i) * u, 14 * u, lines[i], rgba(0.6f, 0.63f, 0.69f, 1), false, UiAlign::Left);
 +    if (g_notice_until == Clock::time_point{}) {
 +        const int seconds = n.score_icon ? score_notice::display_seconds(*n.score_icon) : 4;
 +        g_notice_until = now + std::chrono::seconds(seconds);
 +    }
 +    if (n.score_icon) {
-+        terra_scores::draw_score_toast(*n.score_icon, n.text);
-+        return;
++        terra_scores::draw_toast(score_notice::present(*n.score_icon, n.text), *n.score_icon);
++    } else {
++        const auto detail = n.text.empty() ? n.title : n.title + "\n" + n.text;
++        terra_scores::draw_toast({"NOTICE", {}, detail});
 +    }
-     std::vector<std::string> lines;
-     for (size_t from = 0; !n.text.empty() && from <= n.text.size();) {
-         size_t to = std::min(n.text.find('\n', from), n.text.size());
-@@ -1319,4 +1349,5 @@
+ }
+
+ // The last picture and what goes over it.
+@@ -1313,20 +1330,24 @@
+         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
          if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
      }
 +    terra_scores::draw();
      if (sat_resuming()) draw_catching_up();
-     else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
+-    else if (!g_menu_open) online_card_draw(g_out_w, display_scale());
+     if (g_menu_open) draw_menu();
+     else {
+         if (touch_shown()) draw_touch_pad();
+         if (menu_button_shown()) draw_menu_button();
+     }
+-    if (!g_menu_open) draw_slot_indicator();
+-    draw_notice();
+     draw_boss_preparation();
+     if (g_quitting) {
+-        float u = display_scale();
+-        ui_fill_rounded({g_out_w / 2.0f - 70 * u, 24 * u, 140 * u, 40 * u}, 20 * u, rgba(0.09f, 0.1f, 0.13f, 0.9f));
+-        ui_text(g_out_w / 2.0f, 44 * u, 17 * u, "Saving…", rgba(1, 1, 1, 0.95f), true);
++        terra_scores::draw_toast({"SAVING", {}, "Saving game…"});
++    } else if (!g_menu_open && Clock::now() < show_slot_until) {
++        const auto slot = std::to_string(current_slot());
++        terra_scores::draw_toast({"SAVE SLOT", slot, slot_filled ? slot_description : "Empty"});
++    } else if (!g_notices.empty()) {
++        draw_notice();
++    } else if (!g_menu_open && !sat_resuming()) {
++        const auto card = online_card();
++        if (!card.text.empty()) terra_scores::draw_toast({"ONLINE", {}, card.text});
+     }
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
+     HostCall in("SDL_RenderPresent");

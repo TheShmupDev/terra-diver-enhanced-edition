@@ -92,7 +92,7 @@ void Wizard::poll_scores() {
         if (score_upload.wait_for(0ms) != std::future_status::ready) return;
         auto result = score_upload.get();
         if (result.retry) {
-            score_notices.push_back({score_notice::Icon::Retry, "Score saved. Upload will retry when online. Verification pending."});
+            score_notices.push_back({score_notice::Icon::Retry, "Score saved. Upload will retry when online."});
             next_score_check = now + 60000;
         } else if (!result.error.empty()) {
             score_notices.push_back({score_notice::Icon::Error, result.error});
@@ -108,7 +108,7 @@ void Wizard::poll_scores() {
         if (!fs::is_regular_file(file, error)) { error.clear(); continue; }
         const auto points = terra_replay::reported_score(file);
         if (points && !game_process) score_notices.push_back(score_notice::pending(points));
-        score_notices.push_back({score_notice::Icon::Upload, "Uploading score. Verification pending."});
+        score_notices.push_back({score_notice::Icon::Upload, "Uploading score…"});
         score_upload = std::async(std::launch::async, submit_pending_score, file, files.home / "settings.ini");
         break;
     }

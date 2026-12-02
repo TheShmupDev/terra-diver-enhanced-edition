@@ -53,6 +53,9 @@ int main(int argc, char** argv) {
         if (filtered.runs.size() != 1 || filtered.runs.front().place != "9" ||
             filtered.runs.front().details.find("Slowdown off") == std::string::npos)
             throw std::runtime_error("Filtered leaderboard lost the edition rank or timing");
+        const auto pending_board = setup::parse_replay_board("TDS6\t0\n1\t0\t1\t0123456789abcdef0123456789abcdef\tPilot\t1,234\tST-V Arcade\n");
+        if (pending_board.runs.size() != 1 || !pending_board.runs.front().unverified)
+            throw std::runtime_error("Provisional score lost its unverified label");
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
         fresh.initialize_leaderboard_defaults();
@@ -147,6 +150,8 @@ int main(int argc, char** argv) {
         observe_score(8, 0x0602, 999999, 1, 0x0400); // Continued score.
         if (best_score != 1234) throw std::runtime_error("Counted post-continue points");
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
+        if (new_local_score != 1234 || reported_score(pending) != 1234)
+            throw std::runtime_error("Missing pre-upload score at the end of a credit");
         if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
         finish_recording();
@@ -159,12 +164,21 @@ int main(int argc, char** argv) {
         mock_response = "0123456789abcdef0123456789abcdef200";
         auto sent = setup::submit_pending_score(pending, settings);
         if (sent.link.empty() || fs::exists(pending) ||
+            std::find(curl_args.begin(), curl_args.end(), "X-Terra-Reported-Score: 1234") == curl_args.end() ||
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Pilot: Pilot") == curl_args.end())
             throw std::runtime_error("Automatic retry did not submit once with the configured name");
         const std::string id = "0123456789abcdef0123456789abcdef";
         if (!fs::is_regular_file(dir / "score-receipts" / (id + ".pending")))
             throw std::runtime_error("Upload did not retain its verification receipt");
         using score_notice::Icon;
+        for (std::string text : {score_notice::pending(1234).text, std::string("1,234 points · Verification pending.")}) {
+            const auto card = score_notice::present(Icon::Pending, text);
+            if (card.heading != "SCORE" || card.number != "1,234" || !card.details.empty())
+                throw std::runtime_error("Pending toast should show the score alone");
+        }
+        auto placement_card = score_notice::present(Icon::Gain, "Verified at #3 · Up 5 places from #8");
+        if (placement_card.heading != "RANK" || placement_card.number != "#3" || placement_card.details != "Up 5 places from #8")
+            throw std::runtime_error("Placement toast lost the rank or movement");
         struct Verdict { const char *wire, *text; Icon icon; };
         for (auto [wire, expected, icon] : std::initializer_list<Verdict>{
                 {"pending200", "", Icon::None},
@@ -178,7 +192,7 @@ int main(int argc, char** argv) {
             auto notice = setup::fetch_score_placement(id);
             if (notice.text != expected || notice.icon != icon) throw std::runtime_error("Wrong placement toast");
         }
-        for (auto icon : {Icon::Upload, Icon::Place, Icon::Gain, Icon::Retry, Icon::Unranked, Icon::Error}) {
+        for (auto icon : {Icon::Pending, Icon::Upload, Icon::Place, Icon::Gain, Icon::Retry, Icon::Unranked, Icon::Error}) {
             auto notice = score_notice::decode(score_notice::encode({icon, "Test"}));
             if (notice.icon != icon || notice.text != "Test" || score_notice::glyph(icon).size() != 144)
                 throw std::runtime_error("Incorrect in-game toast icon");

@@ -339,6 +339,43 @@ def check_placements():
     print("Verified placement, previous best, unchanged rank and stable receipts passed.")
 
 
+def check_provisional_scores():
+    auth = "Bearer example-test-secret"
+    legacy = "edition=stv&format=single-credit&levels=1"
+    mixed = legacy + "&pending=1"
+    baseline = call("/leaderboard", QUERY_STRING="edition=stv&verification=verified")[1]
+    for field, verdict in ((18, b"failed"), (19, b"played"), (20, b"750:2:4")):
+        data = tape(flags=25, events=((field, 0x800, 0, 0), (3050, 0x400, 0, 0)))
+        for value, pilot in (("4000", ""), ("0", "Kim"), ("4294967296", "Kim"), ("1.5", "Kim")):
+            assert call("/api/replays", data, pilot, HTTP_X_TERRA_REPORTED_SCORE=value)[0] == 400
+        code, key = call("/api/replays", data, "KIM", HTTP_X_TERRA_REPORTED_SCORE="4000")
+        assert code == 200
+        assert call("/api/replays", data, "KIM", HTTP_X_TERRA_REPORTED_SCORE="9000") == (200, key)
+        for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
+            board = call(route, QUERY_STRING="edition=stv")[1]
+            assert key in board and b'>Unverified</span>' in board and b">4,000</td>" in board
+            assert key + b".tdr" not in board
+            filtered = call(route, QUERY_STRING="edition=stv&verification=verified")[1]
+            assert key not in filtered and b">kim</a>" in filtered.lower()
+            assert b"verification=verified" in filtered
+        assert call("/leaderboard", QUERY_STRING="edition=stv&verification=verified")[1] == baseline
+        assert b"4000" not in call("/api/leaderboard", QUERY_STRING=legacy)[1]
+        assert b"4000\t0\t1\t1\t0\t1\tKIM" in call("/api/leaderboard", QUERY_STRING=mixed)[1]
+        assert b"1\t0\t1\t" + key in call("/leaderboard", QUERY_STRING=mixed)[1]
+        path = "/r/" + key.decode()
+        assert b"Unverified" in call(path)[1] and call(path + ".tdr")[0] == 409
+        job = json.loads(call("/worker/next", b"", auth=auth)[1])
+        assert job["id"] == key.decode() and b"Unverified" in call(path)[1]
+        assert call("/worker/" + job["id"] + "/" + job["lease"], verdict, auth=auth)[0] == 204
+        board = call("/leaderboard", QUERY_STRING="edition=stv")[1]
+        assert b">4,000</td>" not in board and b'>Unverified</span>' not in board
+        if verdict == b"750:2:4":
+            assert key in board and b">750</td>" in board and call(path + ".tdr")[0] == 200
+        else:
+            assert key not in board and b">kim</a>" in board.lower()
+    print("Unverified posting, filters, stable retries, corrected scores and rejected entries passed.")
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         os.environ['REPLAY_WORKER_TOKEN'] = 'example-test-secret'
@@ -398,3 +435,4 @@ if __name__ == '__main__':
         service.DB = str(Path(folder) / "placements.sqlite")
         service.initialize()
         check_placements()
+        check_provisional_scores()

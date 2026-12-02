@@ -31,14 +31,15 @@ static SDL_Texture* font_atlas() {
     return atlas = texture;
 }
 
-static bool draw(std::string_view label, float left, float top, float cell, SDL_FColor color) {
+static bool draw(std::string_view label, float left, float top, float cell, SDL_FColor color, float advance = 0) {
+    if (advance <= 0) advance = cell;
     SDL_Texture* font = font_atlas();
     if (!font) return false;
     SDL_SetTextureColorModFloat(font, color.r, color.g, color.b);
     for (char ch : label) {
-        const SDL_FRect src{float(ch - ' ') * 8, 0, 8, 8}, dst{left, top, cell, cell};
+        const SDL_FRect src{float(ch - ' ') * 8, 0, 8, 8}, dst{left, top, advance, cell};
         SDL_RenderTexture(g_ren, font, &src, &dst);
-        left += cell;
+        left += advance;
     }
     return true;
 }
