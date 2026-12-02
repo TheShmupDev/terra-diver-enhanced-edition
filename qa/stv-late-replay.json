@@ -795,6 +795,38 @@
           16729
         ]
       ]
+    },
+    "early_dma_interrupt_trial": {
+      "shipped": false,
+      "ships": {
+        "004": {
+          "normal_lives_exact_awards_before": 5743,
+          "trial_exact_awards": 13848,
+          "trial_score": 1020260,
+          "trial_exact_through_stage": 4,
+          "held_lives_stage3": {
+            "first_different_refresh": {
+              "tick": 4115,
+              "native_field": 33983,
+              "original_field": 33984
+            },
+            "first_different_score": {
+              "tick": 4268,
+              "native": 1079540,
+              "original": 1079550
+            },
+            "original_clear_score": 1305250,
+            "trial_clear_score": 1218530,
+            "clear_refresh_delta": -96
+          }
+        },
+        "025": {
+          "normal_lives_exact_awards_before": 2411,
+          "trial_exact_awards": 2402,
+          "trial_score": 373050,
+          "trial_exact_through_stage": 1
+        }
+      }
     }
   },
   "stage5_ship_texture": {
@@ -861,6 +893,90 @@
       "shadow_to_ship_fetch_sh2_clocks": {
         "reference": 36220,
         "native": 36402
+      }
+    },
+    "cabinet_scan_trial": {
+      "reply_order_during_update_10827": {
+        "juet": [
+          {
+            "status": "c0",
+            "first_output_bytes": "00,f0"
+          },
+          {
+            "status": "6f",
+            "first_output_bytes": "80,19"
+          }
+        ],
+        "native": [
+          {
+            "status": "6f",
+            "first_output_bytes": "80,19"
+          },
+          {
+            "status": "c0",
+            "first_output_bytes": "00,f0"
+          }
+        ],
+        "trial": [
+          {
+            "status": "c0",
+            "first_output_bytes": "00,f0"
+          },
+          {
+            "status": "6f",
+            "first_output_bytes": "80,19"
+          }
+        ]
+      },
+      "first_texture_write_minus_ship_fetch_sh2_clocks": -786,
+      "isolated_differing_pixels": 398,
+      "isolated_matching_pictures": 6,
+      "isolated_first_picture_differing_pixels": 57,
+      "shipped": false,
+      "held_lives_trial": {
+        "S.O.Q.-004": {
+          "stage": 3,
+          "score": 1155240,
+          "original": 1305250,
+          "clear_refresh_delta": 59,
+          "first_different_score": {
+            "tick": 7853,
+            "native": 1150210,
+            "original": 1140210
+          }
+        },
+        "S.O.Q.-010": {
+          "stage": 2,
+          "score": 664840,
+          "original": 613270,
+          "clear_refresh_delta": 26,
+          "first_different_score": {
+            "tick": 4900,
+            "native": 574090,
+            "original": 569090
+          }
+        },
+        "S.O.Q.-025": {
+          "stage": 2,
+          "score": 703680,
+          "original": 703680,
+          "clear_refresh_delta": 0,
+          "first_different_score": null
+        }
+      },
+      "normal_lives_trial": {
+        "004": {
+          "exact_awards": 5743,
+          "ending_score": 509560
+        },
+        "010": {
+          "exact_awards": 6177,
+          "ending_score": 720180
+        },
+        "025": {
+          "exact_awards": 2411,
+          "ending_score": 1845580
+        }
       }
     }
   }

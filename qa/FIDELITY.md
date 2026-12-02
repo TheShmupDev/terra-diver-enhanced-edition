@@ -25,6 +25,8 @@ On the same S.O.Q.-004 recording, both editions first differ within the longest 
 
 Two updates before the first visible difference, the SCU copies the 40 × 40 player texture from cartridge address `02BE6348` to VDP1 byte offset `7F9C0`. Both machines fetch the same texture for the shadow. At the visible ship command, JUET has already begun overwriting the texture. Its first write precedes that fetch by 1,992 SH-2 clocks. The native first write follows the fetch by about 1,963 clocks, so the ship still sees the previous texture. At the end of each of 12 consecutive refreshes, the entire 512 KiB of VDP1 RAM matches. This upload timing difference remains open. [Texture and picture measurements](stv-late-replay.json)
 
+The interrupt trace shows where part of that delay enters. During update 10,827, JUET delivers the cabinet peripheral reply before the next system-status reply. The port delivers them in reverse order and spends part of the ship update handling the peripheral reply. An isolated trial deferred that reply until the cabinet scan finished. The texture upload then started about 786 SH-2 clocks before the ship fetch. Six of the 17 pictures matched completely, and the differing pixel count fell from 1,695 to 398. From power-on, the same trial moved the previously exact S.O.Q.-004 Stage 3 clear 59 refreshes late and changed its score from 1,305,250 to 1,155,240. The published build retains the exact clear.
+
 ### Normal-lives score checks
 
 With normal lives, both editions reproduced their previous award and clear reports on the three moving tapes. A separate SH-2 multiply-accumulate timing trial moved the first S.O.Q.-010 score difference from Stage 2 update 4,765 to 5,116 on the held-lives recording. On the normal-lives recording it reduced consecutive matching awards from 7,831 to 6,177 and the ending score from 831,240 to 720,180. The shared build retains the longer normal-lives match. These recordings use the cartridge in Beetle. Physical-board and world-record equivalence remain unverified.
@@ -36,6 +38,8 @@ The credit checker now also compares successive point totals in award order. The
 | S.O.Q.-004 | 5,743 | 5,749 | 481,360 / 481,370 | 37,250 / 37,250 |
 | S.O.Q.-010 | 7,831 | 7,848 | 819,960 / 819,950 | 40,799 / 40,798 |
 | S.O.Q.-025 | 2,411 | 2,455 | 334,310 / 334,320 | 20,394 / 20,394 |
+
+Servicing completed cartridge DMA at every translated instruction group also exposed a trade-off. On the normal-lives S.O.Q.-004 tape the experimental build matched 13,848 awards and the Stage 4 clear of 920,410 on refresh 60,124. On the separate held-lives tape, Stage 3 update 4,115 arrived one refresh early and its clear dropped to 1,218,530. Restricting the change to sprite transfers also passed the former normal-lives mismatch and reproduced the Stage 3 regression. It cut the S.O.Q.-025 normal-lives match from 2,411 awards to 2,402. The timing change remains experimental. [Score and interrupt measurements](stv-late-replay.json)
 
 The focused picture check below requires every update in the specified interval to match every pixel on its original refresh. The cabinet diagnostic also verifies sprite RAM at power-on. Use `--enhanced` on the diagnostic to test Enhanced Edition with the original cartridge music and projectile data.
 
