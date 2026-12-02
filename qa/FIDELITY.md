@@ -16,7 +16,7 @@ JUET's resident dispatcher enters before gameplay and then runs across scene cha
 
 The VDP1 now carries fractional drawing cycles from one sprite list to the next and clears the remainder on video reset. Tested alone over all six S.O.Q.-004 stages, this reduced the pixel error on every picture it changed. The 31 affected ST-V Arcade pictures went from 24,279 differing pixels to 24,088. The 28 affected Enhanced pictures went from 25,579 to 25,388. All previously exact pictures stayed exact in that test.
 
-With both timing changes active, on the 1,800-update opening for each pilot, both editions reduced differing RGB pixels from 255,767 to 254,432 across 5,400 pictures. All sampled gameplay and timing fields matched, and one additional S.O.Q.-010 picture matched completely.
+With both changes active, differing RGB pixels fell from 255,767 to 254,432 in each edition across the 1,800-update openings for all three pilots (5,400 pictures). All sampled gameplay and timing fields matched, and one additional S.O.Q.-010 picture matched completely.
 
 On the separate S.O.Q.-004 diagnostic with three spare lives, all 115,237 updates matched the seven recorded gameplay fields. Both editions reached 2,724,830 on refresh 118,915.
 
@@ -29,6 +29,8 @@ On the separate S.O.Q.-004 diagnostic with three spare lives, all 115,237 update
 Over Stages 4–6, the net gain is one exact picture in ST-V Arcade and two in Enhanced Edition. Individual pictures moved in both directions. Both editions lose one previously exact picture in Stage 3 and one in Stage 6. Enhanced also loses one in Stage 4. The original-button S.O.Q.-010 and S.O.Q.-025 held-lives diagnostic clears retain their previous scores and refreshes on all six stages.
 
 Stage 4 first differs at update 184, refresh 47,093. Its nine text tile writes still land three scanlines late and affect 63 pixels. On Stage 6 updates 33,710–33,726, the remaining ship-texture difference occurs even though the full sprite RAM, background RAM and palette agree at the end of all seven sampled refreshes. The new build has 982 differing pixels in that isolated interval, up from 977. Deferring the cabinet reply reduced the original 977 to four in an isolated replay. It also changed the Stage 3 clear by 150,010 points on the cold-start S.O.Q.-004 run, so the shared release keeps the existing cabinet reply timing. [Replay measurements](stv-late-replay.json)
+
+The macOS, Windows x64 and Linux runs agreed on the full normal-lives S.O.Q.-025 score report in both editions with stock rules. Across 13 desktop screenshots per edition from Stages 4–6, Windows and macOS matched each other in every case. Seven of the 13 also matched JUET.
 
 The score comparison accepts an award count for regression testing. This command checks the first 15,416 awards against a fresh cartridge replay.
 
