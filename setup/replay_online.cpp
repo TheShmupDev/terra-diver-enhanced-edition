@@ -10,8 +10,7 @@
 namespace setup {
 namespace {
 namespace fs = std::filesystem;
-const std::string prefix = "https://shmupdev.com/r/";
-const std::string origin_prefix = std::string(replay_server) + "/r/";
+const std::string prefix = std::string(replay_server) + "/r/";
 bool valid_id(const std::string& id) {
     return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
@@ -117,13 +116,20 @@ score_notice::Notice fetch_score_placement(const std::string& id) {
 ReplayTransfer fetch_online(std::string link, fs::path home) {
     fs::path folder;
     try {
-        const auto& source = link.compare(0, prefix.size(), prefix) == 0 ? prefix : origin_prefix;
-        if (link.compare(0, source.size(), source) != 0)
-            throw std::runtime_error("Copy a ShmupDev replay link, then choose Import copied link.");
-        auto id = link.substr(source.size());
+        size_t start = prefix.size();
+        if (link.compare(0, start, prefix) != 0) {
+            // Older launchers shared numeric HTTPS links. Import only the ID and
+            // always fetch it from the public replay service.
+            const auto path = link.find("/r/", 8);
+            if (link.compare(0, 8, "https://") != 0 || path == std::string::npos || path == 8 ||
+                link.find_first_not_of("0123456789.", 8) != path)
+                throw std::runtime_error("Copy a ShmupDev replay link, then choose Import copied link.");
+            start = path + 3;
+        }
+        auto id = link.substr(start);
         if (id.size() == 36 && id.substr(32) == ".tdr") id.resize(32);
         if (!valid_id(id)) throw std::runtime_error("The copied replay link is incomplete.");
-        auto data = transfer({origin_prefix + id + ".tdr"}, terra_replay::max_bytes);
+        auto data = transfer({prefix + id + ".tdr"}, terra_replay::max_bytes);
         for (;;) {
             auto candidate = home / ("replay-import-" + std::to_string(SDL_GetPerformanceCounter()));
             if (fs::create_directory(candidate)) { folder = candidate; break; }

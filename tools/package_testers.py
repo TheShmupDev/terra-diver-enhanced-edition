@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tarfile
@@ -31,7 +32,7 @@ def guide(platform=None):
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
             '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
             'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nDuring setup, leave Online highscores on and enter your leaderboard name. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
+            '3. Play\nDuring setup, keep the suggested leaderboard name, roll another or enter your own. Online highscores are on by default. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
             'Select Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
@@ -94,7 +95,11 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
         shutil.copy2(src, target)
         deps = subprocess.check_output(['otool', '-L', target], text=True).splitlines()[1:]
         old = next(line.strip().split(' (')[0] for line in deps if 'libSDL3' in line)
-        subprocess.run(['install_name_tool', '-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib', target], check=True)
+        changes = ['-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib']
+        commands = subprocess.check_output(['otool', '-l', target], text=True)
+        for path in re.findall(r'cmd LC_RPATH\s+cmdsize \d+\s+path (/.+?) \(offset \d+\)', commands):
+            changes.extend(['-delete_rpath', path])
+        subprocess.run(['install_name_tool', *changes, target], check=True)
     shutil.copy2(sdl, libs / 'libSDL3.0.dylib')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
     make_icon(assets / 'Playtest.icns')
@@ -137,8 +142,13 @@ def payload(work, platform, engine, arcade, wizard, sdl):
 
 def linux_packages(work, output, root):
     tar = work / 'Terra-Diver-Playtest-Linux-x64.tar.gz'
+    def public_owner(member):
+        member.uid = member.gid = 0
+        member.uname = member.gname = 'root'
+        return member
+
     with tarfile.open(tar, 'w:gz') as archive:
-        archive.add(root, arcname=TITLE)
+        archive.add(root, arcname=TITLE, filter=public_owner)
     deb = work / 'deb'
     app = deb / 'opt/terra-diver-playtest'
     app.parent.mkdir(parents=True)
