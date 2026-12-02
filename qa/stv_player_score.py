@@ -81,27 +81,47 @@ class Credit:
 
 
 def native_credit(binary, cartridge, replay, fields, folder):
-    # The desktop trace emits a row when its first watched range changes.
-    # Watch scene, score, stage and pilot changes, including a second player
-    # joining and an ending reached without another score award.
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
-    samples = {}
     marker = folder / f'shot-{fields}.png'
-    for first in (0, 1, 2, 4):
-        path = folder / f'{first}.trace'
-        path.touch()
+
+    def playback(trigger):
+        path = folder / 'credit.trace'
+        path.write_text('')
         marker.unlink(missing_ok=True)
         proc = subprocess.run([binary, '--headless', '--cartridge', cartridge, '--settings', '-',
                                '--play-replay', replay, '--out', folder, '--shot', str(fields),
-                               '--progress', path, '--progress-keep', ','.join([ranges[first], *ranges])],
+                               '--progress', path, '--progress-keep', ','.join([trigger, *ranges])],
                               cwd=folder, capture_output=True, text=True)
         if proc.returncode or not marker.is_file():
             raise ValueError(f'Desktop playback did not reach field {fields}.\n{proc.stderr[-1500:]}')
-        for line in path.read_text().splitlines():
-            f, _, *state = line.split()
-            sample = Sample(int(f), *(int(x, 16) for x in state))
+        with path.open() as trace:
+            for line in trace:
+                f, _, *state = line.split()
+                yield Sample(int(f), *(int(x, 16) for x in state))
+
+    # Reading the SH-2 free-running counter is side-effect free. Its changing
+    # value makes the desktop tracer emit every field in one playback. JUET
+    # can emit the first two fields at the same counter value during reset.
+    credit = Credit()
+    previous = 0
+    for sample in playback('FFFFFE12:2'):
+        if sample.field <= previous or (sample.field > 2 and sample.field != max(2, previous) + 1):
+            break
+        credit.observe(sample)
+        previous = sample.field
+        if credit.ending_refresh is not None:
+            return credit
+    else:
+        if previous == fields:
+            return credit
+
+    # If the counter stopped or repeated during a credit, reconstruct all
+    # changes to the scene, points, stage and pilots with independent watches.
+    samples = {}
+    for trigger in (ranges[0], ranges[1], ranges[2], ranges[4]):
+        for sample in playback(trigger):
             if samples.setdefault(sample.field, sample) != sample:
-                raise ValueError(f'Desktop playbacks disagree at refresh {f}.')
+                raise ValueError(f'Desktop playbacks disagree at refresh {sample.field}.')
     credit = Credit()
     for f in sorted(samples):
         credit.observe(samples[f])
