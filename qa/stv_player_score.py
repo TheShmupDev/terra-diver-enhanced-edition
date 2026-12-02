@@ -197,6 +197,22 @@ def credit_report(data, original, native):
                 final_score_matched=original.score == native.score, exact=original == native)
 
 
+def matches_through_refresh(original, native, refresh, fields):
+    if not 1 <= refresh <= fields:
+        raise ValueError(f'The comparison refresh must be between 1 and {fields}.')
+    for credit in (original, native):
+        if credit.ending_refresh is not None and credit.ending_refresh < refresh:
+            return False
+
+    def score_at(credit):
+        awards = [a for a in credit.awards if a.refresh <= refresh]
+        clears = [c for c in credit.clears if c.refresh <= refresh]
+        outcome = credit.outcome if credit.ending_refresh == refresh else None
+        return credit.ship, awards, clears, outcome
+
+    return score_at(original) == score_at(native)
+
+
 def compare(args):
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
@@ -219,6 +235,8 @@ def compare(args):
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
+    if getattr(args, 'require_through_refresh', None) is not None:
+        return matches_through_refresh(original, native, args.require_through_refresh, fields)
     if args.require_through_stage:
         return report['score_exact_through_stage'] >= args.require_through_stage
     return report['exact'] and (not args.require_clear or original.outcome == 'stage 6 cleared')
@@ -232,5 +250,7 @@ if __name__ == '__main__':
     gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
     gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',
                       help='require both credits to clear stage N with matching scores and award timing up to its clear')
+    gate.add_argument('--require-through-refresh', type=int, metavar='N',
+                      help='require both credits to reach refresh N with identical point awards and stage clears')
     cli.add_argument('--output', type=Path)
     raise SystemExit(0 if compare(cli.parse_args()) else 1)
