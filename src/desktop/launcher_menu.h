@@ -12,7 +12,6 @@ inline Texture load_logo(SDL_Renderer* renderer) {
     auto* surface = SDL_LoadBMP_IO(SDL_IOFromConstMem(terra_logo_bmp, sizeof(terra_logo_bmp)), true);
     Texture logo(nullptr, SDL_DestroyTexture);
     if (surface) {
-        SDL_SetSurfaceColorKey(surface, true, SDL_MapSurfaceRGB(surface, 255, 0, 255));
         logo.reset(SDL_CreateTextureFromSurface(renderer, surface));
         SDL_DestroySurface(surface);
     }
@@ -45,10 +44,10 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     draw->PushClipRect(p, end, true);
 
     const float logo_height = height - 14;
-    const float logo_width = logo_height * 275 / 144;
-    const float label_x = p.x + 16 + logo_width + 16;
+    const float logo_width = logo ? logo_height * logo->w / logo->h : 0.f;
+    const float label_x = p.x + 16 + (logo ? logo_width + 16 : 0);
     const float font_size = height < 80 ? 19.f : 26.f;
-    const char* edition = logo ? "ENHANCED EDITION" : "TERRA DIVER ENHANCED EDITION";
+    const char* edition = logo ? "" : "TERRA DIVER ENHANCED EDITION";
     const float label_width = std::max(title_font->CalcTextSizeA(font_size, FLT_MAX, 0, title).x,
                                       title_font->CalcTextSizeA(13, FLT_MAX, 0, edition).x);
     const float radar_right = end.x - (show_exit ? 100.f : 14.f);
@@ -58,10 +57,11 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
 
     if (logo)
         draw->AddImage((ImTextureID)(intptr_t)logo, {p.x + 16, p.y + 7}, {label_x - 16, end.y - 7});
-    const float text_x = logo ? label_x : p.x + 16;
-    const float text_y = p.y + (height - 16 - font_size) / 2;
-    draw->AddText(title_font, 13, {text_x, text_y}, IM_COL32(255, 195, 90, 255), edition);
-    draw->AddText(title_font, font_size, {text_x, text_y + 16}, ImGui::GetColorU32(ImGuiCol_Text), title);
+    const float fallback_height = logo ? 0.f : 16.f;
+    const float text_y = p.y + (height - fallback_height - font_size) / 2;
+    if (!logo)
+        draw->AddText(title_font, 13, {label_x, text_y}, IM_COL32(255, 195, 90, 255), edition);
+    draw->AddText(title_font, font_size, {label_x, text_y + fallback_height}, ImGui::GetColorU32(ImGuiCol_Text), title);
     draw->AddLine({p.x, end.y - 1}, {end.x, end.y - 1}, IM_COL32(59, 80, 110, 255), 2);
     draw->AddLine({p.x, end.y - 1}, {label_x - 16, end.y - 1}, IM_COL32(255, 166, 65, 255), 2);
     draw->PopClipRect();

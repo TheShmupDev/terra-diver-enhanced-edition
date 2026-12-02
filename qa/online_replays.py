@@ -240,7 +240,7 @@ def check():
         game = call('/games/terra-diver-enhanced-edition', QUERY_STRING=filters)[1]
         assert b'<title>Terra Diver Enhanced Edition</title>' in game
         assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
-        assert 'alt="Terra Diver"> <span>Enhanced Edition</span></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
+        assert 'alt="Terra Diver Enhanced Edition"></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert b'aria-current="page">Saturn (13)</a>' in game
         assert game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game

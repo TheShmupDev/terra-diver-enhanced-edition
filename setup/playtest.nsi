@@ -7,6 +7,10 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\${APP_NAME}"
 SetCompressor /SOLID lzma
 !define MUI_ICON "${PAYLOAD}/TerraDiver.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${__FILEDIR__}/title-select-header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}/title-select-finish.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_NAME}.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${APP_NAME}"
 !insertmacro MUI_PAGE_INSTFILES
