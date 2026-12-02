@@ -39,7 +39,7 @@ def validate_replay(data):
         edition_mask = ARCADE | LEGACY_OUBU | ENHANCED
         valid_options = (flags & edition_mask) == (ARCADE | ENHANCED) and data[10] <= 31
     else:
-        valid_options = not (flags & (ENHANCED))
+        valid_options = not (flags & ENHANCED)
     if not valid_options or not 1 <= fields <= MAX_FIELDS:
         raise ValueError("Invalid replay options or duration.")
     if (len(data) - header_size - 4) // 9 > fields + 1:

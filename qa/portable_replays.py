@@ -47,6 +47,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
     assert int.from_bytes(data[6:10], 'little') == 5400 and data[5] & 4
     assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
+    assert data[5] & 128, "Scripted recordings must stay local"
     assert data[4] == (2 if enhanced else 1) and bool(data[5] & 64) == enhanced
     if enhanced:
         assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'

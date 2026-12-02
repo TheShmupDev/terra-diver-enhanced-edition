@@ -28,7 +28,7 @@ def played_combat(data, scene_trace, fields, arcade):
         if not first <= end <= fields + 1:
             raise ValueError("Invalid scene trace")
         mode = scene >> 8
-        if mode == 2 and scene == 0x0200:
+        if scene == 0x0200:
             started = selected = False
         if mode == (10 if arcade else 11):
             selected = started

@@ -42,11 +42,21 @@ def page(title, body):
 def edition(flags):
     if flags & 64:
         return "Enhanced Edition"
-    return ("ST-V Arcade" if flags & 1 else "Sega Saturn") + (" · Ōbu variant" if flags & 2 else "")
+    label = "ST-V Arcade" if flags & 1 else "Sega Saturn"
+    if flags & 2:
+        label += " · Ōbu variant"
+    elif flags & 16:
+        label += " · Four-ship roster"
+    if flags & 32:
+        label += " · No slowdown"
+    if flags & 8:
+        label += " · Reduced sprite lag" if flags & 1 else " · Reduced input lag"
+    return label
 
 
 SHIPS = {"toryu": (1, "Toryū"), "shiden": (2, "Shiden"), "hoga": (3, "Hōga"), "oubu": (4, "Ōbu")}
 EDITIONS = {"all": "All editions", "enhanced": "Enhanced Edition", "stv": "ST-V Arcade", "saturn": "Sega Saturn"}
+SETTINGS = {"all": "All settings", "original": "Original roster and timing"}
 
 
 def ship_name(ship):
@@ -62,9 +72,15 @@ def rule_summary(row):
     return "Enabled options: " + (", ".join(active) if active else "none")
 
 
-def score_rows(db, version, ship, limit, offset=0):
+def score_rows(db, version, ship, limit, offset=0, *, settings="all"):
     conditions = ["status='ranked'"]
     values = []
+    if settings not in SETTINGS:
+        raise ValueError("Unknown replay settings filter.")
+    if settings == "original":
+        # Only the edition and English-language flags may be set. Filter
+        # before sorting and limiting, including scores verified by older workers.
+        conditions.extend(("flags IN (0,1,4,5)", "ship BETWEEN 1 AND 3"))
     if version == "originals":
         conditions.append("(flags & 64)=0")
     elif version != "all":
@@ -78,10 +94,15 @@ def score_rows(db, version, ship, limit, offset=0):
 
 
 def launcher_rankings(db, query):
-    page = parse_qs(query).get("page", ["1"])[0]
+    params = parse_qs(query)
+    page = params.get("page", ["1"])[0]
     if not re.fullmatch(r"[1-9][0-9]{0,7}", page):
         raise ValueError("Invalid leaderboard page.")
-    rows = score_rows(db, "all", "all", 101, (int(page) - 1) * 100)
+    version = params.get("edition", ["all"])[0]
+    ship = params.get("ship", ["all"])[0]
+    if version not in EDITIONS or (ship != "all" and ship not in SHIPS):
+        raise ValueError("Unknown edition or ship.")
+    rows = score_rows(db, version, ship, 101, (int(page) - 1) * 100, settings=params.get("settings", ["all"])[0])
     lines = [f"TDS3\t{int(len(rows) > 100)}\n"]
     for row in rows[:100]:
         details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
@@ -93,14 +114,15 @@ def rankings(db, query, *, top_ten=False):
     params = parse_qs(query)
     version = params.get("edition", ["all"])[0]
     ship = params.get("ship", ["all"])[0]
+    settings = params.get("settings", ["all"])[0]
     version = version if version in EDITIONS else "all"
     ship = ship if ship in SHIPS else "all"
     page_value = params.get("page", ["1"])[0]
     page_no = max(1, int(page_value)) if not top_ten and re.fullmatch(r"[0-9]{1,8}", page_value) else 1
     route = "/games/terra-diver" if top_ten else "/leaderboard"
 
-    def url(version, ship, page=1, destination=route):
-        choices = {"edition": version, "ship": ship}
+    def url(version, ship, page=1, destination=route, mode=settings):
+        choices = {"edition": version, "ship": ship, "settings": mode}
         args = {k: v for k, v in choices.items() if v != "all"}
         if page != 1:
             args["page"] = str(page)
@@ -114,14 +136,17 @@ def rankings(db, query, *, top_ten=False):
         return (f'<nav class="filters" aria-label="Filter leaderboard by {label}"><b>{label}</b>'
                 + "".join(items) + "</nav>")
 
-    controls = filters("edition", EDITIONS, version, lambda key: url(key, ship))
+    controls = filters("edition", EDITIONS, version, lambda key: url(key, ship, mode="all" if key == "enhanced" else settings))
     controls += filters("ship", {"all": "All ships", **{k: name for k, (_, name) in SHIPS.items()}},
-                        ship, lambda key: url(version, key))
-    if version != "all" or ship != "all":
-        controls += f'<a class="text-link" href="{url("all", "all")}">Clear filters</a>'
+                        ship, lambda key: url(version, key, mode="all" if key == "oubu" else settings))
+    controls += filters("settings", SETTINGS, settings, lambda key: url(
+        "all" if key == "original" and version == "enhanced" else version,
+        "all" if key == "original" and ship == "oubu" else ship, mode=key))
+    if version != "all" or ship != "all" or settings != "all":
+        controls += f'<a class="text-link" href="{url("all", "all", mode="all")}">Clear filters</a>'
 
     offset = (page_no - 1) * 100
-    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset)
+    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset, settings=settings)
     if rows:
         entries = []
         for place, row in enumerate(rows[:100], offset + 1):
@@ -166,7 +191,8 @@ def sample_replay(db):
 
 def terra_diver(db, query):
     return page(GAME_TITLE, rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
-                + sample_replay(db) + (ROOT / "features.html").read_text())
+                + sample_replay(db) + (ROOT / "features.html").read_text()
+                + (ROOT / "terra-diver-how-to-play.html").read_text())
 
 
 def homepage(db, voter):

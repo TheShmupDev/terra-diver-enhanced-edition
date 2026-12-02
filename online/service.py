@@ -16,6 +16,10 @@ import poll
 from replay_format import MAX_BYTES, validate_replay
 
 DB = os.environ.get("REPLAY_DB", "replays.sqlite3")
+# Bound the backlog by verification work as well as stored bytes. A ranked run
+# can require two full playbacks. Existing submissions remain idempotent.
+MAX_PENDING_RUNS = 256
+QUEUE_FIELD_BUDGET = 24 * 60 * 60 * 60
 DISK_BUDGET = 1024 * 1024 * 1024
 ID = r"[0-9a-f]{32}"
 STATIC = Path(__file__).parent
@@ -56,6 +60,14 @@ def reply(start, status, body=b"", kind="text/plain; charset=utf-8", headers=())
     return [body]
 
 
+class QueueFull(Exception):
+    pass
+
+
+class RejectedReplay(Exception):
+    pass
+
+
 class PilotConflict(Exception):
     pass
 
@@ -69,13 +81,19 @@ def store(data, pilot):
     key = digest.hexdigest()[:32]
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT pilot FROM runs WHERE id=?", (key,)).fetchone()
+        row = db.execute("SELECT pilot,status FROM runs WHERE id=?", (key,)).fetchone()
         if not row:
+            count, pending = db.execute("SELECT count(*),coalesce(sum(fields * CASE WHEN pilot='' THEN 1 ELSE 2 END),0) "
+                                        "FROM runs WHERE status IN ('queued','checking')").fetchone()
+            if count >= MAX_PENDING_RUNS or pending + fields * (2 if pilot else 1) > QUEUE_FIELD_BUDGET:
+                raise QueueFull("The verification queue is full. Try again later.")
             used = db.execute("SELECT coalesce(sum(length(tape)),0) FROM runs").fetchone()[0]
             if used + len(data) > DISK_BUDGET:
                 raise OverflowError("Replay storage is full.")
             db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created) VALUES(?,?,?,?,?,?,?)",
                        (key, data, flags, fields, pilot, "queued", int(time.time())))
+        elif row["status"] == "failed":
+            raise RejectedReplay("Player-controlled gameplay could not be verified for this recording.")
         elif pilot and row["pilot"] and pilot != row["pilot"]:
             raise PilotConflict("This replay already has a leaderboard submission under another name.")
     return key
@@ -189,7 +207,7 @@ def app(env, start):
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
             if path in ("/", "/games/terra-diver"):
-                filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "page")}
+                filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver"
                     location = route + "?" + urlencode(filters) + "#rankings"
@@ -216,7 +234,7 @@ def app(env, start):
                 if version == "all" and not extended:
                     version = "originals"
                 lines = [f'{row["score"]}\t{2 if row["flags"] & 64 else row["flags"] & 1}\t{row["ship"] or 0}\t{row["pilot"]}\n'
-                         for row in frontend.score_rows(db, version, ship, 10)]
+                         for row in frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", ["all"])[0])]
                 return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines), "text/plain; charset=utf-8")
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
@@ -235,6 +253,10 @@ def app(env, start):
         return reply(start, "404 Not Found", "Replay or page not found.")
     except ValueError as exc:
         return reply(start, "400 Bad Request", str(exc))
+    except RejectedReplay as exc:
+        return reply(start, "422 Unprocessable Entity", str(exc))
+    except QueueFull as exc:
+        return reply(start, "503 Service Unavailable", str(exc), headers=[("Retry-After", "300")])
     except PilotConflict as exc:
         return reply(start, "409 Conflict", str(exc))
     except OverflowError as exc:

@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 import time
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from gameplay import played_combat
 from replay_format import MAX_BYTES, validate_replay
@@ -17,13 +17,20 @@ MEDIA = Path(os.environ.get("REPLAY_MEDIA", "/media/game"))
 BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 
 
+class NoWorkerRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def post(path, data=b"", limit=1024):
+    if not BASE.startswith("https://"):
+        raise ValueError("The verification service requires HTTPS")
     token_file = os.environ.get("REPLAY_WORKER_TOKEN_FILE")
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
         "X-Terra-Gameplay-Verification": "1", "Content-Type": "application/octet-stream"})
-    with urlopen(request, timeout=30) as response:
+    with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
         return response.read(limit)
 
 
@@ -41,6 +48,8 @@ def verify(job, data, work):
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
     command = [BIN / ("TerraDiverSTV" if arcade else "TerraDiver"), "--cartridge" if arcade else "--cue", media]
+    if not media.is_file():
+        raise FileNotFoundError("Verifier game media unavailable")
     if enhanced:
         # Keep the original verifier binaries for recordings made by the public v1 builds.
         command[0] = BIN / "TerraDiverEnhanced"
@@ -63,11 +72,12 @@ def verify(job, data, work):
             "060C55B4:4,0608FFB8:2,060C552C:4,060C5576:1,060C8BFA:2")
     command.extend(["--headless", "--settings", "-", "--play-replay", tape, "--out", work])
     final_frame = work / f"shot-{fields}.png"
+    engine_env = {k: v for k, v in os.environ.items() if not k.startswith("REPLAY_WORKER_TOKEN")}
 
     def playback(output, ranges):
         final_frame.unlink(missing_ok=True)
         subprocess.run([*command, "--shot", str(fields), "--progress", output, "--progress-keep", ranges],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, check=True, timeout=3*3600)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, env=engine_env, check=True, timeout=3*3600)
         if not final_frame.is_file():
             raise ValueError("Playback ended before the final field")
 

@@ -51,6 +51,15 @@ int main() {
         check("Pilot", false);
         setup::write_settings_file(settings, "[online]\nreplay_uploads = true\nscore_uploads = true\n");
         check("Pilot", true);
+        run.assisted_input = true;
+        terra_replay::write(replay, run);
+        terra_replay::write(replay, terra_replay::read(replay)); // local import/export round trip
+        curl_args.clear();
+        if (!terra_replay::read(replay).assisted_input ||
+            setup::share_online(replay, "Pilot", settings).error.find("local playback only") == std::string::npos ||
+            !curl_args.empty()) throw std::runtime_error("Automated recording reached the upload transport");
+        run.assisted_input = false;
+        terra_replay::write(replay, run);
         setup::write_settings_file(settings, "[online]\nreplay_uploads = false\nscore_uploads = true\n");
         check("Pilot", false);
     } catch (const std::exception &e) {
