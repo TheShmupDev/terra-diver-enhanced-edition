@@ -108,6 +108,8 @@ def main():
     cli.add_argument('--jobs', type=int, default=3)
     cli.add_argument('--steady-fire', action='store_true',
                      help='check the two stationary S.O.Q.-004 recordings with A held throughout combat')
+    cli.add_argument('--require-matching-refreshes', action='store_true',
+                     help='also fail if a gameplay update or the ending occurs on a different refresh')
     args = cli.parse_args()
     if args.jobs < 1:
         cli.error('--jobs must be positive')
@@ -145,7 +147,7 @@ def main():
         print(f"{route['edition']} ship {route['ship']} {route['weapons']} finished at "
               f"{ending['native_score']:,} (original {ending['original_score']:,}), "
               f"ending refresh difference {drift:+,}.")
-    return 0 if exact else 1
+    return 0 if exact and (on_time or not args.require_matching_refreshes) else 1
 
 
 if __name__ == '__main__':
