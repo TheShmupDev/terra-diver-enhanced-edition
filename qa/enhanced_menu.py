@@ -50,7 +50,7 @@ def check(binary, cartridge):
 
             try:
                 wait_for('resumed at VBlank')
-                press(ESC, *([DOWN] * 8), ENTER)  # Bug fixes.
+                press(ESC, *([DOWN] * 9), ENTER)  # Bug fixes from the title screen.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'
@@ -71,7 +71,7 @@ def check(binary, cartridge):
                 press(DOWN, ENTER)  # Restart from Bug fixes with only a media change pending.
                 wait_for('Cabinet ready on refresh')
                 assert values() == (True, True, True, True, False)
-                press(ESC, *([DOWN] * 8), ENTER, UP, LEFT)  # A fresh boot has no pending action.
+                press(ESC, *([DOWN] * 9), ENTER, UP, LEFT)  # A fresh boot has no pending action.
                 assert values() == (True, True, False, True, False)
                 press(ESC, UP, ENTER, UP, ENTER)  # Apply the stock change from Enhancements.
                 wait_for('Cabinet ready on refresh', count=2)

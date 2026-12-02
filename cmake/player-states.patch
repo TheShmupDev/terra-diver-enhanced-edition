@@ -563,7 +563,7 @@
 +    g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
 +    if (g_audio) SDL_ClearAudioStream(g_audio);
 +    rank_history = {};
-+    rank_painted = false;
++    rank_saved_pitch = 0;
 +    std::fill_n(pending_presses, kHostSlots, 0);
 +    for (auto& held : g_held_over) held = 0xffff;
 +}

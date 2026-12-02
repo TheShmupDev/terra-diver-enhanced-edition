@@ -41,6 +41,8 @@ def initialize():
             created INTEGER NOT NULL)""")
         if "ship" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN ship INTEGER CHECK(ship BETWEEN 0 AND 4)")
+        db.execute("""CREATE TABLE IF NOT EXISTS score_placements(
+            run_id TEXT PRIMARY KEY, place INTEGER NOT NULL, previous_best INTEGER NOT NULL)""")
         # Existing links keep their IDs and files. Withdraw older verdicts until
         # the gameplay-aware worker has checked them, including private shares.
         if db.execute("PRAGMA user_version").fetchone()[0] < 2:
@@ -99,6 +101,28 @@ def store(data, pilot):
     return key
 
 
+def board_place(db, score, created, key):
+    # Match the global board's displayed row numbers, including its tie-breaks.
+    return db.execute("""SELECT count(*) + 1 FROM runs WHERE status='ranked' AND
+        (score > ? OR (score = ? AND (created,id) < (?,?)))""",
+        (score, score, created, key)).fetchone()[0]
+
+
+def placement_receipt(db, key):
+    row = db.execute("""SELECT r.status,r.score,r.created,p.place,p.previous_best
+        FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
+        WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
+    if not row:
+        return None
+    if row["status"] in ("queued", "checking"):
+        return "pending"
+    if row["status"] != "ranked":
+        return "unranked" if row["status"] == "unranked" else "failed"
+    if row["place"] is None:  # A rank verified before placement receipts existed.
+        return f'ranked {board_place(db, row["score"], row["created"], key)} -1'
+    return f'ranked {row["place"]} {row["previous_best"]}'
+
+
 def worker(env, start, path):
     token = os.environ.get("REPLAY_WORKER_TOKEN", "")
     if not token or not hmac.compare_digest(env.get("HTTP_AUTHORIZATION", "").encode("latin1"), ("Bearer " + token).encode()):
@@ -123,7 +147,7 @@ def worker(env, start, path):
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
+        row = db.execute("SELECT pilot,created FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -144,6 +168,12 @@ def worker(env, start, path):
             if not ranked or not row["pilot"] or int(ranked[1]) > 0xffffffff:
                 raise ValueError("Invalid score or ship.")
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
+        if status == "ranked":
+            best = db.execute("""SELECT score,created,id FROM runs WHERE status='ranked' AND pilot=?
+                ORDER BY score DESC,created,id LIMIT 1""", (row["pilot"],)).fetchone()
+            previous = board_place(db, *best) if best else 0
+            place = board_place(db, score, row["created"], key)
+            db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)", (key, place, previous))
         changed = db.execute("UPDATE runs SET score=?,ship=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, status, key, lease)).rowcount
         return reply(start, "204 No Content" if changed else "409 Conflict")
@@ -223,6 +253,10 @@ def app(env, start):
                     return reply(start, "200 OK", frontend.launcher_rankings(db, query))
                 return reply(start, "200 OK", frontend.page(f"{frontend.GAME_TITLE} leaderboard", frontend.rankings(db, query)),
                              "text/html; charset=utf-8")
+            receipt = re.fullmatch(r"/api/replays/(" + ID + r")/placement", path)
+            if receipt:
+                status = placement_receipt(db, receipt[1])
+                return reply(start, "200 OK", status) if status else reply(start, "404 Not Found")
             if path == "/api/leaderboard":
                 filters = parse_qs(query)
                 version = filters.get("edition", ["all"])[0]

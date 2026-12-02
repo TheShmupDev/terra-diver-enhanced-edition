@@ -44,7 +44,7 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(4):  # Slot, Save, Load, Picture.
+                    for _ in range(5):  # Practise, Slot, Save, Load, Picture.
                         key('Down')
                     key('Return')
                     key('Down')  # Picture scale
@@ -52,7 +52,7 @@ def check(binary, cue):
 
                     def picture():
                         # This strip contains the paused game, outside the menu panel.
-                        return window.get_image(4, 60, 65, 530, X.ZPixmap, 0xffffffff).data
+                        return window.get_image(4, 60, 16, 530, X.ZPixmap, 0xffffffff).data
 
                     def wait_picture(matches, message='Paused CRT picture did not follow the display size'):
                         deadline = time.monotonic() + 5

@@ -29,6 +29,8 @@ void Wizard::picture_page() {
     const char *sync[] = {"Off", "On", "Adaptive"};
     setting_label("Show difficulty");
     ImGui::Combo("##rank", &rank, ranks, 4);
+    setting_label("Rank HUD location");
+    ImGui::Combo("##rank-location", &rank_location, terra_rank::location_names, IM_ARRAYSIZE(terra_rank::location_names));
     setting_label("Screen sync");
     ImGui::Combo("##sync", &vsync, sync, 3);
 #ifdef _WIN32
@@ -47,6 +49,7 @@ void Wizard::picture_page() {
 }
 
 void Wizard::ready_page() {
+    if (!score_status.empty()) body_text(score_status, muted);
     if (has_arcade) {
         ImGui::PushFont(enhanced_font, 20);
         const bool enhanced = button("Play Enhanced Edition", true, {-1, 52});
@@ -55,6 +58,7 @@ void Wizard::ready_page() {
         if (button("Play ST-V Arcade", false, {-1, 48})) launch(Game::Arcade, false);
     }
     if (has_saturn && button("Play Saturn", false, {-1, 48})) launch(Game::Saturn, false);
+    if (button("Leaderboard settings")) show_page(Page::LeaderboardSettings);
     if (has_arcade) {
         bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
         if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
@@ -98,6 +102,9 @@ void Wizard::save_preference(const char *section, const char *key, const char *v
         updated.set(section, key, value);
         if (std::string_view(key) == "replay_uploads" && std::string_view(value) == "false")
             updated.set("online", "score_uploads", "false");
+        if (!updated.get("online", "automatic_scores", "").empty() && std::string_view(value) == "false" &&
+            (std::string_view(key) == "score_uploads" || std::string_view(key) == "replay_uploads"))
+            updated.set("online", "automatic_scores", "off");
         updated.save();
         preferences = std::move(updated);
         error_message.clear();
@@ -107,12 +114,15 @@ void Wizard::save_preference(const char *section, const char *key, const char *v
 }
 
 void Wizard::experimental_page() {
+    if (button("Leaderboard settings")) show_page(Page::LeaderboardSettings);
+    ImGui::Spacing();
     body_text("Online leaderboards");
     auto online_toggle = [&](const char *label, const char *key) {
         bool enabled = preferences.online_enabled(key);
         if (ImGui::Checkbox(label, &enabled)) {
             save_preference("online", key, enabled ? "true" : "false");
             submit_score = false;
+            load_score_setup();
         }
     };
     online_toggle("Show in game", "leaderboards");
@@ -120,11 +130,13 @@ void Wizard::experimental_page() {
     ImGui::BeginDisabled(dialog_open() || import_job.valid() || !dropped_paths.empty());
     if (button("View leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
     ImGui::EndDisabled();
-    online_toggle("Allow replay uploads", "replay_uploads");
-    ImGui::SameLine(200);
-    ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
-    online_toggle("Allow score uploads", "score_uploads");
-    ImGui::EndDisabled();
+    if (preferences.score_queue().empty()) {
+        online_toggle("Allow replay uploads", "replay_uploads");
+        ImGui::SameLine(200);
+        ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
+        online_toggle("Allow score uploads", "score_uploads");
+        ImGui::EndDisabled();
+    }
     ImGui::Spacing();
     body_text("Fourth ship · Obu");
     if (!feedback.empty()) body_text(feedback, muted);

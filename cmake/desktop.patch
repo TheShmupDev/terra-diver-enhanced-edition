@@ -1,6 +1,6 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -12,8 +12,32 @@
+@@ -12,8 +12,35 @@
  ; back, or the whole file to have it written again. --fullscreen and --scale on the command line
  ; win over this file.
 
@@ -10,12 +10,15 @@
 +arcade_oubu = false
 +
 +[online]
-+leaderboards = false
-+replay_uploads = false
-+score_uploads = false
++leaderboards = true
++; Launcher setup saves replay_uploads and score_uploads after the player chooses.
++; Previously saved choices take precedence over the setup defaults.
++automatic_scores =
++board_name =
 +
  [display]
 +rank_hud = off
++rank_hud_location = bottom-left
 +; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
 +vsync = off
 +reflex = boost
@@ -33,7 +36,7 @@
  ; the window is 320x240 times this
  scale = 3
 
-@@ -80,7 +97,11 @@
+@@ -80,7 +100,12 @@
  )";
 
  // The values a word may take, by key.
@@ -42,11 +45,12 @@
 +    {"crt_filter", {"off", "lottes-fast", "royale"}},
 +    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
 +    {"language", {"japanese", "english"}},
++    {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
 +    {"rank_hud", {"off", "number", "graph", "both"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
 
  // The range a number may take, by key.
-@@ -196,7 +217,7 @@
+@@ -196,7 +221,7 @@
      for (auto& [name, keys] : values_) {
          std::string added;
          for (auto& key : order_.at(name))
@@ -1210,7 +1214,7 @@
 +    if (terra_replay::mode == terra_replay::Mode::Record) {
 +        try {
 +            terra_replay::tape.fields = uint32_t(std::max<uint64_t>(1, sat_vblanks()));
-+            terra_replay::write(terra_replay::destination, terra_replay::tape);
++            terra_replay::finish_recording();
 +        } catch (const std::exception& error) {
 +            std::fprintf(stderr, "Replay export failed: %s\n", error.what());
 +            std::_Exit(2);

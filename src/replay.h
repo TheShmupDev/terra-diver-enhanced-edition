@@ -1,7 +1,9 @@
 // Portable replays store power-on options and digital pad changes by video field.
 // Integers are little endian. Enhanced (v2) adds one rules byte to the v1 header.
 #pragma once
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -142,3 +144,57 @@ inline void write(const fs::path& path, const Tape& run) {
     fs::remove(staging, ignored);
 }
 } // namespace terra_replay
+
+namespace terra_replay {
+// Automatic recordings use the same power-on state and input format as manual
+// recordings. Each checkpoint is a complete, independently verifiable tape.
+inline fs::path score_queue, local_save;
+inline uint16_t last_score_scene = 0xffff;
+inline uint32_t best_score = 0, queued_score = 0;
+inline bool score_started = false, score_selected = false, score_played = false;
+
+inline void queue_score(uint32_t field) {
+    if (score_queue.empty() || best_score <= queued_score || tape.assisted_input) return;
+    tape.fields = field;
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    try {
+        for (unsigned i = 0;; ++i) {
+            auto folder = score_queue / (std::to_string(stamp) + "-" + std::to_string(i));
+            if (!fs::create_directory(folder)) continue;
+            try {
+                write(folder / "run.tdr", tape);
+            } catch (...) {
+                std::error_code ignored;
+                fs::remove(folder, ignored);
+                throw;
+            }
+            queued_score = best_score;
+            break;
+        }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "Cannot queue online highscore: %s\n", e.what());
+    }
+}
+
+inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8_t ship, uint16_t pad) {
+    if (scene == 0x0200 && last_score_scene != scene) score_started = false;
+    last_score_scene = scene;
+    const auto screen = scene >> 8;
+    if (screen == 2 || screen == (tape.arcade ? 7 : 9) || screen == 14 || screen == 15) {
+        if (score_selected) queue_score(field);
+        score_selected = score_played = false;
+        score_started = screen == 2 && (score_started ||
+                                        (pad & (tape.arcade ? 0x0800 : 0x0c00)));
+    } else if (screen == (tape.arcade ? 10 : 11)) {
+        score_selected = score_started;
+    } else if (score_selected && scene == 0x0602 && ship >= 1 && ship <= 4) {
+        score_played |= (pad & (tape.arcade ? 0xf710 : 0xf708)) != 0;
+        if (score_played && points > best_score) best_score = points;
+    }
+}
+
+inline void finish_recording() {
+    if (score_queue.empty()) write(destination, tape);
+    else queue_score(tape.fields);
+}
+}

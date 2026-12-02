@@ -1,4 +1,5 @@
 // Optional host overlay. The game loads its 8x8 text tiles and HUD palette from the disc.
+#include "rank_location.h"
 #include <array>
 #include <cstdio>
 
@@ -6,10 +7,11 @@ enum class RankDisplay { Off, Number, Graph, Both };
 static const char* const rank_values[] = {"off", "number", "graph", "both"};
 static const char* const rank_names[] = {"Off", "Number", "Graph", "Both"};
 static RankDisplay rank_display;
+static terra_rank::Location rank_location;
 static Frame* rank_source;
 static constexpr int rank_width = 104, rank_height = 8;
 static std::array<uint32_t, rank_width * rank_height * 4> rank_underlay;
-static bool rank_painted;
+static int rank_saved_origin, rank_saved_pitch;
 
 struct RankHistory {
     const SH2Module* stage = nullptr;
@@ -85,29 +87,46 @@ static void observe_rank() {
 
 bool vdp2_rank_palette(bool game_over_fade, uint32_t (&palette)[16]);
 
+void vdp2_remove_hi_score(Frame& picture);
+
 static void paint_rank(Frame& input) {
     if (input.w < 256 || input.h < 192) return;
     const int sx = input.w >= 640 ? 2 : 1, sy = input.h >= 384 ? 2 : 1;
-    const int left = std::max(4, (input.w / sx - 304) / 2);
-    const int top = input.h / sy - 16;  // Same baseline as CREDITS.
-    const int pitch = rank_width * sx;
-    const int origin = top * sy * input.w + left * sx;
+    // A paused field still contains the previous overlay, possibly at another position.
+    if (rank_saved_pitch) {
+        for (int y = 0; y < rank_height * sy; ++y)
+            std::copy_n(rank_underlay.data() + y * rank_saved_pitch, rank_saved_pitch,
+                        input.px.data() + rank_saved_origin + y * input.w);
+        rank_saved_pitch = 0;
+    }
     // Dispatcher phase 2 includes play and the continue countdown. Phase 6
     // fades that playfield out, then phases 7 and 8 show the GAME OVER art.
     const unsigned game_phase = ld8(rank_scene + 1);
     uint32_t palette[16];
     const bool showing = rank_display != RankDisplay::Off && rank_history.visible &&
                          (game_phase == 2 || game_phase == 6) && vdp2_rank_palette(game_phase == 6, palette);
-    // Keep just the pixels behind the HUD for a live menu toggle on a paused field.
-    // A new field arrives already composed; it needs no restoration.
-    for (int y = 0; y < rank_height * sy; ++y) {
-        uint32_t* pixels = input.px.data() + origin + y * input.w;
-        uint32_t* saved = rank_underlay.data() + y * pitch;
-        if (rank_painted) std::copy_n(saved, pitch, pixels);
-        else if (showing) std::copy_n(pixels, pitch, saved);
-    }
-    rank_painted = showing;
     if (!showing) return;
+
+    char label[9];
+    const int label_width = 8 * std::snprintf(label, sizeof label, "RANK %u", unsigned(rank_history.current));
+    constexpr int graph_width = 39;
+    const int content = rank_display == RankDisplay::Both ? rank_width :
+                        rank_display == RankDisplay::Number ? label_width : graph_width;
+    const int field_width = input.w / sx;
+    const int margin = std::max(4, (field_width - 304) / 2);
+    const bool centered = rank_location == terra_rank::TopCenter;
+    const int left = centered ? (field_width - content) / 2 :
+                     rank_location == terra_rank::BottomRight ? field_width - margin - content : margin;
+    const int top = centered ? 0 : input.h / sy - 16;
+    // Even the graph alone replaces the entire eight-tile HI-SCORE heading.
+    const int saved_width = centered ? std::max(64, content) : content;
+    const int saved_left = centered ? (field_width - saved_width) / 2 : left;
+    rank_saved_origin = top * sy * input.w + saved_left * sx;
+    rank_saved_pitch = saved_width * sx;
+    for (int y = 0; y < rank_height * sy; ++y)
+        std::copy_n(input.px.data() + rank_saved_origin + y * input.w, rank_saved_pitch,
+                    rank_underlay.data() + y * rank_saved_pitch);
+    if (centered) vdp2_remove_hi_score(input);
     auto dot = [&](int x, int y, unsigned ink) {
         const int at = (top + y) * sy * input.w + (left + x) * sx;
         for (int row = 0; row < sy; ++row)
@@ -115,8 +134,6 @@ static void paint_rank(Frame& input) {
     };
     const bool number = rank_display != RankDisplay::Graph;
     if (number) {
-        char label[9];
-        std::snprintf(label, sizeof label, "RANK %u", unsigned(rank_history.current));
         for (int i = 0; label[i]; ++i) {
             const auto* tile = g_vdp2_vram + 0x74000 + unsigned(label[i]) * 32;
             for (int y = 0; y < 8; ++y) {
@@ -132,7 +149,7 @@ static void paint_rank(Frame& input) {
 
     // One minute of gameplay, with the newest value at the right edge. Quantizing
     // the vertical bounds keeps small rank changes legible without a labelled axis.
-    const int x0 = number ? 65 : 0, width = 39;
+    const int x0 = number ? 65 : 0, width = graph_width;
     int low = rank_history.current, high = low;
     for (unsigned i = 0; i < rank_history.count; ++i) {
         const int value = rank_history.ago(i);
@@ -164,22 +181,20 @@ static void paint_rank(Frame& input) {
 // Called on the software scanout after the raw movie and QA capture, before SDL presents it.
 void terra_rank_field(Frame& picture) {
     rank_source = &picture;
-    rank_painted = false;
+    rank_saved_pitch = 0;
     if (rank_display == RankDisplay::Off) return;
     observe_rank();
     paint_rank(picture);
 }
 
 static void load_rank_display() {
+    rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
     const auto value = g_settings.get("display", "rank_hud");
     const auto it = std::find(std::begin(rank_values), std::end(rank_values), value);
     rank_display = it == std::end(rank_values) ? RankDisplay::Off : RankDisplay(it - std::begin(rank_values));
 }
 
-static void set_rank_display(int choice) {
-    rank_display = RankDisplay(choice);
-    if (rank_display == RankDisplay::Off) rank_history = {};
-    else observe_rank();
+static void refresh_rank() {
     if (rank_source) {
         paint_rank(*rank_source);
         g_last = rank_source;
@@ -187,6 +202,26 @@ static void set_rank_display(int choice) {
         if (!active_crt && g_tex && g_tex_w == g_last->w && g_tex_h == g_last->h)
             SDL_UpdateTexture(g_tex, nullptr, g_last->px.data(), g_last->w * 4);
     }
+}
+
+static void set_rank_display(int choice) {
+    rank_display = RankDisplay(choice);
+    if (rank_display == RankDisplay::Off) rank_history = {};
+    else observe_rank();
+    refresh_rank();
     g_settings.set("display", "rank_hud", rank_values[choice]);
     host_settings_save();
+}
+
+static void set_rank_location(int choice) {
+    const auto previous = rank_location;
+    rank_location = terra_rank::Location(choice);
+    g_settings.set("display", "rank_hud_location", terra_rank::locations[choice]);
+    if (!host_settings_save()) {
+        rank_location = previous;
+        g_settings.set("display", "rank_hud_location", terra_rank::locations[previous]);
+        host_notify("Rank HUD location could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    refresh_rank();
 }

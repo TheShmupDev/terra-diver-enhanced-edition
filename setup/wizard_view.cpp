@@ -37,10 +37,11 @@ void Wizard::draw() {
 
     const bool playable = has_arcade || has_saturn;
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
+    const bool first_setup = preferences.get("online", "automatic_scores", "").empty();
     const bool back = !busy && playable && page != Page::Ready && page != Page::Controls &&
                       !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) &&
                       (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false));
-    Page destination = back ? (page == Page::OnlineReplays ? Page::Replays : Page::Ready) : page;
+    Page destination = back ? ((page == Page::OnlineReplays || page == Page::LeaderboardSettings) ? Page::Replays : Page::Ready) : page;
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Files, "Files"}, {Page::Controls, "Controls"},
                             {Page::Picture, "Picture & sound"}, {Page::Replays, "Replays"},
@@ -49,10 +50,11 @@ void Wizard::draw() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 8});
     bool first = true;
     for (const auto &tab : tabs) {
+        if (first_setup) break;
         if (!playable && tab.page != Page::Files && tab.page != Page::Experimental && tab.page != Page::Replays) continue;
         if (!first) ImGui::SameLine();
         first = false;
-        const bool selected = page == tab.page || (tab.page == Page::Replays && page == Page::OnlineReplays);
+        const bool selected = page == tab.page || (tab.page == Page::Replays && (page == Page::OnlineReplays || page == Page::LeaderboardSettings));
         ImGui::BeginDisabled(busy && tab.page != page);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
@@ -72,16 +74,22 @@ void Wizard::draw() {
     ImGui::Dummy({0, 5});
     ImGui::PushID(static_cast<int>(page));
     ImGui::BeginChild("content", {0, 0}, ImGuiChildFlags_NavFlattened);
-    if (focus_content && page != Page::Controls) {
+    if (focus_content) {
         ImGui::SetKeyboardFocusHere();
         if (page == Page::Ready) ImGui::SetNavCursorVisible(true);
         focus_content = false;
     }
-    switch (page) {
+    if (first_setup)
+        score_setup();
+    else switch (page) {
     case Page::Files: files_page(); break;
     case Page::Controls: controls_page(); break;
     case Page::Picture: picture_page(); break;
     case Page::Ready: ready_page(); break;
+    case Page::LeaderboardSettings:
+        score_setup();
+        if (!feedback.empty()) body_text(feedback, mint);
+        break;
     case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
     case Page::Experimental: experimental_page(); break;

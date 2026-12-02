@@ -63,7 +63,7 @@ def check(binary, cue, screenshot=None):
 
             def menu():
                 key('Escape')
-                for _ in range(5):  # Slot, Save, Load, Picture, Controls.
+                for _ in range(6):  # Practise, Slot, Save, Load, Picture, Controls.
                     key('Down')
                 key('Return')
 
@@ -110,7 +110,7 @@ def check(binary, cue, screenshot=None):
                         win = next(
                             w
                             for w in x.screen().root.query_tree().children
-                            if w.get_wm_name() == 'Terra Diver'
+                            if (w.get_wm_name() or '').startswith('Terra Diver')
                         )
                         win.set_input_focus(X.RevertToParent, X.CurrentTime)
                         x.sync()
@@ -148,6 +148,7 @@ def check(binary, cue, screenshot=None):
 
                         if launch == 0:
                             key('Escape')
+                            key('Down')  # Practise setup.
                             key('Down')  # Slot selector on the main pause menu.
                             key('Page_Down')
                             assert ini()['game']['save_slot'] == '11'
@@ -160,7 +161,7 @@ def check(binary, cue, screenshot=None):
                             key('Return')
                             wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
                             key('Escape')
-                            for _ in range(3):
+                            for _ in range(4):
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)
@@ -171,23 +172,39 @@ def check(binary, cue, screenshot=None):
                                 pixels = win.get_image(0, 0, bounds.width, bounds.height, X.ZPixmap, 0xFFFFFFFF).data
                                 Image.frombytes('RGB', (bounds.width, bounds.height), pixels, 'raw', 'BGRX').save(screenshot)
                             original = settings.read_bytes()
-                            key('F12')
+                            key('x')  # Browsing never binds a key.
                             assert settings.read_bytes() == original
-                            key('x')  # Fire takes Bomb's key. Bomb gets the old Fire key.
-                            assert ini()['keyboard']['a'] == 'X, V' and ini()['keyboard']['b'] == 'Z'
-                            key('z')  # Keeping Bomb's current binding also advances.
-                            key('h', X.KeyPress)
-                            time.sleep(.7)  # A held key must not fill later rows.
-                            key('h', X.KeyRelease)
-                            assert ini()['keyboard']['c'] == 'H'
-                            key('j')
-                            assert ini()['keyboard']['l'] == 'J'
-                            press(8, slot=1)
+                            key('Return')  # Quick Setup has initial focus.
+                            key('u')
+                            key('Escape')
+                            assert settings.read_bytes() == original
+                            key('Return')
+                            key('F12')  # Reserved keys never advance.
+                            key('u', X.KeyPress)
+                            time.sleep(.7)
+                            key('u', X.KeyRelease)
+                            key('u')  # A duplicate is rejected too.
+                            for name in ('n', 'Left', 'Right', 'x', 'z', 'h', 'j'):
+                                key(name)
+                            assert settings.read_bytes() == original
+                            blocked_write = work / 'settings.ini.new'
+                            blocked_write.mkdir()
+                            key('Return')
+                            assert settings.read_bytes() == original
+                            blocked_write.rmdir()
+                            key('Return')  # Retry Start without repeating the first eight bindings.
+                            kb = ini()['keyboard']
+                            assert [kb[k] for k in ('up', 'down', 'a', 'b', 'c', 'l')] == ['U', 'N', 'X, V', 'Z', 'H', 'J']
+                            finished = settings.read_bytes()
+                            key('p')
+                            assert settings.read_bytes() == finished
+                            key('Return')
+                            press(8, slot=1)  # Only the selected pad can participate.
+                            for button in (8, 12, 13, 14, 2, 0, 1, 9):
+                                press(button)
                             assert not pad_profile()
-                            pad('t', 1)  # Start takes the right trigger.
                             pad('t', 1)
                             pad('t', 0)
-                            press(8)  # Move up takes a right stick click.
                             profile, = pad_profile()
                             assert ini()[profile]['start'] == 'righttrigger'
                             assert ini()[profile]['up'] in ('rightstick', 'right_stick')
@@ -202,16 +219,18 @@ def check(binary, cue, screenshot=None):
                             key('z', X.KeyRelease)
                             received('START', lambda: pad('t', 1))
                             pad('t', 0)
-                            # Open, skip a row with the stick and assign using only the pad.
+                            # Change one binding using only the pad. Swap with Move down.
                             press(4)
-                            for _ in range(5):
+                            for _ in range(6):
                                 pad('v', 120)
                                 pad('v', 0)
                             press(0)
-                            pad('v', 120)
-                            pad('v', 110)
-                            pad('v', 0)
-                            press(12)  # D-pad down is bindable while a row is selected.
+                            for _ in range(3):  # Device selector, Shot, Bomb.
+                                press(12)
+                            press(0)
+                            press(12)
+                            press(14)
+                            press(0)
                             profile, = pad_profile()
                             assert ini()[profile]['b'] in ('dpdown', 'dpad_down')
                             press(4)
@@ -225,6 +244,8 @@ def check(binary, cue, screenshot=None):
                             click(690, 96)
                             cell(0, True)
                             press(8, slot=1)
+                            key('Right')  # Confirm the swap with Practise.
+                            key('Return')
                             assert len(pad_profile()) == 2
                             pad('-', slot=1)
                             pad('+', slot=1)
@@ -234,10 +255,14 @@ def check(binary, cue, screenshot=None):
                             menu()
                             cell(13)
                             key('i')
-                            key('o')  # The next row is Load state.
+                            cell(14)
+                            key('o')
                             cell(13, True)
                             press(7)  # Left stick click.
-                            press(8)  # Right stick click.
+                            cell(14, True)
+                            press(8)  # Swap with Move up.
+                            key('Right')
+                            key('Return')
                             assert ini()['keyboard']['save_state'] == 'I'
                             assert ini()['keyboard']['load_state'] == 'O'
                             resume()
@@ -250,7 +275,7 @@ def check(binary, cue, screenshot=None):
                             wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
                             key('F2')
                             key('Left')  # Wrap from stage 1 to stage 6.
-                            for _ in range(8):  # Stage through After section, then Start.
+                            for _ in range(5):  # Stage, Section, Ship, Loadout and After section.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Practising stage 6' in log.read_text(), game, 15)
@@ -270,6 +295,7 @@ def check(binary, cue, screenshot=None):
                             previous = settings.read_bytes()
                             blocked_write = work / 'settings.ini.new'
                             blocked_write.mkdir()
+                            cell(0)
                             key('g')
                             assert settings.read_bytes() == previous
                             blocked_write.rmdir()
@@ -278,6 +304,7 @@ def check(binary, cue, screenshot=None):
                             cell(16)
                             key('k')
                             assert ini()['keyboard']['next_slot'] == 'K'
+                            cell(17)
                             key('F2')  # Keep the practise shortcut on the last row.
                             finished = settings.read_bytes()
                             key('p')  # Finishing the last row must not restart assignment.
@@ -306,4 +333,4 @@ if __name__ == '__main__':
     cli.add_argument('--screenshot', type=Path)
     args = cli.parse_args()
     check(args.binary, args.cue, args.screenshot)
-    print('Passed direct assignment, row advance, swaps, exit, reconnect, reset, persistence and live game input.')
+    print('Passed Quick Setup, cancellation, manual edits, swaps, reconnect, reset, persistence and live game input.')

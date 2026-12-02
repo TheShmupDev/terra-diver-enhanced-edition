@@ -4,7 +4,7 @@ On **Files**, choose **Download both editions**, download one edition, or import
 
 Under **Replays → Online leaderboard**, choose **Watch** beside a high score or the Stage 1 sample. The launcher downloads the replay, plays it and keeps a copy for later. You can watch with uploads turned off.
 
-Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. Leaderboards, replay uploads and score uploads start off. To submit a score, allow both uploads and choose to include the score when sharing a recording.
+Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. During setup, leave **Online highscores** on and enter a public leaderboard name, or turn it off to play locally. Press **Play** as usual. When you reach rankings or exit, the launcher sends your new session highscore and replay for verification. Pending uploads retry when the launcher is online. Change your name or disable automatic submissions on **Experimental**.
 
 ## Download sources
 

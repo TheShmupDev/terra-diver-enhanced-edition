@@ -1,5 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import client from './poll.client.txt';
+import siteStyle from '../style.css';
+import homeEthos from '../home-ethos.html';
+import gameGuide from '../terra-diver-guide.html';
+import howToPlay from '../terra-diver-how-to-play.html';
 import gameFeatures from '../features.html';
 import rankHud from '../assets/terra-diver-rank-hud.png';
 import rankStyle from '../assets/rank-hud.css';
@@ -67,8 +71,7 @@ function ballot(env, selected) {
     const checking = env.POLL_BOT_CHECK !== 'off';
     const options = Array.from(games, ([id, name]) =>
         `<button name="choice" value="${id}" aria-pressed="${id === selected}"><span class="choice-title">${name}${id === selected ? ' <small>Your vote</small>' : ''}</span></button>`).join('');
-    return `<h2 class="bar" id="poll-title">Vote for the next shmup recomp</h2><div class="panel">
-<p>Mars Matrix is next in line. Which shmup should we recompile after it?</p>
+    return `<h2 class="bar" id="poll-title">Which shmup should follow Mars Matrix?</h2><div class="panel">
 <form method="post" action="${path}" ${checking ? `data-poll-key="${env.TURNSTILE_SITE_KEY}"` : ''}>
 <p>Voting saves a cookie so you can change your choice. <a href="/privacy#voting">How voting works</a></p>
 <div class="choices">${options}</div><p><button name="choice" value="results">Just show me results</button></p>
@@ -127,6 +130,11 @@ const pollWorker = {
             (request.method === 'GET' || request.method === 'HEAD')) {
             url.searchParams.set('v', 'enhanced-replays-2');
             return new Response(null, {status: 307, headers: {Location: url.href, 'Cache-Control': 'no-store'}});
+        }
+        if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
+            return new Response(request.method === 'HEAD' ? null : siteStyle, {
+                headers: {'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache'}
+            });
         }
         if (url.pathname === '/assets/terra-diver-rank-hud.png') {
             return new Response(request.method === 'HEAD' ? null : rankHud, {headers: {'Content-Type': 'image/png'}});
@@ -201,6 +209,7 @@ export default {
         const game = pathname === '/games/terra-diver';
         const gameTitle = 'Terra Diver Enhanced Edition';
         const setText = value => ({element(el) { el.setInnerContent(value); }});
+        const replaceHtml = value => ({element(el) { el.replace(value, {html: true}); }});
         let title = '';
         const rewriter = new HTMLRewriter()
             .on('head', {element(head) {
@@ -221,7 +230,8 @@ export default {
             .on('header.mast nav a[href="/games/terra-diver"]', setText(gameTitle))
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
         if (home) {
-            rewriter.on('article#terra-diver-rankings', {element(el) { el.replace(releaseStory, {html: true}); }})
+            rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory))
+                .on('section#ethos', replaceHtml(homeEthos))
                 .on('main > h1', {element(el) { el.setInnerContent('Home'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
         }
@@ -231,14 +241,10 @@ export default {
         }
         if (game) {
             rewriter.on('main > h1', setText(gameTitle))
-                .on('#setup > h2', setText('Download and set up ' + gameTitle))
-                .on('#setup .download', setText('Download ' + gameTitle + ' (native)'))
-                .on('#setup a[href="#faq"]', setText(gameTitle + ' FAQ'))
-                .on('#faq > h2', setText(gameTitle + ' FAQ'))
-                .on('#setup .panel > ol', {element(steps) {
-                steps.before('<link rel="stylesheet" href="/assets/terra-diver-release.css"><div class="release-story">', {html: true});
-                steps.after('<img src="/assets/terra-diver.webp" width="352" height="224" loading="lazy" alt="A player ship fires at a broad-winged enemy aircraft in Terra Diver."></div>', {html: true});
-            }}).on('section#features', {element(el) { el.replace(gameFeatures, {html: true}); }});
+                .on('section#setup', replaceHtml(gameGuide))
+                .on('section#faq', {element(el) { el.remove(); }})
+                .on('section#features', replaceHtml(gameFeatures))
+                .on('section#how-to-play', replaceHtml(howToPlay));
         }
         return rewriter.transform(response);
     }

@@ -39,6 +39,7 @@ void Wizard::load_choices() {
     reduce_saturn_input_lag = preferences.get("display", "early_sprites", "true") == "true";
     reduce_arcade_sprite_lag = preferences.get("display", "arcade_early_sprites", "true") == "true";
     preview_sprites = preferences.get("display", "preview_sprites", "true") == "true";
+    rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
     for (int i = 0; i < 3; ++i) {
         if (preferences.get("display", "vsync", "off") == sync_ids[i])
@@ -65,6 +66,7 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     const bool interrupted = state == "active" && (!has_saturn || !has_arcade);
     show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
     load_choices();
+    load_score_setup();
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
     for (int i = 0; i < count; ++i)
@@ -73,6 +75,7 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
 }
 
 Wizard::~Wizard() {
+    if (score_upload.valid()) score_upload.wait();
     if (replay_transfer.valid()) {
         auto result = replay_transfer.get();
         std::error_code ignored;
@@ -99,10 +102,12 @@ void Wizard::show_page(Page next_page) {
     page = next_page;
     feedback.clear();
     error_message.clear();
+    if (page == Page::LeaderboardSettings) load_score_setup();
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;
-    binding_index = page == Page::Controls ? control_rows().front().binding : -1;
+    binding_index = -1;
+    quick_controls.cancel();
     binding_gamepad = false;
     if (page == Page::Controls) {
         for (int i = 0; i < 2; ++i)
@@ -144,6 +149,7 @@ bool Wizard::save_options() {
         preferences.set("display", "vsync", sync_ids[vsync]);
         preferences.set("display", "crt_filter", crt_ids[crt]);
         preferences.set("display", "rank_hud", rank_ids[rank]);
+        preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
         preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
         preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
@@ -237,6 +243,16 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const auto replay_path = replay.u8string();
     if (!replay.empty())
         argv.insert(argv.end(), {record ? "--record-replay" : "--play-replay", replay_path.c_str()});
+    const auto queue = preferences.score_queue().u8string();
+    if (replay.empty() && !queue.empty()) {
+        std::error_code error;
+        fs::create_directories(fs::u8path(queue), error);
+        if (error) {
+            error_message = "Cannot save pending highscores. Check the saves folder or turn off online highscores.";
+            return;
+        }
+        argv.insert(argv.end(), {"--ranked-replays", queue.c_str()});
+    }
     if (enhanced) argv.push_back("--enhanced");
     if (ship) argv.push_back("--oubu");
     if (ship && !arcade) {

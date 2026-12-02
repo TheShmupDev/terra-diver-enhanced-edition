@@ -197,6 +197,7 @@ def terra_diver(db, query):
 
 def homepage(db, voter):
     home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", (ROOT / "terra-diver-release.html").read_text())
+    home = home.replace("<!-- home-ethos -->", (ROOT / "home-ethos.html").read_text())
     return page("Home", home + poll.section(db, voter))
 
 

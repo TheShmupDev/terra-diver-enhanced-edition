@@ -35,11 +35,12 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
         if (!oubu && !roster::library.empty()) roster::load(roster::library);
         for (size_t i = 1; i < args.size(); ++i) {
             const std::string_view flag(args[i]);
-            if (flag != "--record-replay" && flag != "--play-replay") continue;
+            if (flag != "--record-replay" && flag != "--play-replay" && flag != "--ranked-replays") continue;
             if (mode != Mode::Off || i + 1 == args.size())
                 throw std::runtime_error("Choose one replay action and file.");
-            mode = flag == "--record-replay" ? Mode::Record : Mode::Play;
+            mode = flag == "--play-replay" ? Mode::Play : Mode::Record;
             destination = fs::u8path(args[i + 1]);
+            if (flag == "--ranked-replays") score_queue = destination;
             args.erase(args.begin() + i, args.begin() + i + 2);
             --i;
         }
@@ -62,6 +63,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                     (arg == "--cheat" && !arcade && oubu) ||
                     (mode == Mode::Record && (arg == "--input" || arg == "--vblanks" || arg == "--virtual-input"))) {
                     if (++i < args.size()) {
+                        if (!score_queue.empty() && arg == "--save") local_save = fs::u8path(args[i]);
                         if (arg == "--vblanks") {
                             const auto requested = std::stoull(args[i]);
                             if (requested && requested < limit) limit = requested;
@@ -82,8 +84,10 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                 tape.enhanced = enhanced::active;
             }
             options = {"--save", "-", "--clock", "1997-01-28T12:00:00"};
-            options.push_back("--vblanks");
-            options.push_back(std::to_string(mode == Mode::Play ? tape.fields : limit));
+            if (score_queue.empty()) {
+                options.push_back("--vblanks");
+                options.push_back(std::to_string(mode == Mode::Play ? tape.fields : limit));
+            }
             for (auto& arg : options) args.push_back(arg.data());
         }
         const int count = int(args.size());

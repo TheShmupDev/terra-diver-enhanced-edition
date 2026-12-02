@@ -1,5 +1,4 @@
 #include "wizard.h"
-#include "../src/desktop/control_assignment.h"
 #include <algorithm>
 #include <sstream>
 
@@ -23,6 +22,10 @@ std::string Wizard::friendly_pad(SDL_Gamepad *pad, const std::string &value) con
     if (value == "righttrigger")
         return "Right trigger";
     auto b = SDL_GetGamepadButtonFromString(value.c_str());
+    if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) return "D-pad up";
+    if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) return "D-pad down";
+    if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT) return "D-pad left";
+    if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) return "D-pad right";
     if (b == SDL_GAMEPAD_BUTTON_LEFT_STICK)
         return "Left stick click (L3)";
     if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)
@@ -63,7 +66,8 @@ int Wizard::pad_input(const std::string &name) {
 }
 
 std::vector<Wizard::ControlRow> Wizard::control_rows() const {
-    std::vector<ControlRow> rows{{0, "Start"}, {1, "Fire / lock-on"}, {2, "Bomb"}, {3, "Switch web"}};
+    std::vector<ControlRow> rows{{4, "Up"}, {5, "Down"}, {6, "Left"}, {7, "Right"},
+                                 {1, "Shot / lock-on"}, {2, "Bomb"}, {3, "Radar switch"}, {0, "Start"}};
     if (has_saturn) rows.push_back({saturn_l, "Autofire (Saturn)"});
     if (has_arcade) {
         rows.push_back({10, "Autofire (arcade)"});
@@ -77,12 +81,16 @@ std::vector<Wizard::ControlRow> Wizard::control_rows() const {
 void Wizard::select_control(int binding, bool pad) {
     binding_index = binding;
     binding_gamepad = pad;
-    scroll_to_binding = true;
+    quick_controls.cancel();
     feedback.clear();
     error_message.clear();
 }
 
 void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
+    const bool guided = quick_controls.active();
+    if (guided) {
+        if (!quick_controls.capture(input, pad, feedback)) return;
+    } else if (binding_index < 0 || binding_gamepad != pad) return;
     const auto section = pad ? pad_section(id) : std::string("keyboard");
     // The arcade keyboard uses Saturn X for coin. The controller has its own coin binding.
     const int target = !pad && binding_index == coin_binding ? saturn_x : binding_index;
@@ -103,7 +111,20 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
         }
     }
     auto after = before;
-    terra_controls::assign(after, target, input);
+    if (guided) {
+        if (!quick_controls.apply(after, guest, quick_arcade)) {
+            error_message = "This edition is missing a control.";
+            return;
+        }
+    } else {
+        for (int i = 0; i < binding_count; ++i) {
+            if (i != target && std::find(before[i].begin(), before[i].end(), input) != before[i].end()) {
+                feedback = "That input is already assigned. Choose another.";
+                return;
+            }
+        }
+        terra_controls::assign(after, target, input);
+    }
     if (before != after) {
         auto next = preferences;
         for (int i = 0; i < binding_count; ++i) {
@@ -126,9 +147,8 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
             return;
         }
     }
-    auto rows = control_rows();
-    auto current = std::find_if(rows.begin(), rows.end(), [&](const ControlRow &r) { return r.binding == binding_index; });
-    select_control(current != rows.end() && ++current != rows.end() ? current->binding : -1, pad);
+    select_control(-1, pad);
+    feedback = guided ? "Quick Setup complete." : "Binding saved.";
 }
 
 void Wizard::handle_event(const SDL_Event &e) {
@@ -153,6 +173,11 @@ void Wizard::handle_event(const SDL_Event &e) {
     if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
         auto it = controllers.find(e.gdevice.which);
         if (it != controllers.end()) {
+            if (it == controllers.begin() && capturing_control() &&
+                (quick_controls.active() ? (quick_controls.step == 0 || quick_controls.gamepad) : binding_gamepad)) {
+                select_control(-1, false);
+                feedback = "Controller disconnected.";
+            }
             SDL_CloseGamepad(it->second);
             controllers.erase(it);
         }
@@ -161,10 +186,10 @@ void Wizard::handle_event(const SDL_Event &e) {
         return;
     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
         auto sc = e.key.scancode;
-        if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_AC_BACK ||
-            (binding_index < 0 && sc == SDL_SCANCODE_RETURN)) {
-            show_page(Page::Ready);
-        } else if (binding_index >= 0) {
+        if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_AC_BACK) {
+            if (capturing_control()) select_control(-1, false);
+            else show_page(Page::Ready);
+        } else if (capturing_control()) {
             if (sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12 ||
                 (sc == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) {
                 feedback = "Game shortcut. Try another key.";
@@ -177,19 +202,26 @@ void Wizard::handle_event(const SDL_Event &e) {
         auto id = axis ? e.gaxis.which : e.gbutton.which;
         if (controllers.empty() || id != controllers.begin()->first) return;
         if (axis) {
+            if (quick_controls.active() && (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)) {
+                const int direction = (e.gaxis.value > 20000) - (e.gaxis.value < -20000);
+                const bool horizontal = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX;
+                if (quick_controls.matches_stick(horizontal ? direction : 0, horizontal ? 0 : direction))
+                    assign_control(true, id, quick_controls.fixed_stick);
+                return;
+            }
             if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return;
             const int i = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
             if (e.gaxis.value < 8000) trigger_ready[i] = true;
             if (e.gaxis.value > 16384 && trigger_ready[i]) {
                 trigger_ready[i] = false;
-                if (binding_index >= 0) assign_control(true, id, SDL_GAMEPAD_BUTTON_COUNT + i);
+                if (capturing_control()) assign_control(true, id, SDL_GAMEPAD_BUTTON_COUNT + i);
             }
         } else {
             const auto b = e.gbutton.button;
-            if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE ||
-                (binding_index < 0 && (b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START))) {
-                show_page(Page::Ready);
-            } else if (binding_index >= 0) {
+            if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) {
+                if (capturing_control()) select_control(-1, false);
+                else show_page(Page::Ready);
+            } else if (capturing_control()) {
                 assign_control(true, id, b);
             }
         }

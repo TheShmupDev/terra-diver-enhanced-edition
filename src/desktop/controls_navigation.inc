@@ -18,7 +18,7 @@ static void reset_device() {
             next.set(profile, key, defaults.get(controller ? "gamepad" : "keyboard", key));
         }
     if (store(std::move(next))) selected_row = 0;
-    resetting = false;
+    mode = Mode::Browse;
 }
 
 struct Layout {
@@ -33,6 +33,7 @@ struct Layout {
     }
     SDL_FRect cell(int i, bool pad) const { return row(i, pad ? 448 : 230, 208); }
     SDL_FRect reset(bool pad) const { return box(pad ? 448 : 230, 564, 208, 36); }
+    SDL_FRect quick_button() const { return box(230, 16, 208, 34); }
     SDL_FRect back_button() const { return box(520, 16, 136, 34); }
     SDL_FRect device_button() const { return box(448, 52, 208, 32); }
     SDL_FRect confirm(bool yes) const { return box(yes ? 346 : 140, 321, 194, 38); }
@@ -43,21 +44,56 @@ static bool hits(SDL_FRect r, float x, float y) {
     return SDL_PointInRectFloat(&point, &r);
 }
 
-static void click(float x, float y) {
-    Layout layout;
-    if (hits(layout.back_button(), x, y)) {
+static void back() {
+    if (mode == Mode::Browse && !quick.active()) {
         menu_close();
         return;
     }
-    if (resetting) {
-        if (hits(layout.confirm(true), x, y)) reset_device();
-        else if (hits(layout.confirm(false), x, y)) resetting = false;
+    mode = Mode::Browse;
+    quick.cancel();
+    notice.clear();
+}
+
+static void activate() {
+    notice.clear();
+    if (selected_row == quick_row) quick.begin();
+    else if (selected_row == back_row) menu_close();
+    else if (selected_row == -1) cycle_device(1);
+    else if (selected_row == count) {
+        mode = Mode::Reset;
+        confirm_change = false;
+    } else {
+        if (keyboard_only(selected_row)) controller = false;
+        mode = Mode::Listen;
+    }
+}
+
+static void confirm() {
+    if (!confirm_change) back();
+    else if (mode == Mode::Reset) reset_device();
+    else if (!save_assignment(proposed_input, controller)) mode = Mode::Listen;
+}
+
+static void click(float x, float y) {
+    Layout layout;
+    if (mode == Mode::Reset || mode == Mode::Swap) {
+        if (hits(layout.confirm(true), x, y)) { confirm_change = true; confirm(); }
+        else if (hits(layout.confirm(false), x, y)) back();
+        return;
+    }
+    if (hits(layout.back_button(), x, y)) { back(); return; }
+    if (quick.active()) return;
+    if (hits(layout.quick_button(), x, y)) {
+        mode = Mode::Browse;
+        selected_row = quick_row;
+        activate();
         return;
     }
     if (hits(layout.device_button(), x, y) && g_pads.size() > 1) {
+        mode = Mode::Browse;
+        selected_row = -1;
         cycle_device(1);
         controller = true;
-        if (selected_row < 0 || selected_row >= count) selected_row = 0;
         return;
     }
     for (int i = 0; i <= count; ++i) {
@@ -66,42 +102,34 @@ static void click(float x, float y) {
             if (!hits(i == count ? layout.reset(pad) : layout.cell(i, pad), x, y)) continue;
             selected_row = i;
             controller = pad;
-            notice.clear();
-            resetting = i == count;
-            confirm_reset = false;
-            return;
-        }
-        if (i < count && hits(layout.row(i, 19, 203), x, y)) {
-            selected_row = i;
-            notice.clear();
+            activate();
             return;
         }
     }
 }
 
-// The stick can skip rows without consuming a digital button assignment.
 static void navigate(int dy, int dx, bool ok) {
-    if (resetting) {
-        if (dx) confirm_reset = dx > 0;
-        if (ok && confirm_reset) reset_device();
-        else if (ok) resetting = false;
+    if (quick.active()) {
+        // Only left-stick events reach navigate during capture. Its directions are fixed in play.
+        if (quick.matches_stick(dx, dy)) accept_input(quick.fixed_stick, true);
         return;
     }
-    if (ok) {
-        if (selected_row == back_row) menu_close();
-        else if (selected_row == count && (!controller || selected())) {
-            resetting = true;
-            confirm_reset = false;
-        } else if (selected_row < 0) cycle_device(1);
+    if (mode == Mode::Listen) return;
+    if (mode == Mode::Reset || mode == Mode::Swap) {
+        if (dx) confirm_change = dx > 0;
+        if (ok) confirm();
         return;
     }
-    if (dx && selected_row < 0) cycle_device(dx);
-    else if (dx) controller = dx > 0 && selected();
+    if (ok) { activate(); return; }
+    if (dx && selected_row == -1) cycle_device(dx);
+    else if (dx && selected_row >= 0 && selected_row <= count)
+        controller = dx > 0 && selected() && (selected_row == count || !keyboard_only(selected_row));
     if (dy) {
-        const int first = g_pads.size() > 1 ? -1 : 0;
         selected_row += dy;
-        if (selected_row < first) selected_row = back_row;
-        if (selected_row > back_row) selected_row = first;
+        if (selected_row == -1 && g_pads.size() < 2) selected_row += dy;
+        if (selected_row < quick_row) selected_row = back_row;
+        if (selected_row > back_row) selected_row = quick_row;
+        if (selected_row >= 0 && selected_row < count && keyboard_only(selected_row)) controller = false;
     }
     if (dx || dy) notice.clear();
 }
@@ -109,7 +137,11 @@ static void navigate(int dy, int dx, bool ok) {
 static bool event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_GAMEPAD_REMOVED && e.gdevice.which == device) {
         device = 0;
-        controller = resetting = false;
+        if (!quick.active() || !quick.step || quick.gamepad) {
+            quick.cancel();
+            mode = Mode::Browse;
+        }
+        controller = false;
         trigger_ready[0] = trigger_ready[1] = true;
         notice = "Controller disconnected.";
         return false;
@@ -125,12 +157,12 @@ static bool event(const SDL_Event& e) {
         click(e.tfinger.x * g_out_w, e.tfinger.y * g_out_h);
         return true;
     }
-    const bool capturing = !resetting && selected_row >= 0 && selected_row < count;
+    const bool capturing = mode == Mode::Listen || quick.active();
     if (e.type == SDL_EVENT_KEY_DOWN) {
         if (e.key.repeat) return true;
         const auto key = e.key.scancode;
         if (key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_AC_BACK)
-            menu_close();
+            back();
         else if (!capturing)
             navigate((key == SDL_SCANCODE_DOWN) - (key == SDL_SCANCODE_UP),
                      (key == SDL_SCANCODE_RIGHT) - (key == SDL_SCANCODE_LEFT),
@@ -158,7 +190,7 @@ static bool event(const SDL_Event& e) {
             }
         } else {
             const auto b = e.gbutton.button;
-            if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) menu_close();
+            if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) back();
             else if (capturing) accept_input(b, true);
             else navigate((b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (b == SDL_GAMEPAD_BUTTON_DPAD_UP),
                           (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT),

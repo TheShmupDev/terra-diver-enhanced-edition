@@ -11,6 +11,59 @@ std::string trim(const std::string &text) {
     auto first = text.find_first_not_of(" \t\r\n");
     return first == text.npos ? "" : text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
 }
+bool valid_board_name(const std::string& name) {
+    return !name.empty() && name.size() <= 20 && trim(name) == name &&
+           name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") == name.npos;
+}
+
+fs::path Preferences::score_queue() const {
+    const auto id = get("online", "automatic_scores", "");
+    if (!online_enabled("score_uploads") || !online_enabled("replay_uploads") ||
+        !valid_board_name(get("online", "board_name", "")) || id.empty() || id.size() > 20 ||
+        id.find_first_not_of("0123456789") != id.npos) return {};
+    return path.parent_path() / "pending-scores" / id;
+}
+
+bool Preferences::ranked_by_default() const {
+    if (get("online", "automatic_scores", "").empty())
+        return get("online", "replay_uploads", "true") == "true" &&
+               get("online", "score_uploads", "true") == "true";
+    return !score_queue().empty();
+}
+
+std::string Preferences::leaderboard_name() const {
+    const auto name = get("online", "board_name", "");
+    if (valid_board_name(name)) return name;
+    const auto legacy = get("replays", "pilot", "");
+    return valid_board_name(legacy) ? legacy : "";
+}
+
+void Preferences::save_leaderboard_profile(bool enabled, const std::string& name) {
+    if ((enabled || !name.empty()) && !valid_board_name(name))
+        throw std::runtime_error("Enter a leaderboard name of up to 20 letters, numbers, spaces, dots, underscores or hyphens.");
+    auto next = *this;
+    const bool first = get("online", "automatic_scores", "").empty();
+    const bool was_enabled = !score_queue().empty();
+    if (first || enabled != was_enabled) {
+        std::string id = "off";
+        if (enabled) {
+            const auto root = path.parent_path() / "pending-scores";
+            fs::create_directories(root);
+            do { id = std::to_string(SDL_GetPerformanceCounter()); }
+            while (!fs::create_directory(root / id));
+        }
+        next.set("online", "automatic_scores", id);
+        next.set("online", "replay_uploads", enabled ? "true" : "false");
+        next.set("online", "score_uploads", enabled ? "true" : "false");
+        if (!enabled || !first || get("online", "leaderboards", "").empty())
+            next.set("online", "leaderboards", enabled ? "true" : "false");
+    }
+    next.set("online", "board_name", name);
+    next.set("replays", "pilot", name);
+    next.save();
+    *this = std::move(next);
+}
+
 void write_settings_file(const fs::path &path, const std::string &data) {
     auto temp = path;
     temp += "." + std::to_string(SDL_GetPerformanceCounter()) + ".new";

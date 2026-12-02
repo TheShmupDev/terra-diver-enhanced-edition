@@ -163,6 +163,38 @@ def cartridge_credit(core, bios, rom, data, fields, folder):
     return credit
 
 
+def credit_report(data, original, native):
+    if not (original.ship and native.ship):
+        raise ValueError('Normal Stage 1 P1 gameplay was missing in one or both playbacks.')
+    matched_awards = 0
+    first = None
+    first_different_refresh = None
+    for a, b in zip_longest(original.awards, native.awards):
+        if a != b:
+            first = dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
+            first_different_refresh = min(award.refresh for award in (a, b) if award is not None)
+            break
+        matched_awards += 1
+
+    exact_through_stage = 0
+    if original.ship == native.ship:
+        for a, b in zip(original.clears, native.clears):
+            if a != b or (first_different_refresh is not None and first_different_refresh <= a.refresh):
+                break
+            exact_through_stage = a.stage
+
+    def summary(credit):
+        return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
+                    score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
+                    ending_refresh=credit.ending_refresh)
+
+    return dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=int.from_bytes(data[6:10], 'little'),
+                scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
+                matching_awards_before_first_difference=matched_awards, first_different_award=first,
+                score_exact_through_stage=exact_through_stage,
+                final_score_matched=original.score == native.score, exact=original == native)
+
+
 def compare(args):
     data = args.replay.read_bytes()
     # Stock ST-V permits the English translation and locally scripted controller tapes.
@@ -175,37 +207,23 @@ def compare(args):
         folder = Path(temp)
         native = native_credit(args.binary, args.cartridge, args.replay, fields, folder)
         original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder)
-    if not (original.ship and native.ship):
-        raise ValueError('Normal Stage 1 P1 gameplay was missing in one or both playbacks.')
-    matched_awards = 0
-    first = None
-    for a, b in zip_longest(original.awards, native.awards):
-        if a != b:
-            first = dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
-            break
-        matched_awards += 1
-
-    def summary(credit):
-        return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
-                    score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
-                    ending_refresh=credit.ending_refresh)
-
-    matched = original == native
-    report = dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=fields,
-                  scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
-                  matching_awards_before_first_difference=matched_awards, first_different_award=first,
-                  final_score_matched=original.score == native.score, exact=matched)
+    report = credit_report(data, original, native)
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
-    return matched and (not args.require_clear or original.outcome == 'stage 6 cleared')
+    if args.require_through_stage:
+        return report['score_exact_through_stage'] >= args.require_through_stage
+    return report['exact'] and (not args.require_clear or original.outcome == 'stage 6 cleared')
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'bios', 'rom', 'binary', 'cartridge', 'replay'):
         cli.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
-    cli.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
+    gate = cli.add_mutually_exclusive_group()
+    gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
+    gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',
+                      help='require both credits to clear stage N with matching scores and award timing up to its clear')
     cli.add_argument('--output', type=Path)
     raise SystemExit(0 if compare(cli.parse_args()) else 1)

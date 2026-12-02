@@ -31,12 +31,13 @@ def guide(platform=None):
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
             '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
             'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nSelect Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
+            '3. Play\nDuring setup, leave Online highscores on and enter your leaderboard name. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or turn this off in Experimental.\n'
+            'Select Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
-            'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link. To enter the leaderboard, also allow score uploads on Experimental, tick the score box when sharing and keep or edit your suggested pilot name.\n')
+            'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
 
 
 def make_kit(output):

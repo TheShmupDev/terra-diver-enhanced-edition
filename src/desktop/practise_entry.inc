@@ -1,7 +1,7 @@
 static void open_practise() {
     if (!practise_available() || g_quitting) return;
     practise_from_pause = g_menu_open;
-    if (player_state::can_capture()) {
+    if (!practise_options.ship && player_state::can_capture()) {
         const int port = ld8(roster::cursors()) ? 0 : 1;
         practise_options.ship = roster::pilot(port) ? 4 : ld8(roster::cursors() + port);
     }

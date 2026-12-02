@@ -67,19 +67,20 @@ int main(int argc, char **argv) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {
                     const bool capturing_binding =
-                        wizard.page == Page::Controls &&
+                        wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
                     wizard.handle_event(event);
                     if (!capturing_binding)
                         ImGui_ImplSDL3_ProcessEvent(&event);
                 }
+                wizard.poll_scores();
                 if (wizard.poll_running_game()) {
                     SDL_Delay(80);
                     continue;
                 }
                 wizard.poll_import();
                 const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-                if (wizard.page == Page::Controls) io.ConfigFlags &= ~navigation;
+                if (wizard.capturing_control()) io.ConfigFlags &= ~navigation;
                 else io.ConfigFlags |= navigation;
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();

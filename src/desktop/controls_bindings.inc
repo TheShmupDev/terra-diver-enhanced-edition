@@ -32,6 +32,33 @@ static std::vector<int> bindings(int action, bool pad) {
     return inputs;
 }
 
+static const char* face_name(const OpenPad* p, SDL_GamepadButton button) {
+    if (p) {
+        switch (SDL_GetGamepadButtonLabel(p->pad, button)) {
+        case SDL_GAMEPAD_BUTTON_LABEL_A:
+            return "A";
+        case SDL_GAMEPAD_BUTTON_LABEL_B:
+            return "B";
+        case SDL_GAMEPAD_BUTTON_LABEL_X:
+            return "X";
+        case SDL_GAMEPAD_BUTTON_LABEL_Y:
+            return "Y";
+        case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
+            return "Cross";
+        case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
+            return "Circle";
+        case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:
+            return "Square";
+        case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
+            return "Triangle";
+        default:
+            break;
+        }
+    }
+    const char* face[] = {"Bottom face", "Right face", "Left face", "Top face"};
+    return face[button];
+}
+
 static std::string name_of(int value, bool pad, bool display) {
     if (!pad) {
         if (value == SDL_SCANCODE_COMMA) return display ? "," : "Comma";
@@ -43,30 +70,7 @@ static std::string name_of(int value, bool pad, bool display) {
     const char* name = SDL_GetGamepadStringForButton(button);
     if (display) {
         if (button <= SDL_GAMEPAD_BUTTON_NORTH) {
-            if (auto* p = selected()) {
-                switch (SDL_GetGamepadButtonLabel(p->pad, button)) {
-                case SDL_GAMEPAD_BUTTON_LABEL_A:
-                    return "A";
-                case SDL_GAMEPAD_BUTTON_LABEL_B:
-                    return "B";
-                case SDL_GAMEPAD_BUTTON_LABEL_X:
-                    return "X";
-                case SDL_GAMEPAD_BUTTON_LABEL_Y:
-                    return "Y";
-                case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
-                    return "Cross";
-                case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
-                    return "Circle";
-                case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:
-                    return "Square";
-                case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
-                    return "Triangle";
-                default:
-                    break;
-                }
-            }
-            const char* face[] = {"Bottom face", "Right face", "Left face", "Top face"};
-            return face[value];
+            return face_name(selected(), button);
         }
         switch (button) {
         case SDL_GAMEPAD_BUTTON_DPAD_UP:
@@ -116,26 +120,61 @@ static bool store(Settings next) {
     return false;
 }
 
-static void accept_input(int value, bool pad) {
-    if (pad && keyboard_only(selected_row)) {
-        notice = "This cabinet switch uses the keyboard.";
-        return;
-    }
-    controller = pad;
+static bool save_assignment(int value, bool pad) {
     terra_controls::Bindings before;
     for (int i = 0; i < count; ++i)
         before.push_back(bindings(i, pad));
     auto after = before;
-    terra_controls::assign(after, selected_row, value);
+    if (quick.active()) {
+        if (!quick.apply(after, actions, arcade_layout)) {
+            notice = "This edition is missing a control.";
+            return false;
+        }
+    } else {
+        terra_controls::assign(after, selected_row, value);
+    }
     if (after != before) {
         Settings next = g_settings;
         const auto profile = section(pad);
         for (int i = 0; i < count; ++i)
             if (before[i] != after[i])
                 next.set(profile, action_key(i, pad), binding_list(after[i], pad, false));
-        if (!store(std::move(next))) return;
+        if (!store(std::move(next))) return false;
     }
-    do { ++selected_row; } while (pad && selected_row < count && keyboard_only(selected_row));
-    if (selected_row == count) selected_row = back_row;
-    notice.clear();
+    mode = Mode::Browse;
+    quick.cancel();
+    notice = g_settings_path.empty() ? "Applied for this session." : "Controls saved.";
+    return true;
+}
+
+static void accept_input(int value, bool pad) {
+    if (quick.active()) {
+        if (quick.capture(value, pad, notice)) save_assignment(value, pad);
+        return;
+    }
+    if (mode != Mode::Listen || pad != controller) return;
+    const auto current = bindings(selected_row, pad);
+    if (std::find(current.begin(), current.end(), value) != current.end()) {
+        mode = Mode::Browse;
+        notice = "Already assigned.";
+        return;
+    }
+    conflict_row = -1;
+    for (int i = 0; i < count; ++i) {
+        if (i == selected_row) continue;
+        const auto inputs = bindings(i, pad);
+        if (std::find(inputs.begin(), inputs.end(), value) != inputs.end()) {
+            if (conflict_row >= 0) {
+                notice = "Several actions use that input. Choose another.";
+                return;
+            }
+            conflict_row = i;
+        }
+    }
+    if (conflict_row < 0) save_assignment(value, pad);
+    else {
+        proposed_input = value;
+        confirm_change = false;
+        mode = Mode::Swap;
+    }
 }

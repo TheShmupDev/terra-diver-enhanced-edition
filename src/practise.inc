@@ -163,6 +163,7 @@ bool start(Options selected) {
         capture = nullptr;
         return request(Action::Retry);
     }
+    end_ranked_play();
     phase = Phase::Waiting;
     capture = begin_stage;
     return true;

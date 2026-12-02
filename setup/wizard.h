@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/desktop/state_shortcuts.h"
+#include "../src/desktop/control_assignment.h"
 
 #include "arcade.h"
 #include "ps_disc.h"
@@ -8,6 +9,7 @@
 #include "replay_online.h"
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
+#include "../src/desktop/rank_location.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
@@ -33,7 +35,7 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, Experimental };
+enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, LeaderboardSettings, Experimental };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -59,9 +61,15 @@ struct Wizard {
     void online_replays_page();
     void online_run_controls(const OnlineRun& run);
     std::string shared_link;
-    char pilot_name[21]{};
     bool submit_score = false;
-    std::string suggested_pilot;
+    bool automatic_scores = false;
+    char board_name[21]{};
+    std::future<ReplayTransfer> score_upload;
+    Uint64 next_score_check = 0;
+    std::string score_status;
+    void load_score_setup();
+    void score_setup();
+    void poll_scores();
     void poll_replay_transfer();
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;
@@ -79,6 +87,7 @@ struct Wizard {
     int volume = 85;
     int window_mode = terra_window::Windowed;
     bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
+    int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
     int vsync = 0, reflex = 2, crt = 0, rank = 0;
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
@@ -112,7 +121,9 @@ struct Wizard {
     std::vector<ControlRow> control_rows() const;
     void assign_control(bool pad, SDL_JoystickID id, int input);
     void select_control(int binding, bool pad);
-    bool scroll_to_binding = false;
+    terra_controls::QuickSetup quick_controls;
+    bool quick_arcade = true;
+    bool capturing_control() const { return binding_index >= 0 || quick_controls.active(); }
     bool quick_install = false;
     static constexpr Game install_order[] = {Game::Arcade, Game::Saturn};
     int install_step = 0;

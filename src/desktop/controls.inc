@@ -35,6 +35,11 @@ static constexpr Action actions[] = {{"a", "Fire / lock-on", B_A},
                                      {"z", "Saturn Z", B_Z},
                                      {"r", "Autofire (R)", B_R}};
 #endif
+#ifdef TERRA_STV
+static constexpr bool arcade_layout = true;
+#else
+static constexpr bool arcade_layout = false;
+#endif
 static constexpr int guest_count = int(std::size(actions));
 static constexpr int count = guest_count + terra_shortcuts::Count;
 static bool keyboard_only(int i) {
@@ -53,19 +58,34 @@ static const char* action_key(int i, bool pad) {
 static const char* action_label(int i) {
     return i < guest_count ? actions[i].label : terra_shortcuts::definitions[i - guest_count].label;
 }
-static bool active, controller, resetting, confirm_reset, trigger_ready[2];
+enum class Mode { Browse, Listen, Swap, Reset };
+static Mode mode;
+static terra_controls::QuickSetup quick;
+static bool active, controller, confirm_change, trigger_ready[2];
+static int proposed_input, conflict_row;
+static constexpr int quick_row = -2;
 static int selected_row;
 static constexpr int back_row = count + 1;
 static SDL_JoystickID last_pad, device;
 static std::string notice;
 static int stick_direction[kHostSlots][2];
 
+static const OpenPad* selected() {
+    if (auto* pad = open_pad(device)) return pad;
+    return g_pads.empty() ? nullptr : &g_pads.front();
+}
+
 // A deliberate tilt is one menu step. Small movements near the threshold
 // cannot repeatedly change a setting while the player is holding the stick.
 static bool stick_step(const SDL_GamepadAxisEvent& event, int& dx, int& dy) {
     if (event.axis != SDL_GAMEPAD_AXIS_LEFTX && event.axis != SDL_GAMEPAD_AXIS_LEFTY) return false;
     const int slot = g_slots.slot_of(event.which);
-    if (slot < 0 || (active && device && device != event.which)) return false;
+    if (slot < 0) return false;
+    if (active) {
+        const auto* pad = selected();
+        if (!pad || pad->id != event.which) return false;
+        device = pad->id;
+    }
     int& held = stick_direction[slot][event.axis == SDL_GAMEPAD_AXIS_LEFTY];
     if (std::abs(int(event.value)) < 8000) held = 0;
     const int direction = (event.value > 20000) - (event.value < -20000);
@@ -77,14 +97,10 @@ static bool stick_step(const SDL_GamepadAxisEvent& event, int& dx, int& dy) {
     return true;
 }
 
-static const OpenPad* selected() {
-    if (auto* pad = open_pad(device)) return pad;
-    return g_pads.empty() ? nullptr : &g_pads.front();
-}
-
 static void open() {
     active = true;
-    resetting = false;
+    mode = Mode::Browse;
+    quick.cancel();
     device = last_pad;
     controller = last_pad && open_pad(last_pad);
     if (const auto* p = selected()) {
@@ -94,7 +110,7 @@ static void open() {
     } else {
         trigger_ready[0] = trigger_ready[1] = true;
     }
-    selected_row = 0;
+    selected_row = quick_row;
     notice.clear();
 }
 

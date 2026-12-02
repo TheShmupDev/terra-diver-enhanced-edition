@@ -1,10 +1,10 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -632,10 +632,16 @@
+@@ -648,10 +648,16 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN };
-+enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
 +#include "stv/enhanced_options.h"
 +#include <bitset>
 +#include <optional>
@@ -19,7 +19,32 @@
 +static std::bitset<std::size(enhanced::options)> pending_enhancements;
  #include "state_shortcuts.inc"
  #include "practise_menu.inc"
-@@ -731,5 +737,8 @@
+@@ -661,5 +667,5 @@
+ static int choice_count(MenuId id) {
+     if (id == M_SHIP) return roster::enabled ? 4 : 3;
+-    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
++    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE || id == M_RANK_LOCATION) return 3;
+     if (id == M_RANK) return 4;
+     if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
+@@ -675,4 +681,5 @@
+     if (id == M_WINDOW_MODE) return terra_window::names[i];
+     if (id == M_LANGUAGE) return i ? "English" : "Japanese";
++    if (id == M_RANK_LOCATION) return terra_rank::location_names[i];
+     if (id == M_RANK) return rank_names[i];
+     if (id == M_CRT) return crt_names[i];
+@@ -689,4 +696,5 @@
+     if (id == M_WINDOW_MODE) return terra_window::current();
+     if (id == M_LANGUAGE) return g_settings.get("game", "language") == "english";
++    if (id == M_RANK_LOCATION) return int(rank_location);
+     if (id == M_RANK) return int(rank_display);
+     if (id == M_CRT) return active_crt;
+@@ -715,4 +723,5 @@
+         return;
+     }
++    if (id == M_RANK_LOCATION) { set_rank_location(i); return; }
+     if (id == M_RANK) { set_rank_display(i); return; }
+     if (id == M_CRT) {
+@@ -747,5 +756,8 @@
      case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
      case M_ONLINE_RANKINGS: return "Online leaderboards";
 -    case M_EXPERIMENTAL: return "Experimental";
@@ -29,7 +54,13 @@
 +    case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
      case M_SHIP: return "Ship";
      case M_PRACTISE_SETUP: return "Practise";
-@@ -758,6 +767,9 @@
+@@ -768,4 +780,5 @@
+     case M_CRT: return "TV filter";
+     case M_RANK: return "Show difficulty";
++    case M_RANK_LOCATION: return "Rank HUD location";
+     case M_OUBU: return "Fourth ship (Obu)";
+     case M_LANGUAGE: return "Language (restart required)";
+@@ -774,6 +787,9 @@
      case M_REFLEX: return "NVIDIA Reflex";
      case M_SAVES: return "Save files";
 -    case M_RESTART: return "Restart game";
@@ -41,7 +72,7 @@
 +        "Play ST-V Arcade" : "Play Enhanced Edition";
      case M_NO_SLOWDOWN: return "No slowdown";
      case M_QUIT: return "Quit";
-@@ -784,7 +796,17 @@
+@@ -800,11 +816,21 @@
          }
          if (player_state::practising) items.push_back({M_FINISH, Control::Action});
 -    } else if (experimental_screen) {
@@ -62,13 +93,18 @@
 +        if (pending_enhancements.any()) items.push_back({M_RESTART, Control::Action});
      } else if (g_video_options) {
          items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
-@@ -796,4 +818,5 @@
+                  {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
+-                 {M_EARLY_SPRITES, Control::Switch}};
++                 {M_RANK_LOCATION, Control::Choice}, {M_EARLY_SPRITES, Control::Switch}};
+         if (terra_early_sprites) items.push_back({M_PREVIEW_SPRITES, Control::Switch});
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+@@ -812,4 +838,5 @@
          items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
                   {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
 +        if (enhanced::active) items.push_back({M_BUG_FIXES, Control::Action});
          if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
          if (player_state::practising) {
-@@ -806,5 +829,6 @@
+@@ -822,5 +849,6 @@
          items.push_back({M_NO_SLOWDOWN, Control::Switch});
          items.push_back({M_RESTART, Control::Action});
 -        items.push_back({M_SWITCH_EDITION, Control::Action});
@@ -76,21 +112,21 @@
 +        if (roster::arcade || terra_session::other_installed) items.push_back({M_ARCADE_VARIANT, Control::Action});
          items.push_back({M_QUIT, Control::Action});
      }
-@@ -819,5 +843,5 @@
+@@ -835,5 +863,5 @@
      float y = l.panel.y + pad * u;
      l.title_y = y + 16 * u;
 -    if (experimental_screen || g_video_options || practise_screen)
 +    if (options_page || g_video_options || practise_screen)
          l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
      y += header * u;
-@@ -847,5 +871,5 @@
+@@ -863,5 +891,5 @@
      controls::active = false;
      practise_screen = false;
 -    experimental_screen = false;
 +    options_page.reset();
      g_video_options = false;
      g_menu_open = false;
-@@ -860,6 +884,6 @@
+@@ -876,6 +904,6 @@
          return;
      }
 -    if (experimental_screen || g_video_options) {
@@ -99,7 +135,7 @@
 +        options_page.reset();
          g_video_options = false;
          g_menu_at = g_video_parent_row;
-@@ -889,4 +913,18 @@
+@@ -905,4 +933,18 @@
  }
 
 +static void save_enhancement(MenuId id, bool enabled) {
@@ -118,7 +154,7 @@
 +}
  static void menu_activate(MenuId id) {
      switch (id) {
-@@ -912,6 +950,6 @@
+@@ -928,6 +970,6 @@
          break;
      }
 -    case M_EXPERIMENTAL:
@@ -127,7 +163,7 @@
 +        options_page = id;
          g_video_parent_row = g_menu_at;
          g_menu_at = 0;
-@@ -925,4 +963,8 @@
+@@ -941,4 +983,8 @@
      case M_RESUME: menu_close(); break;
      case M_SAVES: menu_quit(true); break;
 +    case M_ARCADE_VARIANT:
@@ -136,21 +172,25 @@
 +        break;
      case M_SWITCH_EDITION:
          if (!terra_session::other_installed) {
-@@ -936,4 +978,7 @@
-         terra_session::action = terra_session::Action::Restart;
+@@ -953,7 +999,10 @@
          menu_quit(false);
-+        break;
+         break;
 +    case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
 +        save_enhancement(id, !g_settings.flag("game", enhanced::options[id - M_BONUS_STEP].key));
-         break;
++        break;
      case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
-@@ -1009,4 +1054,5 @@
+     case M_QUIT: menu_quit(false); break;
+-    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
+     case M_ONLINE_RANKINGS: set_online_rankings(!g_settings.flag("online", "leaderboards")); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+@@ -1025,4 +1074,5 @@
      else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
 +    else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
      else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
      else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
-@@ -1225,6 +1271,6 @@
+@@ -1241,6 +1291,6 @@
      float u = l.u;
      ui_fill_rounded(l.panel, 16 * u, panel);
 -    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, experimental_screen ? "Experimental" : practise_screen ? "Practise" : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
@@ -159,14 +199,14 @@
 +    if (options_page || g_video_options || practise_screen) {
          ui_fill_rounded(l.back_button, 6 * u, row);
          ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
-@@ -1242,5 +1288,5 @@
+@@ -1258,5 +1308,5 @@
          switch (r.control) {
          case Control::Action:
 -            if (r.id == M_EXPERIMENTAL || r.id == M_PRACTISE_SETUP || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
 +            if (r.id == M_EXPERIMENTAL || r.id == M_BUG_FIXES || r.id == M_PRACTISE_SETUP || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
              break;
          case Control::Number: {
-@@ -1268,5 +1314,6 @@
+@@ -1284,5 +1334,6 @@
          }
          case Control::Switch: {
 -            bool on = r.id == M_NO_SLOWDOWN ? terra_timing::no_slowdown :

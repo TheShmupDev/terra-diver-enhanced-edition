@@ -9,13 +9,17 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
     {type:'Data',path:folder+'/../assets/terra-diver-rank-hud.png',contents:fs.readFileSync(folder+'/../assets/terra-diver-rank-hud.png')},
-    ...['../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    ...['../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
     if(req.url.startsWith('https://challenges.cloudflare.com/')){
       const token=(await req.formData()).get('response');
       return Response.json({success:token!=='invalid',hostname:token==='wrong-host'?'other.example':'shmupdev.com',action:token==='other-action'?'other':'community_poll'});
+    }
+    if (new URL(req.url).pathname === '/games/terra-diver') {
+      const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}</section>`).join('');
+      return new Response(previous.replace('</main>', sections + '</main>'), {headers:{'Content-Type':'text/html'}});
     }
     const html=req.headers.get('Cookie')?.includes('__Host-shmup-ballot=') ? previous.replace('value="armed-police-batrider" aria-pressed="false"','value="armed-police-batrider" aria-pressed="true"'): previous;
     return new Response(html,{headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'"}});
@@ -27,6 +31,9 @@ async function submit(choice,proof,cookie='',confirm=false) {
 }
 (async()=>{
  try{
+   const css = await mf.dispatchFetch(site+'/style.css');
+   assert.match(css.headers.get('Content-Type'), /text\/css/);
+   assert((await css.text()).includes('color-scheme: light'));
    const archive = site+'/downloads/Terra-Diver-Playtest-Kit.zip';
    for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(archive,{method,redirect:'manual'});
@@ -47,6 +54,11 @@ async function submit(choice,proof,cookie='',confirm=false) {
    for (const fragment of [`<title>${gameTitle}</title>`, `<h1>${gameTitle}</h1>`, `<a href="/games/terra-diver">${gameTitle}</a>`]) {
      assert(gamePage.includes(fragment));
    }
+   for (const id of ['setup','faq','features','how-to-play']) {
+     assert.equal(gamePage.split('id="'+id+'"').length, 2);
+     assert(!gamePage.includes('Old '+id));
+   }
+   assert(gamePage.includes('Old rankings'));
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
    const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);

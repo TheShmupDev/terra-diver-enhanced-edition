@@ -50,7 +50,7 @@ add_executable(TerraDiverSetup WIN32 "${font_header}"
     replay_board.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp
-    wizard_replays.cpp wizard_replay_board.cpp
+    wizard_replays.cpp wizard_replay_board.cpp wizard_scores.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
 target_include_directories(TerraDiverSetup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${imgui}" "${imgui}/backends")

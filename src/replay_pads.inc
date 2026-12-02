@@ -17,8 +17,19 @@ static const terra_replay::Pads& replay_pads() {
         const Pads now{uint16_t(g_script_pressed[0] | g_host_pressed[0]),
                        uint16_t(g_script_pressed[1] | g_host_pressed[1]),
                        g_script_names[1] || (host_drives() && host_pad_connected(1))};
+        if (!score_queue.empty() && field > max_fields) {
+            queue_score(max_fields);
+            mode = Mode::Off;
+            held = now;
+            return held;
+        }
         if (!(now == held)) tape.changes.push_back({uint32_t(field), now});
         held = now;
+        if (!score_queue.empty()) {
+            const bool arcade = tape.arcade;
+            observe_score(uint32_t(field), ld16(arcade ? 0x0608da80 : 0x0608ffb8),
+                ld32(arcade ? 0x060bda30 : 0x060c55b4), ld8(arcade ? 0x060bd9f6 : 0x060c5576), now.first);
+        }
     }
     return held;
 }

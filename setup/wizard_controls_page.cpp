@@ -1,15 +1,31 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
-#include <algorithm>
 
 namespace setup {
 void Wizard::controls_page() {
-    if (!controllers.empty())
-        body_text(SDL_GetGamepadName(controllers.begin()->second), mint);
+    if (quick_controls.active()) {
+        body_text("Quick Setup", mint);
+        body_text(quick_controls.prompt());
+        body_text(!quick_controls.step ? "Press a key or use your controller." :
+                  quick_controls.gamepad ? "Use the same controller." : "Press a key.");
+        if (!feedback.empty()) body_text(feedback, muted);
+        if (button("Cancel")) select_control(-1, false);
+        return;
+    }
+    if (button("Quick Setup", true)) {
+        select_control(-1, false);
+        quick_arcade = has_arcade && (!has_saturn || quick_arcade);
+        quick_controls.begin();
+    }
+    if (has_arcade && has_saturn) {
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Arcade / Enhanced", quick_arcade)) quick_arcade = true;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Saturn", !quick_arcade)) quick_arcade = false;
+    }
+    if (!controllers.empty()) body_text(SDL_GetGamepadName(controllers.begin()->second), mint);
+    body_text(feedback.empty() ? "Select a binding to change it." : feedback, muted);
     const auto rows = control_rows();
-    const auto selected = std::find_if(rows.begin(), rows.end(), [&](const ControlRow &row) { return row.binding == binding_index; });
-    const std::string hint = selected == rows.end() ? "All set." : std::string("Press a key or button for ") + selected->name + ".";
-    body_text(feedback.empty() ? hint : feedback);
     if (ImGui::BeginTable("bindings", controllers.empty() ? 2 : 3, ImGuiTableFlags_SizingStretchSame)) {
         ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 1.35f);
         ImGui::TableSetupColumn("Keyboard");
@@ -30,19 +46,17 @@ void Wizard::controls_page() {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            if (ImGui::Selectable(row.name)) select_control(binding, binding_gamepad);
-            if (binding_index == binding) {
-                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(35, 71, 64, 255));
-                if (scroll_to_binding && !ImGui::IsItemVisible())
-                    ImGui::SetScrollHereY();
-                scroll_to_binding = false;
-            }
+            ImGui::TextUnformatted(row.name);
             auto draw_binding_button = [&](const std::string &value, bool pad) {
                 ImGui::TableNextColumn();
                 ImGui::PushID(pad ? "pad" : "key");
                 const bool chosen = binding_index == binding && binding_gamepad == pad;
                 if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.21f, .49f, .42f, 1));
-                if (ImGui::Button((value + "###binding").c_str(), {-1, 0})) select_control(binding, pad);
+                const std::string label = chosen ? (pad ? "Press a button..." : "Press a key...") : value;
+                if (ImGui::Button((label + "###binding").c_str(), {-1, 0})) {
+                    select_control(binding, pad);
+                    feedback = "Press the new input, or Esc to cancel.";
+                }
                 if (chosen) ImGui::PopStyleColor();
                 ImGui::PopID();
             };

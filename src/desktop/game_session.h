@@ -92,7 +92,7 @@ inline Command other_game(const Command& current, bool arcade, const fs::path& a
     }
     if (media.empty()) return {};
     Command result{utf8(program), arcade ? "--cue" : "--cartridge", utf8(media)};
-    for (const auto* key : {"--settings", "--ship-library", "--scale"}) {
+    for (const auto* key : {"--settings", "--ship-library", "--scale", "--ranked-replays"}) {
         const auto value = option(current, key);
         if (!value.empty()) result.insert(result.end(), {key, value});
     }

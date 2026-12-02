@@ -1,0 +1,343 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -648,5 +648,5 @@
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_LOADOUT, M_LOADOUT_DONE, M_MENU_MUSIC };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+@@ -655,5 +655,12 @@
+ enum class Control { Action, Choice, Switch, Number };
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+-struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
++static constexpr int menu_page_size = 8;
++struct MenuLayout {
++    SDL_FRect panel{}, back_button{}, previous{}, next{};
++    float u;
++    int first;
++    std::vector<MenuRow> rows;
++};
++#include "pause_theme.h"
+ 
+ static bool g_menu_open, g_quitting, g_video_options;
+@@ -662,4 +669,5 @@
+ #include "state_shortcuts.inc"
+ #include "practise_menu.inc"
++static bool pause_music_available;
+ static int g_video_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+@@ -760,6 +768,9 @@
+     case M_BUG_FIXES: return "Bug fixes";
+     case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
++    case M_MENU_MUSIC: return "Menu music";
++    case M_LOADOUT: return "Starting loadout";
++    case M_LOADOUT_DONE: return "Done";
+     case M_SHIP: return "Ship";
+-    case M_PRACTISE_SETUP: return "Practise";
++    case M_PRACTISE_SETUP: return "Practise setup";
+     case M_SECTION: return "Start at";
+     case M_AFTER_SECTION: return "After section";
+@@ -800,15 +811,13 @@
+ static MenuLayout menu_layout() {
+     std::vector<std::pair<MenuId, Control>> items;
+-    if (practise_screen) {
++    if (practise_loadout) {
++        for (const auto& row : practise_rows)
++            if (row.id != M_STAGE) items.push_back({row.id, Control::Number});
++        items.push_back({M_LOADOUT_DONE, Control::Action});
++    } else if (practise_screen) {
+         if (!practise::preparing()) {
+-            for (const auto& row : practise_rows) {
+-                items.push_back({row.id, Control::Number});
+-                if (row.id == M_STAGE) {
+-                    items.push_back({M_SECTION, Control::Choice});
+-                    items.push_back({M_SHIP, Control::Choice});
+-                }
+-            }
+-            items.push_back({M_AFTER_SECTION, Control::Choice});
+-            items.push_back({M_BEGIN_STAGE, Control::Action});
++            items = {{M_STAGE, Control::Number}, {M_SECTION, Control::Choice},
++                     {M_SHIP, Control::Choice}, {M_LOADOUT, Control::Action},
++                     {M_AFTER_SECTION, Control::Choice}, {M_BEGIN_STAGE, Control::Action}};
+             if (player_state::practising) items.push_back({M_RETRY, Control::Action});
+             else if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
+@@ -839,5 +848,4 @@
+                  {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
+         if (enhanced::active) items.push_back({M_BUG_FIXES, Control::Action});
+-        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
+         if (player_state::practising) {
+             items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
+@@ -846,5 +854,7 @@
+                                              {M_LOAD_POINT, Control::Action}});
+         }
++        if (practise_available()) items.insert(items.begin() + 1, {M_PRACTISE_SETUP, Control::Action});
+         if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
++        if (pause_music_available) items.push_back({M_MENU_MUSIC, Control::Switch});
+         items.push_back({M_NO_SLOWDOWN, Control::Switch});
+         items.push_back({M_RESTART, Control::Action});
+@@ -853,20 +863,27 @@
+         items.push_back({M_QUIT, Control::Action});
+     }
+-    constexpr float pad = 24, header = 48, row = 48, gap = 8;
+-    constexpr float width = 552;
+-    const float height = 2 * pad + header + items.size() * (row + gap) - gap;
+-    const float u = std::min({display_scale(), .94f * g_out_w / width, .94f * g_out_h / height});
++    constexpr float width = 744, pad = 18, header = 84, row = 46, pitch = 50, footer = 66;
++    const int count = int(items.size());
++    const int visible = std::min(menu_page_size, count);
++    const float height = header + std::max(1, visible) * pitch + footer;
++    // Use the actual output pixels. A high-resolution fullscreen window can grow with its screen.
++    const float u = std::min(.94f * g_out_w / width, .94f * g_out_h / (header + menu_page_size * pitch + footer));
+     MenuLayout l{};
+     l.u = u;
++    l.first = std::clamp(g_menu_at, 0, std::max(0, count - 1)) / menu_page_size * menu_page_size;
+     l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
+-    const float x = l.panel.x + pad * u;
+-    float y = l.panel.y + pad * u;
+-    l.title_y = y + 16 * u;
+     if (options_page || g_video_options || practise_screen)
+-        l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
+-    y += header * u;
+-    for (auto [id, control] : items) {
+-        l.rows.push_back({id, control, {x, y, (width - 2 * pad) * u, row * u}});
+-        y += (row + gap) * u;
++        l.back_button = {l.panel.x + (width - pad - 88) * u, l.panel.y + 24 * u, 88 * u, 40 * u};
++    if (count > menu_page_size) {
++        float y = l.panel.y + (height - 51) * u;
++        l.previous = {l.panel.x + (width - pad - 123) * u, y, 36 * u, 36 * u};
++        l.next = {l.panel.x + (width - pad - 36) * u, y, 36 * u, 36 * u};
++    }
++    for (int i = 0; i < count; ++i) {
++        SDL_FRect rect{};
++        if (i >= l.first && i < l.first + menu_page_size)
++            rect = {l.panel.x + pad * u, l.panel.y + (header + (i - l.first) * pitch) * u,
++                    (width - 2 * pad) * u, row * u};
++        l.rows.push_back({items[i].first, items[i].second, rect});
+     }
+     return l;
+@@ -874,14 +891,6 @@
+ 
+ static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
+-    float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK || r.id == M_PICTURE_SCALE) ? 0.70f : 0.58f) * r.r.w;
+-    if (r.id == M_WINDOW_MODE || r.id == M_SHIP) w = 0.70f * r.r.w;
+-    if (r.id == M_LANGUAGE) w = 0.49f * r.r.w;
+-    return {r.r.x + r.r.w - w - 10 * l.u, r.r.y + 9 * l.u, w, r.r.h - 18 * l.u};
+-}
+-
+-static SDL_FRect segment(const MenuLayout& l, const MenuRow& r, int i) {
+-    SDL_FRect a = control_area(l, r);
+-    float w = a.w / choice_count(r.id);
+-    return {a.x + i * w, a.y, w, a.h};
++    const float w = (r.control == Control::Switch ? 78 : 268) * l.u;
++    return {r.r.x + r.r.w - w - 8 * l.u, r.r.y + 4 * l.u, w, r.r.h - 8 * l.u};
+ }
+ 
+@@ -890,5 +899,5 @@
+ static void menu_close() {
+     controls::active = false;
+-    practise_screen = false;
++    practise_screen = practise_loadout = false;
+     options_page.reset();
+     g_video_options = false;
+@@ -898,4 +907,9 @@
+ 
+ static void menu_back() {
++    if (practise_loadout) {
++        practise_loadout = false;
++        g_menu_at = loadout_parent_row;
++        return;
++    }
+     if (practise_screen) {
+         practise_screen = false;
+@@ -947,4 +961,13 @@
+     pending_enhancements.flip(index);
+ }
++static void set_menu_music(bool enabled) {
++    const auto old = g_settings.get("audio", "menu_music");
++    g_settings.set("audio", "menu_music", enabled ? "true" : "false");
++    if (!host_settings_save()) {
++        g_settings.set("audio", "menu_music", old);
++        host_notify("Could not save menu music", "Check write access to the settings file.");
++    }
++}
++
+ static void menu_activate(MenuId id) {
+     switch (id) {
+@@ -953,7 +976,15 @@
+         break;
+     case M_SHIP: case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
++    case M_LOADOUT:
++        loadout_parent_row = g_menu_at;
++        practise_loadout = true;
++        g_menu_at = 0;
++        break;
++    case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
++    case M_LOADOUT_DONE: menu_back(); break;
+     case M_PRACTISE_SETUP: open_practise(); break;
+     case M_BEGIN_STAGE:
+         if (practise::start(practise_options)) menu_close();
++        else host_notify("Practise is unavailable", "Try again from the title or during a stage.");
+         break;
+     case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
+@@ -1014,4 +1045,10 @@
+ static void menu_tap(float x, float y) {
+     MenuLayout l = menu_layout();
++    if (inside(l.previous, x, y) || inside(l.next, x, y)) {
++        const int pages = (int(l.rows.size()) + menu_page_size - 1) / menu_page_size;
++        const int delta = inside(l.next, x, y) ? 1 : -1;
++        g_menu_at = ((l.first / menu_page_size + delta + pages) % pages) * menu_page_size;
++        return;
++    }
+     if (inside(l.back_button, x, y)) {
+         menu_back();
+@@ -1030,6 +1067,5 @@
+             step_number(r.id, steps[part + (wide ? 0 : 1)]);
+         } else if (r.control == Control::Choice && inside(a, x, y)) {
+-            for (int k = 0; k < choice_count(r.id); ++k)
+-                if (inside(segment(l, r, k), x, y)) choose(r.id, k);
++            choose(r.id, choice_at(r.id) + (x < a.x + a.w / 2 ? -1 : 1));
+         } else menu_activate(r.id);
+         return;
+@@ -1068,11 +1104,13 @@
+     MenuLayout l = menu_layout();
+     int n = (int)l.rows.size();
++    if (back) { menu_back(); return; }
++    if (!n) return;
+     g_menu_at = std::clamp(g_menu_at, 0, n - 1);
+     const MenuRow& r = l.rows[g_menu_at];
+-    if (back) menu_back();
+-    else if (activate) menu_activate(r.id);
++    if (activate) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
+     else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
++    else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
+     else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
+@@ -1150,4 +1188,8 @@
+             break;
+         }
++        if (b == SDL_GAMEPAD_BUTTON_START && practise_screen && !practise::preparing()) {
++            menu_activate(M_BEGIN_STAGE);
++            break;
++        }
+         if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
+             step_focused_range(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
+@@ -1160,4 +1202,10 @@
+         break;
+     }
++    case SDL_EVENT_MOUSE_WHEEL:
++        if (g_menu_open && !controls::active && e.wheel.y) {
++            const float delta = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
++            on_menu_key(delta > 0 ? -1 : 1, false, false, 0);
++        }
++        break;
+     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+         if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
+@@ -1280,71 +1328,5 @@
+ }
+ 
+-static void draw_menu() {
+-    if (controls::active) { controls::draw(); return; }
+-    const SDL_FColor panel = rgba(0.09f, 0.1f, 0.13f, 0.97f), row = rgba(0.15f, 0.16f, 0.2f, 1), well = rgba(0.1f, 0.11f, 0.14f, 1);
+-    const SDL_FColor accent = rgba(0.15f, 0.40f, 0.34f, 1), ring = rgba(0.53f, 0.92f, 0.77f, 1), text = rgba(0.95f, 0.96f, 0.98f, 1);
+-    const SDL_FColor muted = rgba(0.6f, 0.63f, 0.69f, 1), knob = rgba(0.97f, 0.97f, 0.99f, 1), off = rgba(0.3f, 0.31f, 0.36f, 1);
+-    SDL_FRect all = {0, 0, (float)g_out_w, (float)g_out_h};
+-    SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, 0.55f);
+-    SDL_RenderFillRect(g_ren, &all);
+-    MenuLayout l = menu_layout();
+-    float u = l.u;
+-    ui_fill_rounded(l.panel, 16 * u, panel);
+-    ui_text(l.panel.x + 24 * u, l.title_y, 26 * u, options_page ? menu_label(*options_page) : practise_screen ? "Practise" : g_video_options ? "Picture" : player_state::practising ? "Practising" : "Paused", text, true, UiAlign::Left);
+-    if (options_page || g_video_options || practise_screen) {
+-        ui_fill_rounded(l.back_button, 6 * u, row);
+-        ui_text(l.back_button.x + l.back_button.w / 2, l.title_y, 15 * u, "Back", text, true);
+-    }
+-    g_menu_at = std::clamp(g_menu_at, 0, (int)l.rows.size() - 1);
+-    for (size_t i = 0; i < l.rows.size(); ++i) {
+-        const MenuRow& r = l.rows[i];
+-        float cy = r.r.y + r.r.h / 2;
+-        if ((int)i == g_menu_at) ui_fill_rounded({r.r.x - 2 * u, r.r.y - 2 * u, r.r.w + 4 * u, r.r.h + 4 * u}, 10 * u, ring);
+-        ui_fill_rounded(r.r, 8 * u, r.id == M_RESUME ? accent : row);
+-        SDL_FColor label = r.id == M_QUIT ? rgba(1, 0.52f, 0.5f, 1) : text;
+-        if (r.id == M_LOAD_POINT && !slot_filled) label = muted;
+-        ui_text(r.r.x + 16 * u, cy, 16 * u, menu_label(r.id), label, true, UiAlign::Left);
+-        SDL_FRect a = control_area(l, r);
+-        switch (r.control) {
+-        case Control::Action:
+-            if (r.id == M_EXPERIMENTAL || r.id == M_BUG_FIXES || r.id == M_PRACTISE_SETUP || r.id == M_SAVES || r.id == M_CONTROLS || r.id == M_VIDEO) ui_text(r.r.x + r.r.w - 16 * u, cy, 24 * u, "›", muted, false, UiAlign::Right);
+-            break;
+-        case Control::Number: {
+-            ui_fill_rounded(a, a.h / 2, well);
+-            const auto* field = practise_row(r.id);
+-            const auto slot = std::to_string(field ? practise_options.*field->value : current_slot());
+-            const char* labels[] = {"-10", "-1", slot.c_str(), "+1", "+10"};
+-            const bool wide = large_range(r.id);
+-            const int count = wide ? 5 : 3;
+-            const float width = a.w / count;
+-            ui_fill_rounded({a.x + (count / 2) * width, a.y, width, a.h}, a.h / 2, accent);
+-            for (int k = 0; k < count; ++k)
+-                ui_text(a.x + (k + .5f) * width, cy, 16 * u, labels[k + (wide ? 0 : 1)], text, k == count / 2);
+-            break;
+-        }
+-        case Control::Choice: {
+-            ui_fill_rounded(a, a.h / 2, well);
+-            int at = choice_at(r.id);
+-            for (int k = 0; k < choice_count(r.id); ++k) {
+-                SDL_FRect s = segment(l, r, k);
+-                if (k == at) ui_fill_rounded({s.x + 3 * u, s.y + 3 * u, s.w - 6 * u, s.h - 6 * u}, (s.h - 6 * u) / 2, accent);
+-                ui_text(s.x + s.w / 2, cy, 14 * u, choice_name(r.id, k), k == at ? text : muted, k == at);
+-            }
+-            break;
+-        }
+-        case Control::Switch: {
+-            bool on = r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS ? g_settings.flag("game", enhanced::options[r.id - M_BONUS_STEP].key) :
+-                      r.id == M_NO_SLOWDOWN ? terra_timing::no_slowdown :
+-                      r.id == M_ONLINE_RANKINGS ? g_settings.flag("online", "leaderboards") :
+-                      r.id == M_OUBU ? roster::enabled : r.id == M_PREVIEW_SPRITES ? terra_preview_sprites : terra_early_sprites;
+-            SDL_FRect p = {a.x, cy - 14 * u, a.w, 28 * u};
+-            ui_fill_rounded(p, 14 * u, on ? accent : off);
+-            ui_fill_circle(on ? p.x + p.w - 14 * u : p.x + 14 * u, cy, 11 * u, knob);
+-            break;
+-        }
+-        }
+-    }
+-}
+-
++#include "pause_view.inc"
+ 
+ // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
+@@ -1431,4 +1413,6 @@
+ }
+ 
++#include "pause_music.h"
++
+ // The menu, open until it is closed; the game waits.
+ static void menu_loop() {
+@@ -1436,4 +1420,6 @@
+     ++g_host_paused;
+     Clock::time_point t = Clock::now();
++    PauseMusic music;
++    pause_music_available = g_audio && music.open(g_cfg.cue, g_settings.number("audio", "volume"));
+     while (g_menu_open) {
+         SDL_Event e;
+@@ -1442,8 +1428,10 @@
+             while (SDL_PollEvent(&e)) on_event(e);
+         }
++        if (pause_music_available) music.pump(g_settings.flag("audio", "menu_music"));
+         draw();
+         HostCall in("SDL_Delay");
+         SDL_Delay(16);
+     }
++    music.stop();
+     g_base += Clock::now() - t;
+     --g_host_paused;
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -56,4 +56,5 @@
+ 
+ [audio]
++menu_music = true
+ ; percent
+ volume = 100

@@ -1,6 +1,6 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -405,15 +405,36 @@
+@@ -461,15 +461,52 @@
      return (uint32_t)out;
  }
 
@@ -20,6 +20,18 @@
 +    return !game_over_fade || std::any_of(palette + 1, palette + 16, [](uint32_t rgb) { return rgb != 0; });
 +}
 +
++// Save the scanout behind HI-SCORE so the host can replace the heading even on
++// a paused field. Keep the original composed pixels for movies and screenshots.
++static constexpr int heading_width = 8 * 8, heading_rows = 8;
++static uint32_t heading_back[heading_rows * 2][heading_width * 2];
++
++void vdp2_remove_hi_score(Frame& f) {
++    const int width = heading_width * (f.w >= 640 ? 2 : 1);
++    const int height = heading_rows * (f.h >= 384 ? 2 : 1);
++    for (int y = 0; y < height; ++y)
++        std::copy_n(heading_back[y], width, f.px.data() + y * f.w + (f.w - width) / 2);
++}
++
 +void vdp2_compose_lines(Frame& f, int first_line, int end_line) {
      uint16_t tvmd = reg(0x00);
      static const int kWidths[4] = {320, 352, 640, 704};
@@ -33,14 +45,18 @@
 +    const int first = first_line * (dd ? 2 : 1);
 +    const int end = std::min(f.h, end_line * (dd ? 2 : 1));
 +    if (first >= end) return;
++    const int heading_end = heading_rows * (dd ? 2 : 1);
++    const int heading_span = heading_width * (f.w >= 640 ? 2 : 1);
 +    if (!(tvmd & 0x8000)) {
++        for (int y = first; y < std::min(end, heading_end); ++y)
++            std::fill_n(heading_back[y], heading_span, 0);
 +        std::fill(f.px.begin() + first * f.w, f.px.begin() + end * f.w, 0);
 +        return;
 +    }
      note_unsupported();
      const RotationBitmap rotation = rotation_bitmap();
      const uint16_t spctl = reg(0xE0);
-@@ -451,7 +472,7 @@
+@@ -516,7 +553,7 @@
      static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
      int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
      static ScanlineWorkers workers;
@@ -49,8 +65,42 @@
        auto nbg = screens;
        Pix back = back_settings, line_colour = line_settings;
        std::array<uint32_t, 704> blur; // largest field width
-@@ -542,7 +563,9 @@
-             f.px[(size_t)y * f.w + x] = rgb;
+@@ -550,7 +587,8 @@
+                 prev[1] = here;
+             }
+         }
+-        for (int x = 0; x < f.w; ++x) {
++        auto draw_span = [&](int left, int right, int layers, uint32_t* output) {
++          for (int x = left; x < right; ++x) {
+             Pix l[L_COUNT];
+             int top = -1, second = -1;
+             auto consider = [&](int i) {
+@@ -571,7 +609,7 @@
+                 }
+             }
+             // At equal priority, RBG0 is ahead of NBG0 through NBG3.
+-            for (int layer = 0; layer < count; ++layer) {
++            for (int layer = 0; layer < layers; ++layer) {
+                 const int n = visible[layer];
+                 // Earlier screens win ties. An opaque top hides this plane even
+                 // if a later screen displaces it and needs a second image.
+@@ -613,10 +651,23 @@
+             bool shaded = top == L_SPRITE ? t.shade
+                         : shadow && shadow >= t.prio && (sdctl >> (top >= 0 ? top - L_NBG0 : 5) & 1);
+             if (shaded) rgb = rgb >> 1 & 0x7F7F7F;
+-            f.px[(size_t)y * f.w + x] = rgb;
++            output[x - left] = rgb;
++          }
++        };
++        uint32_t* row = f.px.data() + size_t(y) * f.w;
++        draw_span(0, f.w, count, row);
++        if (y < heading_end) {
++            const int left = (f.w - heading_span) / 2;
++            // The NBG3 text plane is last in hardware tie order.
++            if (count && visible[count - 1] == 3)
++                draw_span(left, left + heading_span, count - 1, heading_back[y]);
++            else
++                std::copy_n(row + left, heading_span, heading_back[y]);
          }
        }
 -    });

@@ -22,7 +22,14 @@ static bool assisted;
 bool protect_scores() { return practising || assisted || practise::phase == practise::Phase::Waiting; }
 
 bool available() {
-    return g_cfg.sync < 0 && !g_cfg.realtime && terra_replay::mode == terra_replay::Mode::Off;
+    return g_cfg.sync < 0 && !g_cfg.realtime && (terra_replay::mode == terra_replay::Mode::Off || !terra_replay::score_queue.empty());
+}
+
+static void end_ranked_play() {
+    if (terra_replay::mode != terra_replay::Mode::Record || terra_replay::score_queue.empty()) return;
+    terra_replay::queue_score(uint32_t(sat_vblanks()));
+    terra_replay::mode = terra_replay::Mode::Off;
+    host_notify("Online scoring paused", "Restart the game for another ranked session.");
 }
 
 bool can_capture() {
@@ -44,8 +51,9 @@ static const char* edition() {
 
 static fs::path slot_path(int slot) {
     fs::path folder;
-    if (!g_cfg.save.empty() && g_cfg.save != "-") {
-        folder = fs::u8path(g_cfg.save);
+    auto save = terra_replay::local_save.empty() ? fs::u8path(g_cfg.save) : terra_replay::local_save;
+    if (!save.empty() && save != "-") {
+        folder = save;
         folder += ".states";
     } else {
         const auto root = sat_data_dir();
@@ -160,6 +168,7 @@ bool request(Action action, int slot) {
         capture = capture_here;
     }
     if (action == Action::Retry || action == Action::Finish) capture = nullptr;
+    if (action == Action::Load || action == Action::Practise) end_ranked_play();
     requested_at = sat_vblanks();
     pending = action;
     return true;
