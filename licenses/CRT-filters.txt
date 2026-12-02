@@ -1,7 +1,7 @@
 Lottes
 Timothy Lottes, public-domain CRT styled scan-line shader.
 The native implementation specializes the ReShade CRTLottes.fx technique to
-the [CRTLottes.fx] settings in the test workstation Quake preset identified below,
+the [CRTLottes.fx] settings in the Quake preset identified below,
 with the vertical beam count supplied by the game frame.
 
 CRT Royale
@@ -11,7 +11,7 @@ Copyright (C) 2020 Alex Gunter (crt-royale-reshade)
 https://github.com/akgunter/crt-royale-reshade
 
 The native Royale renderer in src/desktop/crt_royale.cpp specializes the
-ReShade passes to the test workstation Quake preset. The Saturn adaptation uses the game frame
+ReShade passes to the Quake preset. The Saturn adaptation uses the game frame
 for scanline count and the reference 1440p phosphor pitch in output pixels. The original preset
 uniforms are in src/desktop/quake-royale.ini. The installed full preset was named
 960x540 royale.ini, SHA-256

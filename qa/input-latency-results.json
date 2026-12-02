@@ -79,7 +79,7 @@
     }
   },
   "x11_keyboard": {
-    "method": "Stage 1, Linux x86-64 on test workstation, independent Xvfb display, SDL software renderer, VSync Off. XTest press or release to input recorder and observed write of the player word at 060C55A0. Three paired runs of 160 transitions per build.",
+    "method": "Stage 1, Linux x86-64, independent Xvfb display, SDL software renderer, VSync Off. XTest press or release to input recorder and observed write of the player word at 060C55A0. Three paired runs of 160 transitions per build.",
     "units": "milliseconds",
     "trials": [
       {
@@ -203,7 +203,7 @@
     "original_first_press": 3965
   },
   "windows_reflex": {
-    "hardware": "test workstation, GeForce RTX 4060, Direct3D 11, Stage 1, Reflex Boost",
+    "hardware": "Windows, GeForce RTX 4060, Direct3D 11, Stage 1, Reflex Boost",
     "interval": "Driver input marker to GPU completion",
     "marked_presentations_per_run": 360,
     "most_recent_driver_reports_per_run": 64,
