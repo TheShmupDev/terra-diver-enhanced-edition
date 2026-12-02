@@ -21,7 +21,16 @@
  uint64_t video_draws() { return vdp1_draws(); }
 
  static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
-@@ -80,6 +79,14 @@
+@@ -68,3 +67,7 @@
+-void video_reboot() { std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs); }
++void video_reboot() {
++    extern void stv_reset_draw_fraction();
++    stv_reset_draw_fraction();
++    std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs);
++}
+
+ static int display_lines() {
+@@ -80,6 +83,14 @@
      const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
  }
@@ -36,7 +45,7 @@
 
  static bool listed(const std::string& list, const std::string& item) {
      return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
-@@ -132,15 +139,19 @@
+@@ -132,15 +143,19 @@
  }
 
  uint64_t video_next_blanking_line(uint64_t now) {
@@ -58,7 +67,7 @@
      video_reboot();
  }
 
-@@ -148,23 +159,24 @@
+@@ -148,23 +163,24 @@
      const unsigned line = g_line_abs % kLines;
      if (line >= 237 && line < 240) return sat_now();
      const unsigned distance = (237 + kLines - line) % kLines;
@@ -87,7 +96,7 @@
          scu_raise(IRQ_HBLANK_IN);
          scu_line(line);
          if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
-@@ -195,9 +207,10 @@
+@@ -195,9 +211,10 @@
      off = a & 0x1FF;
      if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
          int line = (int)(g_line_abs % kLines);
@@ -101,7 +110,7 @@
          uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
          set16(g_vdp2_regs, 0x04, tvstat);
          set16(g_vdp2_regs, 0x0A, (uint16_t)line);
-@@ -213,6 +226,7 @@
+@@ -213,6 +230,7 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -109,7 +118,7 @@
          if (p == g_vdp2_cram) {
              const unsigned line = g_line_abs % kLines;
              if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
-@@ -227,12 +241,15 @@
+@@ -227,12 +245,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
@@ -127,7 +136,7 @@
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -242,4 +259,6 @@
+@@ -242,4 +263,6 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }

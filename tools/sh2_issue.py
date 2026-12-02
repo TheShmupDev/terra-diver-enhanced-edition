@@ -63,7 +63,7 @@ def target(ins):
     return "c.pr" if ins.op == "rts" else "0"
 
 
-def time_body(body, lines, *, saturn=False):
+def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
     charges = ("terra_timing::advance(c,", "terra_timing::byte_copy_wait(c,") if saturn else (
         "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
 
@@ -81,11 +81,12 @@ def time_body(body, lines, *, saturn=False):
                 taken = f"({test} ? {taken} : 0x{pc + 6:08X}u)"
             slot = body.img.insn(pc + 2)
             calls.append(f"sh2_issue::step(c, 0x{slot.word:04X}, {taken}, 0);")
+        enabled = "(terra_timing::combat_active && !c.cpu)" if pc in live_issue_pcs else "count_cycles"
         code = lines[i].lstrip()
         # Outside combat the existing boot, menu and transfer timings apply.
         for charge in charges:
-            code = code.replace(charge, "if (!count_cycles) " + charge)
-        lines[i] = "    if (count_cycles) { " + " ".join(calls) + " sh2_issue::commit(c); } " + code
+            code = code.replace(charge, f"if (!{enabled}) " + charge)
+        lines[i] = f"    if ({enabled}) {{ " + " ".join(calls) + " sh2_issue::commit(c); } " + code
     setup = []
     if saturn:
         if body.img.base == 0x06004000:

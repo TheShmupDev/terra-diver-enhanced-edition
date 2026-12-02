@@ -189,6 +189,8 @@ def credit_report(data, original, native):
     matched_awards = 0
     first = None
     first_different_refresh = None
+    matched_score_refreshes = 0
+    first_different_score_refresh = None
     matched_totals = 0
     first_different_total = None
     for a, b in zip_longest(original.awards, native.awards):
@@ -197,6 +199,13 @@ def credit_report(data, original, native):
             first_different_refresh = min(award.refresh for award in (a, b) if award is not None)
         if first is None:
             matched_awards += 1
+        # An award can have the original value on the original video refresh
+        # while the gameplay counter sampled on that refresh is one update off.
+        if first_different_score_refresh is None:
+            if a is not None and b is not None and (a.refresh, a.score) == (b.refresh, b.score):
+                matched_score_refreshes += 1
+            else:
+                first_different_score_refresh = dict(original=a and a._asdict(), native=b and b._asdict())
         if a is None or b is None or a.score != b.score:
             first_different_total = dict(original=a and a._asdict(), native=b and b._asdict())
             break
@@ -217,6 +226,8 @@ def credit_report(data, original, native):
     return dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=int.from_bytes(data[6:10], 'little'),
                 scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
                 matching_awards_before_first_difference=matched_awards, first_different_award=first,
+                matching_awards_on_original_refresh=matched_score_refreshes,
+                first_different_score_refresh=first_different_score_refresh,
                 matching_award_totals_before_first_difference=matched_totals,
                 first_different_award_total=first_different_total,
                 score_exact_through_stage=exact_through_stage,
@@ -256,6 +267,9 @@ def matches_through_refresh(original, native, refresh, fields):
 
 
 def compare(args):
+    required_awards = getattr(args, 'require_awards_on_refresh', None)
+    if required_awards is not None and required_awards < 1:
+        raise ValueError('Choose a positive number of consecutive score awards.')
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
     # The comparison cartridge always runs with the stock bomb rules.
@@ -281,6 +295,8 @@ def compare(args):
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
+    if required_awards is not None:
+        return original.ship == native.ship and report['matching_awards_on_original_refresh'] >= required_awards
     if getattr(args, 'require_through_refresh', None) is not None:
         return matches_through_refresh(original, native, args.require_through_refresh, fields)
     if args.require_through_stage:
@@ -298,6 +314,8 @@ if __name__ == '__main__':
                       help='require both credits to clear stage N with matching scores and award timing up to its clear')
     gate.add_argument('--require-through-refresh', type=int, metavar='N',
                       help='require both credits to reach refresh N with identical point awards and stage clears')
+    gate.add_argument('--require-awards-on-refresh', type=int, metavar='N',
+                      help='require the first N score awards to have the original points and refresh')
     cli.add_argument('--output', type=Path)
     cli.add_argument('--inspect-stage', type=int, choices=range(1, 7), metavar='N',
                      help='compare the refresh, latched P1 buttons and score on the first field of each update')

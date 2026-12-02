@@ -2,6 +2,38 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## ST-V score awards and sprite drawing, 2 December 2026
+
+On the normal-lives S.O.Q.-025 moving tape, ST-V Arcade and Terra Diver Enhanced Edition with stock bomb rules now clear Stages 1–4 with the original scores. The first three clears land on the original refresh. Stage 4 clears at 1,668,950 one refresh late. The same inputs take the native credit into Stage 5 and finish at 1,844,100. Enhanced Edition's default bomb rules also gave that result on this tape. JUET clears Stage 6 with 4,290,670.
+
+| S.O.Q.-025, from power-on | Previous build | This build |
+| --- | ---: | ---: |
+| Consecutive awards with the original points and refresh | 2,445 | 15,416 |
+| Consecutive awards with the original point totals | 2,455 | 15,424 |
+| Credit ending score | 354,700 | 1,844,100 |
+
+JUET's resident dispatcher enters before gameplay and then runs across scene changes. The translated scene-flag checks and their optional update now use the current master SH-2 instruction timing. The strict comparison still first differs at refresh 20,256. Both score counters reach 330,630 there, with the native update counter one behind. The first award on a different refresh is 1,831,550 in Stage 5, on refresh 64,091 in the port and 64,093 in JUET. With normal lives, the S.O.Q.-004 and S.O.Q.-010 tapes retain their previous consecutive award counts and ending scores.
+
+The VDP1 now carries fractional drawing cycles from one sprite list to the next and clears the remainder on video reset. On the 1,800-update opening for each pilot, both editions reduced differing RGB pixels from 255,767 to 254,432 across 5,400 pictures. All sampled gameplay and timing fields matched, and one additional S.O.Q.-010 picture matched completely.
+
+On the separate S.O.Q.-004 diagnostic with three spare lives, all 115,237 updates matched the seven recorded gameplay fields. Both editions reached 2,724,830 on refresh 118,915.
+
+| S.O.Q.-004 pictures on the original refresh | ST-V Arcade, previous → current | Enhanced Edition (stock bombs), previous → current |
+| --- | ---: | ---: |
+| Stage 4 (13,624 updates) | 13,338 → 13,338 | 13,339 → 13,338 |
+| Stage 5 (12,905 updates) | 12,525 → 12,526 | 12,525 → 12,526 |
+| Stage 6 (45,166 updates) | 42,943 → 42,943 | 42,942 → 42,944 |
+
+Over Stages 4–6, the net gain is one exact picture in ST-V Arcade and two in Enhanced Edition. Individual pictures moved in both directions. Both editions lose one previously exact picture in Stage 3 and one in Stage 6. Enhanced also loses one in Stage 4. The original-button S.O.Q.-010 and S.O.Q.-025 held-lives diagnostic clears retain their previous scores and refreshes on all six stages.
+
+Stage 4 first differs at update 184, refresh 47,093. Its nine text tile writes still land three scanlines late and affect 63 pixels. On Stage 6 updates 33,710–33,726, the remaining ship-texture difference occurs even though the full sprite RAM, background RAM and palette agree at the end of all seven sampled refreshes. The new build has 982 differing pixels in that isolated interval, up from 977. Deferring the cabinet reply reduced the original 977 to four in an isolated replay. It also changed the Stage 3 clear by 150,010 points on the cold-start S.O.Q.-004 run, so the shared release keeps the existing cabinet reply timing. [Replay measurements](stv-late-replay.json)
+
+The score comparison accepts an award count for regression testing. This command checks the first 15,416 awards against a fresh cartridge replay.
+
+```sh
+python3 qa/stv_player_score.py CORE BIOS_DIR JUET_ZIP BINARY CARTRIDGE qa/stock-score-replays/moving-025.tdr --require-awards-on-refresh 15416
+```
+
 ## ST-V sprite RAM and Stage 6 pictures, 2 December 2026
 
 Both editions gained **141 whole Stage 6 pictures on the original refresh** on the moving S.O.Q.-004 recording. Every picture that matched before still matches across the six stages. The 115,237-update replay still finishes at 2,724,830 on refresh 118,915 with matching score, position, ship, lives, bombs, rank and random state throughout. This diagnostic holds three spare lives. The normal-lives credits are measured separately below.

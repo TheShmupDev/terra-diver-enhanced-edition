@@ -38,6 +38,15 @@ class CreditEndingTest(unittest.TestCase):
 class AwardComparisonTest(unittest.TestCase):
     tape_header = b'TDRP\x01\x01' + (32).to_bytes(4, 'little')
 
+    def test_correct_points_on_the_original_refresh_with_a_different_update(self):
+        awards = [Award(20, 1, 1, 10), Award(21, 1, 2, 30), Award(23, 1, 4, 50)]
+        observed = [awards[0]._replace(update=2), awards[1], awards[2]._replace(refresh=24)]
+        report = credit_report(self.tape_header, Credit(ship=1, awards=awards), Credit(ship=1, awards=observed))
+        self.assertEqual(report['matching_awards_before_first_difference'], 0)
+        self.assertEqual(report['matching_awards_on_original_refresh'], 2)
+        self.assertEqual(report['first_different_score_refresh']['original'], awards[2]._asdict())
+        self.assertEqual(report['matching_award_totals_before_first_difference'], 3)
+
     def test_timing_drift_before_the_first_changed_total(self):
         awards = [Award(20, 1, 1, 10), Award(21, 1, 2, 30), Award(23, 1, 4, 50)]
         observed = [awards[0], Award(22, 1, 2, 30), Award(24, 1, 5, 60)]
@@ -54,6 +63,8 @@ class AwardComparisonTest(unittest.TestCase):
         for original_credit, native_credit in ((original, Credit(ship=1)), (Credit(ship=1), original)):
             report = credit_report(self.tape_header, original_credit, native_credit)
             self.assertEqual(report['matching_award_totals_before_first_difference'], 0)
+            self.assertEqual(report['matching_awards_on_original_refresh'], 0)
+            self.assertEqual(report['first_different_score_refresh'], report['first_different_award'])
             self.assertEqual(report['first_different_award_total'], report['first_different_award'])
         later = Credit(ship=1, awards=[award._replace(refresh=21)])
         report = credit_report(self.tape_header, original, later)
