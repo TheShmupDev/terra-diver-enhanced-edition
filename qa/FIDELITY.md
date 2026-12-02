@@ -2,7 +2,31 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Late-stage ST-V Arcade and Enhanced Edition timing, 2 December 2026
+## ST-V sprite RAM and Stage 6 pictures, 2 December 2026
+
+Both editions gained **141 whole Stage 6 pictures on the original refresh** on the moving S.O.Q.-004 recording. Every picture that matched before still matches across the six stages. The 115,237-update replay still finishes at 2,724,830 on refresh 118,915 with matching score, position, ship, lives, bombs, rank and random state throughout. This diagnostic holds three spare lives. The normal-lives credits are measured separately below.
+
+| S.O.Q.-004 pictures on the original refresh | ST-V Arcade | Enhanced Edition, stock bombs |
+| --- | ---: | ---: |
+| Stage 6 before the sprite RAM correction | 42,802 / 45,166 | 42,801 / 45,166 |
+| Stage 6 after the correction | 42,943 / 45,166 | 42,942 / 45,166 |
+| Stages 4–6 after the correction | 68,806 / 71,695 | 68,806 / 71,695 |
+| Stage 6 updates 16,702–16,781, before → after | 0 → 76 / 80 | 0 → 76 / 80 |
+
+A distorted sprite uses byte address zero in VDP1 RAM as a 4-bit texture. The source overlaps the command table. At four sampled Stage 6 updates, all 16,506 differing bytes contained their cold-start values. The port had zeros in those locations. Power-on in the JUET reference leaves the word `8000` at each 32-byte command boundary and alternating `5555` and `AAAA` in the remaining words. Both native editions now reproduce the reference's entire 512 KiB RAM image on the first refresh. The initialization applies on a fresh launch. Loading an older save restores the sprite RAM it recorded.
+
+At update 16,735 the correction removes seven dark-red dots and the entire picture matches JUET. Across the 80-update interval, an isolated replay reduced the number of differing pixels from 505 to 67. The full power-on replays confirmed the same four remaining pictures in both editions, at updates 16,705, 16,706, 16,708 and 16,729. The longest consecutive run of differing on-time pictures in Stage 6 fell from 80 updates to 17, at updates 33,710–33,726. Stage 4 still first differs at update 184. [Measurements](stv-late-replay.json)
+
+With normal lives, both editions reproduced their previous award and clear reports on the three moving tapes. A separate SH-2 multiply-accumulate timing trial moved the first S.O.Q.-010 score difference from Stage 2 update 4,765 to 5,116 on the held-lives recording. On the normal-lives recording it reduced consecutive matching awards from 7,831 to 6,177 and the ending score from 831,240 to 720,180. The shared build retains the longer normal-lives match. These recordings use the cartridge in Beetle. Physical-board and world-record equivalence remain unverified.
+
+The focused picture check below requires every update in the specified interval to match every pixel on its original refresh. The cabinet diagnostic also verifies sprite RAM at power-on. Use `--enhanced` on the diagnostic to test Enhanced Edition with the original cartridge music and projectile data.
+
+```sh
+python3 qa/stv_campaign_video.py report original-gameplay-pictures.csv.gz native-pictures.csv.gz --window 6 16730 16781
+python3 qa/stv_diagnostics.py BINARY CARTRIDGE
+```
+
+## Combat DMA timing in ST-V Arcade and Enhanced Edition, 2 December 2026
 
 On the moving S.O.Q.-004 route, both editions now finish with the JUET reference's **2,724,830 points on refresh 118,915**. The previous build finished 2,785 refreshes early with 3,392,480. This diagnostic starts at power-on, replays the original button refreshes, lets the game choose its seeds and holds three spare lives. All 115,237 gameplay updates matched on score, position, ship, lives, bombs, rank and random state. Every update through the Stage 5 clear landed on the original refresh. In Stage 6 three updates landed one refresh off, at updates 19,017, 22,999 and 32,230. Each recovered on the following update.
 

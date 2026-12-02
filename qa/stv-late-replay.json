@@ -543,5 +543,152 @@
         "first_fixed_rgb_difference": 1
       }
     ]
+  },
+  "vdp1_cold_start": {
+    "baseline_commit": "a307689",
+    "reference": "JUET 960821, Japanese epr-20091.ic8, Beetle 7126d65b",
+    "comparison": "S.O.Q.-004 from power-on with buttons on their original refreshes and three spare lives held",
+    "texture": {
+      "source_vdp1_byte_address": 0,
+      "bits_per_pixel": 4,
+      "first_word_per_32_bytes": "8000",
+      "remaining_words": "5555, AAAA alternating, ending with 5555",
+      "first_refresh_vram_sha256": "b633b3f6d7e170519672268fa81bd088e224d600824731f498836a8e1480f280",
+      "vram_bytes_compared": 524288,
+      "previous_vram_bytes_different": 16506,
+      "checked_stage6_updates": [
+        16626,
+        16702,
+        16735,
+        16782
+      ]
+    },
+    "stage6_16702_to_16781": {
+      "arcade": {
+        "reference_first_refresh": 90314,
+        "reference_last_refresh": 90394,
+        "previous_exact_on_time": 0,
+        "exact_on_time": 76,
+        "remaining_different_updates": [
+          16705,
+          16706,
+          16708,
+          16729
+        ]
+      },
+      "enhanced_stock": {
+        "reference_first_refresh": 90314,
+        "reference_last_refresh": 90394,
+        "previous_exact_on_time": 0,
+        "exact_on_time": 76,
+        "remaining_different_updates": [
+          16705,
+          16706,
+          16708,
+          16729
+        ]
+      },
+      "previous_differing_pixels_in_isolated_replay": 505,
+      "corrected_differing_pixels_in_isolated_replay": 67,
+      "isolated_remaining_pixel_counts": {
+        "16705": 1,
+        "16706": 51,
+        "16708": 8,
+        "16729": 7
+      }
+    },
+    "full_routes": {
+      "arcade": {
+        "gameplay_updates": 115237,
+        "previous_exact_on_time": 111517,
+        "exact_on_time": 111658,
+        "previously_matching_pictures_lost": 0,
+        "additional_exact_on_time_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          141
+        ],
+        "stage6": {
+          "stage": 6,
+          "updates": 45166,
+          "previous_exact_on_time": 42802,
+          "exact_on_time": 42943,
+          "gained": 141,
+          "lost": 0
+        },
+        "ending_refresh": 118915,
+        "score": 2724830,
+        "different_refreshes": {
+          "6": [
+            19017,
+            22999,
+            32230
+          ]
+        }
+      },
+      "enhanced_stock": {
+        "gameplay_updates": 115237,
+        "previous_exact_on_time": 111516,
+        "exact_on_time": 111657,
+        "previously_matching_pictures_lost": 0,
+        "additional_exact_on_time_by_stage": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          141
+        ],
+        "stage6": {
+          "stage": 6,
+          "updates": 45166,
+          "previous_exact_on_time": 42801,
+          "exact_on_time": 42942,
+          "gained": 141,
+          "lost": 0
+        },
+        "ending_refresh": 118915,
+        "score": 2724830,
+        "different_refreshes": {
+          "6": [
+            19017,
+            22999,
+            32230
+          ]
+        }
+      }
+    },
+    "normal_lives": {
+      "004": {
+        "matching_awards": 5743,
+        "score": 509560,
+        "original_score": 1619490
+      },
+      "010": {
+        "matching_awards": 7831,
+        "score": 831240,
+        "original_score": 1976800
+      },
+      "025": {
+        "matching_awards": 2411,
+        "score": 354700,
+        "original_score": 4290670
+      }
+    },
+    "multiply_accumulate_timing_trial_010": {
+      "stage2_first_score_difference_before": 4765,
+      "stage2_first_score_difference_trial": 5116,
+      "held_lives_ending_score_before": 1888530,
+      "held_lives_ending_score_trial": 2695480,
+      "held_lives_original_ending_score": 3075130,
+      "normal_lives_matching_awards_before": 7831,
+      "normal_lives_matching_awards_trial": 6177,
+      "normal_lives_ending_score_before": 831240,
+      "normal_lives_ending_score_trial": 720180,
+      "shipped": false
+    }
   }
 }

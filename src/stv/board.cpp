@@ -9,6 +9,7 @@
 #include "host.h"
 #include "saturn.h"
 #include "sound.h"
+#include "video.h"
 #include <array>
 #include <ctime>
 #include <filesystem>
@@ -62,6 +63,15 @@ void persist(const fs::path& path, const std::array<uint8_t, N>& bytes, bool& ch
 
 bool stv_open(const std::string& name, std::string& error) {
     if (!stv_load_roms(fs::u8path(name), error)) return false;
+    // JUET samples the command table as a 4-bit texture in Stage 6. Words
+    // the BIOS and game never write retain Beetle's VDP1 power-on pattern.
+    for (size_t offset = 0; offset < sizeof g_vdp1_vram; offset += 4) {
+        const uint16_t word = (offset % 32 == 0) ? 0x8000 : 0xaaaa;
+        g_vdp1_vram[offset] = uint8_t(word >> 8);
+        g_vdp1_vram[offset + 1] = uint8_t(word);
+        g_vdp1_vram[offset + 2] = 0x55;
+        g_vdp1_vram[offset + 3] = 0x55;
+    }
     // On first power-up the JUET BIOS checks the cartridge header and programs
     // both copies of its settings. Later boots read the saved EEPROM below.
     eeprom = {};

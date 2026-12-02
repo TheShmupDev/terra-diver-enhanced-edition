@@ -88,6 +88,8 @@ def read_trace(path):
 
 
 def stage_timing(updates):
+    if not updates:
+        return None
     first_field = next(iter(updates.values())).field
     last_field = next(reversed(updates.values())).field
     return dict(first_field=first_field, last_field=last_field,
@@ -95,8 +97,21 @@ def stage_timing(updates):
                 fields_without_a_new_update=last_field - first_field + 1 - len(updates))
 
 
-def compare(original, native_trace):
+def compare(original, native_trace, window=None):
     expected, actual = read_trace(original), read_trace(native_trace)
+    if window is not None:
+        stage, first, last = window
+        if not (1 <= stage <= 6 and 1 <= first <= last):
+            raise ValueError('Choose a stage from 1 to 6 and a positive, inclusive update interval.')
+
+        def select(trace):
+            return {tick: picture for tick, picture in trace.get(stage, {}).items()
+                    if first <= tick <= last}
+
+        reference = select(expected)
+        if len(reference) != last - first + 1:
+            raise ValueError(f'The reference does not cover every update from {first} to {last} in Stage {stage}.')
+        expected, actual = {stage: reference}, {stage: select(actual)}
     if not expected or expected.keys() != actual.keys():
         raise ValueError('Campaigns cover different stages or contain no pictures.')
     result = {}
@@ -142,9 +157,12 @@ if __name__ == '__main__':
         if mode != 'report':
             command.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
             command.add_argument('--last-stage', type=int, choices=range(1, 7), default=6)
+        else:
+            command.add_argument('--window', nargs=3, type=int, metavar=('STAGE', 'FIRST', 'LAST'),
+                                 help='require exact pictures on their original refreshes in this inclusive interval')
     args = parser.parse_args()
     if args.mode == 'report':
-        rows = compare(args.original, args.native_trace)
+        rows = compare(args.original, args.native_trace, args.window)
         print(json.dumps(rows, indent=2))
         raise SystemExit(any(row['exact_on_original_refresh'] != row['paired'] or
                              row['missing_native'] or row['extra_native'] for row in rows.values()))
