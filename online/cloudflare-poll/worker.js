@@ -129,9 +129,9 @@ const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
         // Bookmarks to the unversioned kit must follow each release immediately.
-        if (url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip' && url.searchParams.get('v') !== 'leaderboards-2db96d1' &&
+        if (url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip' && url.searchParams.get('v') !== 'playtest-0a5a851a' &&
             (request.method === 'GET' || request.method === 'HEAD')) {
-            url.searchParams.set('v', 'leaderboards-2db96d1');
+            url.searchParams.set('v', 'playtest-0a5a851a');
             return new Response(null, {status: 307, headers: {Location: url.href, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
