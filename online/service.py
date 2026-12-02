@@ -234,6 +234,10 @@ def app(env, start):
             return reply(start, "200 OK", key, headers=[("Location", "/r/" + key)])
         if method not in ("GET", "HEAD"):
             return reply(start, "405 Method Not Allowed")
+        if path == "/games/terra-diver":
+            query = env.get("QUERY_STRING", "")
+            location = "/games/terra-diver-enhanced-edition" + ("?" + query if query else "")
+            return reply(start, "308 Permanent Redirect", headers=[("Location", location)])
         if path in frontend.ASSETS:
             return reply(start, "200 OK", (STATIC / path[1:]).read_bytes(), frontend.ASSETS[path])
         if path in ("/privacy", "/accessibility"):
@@ -245,17 +249,17 @@ def app(env, start):
                          (STATIC / "upload.html").read_text() + '</div>'), "text/html; charset=utf-8")
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
-            if path in ("/", "/games/terra-diver"):
+            if path in ("/", "/games/terra-diver-enhanced-edition"):
                 filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "page")}
                 if (path == "/" and filters) or "page" in filters:
-                    route = "/leaderboard" if "page" in filters else "/games/terra-diver"
+                    route = "/leaderboard" if "page" in filters else "/games/terra-diver-enhanced-edition"
                     location = route + "?" + urlencode(filters) + "#rankings"
                     return reply(start, "302 Found", headers=[("Location", location)])
             if path in ("/", "/poll"):
                 voter, headers = poll.ballot(db, env)
                 body = frontend.homepage(db, voter) if path == "/" else frontend.page("Community poll", poll.section(db, voter))
                 return reply(start, "200 OK", body, "text/html; charset=utf-8", headers)
-            if path == "/games/terra-diver":
+            if path == "/games/terra-diver-enhanced-edition":
                 return reply(start, "200 OK", frontend.terra_diver(db, query), "text/html; charset=utf-8")
             if path == "/leaderboard":
                 if parse_qs(query).get("format") in (["launcher"], ["single-credit"]):

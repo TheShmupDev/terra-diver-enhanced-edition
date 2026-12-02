@@ -1,6 +1,6 @@
 # Replay service
 
-The homepage carries ShmupDev news, the recomp ethos and the active poll. Terra Diver scores, verified replay downloads and features are at `/games/terra-diver`. `/leaderboard` remains available for old links and launchers. The Terra Diver page includes setup, downloads and a game-specific FAQ. nginx serves the playtest kit from `/downloads/Terra-Diver-Playtest-Kit.zip`. Uploads are at `/share`.
+The homepage carries ShmupDev news, the recomp ethos and the active poll. Terra Diver scores, verified replay downloads and features are at `/games/terra-diver-enhanced-edition`. `/leaderboard` remains available for old links and launchers. The Terra Diver page includes setup, downloads and a game-specific FAQ. nginx serves the playtest kit from `/downloads/Terra-Diver-Playtest-Kit.zip`. Uploads are at `/share`.
 
 ST-V Arcade, Sega Saturn and Enhanced Edition each have a single-credit leaderboard. Every score displays its recorded slowdown setting. Select **Slowdown on** or **Slowdown off** to filter the displayed runs while keeping each run’s place in its edition. **Original roster and timing** selects the three original ships, original roster, slowdown and original input or sprite lag. Both language settings qualify.
 

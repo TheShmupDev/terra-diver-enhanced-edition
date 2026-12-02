@@ -10,6 +10,8 @@ import rankStyle from '../assets/rank-hud.css';
 import releaseStory from '../terra-diver-release.html';
 import releaseStyle from '../assets/terra-diver-release.css';
 
+const gamePath = '/games/terra-diver-enhanced-edition';
+const oldGamePath = '/games/terra-diver';
 const path = '/polls/after-mars-matrix/vote';
 const script = '/polls/check.js';
 const cookieName = '__Host-shmup-voter';
@@ -203,11 +205,30 @@ const pollWorker = {
 
 export default {
     async fetch(request, env) {
-        const response = await pollWorker.fetch(request, env);
+        const url = new URL(request.url);
+        const pathname = url.pathname;
+        const game = pathname === gamePath;
+        if (pathname === oldGamePath) {
+            url.pathname = gamePath;
+            return Response.redirect(url.href, 308);
+        }
+        let response = await pollWorker.fetch(request, env);
+        // Older replay service installations still serve the game at its original path.
+        if (game && response.status === 404 && ['GET', 'HEAD'].includes(request.method)) {
+            url.pathname = oldGamePath;
+            response = await fetch(new Request(url, request));
+        }
+        const location = response.headers.get('Location');
+        if (location && response.status >= 300 && response.status < 400) {
+            const target = new URL(location, url);
+            if (target.origin === url.origin && target.pathname === oldGamePath) {
+                target.pathname = gamePath;
+                response = new Response(response.body, response);
+                response.headers.set('Location', target.href);
+            }
+        }
         if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
-        const pathname = new URL(request.url).pathname;
         const home = pathname === '/';
-        const game = pathname === '/games/terra-diver';
         const gameTitle = 'Terra Diver Enhanced Edition';
         const setText = value => ({element(el) { el.setInnerContent(value); }});
         const replaceHtml = value => ({element(el) { el.replace(value, {html: true}); }});
@@ -228,7 +249,10 @@ export default {
             }})
             .on('header.mast .site-name', {element(el) { el.setInnerContent('ShmupDev'); }})
             .on('header.mast nav a[href="/"]', {element(el) { el.setInnerContent('Home'); }})
-            .on('header.mast nav a[href="/games/terra-diver"]', setText(gameTitle))
+            .on(`header.mast nav a[href="${oldGamePath}"], header.mast nav a[href="${gamePath}"]`, setText(gameTitle))
+            .on(`a[href="${oldGamePath}"], a[href^="${oldGamePath}?"], a[href^="${oldGamePath}#"]`, {element(el) {
+                el.setAttribute('href', gamePath + el.getAttribute('href').slice(oldGamePath.length));
+            }})
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
         if (home) {
             rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory))

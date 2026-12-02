@@ -135,7 +135,7 @@ def check():
     assert call(complete, b'1200:2', auth=auth)[0] == 204
     assert call(complete, b'9999', auth=auth)[0] == 409
     assert b'1,200' in call('/leaderboard')[1] and ranked in call('/leaderboard')[1]
-    for route in ('/games/terra-diver', '/leaderboard'):
+    for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route)[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
         assert key not in board  # Other players' unlisted recordings stay unlisted.
@@ -148,7 +148,7 @@ def check():
     assert ranked not in call('/leaderboard', QUERY_STRING='difficulty=4')[1]
     with closing(service.connect()) as db, db:
         db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
-    for route in ('/leaderboard', '/games/terra-diver'):
+    for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
         filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
         assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and b'Difficulty 4' in filtered
         assert ranked not in call(route, QUERY_STRING='difficulty=5')[1]
@@ -167,7 +167,7 @@ def check():
     with closing(service.connect()) as db, db:
         db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,score,ship,created) "
                    "VALUES(?,?,0,6000,'Saturn QA','ranked',4500,3,0)", (sat, data))
-    for route in ('/games/terra-diver', '/leaderboard'):
+    for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         overall = call(route)[1]
         assert sat.encode() not in overall and ranked in overall
         assert sat.encode() in call(route, QUERY_STRING='ship=hoga&edition=saturn')[1]
@@ -194,7 +194,7 @@ def check():
     with closing(service.connect()) as db, db:
         db.execute("UPDATE runs SET flags=0 WHERE id=?", (sat,))
     query = 'edition=saturn&ship=hoga&settings=original'
-    for route in ('/games/terra-diver', '/leaderboard'):
+    for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         body = call(route, QUERY_STRING=query)[1]
         assert sat.encode() in body and ranked not in body
         assert b'settings=original#rankings" aria-current="true">Original roster and timing' in body
@@ -217,9 +217,9 @@ def check():
                        [(f'{i:032x}', data, f'Pilot {i}', 10000 + i) for i in range(12)])
     query = 'edition=saturn&ship=hoga'
     for filters in ('edition=saturn', query):
-        game = call('/games/terra-diver', QUERY_STRING=filters)[1]
+        game = call('/games/terra-diver-enhanced-edition', QUERY_STRING=filters)[1]
         assert b'<title>Terra Diver Enhanced Edition</title>' in game
-        assert b'<a href="/games/terra-diver">Terra Diver Enhanced Edition</a>' in news
+        assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
         assert '<h1>Terra Diver Enhanced Edition</h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
@@ -325,7 +325,7 @@ if __name__ == '__main__':
             assert call(endpoint, b'3500:2:8' if pilot else b'played', auth=auth)[0] == 204
             assert call(replay + '.tdr') == (200, enhanced)
             assert b'Enhanced Edition' in call(replay)[1] and b'extended bomb stock' in call(replay)[1]
-        assert key in call('/games/terra-diver', QUERY_STRING='edition=enhanced')[1]
+        assert key in call('/games/terra-diver-enhanced-edition', QUERY_STRING='edition=enhanced')[1]
         assert b'3500\t2\t2\tEnhanced pilot' in call('/api/leaderboard', QUERY_STRING='format=2&edition=enhanced')[1]
         for edition in ('saturn', 'stv', 'all'):
             assert key not in call('/leaderboard', QUERY_STRING='edition=' + edition)[1]

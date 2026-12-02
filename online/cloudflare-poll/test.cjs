@@ -17,6 +17,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
       const token=(await req.formData()).get('response');
       return Response.json({success:token!=='invalid',hostname:token==='wrong-host'?'other.example':'shmupdev.com',action:token==='other-action'?'other':'community_poll'});
     }
+    if (new URL(req.url).pathname === '/games/terra-diver-enhanced-edition') return new Response(null, {status:404});
     if (new URL(req.url).pathname === '/games/terra-diver') {
       const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}</section>`).join('');
       const sample = '<section><h2 class="bar">Sample replay</h2><div><a href="/sample.tdr">Download replay</a></div></section>';
@@ -51,8 +52,13 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
    }
    const gameTitle='Terra Diver Enhanced Edition';
-   const gamePage=await (await mf.dispatchFetch(site+'/games/terra-diver?edition=stv')).text();
-   for (const fragment of [`<title>${gameTitle}</title>`, `<h1>${gameTitle}</h1>`, `<a href="/games/terra-diver">${gameTitle}</a>`]) {
+   const oldUrl = site+'/games/terra-diver?edition=stv';
+   const newUrl = site+'/games/terra-diver-enhanced-edition?edition=stv';
+   const moved = await mf.dispatchFetch(oldUrl, {redirect:'manual'});
+   assert.equal(moved.status,308);
+   assert.equal(moved.headers.get('Location'),newUrl);
+   const gamePage=await (await mf.dispatchFetch(newUrl)).text();
+   for (const fragment of [`<title>${gameTitle}</title>`, `<h1>${gameTitle}</h1>`, `<a href="/games/terra-diver-enhanced-edition">${gameTitle}</a>`]) {
      assert(gamePage.includes(fragment));
    }
    for (const id of ['setup','faq','features','how-to-play']) {

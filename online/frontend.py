@@ -34,7 +34,7 @@ def page(title, body):
 <title>{browser_title}</title><link rel="stylesheet" href="/style.css"></head><body>
 <a href="#main" class="skip">Skip to content</a>
 <header class="mast"><a href="/" class="site-name">ShmupDev</a>
-<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver">{GAME_TITLE}</a></nav></header>
+<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
 <main id="main" tabindex="-1"><h1>{label}</h1>{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
@@ -170,7 +170,7 @@ def rankings(db, query, *, top_ten=False):
     difficulty = params.get("difficulty", ["all"])[0]
     page_value = params.get("page", ["1"])[0]
     page_no = max(1, int(page_value)) if not top_ten and re.fullmatch(r"[0-9]{1,8}", page_value) else 1
-    route = "/games/terra-diver" if top_ten else "/leaderboard"
+    route = "/games/terra-diver-enhanced-edition" if top_ten else "/leaderboard"
 
     def url(version, ship, page=1, destination=route, mode=settings, level=difficulty):
         choices = {"edition": version, "ship": ship, "settings": mode, "difficulty": level}

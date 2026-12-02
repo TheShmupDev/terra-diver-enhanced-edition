@@ -2,7 +2,7 @@
 
 Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows x64, Apple Silicon Macs and Linux x64. The ShmupDev launcher includes both the Sega Saturn and ST-V arcade editions.
 
-[Download the playtest kit](https://shmupdev.com/downloads/Terra-Diver-Playtest-Kit.zip?v=enhanced-replays-2) · [GitHub release](https://github.com/TheShmupDev/terra-diver-recomp/releases/tag/playtest-2026-12-01) · [Terra Diver FAQ](https://shmupdev.com/games/terra-diver#faq) · [ShmupDev home](https://shmupdev.com/)
+[Download the playtest kit](https://shmupdev.com/downloads/Terra-Diver-Playtest-Kit.zip?v=enhanced-replays-2) · [GitHub release](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/playtest-2026-12-01) · [Terra Diver FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq) · [ShmupDev home](https://shmupdev.com/)
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
@@ -47,7 +47,7 @@ In a rebuilt setup launcher, the **Play** tab includes **Play Enhanced Edition**
 - **Practise and save states.** Retry a difficult stage or boss, then return to your run. Each edition and ship variant has 100 save slots.
 - **Controls and display.** Remap your keyboard or controller, set up rapid fire and choose a Lottes or Royale CRT filter.
 - **Visible rank graphs.** Turn on the live graph in **Picture** settings to see how the game’s hidden difficulty changes as you play.
-- **Verifiable scores.** Download the replay beside any public leaderboard score to watch the run. [Terra Diver leaderboard](https://shmupdev.com/games/terra-diver#rankings)
+- **Verifiable scores.** Download the replay beside any public leaderboard score to watch the run. [Terra Diver leaderboard](https://shmupdev.com/games/terra-diver-enhanced-edition#rankings)
 
 <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="The Terra Diver HUD shows RANK 21 beside its live difficulty graph.">
 
