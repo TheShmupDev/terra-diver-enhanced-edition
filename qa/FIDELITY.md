@@ -23,16 +23,16 @@ Build and run `terra_check_scsp_audio` and `terra_check_cd_drive` for the isolat
 
 All nine campaigns reached the ending on Normal difficulty with three spare lives held on both machines. Buttons followed their recorded refreshes. The games generated their own stage seeds. Saturn aligned once at the first playable update to account for boot time. ST-V replayed from boot.
 
-The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **7 of 18 ST-V stage-end scores**. All nine reached the ending with a different final score. The ending refresh is measured when Saturn enters the ending overlay or ST-V enters its ending scene. A positive difference means the port arrived later.
+The moving-ship campaigns matched **13 of 36 Saturn stage-end scores** and **7 of 18 ST-V stage-end scores**. All nine moving routes finished with a different score from their original. The ending refresh is measured when Saturn enters the ending overlay or ST-V enters its ending scene. A positive difference means the port arrived later.
 
 | Edition | Ship | Weapons | Stage-end scores matched | Original final score | Port final score | First differing score in stage | Ending difference in refreshes |
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: |
-| Saturn | S.O.Q.-004 | Primary | 1/6 | 3,277,630 | 2,092,210 | 2, update 4,833 | -37 |
-| Saturn | S.O.Q.-010 | Primary | 4/6 | 2,985,150 | 2,310,040 | 5, update 5,183 | +199 |
-| Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,797,980 | 2, update 4,819 | -3,297 |
-| Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 2,032,880 | 2, update 4,824 | +5,180 |
-| Saturn | S.O.Q.-010 | Alternate | 4/6 | 1,728,490 | 2,678,000 | 5, update 5,479 | +480 |
-| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 2,906,000 | 2, update 4,822 | +4,209 |
+| Saturn | S.O.Q.-004 | Primary | 2/6 | 3,277,630 | 3,777,820 | 3, update 10,657 | -1 |
+| Saturn | S.O.Q.-010 | Primary | 4/6 | 2,985,150 | 3,579,810 | 5, update 5,377 | -1,353 |
+| Saturn | S.O.Q.-025 | Primary | 1/6 | 1,487,250 | 1,937,610 | 2, update 4,819 | -1,750 |
+| Saturn | S.O.Q.-004 | Alternate | 1/6 | 3,587,170 | 1,618,730 | 2, update 4,824 | +3,779 |
+| Saturn | S.O.Q.-010 | Alternate | 4/6 | 1,728,490 | 2,412,370 | 5, update 5,479 | -585 |
+| Saturn | S.O.Q.-025 | Alternate | 1/6 | 2,572,990 | 2,756,340 | 2, update 4,822 | +2,738 |
 | ST-V | S.O.Q.-004 | Alternate | 3/6 | 2,724,830 | 2,627,660 | 4, update 639 | -3,706 |
 | ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,420,070 | 2, update 4,765 | -24 |
 | ST-V | S.O.Q.-025 | Alternate | 3/6 | 4,254,650 | 3,025,020 | 4, update 475 | +2,642 |
@@ -55,9 +55,9 @@ Before the instruction timing change, updating the objects on that Stage 5 route
 
 ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through Stage 3. Both entered Stage 4 on the cartridge refresh with the same random seed and score, 1,305,250 and 1,067,020 respectively. Their first score differences were ten points at updates 639 and 475. These preceded the first differing gameplay refresh in Stage 4. S.O.Q.-010 first ran one refresh early at Stage 2 update 4,673. At update 4,765 the port had 569,010 points and the cartridge had 569,020.
 
-A timing experiment reproduced the S.O.Q.-010 Stage 2 total of 613,270. At S.O.Q.-004 Stage 3 update 4,114, the cartridge's two processors sorted sprites concurrently. The master executed the same 7,743 instructions in the experiment and the reference. Accounting for the secondary processor's memory requests restored the missed refresh at that point. In a replay from boot, the moving S.O.Q.-004 score still diverged at Stage 3 update 7,694, and the stationary route diverged at update 851. The ST-V scores in the table use the firmware correction. The experimental timing changes were excluded after the replay regressions.
+A timing experiment reproduced the S.O.Q.-010 Stage 2 total of 613,270. At S.O.Q.-004 Stage 3 update 4,114, the cartridge's two processors sorted sprites concurrently. The master executed the same 7,743 instructions in the experiment and the reference. Accounting for the secondary processor's memory requests restored the missed refresh at that point. In a replay from boot, the moving S.O.Q.-004 score still diverged at Stage 3 update 7,694, and the stationary route diverged at update 851. The ST-V scores in the table use the firmware correction. The experimental timing changes were excluded after the replay regressions. A separate ST-V test timed both reads of multiply-accumulate instructions. S.O.Q.-010’s first score difference moved from Stage 2 update 4,765 to 5,116, but its ending moved from 24 refreshes early to 2,334 late. The S.O.Q.-025 final score also moved 212,110 points farther from the cartridge. The published build retains the previous ST-V instruction timing.
 
-On ST-V, the BIOS clock change now restarts the vertical scan counter and preserves the horizontal scan position. With a blank cabinet EEPROM, the previous build differed on 24 of the 802 ranking pictures after entry, each time “INSERT COIN” blinked. All 802 now match the cartridge pixel for pixel from the first full ranking picture. The original opens the ranking on refresh 6,965 with either a blank or factory-programmed EEPROM. The port opens it on 6,967 with a blank EEPROM and 6,966 with a factory-programmed one. All three cases stay on the ranking for 803 refreshes.
+On ST-V, the BIOS clock change now restarts the vertical scan counter and preserves the horizontal scan position. With a blank cabinet EEPROM, the previous build differed on 24 of the 802 ranking pictures after entry, each time “INSERT COIN” blinked. All 802 now match the cartridge pixel for pixel from the first full ranking picture. The original opens the ranking on refresh 6,965 with either a blank or factory-programmed EEPROM. The port opens it on 6,967 with a blank EEPROM and 6,966 with a factory-programmed one. Each ranking lasts 803 refreshes.
 
 On the moving ST-V S.O.Q.-004 route, an enemy first aims in a different direction at Stage 4 update 396. The cartridge and port pass identical coordinates to the angle routine. Both then read address `060FFE26`, below the routine’s table on the game stack. The original reads `4B` and produces angle `75`. The port reads `05` and produces angle `BB`. At Stage 3 update 8,929, the cartridge’s DMA completion callback had stored interrupt vector `4B` in this word. The port handled that interrupt at a different stack depth. The random seed first diverges at Stage 4 update 537, followed by the score at 639.
 

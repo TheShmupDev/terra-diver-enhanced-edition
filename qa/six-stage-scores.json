@@ -4,8 +4,8 @@
   "spare_lives_held": 3,
   "saturn_clock": "1997-01-28T11:59:48.329069778",
   "binary_sha256": {
-    "Saturn": "4b9a9996bb61d4aeb2ad2724f08a137b56e8862d6883aab89e324170183f68eb",
-    "ST-V": "fb1067c337e502d10345728a1764da56c405011e990e8d903718d4674043bb2e"
+    "Saturn": "4fbe9609ab0bd3dfd5f3e79555b6689632a775f94d9d08d17146037675cafbbd",
+    "ST-V": "865ce13608a1a73d71c093cbaf721bd44e095e8b1278e06f44a6ec71dce6fe19"
   },
   "all_scores_matched": false,
   "all_refreshes_matched": false,
@@ -32,40 +32,32 @@
         {
           "stage": 2,
           "original": 1007170,
-          "native": 901050,
+          "native": 1007170,
           "original_updates": 14268,
           "native_updates": 14268,
-          "matched_updates": 4832,
-          "first_score_difference": {
-            "tick": 4833,
-            "native": 762720,
-            "original": 762710
-          },
-          "first_refresh_difference": {
-            "tick": 4717,
-            "native": 21924,
-            "original": 21925
-          },
+          "matched_updates": 14268,
+          "first_score_difference": null,
+          "first_refresh_difference": null,
           "original_seed_at_first_update": 672269331,
           "native_seed_at_first_update": 672269331,
-          "exact": false
+          "exact": true
         },
         {
           "stage": 3,
           "original": 1544940,
-          "native": 1280810,
+          "native": 1545270,
           "original_updates": 16940,
-          "native_updates": 16846,
-          "matched_updates": 0,
+          "native_updates": 16928,
+          "matched_updates": 11294,
           "first_score_difference": {
-            "tick": 1,
-            "native": 901050,
-            "original": 1007170
+            "tick": 10657,
+            "native": 1543830,
+            "original": 1543840
           },
           "first_refresh_difference": {
-            "tick": 1,
-            "native": 31965,
-            "original": 31971
+            "tick": 10211,
+            "native": 42181,
+            "original": 42182
           },
           "original_seed_at_first_update": 672270361,
           "native_seed_at_first_update": 672270361,
@@ -74,60 +66,60 @@
         {
           "stage": 4,
           "original": 1592860,
-          "native": 1416110,
+          "native": 1622060,
           "original_updates": 13508,
-          "native_updates": 13706,
+          "native_updates": 13501,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1280810,
+            "native": 1545270,
             "original": 1544940
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 49228,
+            "native": 49316,
             "original": 49329
           },
           "original_seed_at_first_update": 672273168,
-          "native_seed_at_first_update": 672273160,
+          "native_seed_at_first_update": 672273168,
           "exact": false
         },
         {
           "stage": 5,
           "original": 2296680,
-          "native": 1624910,
+          "native": 2532830,
           "original_updates": 12813,
-          "native_updates": 12780,
+          "native_updates": 12881,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1416110,
+            "native": 1622060,
             "original": 1592860
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 63408,
+            "native": 63291,
             "original": 63320
           },
           "original_seed_at_first_update": 672274179,
-          "native_seed_at_first_update": 672274180,
+          "native_seed_at_first_update": 672274178,
           "exact": false
         },
         {
           "stage": 6,
           "original": 3277630,
-          "native": 2092210,
+          "native": 3777820,
           "original_updates": 44694,
-          "native_updates": 44543,
+          "native_updates": 44558,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1624910,
+            "native": 2532830,
             "original": 2296680
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 76677,
+            "native": 76658,
             "original": 76627
           },
           "original_seed_at_first_update": 672276549,
@@ -137,9 +129,9 @@
       ],
       "ending": {
         "original_refresh": 121403,
-        "native_refresh": 121366,
+        "native_refresh": 121402,
         "original_score": 3277630,
-        "native_score": 2092210
+        "native_score": 3777820
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,
@@ -206,19 +198,19 @@
         {
           "stage": 5,
           "original": 1711370,
-          "native": 1748090,
+          "native": 1892180,
           "original_updates": 13061,
-          "native_updates": 13030,
-          "matched_updates": 5190,
+          "native_updates": 12950,
+          "matched_updates": 5376,
           "first_score_difference": {
-            "tick": 5183,
-            "native": 1527960,
-            "original": 1527980
+            "tick": 5377,
+            "native": 1528170,
+            "original": 1528180
           },
           "first_refresh_difference": {
-            "tick": 5157,
-            "native": 69221,
-            "original": 69222
+            "tick": 5162,
+            "native": 69229,
+            "original": 69230
           },
           "original_seed_at_first_update": 672274197,
           "native_seed_at_first_update": 672274197,
@@ -227,30 +219,30 @@
         {
           "stage": 6,
           "original": 2985150,
-          "native": 2310040,
+          "native": 3579810,
           "original_updates": 44203,
-          "native_updates": 44502,
+          "native_updates": 42931,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1748090,
+            "native": 1892180,
             "original": 1711370
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 77620,
+            "native": 77546,
             "original": 77658
           },
           "original_seed_at_first_update": 672276738,
-          "native_seed_at_first_update": 672276738,
+          "native_seed_at_first_update": 672276737,
           "exact": false
         }
       ],
       "ending": {
         "original_refresh": 121995,
-        "native_refresh": 122194,
+        "native_refresh": 120642,
         "original_score": 2985150,
-        "native_score": 2310040
+        "native_score": 3579810
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,
@@ -341,9 +333,9 @@
         {
           "stage": 5,
           "original": 1208130,
-          "native": 1414510,
+          "native": 1542500,
           "original_updates": 12954,
-          "native_updates": 12821,
+          "native_updates": 12906,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
@@ -362,30 +354,30 @@
         {
           "stage": 6,
           "original": 1487250,
-          "native": 1797980,
+          "native": 1937610,
           "original_updates": 47814,
-          "native_updates": 44697,
+          "native_updates": 46094,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1414510,
+            "native": 1542500,
             "original": 1208130
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 77001,
+            "native": 77090,
             "original": 77124
           },
           "original_seed_at_first_update": 672276563,
-          "native_seed_at_first_update": 672276561,
+          "native_seed_at_first_update": 672276563,
           "exact": false
         }
       ],
       "ending": {
         "original_refresh": 125099,
-        "native_refresh": 121802,
+        "native_refresh": 123349,
         "original_score": 1487250,
-        "native_score": 1797980
+        "native_score": 1937610
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,
@@ -434,9 +426,9 @@
         {
           "stage": 3,
           "original": 887660,
-          "native": 861210,
+          "native": 816220,
           "original_updates": 16031,
-          "native_updates": 17150,
+          "native_updates": 17024,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
@@ -455,72 +447,72 @@
         {
           "stage": 4,
           "original": 936750,
-          "native": 915660,
+          "native": 876850,
           "original_updates": 13655,
-          "native_updates": 13577,
+          "native_updates": 13967,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 861210,
+            "native": 816220,
             "original": 887660
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 49522,
+            "native": 49398,
             "original": 48409
           },
           "original_seed_at_first_update": 672272981,
-          "native_seed_at_first_update": 672273171,
+          "native_seed_at_first_update": 672273169,
           "exact": false
         },
         {
           "stage": 5,
           "original": 1638590,
-          "native": 1251170,
+          "native": 1133030,
           "original_updates": 12923,
-          "native_updates": 12827,
+          "native_updates": 12769,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 915660,
+            "native": 876850,
             "original": 936750
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 63573,
+            "native": 63839,
             "original": 62538
           },
           "original_seed_at_first_update": 672274000,
-          "native_seed_at_first_update": 672274183,
+          "native_seed_at_first_update": 672274194,
           "exact": false
         },
         {
           "stage": 6,
           "original": 3587170,
-          "native": 2032880,
+          "native": 1618730,
           "original_updates": 40489,
-          "native_updates": 44627,
+          "native_updates": 43074,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1251170,
+            "native": 1133030,
             "original": 1638590
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 76886,
+            "native": 77094,
             "original": 75948
           },
           "original_seed_at_first_update": 672276532,
-          "native_seed_at_first_update": 672276553,
+          "native_seed_at_first_update": 672276563,
           "exact": false
         }
       ],
       "ending": {
         "original_refresh": 116494,
-        "native_refresh": 121674,
+        "native_refresh": 120273,
         "original_score": 3587170,
-        "native_score": 2032880
+        "native_score": 1618730
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,
@@ -587,10 +579,10 @@
         {
           "stage": 5,
           "original": 1271730,
-          "native": 2167100,
+          "native": 1434180,
           "original_updates": 12800,
-          "native_updates": 12894,
-          "matched_updates": 5907,
+          "native_updates": 12708,
+          "matched_updates": 5482,
           "first_score_difference": {
             "tick": 5479,
             "native": 1107970,
@@ -608,30 +600,30 @@
         {
           "stage": 6,
           "original": 1728490,
-          "native": 2678000,
+          "native": 2412370,
           "original_updates": 45040,
-          "native_updates": 45369,
+          "native_updates": 44535,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 2167100,
+            "native": 1434180,
             "original": 1271730
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 77125,
+            "native": 76941,
             "original": 77034
           },
           "original_seed_at_first_update": 672276562,
-          "native_seed_at_first_update": 672276563,
+          "native_seed_at_first_update": 672276560,
           "exact": false
         }
       ],
       "ending": {
         "original_refresh": 122129,
-        "native_refresh": 122609,
+        "native_refresh": 121544,
         "original_score": 1728490,
-        "native_score": 2678000
+        "native_score": 2412370
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,
@@ -701,9 +693,9 @@
         {
           "stage": 4,
           "original": 1115080,
-          "native": 1314360,
+          "native": 1216030,
           "original_updates": 13761,
-          "native_updates": 13951,
+          "native_updates": 13860,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
@@ -722,39 +714,39 @@
         {
           "stage": 5,
           "original": 1565830,
-          "native": 2245920,
+          "native": 1536760,
           "original_updates": 12869,
-          "native_updates": 12675,
+          "native_updates": 12759,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 1314360,
+            "native": 1216030,
             "original": 1115080
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 63898,
+            "native": 63807,
             "original": 62948
           },
           "original_seed_at_first_update": 672274007,
-          "native_seed_at_first_update": 672274195,
+          "native_seed_at_first_update": 672274193,
           "exact": false
         },
         {
           "stage": 6,
           "original": 2572990,
-          "native": 2906000,
+          "native": 2756340,
           "original_updates": 40655,
-          "native_updates": 44172,
+          "native_updates": 42591,
           "matched_updates": 0,
           "first_score_difference": {
             "tick": 1,
-            "native": 2245920,
+            "native": 1536760,
             "original": 1565830
           },
           "first_refresh_difference": {
             "tick": 1,
-            "native": 77059,
+            "native": 77052,
             "original": 76303
           },
           "original_seed_at_first_update": 672276544,
@@ -764,9 +756,9 @@
       ],
       "ending": {
         "original_refresh": 117071,
-        "native_refresh": 121280,
+        "native_refresh": 119809,
         "original_score": 2572990,
-        "native_score": 2906000
+        "native_score": 2756340
       },
       "final_score_matched": false,
       "all_refreshes_matched": false,

@@ -189,8 +189,11 @@ def replay_details(replay_id, row):
         ship = ship_name(row["ship"]) if status == "ranked" else ""
         text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
-        text += (f'<a class="action" href="/r/{replay_id}.tdr">Download replay</a> '
-                 '<p>Use Import copied link in the launcher or import the downloaded replay file.</p>')
+        text += f'<a class="action" href="/r/{replay_id}.tdr">Download replay</a>'
+        if status == "ranked" or replay_id == SAMPLE_ID:
+            text += '<p>Open <strong>Replays → Online leaderboard</strong> in the launcher and choose <strong>Watch</strong> beside this run.</p>'
+        else:
+            text += '<p>Copy this share link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
     if status != "failed":
         text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'
     return page("Replay", '<div class="panel">' + text + '</div>')
