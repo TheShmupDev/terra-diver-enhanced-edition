@@ -37,7 +37,7 @@ The moving-ship campaigns matched **12 of 36 Saturn stage-end scores** and **7 o
 | ST-V | S.O.Q.-010 | Alternate | 1/6 | 3,075,130 | 2,420,070 | 2, update 4,765 | -24 |
 | ST-V | S.O.Q.-025 | Alternate | 3/6 | 4,254,650 | 3,025,020 | 4, update 475 | +2,642 |
 
-Both Saturn S.O.Q.-010 routes matched every score and update refresh through Stage 4. The primary route ended that stage at 1,460,910 after 57,880 updates. The alternate ended at 1,052,970 after 57,573 updates. Their first score differences in Stage 5 were 20 points at primary update 5,183 and 10 points at alternate update 5,479. Both Saturn S.O.Q.-004 and S.O.Q.-025 now start Stage 2 on the disc refresh with either weapon set. On S.O.Q.-025 the first differing score moved from update 913 to 4,819 with primary weapons and from 822 to 4,822 with alternate weapons. Both editions generated the original Stage 2 seed on all nine routes.
+On Saturn, S.O.Q.-004 primary matched every score and gameplay refresh through Stage 2, including all 14,268 Stage 2 updates and the 1,007,170-point clear. Its first differing refresh was Stage 3 update 10,211. The first score difference followed at update 10,657, when the port trailed the disc by ten points. S.O.Q.-004 alternate entered Stage 2 on the disc refresh and first differed in score at update 4,824. Both S.O.Q.-010 routes matched every score and update refresh through Stage 4. Their first Stage 5 score differences were ten points at primary update 5,377 and alternate update 5,479. S.O.Q.-025 first differed in Stage 2 at primary update 4,819 and alternate update 4,822. All nine moving routes generated the original Stage 2 seed.
 
 The secondary SH-2 now starts on the stack selected by each game's firmware. During sprite sorting, ST-V left the return address `0605EEEA` at `060FEFFC`, where the previous port still contained the boot RAM pattern `53454741`. Saturn left `0606432A` at `06000FFC`. Both ports reproduced their original's return address and firmware-ready word. A slot from the previous build of each edition also reloaded, saved again and reproduced the same picture and high work RAM on a cold restart.
 
@@ -86,7 +86,7 @@ Both originals were recorded again with S.O.Q.-004 on Normal and three spare liv
 | 5 | 62,800 | 62,800 | 63,800 | 63,800 |
 | 6 | 865,800 | 865,800 | 863,800 | 863,800 |
 
-Saturn matched all 115,149 score samples and reached the ending 17 refreshes early. ST-V matched all 114,860 score samples and reached the ending one refresh early. Both games generated the original first-update seed in each stage. The first ST-V refresh difference was in Stage 2. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
+Saturn matched all 115,149 score samples and reached the ending two refreshes early, compared with 17 on the preceding build. ST-V matched all 114,860 score samples and reached the ending one refresh early. Both games generated the original first-update seed in each stage. The first ST-V refresh difference was in Stage 2. [Per-stage samples, seeds and ending scores](steady-fire-scores.json)
 
 To reproduce the test, record ship 1 with `--steady-fire` in `qa/behavior.py record` and `qa/stv_score_replay.py record`. Name the recordings `steady-saturn-original.csv.gz` and `steady-stv-original.csv.gz`. Run the six-stage command above with those recording directories and `--steady-fire`.
 
@@ -157,6 +157,8 @@ python3 qa/sprite_response.py ARCADE_BINARY CARTRIDGE --enhanced
 The between-sample test queues a complete press and release before the next SDL sample. In Stage 1 of each edition, eight keyboard taps, eight gamepad button taps, eight remapped trigger taps and eight stick flicks each produced a single player update. The preceding build caught the Saturn keyboard and button cases and missed the other cases. The test also checks the two controller ports for a simultaneous press and release on consecutive fields. Run it with `python3 qa/combat_taps.py EDITION BINARY MEDIA`, where the edition is `saturn`, `stv` or `enhanced`.
 
 The shared background renderer now decodes each eight-pixel tile row once while adjacent pixels use it. All 55 distinct captured video-memory snapshots reproduced the preceding renderer’s RGB output byte for byte. Across eight Apple Silicon scene benchmarks, the median of the scene composition times fell from 1.59 ms to 1.26 ms. Each scene used two pairs of 120 measured compositions after warm-up. The compositor benchmark can be repeated with `terra_compare_layers --benchmark < video-FIELD.bin > frame.ppm`.
+
+On Linux x86-64, the software renderer presented 360 consecutive Stage 1 fields per edition in a separate container with the dummy display and VSync off. Mean intervals were 16.75 ms on Saturn, 16.81 ms on ST-V and 16.69 ms on Enhanced. The respective 95th percentiles were 25.48, 26.56 and 27.36 ms. A CPU-limited container sharing its allocation with campaign tests had much longer stalls. These timings end at SDL presentation and exclude physical controller and display latency.
 
 ## Six stages on the original refresh schedule, 1 December 2026
 
