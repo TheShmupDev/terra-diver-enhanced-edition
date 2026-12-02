@@ -24,7 +24,10 @@ static void draw() {
 #endif
     command_address = commands_fetched = 0;
     return_address = list_done;
-    g_draw_steps = g_draw_cycles = g_dta = 0;
+    g_draw_steps = g_draw_cycles = 0;
+#ifndef TERRA_STATE_ARCADE
+    g_dta = 0;
+#endif
     draw_start = sat_now();
 #ifdef TERRA_STATE_ARCADE
     draw_start = std::max(draw_start, sprite_bus_busy_until);
@@ -107,6 +110,9 @@ void vdp1_before_cpu_write() {
 }
 
 #ifdef TERRA_STATE_ARCADE
+// The fractional VDP1 draw clock carries between command lists until reset.
+void stv_reset_draw_fraction() { g_dta = 0; }
+
 void stv_hold_sprite_bus(uint64_t ns) {
     extern void stv_hold_bus(uint64_t ns);
     const uint64_t now = master_bus_time();

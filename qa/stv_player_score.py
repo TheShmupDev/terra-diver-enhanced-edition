@@ -267,6 +267,9 @@ def matches_through_refresh(original, native, refresh, fields):
 
 
 def compare(args):
+    required_awards = getattr(args, 'require_awards_on_refresh', None)
+    if required_awards is not None and required_awards < 1:
+        raise ValueError('Choose a positive number of consecutive score awards.')
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
     # The comparison cartridge always runs with the stock bomb rules.
@@ -292,6 +295,8 @@ def compare(args):
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
+    if required_awards is not None:
+        return original.ship == native.ship and report['matching_awards_on_original_refresh'] >= required_awards
     if getattr(args, 'require_through_refresh', None) is not None:
         return matches_through_refresh(original, native, args.require_through_refresh, fields)
     if args.require_through_stage:
@@ -309,6 +314,8 @@ if __name__ == '__main__':
                       help='require both credits to clear stage N with matching scores and award timing up to its clear')
     gate.add_argument('--require-through-refresh', type=int, metavar='N',
                       help='require both credits to reach refresh N with identical point awards and stage clears')
+    gate.add_argument('--require-awards-on-refresh', type=int, metavar='N',
+                      help='require the first N score awards to have the original points and refresh')
     cli.add_argument('--output', type=Path)
     cli.add_argument('--inspect-stage', type=int, choices=range(1, 7), metavar='N',
                      help='compare the refresh, latched P1 buttons and score on the first field of each update')
