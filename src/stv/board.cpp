@@ -198,6 +198,11 @@ void stv_firmware_clock(SH2Context& cpu) {
     const uint32_t mode = cpu.r[4] & 1;
     const auto previous_mask = cpu.imask;
     cpu.imask = 15;
+    // Before issuing CKCHG the BIOS stops the sound and slave processors
+    // and walks 1,024 high-RAM addresses. The two JUET calls take 15,817
+    // and 16,238 master clocks to reach the SMPC command write.
+    const uint64_t command_at = sat_now() + onchip_phi_ns(16 * 1024);
+    while (sat_now() < command_at) sh2_poll(cpu);
     // CKCHG resets the video hardware. In both JUET BIOS traces four fields
     // have sync while the master is asleep. The SMPC and RTC keep time even
     // during the part of the command when the video output loses sync.
