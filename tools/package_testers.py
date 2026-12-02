@@ -30,7 +30,7 @@ def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
             '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
-            'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
+            'Choose Japanese, Raizing English, or Full English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
             '3. Play\nDuring setup, keep the suggested leaderboard name, roll another or enter your own. Online highscores are on by default. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
             'Select Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'

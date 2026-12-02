@@ -50,7 +50,14 @@ def check(binary, cartridge):
 
             try:
                 wait_for('resumed at VBlank')
-                press(ESC, *([DOWN] * 9), ENTER)  # Bug fixes from the title screen.
+                press(ESC, *([DOWN] * 7))  # Language from the title screen.
+                for key, expected in [(RIGHT, 'raizing'), (ENTER, 'english'), (RIGHT, 'japanese'),
+                                      (LEFT, 'english')]:
+                    press(key)
+                    config = configparser.ConfigParser()
+                    config.read(settings)
+                    assert config.get('game', 'language', fallback='japanese') == expected
+                press(DOWN, DOWN, ENTER)  # Bug fixes.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'

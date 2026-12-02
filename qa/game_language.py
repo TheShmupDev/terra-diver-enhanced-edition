@@ -1,4 +1,4 @@
-"""Exercise Japanese and English gameplay across all three editions and the Saturn menus."""
+"""Exercise all three language choices across the Sega editions and Enhanced."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -78,7 +78,7 @@ def check_options(saturn, cue, settings, out):
         check('balance', (80, 324, 335, 358), '757ebfaad99d6cc3')
 
 
-def check_training(saturn, cue, settings, out):
+def check_training(saturn, cue, settings, out, full):
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
             '--save', '-', '--settings', str(settings), '--input', '1450:START,1454:,1670:START,1674:']
     with agent.start(str(saturn), args, str(out)) as game:
@@ -92,11 +92,13 @@ def check_training(saturn, cue, settings, out):
         tap('DOWN', 30)
         tap('A', 260)
         game.frame().save_png(out / 'training.png')
-        check_region(out / 'training.png', (16, 24, 160, 74), '9a0a7ae6d4c1a6c3')
+        check_region(out / 'training.png', (16, 24, 160, 74),
+                     '9a0a7ae6d4c1a6c3' if full else 'cbf665c0dea52e27')
         tap('DOWN', 30)
         tap('A', 350)
         game.frame().save_png(out / 'pilot-file.png')
-        check_region(out / 'pilot-file.png', (174, 90, 347, 295), '63456b5bc395c27b')
+        check_region(out / 'pilot-file.png', (174, 90, 347, 295),
+                     '63456b5bc395c27b' if full else '48f9ff524b60800d')
 
 
 def check_arcade(arcade, cartridge, inputs, root):
@@ -171,16 +173,17 @@ def verify(saturn, cue, arcade, cartridge, root):
     ]
     settings = root / 'settings.ini'
     for language, profile in [('Japanese', '[display]\nvsync = off\n'),
-                              ('English', '[game]\nlanguage = english\n')]:
+                              ('Raizing English', '[game]\nlanguage = raizing\n'),
+                              ('Full English', '[game]\nlanguage = english\n')]:
         settings.write_text(profile, encoding='utf-8')
         for edition, program, inputs, pilot, city in editions:
             out = root / f'{edition}-{language}'
             out.mkdir()
-            english = language == 'English'
+            english = language != 'Japanese'
             fields = [pilot]
             if english:
                 fields.append(city)
-                if edition == 'Saturn':
+                if edition == 'Saturn' and language == 'Full English':
                     fields.insert(0, 1780)
             run = subprocess.run([*program, '--headless', '--settings', settings, '--save', '-',
                                   '--clock', '1997-01-28T12:00:00', '--input', inputs,
@@ -193,9 +196,11 @@ def verify(saturn, cue, arcade, cartridge, root):
             if english:
                 check_region(out / f'shot-{city}.png', (170, 114, 310, 153),
                              '39e6ef05b340b048', (248, 0, 0))
-                if edition == 'Saturn':
+                if edition == 'Saturn' and language == 'Full English':
                     check_region(out / 'shot-1780.png', (80, 352, 275, 381),
                                  '26bc47bd871180e8', (248, 248, 248))
+            if edition == 'Saturn':
+                check_training(saturn, cue, settings, out / 'training', language == 'Full English')
             print(f'{edition} {language} passed.', flush=True)
 
 
@@ -224,7 +229,6 @@ def verify(saturn, cue, arcade, cartridge, root):
                                    for y in range(crop.height) for x in range(crop.width)))
     assert sum(lettering[0]) > 4500 and len(set(lettering)) == 1, 'Stage 1 English boss lettering'
     check_options(saturn, cue, settings, root / 'saturn-options')
-    check_training(saturn, cue, settings, root / 'saturn-training')
     # Loading a gameplay slot on a fresh process skips the title font upload.
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
             '--settings', str(settings), '--save', str(root / 'slot-profile')]
