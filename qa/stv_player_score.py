@@ -1,0 +1,174 @@
+"""Check a desktop ST-V player's score changes against a fresh boot of the JUET cartridge."""
+import argparse
+from dataclasses import dataclass, field as member
+from hashlib import sha256
+from itertools import zip_longest
+import json
+from pathlib import Path
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+from typing import NamedTuple
+
+from behavior import BUTTONS
+from stv_accuracy import original_cabinet
+
+CABINET_BUTTONS = tuple((bit, 'COIN' if name == 'X' else name) for bit, name in BUTTONS
+                        if name in ('A', 'B', 'C', 'START', 'X', 'RIGHT', 'LEFT', 'DOWN', 'UP'))
+
+
+class Sample(NamedTuple):
+    field: int
+    scene: int
+    score: int
+    stage: int
+    tick: int
+    ships: int
+
+
+class Award(NamedTuple):
+    refresh: int
+    stage: int
+    update: int
+    score: int
+
+
+@dataclass
+class Credit:
+    ship: int = 0
+    selected: bool = False
+    stages: list[int] = member(default_factory=list)
+    awards: list[Award] = member(default_factory=list)
+    score: int = 0
+    outcome: str = 'recording ended'
+    ending_refresh: int | None = None
+
+    def observe(self, sample):
+        f, scene, score, index, tick, ships = sample
+        if self.ending_refresh is not None:
+            return
+        if not self.ship:
+            if scene >> 8 == 10:
+                self.selected = True
+            elif scene >> 8 in (2, 7, 12, 14, 15):
+                self.selected = False
+            if not self.selected or scene != 0x0602 or index != 0 or ships >> 8 not in (1, 2, 3):
+                return
+            self.ship = ships >> 8
+        if scene == 0x0602:
+            if ships & 255:
+                raise ValueError('A second pilot joined. Choose a solo P1 recording.')
+            if index == len(self.stages) and index < 6:
+                self.stages.append(index + 1)
+        if scene >> 8 in (2, 5, 7, 10, 11, 14, 15):
+            cleared = scene >> 8 == 5 and index == 5 and len(self.stages) == 6
+            self.outcome = 'stage 6 cleared' if cleared else 'credit ended'
+            self.ending_refresh = f
+        if score != self.score:
+            self.awards.append(Award(f, index + 1, tick, score))
+            self.score = score
+
+
+def native_credit(binary, cartridge, replay, fields, folder):
+    # The desktop trace emits a row when its first watched range changes.
+    # Watch scene, score, stage and pilot changes, including a second player
+    # joining and an ending reached without another score award.
+    ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
+    samples = {}
+    marker = folder / f'shot-{fields}.png'
+    for first in (0, 1, 2, 4):
+        path = folder / f'{first}.trace'
+        path.touch()
+        marker.unlink(missing_ok=True)
+        proc = subprocess.run([binary, '--headless', '--cartridge', cartridge, '--settings', '-',
+                               '--play-replay', replay, '--out', folder, '--shot', str(fields),
+                               '--progress', path, '--progress-keep', ','.join([ranges[first], *ranges])],
+                              cwd=folder, capture_output=True, text=True)
+        if proc.returncode or not marker.is_file():
+            raise ValueError(f'Desktop playback did not reach field {fields}.\n{proc.stderr[-1500:]}')
+        for line in path.read_text().splitlines():
+            f, _, *state = line.split()
+            sample = Sample(int(f), *(int(x, 16) for x in state))
+            if samples.setdefault(sample.field, sample) != sample:
+                raise ValueError(f'Desktop playbacks disagree at refresh {f}.')
+    credit = Credit()
+    for f in sorted(samples):
+        credit.observe(samples[f])
+    return credit
+
+
+def cartridge_credit(core, bios, rom, data, fields, folder):
+    changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[10:-4]))
+    change = next(changes, None)
+    buttons = (0, 0)
+    rapid_start = [None, None]
+    credit = Credit()
+    with original_cabinet(core, bios, rom, folder) as game:
+        for f in range(fields):
+            # A change at native VBlank f drives cabinet input until f+1.
+            if change and change[0] == f:
+                _, p1, p2, connected = change
+                if p1 & 0x0088:
+                    raise ValueError('The recording uses the cabinet operator panel.')
+                buttons = p1, p2 if connected else 0
+                change = next(changes, None)
+            for port, mask in enumerate(buttons):
+                keys = {name for bit, name in CABINET_BUTTONS if mask & bit}
+                if mask & 0x10:  # Desktop Z pulses the cabinet shot switch for two fields on, two off.
+                    if rapid_start[port] is None:
+                        rapid_start[port] = f
+                    if (f - rapid_start[port]) % 4 < 2:
+                        keys.add('A')
+                else:
+                    rapid_start[port] = None
+                game.pads[port] = keys
+            game.run()
+            game.audio.clear()
+            credit.observe(Sample(f + 1, int.from_bytes(game.read(0x0608da80, 2), 'big'), game.read32(0x060bda30),
+                                  game.read32(0x0608db98), game.read32(0x060bd9a8),
+                                  int.from_bytes(game.read(0x060bd9f6, 2), 'big')))
+            if credit.ending_refresh is not None:
+                break
+    return credit
+
+
+def compare(args):
+    data = args.replay.read_bytes()
+    # Stock ST-V permits the English translation and locally scripted controller tapes.
+    allowed_flags = 0x01 | 0x04 | 0x80
+    if len(data) < 14 or data[:5] != b'TDRP\x01' or not data[5] & 1 or data[5] & ~allowed_flags:
+        raise ValueError('Choose a stock ST-V replay with original timing and the three original ships.')
+    fields = int.from_bytes(data[6:10], 'little')
+    # Native playback validates the whole tape, including its checksum, before the original consumes it.
+    with TemporaryDirectory() as temp:
+        folder = Path(temp)
+        native = native_credit(args.binary, args.cartridge, args.replay, fields, folder)
+        original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder)
+    if not (original.ship and native.ship):
+        raise ValueError('Normal Stage 1 P1 gameplay was missing in one or both playbacks.')
+    pairs = zip_longest(original.awards, native.awards)
+    first = next((dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
+                  for a, b in pairs if a != b), None)
+
+    def summary(credit):
+        return dict(ship=credit.ship, stages=credit.stages, score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
+                    ending_refresh=credit.ending_refresh)
+
+    matched = original == native
+    report = dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=fields,
+                  scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
+                  first_different_award=first, final_score_matched=original.score == native.score, exact=matched)
+    result = json.dumps(report, indent=2)
+    print(result)
+    if args.output:
+        args.output.write_text(result + '\n')
+    return matched and (not args.require_clear or original.outcome == 'stage 6 cleared')
+
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    for name in ('core', 'bios', 'rom', 'binary', 'cartridge', 'replay'):
+        cli.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
+    cli.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
+    cli.add_argument('--output', type=Path)
+    raise SystemExit(0 if compare(cli.parse_args()) else 1)

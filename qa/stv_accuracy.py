@@ -35,13 +35,21 @@ def menu(ship):
 
 
 @contextmanager
-def reference(core_path, bios, rom, folder, *, hold_lives=False):
+def original_cabinet(core_path, bios, rom, folder):
     # A fresh cabinet, powered on with the same weekday and clock as the native replay.
     (folder / (rom.stem + '.smpc')).write_bytes(bytes.fromhex('01 19 97 21 28 12 00 00 00 00 00 00'))
     options = dict(OPTIONS, beetle_saturn_autortc='disabled', beetle_saturn_save_method='libretro')
     core = Core(str(core_path), str(bios), str(rom), options=options, save_dir=str(folder), ports=2)
     RETROPAD['COIN'] = 2  # ST-V coin is RetroPad Select.
     try:
+        yield core
+    finally:
+        core.close()
+
+
+@contextmanager
+def reference(core_path, bios, rom, folder, *, hold_lives=False):
+    with original_cabinet(core_path, bios, rom, folder) as core:
         field = 0
 
         def step():
@@ -79,8 +87,6 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
             return core.read(address, size)
 
         yield step, read, pad, frame
-    finally:
-        core.close()
 
 
 @contextmanager
