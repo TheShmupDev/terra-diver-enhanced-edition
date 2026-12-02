@@ -228,7 +228,7 @@ def check():
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
-    assert b'href="/downloads/Terra-Diver-Playtest-Kit.zip?v=enhanced-replays-2"' in game
+    assert b'href="/downloads/Terra-Diver-Playtest-Kit.zip?v=leaderboards-2db96d1"' in game
     with closing(service.connect()) as db, db:
         db.execute("DELETE FROM runs WHERE pilot LIKE 'Pilot %'")
         db.execute('DELETE FROM runs WHERE id=?', (sat,))

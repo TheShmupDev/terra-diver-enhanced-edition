@@ -2,7 +2,7 @@
 
 Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows x64, Apple Silicon Macs and Linux x64. The ShmupDev launcher includes both the Sega Saturn and ST-V arcade editions.
 
-[Download the playtest kit](https://shmupdev.com/downloads/Terra-Diver-Playtest-Kit.zip?v=enhanced-replays-2) · [GitHub release](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/playtest-2026-12-01) · [Terra Diver FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq) · [ShmupDev home](https://shmupdev.com/)
+[Download the playtest kit](https://shmupdev.com/downloads/Terra-Diver-Playtest-Kit.zip?v=leaderboards-2db96d1) · [GitHub release](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/playtest-2026-12-01) · [Terra Diver FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq) · [ShmupDev home](https://shmupdev.com/)
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 

@@ -40,7 +40,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(archive,{method,redirect:'manual'});
      assert.equal(redirected.status,307);
-     assert.equal(redirected.headers.get('location'),archive+'?v=enhanced-replays-2');
+     assert.equal(redirected.headers.get('location'),archive+'?v=leaderboards-2db96d1');
    }
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();
