@@ -1,7 +1,6 @@
 #include "board.h"
 #include "enhanced.h"
 #include "sh2_issue.h"
-#include "../oubu_library.h"
 #include "state.h"
 #include "../player_state.h"
 #include "transfer_timing.h"
@@ -10,21 +9,15 @@
 #include "host.h"
 #include "saturn.h"
 #include "sound.h"
-#include <algorithm>
 #include <array>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
 #include <random>
-#include <sstream>
-#include <vector>
 
 namespace fs = std::filesystem;
-uint8_t* terra_oubu_web_data();
 bool stv_oubu = false;
 namespace {
-std::vector<uint8_t> cartridge, firmware;
 SerialEeprom eeprom;
 std::string save_path;
 uint8_t sound_pins;
@@ -65,62 +58,10 @@ void persist(const fs::path& path, const std::array<uint8_t, N>& bytes, bool& ch
     }
 }
 
-bool load(const fs::path& path, uint32_t size, uint32_t crc, std::vector<uint8_t>& data) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file || file.tellg() != std::streamoff(size)) return false;
-    data.resize(size);
-    file.seekg(0);
-    return file.read(reinterpret_cast<char*>(data.data()), size) && sh2_crc32(data.data(), size) == crc;
 }
-}
-
-std::filesystem::path enhanced_data_track;
-#include "enhanced_media.inc"
 
 bool stv_open(const std::string& name, std::string& error) {
-    fs::path cart = fs::u8path(name);
-    auto folder = cart.parent_path();
-    if (enhanced::active && enhanced_data_track.empty()) enhanced_data_track = imported_bullet_track(folder);
-    if (!load(cart, 0x1200000, 0x2b73a5dau, cartridge) ||
-        !load(folder / "firmware.bin", 0x80000, 0xd71bebaau, firmware)) {
-        error = "Import sokyugrt.zip and stvbios.zip with port.py prepare-stv.";
-        return false;
-    }
-    if (stv_oubu) {
-        const auto &ship_folder = roster::library.empty() ? folder : roster::library;
-        std::vector<uint8_t> ship;
-        constexpr size_t art = 80 * 40 * 40;
-        if (!load(ship_folder / "oubu.bin", art + 30, 0x734b324cu, ship)) {
-            error = "The bundled Ōbu ship is missing or damaged.";
-            return false;
-        }
-        std::vector<uint8_t> webs;
-        if (!load(ship_folder / "oubu-web.bin", 160, 0x6fb40c0cu, webs)) {
-            error = "The bundled Ōbu weapon data is missing or damaged.";
-            return false;
-        }
-        std::copy(webs.begin(), webs.end(), terra_oubu_web_data());
-        // Both players share the 80 JUET blue-ship frames and have separate palette banks.
-        std::copy_n(ship.begin(), art, cartridge.begin() + 0xc05dc8);
-        for (auto offset : {0xc059ca, 0xc05bca})
-            std::copy(ship.begin() + art, ship.end(), cartridge.begin() + offset);
-        // The firmware copies the resident web tables from the odd-byte ROM aperture.
-        auto program_byte = [&](uint32_t address, uint8_t byte) {
-            const auto off = 0x1000 + address - 0x06004000;
-            cartridge[2 * off + 1] = cartridge[0x200000 + off] = cartridge[0x300000 + off] = byte;
-        };
-        // SLPS-01172 gives Ōbu the third pilot's eight shot lists.
-        // Both Sega programs have matching lists and 12-byte projectile records.
-        for (unsigned i = 0; i < 32; ++i) {
-            auto src = 0x1000 + 0x0606f490 - 0x06004000 + i;
-            program_byte(0x0606f470 + i, cartridge[2 * src + 1]);
-        }
-        program_byte(0x06062004, 0x04); // Ōbu movement, 4.5 pixels per tick (8.8)
-        program_byte(0x06062005, 0x80);
-        program_byte(0x06063fe7, 2); // second geometry, Ouka
-        program_byte(0x06063ff5, 9); // PlayStation Ōbu lock capacity
-        program_byte(0x06063ffd, 1); // Ōbu parameter in the PlayStation AC table
-    }
+    if (!stv_load_roms(fs::u8path(name), error)) return false;
     // On first power-up the JUET BIOS checks the cartridge header and programs
     // both copies of its settings. Later boots read the saved EEPROM below.
     eeprom = {};
@@ -225,18 +166,6 @@ void stv_firmware_clock(SH2Context& cpu) {
     while (!(ld16(0x25f80004) & 4)) sh2_poll(cpu);
     st16(0x25f80000, uint16_t(mode));
     cpu.imask = previous_mask;
-}
-
-uint32_t stv_rom_read(uint32_t address, int size) {
-    uint32_t value = 0;
-    for (int i = 0; i < size; ++i, ++address) {
-        uint32_t offset = address - 0x02000000u;
-        uint8_t byte = 0xff;
-        if (address < firmware.size()) byte = firmware[address];
-        else if (offset < cartridge.size()) byte = cartridge[offset];
-        value = (value << 8) | byte;
-    }
-    return value;
 }
 
 uint32_t stv_backup_read(uint32_t address, int size) {

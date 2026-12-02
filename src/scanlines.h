@@ -15,7 +15,7 @@ public:
         workers.reserve(total - 1);
         for (unsigned i = 1; i < total; ++i) {
             try {
-                workers.emplace_back([this] { worker(); });
+                workers.emplace_back([this] { worker_loop(); });
             } catch (const std::system_error&) {
                 break; // Use the threads the host could start.
             }
@@ -29,51 +29,56 @@ public:
             std::lock_guard lock(mutex);
             stopping = true;
         }
-        start.notify_all();
+        work_available.notify_all();
         for (auto& thread : workers) thread.join();
     }
 
     template<class Draw>
     void render(int height, const Draw& draw) {
-        if (height <= 1 || workers.empty()) { draw(0, height); return; }
+        if (height <= 1 || workers.empty()) {
+            draw(0, height);
+            return;
+        }
         std::unique_lock lock(mutex);
-        next_line = 0;
-        lines = unfinished = height;
+        next_row = 0;
+        row_count = height;
+        rows_remaining = height;
         const int batches = 4 * int(count());
         rows_per_batch = (height + batches - 1) / batches;
         context = &draw;
-        run = [](const void* job, int from, int to) { (*static_cast<const Draw*>(job))(from, to); };
-        start.notify_all();
-        draw_available(lock);
-        done.wait(lock, [&] { return unfinished == 0; });
+        run = [](const void* job, int first_row, int end_row) { (*static_cast<const Draw*>(job))(first_row, end_row); };
+        work_available.notify_all();
+        draw_pending_rows(lock);
+        frame_finished.wait(lock, [&] { return rows_remaining == 0; });
     }
 
 private:
-    void draw_available(std::unique_lock<std::mutex>& lock) {
-        while (next_line < lines) {
-            const int from = next_line;
-            const int to = next_line = std::min(lines, from + rows_per_batch);
+    void draw_pending_rows(std::unique_lock<std::mutex>& lock) {
+        while (next_row < row_count) {
+            const int first_row = next_row;
+            const int end_row = std::min(row_count, first_row + rows_per_batch);
+            next_row = end_row;
             lock.unlock();
-            run(context, from, to);
+            run(context, first_row, end_row);
             lock.lock();
-            unfinished -= to - from;
-            if (!unfinished) done.notify_one();
+            rows_remaining -= end_row - first_row;
+            if (rows_remaining == 0) frame_finished.notify_one();
         }
     }
 
-    void worker() {
+    void worker_loop() {
         std::unique_lock lock(mutex);
         for (;;) {
-            start.wait(lock, [&] { return stopping || next_line < lines; });
+            work_available.wait(lock, [&] { return stopping || next_row < row_count; });
             if (stopping) return;
-            draw_available(lock);
+            draw_pending_rows(lock);
         }
     }
 
     std::vector<std::thread> workers;
     std::mutex mutex;
-    std::condition_variable start, done;
-    int lines = 0, next_line = 0, unfinished = 0, rows_per_batch = 0;
+    std::condition_variable work_available, frame_finished;
+    int row_count = 0, next_row = 0, rows_remaining = 0, rows_per_batch = 0;
     bool stopping = false;
     const void* context = nullptr;
     void (*run)(const void*, int, int) = nullptr;

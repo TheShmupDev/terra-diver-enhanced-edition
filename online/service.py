@@ -1,13 +1,11 @@
 """Terra Diver replay sharing and score verification queue (WSGI)."""
 import hashlib
 import hmac
-import html
 import json
 import os
 import re
 import secrets
 import sqlite3
-import struct
 import time
 from urllib.parse import parse_qs, urlencode
 from contextlib import closing
@@ -15,10 +13,9 @@ from pathlib import Path
 
 import frontend
 import poll
+from replay_format import MAX_BYTES, validate_replay
 
 DB = os.environ.get("REPLAY_DB", "replays.sqlite3")
-MAX_FIELDS = 6 * 60 * 60 * 60
-MAX_BYTES = 15 + 9 * (MAX_FIELDS + 1)
 DISK_BUDGET = 1024 * 1024 * 1024
 ID = r"[0-9a-f]{32}"
 STATIC = Path(__file__).parent
@@ -48,34 +45,6 @@ def initialize():
         db.execute("CREATE INDEX IF NOT EXISTS rankings ON runs(status,flags,score DESC)")
 
 
-def validate(data):
-    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2):
-        raise ValueError("Choose a supported Terra Diver replay.")
-    enhanced = data[4] == 2
-    header = 11 if enhanced else 10
-    if len(data) < header + 4 or (len(data) - header - 4) % 9:
-        raise ValueError("Invalid replay length.")
-    flags, fields = struct.unpack_from("<BI", data, 5)
-    if ((enhanced and ((flags & 0xc3) != 0x41 or data[10] > 31)) or
-            (not enhanced and flags > 63) or not 1 <= fields <= MAX_FIELDS):
-        raise ValueError("Invalid replay options or duration.")
-    view = memoryview(data)
-    checksum = 2166136261
-    for byte in view[:-4]:
-        checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
-    if checksum != int.from_bytes(data[-4:], "little"):
-        raise ValueError("This replay is incomplete or damaged.")
-    previous = -1
-    held = (0, 0, 0)
-    for field, p1, p2, connected in struct.iter_unpack("<IHHB", view[header:-4]):
-        if not previous < field <= fields or (p1 | p2) & 7 or connected > 1:
-            raise ValueError("Invalid controller data.")
-        if (p1, p2, connected) == held:
-            raise ValueError("Replay contains a redundant controller change.")
-        previous, held = field, (p1, p2, connected)
-    return flags, fields
-
-
 def reply(start, status, body=b"", kind="text/plain; charset=utf-8", headers=()):
     if isinstance(body, str):
         body = body.encode()
@@ -92,7 +61,7 @@ class PilotConflict(Exception):
 
 
 def store(data, pilot):
-    flags, fields = validate(data)
+    flags, fields = validate_replay(data)
     # Publishing a leaderboard entry must never change the visibility of a
     # link previously shared without a pilot name.
     digest = hashlib.sha256(b"ranked\0" if pilot else b"")
@@ -236,6 +205,8 @@ def app(env, start):
             if path == "/games/terra-diver":
                 return reply(start, "200 OK", frontend.terra_diver(db, query), "text/html; charset=utf-8")
             if path == "/leaderboard":
+                if parse_qs(query).get("format") == ["launcher"]:
+                    return reply(start, "200 OK", frontend.launcher_rankings(db, query))
                 return reply(start, "200 OK", frontend.page(f"{frontend.GAME_TITLE} leaderboard", frontend.rankings(db, query)),
                              "text/html; charset=utf-8")
             if path == "/api/leaderboard":
@@ -264,25 +235,7 @@ def app(env, start):
                     return reply(start, "200 OK", row["tape"], "application/octet-stream",
                                  [("Content-Disposition", f'attachment; filename="Terra-Diver-{key}.tdr"')])
                 if row:
-                    seconds = round(row["fields"] / 60)
-                    text = f'<p>{frontend.edition(row["flags"])} · {seconds // 60}m {seconds % 60}s</p>'
-                    if row["flags"] & 64:
-                        text += f'<p>{frontend.rule_summary(row)}</p>'
-                    status = row["status"]
-                    if status in ("queued", "checking"):
-                        text += '<p>Checking playback. Refresh this page for the result.</p>'
-                    elif status == "failed":
-                        text += '<p>Playback could not be verified. This recording is unavailable.</p>'
-                    elif row["pilot"]:
-                        points = f'{row["score"]:,} points' if status == "ranked" else "No eligible player-one score"
-                        ship = frontend.ship_name(row["ship"]) if status == "ranked" else ""
-                        text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship}' if ship else '') + '</p>'
-                    if status in ("shared", "unranked", "ranked"):
-                        text += (f'<a class="action" href="/r/{key}.tdr">Download replay</a> '
-                                 '<p>Use Import copied link in the launcher or import the downloaded replay file.</p>')
-                    if status != "failed":
-                        text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'
-                    return reply(start, "200 OK", frontend.page("Replay", '<div class="panel">' + text + '</div>'), "text/html; charset=utf-8")
+                    return reply(start, "200 OK", frontend.replay_details(key, row), "text/html; charset=utf-8")
         return reply(start, "404 Not Found", "Replay or page not found.")
     except ValueError as exc:
         return reply(start, "400 Bad Request", str(exc))

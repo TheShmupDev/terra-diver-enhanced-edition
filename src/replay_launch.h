@@ -84,11 +84,11 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             options.push_back(std::to_string(mode == Mode::Play ? tape.fields : limit));
             for (auto& arg : options) args.push_back(arg.data());
         }
+        const int count = int(args.size());
+        args.push_back(nullptr);
+        return terra_saturn_main(count, args.data());
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "Replay: %s\n", error.what());
+        std::fprintf(stderr, "%s: %s\n", mode == Mode::Off ? "Terra Diver" : "Replay", error.what());
         return 2;
     }
-    const int count = int(args.size());
-    args.push_back(nullptr);
-    return terra_saturn_main(count, args.data());
 }

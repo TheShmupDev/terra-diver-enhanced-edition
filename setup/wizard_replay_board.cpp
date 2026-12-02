@@ -1,0 +1,94 @@
+#include "wizard.h"
+#include "wizard_widgets.h"
+#include <algorithm>
+#include <chrono>
+
+namespace setup {
+void Wizard::request_board(unsigned number) {
+    if (number != board_page) online_board.reset();
+    board_page = number;
+    board_error.clear();
+    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home);
+}
+
+void Wizard::online_run_controls(const OnlineRun& run) {
+    if (!button("Watch", true, {0, 0})) return;
+    const auto path = online_replay_path(run, files.home);
+    const bool saved = std::find(replay_library.begin(), replay_library.end(), path) != replay_library.end();
+    error_message.clear();
+    feedback = saved ? "Opening replay…" : "Downloading " + run.title() + "…";
+    replay_transfer = std::async(std::launch::async, save_online_run, run, files.home);
+}
+
+void Wizard::online_replays_page() {
+    using namespace std::chrono_literals;
+    if (board_request.valid() && board_request.wait_for(0ms) == std::future_status::ready) {
+        try {
+            online_board = board_request.get();
+        } catch (const std::exception& e) {
+            board_error = e.what();
+            if (online_board) board_error += " Showing previous scores.";
+        }
+    }
+
+    ImGui::BeginDisabled(replay_transfer.valid());
+    if (button("Replay library", false, {0, 0})) show_page(Page::Replays);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(board_request.valid());
+    if (button("Refresh scores", false, {0, 0})) request_board(board_page);
+    ImGui::EndDisabled();
+    ImGui::Spacing();
+
+    auto row = [&](const OnlineRun& run, const std::string& heading) {
+        ImGui::PushID(run.id.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        body_text(heading);
+        body_text(run.details, muted);
+        ImGui::TableSetColumnIndex(1);
+        online_run_controls(run);
+        ImGui::PopID();
+    };
+    auto table = [](const char* id) {
+        if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_BordersInnerH)) return false;
+        ImGui::TableSetupColumn("Run", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Replay", ImGuiTableColumnFlags_WidthFixed,
+            ImGui::CalcTextSize("Watch").x + 2 * ImGui::GetStyle().FramePadding.x);
+        return true;
+    };
+
+    if (table("sample")) {
+        row(sample_run, "Sample replay · Stage 1");
+        ImGui::EndTable();
+    }
+    if (!feedback.empty()) body_text(feedback, mint);
+    ImGui::Spacing();
+    body_text("Online high scores");
+    if (board_request.valid()) body_text("Loading verified scores…", muted);
+    if (!board_error.empty()) body_text(board_error, error_color);
+    if (online_board) {
+        if (!online_board->notice.empty()) body_text(online_board->notice, muted);
+        if (online_board->runs.empty()) body_text("No verified scores on this page yet.", muted);
+        else if (table("rankings")) {
+            unsigned rank = (board_page - 1) * 100;
+            for (const auto& run : online_board->runs)
+                row(run, std::to_string(++rank) + ". " + run.pilot + "   " + run.score + " pts");
+            ImGui::EndTable();
+        }
+    }
+    ImGui::BeginDisabled(board_request.valid());
+    // Apply navigation after drawing both buttons. request_board can replace online_board.
+    unsigned next = board_page;
+    if (board_page > 1 && button("Previous page", false, {0, 0})) --next;
+    if (online_board && online_board->more) {
+        if (board_page > 1) ImGui::SameLine();
+        if (button("Next page", false, {0, 0})) ++next;
+    }
+    if (next != board_page) {
+        request_board(next);
+        ImGui::SetScrollY(0);
+    }
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+}
+} // namespace setup

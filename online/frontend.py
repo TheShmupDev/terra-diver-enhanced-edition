@@ -77,6 +77,18 @@ def score_rows(db, version, ship, limit, offset=0):
                       + " ORDER BY score DESC,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
 
 
+def launcher_rankings(db, query):
+    page = parse_qs(query).get("page", ["1"])[0]
+    if not re.fullmatch(r"[1-9][0-9]{0,7}", page):
+        raise ValueError("Invalid leaderboard page.")
+    rows = score_rows(db, "all", "all", 101, (int(page) - 1) * 100)
+    lines = [f"TDS3\t{int(len(rows) > 100)}\n"]
+    for row in rows[:100]:
+        details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
+        lines.append(f'{row["id"]}\t{row["pilot"]}\t{row["score"]:,}\t{details}\n')
+    return "".join(lines)
+
+
 def rankings(db, query, *, top_ten=False):
     params = parse_qs(query)
     version = params.get("edition", ["all"])[0]
@@ -147,7 +159,7 @@ def sample_replay(db):
     if not available:
         return ""
     return f'''<section><h2 class="bar">Sample replay</h2><div class="panel">
-<strong>ST-V Arcade, Stage 1</strong> · 90 seconds. Import the file in the launcher to play it back.
+<strong>ST-V Arcade, Stage 1</strong> · 90 seconds. In the launcher, open <strong>Replays → Online leaderboard</strong> and choose <strong>Watch</strong> beside the sample.
 <p><a href="/r/{SAMPLE_ID}.tdr" download>Download replay</a> · <a href="/r/{SAMPLE_ID}">Replay page</a></p>
 </div></section>'''
 
@@ -160,3 +172,25 @@ def terra_diver(db, query):
 def homepage(db, voter):
     home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", (ROOT / "terra-diver-release.html").read_text())
     return page("Home", home + poll.section(db, voter))
+
+
+def replay_details(replay_id, row):
+    seconds = round(row["fields"] / 60)
+    text = f'<p>{edition(row["flags"])} · {seconds // 60}m {seconds % 60}s</p>'
+    if row["flags"] & 64:
+        text += f'<p>{rule_summary(row)}</p>'
+    status = row["status"]
+    if status in ("queued", "checking"):
+        text += '<p>Checking playback. Refresh this page for the result.</p>'
+    elif status == "failed":
+        text += '<p>Playback could not be verified. This recording is unavailable.</p>'
+    elif row["pilot"]:
+        points = f'{row["score"]:,} points' if status == "ranked" else "No eligible player-one score"
+        ship = ship_name(row["ship"]) if status == "ranked" else ""
+        text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship}' if ship else '') + '</p>'
+    if status in ("shared", "unranked", "ranked"):
+        text += (f'<a class="action" href="/r/{replay_id}.tdr">Download replay</a> '
+                 '<p>Use Import copied link in the launcher or import the downloaded replay file.</p>')
+    if status != "failed":
+        text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'
+    return page("Replay", '<div class="panel">' + text + '</div>')

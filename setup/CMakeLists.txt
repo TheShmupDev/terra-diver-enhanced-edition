@@ -46,7 +46,11 @@ add_custom_command(OUTPUT "${font_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${semibold}" "-DOUTPUT=${font_header}" -DNAME=inter_semibold -P "${runtime}/embed.cmake"
     DEPENDS "${semibold}" "${runtime}/embed.cmake" VERBATIM)
 add_executable(TerraDiverSetup WIN32 "${font_header}"
-    game_download.cpp system_curl.cpp main.cpp preferences.cpp wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_pages.cpp wizard_replays.cpp replay_online.cpp wizard_view.cpp
+    main.cpp game_download.cpp preferences.cpp system_curl.cpp
+    replay_board.cpp replay_online.cpp
+    wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp
+    wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp
+    wizard_replays.cpp wizard_replay_board.cpp
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${imgui}/backends/imgui_impl_sdl3.cpp" "${imgui}/backends/imgui_impl_sdlrenderer3.cpp")
 target_include_directories(TerraDiverSetup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${imgui}" "${imgui}/backends")
@@ -59,5 +63,5 @@ endif()
 add_executable(terra_check_ps_import EXCLUDE_FROM_ALL ../qa/ps_disc_import.cpp)
 target_link_libraries(terra_check_ps_import PRIVATE terra_disc)
 add_executable(terra_check_upload_permissions EXCLUDE_FROM_ALL
-    ../qa/replay_upload_permissions.cpp replay_online.cpp preferences.cpp)
+    ../qa/replay_upload_permissions.cpp replay_board.cpp replay_online.cpp preferences.cpp)
 target_link_libraries(terra_check_upload_permissions PRIVATE SDL3::SDL3)

@@ -178,6 +178,18 @@ At each of three consecutive fields, a separate replay changed the movement dire
 
 The two speed settings use the same input schedule. Enabling **No slowdown** can change which gameplay update falls on a given field. The Saturn and arcade checkpoints also occur in different encounters. These samples measure movement in the rendered game image. Physical controller and display latency require a separate measurement.
 
+### Frame pacing measurements, 2 December 2026
+
+The background compositor and CRT filters divide the current picture into batches of rows. The game thread and rendering workers take another batch as soon as they finish one. Input sampling stays at the game’s existing controller reads, and the frame is available for presentation as soon as the last rows finish.
+
+Across eight Apple Silicon scene captures, the median of the per-scene median composition times fell from 1.21 ms to 1.03 ms. The median of the per-scene 95th percentiles fell from 3.13 ms to 2.75 ms. Six of eight scenes improved at the 95th percentile. Each scene used two runs of 120 timed compositions per build, with the build order reversed for the second pair. All 55 distinct video-memory captures produced identical RGB pictures. Both CRT filters also passed their reference-image, resize and scanline checks.
+
+On Windows x64 the same eight compositor benchmarks gave 0.656 ms before and 0.653 ms after for the median, and 1.50 ms before and 1.45 ms after for the 95th percentile. On Mac, all three current builds showed Stage 1 movement and fire after one refresh and movement after one refresh at the tested busy checkpoint with **No slowdown** enabled. All 96 between-sample keyboard, button, trigger and stick taps reached one player update each.
+
+The Mac also ran the full game twice per build and edition with 180 measured fields per run. Under heavy concurrent CPU load, the average of the two presentation-interval 95th percentiles was 101.0 → 101.6 ms on Saturn, 115.5 → 104.0 ms on ST-V and 136.6 → 128.7 ms on Enhanced. The large run-to-run variation limits comparisons of wall-clock latency on that host.
+
+Run `python3 qa/frame_pacing.py EDITION BINARY MEDIA` on macOS or Linux to measure a fixed Stage 1 sequence. The test reports intervals between successful SDL presentations and elapsed time from the most recent desktop pad sample to presentation. It uses a dummy display, software rendering, VSync off and 360 measured frames after warm-up. These figures exclude the physical controller, desktop compositor and monitor.
+
 ## Six stages on the original refresh schedule, 1 December 2026
 
 All nine routes reached the ending using the existing reference recordings. The game chose each stage's random seed. Both machines held three spare lives on Normal difficulty. Saturn aligned the first playable update once to account for the shorter native boot, then kept the original button schedule through all six stages. ST-V used the original schedule from boot. Both replay drivers sampled at the reference core's end-of-field scanline.

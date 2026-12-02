@@ -1,5 +1,5 @@
-// Portable replay. Original editions use v1. Enhanced uses v2 with one extra rules byte. All integers are little endian; the file contains only
-// power-on options and changes to the two digital pads, indexed by video field.
+// Portable replays store power-on options and digital pad changes by video field.
+// Integers are little endian. Enhanced (v2) adds one rules byte to the v1 header.
 #pragma once
 #include <cstdint>
 #include <filesystem>
@@ -20,7 +20,10 @@ struct Pads {
 };
 struct Change { uint32_t field; Pads pads; };
 enum Rule : uint8_t { BonusStep = 1, BonusCap = 2, BombStock = 4, SaturnMusic = 8, SaturnBullets = 16 };
-constexpr uint8_t enhanced_flag = 64;
+enum ReplayFlag : uint8_t {
+    Arcade = 1, LegacyOubu = 2, English = 4, EarlySprites = 8,
+    FourShips = 16, NoSlowdown = 32, Enhanced = 64, Reserved = 128
+};
 constexpr auto max_bytes = 15 + 9ull * (max_fields + 1);
 struct Tape {
     bool arcade = false, oubu = false, english = false, early = false;
@@ -39,7 +42,7 @@ inline uint32_t checksum(const std::vector<uint8_t>& bytes, size_t count) {
     for (size_t i = 0; i < count; ++i) hash = (hash ^ bytes[i]) * 16777619u;
     return hash;
 }
-inline void integer(std::vector<uint8_t>& bytes, uint32_t value, unsigned width) {
+inline void append_little_endian(std::vector<uint8_t>& bytes, uint32_t value, unsigned width) {
     for (unsigned i = 0; i < width; ++i) bytes.push_back(uint8_t(value >> (8 * i)));
 }
 inline Tape read(const fs::path& path) {
@@ -56,25 +59,38 @@ inline Tape read(const fs::path& path) {
         throw std::runtime_error("Choose a Terra Diver replay (.tdr).");
     const bool enhanced = bytes[4] == 2;
     if (!enhanced && bytes[4] != 1) throw std::runtime_error("Unsupported Terra Diver replay version.");
-    auto number = [&](size_t at, unsigned width) {
+    auto read_little_endian = [&](size_t offset, unsigned width) {
         uint32_t value = 0;
-        for (unsigned i = 0; i < width; ++i) value |= uint32_t(bytes[at + i]) << (8 * i);
+        for (unsigned i = 0; i < width; ++i) value |= uint32_t(bytes[offset + i]) << (8 * i);
         return value;
     };
-    const size_t header = enhanced ? 11 : 10;
-    if (bytes.size() < header + 4 || (bytes.size() - header - 4) % 9 || number(bytes.size() - 4, 4) != checksum(bytes, bytes.size() - 4))
+    const size_t header_size = enhanced ? 11 : 10;
+    const size_t checksum_offset = bytes.size() - 4;
+    constexpr size_t change_size = 9;
+    if (checksum_offset < header_size || (checksum_offset - header_size) % change_size != 0 ||
+        read_little_endian(checksum_offset, 4) != checksum(bytes, checksum_offset))
         throw std::runtime_error("The replay is incomplete or damaged.");
+
     const auto flags = bytes[5];
-    Tape result{bool(flags & 1), bool(flags & 2), bool(flags & 4), bool(flags & 8), number(6, 4), {}};
-    result.four_ships = flags & 16;
-    result.no_slowdown = flags & 32;
+    Tape result;
+    result.arcade = flags & Arcade;
+    result.oubu = flags & LegacyOubu;
+    result.english = flags & English;
+    result.early = flags & EarlySprites;
+    result.four_ships = flags & FourShips;
+    result.no_slowdown = flags & NoSlowdown;
     result.enhanced = enhanced;
     result.rules = enhanced ? bytes[10] : 0;
-    if ((flags & 128) || bool(flags & enhanced_flag) != enhanced ||
+    result.fields = read_little_endian(6, 4);
+    if ((flags & Reserved) || bool(flags & Enhanced) != enhanced ||
         (enhanced && (!result.arcade || result.oubu || result.rules > 31)) || !result.fields || result.fields > max_fields)
         throw std::runtime_error("Invalid replay options or duration.");
-    for (size_t at = header; at < bytes.size() - 4; at += 9) {
-        Change change{number(at, 4), {uint16_t(number(at + 4, 2)), uint16_t(number(at + 6, 2)), bool(bytes[at + 8])}};
+    for (size_t at = header_size; at < checksum_offset; at += change_size) {
+        Change change;
+        change.field = read_little_endian(at, 4);
+        change.pads.first = uint16_t(read_little_endian(at + 4, 2));
+        change.pads.second = uint16_t(read_little_endian(at + 6, 2));
+        change.pads.connected = bytes[at + 8] != 0;
         if (change.field > result.fields || (!result.changes.empty() && change.field <= result.changes.back().field) ||
             (change.pads.first & 7) || (change.pads.second & 7) || bytes[at + 8] > 1)
             throw std::runtime_error("Invalid controller data in the replay.");
@@ -84,17 +100,20 @@ inline Tape read(const fs::path& path) {
 }
 
 inline void write(const fs::path& path, const Tape& run) {
-    std::vector<uint8_t> bytes{'T','D','R','P',uint8_t(run.enhanced ? 2 : 1),
-        uint8_t(run.arcade | (run.oubu << 1) | (run.english << 2) | (run.early << 3) | (run.four_ships << 4) | (run.no_slowdown << 5) | (run.enhanced ? enhanced_flag : 0))};
-    integer(bytes, run.fields, 4);
+    const auto flags = uint8_t((run.arcade ? Arcade : 0) | (run.oubu ? LegacyOubu : 0) |
+                               (run.english ? English : 0) | (run.early ? EarlySprites : 0) |
+                               (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
+                               (run.enhanced ? Enhanced : 0));
+    std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', uint8_t(run.enhanced ? 2 : 1), flags};
+    append_little_endian(bytes, run.fields, 4);
     if (run.enhanced) bytes.push_back(run.rules);
     for (const auto& change : run.changes) {
-        integer(bytes, change.field, 4);
-        integer(bytes, change.pads.first, 2);
-        integer(bytes, change.pads.second, 2);
+        append_little_endian(bytes, change.field, 4);
+        append_little_endian(bytes, change.pads.first, 2);
+        append_little_endian(bytes, change.pads.second, 2);
         bytes.push_back(change.pads.connected);
     }
-    integer(bytes, checksum(bytes, bytes.size()), 4);
+    append_little_endian(bytes, checksum(bytes, bytes.size()), 4);
     // Reserve a private staging directory beside the destination. A failed or
     // interrupted export must leave any previous replay at that name playable.
     fs::path staging;

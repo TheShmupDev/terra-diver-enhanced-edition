@@ -6,9 +6,11 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None):
-    tape = work / ('arcade.tdr' if arcade else 'saturn.tdr')
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False):
+    tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
     command = [engine, '--cartridge' if arcade else '--cue', media, '--headless']
+    if enhanced:
+        command.append('--enhanced')
     if oubu:
         command.append('--oubu')
         if not arcade:
@@ -24,7 +26,9 @@ def verify(engine, media, arcade, work, oubu=False, tables=None):
         folder = work / (tape.stem + '-' + action)
         folder.mkdir()
         settings = folder / 'settings.ini'
-        settings.write_text('[game]\nlanguage = english\nno_slowdown = true\n[display]\nearly_sprites = false\n')
+        settings.write_text('[game]\nlanguage = english\nno_slowdown = true\nenhanced_no_slowdown = true\n'
+                            'enhanced_bonus_step = false\nenhanced_bonus_cap = true\nenhanced_bomb_stock = true\n'
+                            'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action == 'play':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
         args = [*command, '--settings', settings, '--out', folder, '--shot', '5400', '--peek', score + ':4',
@@ -43,7 +47,10 @@ def verify(engine, media, arcade, work, oubu=False, tables=None):
     assert int.from_bytes(data[6:10], 'little') == 5400 and data[5] & 4
     assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
-    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(10, len(data) - 4, 9)), 'P2 was not recorded'
+    assert data[4] == (2 if enhanced else 1) and bool(data[5] & 64) == enhanced
+    if enhanced:
+        assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'
+    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced else 10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'
     assert not list(work.glob('personal-save.*'))
     damaged = work / 'damaged.tdr'
@@ -62,6 +69,7 @@ if __name__ == '__main__':
         root = Path(temp)
         verify(args.saturn, args.cue, False, root)
         verify(args.stv, args.cartridge, True, root)
+        verify(args.stv, args.cartridge, True, root, enhanced=True)
         wrong = subprocess.run([args.saturn, '--cue', args.cue, '--headless', '--play-replay', root / 'arcade.tdr'],
                                cwd=root, capture_output=True)
         assert wrong.returncode == 2 and b'matching edition' in wrong.stderr

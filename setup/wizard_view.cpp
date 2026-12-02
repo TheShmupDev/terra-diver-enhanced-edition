@@ -40,7 +40,7 @@ void Wizard::draw() {
     const bool back = !busy && playable && page != Page::Ready && page != Page::Controls &&
                       !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) &&
                       (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false));
-    Page destination = back ? Page::Ready : page;
+    Page destination = back ? (page == Page::OnlineReplays ? Page::Replays : Page::Ready) : page;
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Files, "Files"}, {Page::Controls, "Controls"},
                             {Page::Picture, "Picture & sound"}, {Page::Replays, "Replays"},
@@ -49,11 +49,11 @@ void Wizard::draw() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 8});
     bool first = true;
     for (const auto &tab : tabs) {
-        if (!playable && tab.page != Page::Files && tab.page != Page::Experimental) continue;
+        if (!playable && tab.page != Page::Files && tab.page != Page::Experimental && tab.page != Page::Replays) continue;
         if (!first) ImGui::SameLine();
         first = false;
-        const bool selected = page == tab.page;
-        ImGui::BeginDisabled(busy && !selected);
+        const bool selected = page == tab.page || (tab.page == Page::Replays && page == Page::OnlineReplays);
+        ImGui::BeginDisabled(busy && tab.page != page);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
         if (ImGui::Button(tab.label)) destination = tab.page;
@@ -68,7 +68,6 @@ void Wizard::draw() {
     ImGui::PopStyleVar(2);
     if (destination != page && (page != Page::Picture || save_options())) {
         show_page(destination);
-        if (page == Page::Replays) refresh_replays();
     }
     ImGui::Dummy({0, 5});
     ImGui::PushID(static_cast<int>(page));
@@ -83,6 +82,7 @@ void Wizard::draw() {
     case Page::Controls: controls_page(); break;
     case Page::Picture: picture_page(); break;
     case Page::Ready: ready_page(); break;
+    case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
     case Page::Experimental: experimental_page(); break;
     }

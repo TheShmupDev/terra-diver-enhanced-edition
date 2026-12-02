@@ -16,8 +16,8 @@ import service
 import worker
 
 
-def tape():
-    data = b'TDRP' + struct.pack('<BBI', 1, 25, 6000) + struct.pack('<IHHB', 2100, 0x800, 0, 0)
+def tape(version=1, flags=25, rules=b""):
+    data = b'TDRP' + struct.pack('<BBI', version, flags, 6000) + rules + struct.pack('<IHHB', 2100, 0x800, 0, 0)
     value = 2166136261
     for byte in data:
         value = ((value ^ byte) * 16777619) & 0xffffffff
@@ -119,6 +119,12 @@ def check():
     assert call('/api/leaderboard') == (200, b'TDS1\n4500\t0\t3\tSaturn QA\n1200\t1\t2\tCaptain Waffle\n')
     assert call('/api/leaderboard', QUERY_STRING='edition=stv&ship=shiden')[1] == b'TDS1\n1200\t1\t2\tCaptain Waffle\n'
     assert call('/api/leaderboard', QUERY_STRING='ship=oubu')[1] == b'TDS1\n'
+    # The launcher can watch only ranked runs listed here. Private shares stay link-only.
+    feed = call('/leaderboard', QUERY_STRING='format=launcher&page=1')
+    assert feed == (200, f'TDS3\t0\n{sat}\tSaturn QA\t4,500\tHōga · Sega Saturn\n'
+                         f'{ranked.decode()}\tCaptain Waffle\t1,200\tShiden · ST-V Arcade\n'.encode())
+    assert call('/leaderboard', QUERY_STRING='format=launcher&page=2') == (200, b'TDS3\t0\n')
+    assert call('/leaderboard', QUERY_STRING='format=launcher&page=-1')[0] == 400
     # Test the cutoff with more than ten ranked runs in the same filtered board.
     with closing(service.connect()) as db, db:
         db.executemany("INSERT INTO runs(id,tape,flags,fields,pilot,status,score,ship,created) "
@@ -166,3 +172,29 @@ if __name__ == '__main__':
         service.DB = str(Path(folder) / 'test.sqlite')
         service.initialize()
         check()
+        enhanced = tape(2, 65, bytes([7]))
+        for invalid in (tape(2, 1, bytes([7])), tape(2, 67, bytes([7])), tape(2, 65, bytes([32])),
+                        tape(2, 65), tape(1, 65), tape(3)):
+            assert call('/api/replays', invalid)[0] == 400
+        for pilot in ('', 'Enhanced pilot'):
+            code, key = call('/api/replays', enhanced, pilot)
+            assert code == 200
+            replay = '/r/' + key.decode()
+            assert call(replay + '.tdr')[0] == 409
+            auth = 'Bearer example-test-secret'
+            assert call('/worker/next', b'', auth=auth)[0] == 204
+            code, raw = call('/worker/next', b'', auth=auth, HTTP_X_TERRA_REPLAY_VERSION='2')
+            job = json.loads(raw)
+            assert code == 200 and job['flags'] == 65 and job['id'] == key.decode()
+            endpoint = '/worker/' + job['id'] + '/' + job['lease']
+            assert call(endpoint + '/tape', b'', auth=auth) == (200, enhanced)
+            assert call(endpoint, b'3500:2' if pilot else b'0', auth=auth)[0] == 204
+            assert call(replay + '.tdr') == (200, enhanced)
+            assert b'Enhanced Edition' in call(replay)[1] and b'extended bomb stock' in call(replay)[1]
+        for edition in ('all', 'enhanced'):
+            assert key in call('/games/terra-diver', QUERY_STRING='edition=' + edition)[1]
+            assert b'3500\t2\t2\tEnhanced pilot' in call('/api/leaderboard', QUERY_STRING='format=2&edition=' + edition)[1]
+        for edition in ('saturn', 'stv'):
+            assert key not in call('/leaderboard', QUERY_STRING='edition=' + edition)[1]
+        assert b'Enhanced pilot' not in call('/api/leaderboard')[1]
+        print('Enhanced uploads, version-aware verification leases, original feeds, filters and downloads passed.')

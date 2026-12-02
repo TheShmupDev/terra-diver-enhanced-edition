@@ -71,7 +71,7 @@ Enable **Show in game** on the launcher’s **Experimental** tab, or **Online le
 
 ## Replays
 
-Open **Replays** in the playtest launcher and choose **Record Saturn** or **Record ST-V Arcade**. Quit through the pause menu or close the game window to save the recording. Select a run and choose **Export replay** to share its `.tdr` file. To watch one, choose **Import replay** or drop the file onto the Replays page, then choose **Play replay**.
+Open **Replays** in the playtest launcher and choose **Record Saturn** or **Record ST-V Arcade**. Quit through the pause menu or close the game window to save the recording. Select a run and choose **Export replay** to share its `.tdr` file. Open **Replays → Online leaderboard** to browse verified high scores. Choose **Watch** beside a score or the 90-second ST-V sample to download and start playback. Watched runs stay in your replay library for offline playback. For a file someone sent you, choose **Import replay** or drop it onto Replays, then choose **Play replay**.
 
 Replay and score uploads are off by default. To share a run, enable **Allow replay uploads** on **Experimental**, then select a recording on **Replays** and choose **Share & copy link**. Paste the link into a message, or use **Import copied link** in another launcher. The recipient can also download the original file in a browser. Uploads become downloadable after the verifier plays the entire replay. For a public score, also enable **Allow score uploads** on **Experimental** and select **Include my score on the leaderboard** when sharing. Keep the suggested pilot name or edit it. The launcher remembers your pilot name. You can also upload files exported by older launchers. [Share a replay](https://shmupdev.com/share)
 

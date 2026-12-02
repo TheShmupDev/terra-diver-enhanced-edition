@@ -97,6 +97,10 @@ void Wizard::open_controller(SDL_JoystickID id) {
 
 void Wizard::show_page(Page next_page) {
     page = next_page;
+    feedback.clear();
+    error_message.clear();
+    if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
+    if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;
     binding_index = page == Page::Controls ? control_rows().front().binding : -1;
     binding_gamepad = false;
@@ -105,8 +109,6 @@ void Wizard::show_page(Page next_page) {
             trigger_ready[i] = controllers.empty() || SDL_GetGamepadAxis(controllers.begin()->second,
                 i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) < 8000;
     }
-    feedback.clear();
-    error_message.clear();
 }
 
 void Wizard::test_audio() {
@@ -173,10 +175,11 @@ bool Wizard::poll_running_game() {
     preferences = Preferences(files.home / "settings.ini");
     load_choices();
     refresh_games();
-    show_page(active_replay.empty() ? Page::Ready : Page::Replays);
+    if (recording_replay && exit_code == 0) selected_replay = active_replay;
+    Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
+    if (!active_replay.empty() && page == Page::OnlineReplays) destination = page;
+    show_page(destination);
     if (!active_replay.empty()) {
-        if (recording_replay && exit_code == 0) selected_replay = active_replay;
-        refresh_replays();
         if (recording_replay) {
             std::error_code ignored;
             if (fs::is_regular_file(active_replay, ignored)) {

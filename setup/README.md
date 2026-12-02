@@ -2,6 +2,8 @@
 
 On **Files**, choose **Download both editions**, download one edition, or import local files. Saturn uses the Japanese Rev A disc folder. ST-V uses `sokyugrt.zip` and `stvbios.zip`. On **Play**, Enhanced Edition is selected first when the arcade files are installed. ST-V Arcade and Saturn appear below it when available.
 
+Under **Replays → Online leaderboard**, choose **Watch** beside a high score or the Stage 1 sample. The launcher downloads the replay, plays it and keeps a copy for later. You can watch with uploads turned off.
+
 Choose Japanese or English on **Play**. Both editions use this language on their next launch. **Experimental** has online leaderboards and Ōbu. Download the ship or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172), then enable it for each edition you want. Leaderboards, replay uploads and score uploads start off. To submit a score, allow both uploads and choose to include the score when sharing a recording.
 
 ## Download sources

@@ -33,7 +33,7 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, Experimental };
+enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, Experimental };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -51,6 +51,13 @@ struct Wizard {
     fs::path selected_replay, active_replay;
     bool recording_replay = false;
     std::future<ReplayTransfer> replay_transfer;
+    std::future<ReplayBoard> board_request;
+    std::optional<ReplayBoard> online_board;
+    unsigned board_page = 1;
+    std::string board_error;
+    void request_board(unsigned number);
+    void online_replays_page();
+    void online_run_controls(const OnlineRun& run);
     std::string shared_link;
     char pilot_name[21]{};
     bool submit_score = false;

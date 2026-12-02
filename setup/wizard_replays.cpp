@@ -33,6 +33,15 @@ void Wizard::refresh_replays() {
         const auto library = files.home / "replays";
         if (fs::is_directory(library)) {
             for (const auto& item : fs::directory_iterator(library)) {
+                if (item.path().filename() == "online" && item.is_directory()) {
+                    for (const auto& run : fs::directory_iterator(item.path())) {
+                        if (!run.is_directory()) continue;
+                        for (const auto& file : fs::directory_iterator(run.path()))
+                            if (file.path().extension() == ".tdr" && file.is_regular_file())
+                                replay_library.push_back(file.path());
+                    }
+                    continue;
+                }
                 auto name = item.path().filename();
                 const auto replay = item.path() / (name.u8string() + ".tdr");
                 if (fs::is_regular_file(replay)) replay_library.push_back(replay);
@@ -119,7 +128,12 @@ void Wizard::poll_replay_transfer() {
     auto result = replay_transfer.get();
     error_message = result.error;
     feedback.clear();
-    if (!result.download.empty()) {
+    if (!result.saved.empty()) {
+        selected_replay = result.saved;
+        refresh_replays();
+        feedback = "Saved to your replay library.";
+        watch_replay();
+    } else if (!result.download.empty()) {
         import_replay(result.download);
         std::error_code ignored;
         fs::remove_all(result.download.parent_path(), ignored);
@@ -130,8 +144,10 @@ void Wizard::poll_replay_transfer() {
 }
 
 void Wizard::replays_page() {
-    body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
+    if (button("Online leaderboard", true)) show_page(Page::OnlineReplays);
+    if (has_arcade || has_saturn)
+        body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     if (has_arcade && button("Record Enhanced Edition", true)) record_game(Game::Arcade, true);
     if (has_saturn && button("Record Saturn", true)) record_game(Game::Saturn);
     if (has_arcade && has_saturn) ImGui::SameLine();
@@ -154,6 +170,7 @@ void Wizard::replays_page() {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##recording", selected_replay.stem().u8string().c_str())) {
             for (const auto& path : replay_library) {
+                ImGui::PushID(path.u8string().c_str());
                 if (ImGui::Selectable(path.stem().u8string().c_str(), selected_replay == path)) {
                     selected_replay = path;
                     shared_link.clear();
@@ -161,13 +178,15 @@ void Wizard::replays_page() {
                     error_message.clear();
                 }
                 if (selected_replay == path) ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
             }
             ImGui::EndCombo();
         }
         if (button("Play replay", true)) watch_replay();
         ImGui::SameLine();
         if (button("Export replay...")) browse(true, FileDialog::ExportReplay);
-        if (preferences.online_enabled("replay_uploads")) share_replay_controls();
+        if (selected_replay.parent_path().parent_path() != files.home / "replays/online" &&
+            preferences.online_enabled("replay_uploads")) share_replay_controls();
     }
     ImGui::EndDisabled();
     if (!shared_link.empty()) {

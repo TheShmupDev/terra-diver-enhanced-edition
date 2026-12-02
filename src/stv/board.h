@@ -7,6 +7,7 @@ void stv_enhanced_media(bool music, bool bullets);
 
 struct SH2Context;
 
+bool stv_load_roms(const std::filesystem::path& cartridge_path, std::string& error);
 bool stv_open(const std::string& cartridge, std::string& error);
 extern bool stv_oubu;
 void stv_boot(SH2Context& cpu);

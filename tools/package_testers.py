@@ -36,7 +36,7 @@ def guide(platform=None):
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
-            'Use Import copied link to watch. To enter the leaderboard, also allow score uploads on Experimental, tick the score box when sharing and keep or edit your suggested pilot name.\n')
+            'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link. To enter the leaderboard, also allow score uploads on Experimental, tick the score box when sharing and keep or edit your suggested pilot name.\n')
 
 
 def make_kit(output):

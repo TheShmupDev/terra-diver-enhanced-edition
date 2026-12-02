@@ -56,7 +56,7 @@ def verify(job, data, work):
                 raise ValueError("Saturn data track missing from verifier media")
             command.extend(["--saturn-data", cue.parent / track[1]])
     if oubu or job["flags"] & 16:
-        command.extend(["--ship-library", MEDIA / "stv"])
+        command.extend(["--ship-library", MEDIA / ("enhanced-oubu" if enhanced else "stv")])
     if oubu:
         command.append("--oubu")
         if not arcade:

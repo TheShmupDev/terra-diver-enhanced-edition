@@ -9,7 +9,8 @@
 namespace setup {
 namespace {
 namespace fs = std::filesystem;
-const std::string prefix = std::string(replay_server) + "/r/";
+const std::string prefix = "https://shmupdev.com/r/";
+const std::string origin_prefix = std::string(replay_server) + "/r/";
 bool valid_id(const std::string& id) {
     return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
@@ -31,7 +32,7 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     std::string result(static_cast<const char*>(output.get()), size);
     auto http = result.substr(size - 3);
     result.resize(size - 3);
-    if (http == "429") throw std::runtime_error("Too many uploads. Try again in a minute.");
+    if (http == "429") throw std::runtime_error("Too many requests. Try again in a minute.");
     if (http == "404") throw std::runtime_error("This replay link could not be found.");
     if (http != "200") {
         if ((http == "400" || http == "409" || http == "422") && result.size() <= 200) throw std::runtime_error(result);
@@ -60,12 +61,13 @@ ReplayTransfer share_online(fs::path path, std::string pilot, fs::path settings_
 ReplayTransfer fetch_online(std::string link, fs::path home) {
     fs::path folder;
     try {
-        if (link.compare(0, prefix.size(), prefix) != 0)
-            throw std::runtime_error("Copy a replay service replay link, then choose Import copied link.");
-        auto id = link.substr(prefix.size());
+        const auto& source = link.compare(0, prefix.size(), prefix) == 0 ? prefix : origin_prefix;
+        if (link.compare(0, source.size(), source) != 0)
+            throw std::runtime_error("Copy a ShmupDev replay link, then choose Import copied link.");
+        auto id = link.substr(source.size());
         if (id.size() == 36 && id.substr(32) == ".tdr") id.resize(32);
         if (!valid_id(id)) throw std::runtime_error("The copied replay link is incomplete.");
-        auto data = transfer({prefix + id + ".tdr"}, terra_replay::max_bytes);
+        auto data = transfer({origin_prefix + id + ".tdr"}, terra_replay::max_bytes);
         for (;;) {
             auto candidate = home / ("replay-import-" + std::to_string(SDL_GetPerformanceCounter()));
             if (fs::create_directory(candidate)) { folder = candidate; break; }
@@ -81,6 +83,65 @@ ReplayTransfer fetch_online(std::string link, fs::path home) {
         std::error_code ignored;
         if (!folder.empty()) fs::remove_all(folder, ignored);
         return {{}, e.what(), {}};
+    }
+}
+
+ReplayBoard fetch_replay_board(unsigned page, fs::path home) {
+    constexpr size_t limit = 128 * 1024;
+    auto cache = home / "leaderboard" / (std::to_string(page) + ".scores");
+    const auto url = std::string(replay_server) + "/leaderboard?format=launcher&page=" + std::to_string(page);
+    try {
+        auto body = transfer({url}, limit);
+        auto board = parse_replay_board(body);
+        try {
+            fs::create_directories(cache.parent_path());
+            write_settings_file(cache, body);
+        } catch (const std::exception&) {
+            board.notice = "Scores loaded. Could not save this page for offline viewing.";
+        }
+        return board;
+    } catch (const std::exception& error) {
+        std::ifstream file(cache, std::ios::binary | std::ios::ate);
+        auto size = file.tellg();
+        if (size <= 0 || size > limit) throw;
+        std::string body(static_cast<size_t>(size), '\0');
+        file.seekg(0);
+        if (!file.read(body.data(), size)) throw;
+        auto board = parse_replay_board(body);
+        board.notice = std::string(error.what()) + " Showing saved scores.";
+        return board;
+    }
+}
+
+fs::path online_replay_path(const OnlineRun& run, const fs::path& home) {
+    return home / "replays" / "online" / run.id / ("Online - " + run.title() + ".tdr");
+}
+
+ReplayTransfer save_online_run(OnlineRun run, fs::path home) {
+    fs::path staging;
+    try {
+        if (!valid_id(run.id)) throw std::runtime_error("Invalid online replay ID.");
+        auto path = online_replay_path(run, home);
+        if (fs::is_regular_file(path)) {
+            try {
+                terra_replay::read(path);
+                return {{}, {}, {}, path};
+            } catch (const std::runtime_error&) {
+                // Replace a damaged copy only after validating a fresh download.
+            }
+        }
+        auto result = fetch_online(prefix + run.id, home);
+        if (result.download.empty()) return result;
+        staging = result.download.parent_path();
+        fs::create_directories(path.parent_path());
+        fs::rename(result.download, path);
+        std::error_code ignored;
+        fs::remove(staging, ignored);
+        return {{}, {}, {}, path};
+    } catch (const std::exception& e) {
+        std::error_code ignored;
+        if (!staging.empty()) fs::remove_all(staging, ignored);
+        return {{}, e.what(), {}, {}};
     }
 }
 }
