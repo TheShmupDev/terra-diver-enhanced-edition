@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tarfile
@@ -84,7 +85,11 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
         shutil.copy2(src, target)
         deps = subprocess.check_output(['otool', '-L', target], text=True).splitlines()[1:]
         old = next(line.strip().split(' (')[0] for line in deps if 'libSDL3' in line)
-        subprocess.run(['install_name_tool', '-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib', target], check=True)
+        changes = ['-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib']
+        commands = subprocess.check_output(['otool', '-l', target], text=True)
+        for path in re.findall(r'cmd LC_RPATH\s+cmdsize \d+\s+path (/.+?) \(offset \d+\)', commands):
+            changes.extend(['-delete_rpath', path])
+        subprocess.run(['install_name_tool', *changes, target], check=True)
     shutil.copy2(sdl, libs / 'libSDL3.0.dylib')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
     shutil.copy2(ICONS / 'TerraDiver.icns', assets)
@@ -127,8 +132,13 @@ def payload(work, platform, engine, arcade, wizard, sdl):
 
 def linux_packages(work, output, root):
     tar = work / 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz'
+    def public_owner(member):
+        member.uid = member.gid = 0
+        member.uname = member.gname = 'root'
+        return member
+
     with tarfile.open(tar, 'w:gz') as archive:
-        archive.add(root, arcname=TITLE)
+        archive.add(root, arcname=TITLE, filter=public_owner)
     deb = work / 'deb'
     app = deb / 'opt/terra-diver-playtest'
     app.parent.mkdir(parents=True)
