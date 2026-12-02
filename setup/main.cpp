@@ -13,6 +13,7 @@ using namespace setup;
 int main(int argc, char **argv) {
     try {
         if (argc > 1) return 2;
+        terra_set_app_identity();
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
