@@ -561,7 +561,7 @@
 +    if (id == M_LANGUAGE) {
 +        const auto previous = g_settings.get("game", "language");
 +        g_settings.set("game", "language", terra_language::keys[i]);
-+        if (!host_settings_save()) {
++        if (g_settings_path.empty() || !host_settings_save()) {
 +            g_settings.set("game", "language", previous);
 +            host_notify("Language could not be saved", "Check write access to the settings file.");
 +        }

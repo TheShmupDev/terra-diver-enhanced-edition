@@ -9,27 +9,28 @@ import tarfile
 import tempfile
 import zipfile
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
-TITLE = 'Terra Diver Playtest'
+TITLE = 'Terra Diver Enhanced Edition'
+ICONS = ROOT / 'src/desktop'
 VERSION = '0.4.0'
-DOWNLOADS = ('Terra-Diver-Playtest-Windows-x64.exe', 'Terra-Diver-Playtest-Mac-Apple-Silicon.dmg',
-             'Terra-Diver-Playtest-Linux-x64.deb', 'Terra-Diver-Playtest-Linux-x64.tar.gz')
+DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg',
+             'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
 GUIDES = {
     'windows': 'Windows x64: Open the .exe, then select Finish.',
-    'macos': 'Apple Silicon Mac (13+): Open the .dmg. Drag Terra Diver Playtest to Applications and open it.',
-    'linux': 'Linux x64 (Ubuntu 24.04 or compatible): Install the .deb, or extract the .tar.gz and open Terra Diver.',
+    'macos': f'Apple Silicon Mac (13+): Open the .dmg. Drag {TITLE} to Applications and open it.',
+    'linux': f'Linux x64 (Ubuntu 24.04 or compatible): Install the .deb, or extract the .tar.gz and open {TITLE}.',
 }
 
 
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
-    return (f'Terra Diver Playtest\n\n1. Install\n{install}\n\n'
-            '2. Open Terra Diver\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
+    return (f'{TITLE}\n\n1. Install\n{install}\n\n'
+            f'2. Open {TITLE}\nOn Files, choose Download both editions, download one edition, or import your own files.\n'
             'Choose Japanese, Raizing English, or Full English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
             '3. Play\nDuring setup, keep the suggested leaderboard name, roll another or enter your own. Online highscores are on by default. Play normally. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
             'Select Enhanced Edition, ST-V Arcade, or Saturn. Enhanced Edition is selected by default when installed. Esc pauses.\n'
@@ -55,17 +56,6 @@ def make_kit(output):
                 archive.write(path, path.name)
         os.replace(guide_file, output / guide_file.name)
         os.replace(bundle, output / bundle.name)
-
-
-def make_icon(path):
-    image = Image.new('RGBA', (1024, 1024))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((34, 34, 990, 990), radius=215, fill='#14252c')
-    draw.rounded_rectangle((91, 91, 933, 933), radius=168, outline='#44636a', width=12)
-    font = ImageFont.truetype(str(FONTS / 'Inter-SemiBold.ttf'), 448)
-    draw.text((512, 485), 'TD', font=font, fill='#a9f2d5', anchor='mm', stroke_width=3)
-    draw.rounded_rectangle((273, 744, 751, 774), radius=15, fill='#69c5ac')
-    image.save(path)
 
 
 def notices(target, windows):
@@ -97,11 +87,11 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
         subprocess.run(['install_name_tool', '-change', old, '@executable_path/../Frameworks/libSDL3.0.dylib', target], check=True)
     shutil.copy2(sdl, libs / 'libSDL3.0.dylib')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
-    make_icon(assets / 'Playtest.icns')
+    shutil.copy2(ICONS / 'TerraDiver.icns', assets)
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
-                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='4',
-                CFBundleShortVersionString=VERSION, CFBundleIconFile='Playtest.icns', LSMinimumSystemVersion='13.0',
+                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='5',
+                CFBundleShortVersionString=VERSION, CFBundleIconFile='TerraDiver.icns', LSMinimumSystemVersion='13.0',
                 NSHighResolutionCapable=True)
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
     for item in (libs / 'libSDL3.0.dylib', binaries / 'TerraDiver', binaries / 'TerraDiverSTV', app):
@@ -109,7 +99,7 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
     (volume / 'Applications').symlink_to('/Applications')
     (volume / 'Start Here.txt').write_text(guide('macos'))
-    artifact = work / 'Terra-Diver-Playtest-Mac-Apple-Silicon.dmg'
+    artifact = work / 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg'
     subprocess.run(['hdiutil', 'create', '-quiet', '-srcfolder', volume, '-volname', TITLE, '-format', 'UDZO', artifact], check=True)
     os.replace(artifact, output / artifact.name)
 
@@ -121,7 +111,7 @@ def payload(work, platform, engine, arcade, wizard, sdl):
     windows = platform == 'windows'
     shutil.copy2(engine, game / ('TerraDiver.exe' if windows else 'TerraDiver'))
     shutil.copy2(arcade, game / ('TerraDiverSTV.exe' if windows else 'TerraDiverSTV'))
-    shutil.copy2(wizard, root / ('Terra Diver.exe' if windows else 'Terra Diver'))
+    shutil.copy2(wizard, root / (TITLE + ('.exe' if windows else '')))
     if windows:
         for folder in (root, game):
             shutil.copy2(sdl, folder / 'SDL3.dll')
@@ -130,13 +120,13 @@ def payload(work, platform, engine, arcade, wizard, sdl):
         shutil.copy2(sdl, game / 'lib/libSDL3.so.0')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', root)
     notices(root / 'licenses', windows)
-    make_icon(root / ('Playtest.ico' if windows else 'Playtest.png'))
+    shutil.copy2(ICONS / ('TerraDiver.ico' if windows else 'TerraDiver.png'), root)
     (root / 'Start Here.txt').write_text(guide(platform), encoding='utf-8')
     return root
 
 
 def linux_packages(work, output, root):
-    tar = work / 'Terra-Diver-Playtest-Linux-x64.tar.gz'
+    tar = work / 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz'
     with tarfile.open(tar, 'w:gz') as archive:
         archive.add(root, arcname=TITLE)
     deb = work / 'deb'
@@ -146,18 +136,18 @@ def linux_packages(work, output, root):
     meta = deb / 'DEBIAN'
     meta.mkdir()
     (meta / 'control').write_text(f'Package: terra-diver-playtest\nVersion: {VERSION}\nArchitecture: amd64\n'
-                                   'Maintainer: Terra Diver Playtest\nSection: games\nPriority: optional\n'
+                                   f'Maintainer: {TITLE}\nSection: games\nPriority: optional\n'
                                    'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1, curl\n'
-                                   'Description: Terra Diver native game and first-time setup\n')
+                                   f'Description: {TITLE} and first-time setup\n')
     launcher = deb / 'usr/share/applications/terra-diver-playtest.desktop'
     launcher.parent.mkdir(parents=True)
-    launcher.write_text('[Desktop Entry]\nType=Application\nName=Terra Diver Playtest\n'
-                        'Exec="/opt/terra-diver-playtest/Terra Diver"\nIcon=terra-diver-playtest\nTerminal=false\nCategories=Game;ArcadeGame;\n')
+    launcher.write_text(f'[Desktop Entry]\nType=Application\nName={TITLE}\n'
+                        f'Exec="/opt/terra-diver-playtest/{TITLE}"\nIcon=terra-diver-playtest\nTerminal=false\nCategories=Game;ArcadeGame;\n')
     icon = deb / 'usr/share/icons/hicolor/256x256/apps/terra-diver-playtest.png'
     icon.parent.mkdir(parents=True)
-    with Image.open(app / 'Playtest.png') as im:
+    with Image.open(app / 'TerraDiver.png') as im:
         im.resize((256, 256), Image.Resampling.LANCZOS).save(icon)
-    package = work / 'Terra-Diver-Playtest-Linux-x64.deb'
+    package = work / 'Terra-Diver-Enhanced-Edition-Linux-x64.deb'
     subprocess.run(['dpkg-deb', '--root-owner-group', '--build', deb, package], check=True)
     for artifact in (package, tar):
         os.replace(artifact, output / artifact.name)
@@ -185,7 +175,7 @@ def main():
             if args.platform == 'linux':
                 linux_packages(work, args.output, root)
             else:
-                artifact = work / 'Terra-Diver-Playtest-Windows-x64.exe'
+                artifact = work / 'Terra-Diver-Enhanced-Edition-Windows-x64.exe'
                 subprocess.run([os.environ.get('MAKENSIS', 'makensis'), '-V2', '-DVERSION=' + VERSION, '-DPAYLOAD=' + str(root),
                                 '-DOUTPUT=' + str(artifact), str(ROOT / 'setup/playtest.nsi')], check=True)
                 os.replace(artifact, args.output / artifact.name)

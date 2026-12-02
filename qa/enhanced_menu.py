@@ -10,7 +10,7 @@ import time
 
 from pad_fixture import build_pad
 
-ESC, ENTER, RIGHT, LEFT, DOWN, UP = 41, 40, 79, 80, 81, 82
+ESC, ENTER, RIGHT, LEFT, DOWN, UP, R = 41, 40, 79, 80, 81, 82, 21
 
 
 def check(binary, cartridge):
@@ -57,7 +57,11 @@ def check(binary, cartridge):
                     config = configparser.ConfigParser()
                     config.read(settings)
                     assert config.get('game', 'language', fallback='japanese') == expected
-                press(DOWN, DOWN, ENTER)  # Bug fixes.
+                    if expected == 'japanese':
+                        press(R)  # Undoing the change also removes the restart shortcut.
+                press(R)
+                wait_for('Cabinet ready on refresh')
+                press(ESC, *([DOWN] * 9), ENTER)  # Bug fixes after the language restart.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'
@@ -75,13 +79,16 @@ def check(binary, cartridge):
                 assert values() == (True, True, False, True, False)
                 press(ESC, DOWN, ENTER, DOWN, DOWN, RIGHT)  # Restore the last pending bug fix.
                 assert values() == (True, True, True, True, False)
-                press(DOWN, ENTER)  # Restart from Bug fixes with only a media change pending.
-                wait_for('Cabinet ready on refresh')
+                # Use the controller's top face button without leaving the setting.
+                for event in [b'+', b'b']:
+                    pad.write(event + bytes([0, 3]))
+                    time.sleep(.12)
+                wait_for('Cabinet ready on refresh', count=2)
                 assert values() == (True, True, True, True, False)
                 press(ESC, *([DOWN] * 9), ENTER, UP, LEFT)  # A fresh boot has no pending action.
                 assert values() == (True, True, False, True, False)
                 press(ESC, UP, ENTER, UP, ENTER)  # Apply the stock change from Enhancements.
-                wait_for('Cabinet ready on refresh', count=2)
+                wait_for('Cabinet ready on refresh', count=3)
                 assert values() == (True, True, False, True, False)
             finally:
                 game.terminate()

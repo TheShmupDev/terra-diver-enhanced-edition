@@ -159,6 +159,9 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 }
 #endif
 
+// Keep the saved boot preference separate from the language forced by a replay.
+static terra_language::Mode boot_language;
+
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
     load_gameplay_speed(settings);
@@ -170,7 +173,8 @@ static void load_game_language(const Settings& settings) {
     enhanced::extend_stock = enhanced::active && rule(BombStock, "enhanced_bomb_stock");
     roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
-    terra_language::active = terra_language::from_setting(settings.get("game", "language"));
+    boot_language = terra_language::from_setting(settings.get("game", "language"));
+    terra_language::active = boot_language;
     if (mode == Mode::Record) tape.english = terra_language::uses_export_script();
     // Replays store the guest's script. For an English replay, use the
     // viewer's preferred English presentation (legacy English defaults to Full).

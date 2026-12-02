@@ -1,18 +1,28 @@
 Unicode true
 RequestExecutionLevel user
 !include MUI2.nsh
-Name "Terra Diver Playtest"
+!define APP_NAME "Terra Diver Enhanced Edition"
+Name "${APP_NAME}"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Terra Diver Playtest"
+InstallDir "$LOCALAPPDATA\${APP_NAME}"
 SetCompressor /SOLID lzma
-!define MUI_ICON "${PAYLOAD}/Playtest.ico"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Terra Diver.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Terra Diver setup"
+!define MUI_ICON "${PAYLOAD}/TerraDiver.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_NAME}.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Open ${APP_NAME}"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+Function .onInit
+  ; Upgrade the existing install in place, including previous playtest packages.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation"
+  ${If} $0 != ""
+    StrCpy $INSTDIR "$0"
+  ${ElseIf} ${FileExists} "$LOCALAPPDATA\Terra Diver Playtest\Uninstall.exe"
+    StrCpy $INSTDIR "$LOCALAPPDATA\Terra Diver Playtest"
+  ${EndIf}
+FunctionEnd
 Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
@@ -31,19 +41,29 @@ Section "Install"
   RMDir "$INSTDIR\oubu"
   File /r "${PAYLOAD}/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Terra Diver Playtest.lnk" "$INSTDIR\Terra Diver.exe" "" "$INSTDIR\Playtest.ico"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayName" "Terra Diver Playtest"
+  Delete "$SMPROGRAMS\Terra Diver Playtest.lnk"
+  ${If} ${FileExists} "$DESKTOP\Terra Diver Playtest.lnk"
+    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_NAME}.exe" "" "$INSTDIR\TerraDiver.ico"
+    Delete "$DESKTOP\Terra Diver Playtest.lnk"
+  ${EndIf}
+  Delete "$INSTDIR\Playtest.ico"
+  Delete "$INSTDIR\Terra Diver.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayIcon" "$INSTDIR\TerraDiver.ico"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_NAME}.exe" "" "$INSTDIR\TerraDiver.ico"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayName" "${APP_NAME}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
-  Delete "$SMPROGRAMS\Terra Diver Playtest.lnk"
+  Delete "$DESKTOP\${APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest"
-  Delete "$INSTDIR\Terra Diver.exe"
+  Delete "$INSTDIR\${APP_NAME}.exe"
   Delete "$INSTDIR\SDL3.dll"
   Delete "$INSTDIR\Inter-Regular.ttf"
-  Delete "$INSTDIR\Playtest.ico"
+  Delete "$INSTDIR\TerraDiver.ico"
   Delete "$INSTDIR\Start Here.txt"
   Delete "$INSTDIR\Game\TerraDiver.exe"
   Delete "$INSTDIR\Game\TerraDiverSTV.exe"

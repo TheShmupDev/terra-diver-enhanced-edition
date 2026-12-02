@@ -100,11 +100,18 @@ static void draw_menu() {
     });
     std::string edition = terra_game_title;
     if (!enhanced::active) edition += roster::arcade ? "   /   ST-V Arcade" : "   /   Sega Saturn";
-    menu_text(box(82, 10, 510, 22), edition, 16 * u, gold, true, UiAlign::Left);
+    const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 92 : 510;
+    menu_text(box(82, 10, title_width, 22), edition, 16 * u, gold, true, UiAlign::Left);
     const char* title = practise_loadout ? "Starting loadout" : practise_screen ? "Practise setup" :
                         options_page ? menu_label(*options_page) : g_video_options ? "Picture" :
                         player_state::practising ? "Practise paused" : "Pause menu";
-    menu_text(box(80, 29, 520, 41), title, 39 * u, ink, true, UiAlign::Left);
+    menu_text(box(80, 29, title_width, 41), title, 39 * u, ink, true, UiAlign::Left);
+    const auto* pad = controls::last_pad ? open_pad(controls::last_pad) : nullptr;
+    if (l.restart_button.w) {
+        const char* shortcut = pad ? controls::face_name(pad, SDL_GAMEPAD_BUTTON_NORTH) : "R";
+        fill(l.restart_button, gold);
+        menu_text(l.restart_button, std::string(shortcut) + "   Restart to apply", 21 * u, panel);
+    }
     if (l.back_button.w) {
         fill(l.back_button, field);
         menu_text(l.back_button, "‹  Back", 21 * u, ink);
@@ -163,7 +170,6 @@ static void draw_menu() {
     }
     if (!n) return;
     const auto& row = l.rows[g_menu_at];
-    const auto* pad = controls::last_pad ? open_pad(controls::last_pad) : nullptr;
     const auto help = row.id == M_LOADOUT ? "Set the starting difficulty, weapon strength and supplies." : menu_help(row.id);
     std::string keys = pad ? "D-pad / stick  ↑↓" : "↑↓ Move";
     if (row.control != Control::Action) keys += "     ←→ Change";

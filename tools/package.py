@@ -56,7 +56,9 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media
             dependency = next(line.strip().split(' (')[0] for line in deps.splitlines() if 'libSDL3' in line)
             subprocess.run(['install_name_tool', '-change', dependency, '@executable_path/../Frameworks/' + lib.name,
                             str(binary)], check=True)
-            info = dict(CFBundleExecutable='TerraDiver', CFBundleName='Terra Diver', CFBundlePackageType='APPL',
+            shutil.copy2(ROOT / 'src/desktop/TerraDiver.icns', assets)
+            info = dict(CFBundleExecutable='TerraDiver', CFBundleName='Terra Diver Enhanced Edition',
+                        CFBundleDisplayName='Terra Diver Enhanced Edition', CFBundleIconFile='TerraDiver.icns', CFBundlePackageType='APPL',
                         CFBundleIdentifier='local.terradiver.native', CFBundleVersion='1', CFBundleShortVersionString='0.1',
                         NSHighResolutionCapable=True)
             (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
