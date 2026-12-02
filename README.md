@@ -20,6 +20,7 @@ Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds.
 
 ## Play features
 
+- **Language options.** All three editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
 - **Live rank graph.** Choose **Esc → Picture & sound → Rank HUD → Both** to see the current rank and its graph during play and replays.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
