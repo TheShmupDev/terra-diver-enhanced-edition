@@ -10,13 +10,13 @@
 namespace setup {
 namespace {
 // Reserve each run's own directory atomically, even across two open launchers.
-fs::path new_replay(const fs::path& home, bool arcade, bool ship) {
+fs::path new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced) {
     auto library = home / "replays";
     fs::create_directories(library);
     const auto now = std::time(nullptr);
     std::ostringstream label;
     label << std::put_time(std::localtime(&now), "%Y-%m-%d %H.%M.%S")
-          << (arcade ? " ST-V" : " Saturn") << (ship ? " Oubu" : "");
+          << (enhanced ? " Enhanced" : arcade ? " ST-V" : " Saturn") << (ship ? " Oubu" : "");
     for (unsigned n = 0;; ++n) {
         auto name = label.str();
         if (n) name += " (" + std::to_string(n + 1) + ")";
@@ -46,10 +46,10 @@ void Wizard::refresh_replays() {
     }
 }
 
-void Wizard::record_game(Game game) {
+void Wizard::record_game(Game game, bool enhanced) {
     try {
-        auto path = new_replay(files.home, game == Game::Arcade, false);
-        launch(game, false, path, true);
+        auto path = new_replay(files.home, game == Game::Arcade, false, enhanced);
+        launch(game, false, path, true, enhanced);
         if (!game_process) fs::remove(path.parent_path());
     } catch (const std::exception& e) {
         error_message = e.what();
@@ -69,7 +69,12 @@ void Wizard::watch_replay() {
             feedback = "Install Obu to watch this replay.";
             return;
         }
-        launch(tape.arcade ? Game::Arcade : Game::Saturn, tape.oubu, selected_replay);
+        if ((tape.rules & terra_replay::SaturnBullets) && !has_saturn) {
+            show_page(Page::Files);
+            feedback = "Install the Saturn disc to watch this Enhanced replay with Saturn bullet graphics.";
+            return;
+        }
+        launch(tape.arcade ? Game::Arcade : Game::Saturn, tape.oubu, selected_replay, false, tape.enhanced);
     } catch (const std::exception& e) {
         error_message = e.what();
     }
@@ -80,7 +85,7 @@ void Wizard::import_replay(const fs::path& path) {
     error_message.clear();
     try {
         auto tape = terra_replay::read(path);
-        auto copy = new_replay(files.home, tape.arcade, tape.oubu);
+        auto copy = new_replay(files.home, tape.arcade, tape.oubu, tape.enhanced);
         try {
             terra_replay::write(copy, tape);
         } catch (...) {
@@ -127,6 +132,7 @@ void Wizard::poll_replay_transfer() {
 void Wizard::replays_page() {
     body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
+    if (has_arcade && button("Record Enhanced Edition", true)) record_game(Game::Arcade, true);
     if (has_saturn && button("Record Saturn", true)) record_game(Game::Saturn);
     if (has_arcade && has_saturn) ImGui::SameLine();
     if (has_arcade && button("Record ST-V Arcade", true)) record_game(Game::Arcade);

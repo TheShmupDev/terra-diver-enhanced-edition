@@ -47,7 +47,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
 #ifndef TERRA_HAS_SDL
             throw std::runtime_error("Replays require a desktop build with SDL.");
 #endif
-            if (enhanced::active) throw std::runtime_error("Enhanced Edition rules require a separate replay format.");
+            if (enhanced::active && (!arcade || oubu)) throw std::runtime_error("Choose Enhanced Edition with the standard arcade cartridge.");
             if (!accurate) throw std::runtime_error("Replays require the original drive timing.");
             // Only presentation, diagnostic output and trusted local media may vary.
             // Other machine/debug options could change a run without being in its tape.
@@ -72,11 +72,12 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             if (mode == Mode::Play) {
                 tape = read(destination);
                 if (tape.four_ships && !roster::available) throw std::runtime_error("Import your PS1 disc on the Experimental tab to watch this Ōbu replay.");
-                if (tape.arcade != arcade || tape.oubu != oubu)
+                if (tape.arcade != arcade || tape.oubu != oubu || tape.enhanced != enhanced::active)
                     throw std::runtime_error("This replay needs the matching edition and Oubu ship setting.");
             } else {
                 tape.arcade = arcade;
                 tape.oubu = oubu;
+                tape.enhanced = enhanced::active;
             }
             options = {"--save", "-", "--clock", "1997-01-28T12:00:00"};
             options.push_back("--vblanks");

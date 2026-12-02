@@ -65,7 +65,7 @@ ReplayTransfer fetch_online(std::string link, fs::path home) {
         auto id = link.substr(prefix.size());
         if (id.size() == 36 && id.substr(32) == ".tdr") id.resize(32);
         if (!valid_id(id)) throw std::runtime_error("The copied replay link is incomplete.");
-        auto data = transfer({prefix + id + ".tdr"}, 14 + 9ull * (terra_replay::max_fields + 1));
+        auto data = transfer({prefix + id + ".tdr"}, terra_replay::max_bytes);
         for (;;) {
             auto candidate = home / ("replay-import-" + std::to_string(SDL_GetPerformanceCounter()));
             if (fs::create_directory(candidate)) { folder = candidate; break; }

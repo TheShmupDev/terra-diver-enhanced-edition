@@ -40,27 +40,40 @@ def page(title, body):
 
 
 def edition(flags):
+    if flags & 64:
+        return "Enhanced Edition"
     return ("ST-V Arcade" if flags & 1 else "Sega Saturn") + (" · Ōbu variant" if flags & 2 else "")
 
 
 SHIPS = {"toryu": (1, "Toryū"), "shiden": (2, "Shiden"), "hoga": (3, "Hōga"), "oubu": (4, "Ōbu")}
-EDITIONS = {"all": "All editions", "stv": "ST-V Arcade", "saturn": "Sega Saturn"}
+EDITIONS = {"all": "All editions", "enhanced": "Enhanced Edition", "stv": "ST-V Arcade", "saturn": "Sega Saturn"}
 
 
 def ship_name(ship):
     return next((name for number, name in SHIPS.values() if number == ship), "Ship unconfirmed")
 
 
+def rule_summary(row):
+    rules = row["rules"][0]
+    labels = ("bonus step fix", "32,000 bonus cap", "extended bomb stock", "Saturn music", "Saturn bullets")
+    active = [label for bit, label in enumerate(labels) if rules & (1 << bit)]
+    if row["flags"] & 32:
+        active.append("no slowdown")
+    return "Enabled options: " + (", ".join(active) if active else "none")
+
+
 def score_rows(db, version, ship, limit, offset=0):
     conditions = ["status='ranked'"]
     values = []
-    if version != "all":
-        conditions.append("(flags & 1)=?")
-        values.append(int(version == "stv"))
+    if version == "originals":
+        conditions.append("(flags & 64)=0")
+    elif version != "all":
+        conditions.append("(flags & 65)=?")
+        values.append({"enhanced": 65, "stv": 1, "saturn": 0}[version])
     if ship != "all":
         conditions.append("ship=?")
         values.append(SHIPS[ship][0])
-    return db.execute("SELECT id,pilot,score,flags,ship FROM runs WHERE " + " AND ".join(conditions)
+    return db.execute("SELECT id,pilot,score,flags,ship,substr(tape,11,1) AS rules FROM runs WHERE " + " AND ".join(conditions)
                       + " ORDER BY score DESC,created,id LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
 
 
@@ -102,8 +115,9 @@ def rankings(db, query, *, top_ten=False):
         for place, row in enumerate(rows[:100], offset + 1):
             pilot = html.escape(row["pilot"])
             path = "/r/" + row["id"]
+            rules = f'<small>{rule_summary(row)}</small>' if row["flags"] & 64 else ""
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>'
-                           f'<small>{ship_name(row["ship"])} · {edition(row["flags"])}</small></td>'
+                           f'<small>{ship_name(row["ship"])} · {edition(row["flags"])}</small>{rules}</td>'
                            f'<td class="points">{row["score"]:,}</td><td><a href="{path}.tdr" '
                            f'aria-label="Replay download for {pilot}">Replay ↓</a></td></tr>')
         results = ('<table aria-label="Verified scores"><thead><tr><th>Rank</th><th>Pilot / ship / edition</th>'

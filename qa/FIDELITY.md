@@ -19,7 +19,7 @@ Times are relative to the reference recording. The comparison uses 50 ms windows
 
 Build and run `terra_check_scsp_audio` and `terra_check_cd_drive` for the isolated regressions. Run `qa/rank_fade.py` with both engines and their media for the Game Over cue. The Saturn Stage 1 replay in `qa/check.py` produced identical stereo PCM on Apple silicon, Windows x64 and Linux x64.
 
-## Six-stage score verification, 1 December 2026
+## Six-stage score verification, 2 December 2026
 
 All nine campaigns reached the ending on Normal difficulty with three spare lives held on both machines. Buttons followed their recorded refreshes. The games generated their own stage seeds. Saturn aligned once at the first playable update to account for boot time. ST-V replayed from boot.
 
@@ -57,6 +57,8 @@ ST-V S.O.Q.-004 and S.O.Q.-025 matched every score and gameplay refresh through 
 
 A timing experiment reproduced the S.O.Q.-010 Stage 2 total of 613,270. At S.O.Q.-004 Stage 3 update 4,114, the cartridge's two processors sorted sprites concurrently. The master executed the same 7,743 instructions in the experiment and the reference. Accounting for the secondary processor's memory requests restored the missed refresh at that point. In a replay from boot, the moving S.O.Q.-004 score still diverged at Stage 3 update 7,694, and the stationary route diverged at update 851. The ST-V scores in the table use the firmware correction. The experimental timing changes were excluded after the replay regressions.
 
+On ST-V, the BIOS clock change now restarts the vertical scan counter and preserves the horizontal scan position. With a blank cabinet EEPROM, the previous build differed on 24 of the 802 ranking pictures after entry, each time “INSERT COIN” blinked. All 802 now match the cartridge pixel for pixel from the first full ranking picture. The original opens the ranking on refresh 6,965 with either a blank or factory-programmed EEPROM. The port opens it on 6,967 with a blank EEPROM and 6,966 with a factory-programmed one. All three cases stay on the ranking for 803 refreshes.
+
 On the moving ST-V S.O.Q.-004 route, an enemy first aims in a different direction at Stage 4 update 396. The cartridge and port pass identical coordinates to the angle routine. Both then read address `060FFE26`, below the routine’s table on the game stack. The original reads `4B` and produces angle `75`. The port reads `05` and produces angle `BB`. At Stage 3 update 8,929, the cartridge’s DMA completion callback had stored interrupt vector `4B` in this word. The port handled that interrupt at a different stack depth. The random seed first diverges at Stage 4 update 537, followed by the score at 639.
 
 The master SH-2 now takes interrupts at translated instruction boundaries, preserves branch delay slots and writes the interrupted instruction address to the stack. The controller scan and slave restart keep the SMPC busy until their measured completion times. During stage loads, the ring decoder and texture catalog use instruction timing. Transfers from high work RAM to the video processors hold the CPU bus. During the Stage 4 load the original started a 128 KiB background transfer from cartridge address `02612080` to VDP2 address `05E00000`. Its vertical blank handler requested the video bus 7.43 ms later. The port now advances cartridge transfers over time and completes the active transfer when the CPU requests the shared bus.
@@ -65,12 +67,14 @@ An additional ST-V diagnostic applies inputs by gameplay update and restores the
 
 The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 
+In a separate Saturn replay aligned by gameplay update, all 801 ranking pictures after the credits and all 12,544 bytes of the Stage 6 turret texture matched the disc. Two of the six fixed gameplay pictures matched. The differing pictures were Stage 5 updates 12,141 and 12,411 and Stage 6 updates 30 and 44,324.
+
 The score report records each ending refresh, both final scores, the stage totals, every stage's initial seed and the first differing update. It includes the hashes of both tested executables and all nine recordings. It reports score equality and refresh equality separately. The refresh check covers every gameplay update and the transition to the ending. [Download the score comparisons](six-stage-scores.json)
 
-Run the original-refresh check with the six Rev A and three JUET recordings. It exits with a failure if a final score, stage score or gameplay update count differs.
+Run the original-refresh check with the six Rev A and three JUET recordings. The command below requires every score and gameplay update count to match. It also fails if a gameplay update or the ending lands on a different refresh. Omit the final option to check scores and counts alone.
 
 ```sh
-python3 qa/six_stage_scores.py SATURN_BINARY CUE SATURN_RECORDINGS STV_BINARY CARTRIDGE STV_RECORDINGS results.json
+python3 qa/six_stage_scores.py SATURN_BINARY CUE SATURN_RECORDINGS STV_BINARY CARTRIDGE STV_RECORDINGS results.json --require-matching-refreshes
 ```
 
 ### Independent six-stage run with A held
@@ -128,7 +132,7 @@ Both builds now keep the video bus clock at the end of the current CPU slice whe
 
 The earliest Stage 2 split occurs on ST-V S.O.Q.-025 and Saturn alternate S.O.Q.-025. Both involve finishing the next VDP1 sprite command list near a vertical blank. On the preceding update the original transferred 7,616 bytes to sprite memory in 4,052 SH-2 clocks on ST-V and 7,008 bytes in 3,728 clocks on Saturn. The native SCU copies those lists and raises its completion interrupt in the same operation. Reproducing the transfer duration in isolation still left the first split in place. The time spent linking sprite commands and the ordering of the CPU and video interrupts also differ in the traces.
 
-The separate unassisted Saturn replays matched all 10,160 recorded updates through game over across the three stock ships. The Saturn credits check matched all 801 ranking pictures and all 12,544 bytes of the Stage 6 turret texture. ST-V entered the ranking display on refresh 6,965 and matched the following 802 refreshes.
+The separate unassisted Saturn replays matched all 10,160 recorded updates through game over across the three stock ships. The Saturn credits check matched all 801 ranking pictures and all 12,544 bytes of the Stage 6 turret texture. The ST-V build used in that earlier comparison entered the ranking display on refresh 6,965 and matched the following 802 refreshes.
 
 Ōbu uses the prepared Sega media and isolated PS1 ship measurements. Both ports matched the 32-update beam test, including target release at Y = 384, and reached the ending with Ōbu. The nine original Sega routes use the three ships present in those originals.
 
@@ -159,6 +163,20 @@ The between-sample test queues a complete press and release before the next SDL 
 The shared background renderer now decodes each eight-pixel tile row once while adjacent pixels use it. All 55 distinct captured video-memory snapshots reproduced the preceding renderer’s RGB output byte for byte. Across eight Apple Silicon scene benchmarks, the median of the scene composition times fell from 1.59 ms to 1.26 ms. Each scene used two pairs of 120 measured compositions after warm-up. The compositor benchmark can be repeated with `terra_compare_layers --benchmark < video-FIELD.bin > frame.ppm`.
 
 On Linux x86-64, the software renderer presented 360 consecutive Stage 1 fields per edition in a separate container with the dummy display and VSync off. Mean intervals were 16.75 ms on Saturn, 16.81 ms on ST-V and 16.69 ms on Enhanced. The respective 95th percentiles were 25.48, 26.56 and 27.36 ms. A CPU-limited container sharing its allocation with campaign tests had much longer stalls. These timings end at SDL presentation and exclude physical controller and display latency.
+
+### Movement during combat slowdown, 2 December 2026
+
+The Mac builds also ran the fixed-clock campaign route from [no_slowdown.py](no_slowdown.py). The first two-refresh combat update on that route occurred between fields 20,989 and 20,991 on Saturn and between 6,210 and 6,212 on ST-V and Enhanced. Lag reduction and sprite preview were enabled throughout.
+
+At each of three consecutive fields, a separate replay changed the movement direction while keeping Fire held. Saturn switched from Right + Up to Left + Down. ST-V and Enhanced added Right. Each result counts refreshes to the first RGB picture that differs from a control replay using the same settings and original controls.
+
+| Edition | Input fields | Original slowdown | No slowdown enabled |
+| --- | --- | --- | --- |
+| Saturn | 20,988 / 20,989 / 20,990 | 2 / 3 / 2 | 1 / 1 / 1 |
+| ST-V Arcade | 6,209 / 6,210 / 6,211 | 1 / 1 / 2 | 1 / 1 / 1 |
+| Enhanced | 6,209 / 6,210 / 6,211 | 1 / 1 / 2 | 1 / 1 / 1 |
+
+The two speed settings use the same input schedule. Enabling **No slowdown** can change which gameplay update falls on a given field. The Saturn and arcade checkpoints also occur in different encounters. These samples measure movement in the rendered game image. Physical controller and display latency require a separate measurement.
 
 ## Six stages on the original refresh schedule, 1 December 2026
 
@@ -309,7 +327,7 @@ The comparison pairs the first complete picture for each stage and update number
 Use the unfiltered software picture and original sprite timing. The scripts accept local copies of the supported disc or cartridge, the reference core and the BIOS. Record and compare each ship using the same edition and controller route.
 
 - For Saturn, use [behavior.py](behavior.py) for controller traces, [behavior_boundary.py](behavior_boundary.py) for same-instruction enemy and score checks, and [campaign_video_trace.py](campaign_video_trace.py) for every gameplay picture. [campaign_pixels.py](campaign_pixels.py) counts differing RGB pixels in timestamped samples.
-- For the Stage 6 textures and ranking sequence, run `python3 qa/credits_timing.py /path/to/TerraDiver /path/to/game.cue /path/to/ship-one.csv.gz --sprite-uploads`. Add `--stage-frames` to check the six fixed pictures. The three currently differing checkpoints are listed in the Saturn results.
+- For the Stage 6 textures and ranking sequence, run `python3 qa/credits_timing.py /path/to/TerraDiver /path/to/game.cue /path/to/ship-one.csv.gz --sprite-uploads`. Add `--stage-frames` to check the six fixed pictures. The current differing checkpoints are listed in the six-stage verification above.
 - For arcade, use [stv_accuracy.py](stv_accuracy.py) for the short replay or the long score route. On the short replay, `compare --report-only` prints the measurements and `compare --check-baseline` checks the previously packaged build’s limits. The December build exceeds some of those picture limits. The [campaign video recorder](stv_campaign_video.py) accepts `--ship` and `--last-stage` for both native and reference captures.
 
 To reproduce the aligned arcade replay, record the reference cartridge first, then run the native game against that recording. Select the same ship number in both commands. Add `--require-exact-timing` to the comparison to fail on a different update interval or stage-clear refresh as well as a score or state difference. The optional video trace hashes the displayed 352 × 224 RGB picture at each gameplay update.

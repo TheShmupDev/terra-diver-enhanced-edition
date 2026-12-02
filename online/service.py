@@ -18,7 +18,7 @@ import poll
 
 DB = os.environ.get("REPLAY_DB", "replays.sqlite3")
 MAX_FIELDS = 6 * 60 * 60 * 60
-MAX_BYTES = 14 + 9 * (MAX_FIELDS + 1)
+MAX_BYTES = 15 + 9 * (MAX_FIELDS + 1)
 DISK_BUDGET = 1024 * 1024 * 1024
 ID = r"[0-9a-f]{32}"
 STATIC = Path(__file__).parent
@@ -49,10 +49,15 @@ def initialize():
 
 
 def validate(data):
-    if len(data) < 14 or (len(data) - 14) % 9 or data[:5] != b"TDRP\x01":
-        raise ValueError("Choose a version 1 Terra Diver replay.")
+    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2):
+        raise ValueError("Choose a supported Terra Diver replay.")
+    enhanced = data[4] == 2
+    header = 11 if enhanced else 10
+    if len(data) < header + 4 or (len(data) - header - 4) % 9:
+        raise ValueError("Invalid replay length.")
     flags, fields = struct.unpack_from("<BI", data, 5)
-    if flags > 63 or not 1 <= fields <= MAX_FIELDS:
+    if ((enhanced and ((flags & 0xc3) != 0x41 or data[10] > 31)) or
+            (not enhanced and flags > 63) or not 1 <= fields <= MAX_FIELDS):
         raise ValueError("Invalid replay options or duration.")
     view = memoryview(data)
     checksum = 2166136261
@@ -62,7 +67,7 @@ def validate(data):
         raise ValueError("This replay is incomplete or damaged.")
     previous = -1
     held = (0, 0, 0)
-    for field, p1, p2, connected in struct.iter_unpack("<IHHB", view[10:-4]):
+    for field, p1, p2, connected in struct.iter_unpack("<IHHB", view[header:-4]):
         if not previous < field <= fields or (p1 | p2) & 7 or connected > 1:
             raise ValueError("Invalid controller data.")
         if (p1, p2, connected) == held:
@@ -115,9 +120,10 @@ def worker(env, start, path):
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if path == "/worker/next":
-            job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE status='queued' OR "
+            job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
                              "(status='checking' AND expires<=?) OR (status='ranked' AND ship IS NULL AND "
-                             "(lease IS NULL OR expires<=?)) ORDER BY created,id LIMIT 1", (now, now)).fetchone()
+                             "(lease IS NULL OR expires<=?))) ORDER BY created,id LIMIT 1",
+                             (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now, now)).fetchone()
             if not job:
                 return reply(start, "204 No Content")
             lease = secrets.token_hex(16)
@@ -239,13 +245,16 @@ def app(env, start):
                 if version not in frontend.EDITIONS or (ship != "all" and ship not in frontend.SHIPS):
                     raise ValueError("Unknown edition or ship.")
                 # Pilot names are printable ASCII and cannot contain tabs or newlines.
-                lines = [f'{row["score"]}\t{row["flags"] & 1}\t{row["ship"] or 0}\t{row["pilot"]}\n'
+                extended = filters.get("format") == ["2"] or version == "enhanced"
+                if version == "all" and not extended:
+                    version = "originals"
+                lines = [f'{row["score"]}\t{2 if row["flags"] & 64 else row["flags"] & 1}\t{row["ship"] or 0}\t{row["pilot"]}\n'
                          for row in frontend.score_rows(db, version, ship, 10)]
-                return reply(start, "200 OK", "TDS1\n" + "".join(lines), "text/plain; charset=utf-8")
+                return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines), "text/plain; charset=utf-8")
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,status,score,ship"
+                columns = "status,tape" if download else "flags,fields,pilot,status,score,ship,substr(tape,11,1) AS rules"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):
@@ -257,6 +266,8 @@ def app(env, start):
                 if row:
                     seconds = round(row["fields"] / 60)
                     text = f'<p>{frontend.edition(row["flags"])} · {seconds // 60}m {seconds % 60}s</p>'
+                    if row["flags"] & 64:
+                        text += f'<p>{frontend.rule_summary(row)}</p>'
                     status = row["status"]
                     if status in ("queued", "checking"):
                         text += '<p>Checking playback. Refresh this page for the result.</p>'

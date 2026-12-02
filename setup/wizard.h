@@ -139,7 +139,7 @@ struct Wizard {
     void refresh_replays();
     void import_replay(const fs::path& path);
     void export_replay(const fs::path& path);
-    void record_game(Game game);
+    void record_game(Game game, bool enhanced = false);
     void watch_replay();
     void replays_page();
     void share_replay_controls();

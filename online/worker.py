@@ -13,14 +13,14 @@ from urllib.request import Request, urlopen
 BASE = os.environ.get("REPLAY_SERVER", "https://shmupdev.com")
 MEDIA = Path(os.environ.get("REPLAY_MEDIA", "/media/game"))
 BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
-MAX_BYTES = 14 + 9 * (6 * 60 * 60 * 60 + 1)
+MAX_BYTES = 15 + 9 * (6 * 60 * 60 * 60 + 1)
 
 
 def post(path, data=b"", limit=1024):
     token_file = os.environ.get("REPLAY_WORKER_TOKEN_FILE")
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
-        "Authorization": "Bearer " + token,
+        "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
         "Content-Type": "application/octet-stream"})
     with urlopen(request, timeout=30) as response:
         return response.read(limit)
@@ -34,7 +34,8 @@ def verify(job, data, work):
     arcade, oubu = job["flags"] & 1, job["flags"] & 2
     # Cabinet service/test switches can change difficulty and scoring. Such
     # sessions can still be shared. Exclude them from competitive rankings.
-    changes = memoryview(data)[10:-4]
+    enhanced = bool(job["flags"] & 64)
+    changes = memoryview(data)[11 if enhanced else 10:-4]
     start_field = next((field for field, pad, _, _ in struct.iter_unpack("<IHHB", changes) if pad & 0x800), None)
     operator = arcade and any(pad & 0x88 for _, pad, _, _ in struct.iter_unpack("<IHHB", changes))
     fields = struct.unpack_from("<I", data, 6)[0]
@@ -44,6 +45,16 @@ def verify(job, data, work):
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
     command = [BIN / ("TerraDiverSTV" if arcade else "TerraDiver"), "--cartridge" if arcade else "--cue", media]
+    if enhanced:
+        # Keep the original verifier binaries for recordings made by the public v1 builds.
+        command[0] = BIN / "TerraDiverEnhanced"
+        command.append("--enhanced")
+        if data[10] & 16:
+            cue = MEDIA / "disc/game.cue"
+            track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
+            if not track:
+                raise ValueError("Saturn data track missing from verifier media")
+            command.extend(["--saturn-data", cue.parent / track[1]])
     if oubu or job["flags"] & 16:
         command.extend(["--ship-library", MEDIA / "stv"])
     if oubu:

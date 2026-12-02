@@ -1,14 +1,13 @@
 #pragma once
 #include <algorithm>
 #include <condition_variable>
-#include <cstdint>
 #include <mutex>
 #include <system_error>
 #include <thread>
 #include <vector>
 
-// All stripes belong to the current field. The game only advances after its
-// last stripe finishes, so workers see one immutable snapshot of video memory.
+// All rows belong to the current field. Any available thread, including the
+// game thread, can finish the remaining rows before video memory changes.
 class ScanlineWorkers {
 public:
     explicit ScanlineWorkers(unsigned limit = 4) {
@@ -16,7 +15,7 @@ public:
         workers.reserve(total - 1);
         for (unsigned i = 1; i < total; ++i) {
             try {
-                workers.emplace_back([this, i] { worker(i); });
+                workers.emplace_back([this] { worker(); });
             } catch (const std::system_error&) {
                 break; // Use the threads the host could start.
             }
@@ -36,44 +35,45 @@ public:
 
     template<class Draw>
     void render(int height, const Draw& draw) {
-        if (workers.empty()) { draw(0, height); return; }
-        const int total = int(workers.size()) + 1;
-        {
-            std::lock_guard lock(mutex);
-            lines = height;
-            context = &draw;
-            run = [](const void* job, int from, int to) { (*static_cast<const Draw*>(job))(from, to); };
-            remaining = int(workers.size());
-            ++generation;
-        }
-        start.notify_all();
-        draw(0, height / total);
+        if (height <= 1 || workers.empty()) { draw(0, height); return; }
         std::unique_lock lock(mutex);
-        done.wait(lock, [&] { return remaining == 0; });
+        next_line = 0;
+        lines = unfinished = height;
+        const int batches = 4 * int(count());
+        rows_per_batch = (height + batches - 1) / batches;
+        context = &draw;
+        run = [](const void* job, int from, int to) { (*static_cast<const Draw*>(job))(from, to); };
+        start.notify_all();
+        draw_available(lock);
+        done.wait(lock, [&] { return unfinished == 0; });
     }
 
 private:
-    void worker(unsigned stripe) {
-        uint64_t seen = 0;
-        std::unique_lock lock(mutex);
-        for (;;) {
-            start.wait(lock, [&] { return stopping || generation != seen; });
-            if (stopping) return;
-            seen = generation;
-            const int total = int(workers.size()) + 1;
-            const int from = lines * int(stripe) / total, to = lines * int(stripe + 1) / total;
+    void draw_available(std::unique_lock<std::mutex>& lock) {
+        while (next_line < lines) {
+            const int from = next_line;
+            const int to = next_line = std::min(lines, from + rows_per_batch);
             lock.unlock();
             run(context, from, to);
             lock.lock();
-            if (--remaining == 0) done.notify_one();
+            unfinished -= to - from;
+            if (!unfinished) done.notify_one();
+        }
+    }
+
+    void worker() {
+        std::unique_lock lock(mutex);
+        for (;;) {
+            start.wait(lock, [&] { return stopping || next_line < lines; });
+            if (stopping) return;
+            draw_available(lock);
         }
     }
 
     std::vector<std::thread> workers;
     std::mutex mutex;
     std::condition_variable start, done;
-    uint64_t generation = 0;
-    int lines = 0, remaining = 0;
+    int lines = 0, next_line = 0, unfinished = 0, rows_per_batch = 0;
     bool stopping = false;
     const void* context = nullptr;
     void (*run)(const void*, int, int) = nullptr;

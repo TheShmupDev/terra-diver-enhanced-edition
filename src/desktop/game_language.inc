@@ -162,9 +162,12 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
     load_gameplay_speed(settings);
-    enhanced::single_step = enhanced::active && settings.flag("game", "enhanced_bonus_step");
-    enhanced::cap_bonus = enhanced::active && settings.flag("game", "enhanced_bonus_cap");
-    enhanced::extend_stock = enhanced::active && settings.flag("game", "enhanced_bomb_stock");
+    auto rule = [&](terra_replay::Rule bit, const char* key) {
+        return mode == Mode::Play ? bool(tape.rules & bit) : settings.flag("game", key);
+    };
+    enhanced::single_step = enhanced::active && rule(BonusStep, "enhanced_bonus_step");
+    enhanced::cap_bonus = enhanced::active && rule(BonusCap, "enhanced_bonus_cap");
+    enhanced::extend_stock = enhanced::active && rule(BombStock, "enhanced_bomb_stock");
     roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     bool english = settings.get("game", "language") == "english";
@@ -173,7 +176,14 @@ static void load_game_language(const Settings& settings) {
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
-    stv_enhanced_media(settings.flag("game", "enhanced_saturn_music"), settings.flag("game", "enhanced_saturn_bullets"));
+    stv_enhanced_media(rule(SaturnMusic, "enhanced_saturn_music"), rule(SaturnBullets, "enhanced_saturn_bullets"));
+    if (mode == Mode::Play && (tape.rules & SaturnBullets) && !enhanced::saturn_bullets)
+        throw std::runtime_error("This Enhanced replay needs the imported Saturn data track.");
+    if (mode == Mode::Record && tape.enhanced) {
+        tape.rules = (enhanced::single_step ? BonusStep : 0) | (enhanced::cap_bonus ? BonusCap : 0) |
+                     (enhanced::extend_stock ? BombStock : 0) | (enhanced::saturn_music ? SaturnMusic : 0) |
+                     (enhanced::saturn_bullets ? SaturnBullets : 0);
+    }
     enhanced::quick_boot = settings.flag("game", "arcade_quick_boot") && !g_cfg.headless &&
         !g_cfg.resume && g_cfg.state_in.empty() && g_cfg.sync < 0 && mode == Mode::Off;
     sh2_hook_add(0x06005b48, stv_scene_language);    // Next front-end scene.

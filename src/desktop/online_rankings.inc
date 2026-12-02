@@ -3,8 +3,8 @@
 #include <sstream>
 
 namespace terra_scores {
-constexpr const char* edition_keys[] = {"all", "saturn", "stv"};
-constexpr const char* edition_labels[] = {"All editions", "Saturn", "ST-V"};
+constexpr const char* edition_keys[] = {"all", "saturn", "stv", "enhanced"};
+constexpr const char* edition_labels[] = {"All editions", "Saturn", "ST-V", "Enhanced"};
 constexpr const char* ship_keys[] = {"all", "toryu", "shiden", "hoga", "oubu"};
 constexpr const char* ship_labels[] = {"All ships", "Toryu", "Shiden", "Hoga", "Obu"};
 
@@ -14,7 +14,7 @@ struct Board {
     Uint64 retry_at = 0;
     bool verified = false, offline = false;
 };
-static Board boards[3][5];
+static Board boards[std::size(edition_keys)][std::size(ship_keys)];
 static int edition = 0, ship = 0;
 static SDL_Process* process = nullptr;
 static Board* fetching = nullptr;
@@ -32,7 +32,7 @@ static bool showing_rankings() {
 static bool read_board(const std::string& body, Board& board) {
     std::istringstream lines(body);
     std::string line;
-    if (!std::getline(lines, line) || line != "TDS1") return false;
+    if (!std::getline(lines, line) || (line != "TDS1" && line != "TDS2")) return false;
     std::vector<Score> rows;
     while (std::getline(lines, line)) {
         std::istringstream fields(line);
@@ -40,7 +40,7 @@ static bool read_board(const std::string& body, Board& board) {
         if (!std::getline(fields, value, '\t') || !std::getline(fields, version, '\t') ||
             !std::getline(fields, craft, '\t') || !std::getline(fields, pilot) ||
             value.empty() || value.size() > 10 || value.find_first_not_of("0123456789") != value.npos ||
-            (version != "0" && version != "1") || craft.size() != 1 || craft[0] < '0' || craft[0] > '4' ||
+            (version != "0" && version != "1" && version != "2") || craft.size() != 1 || craft[0] < '0' || craft[0] > '4' ||
             pilot.empty() || pilot.size() > 20 || pilot.find_first_not_of(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos || rows.size() == 10)
             return false;
@@ -73,7 +73,7 @@ static void request(Board& board) {
 #else
     const std::string curl = "/usr/bin/curl";
 #endif
-    const auto url = std::string("https://shmupdev.com/api/leaderboard?edition=") +
+    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=2&edition=") +
                      edition_keys[edition] + "&ship=" + ship_keys[ship];
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
                           "--connect-timeout", "3", "--max-time", "6", "--max-filesize", "2048", url.c_str(), nullptr};
@@ -97,7 +97,7 @@ static bool handle(const SDL_Event& event) {
     if (!action || (!internet && action != 1)) return false;
     manual = true;
     if (action == 1) internet = !internet;
-    if (action == 2) edition = (edition + 1) % 3;
+    if (action == 2) edition = (edition + 1) % std::size(edition_keys);
     if (action == 3) ship = (ship + 1) % 5;
     return true;
 }
@@ -144,7 +144,7 @@ static void draw() {
         const float pilot_size = std::min(12.f, 12.f*174*u/std::max(1.f,ui_text_width(12*u,row.pilot,true)));
         label(58,dy,pilot_size,row.pilot,ink,true);
         label(244,dy,10,std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
-                         (row.edition ? "ST-V" : "Saturn"),muted);
+                         edition_labels[row.edition + 1],muted);
         label(432,dy,12,row.value,ink,true,UiAlign::Right);
     }
     label(16,280,10,board.offline && board.verified ? "Offline - last verified scores" : "TheShmupDev",muted);
