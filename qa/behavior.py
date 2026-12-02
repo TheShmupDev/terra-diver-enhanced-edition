@@ -67,23 +67,34 @@ def credit_reset(previous_tick, previous_stock, stats):
     return bool(previous_tick) and previous_stock == 0 and stats[0x8c] > 0 and not any(stats[0xc:0x10])
 
 
-def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassisted=False, *, steady_fire=False):
+def combat_start_field(combat_delay_fields):
+    if combat_delay_fields < 0:
+        raise ValueError('Combat input delay must be zero or more refreshes.')
+    # The campaign's first combat input (script field 2980) reaches the disc on field 4871.
+    return 4871 + combat_delay_fields
+
+
+def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassisted=False, *, steady_fire=False,
+           cpu_cache='auto', combat_delay_fields=0):
     stage_ids = signatures()
     intro = presses(INTRO + (',' + MENU[ship] if MENU[ship] else ''))
     route = presses(campaign_input(alternate_weapons, steady_fire=steady_fire))
+    combat_start = combat_start_field(combat_delay_fields)
     stages_seen = []
     stage = None
     previous_tick = previous_stock = None
     with tempfile.TemporaryDirectory() as saves, gzip.open(target, 'wt', newline='', compresslevel=2) as output:
         (Path(saves) / (cue.stem + '.smpc')).write_bytes(bytes.fromhex('01 19 97 21 28 11 59 33 00 00 00 00'))
-        core = Core(str(core_file), str(bios), str(cue), options=dict(OPTIONS, beetle_saturn_autortc='disabled'), save_dir=saves)
+        options = dict(OPTIONS, beetle_saturn_autortc='disabled', beetle_saturn_cpucache_emumode=cpu_cache)
+        core = Core(str(core_file), str(bios), str(cue), options=options, save_dir=saves)
         writer = csv.writer(output)
         writer.writerow(COLUMNS + (('controller',) if unassisted else ()))
         try:
             for field in range(1, 160001):
-                for port, buttons in (intro.get(field, ()) if field < 4871 else route.get(field - 1891, ())):
+                for port, buttons in (intro.get(field, ()) if field < combat_start
+                                      else route.get(field - combat_start + 2980, ())):
                     core.pads[port] = buttons
-                if not unassisted and field >= 4870:
+                if not unassisted and field >= combat_start - 1:
                     core.write(0x060C55AC, b'\x03')
                 core.run()
                 core.audio.clear()
@@ -107,7 +118,7 @@ def record(core_file, bios, cue, ship, target, alternate_weapons=False, unassist
                         return
                     previous_tick = int.from_bytes(stats[0xc:0x10], 'big')
                     previous_stock = stats[0x8c]
-                if field == 4870 and (stats[0x56] != ship or int.from_bytes(stats[0x94:0x98], 'big') != 0):
+                if field == combat_start - 1 and (stats[0x56] != ship or int.from_bytes(stats[0x94:0x98], 'big') != 0):
                     raise RuntimeError('The original disc did not start the expected ship with zero score.')
                 sample = values(core.read, stats, field, stage)
                 if unassisted:
@@ -313,6 +324,10 @@ if __name__ == '__main__':
         parser.add_argument('--unassisted', action='store_true',
                             help='use the normal life stock and follow the credit through game over or the ending')
         if mode == 'record':
+            parser.add_argument('--cpu-cache', choices=('auto', 'data', 'full'), default='auto',
+                                help='Beetle SH-2 cache mode for this recording (default: per-game setting)')
+            parser.add_argument('--combat-delay-fields', type=int, default=0,
+                                help='delay the combat input schedule for a startup alignment experiment')
             controls = parser.add_mutually_exclusive_group()
             controls.add_argument('--alternate-weapons', action='store_true',
                                 help='also use the C button, move vertically and bomb throughout the run')
@@ -323,7 +338,8 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory(dir=args.output.parent) as work:
             capture = Path(work) / 'campaign.csv.gz'
             record(args.core.resolve(), args.bios.resolve(), args.cue.resolve(), args.ship, capture,
-                   args.alternate_weapons, args.unassisted, steady_fire=args.steady_fire)
+                   args.alternate_weapons, args.unassisted, steady_fire=args.steady_fire,
+                   cpu_cache=args.cpu_cache, combat_delay_fields=args.combat_delay_fields)
             os.replace(capture, args.output)
     else:
         if not compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.output,

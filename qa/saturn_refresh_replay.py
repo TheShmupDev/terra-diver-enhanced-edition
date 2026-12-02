@@ -4,7 +4,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from behavior import STAGES, campaign_input, native_replay_args, reference_stages, signatures
+from behavior import STAGES, campaign_input, combat_start_field, native_replay_args, reference_stages, signatures
 from saturnrecomp import agent
 
 # The original BIOS takes longer to boot. With the first playable fields
@@ -13,10 +13,9 @@ from saturnrecomp import agent
 POWER_ON_CLOCK = '1997-01-28T11:59:48.329069778'
 
 
-def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False):
-    # record() sends the first combat button (script field 2980) on original
-    # field 4871. The reference BIOS and drive have a longer startup sequence.
-    changes = {int(field) + 1891: keys for field, keys in
+def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False, combat_delay_fields=0):
+    combat_start = combat_start_field(combat_delay_fields)
+    changes = {int(field) - 2980 + combat_start: keys for field, keys in
                (s.split(':', 1) for s in campaign_input(alternate_weapons, steady_fire=steady_fire).split(','))
                if int(field) >= 2980}
     original = iter(reference_stages(trace))
@@ -95,7 +94,7 @@ def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False):
                 next_field = field + origin + 1
                 if next_field in changes:
                     run.pad(changes[next_field])
-                if next_field >= 4870:
+                if next_field >= combat_start - 1:
                     run.write(0x060C55AC, b'\x03')
     raise ValueError('Native run did not reach the ending.')
 
@@ -108,11 +107,13 @@ if __name__ == '__main__':
     controls = parser.add_mutually_exclusive_group()
     controls.add_argument('--alternate-weapons', action='store_true')
     controls.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
+    parser.add_argument('--combat-delay-fields', type=int, default=0,
+                        help='combat input delay used when recording the reference')
     parser.add_argument('--require-match', action='store_true',
                         help='fail if any score, controller input, update count or refresh differs')
     args = parser.parse_args()
     result = compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.alternate_weapons,
-                     steady_fire=args.steady_fire)
+                     steady_fire=args.steady_fire, combat_delay_fields=args.combat_delay_fields)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     for stage, item in result['stages'].items():
         print(f"{stage} ended at {item['stage_end_score']:,} (original {item['reference_stage_end_score']:,}).")

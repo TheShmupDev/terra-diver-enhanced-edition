@@ -2,6 +2,34 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Choosing a timing reference
+
+The reference check below uses Beetle Saturn revision `7126d65`. Its automatic SH-2 cache setting selects data-only caching for the Rev A disc and full instruction and data caching for the JUET cartridge. Keeping the core, BIOS, clock, settings and input tape fixed lets the tests identify the first refresh with a different score.
+
+For a claim about original slowdown or record-equivalent play, the hardware references are a Japanese Saturn running Rev A and an ST-V board running JUET 960821. Mednafen, the emulator Beetle derives from, documents that its Saturn emulation generally shows less slowdown than the console. It lists Soukyu Gurentai among its supported ST-V games and describes ST-V support as experimental. [Mednafen Saturn documentation](https://mednafen.github.io/documentation/ss.html) · [Beetle Saturn core](https://docs.libretro.com/library/beetle_saturn/)
+
+On the S.O.Q.-025 primary-weapon route, changing only the Saturn reference's cache setting moved the first playable update from refresh 4,412 to 4,414. Replaying the combat buttons two refreshes later compensated for that startup difference. Both cache modes then produced identical scores, latched inputs and random states on all 12,394 Stage 1 updates, with 84,660 points at the clear. Stage 2 started on refresh 17,203 with data-only caching and 17,207 with full caching. At Stage 2 update 1,053 the full-cache run had 86,670 points and the data-only run had 86,660. Both used Normal difficulty and held three spare lives. Which timing matches the physical Saturn at this boundary remains open.
+
+Both reference runs reached the ending. The default-mode replay reproduced the archived six-stage trace byte for byte after decompression. The two cache modes finished 271,830 points apart.
+
+| Stage cleared | Beetle automatic (data-only) | Beetle full cache, startup aligned |
+| --- | ---: | ---: |
+| 1 | 84,660 | 84,660 |
+| 2 | 464,930 | 380,430 |
+| 3 | 749,120 | 732,500 |
+| 4 | 811,810 | 831,350 |
+| 5 | 1,208,130 | 1,342,570 |
+| 6 | 1,487,250 | 1,759,080 |
+
+To reproduce the two reference recordings from power-on, check that the core's startup log identifies each cache mode.
+
+```sh
+python3 qa/behavior.py record CORE BIOS_DIR REV_A_CUE 3 data.csv.gz --cpu-cache auto
+python3 qa/behavior.py record CORE BIOS_DIR REV_A_CUE 3 full.csv.gz --cpu-cache full --combat-delay-fields 2
+```
+
+When comparing the native port against `full.csv.gz` with `saturn_refresh_replay.py`, pass the same `--combat-delay-fields 2` to reproduce that recording’s input schedule.
+
 ## Audio verification, 1 December 2026
 
 The Saturn and ST-V editions share the SCSP mixer. The 110 reference captures cover sample loops at five pitches, envelope decay and release, all 32 stereo pan settings, pitch and amplitude modulation, noise, short waveforms and direct output. Both channels match Beetle Saturn (`7126d65`) sample for sample after applying the game's 27/32 output gain. The state test also saves a pending key-off during a modulated loop and compares the next 12,000 stereo samples after reloading. The CD drive test follows two consecutive audio sectors through both drive modes and checks each of their 1,176 stereo frames.
