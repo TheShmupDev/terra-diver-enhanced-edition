@@ -1,7 +1,7 @@
-"""Check JUET credit outcomes at the transition out of playable Stage 6."""
+"""Check JUET credit outcomes and the first divergence in a score recording."""
 import unittest
 
-from stv_player_score import Award, Credit, Sample, StageClear
+from stv_player_score import Award, Credit, Sample, StageClear, credit_report
 
 
 def play_stages(count):
@@ -33,6 +33,33 @@ class CreditEndingTest(unittest.TestCase):
                 credit.observe(Sample(20, scene, 1500, index, 100, 0x0300))
                 self.assertEqual(credit.outcome, 'credit ended')
                 self.assertEqual(len(credit.clears), count - 1)
+
+
+class AwardComparisonTest(unittest.TestCase):
+    tape_header = b'TDRP\x01\x01' + (32).to_bytes(4, 'little')
+
+    def test_timing_drift_before_the_first_changed_total(self):
+        awards = [Award(20, 1, 1, 10), Award(21, 1, 2, 30), Award(23, 1, 4, 50)]
+        observed = [awards[0], Award(22, 1, 2, 30), Award(24, 1, 5, 60)]
+        report = credit_report(self.tape_header, Credit(ship=1, awards=awards), Credit(ship=1, awards=observed))
+        self.assertEqual(report['matching_awards_before_first_difference'], 1)
+        self.assertEqual(report['first_different_award']['native'], observed[1]._asdict())
+        self.assertEqual(report['matching_award_totals_before_first_difference'], 2)
+        self.assertEqual(report['first_different_award_total']['native'], observed[2]._asdict())
+        self.assertFalse(report['exact'])
+
+    def test_equal_totals_and_missing_awards(self):
+        award = Award(20, 1, 1, 10)
+        original = Credit(ship=1, awards=[award])
+        for original_credit, native_credit in ((original, Credit(ship=1)), (Credit(ship=1), original)):
+            report = credit_report(self.tape_header, original_credit, native_credit)
+            self.assertEqual(report['matching_award_totals_before_first_difference'], 0)
+            self.assertEqual(report['first_different_award_total'], report['first_different_award'])
+        later = Credit(ship=1, awards=[award._replace(refresh=21)])
+        report = credit_report(self.tape_header, original, later)
+        self.assertEqual(report['matching_award_totals_before_first_difference'], 1)
+        self.assertIsNone(report['first_different_award_total'])
+        self.assertFalse(report['exact'])
 
 
 if __name__ == '__main__':

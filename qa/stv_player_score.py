@@ -189,12 +189,18 @@ def credit_report(data, original, native):
     matched_awards = 0
     first = None
     first_different_refresh = None
+    matched_totals = 0
+    first_different_total = None
     for a, b in zip_longest(original.awards, native.awards):
-        if a != b:
-            first = dict(original=a._asdict() if a else None, native=b._asdict() if b else None)
+        if first is None and a != b:
+            first = dict(original=a and a._asdict(), native=b and b._asdict())
             first_different_refresh = min(award.refresh for award in (a, b) if award is not None)
+        if first is None:
+            matched_awards += 1
+        if a is None or b is None or a.score != b.score:
+            first_different_total = dict(original=a and a._asdict(), native=b and b._asdict())
             break
-        matched_awards += 1
+        matched_totals += 1
 
     exact_through_stage = 0
     if original.ship == native.ship:
@@ -211,6 +217,8 @@ def credit_report(data, original, native):
     return dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=int.from_bytes(data[6:10], 'little'),
                 scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
                 matching_awards_before_first_difference=matched_awards, first_different_award=first,
+                matching_award_totals_before_first_difference=matched_totals,
+                first_different_award_total=first_different_total,
                 score_exact_through_stage=exact_through_stage,
                 final_score_matched=original.score == native.score, exact=original == native)
 

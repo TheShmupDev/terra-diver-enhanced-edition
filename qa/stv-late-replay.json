@@ -665,17 +665,104 @@
       "004": {
         "matching_awards": 5743,
         "score": 509560,
-        "original_score": 1619490
+        "original_score": 1619490,
+        "matching_award_totals": 5749,
+        "first_different_award": {
+          "original": {
+            "refresh": 37234,
+            "stage": 3,
+            "update": 7647,
+            "score": 481280
+          },
+          "native": {
+            "refresh": 37236,
+            "stage": 3,
+            "update": 7647,
+            "score": 481280
+          }
+        },
+        "first_different_award_total": {
+          "original": {
+            "refresh": 37250,
+            "stage": 3,
+            "update": 7663,
+            "score": 481360
+          },
+          "native": {
+            "refresh": 37250,
+            "stage": 3,
+            "update": 7661,
+            "score": 481370
+          }
+        }
       },
       "010": {
         "matching_awards": 7831,
         "score": 831240,
-        "original_score": 1976800
+        "original_score": 1976800,
+        "matching_award_totals": 7848,
+        "first_different_award": {
+          "original": {
+            "refresh": 40770,
+            "stage": 3,
+            "update": 11188,
+            "score": 807280
+          },
+          "native": {
+            "refresh": 40769,
+            "stage": 3,
+            "update": 11188,
+            "score": 807280
+          }
+        },
+        "first_different_award_total": {
+          "original": {
+            "refresh": 40799,
+            "stage": 3,
+            "update": 11217,
+            "score": 819960
+          },
+          "native": {
+            "refresh": 40798,
+            "stage": 3,
+            "update": 11217,
+            "score": 819950
+          }
+        }
       },
       "025": {
         "matching_awards": 2411,
         "score": 354700,
-        "original_score": 4290670
+        "original_score": 4290670,
+        "matching_award_totals": 2455,
+        "first_different_award": {
+          "original": {
+            "refresh": 20256,
+            "stage": 2,
+            "update": 4695,
+            "score": 330630
+          },
+          "native": {
+            "refresh": 20256,
+            "stage": 2,
+            "update": 4694,
+            "score": 330630
+          }
+        },
+        "first_different_award_total": {
+          "original": {
+            "refresh": 20394,
+            "stage": 2,
+            "update": 4766,
+            "score": 334310
+          },
+          "native": {
+            "refresh": 20394,
+            "stage": 2,
+            "update": 4765,
+            "score": 334320
+          }
+        }
       }
     },
     "multiply_accumulate_timing_trial_010": {
@@ -689,6 +776,92 @@
       "normal_lives_ending_score_before": 831240,
       "normal_lives_ending_score_trial": 720180,
       "shipped": false
+    },
+    "windows_fixed_button_samples": {
+      "editions": [
+        "ST-V Arcade",
+        "Enhanced, default bomb rules"
+      ],
+      "tested_in_both": 22,
+      "matching_macos_in_both": 22,
+      "matching_juet_on_original_refresh_in_both": 20,
+      "different_from_juet_stage_and_update": [
+        [
+          4,
+          184
+        ],
+        [
+          6,
+          16729
+        ]
+      ]
+    }
+  },
+  "stage5_ship_texture": {
+    "reference": "JUET 960821 in Beetle 7126d65b",
+    "native_commit": "528f9bd",
+    "route": "moving S.O.Q.-004, original button refreshes, three spare lives held",
+    "first_update_in_interval": 10829,
+    "last_update_in_interval": 10845,
+    "first_refresh": 71447,
+    "last_refresh": 71463,
+    "exact_adjacent_updates": [
+      10828,
+      10846
+    ],
+    "differing_pixels_per_update_both_editions": [
+      60,
+      240,
+      168,
+      168,
+      159,
+      161,
+      79,
+      181,
+      150,
+      57,
+      15,
+      62,
+      68,
+      36,
+      6,
+      41,
+      44
+    ],
+    "total_differing_pixels": 1695,
+    "first_differing_rectangle_inclusive_xyxy": [
+      325,
+      1,
+      337,
+      17
+    ],
+    "identical_end_of_refresh_vdp1_ram": {
+      "bytes_per_refresh": 524288,
+      "first_refresh": 71442,
+      "last_refresh": 71453
+    },
+    "draw_producing_first_difference": {
+      "gameplay_update": 10827,
+      "first_displayed_update": 10829,
+      "scu_dma_level": 0,
+      "cartridge_source": "02BE6348",
+      "vdp1_texture_byte_offset": "7F9C0",
+      "width": 40,
+      "height": 40,
+      "bytes": 1600,
+      "shadow_command_byte_offset": "4660",
+      "ship_command_byte_offset": "4640",
+      "texture_fnv1a32_at_shadow_fetch_both": "0d659285",
+      "texture_fnv1a32_at_ship_fetch_reference": "8476c380",
+      "texture_fnv1a32_at_ship_fetch_native": "0d659285",
+      "first_write_minus_ship_fetch_sh2_clocks": {
+        "reference": -1992,
+        "native": 1963
+      },
+      "shadow_to_ship_fetch_sh2_clocks": {
+        "reference": 36220,
+        "native": 36402
+      }
     }
   }
 }

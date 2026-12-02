@@ -17,7 +17,25 @@ A distorted sprite uses byte address zero in VDP1 RAM as a 4-bit texture. The so
 
 At update 16,735 the correction removes seven dark-red dots and the entire picture matches JUET. Across the 80-update interval, an isolated replay reduced the number of differing pixels from 505 to 67. The full power-on replays confirmed the same four remaining pictures in both editions, at updates 16,705, 16,706, 16,708 and 16,729. The longest consecutive run of differing on-time pictures in Stage 6 fell from 80 updates to 17, at updates 33,710–33,726. Stage 4 still first differs at update 184. [Measurements](stv-late-replay.json)
 
+Both x64 Windows editions matched macOS at all 22 sampled refreshes across Stages 4–6. Twenty also matched JUET pixel for pixel. The two differences were Stage 4 update 184 and Stage 6 update 16,729. Enhanced used its default bomb rules on Windows and its stock rules for the macOS comparison.
+
+### Stage 5 player ship
+
+On the same S.O.Q.-004 recording, both editions first differ within the longest Stage 5 picture mismatch at update 10,829, refresh 71,447. The first 60 pixels lie at x = 325–337, y = 1–17 as the player banks near the upper-right edge. All 17 pictures from updates 10,829 to 10,845 arrive on the original refresh. They differ by 1,695 pixels in total. The pictures immediately before and after match exactly.
+
+Two updates before the first visible difference, the SCU copies the 40 × 40 player texture from cartridge address `02BE6348` to VDP1 byte offset `7F9C0`. Both machines fetch the same texture for the shadow. At the visible ship command, JUET has already begun overwriting the texture. Its first write precedes that fetch by 1,992 SH-2 clocks. The native first write follows the fetch by about 1,963 clocks, so the ship still sees the previous texture. At the end of each of 12 consecutive refreshes, the entire 512 KiB of VDP1 RAM matches. This upload timing difference remains open. [Texture and picture measurements](stv-late-replay.json)
+
+### Normal-lives score checks
+
 With normal lives, both editions reproduced their previous award and clear reports on the three moving tapes. A separate SH-2 multiply-accumulate timing trial moved the first S.O.Q.-010 score difference from Stage 2 update 4,765 to 5,116 on the held-lives recording. On the normal-lives recording it reduced consecutive matching awards from 7,831 to 6,177 and the ending score from 831,240 to 720,180. The shared build retains the longer normal-lives match. These recordings use the cartridge in Beetle. Physical-board and world-record equivalence remain unverified.
+
+The credit checker now also compares successive point totals in award order. The original check still requires the same stage, update, refresh and points. Both editions with stock scoring produced the following results from power-on. The refresh pair refers to the first award carrying different totals.
+
+| Moving ship | Consecutive awards exact in value and timing | Consecutive awards with equal totals | First different total, JUET / native | Refresh, JUET / native |
+| --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 5,743 | 5,749 | 481,360 / 481,370 | 37,250 / 37,250 |
+| S.O.Q.-010 | 7,831 | 7,848 | 819,960 / 819,950 | 40,799 / 40,798 |
+| S.O.Q.-025 | 2,411 | 2,455 | 334,310 / 334,320 | 20,394 / 20,394 |
 
 The focused picture check below requires every update in the specified interval to match every pixel on its original refresh. The cabinet diagnostic also verifies sprite RAM at power-on. Use `--enhanced` on the diagnostic to test Enhanced Edition with the original cartridge music and projectile data.
 
