@@ -1,17 +1,21 @@
 <section id="features"><link rel="stylesheet" href="/assets/rank-hud.css"><h2 class="bar">Game features</h2>
 <div class="panel" id="enhanced-edition">
-<h3>Arcade timing and corrected bomb scoring</h3>
-<p>Enhanced keeps the ST-V difficulty and explosion sounds. Its bomb fixes address a scoring error that Raizing programmer Yuichi Toyama discussed in the <a href="https://shmuplations.com/raizing/">Raizing interview</a>.</p>
+<h3>Arcade scoring fixes</h3>
+<p>Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. All three bomb fixes start on. You can switch each one under <strong>Esc → Bug fixes</strong> and restart to apply it.</p>
 <ul>
-<li><strong>Bonus progression.</strong> After seven bombs, the next pickup earns 1,000 points. Later bonuses double up to 32,000.</li>
-<li><strong>Bonus cap.</strong> Further pickups earn 32,000 each. The original arcade counter could award 655,371.</li>
-<li><strong>Bomb stock.</strong> Extra bombs stay usable even when the display reaches nine.</li>
+<li><strong>Bomb bonuses.</strong> The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.</li>
+<li><strong>Bonus cap.</strong> Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.</li>
+<li><strong>Bomb stock.</strong> In the original arcade game, pickups beyond seven only scored points. Enhanced adds them to your stock, so you can still fire a tenth bomb even though the display stops at nine.</li>
 </ul>
-<p>Missing a pickup resets the bonus. Firing a bomb or losing a life preserves it. All three fixes start on. Change them under <strong>Esc → Bug fixes</strong> and restart to apply. <a href="https://shmups.wiki/library/Soukyugurentai">Original version differences</a></p>
-</div>
-<dl class="specs">
-<div><dt>Controls</dt><dd>Remap your keyboard or controller, set rapid fire and reduce sprite lag.</dd></div>
-<div><dt>Practise mode</dt><dd>Retry sections with up to 100 save slots per edition and variant.</dd></div>
-<div><dt>Display</dt><dd>Choose a Lottes or Royale CRT filter. Enable the rank graph in Picture settings to track difficulty.
-<figure class="rank-hud"><img src="/assets/terra-diver-rank-hud.png" width="120" height="32" loading="lazy" alt="RANK 21 beside a graph showing a brief rise in difficulty."></figure></dd></div>
-</dl></section>
+<p>Raizing programmer Yuichi Toyama recalled the arcade bomb scoring error in a developer interview. <a href="https://shmuplations.com/raizing/">Raizing interview</a> · <a href="https://shmups.wiki/library/Soukyugurentai">Original version differences</a></p>
+<h3>Play features</h3>
+<ul>
+<li><strong>Live rank graph.</strong> Turn it on under <strong>Esc → Picture</strong> to see the game’s hidden difficulty rise and fall as you play.
+<figure class="rank-hud"><img src="/assets/terra-diver-rank-hud.png" width="360" height="96" loading="lazy" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty."></figure></li>
+<li><strong>One-frame input response.</strong> With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.</li>
+<li><strong>Slowdown toggle.</strong> Original slowdown is on by default. Choose <strong>Esc → No slowdown</strong> to keep combat running at one game update per refresh during busy fights.</li>
+<li><strong>Practise and save states.</strong> Press <strong>F2</strong> to choose a stage or boss and <strong>F3</strong> to retry. Save just before a pattern with <strong>F5</strong> and reload with <strong>F8</strong>. Each edition and ship variant has 100 slots.</li>
+<li><strong>Controls and display.</strong> Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.</li>
+<li><strong>Verified leaderboards.</strong> Open <strong>Esc → Online leaderboard</strong> to compare single-credit scores by edition, difficulty or slowdown. Choose <strong>Watch</strong> beside a score in the launcher to see the run.</li>
+</ul>
+</div></section>

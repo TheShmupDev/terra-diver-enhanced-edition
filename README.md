@@ -10,10 +10,24 @@ Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon M
 
 Unzip the kit and install the launcher. Under **Files**, choose **Download both editions** or import your own game files. Once the ST-V files are installed, select **Play Enhanced Edition**. Press **A** to insert a coin and **Enter** to start.
 
-## What’s enhanced?
+## Arcade scoring fixes
 
-Enhanced keeps the Japanese arcade timing, difficulty and explosion sounds. After seven bombs, pickup bonuses start at 1,000 points and double to a cap of 32,000. Extra bombs stay usable even when the display reaches nine.
+Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. All three bomb fixes start on. You can switch each one under **Esc → Bug fixes** and restart to apply it.
 
-Press **F2** to practise a stage or boss. Save a tricky section or turn on the rank graph to see how difficulty changes. Compare verified scores under **Esc → Online leaderboard** and watch replays from the launcher.
+- **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
+- **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.
+- **Bomb stock.** In the original arcade game, pickups beyond seven only scored points. Enhanced adds them to your stock, so you can still fire a tenth bomb even though the display stops at nine.
+
+## Play features
+
+- **Live rank graph.** Turn it on under **Esc → Picture** to see the game’s hidden difficulty rise and fall as you play.
+
+  <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
+
+- **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
+- **Slowdown toggle.** Original slowdown is on by default. Choose **Esc → No slowdown** to keep combat running at one game update per refresh during busy fights.
+- **Practise and save states.** Press **F2** to choose a stage or boss and **F3** to retry. Save just before a pattern with **F5** and reload with **F8**. Each edition and ship variant has 100 slots.
+- **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.
+- **Verified leaderboards.** Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Choose **Watch** beside a score in the launcher to see the run.
 
 [Leaderboard](https://shmupdev.com/games/terra-diver-enhanced-edition?edition=enhanced#rankings) · [Strategy guides and high-score runs](https://shmupdev.com/games/terra-diver-enhanced-edition#how-to-play) · [Fidelity notes](qa/FIDELITY.md)
