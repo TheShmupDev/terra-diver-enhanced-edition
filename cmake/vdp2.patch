@@ -349,3 +349,116 @@
  }
 
  #include "rotation_bitmap.inc"
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -46,8 +46,11 @@
+     return (int32_t)((value & (sign * 2 - 1)) ^ sign) - (int32_t)sign;
+ }
+
+-static uint16_t sprite_dot(int x, int y, bool dd) {
+-    if (!(vdp1_reg_read(0, 2) & 2)) return vdp1_dot(x, y, dd);
++struct SpriteLine {
++    int32_t sx, sy, dx, dy;
++};
++
++static SpriteLine rotated_sprite_line(int y) {
+     uint32_t table = (((uint32_t)(reg(0xBC) & 7) << 16 | reg(0xBE)) & ~0x41u) * 2;
+     auto parameter = [&](uint32_t off, int bits, int shift) {
+         return signed_bits(((uint32_t)vw(table + off) << 16 | vw(table + off + 2)) >> shift, bits);
+@@ -59,7 +62,7 @@
+     if (!(reg(0xB2) & 2)) sy += y * vy;
+     sx = signed_bits((uint32_t)(sx >> 1), 20);
+     sy = signed_bits((uint32_t)(sy >> 1), 20);
+-    return vdp1_dot((sx + x * dx) >> 9, (sy + x * dy) >> 9, false);
++    return {sx, sy, dx, dy};
+ }
+
+ int vdp2_lines() {
+@@ -331,6 +334,7 @@
+ enum SpriteDot { S_NONE, S_DOT, S_SHADOW };
+
+ static SpriteDot sprite_pixel(uint16_t d, Pix& p) {
++    if (!d) return S_NONE;
+     uint16_t spctl = reg(0xE0);
+     int type = spctl & 0xF;
+     bool window = spctl >> 4 & 1;
+@@ -342,7 +346,6 @@
+                            (d & 0xff00) == roster::launch_ink ? 0x100 | (d & 15) : 0x40 | (d & 15);
+     bool mixed = spctl >> 5 & 1;
+     int ccmode = spctl >> 12 & 3, ccnum = spctl >> 8 & 7;
+-    if (d == 0) return S_NONE;
+     auto prio_of = [](int i) { return (uint8_t)(reg(0xF0 + (i / 2) * 2) >> ((i & 1) * 8) & 7); };
+     auto ratio_of = [](int i) { return (uint8_t)(reg(0x100 + (i / 2) * 2) >> ((i & 1) * 8) & 0x1F); };
+     bool msb;
+@@ -495,6 +498,15 @@
+     Pix line_settings{};
+     line_settings.ratio = (uint8_t)(reg(0x10E) & 0x1F);
+     uint16_t sfprmd = reg(0xEA), sfccmd = reg(0xEE);
++    // Special priority mode 1 supplies the low bit from the pattern name.
++    // All other implemented modes use the plane priority as-is.
++    uint8_t max_priority[5]{};
++    for (int layer = 0; layer < count; ++layer) {
++        const int n = visible[layer];
++        const auto priority = n == 4 ? rotation.texture.prio : screens[n].prio;
++        max_priority[n] = priority | (((sfprmd >> (n * 2)) & 3) == 1);
++    }
++    const bool rotated_sprites = vdp1_reg_read(0, 2) & 2;
+     uint8_t wctl[L_COUNT] = {(uint8_t)(reg(0xD4) >> 8), (uint8_t)reg(0xD0), (uint8_t)(reg(0xD0) >> 8),
+                              (uint8_t)reg(0xD2), (uint8_t)(reg(0xD2) >> 8), (uint8_t)reg(0xD4)};
+     uint8_t cc_wctl = (uint8_t)(reg(0xD6) >> 8);
+@@ -513,6 +525,12 @@
+         set_line_scroll(nbg[0], screens[0], 0, y, scrctl);
+         set_line_scroll(nbg[1], screens[1], 1, y, scrctl >> 8);
+         RotationLine rotated = rotation_line(rotation, line);
++        const SpriteLine sprite_line = rotated_sprites ? rotated_sprite_line(y) : SpriteLine{};
++        auto read_sprite = [&](int x) {
++            if (!rotated_sprites) return vdp1_dot(x, y, dd);
++            return vdp1_dot((sprite_line.sx + x * sprite_line.dx) >> 9,
++                            (sprite_line.sy + x * sprite_line.dy) >> 9, false);
++        };
+         Win win[2] = {window_line(0, y, dd), window_line(1, y, dd)};
+         back.rgb = rgb555(vw(bk + (bk_lines ? (uint32_t)line * 2 : 0)));
+         // a table word a line, a line of either field in double-density interlace
+@@ -523,7 +541,7 @@
+             uint32_t prev[2] = {0, 0};
+             for (int x = 0; x < f.w; ++x) {
+                 Pix p{};
+-                bool drawn = grad == L_SPRITE ? sprite_pixel(sprite_dot(x, y, dd), p) == S_DOT
++                bool drawn = grad == L_SPRITE ? sprite_pixel(read_sprite(x), p) == S_DOT
+                                               : nbg[grad - L_NBG0].on && nbg_pixel(nbg[grad - L_NBG0], x, y, p);
+                 uint32_t here = drawn ? p.rgb : 0;
+                 if (x == 0) prev[0] = prev[1] = here;
+@@ -543,7 +561,7 @@
+             // in the order that wins ties: sprite, then NBG0..NBG3
+             l[L_SPRITE] = {};
+             uint8_t shadow = 0;                  // the priority of a shadow dot here
+-            const uint16_t sprite = sprite_dot(x, y, dd);
++            const uint16_t sprite = read_sprite(x);
+             const bool sprite_mask = sprite_window && (sprite & 0x8000);
+             if (!windowed(wctl[L_SPRITE], win, x, sprite_mask)) {
+                 switch (sprite_pixel(sprite, l[L_SPRITE])) {
+@@ -555,6 +573,9 @@
+             // At equal priority, RBG0 is ahead of NBG0 through NBG3.
+             for (int layer = 0; layer < count; ++layer) {
+                 const int n = visible[layer];
++                // Earlier screens win ties. An opaque top hides this plane even
++                // if a later screen displaces it and needs a second image.
++                if (top >= 0 && !l[top].cc && l[top].prio >= max_priority[n]) continue;
+                 Pix& p = l[L_NBG0 + n];
+                 p = {};
+                 const Nbg& s = n == 4 ? rotation.texture : nbg[n];
+@@ -572,11 +593,11 @@
+                 consider(L_NBG0 + n);
+             }
+             const Pix& t = top >= 0 ? l[top] : back;
+-            Pix u = top >= 0 && (lnclen >> (top == L_SPRITE ? 5 : top - L_NBG0) & 1) && grad < 0 ? line_colour
+-                  : second >= 0 ? l[second] : back;
+-            if (grad >= 0 && (top == grad || second == grad)) u.rgb = blur[x];
+             uint32_t rgb = t.rgb;
+             if (top >= 0 && t.cc && !windowed(cc_wctl, win, x, sprite_mask)) {
++                Pix u = (lnclen >> (top == L_SPRITE ? 5 : top - L_NBG0) & 1) && grad < 0 ? line_colour
++                      : second >= 0 ? l[second] : back;
++                if (grad >= 0 && (top == grad || second == grad)) u.rgb = blur[x];
+                 uint32_t out = 0;
+                 int ratio = second_ratio ? u.ratio : t.ratio;
+                 for (int sh = 16; sh >= 0; sh -= 8) {

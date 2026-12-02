@@ -17,7 +17,9 @@ import worker
 
 
 def tape(version=1, flags=25, rules=b""):
-    data = b'TDRP' + struct.pack('<BBI', version, flags, 6000) + rules + struct.pack('<IHHB', 2100, 0x800, 0, 0)
+    data = b'TDRP' + struct.pack('<BBI', version, flags, 6000) + rules
+    data += struct.pack('<IHHB', 2100, 0xC00, 0, 0)  # Start
+    data += struct.pack('<IHHB', 3050, 0x400, 0, 0)  # Fire
     value = 2166136261
     for byte in data:
         value = ((value ^ byte) * 16777619) & 0xffffffff
@@ -29,6 +31,7 @@ def call(path, data=None, pilot='', auth='', **headers):
     setup_testing_defaults(env)
     env.update(PATH_INFO=path, REQUEST_METHOD='GET' if data is None else 'POST', HTTP_X_TERRA_PILOT=pilot,
                HTTP_AUTHORIZATION=auth, CONTENT_LENGTH=str(len(data or b'')), CONTENT_TYPE='application/octet-stream')
+    env["HTTP_X_TERRA_GAMEPLAY_VERIFICATION"] = "1"
     env.update(headers)
     env['wsgi.input'] = io.BytesIO(data or b'')
     status = []
@@ -67,7 +70,8 @@ def check():
     complete = claim(key)
     assert call(complete + '/tape', b'')[0] == 403
     assert call(complete + '/tape', b'', auth=auth) == (200, data)
-    assert call(complete, b'0', auth=auth)[0] == 204
+    assert call(complete, b'0', auth=auth)[0] == 400
+    assert call(complete, b'played', auth=auth)[0] == 204
     assert call(path + '.tdr') == (200, data)
     _, ranked = call('/api/replays', data, 'Captain Waffle')
     ranked_path = '/r/' + ranked.decode()
@@ -97,13 +101,6 @@ def check():
     assert call('/', QUERY_STRING='edition=stv&ship=hoga')[0] == 302
     assert b'Mars Matrix' in news and b'id="upload"' in call('/share')[1]
     assert call(ranked_path + '.tdr') == (200, data)
-    # A verified score from before ship tracking remains public during replay backfill.
-    with closing(service.connect()) as db, db:
-        db.execute("UPDATE runs SET ship=NULL WHERE id=?", (ranked.decode(),))
-    complete = claim(ranked)
-    assert call(ranked_path + '.tdr') == (200, data)
-    assert ranked in call('/leaderboard')[1]
-    assert call(complete, b'1200:2', auth=auth)[0] == 204
     # Exercise global ordering and intersecting filters across both editions.
     sat = '1' * 32
     with closing(service.connect()) as db, db:
@@ -149,9 +146,10 @@ def check():
         db.execute('DELETE FROM runs WHERE id=?', (sat,))
     # Simulate the upgrade from a database with publicly available, unchecked links.
     with closing(service.connect()) as db, db:
-        db.execute('PRAGMA user_version=0')
+        db.execute('PRAGMA user_version=1')
     service.initialize()
     assert call(path + '.tdr')[0] == call(ranked_path + '.tdr')[0] == 409
+    assert call('/worker/next', b'', auth=auth, HTTP_X_TERRA_GAMEPLAY_VERIFICATION='')[0] == 204
     for _ in range(2):
         _, raw = call('/worker/next', b'', auth=auth)
         job = json.loads(raw)
@@ -188,7 +186,7 @@ if __name__ == '__main__':
             assert code == 200 and job['flags'] == 65 and job['id'] == key.decode()
             endpoint = '/worker/' + job['id'] + '/' + job['lease']
             assert call(endpoint + '/tape', b'', auth=auth) == (200, enhanced)
-            assert call(endpoint, b'3500:2' if pilot else b'0', auth=auth)[0] == 204
+            assert call(endpoint, b'3500:2' if pilot else b'played', auth=auth)[0] == 204
             assert call(replay + '.tdr') == (200, enhanced)
             assert b'Enhanced Edition' in call(replay)[1] and b'extended bomb stock' in call(replay)[1]
         for edition in ('all', 'enhanced'):

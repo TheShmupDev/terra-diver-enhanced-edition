@@ -37,11 +37,11 @@ def initialize():
             created INTEGER NOT NULL)""")
         if "ship" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN ship INTEGER CHECK(ship BETWEEN 0 AND 4)")
-        # Earlier releases made link-only recordings immediately downloadable.
-        # Keep their URLs and require a full playback before serving the bytes.
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            db.execute("UPDATE runs SET status='queued',score=NULL,ship=NULL,lease=NULL,expires=NULL")
-            db.execute("PRAGMA user_version=1")
+        # Existing links keep their IDs and files. Withdraw older verdicts until
+        # the gameplay-aware worker has checked them, including private shares.
+        if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+            db.execute("UPDATE runs SET status='queued',score=NULL,ship=NULL,lease=NULL,expires=NULL WHERE status!='failed'")
+            db.execute("PRAGMA user_version=2")
         db.execute("CREATE INDEX IF NOT EXISTS rankings ON runs(status,flags,score DESC)")
 
 
@@ -89,22 +89,23 @@ def worker(env, start, path):
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if path == "/worker/next":
+            if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1":
+                return reply(start, "204 No Content")
             job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
-                             "(status='checking' AND expires<=?) OR (status='ranked' AND ship IS NULL AND "
-                             "(lease IS NULL OR expires<=?))) ORDER BY created,id LIMIT 1",
-                             (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now, now)).fetchone()
+                             "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
+                             (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
             if not job:
                 return reply(start, "204 No Content")
             lease = secrets.token_hex(16)
-            db.execute("UPDATE runs SET status=CASE WHEN status='ranked' THEN status ELSE 'checking' END,lease=?,expires=? WHERE id=?",
-                       (lease, now + 4 * 3600, job["id"]))
+            db.execute("UPDATE runs SET status='checking',lease=?,expires=? WHERE id=?",
+                       (lease, now + 7 * 3600, job["id"]))
             return reply(start, "200 OK", json.dumps({"id": job["id"], "flags": job["flags"], "fields": job["fields"],
                                                     "ranked": bool(job["pilot"]), "lease": lease}), "application/json")
         match = re.fullmatch(r"/worker/(" + ID + ")/(" + ID + ")(/tape)?", path)
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot,status FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
+        row = db.execute("SELECT pilot FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -118,18 +119,13 @@ def worker(env, start, path):
         ship = None
         if result == b"failed":
             score, status = None, "failed"
-        elif result == b"0":
+        elif result == b"played":
             score, status = (0, "unranked") if row["pilot"] else (None, "shared")
         else:
             ranked = re.fullmatch(rb"([1-9][0-9]{0,9}):([1-4])", result)
             if not ranked or not row["pilot"] or int(ranked[1]) > 0xffffffff:
                 raise ValueError("Invalid score or ship.")
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
-        # Existing verified rows stay public during backfill. If rechecking cannot
-        # identify a ship, retain the prior verified result in the combined view.
-        if row["status"] == "ranked" and status != "ranked":
-            db.execute("UPDATE runs SET ship=0,lease=NULL,expires=NULL WHERE id=?", (key,))
-            return reply(start, "204 No Content")
         changed = db.execute("UPDATE runs SET score=?,ship=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, status, key, lease)).rowcount
         return reply(start, "204 No Content" if changed else "409 Conflict")
@@ -230,8 +226,8 @@ def app(env, start):
                 if row and download:
                     if row["status"] in ("queued", "checking"):
                         return reply(start, "409 Conflict", "Replay verification is pending. Try again shortly.")
-                    if row["status"] == "failed":
-                        return reply(start, "422 Unprocessable Entity", "Replay playback could not be verified.")
+                    if row["status"] not in ("ranked", "unranked", "shared"):
+                        return reply(start, "422 Unprocessable Entity", "Player-controlled gameplay could not be verified.")
                     return reply(start, "200 OK", row["tape"], "application/octet-stream",
                                  [("Content-Disposition", f'attachment; filename="Terra-Diver-{key}.tdr"')])
                 if row:

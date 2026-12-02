@@ -43,7 +43,8 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
 }
 ReplayTransfer share_online(fs::path path, std::string pilot, fs::path settings_file) {
     try {
-        terra_replay::read(path);
+        if (terra_replay::read(path).assisted_input)
+            throw std::runtime_error("Automated recordings are for local playback only.");
         if (pilot.size() > 20 || pilot.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos)
             throw std::runtime_error("Use letters, numbers, spaces, dots, underscores or hyphens for your pilot name.");
         const Preferences settings(settings_file);

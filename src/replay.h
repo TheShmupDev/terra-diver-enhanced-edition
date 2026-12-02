@@ -22,7 +22,7 @@ struct Change { uint32_t field; Pads pads; };
 enum Rule : uint8_t { BonusStep = 1, BonusCap = 2, BombStock = 4, SaturnMusic = 8, SaturnBullets = 16 };
 enum ReplayFlag : uint8_t {
     Arcade = 1, LegacyOubu = 2, English = 4, EarlySprites = 8,
-    FourShips = 16, NoSlowdown = 32, Enhanced = 64, Reserved = 128
+    FourShips = 16, NoSlowdown = 32, Enhanced = 64, AssistedInput = 128
 };
 constexpr auto max_bytes = 15 + 9ull * (max_fields + 1);
 struct Tape {
@@ -31,6 +31,7 @@ struct Tape {
     std::vector<Change> changes;
     bool four_ships = false, no_slowdown = false, enhanced = false;
     uint8_t rules = 0;
+    bool assisted_input = false;
 };
 enum class Mode { Off, Record, Play };
 inline Mode mode = Mode::Off;
@@ -80,9 +81,10 @@ inline Tape read(const fs::path& path) {
     result.four_ships = flags & FourShips;
     result.no_slowdown = flags & NoSlowdown;
     result.enhanced = enhanced;
+    result.assisted_input = flags & AssistedInput;
     result.rules = enhanced ? bytes[10] : 0;
     result.fields = read_little_endian(6, 4);
-    if ((flags & Reserved) || bool(flags & Enhanced) != enhanced ||
+    if (bool(flags & Enhanced) != enhanced ||
         (enhanced && (!result.arcade || result.oubu || result.rules > 31)) || !result.fields || result.fields > max_fields)
         throw std::runtime_error("Invalid replay options or duration.");
     for (size_t at = header_size; at < checksum_offset; at += change_size) {
@@ -103,7 +105,7 @@ inline void write(const fs::path& path, const Tape& run) {
     const auto flags = uint8_t((run.arcade ? Arcade : 0) | (run.oubu ? LegacyOubu : 0) |
                                (run.english ? English : 0) | (run.early ? EarlySprites : 0) |
                                (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
-                               (run.enhanced ? Enhanced : 0));
+                               (run.enhanced ? Enhanced : 0) | (run.assisted_input ? AssistedInput : 0));
     std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', uint8_t(run.enhanced ? 2 : 1), flags};
     append_little_endian(bytes, run.fields, 4);
     if (run.enhanced) bytes.push_back(run.rules);

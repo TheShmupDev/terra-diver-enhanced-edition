@@ -53,6 +53,8 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             // Other machine/debug options could change a run without being in its tape.
             for (size_t i = 1; i < args.size(); ++i) {
                 const std::string_view arg(args[i]);
+                if (mode == Mode::Record && (arg == "--headless" || arg == "--input" || arg == "--virtual-input"))
+                    tape.assisted_input = true;
                 if (arg == "--headless" || arg == "--fullscreen" || arg == "--accurate-drive") continue;
                 if (arg == "--settings" || arg == "--save" || arg == "--cue" || arg == "--cartridge" ||
                     arg == "--out" || arg == "--peek" || arg == "--shot" || arg == "--scale" ||
