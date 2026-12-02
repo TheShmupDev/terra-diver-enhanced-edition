@@ -1,0 +1,176 @@
+{
+  "edition": "ST-V JUET 960821",
+  "difficulty": "Normal",
+  "credits": 1,
+  "spare_lives_held": false,
+  "controller_schedule": "original_refresh",
+  "reference": "Beetle Saturn",
+  "recordings": {
+    "moving-004.tdr": {
+      "replay_sha256": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+      "recorded_refreshes": 84366,
+      "scripted_input": true,
+      "original": {
+        "ship": 1,
+        "stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "stage_clears": [
+          {
+            "stage": 1,
+            "refresh": 15267,
+            "score": 119640
+          },
+          {
+            "stage": 2,
+            "refresh": 29587,
+            "score": 331320
+          },
+          {
+            "stage": 3,
+            "refresh": 46502,
+            "score": 687410
+          },
+          {
+            "stage": 4,
+            "refresh": 60124,
+            "score": 920410
+          },
+          {
+            "stage": 5,
+            "refresh": 73064,
+            "score": 1304520
+          }
+        ],
+        "score": 1619490,
+        "awards": 18655,
+        "outcome": "credit ended",
+        "ending_refresh": 84306
+      },
+      "native": {
+        "ship": 1,
+        "stages": [
+          1,
+          2,
+          3
+        ],
+        "stage_clears": [
+          {
+            "stage": 1,
+            "refresh": 15267,
+            "score": 119640
+          },
+          {
+            "stage": 2,
+            "refresh": 29587,
+            "score": 331320
+          }
+        ],
+        "score": 376720,
+        "awards": 4804,
+        "outcome": "credit ended",
+        "ending_refresh": 31794
+      },
+      "matching_awards_before_first_difference": 4662,
+      "first_different_award": {
+        "original": {
+          "refresh": 30508,
+          "stage": 3,
+          "update": 921,
+          "score": 331330
+        },
+        "native": {
+          "refresh": 30507,
+          "stage": 3,
+          "update": 921,
+          "score": 331330
+        }
+      },
+      "score_exact_through_stage": 2,
+      "final_score_matched": false,
+      "exact": false
+    },
+    "moving-010.tdr": {
+      "replay_sha256": "fb7f6022f0f22fff4449359224b94f8676be6369a5a5b1f91387377d75a7beeb",
+      "recorded_refreshes": 51114,
+      "scripted_input": true,
+      "original": {
+        "ship": 2,
+        "stages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "stage_clears": [
+          {
+            "stage": 1,
+            "refresh": 15272,
+            "score": 143100
+          },
+          {
+            "stage": 2,
+            "refresh": 29575,
+            "score": 509680
+          },
+          {
+            "stage": 3,
+            "refresh": 45944,
+            "score": 1029500
+          }
+        ],
+        "score": 1158260,
+        "awards": 11837,
+        "outcome": "credit ended",
+        "ending_refresh": 51054
+      },
+      "native": {
+        "ship": 2,
+        "stages": [
+          1,
+          2,
+          3
+        ],
+        "stage_clears": [
+          {
+            "stage": 1,
+            "refresh": 15272,
+            "score": 143100
+          },
+          {
+            "stage": 2,
+            "refresh": 29575,
+            "score": 509680
+          }
+        ],
+        "score": 567730,
+        "awards": 5626,
+        "outcome": "credit ended",
+        "ending_refresh": 32242
+      },
+      "matching_awards_before_first_difference": 5329,
+      "first_different_award": {
+        "original": {
+          "refresh": 30418,
+          "stage": 3,
+          "update": 843,
+          "score": 509690
+        },
+        "native": {
+          "refresh": 30417,
+          "stage": 3,
+          "update": 843,
+          "score": 509690
+        }
+      },
+      "final_score_matched": false,
+      "exact": false,
+      "score_exact_through_stage": 2
+    }
+  }
+}
