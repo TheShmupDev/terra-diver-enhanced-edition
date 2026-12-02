@@ -76,6 +76,8 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
 
 Wizard::~Wizard() {
     if (score_upload.valid()) score_upload.wait();
+    std::error_code ignored_notice;
+    fs::remove(game_notice_file, ignored_notice);
     if (replay_transfer.valid()) {
         auto result = replay_transfer.get();
         std::error_code ignored;
@@ -178,8 +180,12 @@ bool Wizard::poll_running_game() {
 
     SDL_DestroyProcess(game_process);
     game_process = nullptr;
+    std::error_code ignored_notice;
+    fs::remove(game_notice_file, ignored_notice);
+    game_notice_file.clear();
     preferences = Preferences(files.home / "settings.ini");
     load_choices();
+    load_score_setup();
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
     Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
@@ -274,7 +280,13 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_REDIRECT);
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_POINTER, log);
     }
+    game_notice_file = files.home / ("score-toast-" + std::to_string(SDL_GetPerformanceCounter()) + ".txt");
+    auto environment = SDL_CreateEnvironment(true);
+    if (environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
+            game_notice_file.filename().string().c_str(), true))
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
     game_process = SDL_CreateProcessWithProperties(props);
+    if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
     if (log)
         SDL_CloseIO(log);

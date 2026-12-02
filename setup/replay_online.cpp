@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <memory>
+#include <sstream>
 
 namespace setup {
 namespace {
@@ -47,21 +48,30 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
     try {
         if (terra_replay::read(path).assisted_input)
             throw std::runtime_error("Automated recordings are for local playback only.");
+        const Preferences settings(settings_file);
+        if (automatic) pilot = settings.get("online", "board_name", "");
         if (!pilot.empty() && !valid_board_name(pilot))
             throw std::runtime_error("Use letters, numbers, spaces, dots, underscores or hyphens for your pilot name.");
-        const Preferences settings(settings_file);
         if (!settings.online_enabled("replay_uploads"))
             throw std::runtime_error("Replay uploads are off in Experimental.");
         if (!pilot.empty() && !settings.online_enabled("score_uploads"))
             throw std::runtime_error("Score uploads are off in Experimental.");
         if (automatic && (pilot.empty() || settings.score_queue().empty() ||
-            path.parent_path().parent_path() != settings.score_queue() ||
-            settings.get("online", "board_name", "") != pilot))
+            path.parent_path().parent_path() != settings.score_queue()))
             throw std::runtime_error("Online highscore settings changed.");
         const auto id = transfer({"--header", "Content-Type: application/octet-stream", "--header",
                                   "X-Terra-Pilot: " + pilot, "--data-binary", "@" + path.u8string(),
                                   std::string(replay_server) + "/api/replays"}, 2048);
         if (!valid_id(id)) throw RetryTransfer("The server returned an invalid replay link.");
+        if (!pilot.empty()) {
+            const auto folder = settings_file.parent_path() / "score-receipts";
+            try {
+                fs::create_directories(folder);
+                write_settings_file(folder / (id + ".pending"), "");
+            } catch (const std::exception&) {
+                throw RetryTransfer("Cannot save the pending leaderboard result.");
+            }
+        }
         return {prefix + id, {}, {}};
     } catch (const RetryTransfer& e) { return {{}, e.what(), {}, {}, true}; }
     catch (const std::exception& e) { return {{}, e.what(), {}}; }
@@ -71,14 +81,36 @@ ReplayTransfer share_online(fs::path path, std::string pilot, fs::path settings_
 }
 
 ReplayTransfer submit_pending_score(fs::path path, fs::path settings_file) {
-    const Preferences settings(settings_file);
-    auto result = upload(path, settings.get("online", "board_name", ""), settings_file, true);
+    auto result = upload(path, {}, settings_file, true);
     if (!result.retry) {
         std::error_code ignored;
         fs::remove(path, ignored);
         fs::remove(path.parent_path(), ignored);
     }
     return result;
+}
+
+std::string fetch_score_placement(const std::string& id) {
+    if (!valid_id(id)) throw std::runtime_error("Invalid highscore receipt.");
+    const auto body = transfer({std::string(replay_server) + "/api/replays/" + id + "/placement"}, 128);
+    if (body == "pending") return {};
+    if (body == "unranked") return "Replay verified. This run did not earn a leaderboard place.";
+    if (body == "failed") return "Replay verification failed. This run did not earn a leaderboard place.";
+    std::istringstream fields(body);
+    std::string status, extra;
+    int place, previous;
+    if (!(fields >> status >> place >> previous) || fields >> extra ||
+        status != "ranked" || place < 1 || previous < -1)
+        throw std::runtime_error("Invalid leaderboard placement.");
+    auto message = "Verified at #" + std::to_string(place);
+    if (previous == -1) return message;
+    if (!previous) return message + " · First entry on the board";
+    if (place < previous) {
+        const int gain = previous - place;
+        return message + " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") +
+               " from #" + std::to_string(previous);
+    }
+    return message + " · Best #" + std::to_string(previous) + " · 0 places gained";
 }
 
 ReplayTransfer fetch_online(std::string link, fs::path home) {

@@ -49,6 +49,48 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Explicit upload did not send the selected replay and pilot");
             }
         };
+        const auto profile_file = dir / "profile.ini";
+        setup::Preferences fresh(profile_file);
+        if (!fresh.ranked_by_default() || !fresh.leaderboard_name().empty() || !fresh.score_queue().empty())
+            throw std::runtime_error("Fresh setup must offer ranked play and ask for a name before recording");
+        for (const std::string invalid : {"", "   ", "Pilot@home", "123456789012345678901"}) {
+            try { fresh.save_leaderboard_profile(true, invalid); }
+            catch (const std::runtime_error&) { continue; }
+            throw std::runtime_error("Setup accepted an invalid public name");
+        }
+        fresh.save_leaderboard_profile(true, "First Pilot");
+        const auto first_queue = fresh.score_queue();
+        if (!fs::is_directory(first_queue) || !fresh.online_enabled("leaderboards"))
+            throw std::runtime_error("Completing default setup failed to enable the online features");
+        setup::Preferences reopened(profile_file);
+        reopened.save_leaderboard_profile(true, "New Pilot");
+        setup::Preferences renamed(profile_file);
+        if (renamed.leaderboard_name() != "New Pilot" || renamed.score_queue() != first_queue)
+            throw std::runtime_error("Renaming must persist and preserve pending submissions");
+        auto pending_dir = first_queue / "pending";
+        fs::create_directories(pending_dir);
+        fs::copy_file(replay, pending_dir / "run.tdr");
+        mock_response = "0123456789abcdef0123456789abcdef200";
+        if (setup::submit_pending_score(pending_dir / "run.tdr", profile_file).link.empty() ||
+            std::find(curl_args.begin(), curl_args.end(), "X-Terra-Pilot: New Pilot") == curl_args.end())
+            throw std::runtime_error("Pending replay did not use the updated public name");
+        renamed.save_leaderboard_profile(false, "New Pilot");
+        setup::Preferences opted_out(profile_file);
+        if (opted_out.ranked_by_default() || opted_out.online_enabled("leaderboards") ||
+            opted_out.online_enabled("replay_uploads") || opted_out.online_enabled("score_uploads") ||
+            opted_out.leaderboard_name() != "New Pilot")
+            throw std::runtime_error("Opt-out or saved name did not survive relaunch");
+        opted_out.save_leaderboard_profile(true, "New Pilot");
+        if (opted_out.score_queue().empty() || opted_out.score_queue() == first_queue)
+            throw std::runtime_error("Opting back in must exclude abandoned uploads");
+        setup::write_settings_file(profile_file, "[online]\nreplay_uploads=false\nboard_name=\n[replays]\npilot=Old Pilot\n");
+        setup::Preferences legacy(profile_file);
+        if (legacy.ranked_by_default() || legacy.leaderboard_name() != "Old Pilot")
+            throw std::runtime_error("Setup lost the existing opt-out or pilot name");
+        legacy.save_leaderboard_profile(false, "");
+        if (!legacy.leaderboard_name().empty() || legacy.ranked_by_default())
+            throw std::runtime_error("Local play must allow an empty name");
+
         check("", false);
         setup::write_settings_file(settings, "[replays]\npilot = Old name\n");
         check("Old name", false);

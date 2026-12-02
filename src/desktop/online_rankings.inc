@@ -102,7 +102,28 @@ static bool handle(const SDL_Event& event) {
     return true;
 }
 
+// The launcher owns uploads and verification polling while the game is running.
+static void poll_score_toast() {
+    static const char* file = SDL_getenv("TERRA_SCORE_TOAST");
+    static Uint64 next_check = 0;
+    if (!file || SDL_GetTicks() < next_check) return;
+    next_check = SDL_GetTicks() + 250;
+    const std::string_view name(file);
+    if (name.size() < 16 || name.size() > 35 || name.substr(0, 11) != "score-toast-" ||
+        name.substr(name.size() - 4) != ".txt" ||
+        name.substr(11, name.size() - 15).find_first_not_of("0123456789") != name.npos) return;
+    std::ifstream input(file, std::ios::binary);
+    char message[257]{};
+    if (!input) return;
+    input.read(message, sizeof(message));
+    const auto length = input.gcount();
+    input.close();
+    if (length > 0 && length < sizeof(message)) host_notify("Online highscore", message);
+    std::remove(file);
+}
+
 static void draw() {
+    poll_score_toast();
     poll_request();
     if (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards")) { active = false; return; }
     if (g_menu_open) return;

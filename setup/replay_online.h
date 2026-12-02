@@ -10,6 +10,7 @@ struct ReplayTransfer {
     std::filesystem::path download, saved;
     bool retry = false;
 };
+std::string fetch_score_placement(const std::string& id);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);
 ReplayTransfer submit_pending_score(std::filesystem::path path, std::filesystem::path settings_file);
 std::filesystem::path online_replay_path(const OnlineRun& run, const std::filesystem::path& home);

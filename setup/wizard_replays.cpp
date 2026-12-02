@@ -208,6 +208,7 @@ void Wizard::share_replay_controls() {
         body_text(name.empty() ? "Enter your public name in Leaderboard settings." : "Leaderboard name: " + name, muted);
     ImGui::BeginDisabled(ranked && name.empty());
     if (button("Share & copy link", true)) {
+        if (ranked) score_notices.emplace_back("Uploading highscore…");
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
                                      ranked ? name : std::string(), files.home / "settings.ini");
         shared_link.clear();

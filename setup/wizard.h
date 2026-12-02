@@ -66,7 +66,12 @@ struct Wizard {
     char board_name[21]{};
     std::future<ReplayTransfer> score_upload;
     Uint64 next_score_check = 0;
-    std::string score_status;
+    std::deque<std::string> score_notices;
+    std::string score_toast;
+    Uint64 toast_until = 0, next_placement_check = 0;
+    fs::path game_notice_file, placement_file;
+    std::future<std::string> placement_request;
+    void poll_score_notices();
     void load_score_setup();
     void score_setup();
     void poll_scores();

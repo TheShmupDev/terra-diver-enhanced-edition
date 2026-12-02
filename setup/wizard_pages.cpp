@@ -49,7 +49,6 @@ void Wizard::picture_page() {
 }
 
 void Wizard::ready_page() {
-    if (!score_status.empty()) body_text(score_status, muted);
     if (has_arcade) {
         ImGui::PushFont(enhanced_font, 20);
         const bool enhanced = button("Play Enhanced Edition", true, {-1, 52});

@@ -37,6 +37,21 @@ The local comparator also accepts a player's stock ST-V desktop recording. It ch
 python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE player.tdr --require-clear
 ```
 
+Two longer ST-V recordings use a moving ship, normal lives, one coin and the stock shot and bomb switches. A script searched for dodges on the original cartridge in Beetle. Each published tape contains only controller changes, carries the assisted-input flag and replays from power-on. Neither playback restores a checkpoint, supplies a stage seed or changes the life stock.
+
+| Ship | Stage 1 score and refresh, both | Stage 2 score and refresh, both | Consecutive score changes matched | First different award, cartridge / port |
+| --- | --- | --- | ---: | --- |
+| [S.O.Q.-004](stock-score-replays/moving-004.tdr) | 119,640 at 15,267 | 331,320 at 29,587 | 4,662 | 331,330 at 30,508 / 30,507 |
+| [S.O.Q.-010](stock-score-replays/moving-010.tdr) | 143,100 at 15,272 | 509,680 at 29,575 | 5,329 | 509,690 at 30,418 / 30,417 |
+
+On both routes, the port and cartridge reach the playable scene on the same refresh with the same score and seed. The port has already completed gameplay update 1. The cartridge completes it on the following refresh. On S.O.Q.-004, 24 instruction checkpoints from the Stage 3 loader entry to the stage seed call give a total duration 5.68 ms shorter in the port. Both ships earn their first Stage 3 points on the same gameplay update as the cartridge, one refresh early in the port. [Complete credit results](stock-score-replays/moving-scores.json)
+
+To protect the first two stages, run the command below with either moving tape. It checks every points change, its gameplay update and its refresh, plus both stage-clear scores and refreshes. It still reports the rest of the credit. Use `--require-clear` for a complete matching one-credit clear.
+
+```sh
+python3 qa/stv_player_score.py CORE STV_BIOS_DIR JUET_ZIP STV_BINARY CARTRIDGE qa/stock-score-replays/moving-004.tdr --require-through-stage 2
+```
+
 A separate Stage 1 test scheduled bomb pickups through each game's own handler on all three stock ships. On both the Rev A disc and JUET cartridge, the seventh bomb paid zero, then the next three paid 1,000, 4,000 and 16,000. Each further pickup paid 655,371. After 75 excess pickups the score was 47,207,712. Firing a bomb and collecting seven more brought it to 51,139,938. Across the six ship and edition combinations, the ports matched all 510 observations of points, bomb stock, bonus tier, spare lives and the next extra-life threshold. These pickups were supplied by the test. Earning them in a six-stage run also depends on enemy, item and controller timing.
 
 ```sh

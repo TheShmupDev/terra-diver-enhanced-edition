@@ -11,8 +11,8 @@
 +
 +[online]
 +leaderboards = true
-+; Launcher setup saves replay_uploads and score_uploads after the player chooses.
-+; Previously saved choices take precedence over the setup defaults.
++replay_uploads = true
++score_uploads = true
 +automatic_scores =
 +board_name =
 +

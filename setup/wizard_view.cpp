@@ -98,5 +98,18 @@ void Wizard::draw() {
     ImGui::EndChild();
     ImGui::PopID();
     ImGui::End();
+    if (!score_toast.empty() && SDL_GetTicks() < toast_until) {
+        ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 14,
+                                 viewport->WorkPos.y + viewport->WorkSize.y - 14}, ImGuiCond_Always, {1, 1});
+        ImGui::SetNextWindowBgAlpha(.97f);
+        ImGui::Begin("##highscore-toast", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
+                     ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
+                     ImGuiWindowFlags_NoSavedSettings);
+        ImGui::TextColored(mint, "Online highscore");
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(360.f, viewport->WorkSize.x - 64));
+        ImGui::TextUnformatted(score_toast.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::End();
+    }
 }
 } // namespace setup
