@@ -378,6 +378,38 @@ A separate Linux Stage 1 comparison pooled 720 presentations per build and editi
 
 In all three Mac editions, Stage 1 movement and fire each changed the rendered picture on the next refresh. Movement also took one refresh at the tested busy checkpoint in each edition with **No slowdown** enabled. These tests end at the rendered picture or SDL presentation and exclude controller hardware and monitor scanout.
 
+### Indexed tile scanout and SH-2 cache lookup, 2 December 2026
+
+The renderer decodes eight adjacent indexed background pixels together when horizontal zoom is 1:1. It preserves palette lookup at scanout, including ST-V's per-line colours. For fixed priorities, it visits the frontmost planes first and stops once an opaque pixel hides all remaining planes. The SH-2 timing model also handles hits in the most recently used cache way without moving tags. These changes run within the current emulated field.
+
+The same eight captured scenes rendered faster on both test machines. The median of the eight per-scene 95th-percentile composition times fell from 0.535 to 0.389 ms on Apple Silicon (27%) and from 0.538 to 0.438 ms on Windows x64 (19%). Each scene had 120 timed compositions per run, with four runs per build on Mac and two on Windows, alternating build order.
+
+In a separate 12,000-refresh headless run on the Mac, changing only cache lookup reduced mean user CPU time on ST-V from 20.28 to 19.18 seconds. Saturn measured 12.18 and 12.27 seconds. Each figure averages two runs per build in reversed order. A separate check compared hit/miss results and resulting tag order for 7,500 reads and writes, including empty ways and duplicate tags.
+
+The Linux tests used a dummy SDL software display with VSync off and one game at a time. Each stage and edition contributed two runs of 360 measured presentations per build, reversing build order in the second round. Stage 1 used the standard frame pacing route. Stage 6 used the practice stage loader with rank 117, shot power 4, zero bombs and ten lives, then sampled during live play after handing control to the desktop input path at refresh 6,200. At refresh 6,600 the stage counter, score and RGB picture matched across all four runs of each edition.
+
+| Edition | Stage 1 p95 frame interval, ms | Stage 6 p95 frame interval, ms | Stage 1 p95 pad sample to presentation, ms | Stage 6 p95 pad sample to presentation, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Saturn | 17.14 → 17.06 | 17.08 → 17.00 | 4.51 → 4.28 | 4.76 → 4.53 |
+| ST-V Arcade | 17.15 → 17.06 | 17.03 → 17.00 | 6.06 → 5.67 | 5.66 → 5.30 |
+| Enhanced | 17.08 → 17.10 | 17.00 → 16.95 | 5.98 → 5.56 | 5.85 → 5.33 |
+
+The median Stage 1 frame interval ranged from 16.70 to 16.73 ms across the six build and edition combinations. Every measured frame interval in both stages was below 25 ms in both builds. The pad measurements end at SDL presentation and exclude physical controller and display latency.
+
+On macOS, all three editions showed movement and fire on the next refresh at the default Stage 1 checkpoint. Each also showed movement on the next refresh at the tested **No slowdown** combat checkpoint. All 96 short keyboard, button, trigger and stick taps reached exactly one player update, and simultaneous taps on both player ports shared the same press and release fields.
+
+A before-and-after Mac regression ran 150,000 refreshes per edition with a fixed clock, the same ship and inputs, original video settings and three spare lives held. Every recorded timer, stage, gameplay-counter, button and score row matched. The 37 pictures sampled every 4,000 refreshes per edition were byte-identical.
+
+| Edition | Recorded rows matched | First ending refresh in both builds | Score at ending in both builds |
+| --- | ---: | ---: | ---: |
+| Saturn | 150,000 | 120,831 | 2,022,960 |
+| ST-V Arcade | 149,999 | 116,130 | 3,392,480 |
+| Enhanced | 149,999 | 116,130 | 3,392,480 |
+
+These scores compare native builds on the same six-stage route. The original-machine replay comparisons below use their own recordings and input schedules.
+
+The desktop snapshot tool now uses the gameplay scanout compositor. Its output matched the previous build on 55 unique captured video-memory images and 192 additional register and sprite-transform comparisons. An independent pixel reference exercises tile flips, screen widths up to 704 pixels, interlace, 4- and 8-bit colour, scrolling across map boundaries, and transparent and opaque palette zero. Run it with `python3 qa/indexed_tiles.py /path/to/terra_compare_layers`.
+
 ## Six stages on the original refresh schedule, 1 December 2026
 
 All nine routes reached the ending using the existing reference recordings. The game chose each stage's random seed. Both machines held three spare lives on Normal difficulty. Saturn aligned the first playable update once to account for the shorter native boot, then kept the original button schedule through all six stages. ST-V used the original schedule from boot. Both replay drivers sampled at the reference core's end-of-field scanline.

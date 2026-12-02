@@ -17,6 +17,16 @@ static uint8_t sprite_plane[512 * 256 * 2];
 
 uint32_t vdp1_reg_read(uint32_t, int) { return 0; }
 
+#ifdef TERRA_QA_STV
+// A video-memory snapshot contains a single colour RAM image.
+const uint8_t* stv_palette_at_line(int) { return g_vdp2_cram; }
+#endif
+
+#ifdef TERRA_QA_SCANOUT
+void vdp2_compose_lines(Frame&, int first_line, int end_line);
+void vdp2_compose(Frame& frame) { vdp2_compose_lines(frame, 0, vdp2_lines()); }
+#endif
+
 uint16_t vdp1_dot(int x, int y, bool double_density) {
     if (double_density || unsigned(x) >= 512 || unsigned(y) >= 256) return 0;
     const auto offset = 2 * (y * 512 + x);

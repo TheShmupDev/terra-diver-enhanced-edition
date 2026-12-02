@@ -141,10 +141,20 @@ if(SDL3_FOUND)
     endif()
 endif()
 
-# Optional original-disc QA, linked against the same compositor as the game.
+# Replay captured video memory through the same scanout path as the desktop game.
+set(snapshot_compositor "${CMAKE_CURRENT_BINARY_DIR}/terra-vdp2/vdp2.cpp")
+if(SDL3_FOUND)
+    set(snapshot_compositor "${CMAKE_CURRENT_BINARY_DIR}/terra-scanout-compositor/vdp2.cpp")
+endif()
 add_executable(terra_compare_layers EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/compose_snapshot.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-vdp2/vdp2.cpp")
+    "${snapshot_compositor}")
+if(SDL3_FOUND)
+    target_compile_definitions(terra_compare_layers PRIVATE TERRA_QA_SCANOUT)
+    if(terra_arcade)
+        target_compile_definitions(terra_compare_layers PRIVATE TERRA_QA_STV)
+    endif()
+endif()
 target_include_directories(terra_compare_layers PRIVATE
     "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
 target_link_libraries(terra_compare_layers PRIVATE Threads::Threads)

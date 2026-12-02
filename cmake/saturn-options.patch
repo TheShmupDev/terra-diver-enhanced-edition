@@ -20,7 +20,16 @@
      int roster_layer = -1;
      bool device_hud = false;
      bool on, opaque, bitmap, cell2x2, word1, cnsm;
-@@ -225,6 +230,15 @@
+@@ -283,7 +288,7 @@
+ }
+
+ static bool can_index_tiles(const Nbg& s, int y) {
+-    return !s.bitmap && s.colors <= 1 && s.dx == 256 &&
++    return !s.export_title && !s.options_text && !s.bitmap && s.colors <= 1 && s.dx == 256 &&
+            s.roster_layer < 0 && !(s.device_hud && y < 32);
+ }
+
+@@ -291,6 +296,15 @@
  #include "oubu_devices.inc"
  
  static bool nbg_pixel(const Nbg& s, int x, int y, Pix& p) {
@@ -36,7 +45,7 @@
      if (s.device_hud && y < 32) {
          const int drawn = device_pixel(s, x, y, p);
          if (drawn >= 0) return drawn != 0;
-@@ -467,6 +481,17 @@
+@@ -526,6 +540,17 @@
      const bool sprite_window = (spctl & 0x30) == 0x10 && sprite_type >= 2 && sprite_type <= 7;
      std::array<Nbg, 4> screens;
      for (int n = 0; n < 4; ++n) setup_nbg(n, screens[n]);

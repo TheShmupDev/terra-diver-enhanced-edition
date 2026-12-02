@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <iterator>
 
 #ifdef TERRA_SATURN_COMBAT
 void saturn_check_combat_interrupt(SH2Context& cpu);
@@ -36,11 +35,19 @@ struct Pipeline : TimingState {
     bool cache_miss(uint32_t address, bool write) {
         auto& ways = tags[(address >> 4) & 63];
         const uint32_t tag = (address >> 10) + 1;
-        auto it = std::find(std::begin(ways), std::end(ways), tag);
-        const bool miss = it == std::end(ways);
-        if (miss && write) return true;  // write-through without allocation
-        if (miss) --it;
-        std::move_backward(std::begin(ways), it, it + 1);
+        // The most recently used way stays in place on a hit. A hit in a
+        // later way shifts only the newer tags. Write misses never allocate.
+        if (ways[0] == tag) return false;
+        bool miss = false;
+        if (ways[1] != tag) {
+            if (ways[2] != tag) {
+                miss = ways[3] != tag;
+                if (miss && write) return true;
+                ways[3] = ways[2];
+            }
+            ways[2] = ways[1];
+        }
+        ways[1] = ways[0];
         ways[0] = tag;
         return miss;
     }
