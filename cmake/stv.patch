@@ -374,9 +374,7 @@
 +}
 --- a/sound.cpp
 +++ b/sound.cpp
-@@ -49,7 +49,20 @@
- static uint64_t g_peak_frames;                   // samples not silent: the stop report
- 
+@@ -51,5 +51,18 @@
  // ---- the 68000's bus -----------------------------------------------------------------------------
 +// A sound RAM or SCSP access takes six 68000 clocks per 16-bit bus
 +// transaction. Musashi includes four in the instruction timing. Only

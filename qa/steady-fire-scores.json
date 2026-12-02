@@ -5,7 +5,7 @@
   "saturn_clock": "1997-01-28T11:59:48.329069778",
   "binary_sha256": {
     "Saturn": "3c54b1b3dafff6252e66f0825b59ca4a86187c5562a5a012954d1d9b63df4d73",
-    "ST-V": "74f823241e37381eff35ac42dcefd0f34efc64cdceb8a322e7429226ef233094"
+    "ST-V": "f94a0a27a72d589a2e2c17720e985565845d0ee27dd4a62222fc554c3b7964f0"
   },
   "all_scores_matched": true,
   "all_refreshes_matched": false,
@@ -209,9 +209,9 @@
           "matched_updates": 44347,
           "first_score_difference": null,
           "first_refresh_difference": {
-            "tick": 1,
-            "native": 74153,
-            "original": 74154
+            "tick": 30539,
+            "native": 104732,
+            "original": 104733
           },
           "original_seed_at_first_update": 74325,
           "native_seed_at_first_update": 74325,
@@ -220,7 +220,7 @@
       ],
       "ending": {
         "original_refresh": 118551,
-        "native_refresh": 118550,
+        "native_refresh": 118551,
         "original_score": 863800,
         "native_score": 863800
       },
@@ -228,5 +228,13 @@
       "all_refreshes_matched": false,
       "all_scores_matched": true
     }
-  ]
+  ],
+  "enhanced_verification": {
+    "binary_sha256": "f47aa201007a1d3103049122f4dec33a16829ddebd7ea8f23dc5a3fa98ea970c",
+    "rules_compared": [
+      "stock",
+      "default"
+    ],
+    "identical_arcade_stage_reports_per_rule": 6
+  }
 }

@@ -5,8 +5,8 @@
   "spare_lives_held": false,
   "controller_schedule": "original_refresh",
   "reference": "Beetle Saturn",
-  "source_commit": "c3bd51eeac4ef7e27e966963f6b6160fbdb026c4",
-  "linux_binary_sha256": "74f823241e37381eff35ac42dcefd0f34efc64cdceb8a322e7429226ef233094",
+  "source_commit": "fc58833a5d8572f784457b150e096b361c2220f5",
+  "linux_binary_sha256": "f94a0a27a72d589a2e2c17720e985565845d0ee27dd4a62222fc554c3b7964f0",
   "linux_reference_core_sha256": "29d21b528e3dd222c5bb43e417ed1b379924e0ebfdddbaceb9fec7039a8777dd",
   "recordings": {
     "moving-004.tdr": {
@@ -74,29 +74,41 @@
             "score": 331320
           }
         ],
-        "score": 376720,
-        "awards": 4804,
+        "score": 509560,
+        "awards": 5952,
         "outcome": "credit ended",
-        "ending_refresh": 31794
+        "ending_refresh": 38230
       },
-      "matching_awards_before_first_difference": 4662,
+      "matching_awards_before_first_difference": 5743,
       "first_different_award": {
         "original": {
-          "refresh": 30508,
+          "refresh": 37234,
           "stage": 3,
-          "update": 921,
-          "score": 331330
+          "update": 7647,
+          "score": 481280
         },
         "native": {
-          "refresh": 30507,
+          "refresh": 37236,
           "stage": 3,
-          "update": 921,
-          "score": 331330
+          "update": 7647,
+          "score": 481280
         }
       },
       "score_exact_through_stage": 2,
       "final_score_matched": false,
-      "exact": false
+      "exact": false,
+      "enhanced_verification": {
+        "stock": {
+          "rules": 0,
+          "replay_sha256": "fa50a176ecaef6f0ef6e932f99a69747862d7cdcacf7398388e249e16e954339",
+          "identical_arcade_score_report": true
+        },
+        "default": {
+          "rules": 7,
+          "replay_sha256": "04e4a6a68422fcf2501d59f4561c7e7885dc43d68fbbef58941e6abf08edde0c",
+          "identical_arcade_score_report": true
+        }
+      }
     },
     "moving-010.tdr": {
       "replay_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
@@ -163,29 +175,42 @@
             "score": 509680
           }
         ],
-        "score": 567730,
-        "awards": 5626,
+        "score": 831240,
+        "awards": 7938,
         "outcome": "credit ended",
-        "ending_refresh": 32242
+        "ending_refresh": 41422
       },
-      "matching_awards_before_first_difference": 5329,
+      "matching_awards_before_first_difference": 7831,
       "first_different_award": {
         "original": {
-          "refresh": 30418,
+          "refresh": 40770,
           "stage": 3,
-          "update": 843,
-          "score": 509690
+          "update": 11188,
+          "score": 807280
         },
         "native": {
-          "refresh": 30417,
+          "refresh": 40769,
           "stage": 3,
-          "update": 843,
-          "score": 509690
+          "update": 11188,
+          "score": 807280
         }
       },
       "score_exact_through_stage": 2,
       "final_score_matched": false,
-      "exact": false
+      "exact": false,
+      "enhanced_verification": {
+        "stock": {
+          "rules": 0,
+          "replay_sha256": "d34e781caf8b8b0e427ff30bdffc9f2a0ba3ca621fcc34f76be69311fda3095b",
+          "identical_arcade_score_report": true
+        },
+        "default": {
+          "rules": 7,
+          "replay_sha256": "560345b7f6c7a359d554f1b64532ee7e9c1efd8d9f9887fdd2b3d590bb4362bd",
+          "identical_arcade_score_report": true
+        }
+      }
     }
-  }
+  },
+  "enhanced_mac_binary_sha256": "4f30417fca573f1bf57329d4c4dbbf5fe41c3bae2a9b93778af2debb0d92f0bc"
 }
