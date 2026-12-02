@@ -1,0 +1,74 @@
+{
+  "edition": "Saturn Rev A",
+  "difficulty": "Normal",
+  "spare_lives_held": false,
+  "controller_schedule": "original_refresh",
+  "reference": "Beetle Saturn",
+  "source_commit": "c3bd51eeac4ef7e27e966963f6b6160fbdb026c4",
+  "linux_binary_sha256": "3c54b1b3dafff6252e66f0825b59ca4a86187c5562a5a012954d1d9b63df4d73",
+  "credits": [
+    {
+      "ship": 1,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 5385,
+      "original_last_refresh": 9796,
+      "original_score_changes": 42,
+      "original_score": 305140,
+      "native_score": 305140,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6680,
+          "original": 3929732667,
+          "native": 2046971633
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "046652c88c0914f45888ecfdbeb208221cf0e322259d25c21395bba8f0234560"
+    },
+    {
+      "ship": 2,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 5385,
+      "original_last_refresh": 9796,
+      "original_score_changes": 22,
+      "original_score": 112820,
+      "native_score": 112820,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6655,
+          "original": 1118672961,
+          "native": 3824314855
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "d91ff1834a29f65593a06a02322279ea608602ba1fe1c858756d43141a15420d"
+    },
+    {
+      "ship": 3,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 3381,
+      "original_last_refresh": 7792,
+      "original_score_changes": 18,
+      "original_score": 40760,
+      "native_score": 40760,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6380,
+          "original": 872343155,
+          "native": 1409279977
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "071352e811ec0a7d910e685a11dcd942cc30813c96e26e2e9f6bf24c0ca00afc"
+    }
+  ]
+}
