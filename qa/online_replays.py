@@ -249,7 +249,7 @@ def check():
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
-    assert b'href="https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-02/Terra-Diver-Playtest-Kit.zip"' in game
+    assert b'href="https://shmupdev.com/downloads/Terra-Diver-Enhanced-Edition.zip"' in game
     with closing(service.connect()) as db, db:
         db.execute("DELETE FROM runs WHERE pilot LIKE 'Pilot %'")
         db.execute('DELETE FROM runs WHERE id=?', (sat,))

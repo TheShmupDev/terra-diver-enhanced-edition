@@ -130,11 +130,11 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
-        // Bookmarks to the unversioned kit must follow each release immediately.
-        if (url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip' && url.searchParams.get('v') !== 'playtest-0a5a851a' &&
+        // Older bookmarks and the current download both resolve to the published release.
+        if (['/downloads/Terra-Diver-Enhanced-Edition.zip', '/downloads/Terra-Diver-Playtest-Kit.zip'].includes(url.pathname) &&
             (request.method === 'GET' || request.method === 'HEAD')) {
-            const releaseKit = 'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-02/Terra-Diver-Playtest-Kit.zip';
-            return new Response(null, {status: 307, headers: {Location: releaseKit, 'Cache-Control': 'no-store'}});
+            const releaseArchive = 'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/v0.4.1/Terra-Diver-Enhanced-Edition.zip';
+            return new Response(null, {status: 307, headers: {Location: releaseArchive, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
             return new Response(request.method === 'HEAD' ? null : siteStyle, {

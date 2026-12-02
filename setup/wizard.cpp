@@ -261,7 +261,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (arcade)
         game.replace_filename("TerraDiverSTV" + game.extension().string());
     if (!fs::is_regular_file(game)) {
-        error_message = "Game program missing. Reinstall the playtest.";
+        error_message = "Game program missing. Reinstall Terra Diver Enhanced Edition.";
         return;
     }
     std::string engine = fs::absolute(game).lexically_normal().u8string(), cwd = files.home.u8string();
@@ -315,7 +315,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (log)
         SDL_CloseIO(log);
     if (!game_process) {
-        error_message = "Cannot start the game. Reinstall the playtest.";
+        error_message = "Cannot start the game. Reinstall Terra Diver Enhanced Edition.";
         return;
     }
     active_replay = replay;

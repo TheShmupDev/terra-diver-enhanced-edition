@@ -36,11 +36,12 @@ async function submit(choice,proof,cookie='',confirm=false) {
    const css = await mf.dispatchFetch(site+'/style.css');
    assert.match(css.headers.get('Content-Type'), /text\/css/);
    assert((await css.text()).includes('color-scheme: light'));
-   const archive = site+'/downloads/Terra-Diver-Playtest-Kit.zip';
-   for (const method of ['GET','HEAD']) {
-     const redirected = await mf.dispatchFetch(archive,{method,redirect:'manual'});
+   for (const archive of ['/downloads/Terra-Diver-Enhanced-Edition.zip','/downloads/Terra-Diver-Playtest-Kit.zip']) {
+    for (const method of ['GET','HEAD']) {
+     const redirected = await mf.dispatchFetch(site+archive,{method,redirect:'manual'});
      assert.equal(redirected.status,307);
-     assert.equal(redirected.headers.get('location'),'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/playtest-2026-12-02/Terra-Diver-Playtest-Kit.zip');
+     assert.equal(redirected.headers.get('location'),'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/v0.4.1/Terra-Diver-Enhanced-Edition.zip');
+    }
    }
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();

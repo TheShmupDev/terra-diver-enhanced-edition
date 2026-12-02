@@ -35,7 +35,7 @@
      case M_SAVES: menu_quit(true); break;
 +    case M_SWITCH_EDITION:
 +        if (!terra_session::other_installed) {
-+            host_notify("Other edition unavailable", "Install its game files in the playtest launcher.");
++            host_notify("Other edition unavailable", "Install its game files in the Terra Diver Enhanced Edition launcher.");
 +            break;
 +        }
 +        terra_session::action = terra_session::Action::SwitchEdition;

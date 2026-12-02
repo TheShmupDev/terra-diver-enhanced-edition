@@ -1,4 +1,4 @@
-# Playtest packages
+# Terra Diver Enhanced Edition
 
 Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. Enhanced Edition shares the ST-V Arcade files. Play becomes available as soon as those are installed, while Sega Saturn finishes downloading. To add Ōbu, tick **Include PS1 fourth ship** before downloading, or add it later under **Experimental**. For individual downloads and local files, open **More install options** during first setup or visit **Files** after installation. Saturn uses the Japanese Rev A disc folder. ST-V uses `sokyugrt.zip` and `stvbios.zip`. On **Play**, Enhanced Edition is selected first when the arcade files are installed. Choose **Play Sega Saturn** for the original Saturn version. If its disc is missing, **Set up Sega Saturn** opens the download and local import options.
 
@@ -32,13 +32,13 @@ cmake -S setup -B build/setup -DCMAKE_BUILD_TYPE=Release
 cmake --build build/setup --config Release
 ```
 
-The playtest installers contain the setup wizard, game programs and runtime dependencies. Mac requires macOS packaging tools, Windows requires NSIS 3, and Linux requires dpkg-deb.
+The Terra Diver Enhanced Edition installers contain the setup wizard, game programs and runtime dependencies. Mac requires macOS packaging tools, Windows requires NSIS 3, and Linux requires dpkg-deb.
 
 ```sh
-python3 tools/package_testers.py macos <saturn> <arcade> <wizard> <libSDL3.0.dylib> dist/Playtest
-python3 tools/package_testers.py windows <saturn.exe> <arcade.exe> <wizard.exe> <SDL3.dll> dist/Playtest
-python3 tools/package_testers.py linux <saturn> <arcade> <wizard> <libSDL3.so.0> dist/Playtest
-python3 tools/package_testers.py kit dist/Playtest
+python3 tools/package_testers.py macos <saturn> <arcade> <wizard> <libSDL3.0.dylib> dist/Release
+python3 tools/package_testers.py windows <saturn.exe> <arcade.exe> <wizard.exe> <SDL3.dll> dist/Release
+python3 tools/package_testers.py linux <saturn> <arcade> <wizard> <libSDL3.so.0> dist/Release
+python3 tools/package_testers.py archive dist/Release
 ```
 
 ## Check

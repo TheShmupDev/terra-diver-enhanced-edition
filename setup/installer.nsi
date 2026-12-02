@@ -19,7 +19,7 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Function .onInit
-  ; Upgrade the existing install in place, including previous playtest packages.
+  ; Keep the existing install location when upgrading.
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation"
   ${If} $0 != ""
     StrCpy $INSTDIR "$0"

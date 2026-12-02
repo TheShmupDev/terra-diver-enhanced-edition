@@ -1,4 +1,4 @@
-"""Build a tester download from a native game, setup wizard and matching SDL3 library."""
+"""Package Terra Diver Enhanced Edition from a native game, setup wizard and matching SDL3 library."""
 import argparse
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import zipfile
@@ -17,7 +18,7 @@ VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Enhanced Edition'
 ICONS = ROOT / 'src/desktop'
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg',
              'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
@@ -42,7 +43,7 @@ def guide(platform=None):
             'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
 
 
-def make_kit(output):
+def make_archive(output):
     missing = [name for name in DOWNLOADS if not (output / name).is_file()]
     if missing:
         raise SystemExit('Build each platform first. Missing: ' + ', '.join(missing))
@@ -51,7 +52,7 @@ def make_kit(output):
         work = Path(scratch)
         guide_file = work / 'Start Here.txt'
         guide_file.write_text(instructions, encoding='utf-8')
-        bundle = work / 'Terra-Diver-Playtest-Kit.zip'
+        bundle = work / 'Terra-Diver-Enhanced-Edition.zip'
         with zipfile.ZipFile(bundle, 'w') as archive:
             for path in (guide_file, *(output / name for name in DOWNLOADS)):
                 archive.write(path, path.name)
@@ -95,7 +96,7 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     shutil.copy2(ICONS / 'TerraDiver.icns', assets)
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
-                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='5',
+                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='6',
                 CFBundleShortVersionString=VERSION, CFBundleIconFile='TerraDiver.icns', LSMinimumSystemVersion='13.0',
                 NSHighResolutionCapable=True)
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
@@ -140,20 +141,21 @@ def linux_packages(work, output, root):
     with tarfile.open(tar, 'w:gz') as archive:
         archive.add(root, arcname=TITLE, filter=public_owner)
     deb = work / 'deb'
-    app = deb / 'opt/terra-diver-playtest'
+    app = deb / 'opt/terra-diver-enhanced-edition'
     app.parent.mkdir(parents=True)
     root.rename(app)
     meta = deb / 'DEBIAN'
     meta.mkdir()
-    (meta / 'control').write_text(f'Package: terra-diver-playtest\nVersion: {VERSION}\nArchitecture: amd64\n'
+    (meta / 'control').write_text(f'Package: terra-diver-enhanced-edition\nVersion: {VERSION}\nArchitecture: amd64\n'
                                    f'Maintainer: {TITLE}\nSection: games\nPriority: optional\n'
+                                   'Provides: terra-diver-playtest\nReplaces: terra-diver-playtest\nConflicts: terra-diver-playtest\n'
                                    'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1, curl\n'
                                    f'Description: {TITLE} and first-time setup\n')
-    launcher = deb / 'usr/share/applications/terra-diver-playtest.desktop'
+    launcher = deb / 'usr/share/applications/terra-diver-enhanced-edition.desktop'
     launcher.parent.mkdir(parents=True)
     launcher.write_text(f'[Desktop Entry]\nType=Application\nName={TITLE}\n'
-                        f'Exec="/opt/terra-diver-playtest/{TITLE}"\nIcon=terra-diver-playtest\nTerminal=false\nCategories=Game;ArcadeGame;\n')
-    icon = deb / 'usr/share/icons/hicolor/256x256/apps/terra-diver-playtest.png'
+                        f'Exec="/opt/terra-diver-enhanced-edition/{TITLE}"\nIcon=terra-diver-enhanced-edition\nTerminal=false\nCategories=Game;ArcadeGame;\n')
+    icon = deb / 'usr/share/icons/hicolor/256x256/apps/terra-diver-enhanced-edition.png'
     icon.parent.mkdir(parents=True)
     with Image.open(app / 'TerraDiver.png') as im:
         im.resize((256, 256), Image.Resampling.LANCZOS).save(icon)
@@ -170,11 +172,15 @@ def main():
         cmd = sub.add_parser(platform)
         for arg in ('engine', 'arcade', 'wizard', 'sdl', 'output'):
             cmd.add_argument(arg, type=Path)
-    sub.add_parser('kit', help='combine the finished installers and tester guide').add_argument('output', type=Path)
-    args = cli.parse_args()
+    sub.add_parser('archive', help='combine the installers and setup guide').add_argument('output', type=Path)
+    # Accept the command used by older release scripts.
+    argv = sys.argv[1:]
+    if argv[:1] == ['kit']:
+        argv[0] = 'archive'
+    args = cli.parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
-    if args.platform == 'kit':
-        make_kit(args.output)
+    if args.platform == 'archive':
+        make_archive(args.output)
         return
     with tempfile.TemporaryDirectory(dir=args.output) as scratch:
         work = Path(scratch).resolve()
@@ -187,7 +193,7 @@ def main():
             else:
                 artifact = work / 'Terra-Diver-Enhanced-Edition-Windows-x64.exe'
                 subprocess.run([os.environ.get('MAKENSIS', 'makensis'), '-V2', '-DVERSION=' + VERSION, '-DPAYLOAD=' + str(root),
-                                '-DOUTPUT=' + str(artifact), str(ROOT / 'setup/playtest.nsi')], check=True)
+                                '-DOUTPUT=' + str(artifact), str(ROOT / 'setup/installer.nsi')], check=True)
                 os.replace(artifact, args.output / artifact.name)
 
 
