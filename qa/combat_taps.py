@@ -3,13 +3,12 @@ import argparse
 import os
 from pathlib import Path
 import re
-import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
 
+from pad_fixture import build_pad
 from stv_accuracy import CLOCK, menu
 
 HERE = Path(__file__).resolve().parent
@@ -36,18 +35,7 @@ def check(binary, media, edition, pairs=8):
                          if int(s.partition(':')[0]) < 2980) + ',2980:A,2982:'
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        lib = work / ('pad.dylib' if sys.platform == 'darwin' else 'pad.so')
-        flags = []
-        if shutil.which('pkg-config'):
-            flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', 'sdl3'], text=True))
-        if sys.platform == 'darwin':
-            # Resolve SDL against the game, including builds with their own bundled library.
-            flags += ['-dynamiclib', '-undefined', 'dynamic_lookup']
-        else:
-            flags += ['-shared', '-lSDL3', '-ldl']
-            if shutil.which('pkg-config'):
-                flags += shlex.split(subprocess.check_output(['pkg-config', '--libs-only-L', 'sdl3'], text=True))
-        subprocess.run(['cc', '-fPIC', HERE / 'controls_pad.c', '-o', lib, *flags], check=True)
+        lib = build_pad(work)
         fifo = work / 'controller'
         os.mkfifo(fifo)
         cfg = work / 'settings.ini'

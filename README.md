@@ -16,7 +16,7 @@ Play *Soukyugurentai*, the Japanese release of Terra Diver, natively on Windows 
 
 Open **Play Terra Diver.command** and select **Enhanced Edition**, or run `python3 port.py play enhanced`. Enhanced starts from the ST-V cartridge, including its explosion sounds and arcade difficulty. With the PlayStation ship imported, cycle past the third pilot to select Ōbu.
 
-Open **Esc → Bug fixes** to set each bomb fix independently, then choose **Restart game**. All three start enabled.
+Open **Esc → Bug fixes** to set each bomb fix independently. All three start enabled. After changing a bomb fix, soundtrack, or bullet graphics, choose **Restart to apply changes** in **Bug fixes** or **Enhancements** when you’re ready to start a new run.
 
 | Switch | What changes |
 | --- | --- |
