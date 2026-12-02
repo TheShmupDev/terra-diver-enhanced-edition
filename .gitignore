@@ -10,12 +10,13 @@ __pycache__/
 
 # Private plans and machine-specific deployment files
 /[Pp][Ll][Aa][Nn].md
-/PORTING_PLAN.md
+/*_PLAN.md
 /online/nginx.conf
 /online/terra-replays.service
 /online/terra-replay-cert.service
 /online/terra-replay-cert.timer
 .env
+*.env
 .env.*
 !.env.example
 .dev.vars
@@ -26,3 +27,5 @@ __pycache__/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+*.p12
+*.pfx
