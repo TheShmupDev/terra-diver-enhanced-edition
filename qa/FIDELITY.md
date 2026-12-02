@@ -14,7 +14,9 @@ On the normal-lives S.O.Q.-025 moving tape, ST-V Arcade and Terra Diver Enhanced
 
 JUET's resident dispatcher enters before gameplay and then runs across scene changes. The translated scene-flag checks and their optional update now use the current master SH-2 instruction timing. The strict comparison still first differs at refresh 20,256. Both score counters reach 330,630 there, with the native update counter one behind. The first award on a different refresh is 1,831,550 in Stage 5, on refresh 64,091 in the port and 64,093 in JUET. With normal lives, the S.O.Q.-004 and S.O.Q.-010 tapes retain their previous consecutive award counts and ending scores.
 
-The VDP1 now carries fractional drawing cycles from one sprite list to the next and clears the remainder on video reset. On the 1,800-update opening for each pilot, both editions reduced differing RGB pixels from 255,767 to 254,432 across 5,400 pictures. All sampled gameplay and timing fields matched, and one additional S.O.Q.-010 picture matched completely.
+The VDP1 now carries fractional drawing cycles from one sprite list to the next and clears the remainder on video reset. Tested alone over all six S.O.Q.-004 stages, this reduced the pixel error on every picture it changed. The 31 affected ST-V Arcade pictures went from 24,279 differing pixels to 24,088. The 28 affected Enhanced pictures went from 25,579 to 25,388. All previously exact pictures stayed exact in that test.
+
+With both timing changes active, on the 1,800-update opening for each pilot, both editions reduced differing RGB pixels from 255,767 to 254,432 across 5,400 pictures. All sampled gameplay and timing fields matched, and one additional S.O.Q.-010 picture matched completely.
 
 On the separate S.O.Q.-004 diagnostic with three spare lives, all 115,237 updates matched the seven recorded gameplay fields. Both editions reached 2,724,830 on refresh 118,915.
 
