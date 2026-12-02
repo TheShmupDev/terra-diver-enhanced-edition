@@ -63,7 +63,7 @@ def target(ins):
     return "c.pr" if ins.op == "rts" else "0"
 
 
-def time_body(body, lines, *, saturn=False):
+def time_body(body, lines, *, saturn=False, changes_combat_mode=False):
     charges = ("terra_timing::advance(c,", "terra_timing::byte_copy_wait(c,") if saturn else (
         "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
 
@@ -96,6 +96,7 @@ def time_body(body, lines, *, saturn=False):
                 setup.append(f"    terra_timing::SaturnCombatWork work(c, {active});")
         setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
     else:
-        setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")
+        qualifier = "" if changes_combat_mode else "const "
+        setup.append(f"    {qualifier}bool count_cycles = terra_timing::combat_active && !c.cpu;")
     lines[1:1] = setup
     body.locations = [(pc, i + len(setup), kind) for pc, i, kind in body.locations]
