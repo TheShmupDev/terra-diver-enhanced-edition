@@ -13,7 +13,10 @@ static void reset_device() {
     Settings next = g_settings, defaults;
     const auto profile = section(controller);
     for (int i = 0; i < count; ++i)
-        next.set(profile, action_key(i), defaults.get(controller ? "gamepad" : "keyboard", action_key(i)));
+        if (!controller || !keyboard_only(i)) {
+            const auto key = action_key(i, controller);
+            next.set(profile, key, defaults.get(controller ? "gamepad" : "keyboard", key));
+        }
     if (store(std::move(next))) selected_row = 0;
     resetting = false;
 }
@@ -59,7 +62,7 @@ static void click(float x, float y) {
     }
     for (int i = 0; i <= count; ++i) {
         for (bool pad : {false, true}) {
-            if (pad && !selected()) continue;
+            if (pad && (!selected() || (i < count && keyboard_only(i)))) continue;
             if (!hits(i == count ? layout.reset(pad) : layout.cell(i, pad), x, y)) continue;
             selected_row = i;
             controller = pad;

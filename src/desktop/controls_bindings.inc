@@ -117,6 +117,10 @@ static bool store(Settings next) {
 }
 
 static void accept_input(int value, bool pad) {
+    if (pad && keyboard_only(selected_row)) {
+        notice = "This cabinet switch uses the keyboard.";
+        return;
+    }
     controller = pad;
     terra_controls::Bindings before;
     for (int i = 0; i < count; ++i)
@@ -128,10 +132,10 @@ static void accept_input(int value, bool pad) {
         const auto profile = section(pad);
         for (int i = 0; i < count; ++i)
             if (before[i] != after[i])
-                next.set(profile, action_key(i), binding_list(after[i], pad, false));
+                next.set(profile, action_key(i, pad), binding_list(after[i], pad, false));
         if (!store(std::move(next))) return;
     }
-    ++selected_row;
+    do { ++selected_row; } while (pad && selected_row < count && keyboard_only(selected_row));
     if (selected_row == count) selected_row = back_row;
     notice.clear();
 }

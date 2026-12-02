@@ -204,7 +204,7 @@
 +struct OpenPad { SDL_Gamepad* pad; SDL_JoystickID id; PadMap map; bool held_triggers[2]{}; int16_t last_axis[SDL_GAMEPAD_AXIS_COUNT]{}; };
  static std::vector<OpenPad> g_pads;
 
-@@ -278,12 +301,22 @@
+@@ -278,12 +301,38 @@
      std::string section = g_settings.has_section("gamepad " + guid) ? "gamepad " + guid : "gamepad";
      PadMap m;
 +    auto parse = [](const std::string& name) {
@@ -216,7 +216,11 @@
 +        if (value < SDL_GAMEPAD_BUTTON_COUNT) return PadInput{value, -1, bit};
 +        return PadInput{-1, value == SDL_GAMEPAD_BUTTON_COUNT ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, bit};
 +    };
-     for (auto& b : kSaturn)
+-    for (auto& b : kSaturn)
++    for (auto& b : kSaturn) {
++#ifdef TERRA_STV
++        if (b.bit == B_L || b.bit == B_R || b.bit == B_X) continue;
++#endif
 -        for (int v : names(g_settings, section, b.name, [](const std::string& n) {
 -                 if (n == "lefttrigger") return 1000 + (int)SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
 -                 if (n == "righttrigger") return 1000 + (int)SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
@@ -226,12 +230,25 @@
 -            m.inputs.push_back(v >= 1000 ? PadInput{-1, v - 1000, b.bit} : PadInput{v, -1, b.bit});
 +        for (int v : names(g_settings, section, b.name, parse))
 +            m.inputs.push_back(to_input(v, b.bit));
++    }
 +    m.shortcuts = bind_shortcuts(section, parse, [&](int v) {
 +        const auto candidate = to_input(v, 0);
 +        return std::any_of(m.inputs.begin(), m.inputs.end(), [&](const PadInput& input) {
 +            return input.button == candidate.button && input.axis == candidate.axis;
 +        });
 +    });
++#ifdef TERRA_STV
++    // A pre-existing gameplay or shortcut binding takes priority over an arcade coin.
++    for (int v : names(g_settings, section, "arcade_coin", parse)) {
++        const auto coin = to_input(v, B_X);
++        const bool occupied = std::any_of(m.inputs.begin(), m.inputs.end(), [&](const PadInput& in) {
++            return in.button == coin.button && in.axis == coin.axis;
++        }) || std::any_of(m.shortcuts.begin(), m.shortcuts.end(), [&](const auto& keys) {
++            return std::find(keys.begin(), keys.end(), v) != keys.end();
++        });
++        if (!occupied) m.inputs.push_back(coin);
++    }
++#endif
      m.stick = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "stick") / 100;
      m.trigger = SDL_JOYSTICK_AXIS_MAX * g_settings.number(section, "trigger") / 100;
 @@ -598,14 +631,17 @@
@@ -577,9 +594,10 @@
 +practise = F2
  up = Up
  down = Down
-@@ -64,4 +70,9 @@
+@@ -64,4 +70,10 @@
  ; bottom and right face buttons, in the Saturn's order, and Y and Z the triggers, which few games use.
  [gamepad]
++arcade_coin = leftstick
 +save_state =
 +load_state =
 +previous_slot =

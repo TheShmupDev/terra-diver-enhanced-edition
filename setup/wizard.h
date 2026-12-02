@@ -75,14 +75,16 @@ struct Wizard {
     const char *rank_ids[4] = {"off", "number", "graph", "both"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
-    static constexpr int guest_bindings = 13;
+    static constexpr int saturn_x = 8, saturn_l = 11, saturn_r = 12, coin_binding = 13;
+    static constexpr int guest_bindings = coin_binding + 1;
     static constexpr int binding_count = guest_bindings + terra_shortcuts::Count;
     struct GuestBinding { const char *key, *keyboard, *pad; };
     static constexpr GuestBinding guest[guest_bindings] = {
         {"start", "Return", "start"}, {"a", "Z", "x"}, {"b", "X", "a"}, {"c", "C", "b"},
         {"up", "Up", "dpup"}, {"down", "Down", "dpdown"}, {"left", "Left", "dpleft"},
         {"right", "Right", "dpright"}, {"x", "A", "y"}, {"y", "S", "lefttrigger"},
-        {"z", "D", "righttrigger"}, {"l", "Q", "leftshoulder"}, {"r", "W", "rightshoulder"}
+        {"z", "D", "righttrigger"}, {"l", "Q", "leftshoulder"}, {"r", "W", "rightshoulder"},
+        {"arcade_coin", "A", "leftstick"}
     };
     static const char *binding_key(int i) {
         return i < guest_bindings ? guest[i].key : terra_shortcuts::definitions[i - guest_bindings].key;

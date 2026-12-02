@@ -182,7 +182,7 @@ void Wizard::controls_page() {
                 if (chosen) ImGui::PopStyleColor();
                 ImGui::PopID();
             };
-            auto key = preferences.get("keyboard", binding_key(i), keyboard_default(i));
+            auto key = preferences.get("keyboard", binding_key(i == coin_binding ? saturn_x : i), keyboard_default(i));
             cell(key.empty() ? "Unassigned" : key == "Return" ? "Enter" : key, false);
             if (!controllers.empty()) {
                 auto [id, pad] = *controllers.begin();

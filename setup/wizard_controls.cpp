@@ -23,6 +23,8 @@ std::string Wizard::friendly_pad(SDL_Gamepad *pad, const std::string &value) con
     if (value == "righttrigger")
         return "Right trigger";
     auto b = SDL_GetGamepadButtonFromString(value.c_str());
+    if (b == SDL_GAMEPAD_BUTTON_LEFT_STICK)
+        return "Left stick click (L3)";
     if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)
         return "Left shoulder";
     if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)
@@ -62,10 +64,10 @@ int Wizard::pad_input(const std::string &name) {
 
 std::vector<Wizard::ControlRow> Wizard::control_rows() const {
     std::vector<ControlRow> rows{{0, "Start"}, {1, "Fire / lock-on"}, {2, "Bomb"}, {3, "Switch web"}};
-    if (has_saturn) rows.push_back({11, "Autofire (Saturn)"});
+    if (has_saturn) rows.push_back({saturn_l, "Autofire (Saturn)"});
     if (has_arcade) {
         rows.push_back({10, "Autofire (arcade)"});
-        rows.push_back({8, "Coin (arcade)"});
+        rows.push_back({coin_binding, "Coin (arcade)"});
     }
     for (int i = 0; i < terra_shortcuts::Count; ++i)
         rows.push_back({guest_bindings + i, terra_shortcuts::definitions[i].label});
@@ -82,8 +84,14 @@ void Wizard::select_control(int binding, bool pad) {
 
 void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
     const auto section = pad ? pad_section(id) : std::string("keyboard");
+    // The arcade keyboard uses Saturn X for coin. The controller has its own coin binding.
+    const int target = !pad && binding_index == coin_binding ? saturn_x : binding_index;
     terra_controls::Bindings before(binding_count);
     for (int i = 0; i < binding_count; ++i) {
+        if (!pad && i == coin_binding) continue;
+        // Saturn X and shoulder actions are independent of the arcade coin switch.
+        if (pad && target == coin_binding && (i == saturn_x || i == saturn_l || i == saturn_r)) continue;
+        if (pad && target == saturn_l && i == coin_binding) continue;
         std::istringstream names(pad ? gamepad_binding(id, i)
                                      : preferences.get(section, binding_key(i), keyboard_default(i)));
         for (std::string name; std::getline(names, name, ',');) {
@@ -95,7 +103,7 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
         }
     }
     auto after = before;
-    terra_controls::assign(after, binding_index, input);
+    terra_controls::assign(after, target, input);
     if (before != after) {
         auto next = preferences;
         for (int i = 0; i < binding_count; ++i) {

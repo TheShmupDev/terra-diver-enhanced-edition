@@ -37,7 +37,17 @@ static constexpr Action actions[] = {{"a", "Fire / lock-on", B_A},
 #endif
 static constexpr int guest_count = int(std::size(actions));
 static constexpr int count = guest_count + terra_shortcuts::Count;
-static const char* action_key(int i) {
+static bool keyboard_only(int i) {
+#ifdef TERRA_STV
+    return i < guest_count && (actions[i].bit == B_L || actions[i].bit == B_R);
+#else
+    return false;
+#endif
+}
+static const char* action_key(int i, bool pad) {
+#ifdef TERRA_STV
+    if (pad && i < guest_count && actions[i].bit == B_X) return "arcade_coin";
+#endif
     return i < guest_count ? actions[i].key : terra_shortcuts::definitions[i - guest_count].key;
 }
 static const char* action_label(int i) {

@@ -33,7 +33,7 @@ def guide(platform=None):
             'Choose Japanese or English on Play. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
             '3. Play\nSelect Play Saturn or Play ST-V Arcade. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
-            'Arcade defaults: A adds a coin. Enter starts.\n\n'
+            'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
             'Use Import copied link to watch. To enter the leaderboard, also allow score uploads on Experimental, tick the score box when sharing and keep or edit your suggested pilot name.\n')
