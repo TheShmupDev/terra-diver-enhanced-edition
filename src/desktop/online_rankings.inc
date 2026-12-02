@@ -98,9 +98,10 @@ static bool handle(const SDL_Event& event) {
     int action = 0;
     if (pause_board_open && (event.type == SDL_EVENT_FINGER_DOWN ||
         (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which != SDL_TOUCH_MOUSEID))) {
-        float x = event.tfinger.x * g_out_w, y = event.tfinger.y * g_out_h;
+        float x = 0, y = 0;
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
             SDL_RenderCoordinatesFromWindow(g_ren, event.button.x, event.button.y, &x, &y);
+        else { x = event.tfinger.x * g_out_w; y = event.tfinger.y * g_out_h; }
         const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
         if (u <= 0) return true;
         x = (x - g_out_w/2.f)/u + 224;

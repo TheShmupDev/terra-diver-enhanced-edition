@@ -141,8 +141,11 @@ def launcher_rankings(db, query):
     ship = params.get("ship", ["all"])[0]
     if version not in EDITIONS or (ship != "all" and ship not in SHIPS):
         raise ValueError("Unknown edition or ship.")
-    rows = score_rows(db, version, ship, 101, (int(page) - 1) * 100, settings=params.get("settings", ["all"])[0], difficulty=params.get("difficulty", ["all"])[0])
+    rows = score_rows(db, version, ship, 101, (int(page) - 1) * 100, settings=params.get("settings", ["all"])[0],
+                      difficulty=params.get("difficulty", ["all"])[0])
     header = "TDS4" if params.get("format") == ["single-credit"] else "TDS3"
+    if header == "TDS4" and params.get("levels") == ["1"]:
+        header = "TDS5"
     lines = [f"{header}\t{int(len(rows) > 100)}\n"]
     for row in rows[:100]:
         details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
@@ -150,7 +153,9 @@ def launcher_rankings(db, query):
             details += " · " + rule_summary(row)
         if row["difficulty"]:
             details += " · " + difficulty_label(row["difficulty"])
-        position = f'{row["place"]}\t' if header == "TDS4" else ""
+        position = f'{row["place"]}\t' if header != "TDS3" else ""
+        if header == "TDS5":
+            position += f'{row["ship"] or 0}\t'
         lines.append(f'{position}{row["id"]}\t{row["pilot"]}\t{row["score"]:,}\t{details}\n')
     return "".join(lines)
 

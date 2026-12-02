@@ -67,7 +67,7 @@ struct Wizard {
     std::future<ReplayBoard> board_request;
     std::optional<ReplayBoard> online_board;
     unsigned board_page = 1;
-    int board_edition = 0, board_settings = 0;
+    int board_edition = 0, board_settings = 0, board_difficulty = 0;
     std::string board_error;
     void request_board(unsigned number);
     void online_replays_page();

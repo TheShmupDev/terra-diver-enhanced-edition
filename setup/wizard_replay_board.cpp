@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/ship_icons.h"
 #include "wizard_widgets.h"
 #include <algorithm>
 #include <chrono>
@@ -11,7 +12,7 @@ void Wizard::request_board(unsigned number) {
     if (number != board_page) online_board.reset();
     board_page = number;
     board_error.clear();
-    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings]);
+    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings], board_difficulty);
 }
 
 void Wizard::online_run_controls(const OnlineRun& run) {
@@ -46,6 +47,16 @@ void Wizard::online_replays_page() {
         ImGui::PushID(run.id.c_str());
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
+        if (run.ship) {
+            const auto pos = ImGui::GetCursorScreenPos();
+            const float scale = ImGui::GetTextLineHeight() / ship_icon::height;
+            auto* draw = ImGui::GetWindowDrawList();
+            ship_icon::draw(run.ship, pos.x, pos.y, scale, [&](const SDL_FRect& r, unsigned rgb) {
+                draw->AddRectFilled({r.x, r.y}, {r.x+r.w, r.y+r.h}, IM_COL32(rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255));
+            });
+            ImGui::Dummy({ship_icon::width*scale, ship_icon::height*scale});
+            ImGui::SameLine();
+        }
         body_text(heading);
         body_text(run.details, muted);
         ImGui::TableSetColumnIndex(1);
@@ -71,7 +82,9 @@ void Wizard::online_replays_page() {
     const bool edition_changed = ImGui::Combo("Edition", &board_edition, "ST-V Arcade\0Sega Saturn\0Enhanced Edition\0");
     const bool settings_changed = ImGui::Combo("Settings", &board_settings,
         "All settings\0Slowdown on\0Slowdown off\0Original roster and timing\0Four-ship roster\0Reduced lag\0Bonus step fix\0Bonus cap\0Extended bomb stock\0");
-    if (edition_changed || settings_changed) {
+    const char* levels[] = {"All levels", "1", "2", "3", "4", "5", "6", "7", "8"};
+    const bool level_changed = ImGui::Combo("Difficulty", &board_difficulty, levels, IM_ARRAYSIZE(levels));
+    if (edition_changed || settings_changed || level_changed) {
         online_board.reset();
         request_board(1);
     }

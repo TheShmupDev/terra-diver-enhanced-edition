@@ -34,16 +34,18 @@ ReplayBoard published_table(const std::string& body) {
 }
 
 ReplayBoard parse_replay_board(const std::string& body) {
-    if (body.compare(0, 5, "TDS3\t") != 0 && body.compare(0, 5, "TDS4\t") != 0) return published_table(body);
+    if (body.compare(0, 5, "TDS3\t") != 0 && body.compare(0, 5, "TDS4\t") != 0 && body.compare(0, 5, "TDS5\t") != 0) return published_table(body);
     ReplayBoard board;
     std::istringstream lines(body);
     std::string line;
     std::getline(lines, line);
-    if (line != "TDS3\t0" && line != "TDS3\t1" && line != "TDS4\t0" && line != "TDS4\t1") throw invalid_board;
-    const bool ranked = line.compare(0, 4, "TDS4") == 0;
+    if (line != "TDS3\t0" && line != "TDS3\t1" && line != "TDS4\t0" && line != "TDS4\t1" && line != "TDS5\t0" && line != "TDS5\t1") throw invalid_board;
+    const bool icons = line.compare(0, 4, "TDS5") == 0;
+    const bool ranked = icons || line.compare(0, 4, "TDS4") == 0;
     board.more = line.back() == '1';
     static const std::regex row(R"(([0-9a-f]{32})\t([A-Za-z0-9 ._-]{1,20})\t([0-9,]{1,15})\t([^\t\r\n<>]{1,256}))");
     while (std::getline(lines, line)) {
+        unsigned ship = 0;
         std::string place;
         if (ranked) {
             const auto tab = line.find('\t');
@@ -51,9 +53,14 @@ ReplayBoard parse_replay_board(const std::string& body) {
             place = line.substr(0, tab);
             line.erase(0, tab + 1);
         }
+        if (icons) {
+            if (line.size() < 2 || line[1] != '\t' || line[0] < '0' || line[0] > '4') throw invalid_board;
+            ship = unsigned(line[0] - '0');
+            line.erase(0, 2);
+        }
         std::smatch match;
         if (board.runs.size() == 100 || !std::regex_match(line, match, row)) throw invalid_board;
-        board.runs.push_back({match[1], match[2], match[3], match[4], place});
+        board.runs.push_back({match[1], match[2], match[3], match[4], place, ship});
     }
     return board;
 }
