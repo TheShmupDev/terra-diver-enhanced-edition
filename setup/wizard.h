@@ -74,8 +74,7 @@ struct Wizard {
     void online_run_controls(const OnlineRun& run);
     std::string shared_link;
     bool submit_score = false;
-    bool automatic_scores = false;
-    char board_name[21]{};
+    std::string score_settings_error;
     std::future<ReplayTransfer> score_upload;
     Uint64 next_score_check = 0;
     std::deque<score_notice::Notice> score_notices;
@@ -84,11 +83,8 @@ struct Wizard {
     fs::path game_notice_file, placement_file;
     std::future<score_notice::Notice> placement_request;
     void poll_score_notices();
-    void load_score_setup();
     void score_setup();
-    bool save_score_choice();
-    bool confirm_install_scores();
-    void score_choice();
+    bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
     void poll_replay_transfer();
     arcade::Files arcade_files;

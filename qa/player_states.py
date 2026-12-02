@@ -100,7 +100,17 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         expected = snapshot(game)
         assert (slots / 'slot-2.tds').read_bytes() != previous, 'Slot overwrite failed'
         assert (slots / 'slot-2.previous.tds').read_bytes() == previous
-        action(game, 'practise')
+        assert game._ask('practise-stage 1 0 0 3 3 stage repeat') == 'ok'
+        for _ in range(160):
+            game.step(8)
+            try:
+                action(game, 'retry')
+                break
+            except agent.AgentError:
+                continue
+        else:
+            raise AssertionError('Stage practise did not start')
+        game.step()
         game.step(70)
         practice = snapshot(game)
         # Capture the same future dispatch twice inside practice. Both passes
@@ -124,33 +134,17 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
             game.step(4)
             assert backup.read_bytes() == original_bram, 'Practise wrote to the cabinet save'
 
-        # Load a different slot mid-attempt, retry it twice, then recover the
-        # original credit. A failed load must leave both return points intact.
-        action(game, 'load', 2)
-        game.step()
-        game.step(expected[0] - game.vblank)
-        assert snapshot(game) == expected
+        # A bad load leaves the drill available. Loading a valid slot ends it.
+        refused(game, 'practise', 1)
+        refused(game, 'finish', 1)
         refused(game, 'load', 3)
+        action(game, 'retry')
+        game.step()
         action(game, 'previous', 2)
         game.step()
         game.step(previous_point[0] - game.vblank)
         assert snapshot(game) == previous_point
-        for _ in range(2):
-            action(game, 'retry')
-            game.step()
-            game.step(previous_point[0] - game.vblank)
-            assert snapshot(game) == previous_point, 'Retry lost the recovered drill'
-        action(game, 'finish')
-        assert game.step() < practice[0]
-        game.step(practice[0] - game.vblank)
-        assert snapshot(game) == practice, f'{edition} diverged after finish'
         refused(game, 'retry', 1)
-        if arcade:
-            assert game.read(marker, 1) == original_byte, 'Finish did not restore cabinet RAM'
-            game.write(marker, bytes([original_byte[0] ^ 0xff]))
-            game.step(4)
-            assert backup.read_bytes() != original_bram, 'Regular cabinet saves stayed disabled'
-            regular_bram = backup.read_bytes()
         action(game, 'load', 2)
         game.step()
         game.step(expected[0] - game.vblank)
@@ -158,7 +152,7 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         if arcade:
             game.write(marker, bytes([original_byte[0] ^ 0x55]))
             game.step(4)
-            assert backup.read_bytes() == regular_bram, 'Loading a slot overwrote the regular cabinet save'
+            assert backup.read_bytes() == original_bram, 'Loading a slot overwrote the regular cabinet save'
 
     # A new process has a different speed preference and no current credit.
     config = work / 'cold.ini'
@@ -222,7 +216,7 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         game.step()
         game.step(expected[0] - game.vblank)
         assert snapshot(game) == expected, 'Legacy slot diverged'
-    print(f'{edition} passed save, live load, cold load, repeated retries, finish and damaged-slot checks.')
+    print(f'{edition} passed save, live load, cold load, repeated retries and damaged-slot checks.')
 
 
 if __name__ == '__main__':

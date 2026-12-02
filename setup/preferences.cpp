@@ -1,5 +1,7 @@
 #include "preferences.h"
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
+#include <iterator>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -24,18 +26,28 @@ fs::path Preferences::score_queue() const {
     return path.parent_path() / "pending-scores" / id;
 }
 
-bool Preferences::ranked_by_default() const {
-    if (get("online", "automatic_scores", "").empty())
-        return get("online", "replay_uploads", "true") == "true" &&
-               get("online", "score_uploads", "true") == "true";
-    return !score_queue().empty();
-}
-
 std::string Preferences::leaderboard_name() const {
     const auto name = get("online", "board_name", "");
     if (valid_board_name(name)) return name;
     const auto legacy = get("replays", "pilot", "");
     return valid_board_name(legacy) ? legacy : "";
+}
+
+// The numeric suffix makes accidental shared leaderboard names less common.
+std::string suggest_pilot() {
+    static constexpr const char* callsigns[] = {"Cosmic", "Lunar", "Orbital", "Solar", "Turbo", "Silver",
+        "Amber", "Nova", "Neon", "Crimson", "Golden", "Copper", "Stray", "Polar", "Lucky", "Silent"};
+    static constexpr const char* craft[] = {"Comet", "Falcon", "Kestrel", "Wasp", "Heron", "Sparrow",
+        "Badger", "Mantis", "Lynx", "Kite", "Raven", "Finch", "Orca", "Gecko", "Moth", "Swift"};
+    return std::string(callsigns[SDL_rand(std::size(callsigns))]) + " " +
+           craft[SDL_rand(std::size(craft))] + std::to_string(1000 + SDL_rand(9000));
+}
+
+void Preferences::initialize_leaderboard_defaults() {
+    for (const char* key : {"automatic_scores", "score_uploads", "replay_uploads"})
+        if (!get("online", key, "").empty()) return;
+    const auto name = leaderboard_name();
+    save_leaderboard_profile(true, name.empty() ? suggest_pilot() : name);
 }
 
 void Preferences::save_leaderboard_profile(bool enabled, const std::string& name) {

@@ -24,6 +24,13 @@ class Sample(NamedTuple):
     stage: int
     tick: int
     ships: int
+    pad: int | None = None
+
+
+class Update(NamedTuple):
+    refresh: int
+    pad: int
+    score: int
 
 
 class Award(NamedTuple):
@@ -49,9 +56,11 @@ class Credit:
     score: int = 0
     outcome: str = 'recording ended'
     ending_refresh: int | None = None
+    inspect_stage: int | None = member(default=None, compare=False)
+    updates: dict[int, Update] = member(default_factory=dict, compare=False)
 
     def observe(self, sample):
-        f, scene, score, index, tick, ships = sample
+        f, scene, score, index, tick, ships, pad = sample
         if self.ending_refresh is not None:
             return
         if not self.ship:
@@ -69,6 +78,8 @@ class Credit:
                 if self.stages:
                     self.clears.append(StageClear(index, f, score))
                 self.stages.append(index + 1)
+            if index + 1 == self.inspect_stage and tick > 0 and pad is not None:
+                self.updates.setdefault(tick, Update(f, pad, score))
         if scene >> 8 in (2, 5, 7, 10, 11, 14, 15):
             cleared = scene >> 8 == 5 and index == 5 and len(self.stages) == 6
             if cleared:
@@ -80,8 +91,10 @@ class Credit:
             self.score = score
 
 
-def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False):
+def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None):
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
+    if inspect_stage:
+        ranges.append('060BDA1C:2')
     marker = folder / f'shot-{fields}.png'
 
     def playback(trigger):
@@ -103,7 +116,7 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False):
     # Reading the SH-2 free-running counter is side-effect free. Its changing
     # value makes the desktop tracer emit every field in one playback. JUET
     # can emit the first two fields at the same counter value during reset.
-    credit = Credit()
+    credit = Credit(inspect_stage=inspect_stage)
     previous = 0
     for sample in playback('FFFFFE12:2'):
         if sample.field <= previous or (sample.field > 2 and sample.field != max(2, previous) + 1):
@@ -119,23 +132,24 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False):
     # If the counter stopped or repeated during a credit, reconstruct all
     # changes to the scene, points, stage and pilots with independent watches.
     samples = {}
-    for trigger in (ranges[0], ranges[1], ranges[2], ranges[4]):
+    triggers = ranges if inspect_stage else (ranges[0], ranges[1], ranges[2], ranges[4])
+    for trigger in triggers:
         for sample in playback(trigger):
             if samples.setdefault(sample.field, sample) != sample:
                 raise ValueError(f'Desktop playbacks disagree at refresh {sample.field}.')
-    credit = Credit()
+    credit = Credit(inspect_stage=inspect_stage)
     for f in sorted(samples):
         credit.observe(samples[f])
     return credit
 
 
-def cartridge_credit(core, bios, rom, data, fields, folder):
+def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=None):
     header = 11 if data[4] == 2 else 10
     changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[header:-4]))
     change = next(changes, None)
     buttons = (0, 0)
     rapid_start = [None, None]
-    credit = Credit()
+    credit = Credit(inspect_stage=inspect_stage)
     with original_cabinet(core, bios, rom, folder) as game:
         for f in range(fields):
             # A change at native VBlank f drives cabinet input until f+1.
@@ -159,7 +173,8 @@ def cartridge_credit(core, bios, rom, data, fields, folder):
             game.audio.clear()
             credit.observe(Sample(f + 1, int.from_bytes(game.read(0x0608da80, 2), 'big'), game.read32(0x060bda30),
                                   game.read32(0x0608db98), game.read32(0x060bd9a8),
-                                  int.from_bytes(game.read(0x060bd9f6, 2), 'big')))
+                                  int.from_bytes(game.read(0x060bd9f6, 2), 'big'),
+                                  int.from_bytes(game.read(0x060bda1c, 2), 'big') if inspect_stage else None))
             if credit.ending_refresh is not None:
                 break
     return credit
@@ -197,6 +212,22 @@ def credit_report(data, original, native):
                 final_score_matched=original.score == native.score, exact=original == native)
 
 
+def update_report(stage, original, native):
+    """Compare the first refresh exposing each nonzero gameplay update in this stage."""
+    first = {}
+    for tick in sorted(original.updates.keys() | native.updates.keys()):
+        a, b = original.updates.get(tick), native.updates.get(tick)
+        if a is None or b is None:
+            first.setdefault('missing_update', dict(update=tick, original=a and a.refresh, native=b and b.refresh))
+            continue
+        for key in Update._fields:
+            x, y = getattr(a, key), getattr(b, key)
+            if x != y and key not in first:
+                first[key] = dict(update=tick, original=x, native=y)
+    return dict(stage=stage, original_updates=len(original.updates), native_updates=len(native.updates),
+                first_differences=first)
+
+
 def matches_through_refresh(original, native, refresh, fields):
     if not 1 <= refresh <= fields:
         raise ValueError(f'The comparison refresh must be between 1 and {fields}.')
@@ -226,9 +257,13 @@ def compare(args):
     # Native playback validates the whole tape, including its checksum, before the original consumes it.
     with TemporaryDirectory() as temp:
         folder = Path(temp)
-        native = native_credit(args.binary, args.cartridge, args.replay, fields, folder, enhanced=enhanced)
-        original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder)
+        stage = getattr(args, 'inspect_stage', None)
+        native = native_credit(args.binary, args.cartridge, args.replay, fields, folder,
+                               enhanced=enhanced, inspect_stage=stage)
+        original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder, inspect_stage=stage)
     report = credit_report(data, original, native)
+    if stage:
+        report['gameplay_updates'] = update_report(stage, original, native)
     if enhanced:
         report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
     result = json.dumps(report, indent=2)
@@ -253,4 +288,6 @@ if __name__ == '__main__':
     gate.add_argument('--require-through-refresh', type=int, metavar='N',
                       help='require both credits to reach refresh N with identical point awards and stage clears')
     cli.add_argument('--output', type=Path)
+    cli.add_argument('--inspect-stage', type=int, choices=range(1, 7), metavar='N',
+                     help='compare the refresh, latched P1 buttons and score on the first field of each update')
     raise SystemExit(0 if compare(cli.parse_args()) else 1)

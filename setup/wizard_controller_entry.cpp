@@ -4,37 +4,6 @@
 #include <cctype>
 
 namespace setup {
-void Wizard::name_editor() {
-    ImGui::SeparatorText("Leaderboard name");
-    body_text(name_draft.empty() ? "Choose letters for your public name." : name_draft);
-    ImGui::SameLine();
-    ImGui::TextDisabled("(%zu / %zu)", name_draft.size(), sizeof board_name - 1);
-    const char* letters = upper_case ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" :
-                                      "abcdefghijklmnopqrstuvwxyz0123456789._-";
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float w = (ImGui::GetContentRegionAvail().x - 9 * gap) / 10;
-    for (int i = 0; letters[i]; ++i) {
-        if (i % 10) ImGui::SameLine();
-        const char key[] = {letters[i], 0};
-        ImGui::PushID(i);
-        if (button(key, false, {w, 39}) && name_draft.size() < sizeof board_name - 1)
-            name_draft += letters[i];
-        ImGui::PopID();
-    }
-    if (button(upper_case ? "Lowercase###case" : "Uppercase###case")) upper_case = !upper_case;
-    ImGui::SameLine();
-    if (button("Space") && name_draft.size() < sizeof board_name - 1) name_draft += ' ';
-    ImGui::SameLine();
-    if (button("Delete") && !name_draft.empty()) name_draft.pop_back();
-    if (button("Done", true)) {
-        SDL_strlcpy(board_name, name_draft.c_str(), sizeof board_name);
-        editing_name = false;
-        focus_content = true;
-    }
-    ImGui::SameLine();
-    if (button("Cancel")) { editing_name = false; focus_content = true; }
-}
-
 void Wizard::list_folder(const fs::path& folder) {
     browse_folder = folder;
     file_choices.clear();

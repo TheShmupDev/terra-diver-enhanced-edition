@@ -22,24 +22,30 @@ static void reset_device() {
 }
 
 struct Layout {
-    static constexpr int per_page = 9, pages = (count + per_page - 1) / per_page;
+    const int per_page = (g_out_h >= 540 && g_out_w >= 520) ? count : (count + 1) / 2;
+    const int pages = (count + per_page - 1) / per_page;
     const int page = selected_row == back_row ? 0 : std::clamp(selected_row, 0, count - 1) / per_page;
-    float u = std::min(0.96f * g_out_w / 680.f, 0.96f * g_out_h / 490.f);
-    SDL_FRect panel{(g_out_w - 680 * u) / 2, (g_out_h - 490 * u) / 2, 680 * u, 490 * u};
+    const float footer = 80.f + per_page * 25.f;
+    const float height = footer + 82;
+    const float u = std::min(.97f * g_out_w / 680.f, .97f * g_out_h / height);
+    const float width = std::min(.97f * g_out_w, 980 * u);
+    SDL_FRect panel{(g_out_w - width) / 2, (g_out_h - height * u) / 2, width, height * u};
     SDL_FRect box(float x, float y, float w, float h) const {
-        return {panel.x + x * u, panel.y + y * u, w * u, h * u};
+        const float sx = width / 680;
+        return {panel.x + x * sx, panel.y + y * u, w * sx, h * u};
     }
     SDL_FRect row(int i, float x, float width) const {
         if (i / per_page != page) return {};
-        return box(x, 88 + 34 * (i % per_page), width, 31);
+        return box(x, 76 + 25 * (i % per_page), width, 23);
     }
     SDL_FRect cell(int i, bool pad) const { return row(i, pad ? 448 : 230, 208); }
-    SDL_FRect reset(bool pad) const { return box(pad ? 448 : 230, 403, 208, 36); }
-    SDL_FRect page_button(bool next) const { return box(next ? 150 : 19, 403, 46, 36); }
-    SDL_FRect quick_button() const { return box(230, 16, 208, 34); }
-    SDL_FRect back_button() const { return box(520, 16, 136, 34); }
-    SDL_FRect device_button() const { return box(448, 52, 208, 32); }
-    SDL_FRect confirm(bool yes) const { return box(yes ? 346 : 140, 321, 194, 38); }
+    SDL_FRect reset(bool pad) const { return box(pad ? 448 : 230, footer, 208, 34); }
+    SDL_FRect page_button(bool next) const { return box(next ? 150 : 19, footer, 46, 34); }
+    SDL_FRect quick_button() const { return box(230, 12, 208, 30); }
+    SDL_FRect back_button() const { return box(520, 12, 136, 30); }
+    SDL_FRect device_button() const { return box(448, 44, 208, 30); }
+    SDL_FRect dialog(float x, float y, float w, float h) const { return box(x, (height - 490) / 2 + y, w, h); }
+    SDL_FRect confirm(bool yes) const { return dialog(yes ? 346 : 140, 321, 194, 38); }
 };
 
 static bool hits(SDL_FRect r, float x, float y) {
@@ -87,9 +93,9 @@ static void click(float x, float y) {
     if (hits(layout.back_button(), x, y)) { back(); return; }
     if (quick.active()) return;
     for (bool next : {false, true}) {
-        if (hits(layout.page_button(next), x, y)) {
+        if (layout.pages > 1 && hits(layout.page_button(next), x, y)) {
             mode = Mode::Browse;
-            selected_row = ((layout.page + (next ? 1 : -1) + Layout::pages) % Layout::pages) * Layout::per_page;
+            selected_row = ((layout.page + (next ? 1 : -1) + layout.pages) % layout.pages) * layout.per_page;
             notice.clear();
             return;
         }

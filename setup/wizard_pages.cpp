@@ -31,9 +31,9 @@ void Wizard::picture_page() {
     ImGui::Spacing();
     const char *ranks[] = {"Off", "Number", "Graph", "Both"};
     const char *sync[] = {"Off", "On", "Adaptive"};
-    setting_label("Show difficulty");
+    setting_label("Rank HUD");
     ImGui::Combo("##rank", &rank, ranks, 4);
-    setting_label("Rank HUD location");
+    setting_label("Rank HUD position");
     ImGui::Combo("##rank-location", &rank_location, terra_rank::location_names, IM_ARRAYSIZE(terra_rank::location_names));
     setting_label("Screen sync");
     ImGui::Combo("##sync", &vsync, sync, 3);
@@ -104,7 +104,7 @@ void Wizard::game_settings_page() {
             }
             option(item.label, item.key, item.initial);
         }
-        option("No slowdown", "enhanced_no_slowdown", false);
+        option("Prevent arcade slowdown", "enhanced_no_slowdown", false);
         if (has_oubu) option("Fourth ship (Obu)", "enhanced_oubu", true);
         else body_text("Install Obu on the Experimental tab to fly the fourth ship.", muted);
 
@@ -140,8 +140,7 @@ void Wizard::experimental_page() {
         bool enabled = preferences.online_enabled(key);
         if (ImGui::Checkbox(label, &enabled)) {
             save_preference("online", key, enabled ? "true" : "false");
-            submit_score = false;
-            load_score_setup();
+            submit_score = preferences.online_enabled("score_uploads");
         }
     };
     online_toggle("Show in game", "leaderboards");

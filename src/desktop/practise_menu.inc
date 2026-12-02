@@ -1,6 +1,6 @@
 // Numeric rows share hit targets and navigation with the save-slot stepper.
-static bool practise_screen, practise_from_pause, practise_loadout;
-static int practise_parent_row, loadout_parent_row;
+static bool practise_screen, practise_from_pause;
+static int practise_parent_row;
 static practise::Options practise_options;
 struct PractiseRow {
     MenuId id;
@@ -10,10 +10,10 @@ struct PractiseRow {
 };
 static constexpr PractiseRow practise_rows[] = {
     {M_STAGE, "Stage", &practise::Options::stage, 1, 6},
-    {M_START_RANK, "Starting rank", &practise::Options::rank, 0, 255},
+    {M_START_RANK, "Starting difficulty (rank)", &practise::Options::rank, 0, 255},
     {M_POWER, "Shot power", &practise::Options::power, 0, 5},
     {M_BOMBS, "Bombs", &practise::Options::bombs, 0, 7},
-    {M_LIVES, "Lives", &practise::Options::lives, 1, 10}
+    {M_LIVES, "Starting lives", &practise::Options::lives, 1, 10}
 };
 static const PractiseRow* practise_row(MenuId id) {
     for (const auto& row : practise_rows) if (row.id == id) return &row;
@@ -30,7 +30,7 @@ static void step_number(MenuId id, int delta) {
 }
 static bool large_range(MenuId id) { return id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }
 static bool practise_available() {
-    return player_state::available() && !sat_resuming() &&
+    return player_state::available() && !sat_resuming() && !practise::preparing() &&
            (practise::phase != practise::Phase::Off || player_state::practising ||
             practise::front_end() || player_state::can_capture());
 }

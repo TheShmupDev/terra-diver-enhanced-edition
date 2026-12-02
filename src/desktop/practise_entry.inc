@@ -10,11 +10,6 @@ static void open_practise() {
     menu_open();
     practise_screen = true;
     g_menu_at = 0;
-    if (player_state::practising && !practise::preparing()) {
-        const auto rows = menu_layout().rows;
-        for (size_t i = 0; i < rows.size(); ++i)
-            if (rows[i].id == M_RETRY) g_menu_at = int(i);
-    }
 }
 
 static void draw_boss_preparation() {

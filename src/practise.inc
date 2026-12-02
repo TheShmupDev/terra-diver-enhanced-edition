@@ -8,15 +8,19 @@ using namespace player_state;
 static constexpr uint32_t scene = 0x0608da80, stage_index = 0x0608db98, rank = 0x0608dba4;
 static constexpr uint32_t tick = 0x060bd9a8, spawn_bombs = 0x0608dbdf;
 static constexpr uint32_t power = 0x060bd9f2, spare_lives = 0x060bda28, bombs = 0x060bda2a;
-static constexpr uint32_t tasks = 0x0607b9c0;
+static constexpr uint32_t tasks = 0x0607b9c0, update_objects = 0x06012094;
 #else
 static constexpr uint32_t scene = 0x0608ffb8, stage_index = 0x06090114, rank = 0x06090120;
 static constexpr uint32_t tick = 0x060c552c, spawn_bombs = 0x06090143;
 static constexpr uint32_t power = 0x060c5572, spare_lives = 0x060c55ac, bombs = 0x060c55ae;
-static constexpr uint32_t tasks = 0x0607def8;
+static constexpr uint32_t tasks = 0x0607def8, update_objects = 0x06013e60;
 #endif
 static Options options;
-static std::vector<uint8_t> origin;
+// The Saturn boss announcement streams from disc. Switch drills from the
+// loaded practise stage, before that transfer starts.
+#ifndef TERRA_STATE_ARCADE
+static std::vector<uint8_t> boss_stage_start;
+#endif
 static bool changing_stage;
 static uint64_t load_field;
 static uint8_t regular_spawn_bombs;
@@ -94,23 +98,54 @@ static void capture_section() {
     notice("Practising stage " + std::to_string(options.stage) + (options.boss ? " boss" : ""));
 }
 
-static void seek_boss() {
-    const bool ready = boss_announced && !sat_in_interrupt() && player_slave_parked();
+static void protect_ships(bool protect) {
     for (unsigned player = 0; player < 2; ++player) {
         if (!ld8(power + 4 + player)) continue;
         const auto ship = tasks + 192 * (14 + player);
         // Keep the ship alive while advancing to the encounter. Clear any
         // pending collision before handing back control at the boss entrance.
-        st8(ship + 0x9a, ready ? 0 : 2);
+        st8(ship + 0x9a, protect ? 2 : 0);
         st16(ship + 0x7e, 0);
     }
-    if (ready) capture_section();
+}
+
+static void seek_boss() {
+    if (sat_in_interrupt() || !player_slave_parked() || !can_capture()) return;
+    if (boss_announced) {
+        protect_ships(false);
+        capture_section();
+        return;
+    }
+
+    // Both guests call their object update several times per draw in their
+    // own fast-forward path. Run bounded batches up to the boss briefing,
+    // leaving the outer loop to service video, disc, audio and host input.
+    const auto saved = g_master;
+    terra_timing::CombatLoop timing;
+    timing.select(g_master, false);
+    terra_timing::fast_combat = true;
+    for (int i = 0; i < 64 && !boss_announced && can_capture(); ++i) {
+        protect_ships(true);
+        sh2_call(g_master, update_objects);
+    }
+    const int budget = g_master.budget;
+    g_master = saved;
+    g_master.budget = budget;
+    protect_ships(true);
 }
 
 static void stage_ready() {
     if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
     if (ld32(stage_index) != unsigned(options.stage - 1) || ld32(tick) < 2) return;
     st8(spawn_bombs, regular_spawn_bombs);
+#ifndef TERRA_STATE_ARCADE
+    boss_stage_start.clear();
+    if (options.boss) {
+        serializing = true;
+        dump(boss_stage_start);
+        serializing = false;
+    }
+#endif
     if (options.boss) {
         boss_announced = false;
         phase = Phase::SeekingBoss;
@@ -121,11 +156,6 @@ static void stage_ready() {
 
 static void begin_stage() {
     if (!can_capture() || sat_in_interrupt() || !player_slave_parked()) return;
-    if (origin.empty()) {
-        serializing = true;
-        dump(origin);
-        serializing = false;
-    }
     practising = true;
     phase = Phase::Loading;
     load_field = sat_vblanks();
@@ -158,7 +188,6 @@ bool start(Options selected) {
     options = selected;
     if (practising) {
         // Re-enter from a live ship even when the current attempt has ended.
-        if (origin.empty()) origin = checkpoint;
         changing_stage = true;
         capture = nullptr;
         return request(Action::Retry);

@@ -124,6 +124,17 @@ a.action, #upload button[type=submit] {
 }
 a.action:hover, #upload button[type=submit]:hover { text-decoration: underline; }
 .download-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.game-download { flex-direction: column; align-items: flex-start; }
+.download-links { container-type: inline-size; }
+.panel .game-download { max-width: none; }
+.download-links a[download] {
+    width: 100%;
+    padding-inline: .5rem;
+    text-align: center;
+    white-space: nowrap;
+    font-size: clamp(.8125rem, 5.5cqi, 1rem);
+    line-height: 1.3;
+}
 a.download { padding: 10px 16px; font-size: 1.0625rem; }
 
 .faq h3:not(:first-child) { margin-top: 20px; }

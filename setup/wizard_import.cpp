@@ -95,7 +95,6 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         error_message = e.what();
         return;
     }
-    if (importing != Game::PlayStation && !confirm_install_scores()) return;
     progress.cancel = false;
     progress.tracks = 0;
     progress.begin_bytes(0);
@@ -165,7 +164,7 @@ void Wizard::next_download() {
     quick_install = false;
     if (!download_errors.empty()) {
         save_setup_choice("downloads", "paused");
-        focus_content = true;
+        if (!editing_name) focus_content = true;
         error_message = download_errors;
         return;
     }
@@ -239,7 +238,7 @@ void Wizard::poll_import() {
             error_message = failure;
         }
         if (quit_requested) return;
-        focus_content = true;
+        if (!editing_name) focus_content = true;
         if (quick_install) {
             if (!error_message.empty()) {
                 failed_downloads.push_back(importing);

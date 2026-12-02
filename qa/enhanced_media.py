@@ -37,11 +37,12 @@ def verify(saturn, cue, stv, cart, track, work):
     sheet = work / 'imported.cue'
     sheet.write_text(f'FILE "{track_name}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n')
     (work / 'disc-location.txt').write_text(str(sheet))
-    for music, bullets in product([False, True], repeat=2):
-        folder = work / f'enhanced-{int(music)}-{int(bullets)}'
+    for music, bullets in [(None, False), *product([False, True], repeat=2)]:
+        folder = work / f'enhanced-{music}-{bullets}'
         folder.mkdir()
         config = folder / 'settings.ini'
-        config.write_text(f'[game]\nenhanced_saturn_music = {str(music).lower()}\n'
+        music_setting = '' if music is None else f'enhanced_saturn_music = {str(music).lower()}\n'
+        config.write_text(f'[game]\n{music_setting}'
                           f'enhanced_saturn_bullets = {str(bullets).lower()}\n')
         wav = folder / 'sound.wav'
         media = ['--cartridge', str(cart), '--saturn-data', str(track)]
@@ -52,12 +53,13 @@ def verify(saturn, cue, stv, cart, track, work):
             game.step(3200)
             records = sound_records(game, 0x060d0768)
             assert records[:music_start] == arcade_table[:music_start]
-            assert records[music_start:] == (saturn_table if music else arcade_table)[music_start:]
+            assert records[music_start:] == (arcade_table if music is False else saturn_table)[music_start:]
             # Inspect the actual texture source used by the enemy-shot descriptor.
             assert game.read32(0x22d7b0dc) == (0x2325c1b0 if bullets else 0x22d7b158)
             pictures.add(game.frame().rgb)
         with wave.open(str(wav), 'rb') as recording:
             audio[music, bullets] = recording.readframes(recording.getnframes())
+    assert audio[None, False] == audio[True, False]
     assert len(pictures) == 1
     assert audio[False, False] and audio[True, False] != audio[False, False]
     for music in (False, True):

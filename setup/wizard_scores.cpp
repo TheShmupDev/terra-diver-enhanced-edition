@@ -4,83 +4,83 @@
 #include <algorithm>
 
 namespace setup {
-// The numeric suffix makes accidental shared leaderboard names less common.
-static std::string suggest_pilot() {
-    static constexpr const char* callsigns[] = {"Cosmic", "Lunar", "Orbital", "Solar", "Turbo", "Silver",
-        "Amber", "Nova", "Neon", "Crimson", "Golden", "Copper", "Stray", "Polar", "Lucky", "Silent"};
-    static constexpr const char* craft[] = {"Comet", "Falcon", "Kestrel", "Wasp", "Heron", "Sparrow",
-        "Badger", "Mantis", "Lynx", "Kite", "Raven", "Finch", "Orca", "Gecko", "Moth", "Swift"};
-    return std::string(callsigns[SDL_rand(std::size(callsigns))]) + " " +
-           craft[SDL_rand(std::size(craft))] + std::to_string(1000 + SDL_rand(9000));
-}
-
-void Wizard::load_score_setup() {
-    automatic_scores = preferences.ranked_by_default();
-    auto name = preferences.leaderboard_name();
-    if (name.empty() && preferences.get("online", "automatic_scores", "").empty())
-        name = valid_board_name(board_name) ? board_name : suggest_pilot();
-    SDL_strlcpy(board_name, name.c_str(), sizeof board_name);
-    submit_score = preferences.online_enabled("score_uploads");
-}
-
-bool Wizard::save_score_choice() {
+bool Wizard::save_score_choice(bool enabled, const std::string& name) {
     try {
-        preferences.save_leaderboard_profile(automatic_scores, trim(board_name));
-        load_score_setup();
-        error_message.clear();
+        preferences.save_leaderboard_profile(enabled, name);
+        submit_score = preferences.online_enabled("score_uploads");
+        score_settings_error.clear();
         next_score_check = 0;
         return true;
     } catch (const std::exception& e) {
-        error_message = e.what();
+        score_settings_error = e.what();
         return false;
     }
 }
 
-bool Wizard::confirm_install_scores() {
-    return has_arcade || has_saturn || !preferences.get("online", "automatic_scores", "").empty() ||
-           save_score_choice();
-}
-
-void Wizard::score_choice() {
-    if (valid_board_name(board_name) && ImGui::Checkbox("Online highscores", &automatic_scores)) {
-        if (!save_score_choice()) load_score_setup();
-    }
-    if (automatic_scores && valid_board_name(board_name))
-        body_text(std::string("Your eligible scores and replays will be public as ") + board_name + ".", muted);
-}
-
 void Wizard::score_setup() {
-    const bool first = preferences.get("online", "automatic_scores", "").empty();
-    ImGui::SeparatorText("Leaderboard settings");
-    ImGui::Checkbox("Online highscores", &automatic_scores);
-    body_text("Send eligible scores and their replays to the public leaderboard. Turn this off to play locally.", muted);
-    ImGui::TextUnformatted(automatic_scores ? "Leaderboard name" : "Leaderboard name (optional)");
-    ImGui::SetNextItemWidth(-1);
-    if (pad_mode) {
-        std::string label = std::string(*board_name ? board_name : "Enter name") + "###board-name";
-        if (button(label.c_str(), false, {-1, 40})) {
-            name_draft = board_name;
+    bool enabled = !preferences.score_queue().empty();
+    std::string name = preferences.leaderboard_name();
+    if (ImGui::Checkbox("Online highscores", &enabled)) {
+        if (enabled && name.empty()) name = suggest_pilot();
+        if (!save_score_choice(enabled, name)) enabled = !enabled;
+    }
+    if (enabled) {
+        body_text("Eligible scores and replays are shared under your public name.", muted);
+        const auto label = "Edit name  ·  " + name + "###board-name";
+        if (button(label.c_str(), false)) {
+            name_draft = name;
             editing_name = focus_content = true;
         }
-    } else ImGui::InputTextWithHint("##board-name", "Your public nickname", board_name, sizeof board_name);
-    if (button("Suggest another name", false))
-        SDL_strlcpy(board_name, suggest_pilot().c_str(), sizeof board_name);
-    const auto name = trim(board_name);
-    const bool valid = valid_board_name(name) || (!automatic_scores && name.empty());
-    if (!valid && name.empty())
-        body_text("Enter a public name or turn off online highscores to continue.", muted);
-    else if (!valid)
-        body_text("Use up to 20 letters, numbers, spaces, dots, underscores or hyphens.", error_color);
-    else if (first)
-        body_text("You can change your name later in Replays → Leaderboard settings.", muted);
-    const bool changed = first || automatic_scores != !preferences.score_queue().empty() ||
-                         name != preferences.leaderboard_name();
-    ImGui::BeginDisabled(!valid || !changed);
-    if (button("Save settings", true) && save_score_choice()) {
-        feedback = "Leaderboard settings saved.";
-        if (first) focus_content = true;
+    }
+    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
+}
+
+void Wizard::name_editor() {
+    constexpr size_t max_name_length = 20;
+    ImGui::SeparatorText("Leaderboard name");
+    bool enter = false;
+    if (pad_mode) {
+        body_text(name_draft.empty() ? "Choose letters for your public name." : name_draft);
+        ImGui::SameLine();
+        ImGui::TextDisabled("(%zu / %zu)", name_draft.size(), max_name_length);
+        const char* letters = upper_case ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" :
+                                          "abcdefghijklmnopqrstuvwxyz0123456789._-";
+        const float gap = ImGui::GetStyle().ItemSpacing.x;
+        const float w = (ImGui::GetContentRegionAvail().x - 9 * gap) / 10;
+        for (int i = 0; letters[i]; ++i) {
+            if (i % 10) ImGui::SameLine();
+            const char key[] = {letters[i], 0};
+            ImGui::PushID(i);
+            if (button(key, false, {w, 39}) && name_draft.size() < max_name_length)
+                name_draft += letters[i];
+            ImGui::PopID();
+        }
+        if (button(upper_case ? "Lowercase###case" : "Uppercase###case")) upper_case = !upper_case;
+        ImGui::SameLine();
+        if (button("Space") && name_draft.size() < max_name_length) name_draft += ' ';
+        ImGui::SameLine();
+        if (button("Delete") && !name_draft.empty()) name_draft.pop_back();
+    } else {
+        char input[max_name_length + 1];
+        SDL_strlcpy(input, name_draft.c_str(), sizeof input);
+        ImGui::SetNextItemWidth(-1);
+        enter = ImGui::InputTextWithHint("##board-name", "Your public nickname", input, sizeof input,
+                                         ImGuiInputTextFlags_EnterReturnsTrue);
+        name_draft = input;
+    }
+    if (button("Suggest another name")) name_draft = suggest_pilot();
+    const auto name = trim(name_draft);
+    const bool valid = valid_board_name(name);
+    if (!valid) body_text("Use 1–20 letters, numbers, spaces, dots, underscores or hyphens.", muted);
+    ImGui::BeginDisabled(!valid);
+    if ((button("Save name", true) || (enter && valid)) && save_score_choice(true, name)) {
+        editing_name = false;
+        focus_content = true;
     }
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (button("Cancel")) { editing_name = false; focus_content = true; }
+    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
 
 void Wizard::poll_scores() {

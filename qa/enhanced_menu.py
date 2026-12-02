@@ -46,11 +46,11 @@ def check(binary, cartridge):
                 config.read(settings)
                 return tuple(config.getboolean('game', 'enhanced_' + key, fallback=default)
                              for key, default in [('bonus_step', True), ('bonus_cap', True), ('bomb_stock', True),
-                                                  ('saturn_music', False), ('saturn_bullets', False)])
+                                                  ('saturn_music', True), ('saturn_bullets', False)])
 
             try:
                 wait_for('resumed at VBlank')
-                press(ESC, *([DOWN] * 7))  # Language from the title screen.
+                press(ESC, *([DOWN] * 7), ENTER)  # Game settings opens on Language.
                 for key, expected in [(RIGHT, 'raizing'), (ENTER, 'english'), (RIGHT, 'japanese'),
                                       (LEFT, 'english')]:
                     press(key)
@@ -61,7 +61,7 @@ def check(binary, cartridge):
                         press(R)  # Undoing the change also removes the restart shortcut.
                 press(R)
                 wait_for('Cabinet ready on refresh')
-                press(ESC, *([DOWN] * 9), ENTER)  # Bug fixes after the language restart.
+                press(ESC, *([DOWN] * 7), ENTER, *([DOWN] * 4))  # First bomb fix.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'
@@ -72,24 +72,24 @@ def check(binary, cartridge):
                 settings.rmdir()
                 backup.rename(settings)
                 press(ENTER)  # The failed save must have restored the original switch.
-                assert values() == (False, True, True, False, False)
-                press(ENTER, UP, LEFT)  # Undo, then wrap to the stock switch.
-                assert values() == (True, True, False, False, False)
-                press(ESC, UP, ENTER, ENTER)  # Enable the Saturn mix in Enhancements.
+                assert values() == (False, True, True, True, False)
+                press(ENTER, DOWN, DOWN, LEFT)  # Restore bonus steps, turn off extra bomb stock.
                 assert values() == (True, True, False, True, False)
-                press(ESC, DOWN, ENTER, DOWN, DOWN, RIGHT)  # Restore the last pending bug fix.
-                assert values() == (True, True, True, True, False)
+                press(*([UP] * 4), LEFT)  # Opt out of the default Saturn music mix.
+                assert values() == (True, True, False, False, False)
+                press(*([DOWN] * 4), RIGHT)
+                assert values() == (True, True, True, False, False)
                 # Use the controller's top face button without leaving the setting.
                 for event in [b'+', b'b']:
                     pad.write(event + bytes([0, 3]))
                     time.sleep(.12)
                 wait_for('Cabinet ready on refresh', count=2)
-                assert values() == (True, True, True, True, False)
-                press(ESC, *([DOWN] * 9), ENTER, UP, LEFT)  # A fresh boot has no pending action.
-                assert values() == (True, True, False, True, False)
-                press(ESC, UP, ENTER, UP, ENTER)  # Apply the stock change from Enhancements.
+                assert values() == (True, True, True, False, False)
+                press(ESC, *([DOWN] * 7), ENTER, *([DOWN] * 6), LEFT)
+                assert values() == (True, True, False, False, False)
+                press(ESC, ENTER, UP, ENTER)  # Return to Game settings and apply the change.
                 wait_for('Cabinet ready on refresh', count=3)
-                assert values() == (True, True, False, True, False)
+                assert values() == (True, True, False, False, False)
             finally:
                 game.terminate()
                 game.wait(timeout=10)

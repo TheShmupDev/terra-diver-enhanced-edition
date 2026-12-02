@@ -105,7 +105,7 @@ void Wizard::files_page() {
             body_text("You can play while the download finishes.", muted);
         }
         transfer_progress();
-        if (can_play) score_choice();
+        score_setup();
         return;
     }
     ImGui::BeginDisabled(dialog_open());
@@ -115,12 +115,11 @@ void Wizard::files_page() {
                         (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     if (fresh || resume) {
         body_text("Download the game files for Enhanced Edition, ST-V Arcade and Sega Saturn.");
-        if (button(resume ? "Resume download" : "Download", true, {-1, 52}) && confirm_install_scores())
+        if (button(resume ? "Resume download" : "Download", true, {-1, 52}))
             begin_quick_install();
         if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
             if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
         }
-        if (fresh) score_choice();
         ImGui::Spacing();
     }
     if (fresh && !ImGui::CollapsingHeader("More install options")) {
@@ -137,7 +136,7 @@ void Wizard::files_page() {
         if (installed) {
             ImGui::AlignTextToFramePadding();
             body_text("Installed", accent);
-        } else if (button("Download", false, {0, 0}) && confirm_install_scores()) {
+        } else if (button("Download", false, {0, 0})) {
             importing = game;
             start_download();
         }

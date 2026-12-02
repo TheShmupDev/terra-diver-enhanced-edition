@@ -1,4 +1,4 @@
-"""Exercise the stage loader, starting loadout, retries and return to a live credit."""
+"""Exercise the stage loader, starting loadout, retries and loading a saved run."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -39,6 +39,8 @@ def verify(binary, media, arcade, work, oubu=False, two_players=False):
         game.step(3250 - game.vblank)
         assert game._ask('player-state save 3') == 'ok'
         game.step(30)
+        saved_run = snapshot()
+        saved_field = game.vblank
         pilots = game.read(power + 4, 2)
         assert bool(pilots[1]) == two_players
         for invalid in ('7 0 0 0 1', '1 256 0 0 1', '1 0 6 0 1', '1 0 0 -1 1', '1 0 0 8 1', '1 0 0 0 0', '1 0 0 0 11'):
@@ -52,7 +54,7 @@ def verify(binary, media, arcade, work, oubu=False, two_players=False):
             (3, 77, 3, 5, 4), (4, 128, 1, 1, 2), (5, 200, 4, 2, 5),
         ]:
             assert game._ask(f'practise-stage {stage} {level} {shot} {bombs} {lives}') == 'ok'
-            # A reconfiguration first restores the original credit, then the
+            # A reconfiguration begins at the last practise checkpoint, then the
             # guest loads stage assets. The first playable update owns the kit.
             for _ in range(160):
                 game.step(8)
@@ -84,16 +86,11 @@ def verify(binary, media, arcade, work, oubu=False, two_players=False):
             else:
                 raise AssertionError('Losing the last ship did not restart practise')
             assert game.read32(index) == 0 and game.read32(tick) < 60
-        assert game._ask('player-state finish') == 'ok'
-        game.step()
-        assert game.read32(index) == 0
-        game.step(3450 - game.vblank)
-        regular = snapshot()
         assert game._ask('player-state load 3') == 'ok'
         game.step()
-        game.step(3450 - game.vblank)
-        assert snapshot() == regular, 'Finishing practise changed the original run'
-    print(f'{binary.name} passed all six stages, starting loadouts, retries and return to the original run.')
+        game.step(saved_field - game.vblank)
+        assert snapshot() == saved_run, 'Saved run diverged after loading from practise'
+    print(f'{binary.name} passed all six stages, starting loadouts, retries and loading a saved run.')
 
 
 if __name__ == '__main__':

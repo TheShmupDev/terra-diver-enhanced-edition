@@ -40,7 +40,7 @@ def check(binary, cue):
                             raise RuntimeError(log.read_text(errors='replace')[-1800:])
                         time.sleep(0.05)
                     window = next(w for w in screen.screen().root.query_tree().children
-                                  if w.get_wm_name() == 'Terra Diver')
+                                  if (w.get_wm_name() or '').startswith('Terra Diver'))
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
@@ -52,7 +52,7 @@ def check(binary, cue):
 
                     def picture():
                         # This strip contains the paused game, outside the menu panel.
-                        return window.get_image(4, 60, 16, 530, X.ZPixmap, 0xffffffff).data
+                        return window.get_image(2, 60, 8, 530, X.ZPixmap, 0xffffffff).data
 
                     def wait_picture(matches, message='Paused CRT picture did not follow the display size'):
                         deadline = time.monotonic() + 5

@@ -1,6 +1,7 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -56,5 +56,6 @@
+@@ -55,7 +55,8 @@
+ #include <vector>
 
  static SDL_Window* g_win;
 -static PadSlots g_slots(kHostSlots);
@@ -8,67 +9,115 @@
 +static PadSlots g_slots(terra_players);
  static SDL_Renderer* g_ren;
  static SDL_Texture* g_tex;
-@@ -71,5 +72,5 @@
+ static int g_tex_w, g_tex_h;
+@@ -70,7 +71,7 @@
+     return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
  }
  uint16_t host_pad(int slot) { return practise::phase == practise::Phase::SeekingBoss ? 0 : g_buttons[slot]; }
 -bool host_pad_connected(int slot) { return g_win && (slot == 0 || g_slots.taken(slot)); }
 +bool host_pad_connected(int slot) { return g_win && (slot == 0 || (slot == 1 && g_slots.taken(slot))); }
 
  static void virtual_open();
-@@ -648,5 +648,5 @@
+ static bool g_touchscreen;                      // a touchscreen is there, or a finger has been seen
+@@ -647,20 +648,27 @@
+ // ---- the menu ---------------------------------------------------------------------------------
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
--enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
-+enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_LOADOUT, M_LOADOUT_DONE, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS };
+-enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS };
  #include "stv/enhanced_options.h"
  #include <bitset>
-@@ -655,5 +655,12 @@
+ #include <optional>
+ static_assert(M_SATURN_BULLETS - M_BONUS_STEP + 1 == std::size(enhanced::options));
  enum class Control { Action, Choice, Switch, Number };
  struct MenuRow { MenuId id; Control control; SDL_FRect r; };
 -struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
-+static constexpr int menu_page_size = 8;
 +struct MenuLayout {
-+    SDL_FRect panel{}, back_button{}, restart_button{}, previous{}, next{};
++    SDL_FRect panel{}, back_button{}, restart_button{};
 +    float u;
-+    int first;
++    int column_rows;
 +    std::vector<MenuRow> rows;
 +};
 +#include "pause_theme.h"
- 
+
  static bool g_menu_open, g_quitting, g_video_options;
-@@ -662,4 +669,5 @@
+-static std::optional<MenuId> options_page;
++static bool game_options;
+ static std::bitset<std::size(enhanced::options)> pending_enhancements;
  #include "state_shortcuts.inc"
  #include "practise_menu.inc"
 +static bool pause_music_available, pause_board_open;
  static int g_video_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
-@@ -760,6 +768,11 @@
-     case M_BUG_FIXES: return "Bug fixes";
-     case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
-+    case M_LOAD_PREVIOUS: return "Load previous save in slot";
+
+@@ -755,15 +763,18 @@
+ static const char* menu_label(MenuId id) {
+     switch (id) {
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
+-    case M_ONLINE_RANKINGS: return "Online leaderboards";
++    case M_ONLINE_RANKINGS: return "Show rankings in game";
+     case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
+         return enhanced::options[id - M_BONUS_STEP].label;
+-    case M_BUG_FIXES: return "Bug fixes";
+-    case M_EXPERIMENTAL: return enhanced::active ? "Enhancements" : "Experimental";
++
++    case M_GAME_OPTIONS: return "Game settings";
++    case M_LOAD_PREVIOUS: return "Load previous save";
 +    case M_SCORE_BOARD: return "Online leaderboard";
-+    case M_MENU_MUSIC: return "Menu music";
-+    case M_LOADOUT: return "Starting loadout";
-+    case M_LOADOUT_DONE: return "Done";
++    case M_MENU_MUSIC: return "Music while paused";
      case M_SHIP: return "Ship";
 -    case M_PRACTISE_SETUP: return "Practise";
 +    case M_PRACTISE_SETUP: return "Practise setup";
      case M_SECTION: return "Start at";
-     case M_AFTER_SECTION: return "After section";
-@@ -800,15 +812,18 @@
+-    case M_AFTER_SECTION: return "After section";
++    case M_AFTER_SECTION: return "After clearing the section";
+     case M_BEGIN_STAGE: return practise_options.boss ? "Start selected boss" : "Start selected stage";
+     case M_CANCEL_WAIT: return "Cancel practise";
+     case M_SLOT: return slot_filled ? "Save slot (occupied)" : "Save slot (empty)";
+@@ -774,112 +785,108 @@
+     case M_CONTROLS: return "Controls";
+     case M_RESUME: return "Keep playing";
+-    case M_VIDEO: return "Picture";
++    case M_VIDEO: return "Picture & sound";
+     case M_WINDOW_MODE: return "Window";
+     case M_EARLY_SPRITES: return early_lag_label;
+-    case M_PREVIEW_SPRITES: return "Preview combat sprites";
++    case M_PREVIEW_SPRITES: return "Show player movement early";
+     case M_CRT: return "TV filter";
+-    case M_RANK: return "Show difficulty";
+-    case M_RANK_LOCATION: return "Rank HUD location";
++    case M_RANK: return "Rank HUD";
++    case M_RANK_LOCATION: return "Rank HUD position";
+     case M_OUBU: return "Fourth ship (Obu)";
+-    case M_LANGUAGE: return "Language (restart required)";
++    case M_LANGUAGE: return "Game language";
+     case M_PICTURE_SCALE: return "Picture size";
+-    case M_VSYNC: return "Screen sync";
++    case M_VSYNC: return "Vertical sync (VSync)";
+     case M_REFLEX: return "NVIDIA Reflex";
+-    case M_SAVES: return "Save files";
+-    case M_RESTART: return options_page ? "Restart to apply changes" : "Restart game";
++    case M_SAVES: return "Open save files";
++    case M_RESTART: return game_options ? "Restart to apply changes" : "Restart game";
+     case M_SWITCH_EDITION: return roster::arcade ? "Play Sega Saturn" :
+         terra_session::other_enhanced ? terra_play_label.c_str() : "Play ST-V Arcade";
+     case M_ARCADE_VARIANT: return (enhanced::active || (!roster::arcade && terra_session::other_enhanced)) ?
+         "Play ST-V Arcade" : terra_play_label.c_str();
+-    case M_NO_SLOWDOWN: return "No slowdown";
++    case M_NO_SLOWDOWN: return "Prevent arcade slowdown";
+     case M_QUIT: return "Quit";
+     }
+     return "";
++}
++
 +static bool show_restart_to_apply() {
 +    return !controls::active && !pause_board_open && !practise_screen && !g_video_options &&
 +           (pending_enhancements.any() || terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
-+}
-+
+ }
+
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
--    if (practise_screen) {
-+    if (practise_loadout) {
-+        for (const auto& row : practise_rows)
-+            if (row.id != M_STAGE) items.push_back({row.id, Control::Number});
-+        items.push_back({M_LOADOUT_DONE, Control::Action});
-+    } else if (practise_screen) {
+     if (practise_screen) {
          if (!practise::preparing()) {
 -            for (const auto& row : practise_rows) {
 -                items.push_back({row.id, Control::Number});
@@ -79,78 +128,105 @@
 -            }
 -            items.push_back({M_AFTER_SECTION, Control::Choice});
 -            items.push_back({M_BEGIN_STAGE, Control::Action});
-+            items = {{M_STAGE, Control::Number}, {M_SECTION, Control::Choice},
-+                     {M_SHIP, Control::Choice}, {M_LOADOUT, Control::Action},
-+                     {M_AFTER_SECTION, Control::Choice}, {M_BEGIN_STAGE, Control::Action}};
-             if (player_state::practising) items.push_back({M_RETRY, Control::Action});
-             else if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
-@@ -839,12 +853,17 @@
-                  {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
-         if (enhanced::active) items.push_back({M_BUG_FIXES, Control::Action});
++            items = {{M_STAGE, Control::Number}, {M_SECTION, Control::Choice}, {M_SHIP, Control::Choice},
++                     {M_START_RANK, Control::Number}, {M_POWER, Control::Number}, {M_BOMBS, Control::Number},
++                     {M_LIVES, Control::Number}, {M_AFTER_SECTION, Control::Choice}, {M_BEGIN_STAGE, Control::Action}};
+             if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
+         }
+-    } else if (options_page) {
++    } else if (game_options) {
++        items = {{M_LANGUAGE, Control::Choice}, {M_NO_SLOWDOWN, Control::Switch}};
+         if (enhanced::active) {
+-            const auto section = *options_page == M_BUG_FIXES ? enhanced::Section::BugFixes : enhanced::Section::Enhancements;
+-            for (int id = M_BONUS_STEP; id <= M_SATURN_BULLETS; ++id) {
+-                if (enhanced::options[id - M_BONUS_STEP].section == section)
+-                    items.push_back({MenuId(id), Control::Switch});
+-            }
+-        }
+-        if (*options_page == M_EXPERIMENTAL) {
+-            if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+-            items.push_back({M_ONLINE_RANKINGS, Control::Switch});
+-        }
+-        if (pending_enhancements.any()) items.push_back({M_RESTART, Control::Action});
++            for (MenuId id : {M_SATURN_MUSIC, M_SATURN_BULLETS, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK})
++                items.push_back({id, Control::Switch});
++        }
++        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
++        items.push_back({M_ONLINE_RANKINGS, Control::Switch});
++        if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (g_video_options) {
+         items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+                  {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}, {M_RANK, Control::Choice},
+                  {M_RANK_LOCATION, Control::Choice}, {M_EARLY_SPRITES, Control::Switch}};
+         if (terra_early_sprites) items.push_back({M_PREVIEW_SPRITES, Control::Switch});
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
++        if (pause_music_available) items.push_back({M_MENU_MUSIC, Control::Switch});
+     } else {
+         items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
+-                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
+-        if (enhanced::active) items.push_back({M_BUG_FIXES, Control::Action});
 -        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
-         if (player_state::practising) {
-             items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
++                 {M_CONTROLS, Control::Action}, {M_GAME_OPTIONS, Control::Action}};
+         if (practise::phase == practise::Phase::Playing) {
+             items.insert(items.begin() + 1, {M_RETRY, Control::Action});
 -        } else if (player_state::available() && practise::phase == practise::Phase::Off) {
 -            items.insert(items.begin() + 1, {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
 +        }
 +        if (player_state::slots_available()) {
-+            auto slots = items.insert(items.begin() + (player_state::practising ? 3 : 1), {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
++            auto slots = items.insert(items.begin() + (player_state::practising ? 2 : 1), {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
                                               {M_LOAD_POINT, Control::Action}});
+-        }
 +            if (!previous_slot_description.empty())
 +                items.insert(slots + 3, {M_LOAD_PREVIOUS, Control::Action});
-         }
++        }
 +        if (practise_available()) items.insert(items.begin() + 1, {M_PRACTISE_SETUP, Control::Action});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
+-        items.push_back({M_NO_SLOWDOWN, Control::Switch});
 +        items.push_back({M_SCORE_BOARD, Control::Action});
-+        if (pause_music_available) items.push_back({M_MENU_MUSIC, Control::Switch});
-         items.push_back({M_NO_SLOWDOWN, Control::Switch});
          items.push_back({M_RESTART, Control::Action});
-@@ -853,20 +869,31 @@
+         if (terra_session::other_installed) items.push_back({M_SWITCH_EDITION, Control::Action});
+         if (roster::arcade || terra_session::other_installed) items.push_back({M_ARCADE_VARIANT, Control::Action});
          items.push_back({M_QUIT, Control::Action});
      }
 -    constexpr float pad = 24, header = 48, row = 48, gap = 8;
 -    constexpr float width = 552;
 -    const float height = 2 * pad + header + items.size() * (row + gap) - gap;
 -    const float u = std::min({display_scale(), .94f * g_out_w / width, .94f * g_out_h / height});
-+    constexpr float width = 744, pad = 18, header = 84, row = 46, pitch = 50, footer = 66;
-+    const int count = int(items.size());
-+    const int visible = std::min(menu_page_size, count);
-+    const float height = header + std::max(1, visible) * pitch + footer;
-+    // Use the actual output pixels. A high-resolution fullscreen window can grow with its screen.
-+    const float u = std::min(.94f * g_out_w / width, .94f * g_out_h / (header + menu_page_size * pitch + footer));
++    constexpr float height = 560, header = 70, pad = 16, pitch = 38, gap = 4;
      MenuLayout l{};
++    const float u = std::min(.97f * g_out_w / 730.f, .97f * g_out_h / height);
++    if (u <= 0) return l;
++    const float width = std::min(.97f * g_out_w / u, 1060.f);
      l.u = u;
-+    l.first = std::clamp(g_menu_at, 0, std::max(0, count - 1)) / menu_page_size * menu_page_size;
      l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
 -    const float x = l.panel.x + pad * u;
 -    float y = l.panel.y + pad * u;
 -    l.title_y = y + 16 * u;
-     if (options_page || g_video_options || practise_screen)
+-    if (options_page || g_video_options || practise_screen)
 -        l.back_button = {l.panel.x + (width - pad - 80) * u, y, 80 * u, 32 * u};
 -    y += header * u;
 -    for (auto [id, control] : items) {
 -        l.rows.push_back({id, control, {x, y, (width - 2 * pad) * u, row * u}});
 -        y += (row + gap) * u;
-+        l.back_button = {l.panel.x + (width - pad - 88) * u, l.panel.y + 24 * u, 88 * u, 40 * u};
++    if (game_options || g_video_options || practise_screen)
++        l.back_button = {l.panel.x + (width - pad - 80) * u, l.panel.y + 17 * u, 80 * u, 34 * u};
 +    if (show_restart_to_apply()) {
-+        const float right = l.back_button.w ? l.back_button.x - 10 * u : l.panel.x + (width - pad) * u;
-+        l.restart_button = {right - 228 * u, l.panel.y + 24 * u, 228 * u, 40 * u};
++        const float right = l.back_button.w ? l.back_button.x - 8 * u : l.panel.x + (width - pad) * u;
++        l.restart_button = {right - 188 * u, l.panel.y + 17 * u, 188 * u, 34 * u};
 +    }
-+    if (count > menu_page_size) {
-+        float y = l.panel.y + (height - 51) * u;
-+        l.previous = {l.panel.x + (width - pad - 123) * u, y, 36 * u, 36 * u};
-+        l.next = {l.panel.x + (width - pad - 36) * u, y, 36 * u, 36 * u};
-+    }
++    const int count = int(items.size());
++    const bool split = count > 11;
++    l.column_rows = split ? (count + 1) / 2 : count;
++    const float column_width = split ? (width - 3 * pad) / 2 : width - 2 * pad;
 +    for (int i = 0; i < count; ++i) {
-+        SDL_FRect rect{};
-+        if (i >= l.first && i < l.first + menu_page_size)
-+            rect = {l.panel.x + pad * u, l.panel.y + (header + (i - l.first) * pitch) * u,
-+                    (width - 2 * pad) * u, row * u};
-+        l.rows.push_back({items[i].first, items[i].second, rect});
++        const float x = pad + (i / l.column_rows) * (column_width + pad);
++        const float y = header + (i % l.column_rows) * pitch;
++        l.rows.push_back({items[i].first, items[i].second,
++                          {l.panel.x + x * u, l.panel.y + y * u, column_width * u, (pitch - gap) * u}});
      }
      return l;
-@@ -874,14 +901,6 @@
- 
+ }
+
  static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
 -    float w = r.control == Control::Switch ? 52 * l.u : ((r.id == M_CRT || r.id == M_RANK || r.id == M_PICTURE_SCALE) ? 0.70f : 0.58f) * r.r.w;
 -    if (r.id == M_WINDOW_MODE || r.id == M_SHIP) w = 0.70f * r.r.w;
@@ -162,28 +238,33 @@
 -    SDL_FRect a = control_area(l, r);
 -    float w = a.w / choice_count(r.id);
 -    return {a.x + i * w, a.y, w, a.h};
-+    const float w = (r.control == Control::Switch ? 78 : 268) * l.u;
++    const float w = std::min((r.control == Control::Switch ? 64 : 222) * l.u, r.r.w * .52f);
 +    return {r.r.x + r.r.w - w - 8 * l.u, r.r.y + 4 * l.u, w, r.r.h - 8 * l.u};
  }
- 
-@@ -890,5 +909,5 @@
+
+ static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+@@ -891,7 +898,7 @@
  static void menu_close() {
      controls::active = false;
--    practise_screen = false;
-+    practise_screen = practise_loadout = false;
-     options_page.reset();
+     practise_screen = false;
+-    options_page.reset();
++    game_options = false;
      g_video_options = false;
-@@ -898,4 +917,9 @@
- 
- static void menu_back() {
-+    if (practise_loadout) {
-+        practise_loadout = false;
-+        g_menu_at = loadout_parent_row;
-+        return;
-+    }
-     if (practise_screen) {
-         practise_screen = false;
-@@ -947,4 +971,13 @@
+     g_menu_open = false;
+     for (auto& h : g_held_over) h = 0xFFFF;
+@@ -904,8 +911,8 @@
+         else menu_close();
+         return;
+     }
+-    if (options_page || g_video_options) {
+-        options_page.reset();
++    if (game_options || g_video_options) {
++        game_options = false;
+         g_video_options = false;
+         g_menu_at = g_video_parent_row;
+     } else menu_close();
+@@ -947,15 +954,30 @@
+     // Only successful changes flip the bit. A second change restores the boot setting.
      pending_enhancements.flip(index);
  }
 +static void set_menu_music(bool enabled) {
@@ -197,42 +278,46 @@
 +
  static void menu_activate(MenuId id) {
      switch (id) {
-@@ -953,7 +986,19 @@
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
+         step_number(id, 1);
          break;
      case M_SHIP: case M_SECTION: case M_AFTER_SECTION: choose(id, choice_at(id) + 1); break;
-+    case M_LOADOUT:
-+        loadout_parent_row = g_menu_at;
-+        practise_loadout = true;
-+        g_menu_at = 0;
-+        break;
 +    case M_LOAD_PREVIOUS:
 +        if (player_state::load_previous(current_slot())) menu_close();
 +        break;
 +    case M_SCORE_BOARD: pause_board_open = true; break;
 +    case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
-+    case M_LOADOUT_DONE: menu_back(); break;
      case M_PRACTISE_SETUP: open_practise(); break;
      case M_BEGIN_STAGE:
          if (practise::start(practise_options)) menu_close();
 +        else host_notify("Practise is unavailable", "Try again from the title or during a stage.");
          break;
      case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
-@@ -1014,4 +1056,14 @@
+     case M_SLOT: step_slot(1); break;
+@@ -970,8 +992,8 @@
+         if (player_state::request(action, current_slot())) menu_close();
+         break;
+     }
+-    case M_EXPERIMENTAL: case M_BUG_FIXES:
+-        options_page = id;
++    case M_GAME_OPTIONS:
++        game_options = true;
+         g_video_parent_row = g_menu_at;
+         g_menu_at = 0;
+         break;
+@@ -1014,6 +1036,10 @@
+
  static void menu_tap(float x, float y) {
      MenuLayout l = menu_layout();
 +    if (l.restart_button.w && inside(l.restart_button, x, y)) {
 +        menu_activate(M_RESTART);
 +        return;
 +    }
-+    if (inside(l.previous, x, y) || inside(l.next, x, y)) {
-+        const int pages = (int(l.rows.size()) + menu_page_size - 1) / menu_page_size;
-+        const int delta = inside(l.next, x, y) ? 1 : -1;
-+        g_menu_at = ((l.first / menu_page_size + delta + pages) % pages) * menu_page_size;
-+        return;
-+    }
      if (inside(l.back_button, x, y)) {
          menu_back();
-@@ -1030,6 +1082,5 @@
+         return;
+@@ -1030,8 +1056,7 @@
+             static constexpr int steps[] = {-10, -1, 0, 1, 10};
              step_number(r.id, steps[part + (wide ? 0 : 1)]);
          } else if (r.control == Control::Choice && inside(a, x, y)) {
 -            for (int k = 0; k < choice_count(r.id); ++k)
@@ -240,7 +325,9 @@
 +            choose(r.id, choice_at(r.id) + (x < a.x + a.w / 2 ? -1 : 1));
          } else menu_activate(r.id);
          return;
-@@ -1068,11 +1119,13 @@
+     }
+@@ -1068,18 +1093,24 @@
+ static void on_menu_key(int dy, bool activate, bool back, int dx) {
      MenuLayout l = menu_layout();
      int n = (int)l.rows.size();
 +    if (back) { menu_back(); return; }
@@ -256,7 +343,18 @@
 +    else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
      else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
      else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
-@@ -1131,4 +1184,8 @@
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+     else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
++    else if (dx && l.column_rows < n) {
++        const int column = dx > 0 ? 1 : 0;
++        g_menu_at = std::min(n - 1, g_menu_at % l.column_rows + column * l.column_rows);
++    }
+     else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
+ }
+
+@@ -1130,6 +1161,10 @@
+             }
              break;
          }
 +        if (k == SDL_SCANCODE_R && !e.key.repeat && show_restart_to_apply()) {
@@ -265,7 +363,9 @@
 +        }
          if (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN) {
              step_focused_range(k == SDL_SCANCODE_PAGEUP ? -10 : 10);
-@@ -1150,4 +1203,12 @@
+             break;
+@@ -1150,6 +1185,14 @@
+             }
              break;
          }
 +        if (b == SDL_GAMEPAD_BUTTON_NORTH && show_restart_to_apply()) {
@@ -278,7 +378,9 @@
 +        }
          if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
              step_focused_range(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
-@@ -1160,4 +1221,10 @@
+             break;
+@@ -1160,6 +1203,12 @@
+                     b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? 1 : 0);
          break;
      }
 +    case SDL_EVENT_MOUSE_WHEEL:
@@ -289,9 +391,11 @@
 +        break;
      case SDL_EVENT_MOUSE_BUTTON_DOWN:
          if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
-@@ -1280,71 +1347,5 @@
+             controls::last_pad = 0;
+@@ -1280,73 +1329,7 @@
+                      0.07f * l.menu_r, rgba(1, 1, 1, 0.8f));
  }
- 
+
 -static void draw_menu() {
 -    if (controls::active) { controls::draw(); return; }
 -    const SDL_FColor panel = rgba(0.09f, 0.1f, 0.13f, 0.97f), row = rgba(0.15f, 0.16f, 0.2f, 1), well = rgba(0.1f, 0.11f, 0.14f, 1);
@@ -360,23 +464,26 @@
 -}
 -
 +#include "pause_view.inc"
- 
+
  // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
-@@ -1431,4 +1432,6 @@
+ // run is getting to and how far it has got.
+@@ -1444,21 +1427,27 @@
+     if (playing) reflex::after_present();
  }
- 
+
 +#include "pause_music.h"
 +
  // The menu, open until it is closed; the game waits.
  static void menu_loop() {
-@@ -1436,4 +1439,6 @@
+     if (g_audio) SDL_PauseAudioStreamDevice(g_audio);
      ++g_host_paused;
      Clock::time_point t = Clock::now();
 +    PauseMusic music;
 +    pause_music_available = g_audio && music.open(g_cfg.cue, g_settings.number("audio", "volume"));
      while (g_menu_open) {
          SDL_Event e;
-@@ -1442,8 +1447,10 @@
+         {
+             HostCall in("SDL_PollEvent");
              while (SDL_PollEvent(&e)) on_event(e);
          }
 +        if (pause_music_available) music.pump(g_settings.flag("audio", "menu_music"));
@@ -387,10 +494,11 @@
 +    music.stop();
      g_base += Clock::now() - t;
      --g_host_paused;
+     if (g_audio) SDL_ResumeAudioStreamDevice(g_audio);
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -56,4 +56,5 @@
- 
+
  [audio]
 +menu_music = true
  ; percent

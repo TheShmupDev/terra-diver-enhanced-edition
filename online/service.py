@@ -263,10 +263,10 @@ def app(env, start):
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
             if path in ("/", "/games/terra-diver-enhanced-edition"):
-                filters = {k: v[0] for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "page")}
+                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver-enhanced-edition"
-                    location = route + "?" + urlencode(filters) + "#rankings"
+                    location = route + "?" + urlencode(filters, doseq=True) + "#rankings"
                     return reply(start, "302 Found", headers=[("Location", location)])
             if path in ("/", "/poll"):
                 voter, headers = poll.ballot(db, env)
@@ -291,7 +291,7 @@ def app(env, start):
                     raise ValueError("Unknown edition or ship.")
                 # Pilot names are printable ASCII and cannot contain tabs or newlines.
                 extended = filters.get("format") == ["2"] or version == "enhanced"
-                rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", ["all"])[0],
+                rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", []),
                                            difficulty=filters.get("difficulty", ["all"])[0])
                 if filters.get("format") == ["single-credit"]:
                     levels = filters.get("levels") == ["1"]

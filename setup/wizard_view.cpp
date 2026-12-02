@@ -36,7 +36,7 @@ void Wizard::draw() {
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool first_setup = page == Page::Files && (!playable || quick_install);
     const bool entry = editing_name || choosing_path;
-    const bool navigation = !busy && !capturing_control() && !back_owned &&
+    const bool navigation = (!busy || editing_name) && !capturing_control() && !back_owned &&
         !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
     const bool back = navigation && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false));
@@ -115,6 +115,7 @@ void Wizard::draw() {
     case Page::Ready: ready_page(); break;
     case Page::GameSettings: game_settings_page(); break;
     case Page::LeaderboardSettings:
+        ImGui::SeparatorText("Leaderboard settings");
         score_setup();
         if (!feedback.empty()) body_text(feedback, accent);
         break;

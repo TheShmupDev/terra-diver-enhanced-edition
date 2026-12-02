@@ -105,7 +105,7 @@
 +
  void agent_poll() {
      if (g_cfg.agent_fd < 0 || sat_vblanks() < g_until) return;
-@@ -116,5 +120,32 @@
+@@ -116,5 +120,31 @@
              return;
          }
 -        if (cmd == "sample-phase") {
@@ -131,8 +131,7 @@
 +            args >> name >> slot;
 +            using player_state::Action;
 +            Action action = name == "save" ? Action::Save : name == "load" ? Action::Load :
-+                name == "practise" ? Action::Practise : name == "retry" ? Action::Retry :
-+                name == "finish" ? Action::Finish : Action::None;
++                name == "retry" ? Action::Retry : Action::None;
 +            const bool accepted = name == "previous" ? player_state::load_previous(slot) :
 +                action != Action::None && player_state::request(action, slot);
 +            say(accepted ? "ok" : "error unavailable");
@@ -264,7 +263,7 @@
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 -enum class Control { Action, Choice, Switch };
-+enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_PRACTISE, M_RETRY, M_FINISH, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
++enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT };
 +enum class Control { Action, Choice, Switch, Number };
  struct MenuRow { MenuId id; Control control; SDL_FRect r; };
  struct MenuLayout { SDL_FRect panel, back_button; float u; float title_y; std::vector<MenuRow> rows; };
@@ -307,7 +306,7 @@
 +    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
      if (id == M_WINDOW_MODE) {
          terra_window::select(static_cast<terra_window::Mode>(i));
-@@ -680,4 +728,18 @@
+@@ -680,4 +728,16 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
@@ -321,9 +320,7 @@
 +    case M_SLOT: return slot_filled ? "Save slot (occupied)" : "Save slot (empty)";
 +    case M_SAVE_POINT: return slot_filled ? "Save state (overwrite)" : "Save state";
 +    case M_LOAD_POINT: return "Load state";
-+    case M_PRACTISE: return "Practise from here";
 +    case M_RETRY: return "Retry practise point";
-+    case M_FINISH: return "Finish practise and return to run";
      case M_CONTROLS: return "Controls";
      case M_RESUME: return "Keep playing";
 @@ -689,5 +752,5 @@
@@ -333,7 +330,7 @@
 +    case M_LANGUAGE: return "Language (restart required)";
      case M_PICTURE_SCALE: return "Picture size";
      case M_VSYNC: return "Screen sync";
-@@ -701,5 +764,23 @@
+@@ -701,5 +764,20 @@
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
 -    if (g_video_options) {
@@ -348,11 +345,8 @@
 +            }
 +            items.push_back({M_AFTER_SECTION, Control::Choice});
 +            items.push_back({M_BEGIN_STAGE, Control::Action});
-+            if (player_state::practising) items.push_back({M_RETRY, Control::Action});
-+            else if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
-+            else if (player_state::can_capture()) items.push_back({M_PRACTISE, Control::Action});
++            if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
 +        }
-+        if (player_state::practising) items.push_back({M_FINISH, Control::Action});
 +    } else if (experimental_screen) {
 +        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
 +    } else if (g_video_options) {
@@ -365,8 +359,8 @@
 -        if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
 +                 {M_CONTROLS, Control::Action}, {M_LANGUAGE, Control::Choice}, {M_EXPERIMENTAL, Control::Action}};
 +        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
-+        if (player_state::practising) {
-+            items.insert(items.begin() + 1, {{M_RETRY, Control::Action}, {M_FINISH, Control::Action}});
++        if (practise::phase == practise::Phase::Playing) {
++            items.insert(items.begin() + 1, {M_RETRY, Control::Action});
 +        } else if (player_state::available() && practise::phase == practise::Phase::Off) {
 +            items.insert(items.begin() + 1, {{M_SLOT, Control::Number}, {M_SAVE_POINT, Control::Action},
 +                                             {M_LOAD_POINT, Control::Action}});
@@ -414,7 +408,7 @@
 +        experimental_screen = false;
          g_video_options = false;
          g_menu_at = g_video_parent_row;
-@@ -778,4 +877,30 @@
+@@ -778,4 +877,29 @@
  static void menu_activate(MenuId id) {
      switch (id) {
 +    case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
@@ -427,14 +421,13 @@
 +        break;
 +    case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
 +    case M_SLOT: step_slot(1); break;
-+    case M_SAVE_POINT: case M_LOAD_POINT: case M_PRACTISE: case M_RETRY: case M_FINISH: {
++    case M_SAVE_POINT: case M_LOAD_POINT: case M_RETRY: {
 +        if (id == M_LOAD_POINT && !slot_filled) {
 +            host_notify("This save slot is empty", "Select an occupied slot to load.");
 +            break;
 +        }
 +        using player_state::Action;
-+        Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load :
-+                        id == M_PRACTISE ? Action::Practise : id == M_RETRY ? Action::Retry : Action::Finish;
++        Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load : Action::Retry;
 +        if (player_state::request(action, current_slot())) menu_close();
 +        break;
 +    }

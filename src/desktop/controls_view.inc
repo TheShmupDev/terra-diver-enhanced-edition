@@ -17,23 +17,23 @@ static void draw() {
     auto button = [&](SDL_FRect r, const std::string& value, bool chosen) {
         if (chosen) ui_fill_rounded({r.x - layout.u, r.y - layout.u, r.w + 2 * layout.u, r.h + 2 * layout.u}, 6 * layout.u, outline);
         ui_fill_rounded(r, 5 * layout.u, chosen ? focus : field);
-        label(r, value, 20, ink, chosen);
+        label(r, value, 17, ink, chosen);
     };
     label(layout.box(19, 15, 200, 36), "Controls", 25, ink, true, true);
     button(layout.back_button(), quick.active() || mode == Mode::Listen ? "Cancel" : "Back to game",
            selected_row == back_row);
     if (quick.active()) {
-        label(layout.box(24, 178, 632, 40), "Quick Setup", 25, ink, true);
-        label(layout.box(24, 230, 632, 64), quick.prompt(), 34, outline, true);
+        label(layout.dialog(24, 178, 632, 40), "Quick Setup", 25, ink, true);
+        label(layout.dialog(24, 230, 632, 64), quick.prompt(), 34, outline, true);
         const char* hint = !quick.step ? "Press a key or use your controller." :
                            quick.gamepad ? "Use the same controller." : "Press a key.";
-        label(layout.box(24, 309, 632, 36), hint, 18, ink, false);
-        label(layout.box(24, 361, 632, 36), notice, 17, muted, false);
+        label(layout.dialog(24, 309, 632, 36), hint, 18, ink, false);
+        label(layout.dialog(24, 361, 632, 36), notice, 17, muted, false);
         return;
     }
     button(layout.quick_button(), "Quick Setup", selected_row == quick_row);
-    label(layout.box(19, 52, 200, 32), "Action", 15, muted, true, true);
-    label(layout.box(230, 52, 208, 32), "Keyboard (P1)", 16, ink, true);
+    label(layout.box(19, 44, 200, 30), "Action", 15, muted, true, true);
+    label(layout.box(230, 44, 208, 30), "Keyboard (P1)", 16, ink, true);
     const OpenPad* pad = selected();
     std::string device_name = "Connect a controller";
     if (pad) {
@@ -45,8 +45,8 @@ static void draw() {
         button(layout.device_button(), device_name, selected_row == -1);
     else
         label(layout.device_button(), device_name, 16, pad ? ink : muted, true);
-    for (int i = layout.page * Layout::per_page; i < std::min(count, (layout.page + 1) * Layout::per_page); ++i) {
-        label(layout.row(i, 19, 203), action_label(i), 20, selected_row == i ? outline : ink, selected_row == i, true);
+    for (int i = layout.page * layout.per_page; i < std::min(count, (layout.page + 1) * layout.per_page); ++i) {
+        label(layout.row(i, 19, 203), action_label(i), 17, selected_row == i ? outline : ink, selected_row == i, true);
         for (bool is_pad : {false, true}) {
             if (is_pad && keyboard_only(i)) {
                 label(layout.cell(i, true), "Keyboard only", 16, muted, false);
@@ -63,23 +63,26 @@ static void draw() {
             button(layout.cell(i, is_pad), value, chosen);
         }
     }
-    button(layout.page_button(false), "‹", false);
-    button(layout.page_button(true), "›", false);
-    label(layout.box(66,403,84,36), std::to_string(layout.page + 1) + " / " + std::to_string(Layout::pages), 19, ink, true);
+    if (layout.pages > 1) {
+        button(layout.page_button(false), "‹", false);
+        button(layout.page_button(true), "›", false);
+        label(layout.box(66, layout.footer, 84, 34), std::to_string(layout.page + 1) + " / " +
+              std::to_string(layout.pages), 17, ink, true);
+    }
     button(layout.reset(false), "Reset keyboard", selected_row == count && !controller);
     button(layout.reset(true), "Reset controller", selected_row == count && controller);
     std::string hint = notice;
     if (hint.empty() && mode == Mode::Listen) hint = std::string("Assign ") + action_label(selected_row) + ".";
-    if (hint.empty()) hint = "Move up or down for more bindings. Select one to change it.";
-    label(layout.box(19, 447, 637, 32), hint, 18, muted, false, true);
+    if (hint.empty()) hint = "Select a binding to change it.";
+    label(layout.box(19, layout.footer + 39, 637, 32), hint, 18, muted, false, true);
     if (mode != Mode::Reset && mode != Mode::Swap) return;
     SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, .68f);
     SDL_RenderFillRect(g_ren, &layout.panel);
-    ui_fill_rounded(layout.box(104, 218, 472, 165), 12 * layout.u, panel);
+    ui_fill_rounded(layout.dialog(104, 218, 472, 165), 12 * layout.u, panel);
     const bool swap = mode == Mode::Swap;
-    label(layout.box(116, 237, 448, 36), swap ? "Swap bindings?" :
+    label(layout.dialog(116, 237, 448, 36), swap ? "Swap bindings?" :
           controller ? "Reset this controller?" : "Reset the keyboard?", 22, ink, true);
-    label(layout.box(116, 277, 448, 29), swap ? std::string("Already used for ") + action_label(conflict_row) + "."
+    label(layout.dialog(116, 277, 448, 29), swap ? std::string("Already used for ") + action_label(conflict_row) + "."
                                                : "Use the original buttons again.", 16, muted, false);
     button(layout.confirm(false), "Cancel", !confirm_change);
     button(layout.confirm(true), swap ? "Swap" : "Reset", confirm_change);

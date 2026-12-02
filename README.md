@@ -12,7 +12,7 @@ Unzip the kit and install the launcher. Open the launcher, choose **Download**, 
 
 ## Arcade scoring fixes
 
-Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. All three bomb fixes start on. You can switch each one under **Esc → Bug fixes** and restart to apply it.
+Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. The Saturn music mix and all three bomb fixes start on. You can switch each one under **Esc → Game settings** and restart to apply it.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.
@@ -20,12 +20,12 @@ Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds.
 
 ## Play features
 
-- **Live rank graph.** Turn it on under **Esc → Picture** to see the game’s hidden difficulty rise and fall as you play.
+- **Live rank graph.** Choose **Esc → Picture & sound → Rank HUD → Both** to see the current rank and its graph during play and replays.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
-- **Slowdown toggle.** Original slowdown is on by default. Choose **Esc → No slowdown** to keep combat running at one game update per refresh during busy fights.
+- **Slowdown toggle.** Original slowdown is on by default. Choose **Esc → Game settings → Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
 - **Practise and save states.** Press **F2** to choose a stage or boss and **F3** to retry. Save just before a pattern with **F5** and reload with **F8**. Each edition and ship variant has 100 slots.
 - **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.
 - **Verified leaderboards.** Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Choose **Watch** beside a score in the launcher to see the run.

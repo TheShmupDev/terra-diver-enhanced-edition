@@ -188,20 +188,12 @@ static bool read_slot(bool previous) {
 static void capture_here() {
     if (sat_in_interrupt() || !player_slave_parked() || !can_capture()) return;
     capture = nullptr;
-    const Action action = pending;
     pending = Action::None;
     serializing = true;
-    if (action == Action::Practise) {
-        dump(checkpoint);
-        practising = true;
-        practise::mark_section();
-        notice("Practise mode", "Open Practise to retry this point.");
-    } else {
-        std::vector<uint8_t> bytes;
-        dump(bytes);
-        if (write_slot(bytes)) notice("Saved to slot " + std::to_string(selected_slot));
-        else notice("Could not save state", "Check free space, write access and other open games.");
-    }
+    std::vector<uint8_t> bytes;
+    dump(bytes);
+    if (write_slot(bytes)) notice("Saved to slot " + std::to_string(selected_slot));
+    else notice("Could not save state", "Check free space, write access and other open games.");
     serializing = false;
 }
 
@@ -224,25 +216,24 @@ static void training_state(State& s) {
 
 static bool request_state(Action action, int slot, bool previous) {
     if (!available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
-    if ((action == Action::Retry || action == Action::Finish) && !practising) return false;
-    if (action == Action::Practise && practising) return false;
+    if (action == Action::Retry && practise::phase != practise::Phase::Playing) return false;
     if ((action == Action::Save || action == Action::Load) && !slots_available()) return false;
     if (practise::phase == practise::Phase::Waiting && !practising) return false;
-    if (practise::preparing() && action != Action::Finish) return false;
+    if (practise::preparing()) return false;
     selected_slot = slot;
     if (action == Action::Load && !read_slot(previous)) {
         notice("Could not load slot " + std::to_string(slot), "The slot is empty, damaged or incompatible.");
         return false;
     }
-    if (action == Action::Save || action == Action::Practise) {
+    if (action == Action::Save) {
         if (!can_capture()) {
             notice("Start a stage first", "You can capture a point during gameplay.");
             return false;
         }
         capture = capture_here;
     }
-    if (action == Action::Retry || action == Action::Finish) capture = nullptr;
-    if (action == Action::Load || action == Action::Practise) end_ranked_play();
+    if (action == Action::Retry) capture = nullptr;
+    if (action == Action::Load) end_ranked_play();
     requested_at = sat_vblanks();
     pending = action;
     loading_previous = previous;
@@ -258,9 +249,18 @@ static void poll() {
         request(Action::Retry);
     const bool seeking = practise::phase == practise::Phase::SeekingBoss;
     if (practise::preparing() && pending == Action::None &&
-        ((seeking && !can_capture()) || sat_vblanks() - practise::load_field > (seeking ? 90000u : 1800u))) {
+        ((seeking && !can_capture()) || sat_vblanks() - practise::load_field > (seeking ? 3600u : 1800u))) {
         notice(seeking ? "Boss entrance could not be reached" : "Stage could not be loaded");
-        request(Action::Finish);
+        if (seeking) practise::protect_ships(false);
+        else st8(practise::spawn_bombs, practise::regular_spawn_bombs);
+        capture = nullptr;
+#ifndef TERRA_STATE_ARCADE
+        practise::boss_stage_start.clear();
+#endif
+        checkpoint.clear();
+        practising = false;
+        assisted = true;
+        practise::phase = practise::Phase::Off;
     }
     if (pending == Action::None) return;
     if (!capture && !sat_in_interrupt()) {
@@ -268,8 +268,10 @@ static void poll() {
         // Legacy snapshots predate the optional speed part.
         terra_timing::fast_combat = terra_timing::no_slowdown;
         g_going_back = pending == Action::Load ? &disk_state : &checkpoint;
-        if ((pending == Action::Finish || practise::changing_stage) && !practise::origin.empty())
-            g_going_back = &practise::origin;
+#ifndef TERRA_STATE_ARCADE
+        if (practise::changing_stage && !practise::boss_stage_start.empty())
+            g_going_back = &practise::boss_stage_start;
+#endif
         throw StateRewind{};
     }
     if (sat_vblanks() - requested_at > 180) {
@@ -281,27 +283,19 @@ static void poll() {
 
 uint32_t resume_game() {
     const char* loaded = loading_previous ? "Loaded previous save in slot " : "Loaded slot ";
-    if (pending == Action::Finish) {
-        practising = false;
-        checkpoint.clear();
-        practise::origin.clear();
-        practise::phase = practise::Phase::Off;
-        capture = nullptr;
-        notice("Returned to your run");
-    } else if (practise::changing_stage) {
+    if (practise::changing_stage) {
         practise::changing_stage = false;
         practise::phase = practise::Phase::Waiting;
         capture = practise::begin_stage;
     } else if (pending == Action::Retry) {
         notice("Practise point restarted");
-    } else if (practising) {
-        // Practise from here uses its checkpoint as the original run until
-        // the first change of drill. Retain it before replacing the retry point.
-        if (practise::origin.empty()) practise::origin = std::move(checkpoint);
-        checkpoint = std::move(disk_state);
-        practise::mark_section();
-        notice(loaded + std::to_string(selected_slot), "This is your new practise retry point.");
     } else {
+        practising = false;
+        practise::phase = practise::Phase::Off;
+#ifndef TERRA_STATE_ARCADE
+        practise::boss_stage_start.clear();
+#endif
+        checkpoint.clear();
         assisted = true;
         disk_state.clear();
         notice(loaded + std::to_string(selected_slot), "High scores are kept for this session only.");

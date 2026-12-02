@@ -33,7 +33,7 @@ def guide(platform=None):
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
             f'2. Open {TITLE}\nChoose Download. You can play Enhanced Edition as soon as the ST-V Arcade files are ready while Sega Saturn finishes downloading. Tick Include PS1 fourth ship before downloading to add Ōbu.\n'
             'Choose Japanese, Raizing English, or Full English under Game settings. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. During installation, Files shows your suggested public name and the option to turn off online highscores. The launcher sends new session highscores for verification when you reach rankings or leave the game. Change your name or opt out under Replays > Leaderboard settings.\n'
+            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Online highscores shares eligible scores and replays by default. During the download, select Edit name to change your public name or untick Online highscores to play privately. Change your name or opt out under Replays > Leaderboard settings.\n'
             'You can also select Play ST-V Arcade or Play Sega Saturn. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'

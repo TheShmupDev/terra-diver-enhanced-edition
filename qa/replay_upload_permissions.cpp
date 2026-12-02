@@ -55,8 +55,10 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Filtered leaderboard lost the edition rank or timing");
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
-        if (!fresh.ranked_by_default() || !fresh.leaderboard_name().empty() || !fresh.score_queue().empty())
-            throw std::runtime_error("Fresh setup must offer ranked play and ask for a name before recording");
+        fresh.initialize_leaderboard_defaults();
+        if (!setup::valid_board_name(fresh.leaderboard_name()) || fresh.score_queue().empty() ||
+            !fresh.online_enabled("score_uploads") || !fresh.online_enabled("replay_uploads"))
+            throw std::runtime_error("New players must have a public name, an upload queue and both uploads enabled");
         for (const std::string invalid : {"", "   ", "Pilot@home", "123456789012345678901"}) {
             try { fresh.save_leaderboard_profile(true, invalid); }
             catch (const std::runtime_error&) { continue; }
@@ -65,8 +67,11 @@ int main(int argc, char** argv) {
         fresh.save_leaderboard_profile(true, "First Pilot");
         const auto first_queue = fresh.score_queue();
         if (!fs::is_directory(first_queue) || fresh.online_enabled("leaderboards"))
-            throw std::runtime_error("Default ranked setup should enable submissions with the in-game overlay off");
+            throw std::runtime_error("Enabling online highscores should enable submissions with the in-game overlay off");
         setup::Preferences reopened(profile_file);
+        reopened.initialize_leaderboard_defaults();
+        if (reopened.score_queue() != first_queue || reopened.leaderboard_name() != "First Pilot")
+            throw std::runtime_error("Relaunch changed the existing leaderboard profile");
         reopened.set("online", "leaderboards", "true");
         reopened.save_leaderboard_profile(true, "New Pilot");
         setup::Preferences renamed(profile_file);
@@ -83,7 +88,8 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Pending replay did not use the updated public name");
         renamed.save_leaderboard_profile(false, "New Pilot");
         setup::Preferences opted_out(profile_file);
-        if (opted_out.ranked_by_default() || opted_out.online_enabled("leaderboards") ||
+        opted_out.initialize_leaderboard_defaults();
+        if (!opted_out.score_queue().empty() || opted_out.online_enabled("leaderboards") ||
             opted_out.online_enabled("replay_uploads") || opted_out.online_enabled("score_uploads") ||
             opted_out.leaderboard_name() != "New Pilot")
             throw std::runtime_error("Opt-out or saved name did not survive relaunch");
@@ -94,10 +100,11 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Enabling uploads also enabled the in-game overlay");
         setup::write_settings_file(profile_file, "[online]\nreplay_uploads=false\nboard_name=\n[replays]\npilot=Old Pilot\n");
         setup::Preferences legacy(profile_file);
-        if (legacy.ranked_by_default() || legacy.leaderboard_name() != "Old Pilot")
+        legacy.initialize_leaderboard_defaults();
+        if (!legacy.score_queue().empty() || legacy.leaderboard_name() != "Old Pilot")
             throw std::runtime_error("Setup lost the existing opt-out or pilot name");
         legacy.save_leaderboard_profile(false, "");
-        if (!legacy.leaderboard_name().empty() || legacy.ranked_by_default())
+        if (!legacy.leaderboard_name().empty() || !legacy.score_queue().empty())
             throw std::runtime_error("Local play must allow an empty name");
 
         check("", false);

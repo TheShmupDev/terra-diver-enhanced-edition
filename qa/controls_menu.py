@@ -142,19 +142,24 @@ def check(binary, cue, screenshot=None):
                         pad('+')
                         pad('+', slot=1)
                         wait_for(lambda: 'player 2' in log.read_text(), game, 5)
+                        bounds = win.get_geometry()
+                        per_page = 19 if bounds.height >= 540 and bounds.width >= 520 else 10
+                        footer = 80 + per_page * 25
+                        height = footer + 82
+                        scale = min(.97 * bounds.width / 680, .97 * bounds.height / height)
+                        width = min(.97 * bounds.width, 980 * scale)
+
                         def controls_click(x, y):
-                            bounds = win.get_geometry()
-                            scale = min(.96 * bounds.width / 680, .96 * bounds.height / 490)
-                            click(round((bounds.width - 680 * scale) / 2 + x * scale),
-                                  round((bounds.height - 490 * scale) / 2 + y * scale))
+                            click(round((bounds.width - width) / 2 + x * width / 680),
+                                  round((bounds.height - height * scale) / 2 + y * scale))
 
                         def cell(row, pad_column=False):
                             nonlocal binding_page
-                            while row // 9 != binding_page:
-                                forward = row // 9 > binding_page
-                                controls_click(172 if forward else 42, 420)
+                            while row // per_page != binding_page:
+                                forward = row // per_page > binding_page
+                                controls_click(172 if forward else 42, footer + 17)
                                 binding_page += 1 if forward else -1
-                            controls_click(550 if pad_column else 330, 104 + 34 * (row % 9))
+                            controls_click(550 if pad_column else 330, 87 + 25 * (row % per_page))
 
                         def pad_profile():
                             return [name for name in ini() if name.startswith('gamepad ')]
@@ -288,17 +293,12 @@ def check(binary, cue, screenshot=None):
                             wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
                             key('F2')
                             key('Left')  # Wrap from stage 1 to stage 6.
-                            for _ in range(5):  # Stage, Section, Ship, Loadout and After section.
+                            for _ in range(8):  # Stage, section, ship, four loadout values and the clear action.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Practising stage 6' in log.read_text(), game, 15)
-                            key('F2')
-                            key('Return')
+                            key('F3')
                             wait_for(lambda: 'Practise point restarted' in log.read_text(), game, 5)
-                            key('F2')
-                            key('Down')
-                            key('Return')
-                            wait_for(lambda: 'Returned to your run' in log.read_text(), game, 5)
                         else:
                             press(7)
                             wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)
@@ -330,11 +330,11 @@ def check(binary, cue, screenshot=None):
                             key('p')  # Finishing the last row must not restart assignment.
                             assert settings.read_bytes() == finished
                             # Reset remains a separate bulk action.
-                            controls_click(334, 420)
-                            controls_click(235, 340)
+                            controls_click(334, footer + 17)
+                            controls_click(235, (height - 490) / 2 + 340)
                             assert settings.read_bytes() == finished
-                            controls_click(334, 420)
-                            controls_click(442, 340)
+                            controls_click(334, footer + 17)
+                            controls_click(442, (height - 490) / 2 + 340)
                             assert ini()['keyboard']['a'] == 'Z' and ini()['keyboard']['down'] == 'Down'
                             assert ini()['keyboard']['l'] == 'Q' and len(pad_profile()) == 2
                             resume()

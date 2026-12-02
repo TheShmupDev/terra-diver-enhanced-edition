@@ -67,7 +67,12 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
     load_choices();
-    load_score_setup();
+    try {
+        preferences.initialize_leaderboard_defaults();
+    } catch (const std::exception& e) {
+        score_settings_error = e.what();
+    }
+    submit_score = preferences.online_enabled("score_uploads");
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
     for (int i = 0; i < count; ++i)
@@ -116,14 +121,16 @@ void Wizard::use_controller(SDL_JoystickID id) {
 void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::LeaderboardSettings || next_page == Page::OnlineReplays))
         return_page = page;
-    if (page == Page::LeaderboardSettings && next_page != page) load_score_setup();
     page = next_page;
     feedback.clear();
     error_message.clear();
-    if (page == Page::LeaderboardSettings) load_score_setup();
+    if (page == Page::Picture) {
+        preferences = Preferences(files.home / "settings.ini");
+        load_choices();
+    }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
-    focus_content = true;
+    if (!editing_name) focus_content = true;
     binding_index = -1;
     quick_controls.cancel();
     binding_gamepad = false;
@@ -162,8 +169,11 @@ bool Wizard::save_options() {
     if (page == Page::Picture) {
         preferences.set("display", "vsync", sync_ids[vsync]);
         preferences.set("display", "crt_filter", crt_ids[crt]);
-        preferences.set("display", "rank_hud", rank_ids[rank]);
-        preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
+        // The game and launcher share this file. Only write HUD choices edited on this page.
+        if (preferences.get("display", "rank_hud", "off") != rank_ids[rank])
+            preferences.set("display", "rank_hud", rank_ids[rank]);
+        if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
+            preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
         preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
         preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
@@ -198,7 +208,7 @@ bool Wizard::poll_running_game() {
     game_notice_file.clear();
     preferences = Preferences(files.home / "settings.ini");
     load_choices();
-    load_score_setup();
+    submit_score = preferences.online_enabled("score_uploads");
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
     Page destination = active_replay.empty() ? (quick_install ? Page::Files : Page::Ready) : Page::Replays;
