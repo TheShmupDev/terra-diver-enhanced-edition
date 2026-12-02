@@ -1389,12 +1389,14 @@
       "arcade": {
         "normal_025_ending_points": 1844100,
         "checked_pictures": 13,
-        "same_as_juet": 7
+        "same_as_juet": 7,
+        "same_as_macos_desktop": 13
       },
       "stock": {
         "normal_025_ending_points": 1844100,
         "checked_pictures": 13,
-        "same_as_juet": 7
+        "same_as_juet": 7,
+        "same_as_macos_desktop": 13
       }
     },
     "isolated_vdp1_fraction": {
