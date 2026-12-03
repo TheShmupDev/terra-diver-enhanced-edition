@@ -158,6 +158,7 @@ static void setup_display_modes() {
     if (gpu && !SDL_SetGPUAllowedFramesInFlight(gpu, 1)) sat_note("SDL GPU queue: %s", SDL_GetError());
     if (reflex::open(g_ren)) {
         auto mode = static_cast<reflex::Mode>(mode_index(reflex_values, g_settings.get("display", "reflex")));
-        if (!reflex::set_mode(mode) && !reflex::set_mode(reflex::On)) reflex::set_mode(reflex::Off);
+        if (!reflex::set_mode(mode) && mode != reflex::Off && !reflex::set_mode(reflex::On))
+            reflex::set_mode(reflex::Off);
     }
 }

@@ -44,7 +44,7 @@ void Wizard::load_choices() {
     for (int i = 0; i < 3; ++i) {
         if (preferences.get("display", "vsync", "off") == sync_ids[i])
             vsync = i;
-        if (preferences.get("display", "reflex", "boost") == reflex_ids[i])
+        if (preferences.get("display", "reflex", "off") == reflex_ids[i])
             reflex = i;
     }
     for (int i = 0; i < 3; ++i)

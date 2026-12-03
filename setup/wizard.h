@@ -107,7 +107,7 @@ struct Wizard {
     bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
     int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
-    int vsync = 0, reflex = 2, crt = 0, rank = 0;
+    int vsync = 0, reflex = 0, crt = 0, rank = 0;
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
     const char *rank_ids[4] = {"off", "number", "graph", "both"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};

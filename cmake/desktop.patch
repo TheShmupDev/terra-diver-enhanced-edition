@@ -21,7 +21,7 @@
 +rank_hud_location = bottom-left
 +; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
 +vsync = off
-+reflex = boost
++reflex = off
 +; Reduce input lag: show completed sprites early and sample digital pads at the Saturn combat read.
 +early_sprites = true
 +arcade_early_sprites = true
