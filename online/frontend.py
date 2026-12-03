@@ -41,8 +41,12 @@ def page(title, body):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{browser_title}</title><link rel="stylesheet" href="/style.css"></head><body>
 <a href="#main" class="skip">Skip to content</a>
-<header class="mast"><a href="/" class="site-name">ShmupDev</a>
-<nav aria-label="Main navigation"><a href="/">Home</a><a href="/pilot">Your pilot</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
+<header class="mast"><div class="mast-top"><a href="/" class="site-name">ShmupDev</a>
+<a class="pilot-link" href="/pilot" aria-label="Your pilot" title="Your pilot">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9" r="3"/>
+<path d="M5.6 18.8a6.7 6.7 0 0 1 12.8 0"/></svg></a></div>
+<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
 <main id="main" tabindex="-1">{heading}{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
