@@ -2,6 +2,42 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Normal-lives S.O.Q.-010 credit, 3 December 2026
+
+The moving S.O.Q.-010 tape boots the game, inserts one credit and supplies 40,293 controller changes across 83,302 refreshes. ST-V Arcade, Terra Diver Enhanced Edition with stock bombs, and Enhanced with its default bomb rules produced identical field-end traces and native RGB hashes on macOS. Each run used Normal difficulty, original video timing, two spare ships, a fresh cabinet and the same clock. The comparison uses JUET 960821 in Beetle Saturn with the Japanese BIOS. The original and all three native runs ended after the last life.
+
+| Stage | JUET gameplay refreshes | Native gameplay refreshes | Pixel-identical on the same refresh | First picture difference | JUET clear refresh and score | Native clear refresh and score |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| 1 | 12,399 | 12,399 | 12,078 | 2,927 | 15,272 · 143,100 | 15,272 · 143,100 |
+| 2 | 14,217 | 14,217 | 13,851 | 16,397 | 29,575 · 509,680 | 29,575 · 509,680 |
+| 3 | 16,296 | 16,296 | 15,991 | 30,767 | 45,944 · 1,029,500 | 45,944 · 1,029,500 |
+| 4 | 13,577 | 13,577 | 13,255 | 46,128 | 59,604 · 1,255,550 | 59,604 · 1,255,550 |
+| 5 | 12,862 | 5,610 | 4,785 | 59,668 | 72,552 · 1,761,840 | Last life lost |
+| 6 | 10,686 | 0 | 0 | No shared gameplay | Last life lost | Stage never entered |
+
+A gameplay refresh counts each displayed field while the credit is in scene `0602`, including repeated updates and the post-death wait. Across 62,099 shared gameplay refreshes, 59,960 pictures matched all 352 × 224 RGB pixels and 2,139 differed. Another 17,938 JUET gameplay refreshes had no native gameplay counterpart. Counting the entire common credit interval, including stage transitions and the terminal refresh, 60,272 of 62,417 pictures matched. The original credit continued for 18,024 more refreshes. Through the fatal refresh itself, 59,960 of 61,836 shared gameplay pictures matched.
+
+On Stage 1 update 123, refresh 2,927, 222 text pixels differ across rows 36, 37, 42 and 43. Both machines issued the same 1,057 observed video-memory writes in the same order through the top 90 scanlines. The port handled two cabinet-controller interrupts near the top of the picture. Its first text-map clear write reached video RAM on line 37, after JUET had started on line 35. The game installed the new glyphs on line 43 against JUET's line 42. Stage 4 first differs on refresh 46,128, where seven pixels on row 33 differ between x = 36 and x = 49. The preceding and following pictures match.
+
+On Stage 5 update 5,103, the port reaches the display wait just before VBlank-out and JUET reaches it just after. At refresh 64,714 the port has already advanced to update 5,104. The fire input, ship X and random state first differ on that refresh. The first score difference appears six refreshes later.
+
+The score-store trace records individual additions to the guest's P1 score word at `060BDA30`. For example, at refresh 3,586 the game adds 10 and then 1,000 points before the field-end balance reaches 1,020. JUET made 35,279 individual awards during the credit. The native games made 27,203. The first 27,115 matched in amount, running score and refresh. Award 27,116 added 10 points to reach 1,479,040 at refresh 64,720 on native and 64,721 on JUET. All 27,203 native award amounts and cumulative totals match the corresponding JUET sequence. The last native award reached 1,479,910 at 64,914. JUET reached that balance at 64,902 and made another 8,076 awards. The field-end score changed on 16,864 native and 21,874 JUET refreshes.
+
+The native games lost the last ship in Stage 5 at refresh 64,950, update 5,283, and entered the game-over scene at 65,218 with 1,479,910. JUET lost its last ship in Stage 6 at refresh 82,975, update 10,423, and entered game over at 83,242 with 1,976,800. At loss the game set state bit 3, cleared the live P1 flag and had zero spare ships. This tape provides no Stage 6 clear or ending score.
+
+Deferring controller replies until the cabinet scan finished corrected all 222 pixels at 2,927. Across refreshes 2,925–2,965, differing pixels dropped from 450 to 79. From power-on that change reduced the S.O.Q.-010 streak from 16,803 matching field-end score changes to 6,177. The shipping builds retain the longer scoring run. A physical ST-V board replay remains unverified.
+
+The field trace contains all score samples from power-on and RGB hashes from refresh 2,500, before the selected credit enters Stage 1 at 2,802. To repeat the individual-award check, use the regular game launcher with the original display settings and keep the progress markers and store messages in the same log. The comparison exits with status 1 at the known divergence. [Machine-readable comparison and identifiers](stock-score-replays/normal-010-full-credit.json) · [JUET field trace](stock-score-replays/moving-010-juet-fields.csv.gz) · [JUET individual awards](stock-score-replays/moving-010-juet-awards.csv.gz)
+
+```sh
+python3 port.py play stv -- --headless --save - --settings qa/original-video.ini \
+  --cartridge /path/to/cartridge.bin --play-replay qa/stock-score-replays/moving-010.tdr \
+  --progress credit.trace --progress-keep field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2 \
+  --watch 060BDA30:060BDA33 > credit.log 2>&1
+python3 qa/stv_award_writes.py credit.log credit.trace awards.csv \
+  --reference qa/stock-score-replays/moving-010-juet-awards.csv.gz
+```
+
 ## Cabinet startup, sprite erase and Stage 6 command timing, 3 December 2026
 
 The cabinet BIOS fills video RAM at 12 SH-2 clocks per pair of longwords. The port now charges the measured 419 ns per iteration, including the existing 400 ns loop poll. At refresh 1,425 on the moving S.O.Q.-010 tape, the previous build differed from JUET at 9,459 pixels. The updated picture matches the cartridge exactly.

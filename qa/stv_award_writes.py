@@ -1,6 +1,9 @@
 """Extract individual P1 score awards from a normal JUET desktop replay's read-only diagnostics."""
 import argparse
 import csv
+import gzip
+from itertools import zip_longest
+import json
 from pathlib import Path
 import re
 
@@ -61,14 +64,31 @@ def awards(log, trace):
         raise ValueError('Trace did not reach the end of a normal solo credit.')
 
 
+def compare_awards(original, native):
+    """Compare by award ordinal so that two changes on one refresh stay distinct."""
+    exact_prefix = 0
+    first = None
+    exact = 0
+    for index, (a, b) in enumerate(zip_longest(original, native), 1):
+        if a == b:
+            exact += 1
+            if first is None:
+                exact_prefix += 1
+        elif first is None:
+            first = dict(award=index, original=a, native=b)
+    return dict(original=len(original), native=len(native), exact_at_same_ordinal=exact,
+                consecutive_exact=exact_prefix, first_difference=first)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('log', type=Path, help='combined desktop output with --watch 060bda30:060bda33')
     cli.add_argument('trace', type=Path, help='field-end progress file with scene, score, stage, update and ships')
     cli.add_argument('output', type=Path)
+    cli.add_argument('--reference', type=Path, help='compare to an original award CSV or CSV.GZ from the same tape')
     args = cli.parse_args()
-    if args.output.resolve() in (args.log.resolve(), args.trace.resolve()):
-        cli.error('Choose an output separate from the replay log and field-end trace.')
+    if any(path and args.output.resolve() == path.resolve() for path in (args.log, args.trace, args.reference)):
+        cli.error('Choose an output separate from the input files.')
     with args.log.open() as log, args.trace.open() as trace:
         # Validate against every field-end balance before writing the result.
         rows = list(awards(log, trace))
@@ -76,7 +96,15 @@ def main():
         writer = csv.writer(f)
         writer.writerow(('refresh', 'delta', 'score'))
         writer.writerows(rows)
+    if args.reference:
+        opener = gzip.open if args.reference.suffix == '.gz' else open
+        with opener(args.reference, 'rt', newline='') as f:
+            original = [tuple(int(row[key]) for key in ('refresh', 'delta', 'score')) for row in csv.DictReader(f)]
+        report = compare_awards(original, rows)
+        print(json.dumps(report, indent=2))
+        return int(report['first_difference'] is not None)
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

@@ -1,7 +1,7 @@
 import io
 import unittest
 
-from stv_award_writes import awards
+from stv_award_writes import awards, compare_awards
 
 
 class ScoreWritesTest(unittest.TestCase):
@@ -16,6 +16,13 @@ class ScoreWritesTest(unittest.TestCase):
     def test_multiple_awards_before_one_field_end(self):
         self.assertEqual(list(awards(io.StringIO(self.log), io.StringIO(self.trace))),
                          [(3, 10, 10), (3, 10, 20)])
+
+    def test_equal_field_total_does_not_hide_a_missing_award(self):
+        original = [(3, 10, 10), (3, 10, 20)]
+        report = compare_awards(original, [(3, 20, 20)])
+        self.assertEqual(report['consecutive_exact'], 0)
+        self.assertEqual(report['first_difference']['award'], 1)
+        self.assertEqual(compare_awards(original, original)['consecutive_exact'], 2)
 
     def test_missing_store_fails_reconciliation(self):
         with self.assertRaisesRegex(ValueError, 'expected 20'):
