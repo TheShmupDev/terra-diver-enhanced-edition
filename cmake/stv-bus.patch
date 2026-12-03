@@ -87,7 +87,58 @@
      if (area == 6) { log_area("cache data array", a, 'W'); mem_wr(g_cache[g_cpu->cpu], a & 0xFFF, v, size); return; }
 --- a/machine.cpp
 +++ b/machine.cpp
-@@ -587,7 +587,7 @@
+@@ -257,9 +257,15 @@
+ // first range changes. None while --resume's script plays, whose run left its own lines.
+ struct Range { uint32_t addr, n; };
+ static std::vector<Range> g_keep;
++static bool trace_field_end;
++extern bool video_at_reference_field_end();
+
+ static void parse_keep(const std::string& spec) {
+-    size_t i = 0;
++    // The JUET core returns during top blanking. Capture every field at
++    // the same boundary, including fields where all watched values repeat.
++    constexpr char trigger[] = "field-end,";
++    trace_field_end = spec.compare(0, sizeof(trigger) - 1, trigger) == 0;
++    size_t i = trace_field_end ? sizeof(trigger) - 1 : 0;
+     while (i < spec.size()) {
+         size_t j = spec.find(',', i);
+         std::string item = spec.substr(i, j == std::string::npos ? std::string::npos : j - i);
+@@ -274,13 +280,17 @@
+     static uint64_t vblank = ~0ull;
+     static std::vector<uint8_t> first;
+     if (g_cfg.progress.empty() || g_keep.empty() || sat_vblanks() == vblank || online_sync_again()) return;
++    if (trace_field_end && (!sat_vblanks() || !video_at_reference_field_end())) return;
+     vblank = sat_vblanks();
+-    std::vector<uint8_t> now(g_keep[0].n);
+-    for (uint32_t k = 0; k < now.size(); ++k) now[k] = (uint8_t)ld8(g_keep[0].addr + k);
+-    if (now == first) return;
+-    bool started = !first.empty();
+-    first = now;
+-    if (!started || sat_resuming()) return;
++    if (!trace_field_end) {
++        std::vector<uint8_t> now(g_keep[0].n);
++        for (uint32_t k = 0; k < now.size(); ++k) now[k] = (uint8_t)ld8(g_keep[0].addr + k);
++        const bool started = !first.empty();
++        if (now == first) return;
++        first = std::move(now);
++        if (!started) return;
++    }
++    if (sat_resuming()) return;
+     std::string line = std::to_string(vblank);
+     for (const Range& r : g_keep) {
+         line += ' ';
+@@ -553,7 +563,8 @@
+     state_poll();
+     online_poll();
+     if (g_slave_on && !g_slave_idle) to_slave();
+-    if (g_cfg.stop_vblanks && sat_vblanks() >= g_cfg.stop_vblanks) sat_stop("VBlank limit");
++    if (g_cfg.stop_vblanks && sat_vblanks() >= g_cfg.stop_vblanks &&
++        (!trace_field_end || video_at_reference_field_end())) sat_stop("VBlank limit");
+ }
+
+ // No SH-2 instructions retire while the SCU owns the CPU bus. Devices
+@@ -587,7 +598,7 @@
      g_vtime += slice(g_vtime) * kNsPerSafePoint;
      master_poll_devices();
      c.budget = slice(g_vtime);
@@ -96,7 +147,7 @@
      onchip_deliver(c);
  }
 
-@@ -603,15 +603,17 @@
+@@ -603,15 +614,17 @@
      SH2Context saved = c;
      uint32_t target = ld32(c.vbr + vec * 4);
      sh2_issue::Interrupt irq(c, vec, target);

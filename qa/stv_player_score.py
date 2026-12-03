@@ -121,50 +121,28 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
         settings = folder / 'original-video.ini'
         settings.write_bytes(ORIGINAL_VIDEO.read_bytes())
 
-    def playback(trigger):
-        path = folder / 'credit.trace'
-        path.write_text('')
-        marker.unlink(missing_ok=True)
-        edition = ['--enhanced'] if enhanced else []
-        proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', settings,
-                               '--play-replay', replay, '--out', folder, '--shot', shots,
-                               '--progress', path, '--progress-keep', ','.join([trigger, *ranges])],
-                              cwd=folder, capture_output=True, text=True)
-        if proc.returncode or not marker.is_file():
-            raise ValueError(f'Desktop playback did not reach field {fields}.\n{proc.stderr[-1500:]}')
-        with path.open() as trace:
-            for line in trace:
-                f, _, *state = line.split()
-                scene, score, stage, tick, ships, *pilot = (int(x, 16) for x in state)
-                yield Sample(int(f), scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None)
-
-    # Reading the SH-2 free-running counter is side-effect free. Its changing
-    # value makes the desktop tracer emit every field in one playback. JUET
-    # can emit the first two fields at the same counter value during reset.
+    path = folder / 'credit.trace'
+    path.write_text('')
+    marker.unlink(missing_ok=True)
+    edition = ['--enhanced'] if enhanced else []
+    proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', settings,
+                           '--play-replay', replay, '--out', folder, '--shot', shots,
+                           '--progress', path, '--progress-keep', ','.join(['field-end', *ranges])],
+                          cwd=folder, capture_output=True, text=True)
+    if proc.returncode or not marker.is_file():
+        raise ValueError(f'Desktop playback did not reach field {fields}.\n{proc.stderr[-1500:]}')
     credit = Credit(inspect_stage=inspect_stage)
-    previous = 0
-    for sample in playback('FFFFFE12:2'):
-        if sample.field <= previous or (sample.field > 2 and sample.field != max(2, previous) + 1):
-            break
-        credit.observe(sample)
-        previous = sample.field
-        if credit.ending_refresh is not None:
-            return credit
-    else:
-        if previous == fields:
-            return credit
-
-    # If the counter stopped or repeated during a credit, reconstruct all
-    # changes to the scene, points, stage and pilots with independent watches.
-    samples = {}
-    triggers = ranges if inspect_stage else (ranges[0], ranges[1], ranges[2], ranges[4])
-    for trigger in triggers:
-        for sample in playback(trigger):
-            if samples.setdefault(sample.field, sample) != sample:
-                raise ValueError(f'Desktop playbacks disagree at refresh {sample.field}.')
-    credit = Credit(inspect_stage=inspect_stage)
-    for f in sorted(samples):
-        credit.observe(samples[f])
+    sampled = 0
+    with path.open() as trace:
+        for line in trace:
+            f, *state = line.split()
+            if int(f) != sampled + 1 or len(state) != len(ranges):
+                raise ValueError(f'Invalid desktop field-end trace at refresh {sampled + 1}.')
+            sampled += 1
+            scene, score, stage, tick, ships, *pilot = (int(x, 16) for x in state)
+            credit.observe(Sample(sampled, scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None))
+    if sampled != fields:
+        raise ValueError(f'Desktop field-end trace ended at refresh {sampled}, expected {fields}.')
     return credit
 
 
@@ -330,6 +308,7 @@ def compare(args):
         original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder, inspect_stage=stage,
                                     picture_fields=picture_fields)
     report = credit_report(data, original, native)
+    report['score_sample_phase'] = 'field-end'
     if stage:
         report['gameplay_updates'] = update_report(stage, original, native)
     if picture_fields:
