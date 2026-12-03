@@ -23,6 +23,33 @@ bool button(const char *text, bool primary, ImVec2 size) {
     return clicked;
 }
 
+static bool upgrade_button(const char* label) {
+    const auto& style = ImGui::GetStyle();
+    const float icon = ImGui::GetFontSize();
+    const float width = style.FramePadding.x * 2 + icon + style.ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
+    ImGui::PushStyleColor(ImGuiCol_Button, terra_menu::color(pause_theme::highlight));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(159, 255, 234, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(68, 214, 185, 255));
+    ImGui::PushStyleColor(ImGuiCol_Text, terra_menu::color(pause_theme::panel));
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {1.f, .5f});
+    const bool clicked = button(label, false, {width, std::max(40.f, ImGui::GetFrameHeight())});
+    ImGui::PopStyleVar();
+
+    const auto min = ImGui::GetItemRectMin();
+    const float x = min.x + style.FramePadding.x + icon * .5f;
+    const float y = (min.y + ImGui::GetItemRectMax().y) * .5f;
+    const float stroke = icon * .12f;
+    const auto ink = ImGui::GetColorU32(ImGuiCol_Text);
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddLine({x, y - icon * .40f}, {x, y + icon * .13f}, ink, stroke);
+    const ImVec2 arrow[] = {{x - icon * .25f, y - icon * .08f}, {x, y + icon * .17f},
+                            {x + icon * .25f, y - icon * .08f}};
+    draw->AddPolyline(arrow, 3, ink, ImDrawFlags_None, stroke);
+    draw->AddLine({x - icon * .36f, y + icon * .38f}, {x + icon * .36f, y + icon * .38f}, ink, stroke);
+    ImGui::PopStyleColor(4);
+    return clicked;
+}
+
 void Wizard::update_controls(bool other_work) {
     using State = LauncherUpdate::State;
     if (update.busy()) {
@@ -37,7 +64,7 @@ void Wizard::update_controls(bool other_work) {
         body_text("Version " + update.package->version + " is available. Installed version " + terra_version + ".");
         if (update.state == State::Failed) body_text(update.message, error_color);
         ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
-        if (button(update.state == State::Available ? "Upgrade" : "Retry update") &&
+        if (upgrade_button(update.state == State::Available ? "Upgrade" : "Retry update") &&
             (page != Page::Picture || save_options())) update.upgrade();
         ImGui::EndDisabled();
     } else if (page == Page::Files && !choosing_path && update.state != State::Unpackaged) {
