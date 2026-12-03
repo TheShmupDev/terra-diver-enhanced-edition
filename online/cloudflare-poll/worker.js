@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import client from './poll.client.txt';
 import siteStyle from '../style.css';
+import privacyNotice from '../privacy.html';
 import homeEthos from '../home-ethos.html';
 import gameHeading from '../terra-diver-heading.html';
 import gameLogo from '../assets/terra-diver-logo.png';
@@ -165,9 +166,14 @@ const pollWorker = {
         const isVote = url.pathname === path || url.pathname === path + '/confirm';
         if (!isVote && !['/', '/poll', '/privacy'].includes(url.pathname)) return fetch(request);
         if (url.pathname === '/privacy' && request.method === 'GET') {
+            const origin = await fetch(request);
+            if (!origin.ok || !origin.headers.get('Content-Type')?.startsWith('text/html')) return origin;
+            const updated = new HTMLRewriter().on('main', {element(el) {
+                el.setInnerContent('<h1>Privacy and cookies</h1>' + privacyNotice, {html: true});
+            }}).transform(origin);
             return new HTMLRewriter().on('#voting', {element(el) {
                 el.setInnerContent('<h2>When you use the poll</h2><p>Cloudflare operates the poll and checks your browser when you vote or view the results. Viewing results leaves your ballot unchanged. Voting sets a first-party cookie called <code>__Host-shmup-voter</code> for up to one year. Cloudflare stores a pseudonymous ballot identifier and choice so you can update your vote. A returning browser can also use its earlier voting cookie to carry its vote forward. Only totals are public.</p><p>We rely on our legitimate interest in preventing automated voting and keeping the poll fair. We need individual ballots while the poll is open and any disputed count is checked. Clearing your voting cookies removes your ability to edit your existing ballot.</p>',{html:true});
-            }}).transform(await fetch(request));
+            }}).transform(updated);
         }
         if (isVote && request.method !== 'POST') return failure(405, 'Use the ballot to vote or see results.');
         if (!isVote && !['GET','HEAD'].includes(request.method)) return failure(405, 'Open the poll to continue.');
@@ -265,6 +271,24 @@ export default {
             }})
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
         if (meta) rewriter.on('head > title', setText(meta.title));
+        if (meta && ['/', gamePath, '/leaderboard', '/poll', '/privacy', '/accessibility'].includes(pathname)) {
+            const banner = '<section id="analytics-choice" aria-labelledby="analytics-heading" hidden>' +
+                '<h2 id="analytics-heading">Website analytics</h2><p>May we use Google Analytics to count visits and game download clicks? ' +
+                '<a href="/privacy#analytics">How we use analytics</a></p>' +
+                '<button type="button" data-choice="allow">Allow analytics</button> ' +
+                '<button type="button" data-choice="decline">Decline analytics</button></section>';
+            rewriter.on('header.mast', {element(el) { el.after(banner, {html: true}); }})
+                .on('footer nav', {element(el) {
+                    el.append(' <button id="analytics-settings" type="button" hidden>Analytics settings</button>', {html: true});
+                }})
+                .on('head', {element(el) { el.append('<script defer src="/site-analytics.js"></script>', {html: true}); }});
+            response = new Response(response.body, response);
+            const policy = response.headers.get('Content-Security-Policy');
+            if (policy) response.headers.set('Content-Security-Policy', policy
+                .replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com")
+                .replace("connect-src 'self'", "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com")
+                .replace("img-src 'self'", "img-src 'self' https://*.google-analytics.com https://www.googletagmanager.com"));
+        }
         if (home) {
             rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory))
                 .on('section#ethos', replaceHtml(homeEthos))

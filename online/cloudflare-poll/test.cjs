@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const site = 'https://shmupdev.com';
 const folder = __dirname;
 const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
-const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a><a href="/games/terra-diver">Terra Diver</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
+const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a><a href="/games/terra-diver">Terra Diver</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main><footer><nav></nav></footer></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[...['worker.js', 'search.js'].map(file => ({type:'ESModule',path:folder+'/'+file,contents:fs.readFileSync(folder+'/'+file,'utf8')})),{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
     ...['terra-diver-rank-hud.png','terra-diver-logo.png'].map(file=>({type:'Data',path:folder+'/../assets/'+file,contents:fs.readFileSync(folder+'/../assets/'+file)})),
-    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../privacy.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
@@ -104,6 +104,15 @@ async function submit(choice,proof,cookie='',confirm=false) {
    }
    const pilot = await (await mf.dispatchFetch(site+'/pilots/'+id+'1?page=2')).text();
    assert(pilot.includes('Test Pilot – Terra Diver score history – Page 2') && pilot.includes('score-history.jpg'));
+   for (const path of ['/', '/poll', '/leaderboard', '/privacy', '/accessibility', '/games/terra-diver-enhanced-edition']) {
+     const html = await (await mf.dispatchFetch(site+path)).text();
+     assert(html.includes('src="/site-analytics.js"') && html.includes('id="analytics-settings"') && html.includes('id="analytics-choice"'));
+     assert(!html.includes('src="https://www.googletagmanager.com/'));
+     if (path === '/privacy') assert(html.includes('Optional Google Analytics') && !html.includes('no advertising cookies or audience analytics scripts'));
+   }
+   for (const path of ['/pilot','/share','/r/'+id+'1','/pilots/'+id+'1']) {
+     assert(!(await (await mf.dispatchFetch(site+path)).text()).includes('/site-analytics.js'));
+   }
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
    const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);
