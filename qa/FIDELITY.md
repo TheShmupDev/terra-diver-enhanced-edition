@@ -2,6 +2,35 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Score sampling and palette timing, 3 December 2026
+
+The normal-lives replay verifier now reads the port's gameplay state during NTSC top blanking, at the same point where the JUET reference returns each field. Screenshots still capture the displayed picture at VBlank-in. The verifier reads every refresh in one playback and checks for gaps through the final refresh, including stretches where the score and update counter stay constant.
+
+| Normal-lives moving tape | Consecutive awards matching points, stage, update and refresh before | After | First differing award in JUET and the port |
+| --- | ---: | ---: | --- |
+| S.O.Q.-004 | 5,743 | 5,743 | 481,280 on Stage 3 update 7,647 at refreshes 37,234 and 37,236 |
+| S.O.Q.-010 | 16,803 | 16,803 | 1,479,040 on Stage 5 update 5,108 at refreshes 64,721 and 64,720 |
+| S.O.Q.-025 | 2,411 | 15,416 | 1,831,550 on Stage 5 update 5,172 at refreshes 64,093 and 64,091 |
+
+On Linux, ST-V Arcade and Terra Diver Enhanced Edition gave the same counts on all three tapes, with either stock or default Enhanced bomb settings. Windows x64 reproduced the 15,416-award streak and ending score for S.O.Q.-025 in both editions. The former S.O.Q.-025 discrepancy on refresh 20,256 came from reading the update counter at the start of vertical blank. Sampling at field end verifies another 13,005 awards on their original gameplay update. A fresh macOS Enhanced replay matched both cartridge pictures at refreshes 20,256 and 20,257 pixel for pixel. The first three stage clears matched in points and refresh. Both ports cleared Stage 4 at the cartridge score of 1,668,950 one refresh late. The ports lost the credit in Stage 5 at 1,844,100 on refresh 65,254. The cartridge cleared Stage 6 at 4,290,670.
+
+The normal S.O.Q.-025 tape can now require the update counter as well as points and refresh for all 15,416 awards.
+
+```sh
+python3 qa/stv_player_score.py CORE BIOS_DIR JUET_ZIP BINARY CARTRIDGE qa/stock-score-replays/moving-025.tdr \
+  --require-exact-awards 15416
+```
+
+The renderer now uses the beam position at each colour RAM write to determine which rows already latched the old palette. Previously the palette history used the last device poll's line number, even when the CPU had crossed a scanline boundary. Across the three 1,800-update openings, differing RGB pixels fell from 154,630 to 154,440 in each edition. The per-ship totals fell from 64,636 to 64,572 for S.O.Q.-004, from 33,411 to 33,349 for S.O.Q.-010 and from 56,583 to 56,519 for S.O.Q.-025. Gameplay and timing matched on all 5,400 updates. The displayed screenshot for S.O.Q.-004 update 1,081 went from 46 differing pixels to 30. The normal-lives S.O.Q.-010 replay still matched the cartridge in 61 of 63 sampled Stage 4–5 pictures, with 418 differing pixels across the other two.
+
+On the six-stage S.O.Q.-004 route with three spare lives held, all 115,237 gameplay states, refresh numbers and RGB hashes reproduced the previous build in both editions. Of those pictures, 112,612 matched JUET on the original refresh, including 69,561 of 71,695 across Stages 4–6. The route ended at 2,724,830 on refresh 118,915. Stage 4 first differs on update 184, refresh 47,093. Two rows of text tiles arrive late, leaving 43 pixels missing at x = 33–55, y = 42–43. Stage 6 still displays the next JUET picture one refresh early at 106,551.
+
+Windows x64 matched 9 of 15 sampled Stage 4–6 cartridge pictures in each edition. Fourteen also matched the Linux campaign capture. At refresh 110,502 the campaign capture and the desktop screenshot differed in a 103-pixel strip on row 27. Replaying that refresh through the Linux desktop executable reproduced the Windows screenshot byte for byte in each edition. The desktop screenshot differed from JUET by 1,973 pixels in ST-V Arcade and 1,870 in Enhanced.
+
+On S.O.Q.-010 Stage 5 update 5,103, JUET services a cabinet-controller interrupt during the object update. Between the same two game calls, the cartridge spends about 2,986 more SH-2 clocks. The port raises its peripheral reply shortly after its status reply. JUET delivers the peripheral reply about 1.25 ms before VBlank-in. An experimental delayed reply removed the 43-pixel Stage 4 text difference in a checkpoint replay. From power-on it reduced the S.O.Q.-010 award match to 6,177 and changed the held-lives S.O.Q.-004 Stage 3 clear, so the shipped game keeps its previous controller timing.
+
+On six consecutive Stage 6 explosion draws near refresh 110,502, the command addresses and texture selections agree. The cumulative drawing costs at the matched command fetches agree within one SH-2 clock. Writes to sprite texture address `05C7BB80` arrived approximately 2,500–2,600 clocks later in the port. This narrows the remaining difference to the timing of the texture upload relative to drawing.
+
 ## Sprite timing and the first S.O.Q.-010 frame wait, 3 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition start the automatic sprite list at the first horizontal blank after VBlank-out. On six consecutive Stage 4 updates, the JUET reference started drawing exactly 1,728 SH-2 clocks after VBlank-out (432 dots in 352-wide mode, about 60.34 microseconds). Both editions also start counting visible background rows after the following horizontal sync.
