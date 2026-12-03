@@ -1,0 +1,1117 @@
+{
+  "tape": "moving-025.tdr",
+  "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+  "controller_payload_sha256": "9b82f4f76e71303840a49371b9d4b26b138b08df2a08c7f84e8029f21b7ff430",
+  "controller_changes": 53402,
+  "recorded_refreshes": 108568,
+  "clock": "1997-01-28T12:00:00",
+  "cold_boot": true,
+  "normal_spares": 2,
+  "continues": 0,
+  "held_lives": false,
+  "stage_resets": 0,
+  "retimed_inputs": 0,
+  "enhanced_replay_rules": "stock JUET, encoded in the identical v1 tape",
+  "capture": "352x224 RGB SHA-256 from refresh 2500, field-end RAM from refresh 1, each P1 score store checked against field-end balance",
+  "sources": {
+    "vendor_commit": "a7dfd0329533ad20d6918a51d0ea52b1cca812e5",
+    "beetle_commit": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "japanese_bios": {
+      "epr-20091.ic8": "ac778ec04aaa4df296d30743536da3de31281f8ae5c94d7be433dcc84e25d85b"
+    },
+    "score_observer_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+    "JUET_zip_sha256": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+    "bios_zip_sha256": "39bc59c7daebbb11affd1cd88ec6cc2d7911cee0e3a0ec0d2a26adfba9fa301a",
+    "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+    "video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "native_commit": "feaecda13896bbaaed1945aeba1200ea0ed70050",
+    "native_linux_sha256": "fe6097fed6b08a0b019efe531762f06c0506bf5a9b6154529fdaf204445258a2",
+    "reference_core_linux_sha256": "151d4ed16d6ee42e7c5925196dc157c8eff334f8b0a9b362c385fa195469a328"
+  },
+  "reference": {
+    "first_gameplay_refresh": 3082,
+    "spare_life_changes": [
+      [
+        3082,
+        2
+      ],
+      [
+        92891,
+        3
+      ]
+    ],
+    "death_flag_set": [],
+    "last_gameplay_update": {
+      "refresh": 108506,
+      "stage": 6,
+      "update": 36531,
+      "score": 4290670
+    },
+    "terminal_scene": "0x500",
+    "difficulty_raw": 3,
+    "stage_clears": [
+      {
+        "stage": 1,
+        "refresh": 15551,
+        "score": 173400
+      },
+      {
+        "stage": 2,
+        "refresh": 28488,
+        "score": 675710
+      },
+      {
+        "stage": 3,
+        "refresh": 44943,
+        "score": 1338920
+      },
+      {
+        "stage": 4,
+        "refresh": 58906,
+        "score": 1668950
+      },
+      {
+        "stage": 5,
+        "refresh": 71839,
+        "score": 2111690
+      },
+      {
+        "stage": 6,
+        "refresh": 108508,
+        "score": 4290670
+      }
+    ],
+    "stage_6_exit_refresh": 108507,
+    "ending_refresh": 108508,
+    "ending_score": 4290670,
+    "individual_awards": 47147,
+    "independent_pristine_and_observer_ram_rows_equal": 108568,
+    "stage_exits": [
+      {
+        "stage": 1,
+        "refresh": 15480,
+        "score": 173400
+      },
+      {
+        "stage": 2,
+        "refresh": 28403,
+        "score": 675710
+      },
+      {
+        "stage": 3,
+        "refresh": 44870,
+        "score": 1338920
+      },
+      {
+        "stage": 4,
+        "refresh": 58824,
+        "score": 1668950
+      },
+      {
+        "stage": 5,
+        "refresh": 71753,
+        "score": 2111690
+      },
+      {
+        "stage": 6,
+        "refresh": 108507,
+        "score": 4290670
+      }
+    ]
+  },
+  "same_as_archived_reference": [
+    "every field row including RGB",
+    "every individual score award"
+  ],
+  "editions": [
+    "ST-V Arcade",
+    "Terra Diver Enhanced Edition"
+  ],
+  "both_editions_field_and_award_files_byte_identical": true,
+  "native_credit": {
+    "ship": 3,
+    "stages": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "stage_clears": [
+      {
+        "stage": 1,
+        "refresh": 15551,
+        "score": 173400
+      },
+      {
+        "stage": 2,
+        "refresh": 28488,
+        "score": 675710
+      },
+      {
+        "stage": 3,
+        "refresh": 44943,
+        "score": 1338920
+      },
+      {
+        "stage": 4,
+        "refresh": 58906,
+        "score": 1668950
+      }
+    ],
+    "stage_exits": [
+      {
+        "stage": 1,
+        "refresh": 15480,
+        "score": 173400
+      },
+      {
+        "stage": 2,
+        "refresh": 28403,
+        "score": 675710
+      },
+      {
+        "stage": 3,
+        "refresh": 44870,
+        "score": 1338920
+      },
+      {
+        "stage": 4,
+        "refresh": 58824,
+        "score": 1668950
+      }
+    ],
+    "score": 1844100,
+    "outcome": "credit ended",
+    "first_gameplay_refresh": 3082,
+    "spare_life_changes": [
+      [
+        3082,
+        2
+      ],
+      [
+        64255,
+        1
+      ],
+      [
+        64726,
+        0
+      ]
+    ],
+    "death_flag_set": [
+      {
+        "refresh": 64254,
+        "stage": 5,
+        "score": 1835040,
+        "update": 5321,
+        "spares": 2
+      },
+      {
+        "refresh": 64725,
+        "stage": 5,
+        "score": 1842940,
+        "update": 5792,
+        "spares": 1
+      },
+      {
+        "refresh": 64988,
+        "stage": 5,
+        "score": 1844100,
+        "update": 6055,
+        "spares": 0
+      }
+    ],
+    "last_gameplay_update": {
+      "refresh": 64988,
+      "stage": 5,
+      "update": 6055,
+      "score": 1844100
+    },
+    "terminal_scene": "0xb00",
+    "difficulty_raw": 3,
+    "terminal_refresh": 65254
+  },
+  "same_refresh_gameplay_pictures": {
+    "reference": 105028,
+    "native": 61857,
+    "reference_only": 43171,
+    "native_only": 0,
+    "compared": 61857,
+    "exact": 59026,
+    "different": 2831,
+    "first_difference": 3207
+  },
+  "all_reference_gameplay_vs_desktop_including_after_game_over": {
+    "compared": 105028,
+    "exact": 59026,
+    "different": 46002,
+    "first_difference": 3207
+  },
+  "ending_scene_pictures_at_original_refresh": {
+    "compared": 61,
+    "exact": 0,
+    "different": 61,
+    "first_difference": 108508
+  },
+  "pictures_by_stage": {
+    "1": {
+      "reference": 12398,
+      "native": 12398,
+      "reference_only": 0,
+      "native_only": 0,
+      "compared": 12398,
+      "exact": 11970,
+      "different": 428,
+      "first_difference": 3207
+    },
+    "2": {
+      "reference": 12852,
+      "native": 12852,
+      "reference_only": 0,
+      "native_only": 0,
+      "compared": 12852,
+      "exact": 12646,
+      "different": 206,
+      "first_difference": 16786
+    },
+    "3": {
+      "reference": 16382,
+      "native": 16382,
+      "reference_only": 0,
+      "native_only": 0,
+      "compared": 16382,
+      "exact": 16091,
+      "different": 291,
+      "first_difference": 28488
+    },
+    "4": {
+      "reference": 13881,
+      "native": 13881,
+      "reference_only": 0,
+      "native_only": 0,
+      "compared": 13881,
+      "exact": 13570,
+      "different": 311,
+      "first_difference": 45137
+    },
+    "5": {
+      "reference": 12847,
+      "native": 6344,
+      "reference_only": 6503,
+      "native_only": 0,
+      "compared": 6344,
+      "exact": 4749,
+      "different": 1595,
+      "first_difference": 58906
+    },
+    "6": {
+      "reference": 36668,
+      "native": 0,
+      "reference_only": 36668,
+      "native_only": 0,
+      "compared": 0,
+      "exact": 0,
+      "different": 0,
+      "first_difference": null
+    }
+  },
+  "matching_gameplay_update_and_score_by_stage": {
+    "1": {
+      "update": {
+        "compared": 12398,
+        "exact": 12398,
+        "different": 0,
+        "first_difference": null
+      },
+      "score": {
+        "compared": 12398,
+        "exact": 12398,
+        "different": 0,
+        "first_difference": null
+      }
+    },
+    "2": {
+      "update": {
+        "compared": 12852,
+        "exact": 12851,
+        "different": 1,
+        "first_difference": 21400
+      },
+      "score": {
+        "compared": 12852,
+        "exact": 12852,
+        "different": 0,
+        "first_difference": null
+      }
+    },
+    "3": {
+      "update": {
+        "compared": 16382,
+        "exact": 16382,
+        "different": 0,
+        "first_difference": null
+      },
+      "score": {
+        "compared": 16382,
+        "exact": 16382,
+        "different": 0,
+        "first_difference": null
+      }
+    },
+    "4": {
+      "update": {
+        "compared": 13881,
+        "exact": 13881,
+        "different": 0,
+        "first_difference": null
+      },
+      "score": {
+        "compared": 13881,
+        "exact": 13881,
+        "different": 0,
+        "first_difference": null
+      }
+    },
+    "5": {
+      "update": {
+        "compared": 6344,
+        "exact": 5185,
+        "different": 1159,
+        "first_difference": 64090
+      },
+      "score": {
+        "compared": 6344,
+        "exact": 5196,
+        "different": 1148,
+        "first_difference": 64091
+      }
+    },
+    "6": {
+      "update": {
+        "compared": 0,
+        "exact": 0,
+        "different": 0,
+        "first_difference": null
+      },
+      "score": {
+        "compared": 0,
+        "exact": 0,
+        "different": 0,
+        "first_difference": null
+      }
+    }
+  },
+  "first_field_difference": {
+    "scene": {
+      "refresh": 65250,
+      "original": 1538,
+      "native": 1542
+    },
+    "score": {
+      "refresh": 64091,
+      "original": 1831530,
+      "native": 1831550
+    },
+    "stage": null,
+    "tick": {
+      "refresh": 21400,
+      "original": 5763,
+      "native": 5762
+    },
+    "ships": null,
+    "pad": {
+      "refresh": 64090,
+      "original": 160,
+      "native": 161
+    },
+    "x": {
+      "refresh": 64090,
+      "original": 4282970368,
+      "native": 4282738688
+    },
+    "y": {
+      "refresh": 64090,
+      "original": 6425344,
+      "native": 6193664
+    },
+    "lives": {
+      "refresh": 64255,
+      "original": 2,
+      "native": 1
+    },
+    "bombs": {
+      "refresh": 64255,
+      "original": 0,
+      "native": 3
+    },
+    "rank": {
+      "refresh": 64281,
+      "original": 159,
+      "native": 151
+    },
+    "rng": {
+      "refresh": 64091,
+      "original": 1313577989,
+      "native": 2272936332
+    },
+    "player_flags": {
+      "refresh": 64254,
+      "original": 0,
+      "native": 8
+    },
+    "live_players": {
+      "refresh": 64255,
+      "original": 512,
+      "native": 256
+    },
+    "difficulty": null
+  },
+  "first_picture_difference": {
+    "refresh": 3207,
+    "update": 123,
+    "pixels": 134,
+    "bounds_inclusive": [
+      18,
+      41,
+      267,
+      47
+    ]
+  },
+  "individual_score_awards": {
+    "original": 47147,
+    "native": 27776,
+    "exact_at_same_ordinal": 27515,
+    "consecutive_exact": 27515,
+    "first_difference": {
+      "award": 27516,
+      "original": [
+        64093,
+        10,
+        1831540
+      ],
+      "native": [
+        64091,
+        10,
+        1831540
+      ]
+    },
+    "equal_amount_and_total_prefix": 27542,
+    "first_amount_difference": {
+      "original": [
+        64139,
+        3000,
+        1834800
+      ],
+      "native": [
+        64133,
+        10,
+        1831810
+      ]
+    }
+  },
+  "score_exact_through_stage": 4,
+  "differing_pixels_at_key_refreshes": {
+    "3207": 134,
+    "45137": 28,
+    "58906": 105,
+    "64090": 0,
+    "64091": 31681
+  },
+  "differing_pixels_after_first_movement_split": 80452307,
+  "differing_shared_gameplay_pixels": 81415312,
+  "differing_pixels_by_stage": {
+    "1": 81358,
+    "2": 41714,
+    "3": 34105,
+    "4": 53293,
+    "5": 81204842
+  },
+  "pixel_difference_csv_gz_sha256": "ac5311e2ca390c6a96cdbc446eab3e5b81b70bd671ff210eb952a99ceffc88ec",
+  "isolated_overlay_comparison": {
+    "source": "2e1063e27f8e2d0e56f8ee07b36243684fea000f",
+    "linux_sha256": "4c9f4357b1cf40a8ea44af2d6670a0feca9f5e3af9354b55c27a84934c032c87",
+    "all_refreshes": 108568,
+    "all_changed_rgb": 32612,
+    "all_changed_score_rows": 2,
+    "changed_score_rows_from_playable_entry_through_terminal": 0,
+    "changed_rows_by_column_during_credit": {
+      "sha256": 159
+    },
+    "first_change_by_column_during_credit": {
+      "sha256": 3620
+    },
+    "individual_award_files_byte_identical": true
+  },
+  "baseline_comparison": {
+    "baseline_commit": "9e6d1810f23c0585dfc5589df9810335cfcf4c25",
+    "baseline_native_linux_sha256": "7e8fc8e1cc44e59a7dfd166b5db9ee088baac6998e3ce90ba2fce7933242e644",
+    "captured_refreshes": 108568,
+    "changed_score_refreshes": [
+      1250,
+      1272
+    ],
+    "changed_rows": 41498,
+    "changed_picture_refreshes": 32590,
+    "all_picture_changes_by_exactness": {
+      "(False, False)": 32580,
+      "(True, False)": 5,
+      "(False, True)": 5
+    },
+    "reference_gameplay_new_picture_errors": [
+      10552,
+      28488,
+      45983,
+      46587,
+      60822
+    ],
+    "reference_gameplay_fixed_pictures": [
+      13327,
+      18447,
+      39337,
+      39399,
+      60306
+    ]
+  },
+  "soq_010_first_gameplay_differences": {
+    "tick": {
+      "refresh": 64714,
+      "JUET": 5103,
+      "native": 5104
+    },
+    "pad": {
+      "refresh": 64714,
+      "JUET": 128,
+      "native": 129
+    },
+    "x": {
+      "refresh": 64714,
+      "JUET": 4282178048,
+      "native": 4281784832
+    },
+    "rng": {
+      "refresh": 64714,
+      "JUET": 1230421813,
+      "native": 1857155452
+    },
+    "score": {
+      "refresh": 64720,
+      "JUET": 1479030,
+      "native": 1479040
+    },
+    "y": {
+      "refresh": 64801,
+      "JUET": 9159168,
+      "native": 9437184
+    },
+    "scene": {
+      "refresh": 65214,
+      "JUET": 1538,
+      "native": 1542
+    }
+  },
+  "across_ship_score_checks": [
+    {
+      "ship": "004",
+      "mode": "stv",
+      "tape_sha256": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+      "fields": 84366,
+      "game_over_refresh": 38230,
+      "score": 509560,
+      "individual_awards": 8778,
+      "credit_score_sha256": "bd608ab81e8482ef1ed2bacb7edb7548c848f5baf11630d10579d24461df37b6",
+      "awards_sha256": "c72092ce4561d1bc4043ea80d47048e9f53d251e8aa7dfe7ee1928aa86c9765a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15267,
+        "3": 29587
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "004",
+      "mode": "enhanced",
+      "tape_sha256": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+      "fields": 84366,
+      "game_over_refresh": 38230,
+      "score": 509560,
+      "individual_awards": 8778,
+      "credit_score_sha256": "bd608ab81e8482ef1ed2bacb7edb7548c848f5baf11630d10579d24461df37b6",
+      "awards_sha256": "c72092ce4561d1bc4043ea80d47048e9f53d251e8aa7dfe7ee1928aa86c9765a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15267,
+        "3": 29587
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "004",
+      "mode": "default",
+      "tape_sha256": "04e4a6a68422fcf2501d59f4561c7e7885dc43d68fbbef58941e6abf08edde0c",
+      "fields": 84366,
+      "game_over_refresh": 38230,
+      "score": 509560,
+      "individual_awards": 8778,
+      "credit_score_sha256": "bd608ab81e8482ef1ed2bacb7edb7548c848f5baf11630d10579d24461df37b6",
+      "awards_sha256": "c72092ce4561d1bc4043ea80d47048e9f53d251e8aa7dfe7ee1928aa86c9765a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15267,
+        "3": 29587
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "010",
+      "mode": "stv",
+      "tape_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+      "fields": 83302,
+      "game_over_refresh": 65218,
+      "score": 1479910,
+      "individual_awards": 27203,
+      "credit_score_sha256": "1fcd78e6a28dfcd5ae37512bf2f0a9d54697b4635a422eb93e1f67e5b3733089",
+      "awards_sha256": "e361b37c81f8bb95a0e5e523fc79eccba43cc1cde152c65723cf4b262735d65a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15272,
+        "3": 29575,
+        "4": 45944,
+        "5": 59604
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "010",
+      "mode": "enhanced",
+      "tape_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+      "fields": 83302,
+      "game_over_refresh": 65218,
+      "score": 1479910,
+      "individual_awards": 27203,
+      "credit_score_sha256": "1fcd78e6a28dfcd5ae37512bf2f0a9d54697b4635a422eb93e1f67e5b3733089",
+      "awards_sha256": "e361b37c81f8bb95a0e5e523fc79eccba43cc1cde152c65723cf4b262735d65a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15272,
+        "3": 29575,
+        "4": 45944,
+        "5": 59604
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "010",
+      "mode": "default",
+      "tape_sha256": "560345b7f6c7a359d554f1b64532ee7e9c1efd8d9f9887fdd2b3d590bb4362bd",
+      "fields": 83302,
+      "game_over_refresh": 65218,
+      "score": 1479910,
+      "individual_awards": 27203,
+      "credit_score_sha256": "1fcd78e6a28dfcd5ae37512bf2f0a9d54697b4635a422eb93e1f67e5b3733089",
+      "awards_sha256": "e361b37c81f8bb95a0e5e523fc79eccba43cc1cde152c65723cf4b262735d65a",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 2802,
+        "2": 15272,
+        "3": 29575,
+        "4": 45944,
+        "5": 59604
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "picture_hashes"
+      ]
+    },
+    {
+      "ship": "025",
+      "mode": "default",
+      "tape_sha256": "2be27d895b80d93a5fab888b171b13814556858af5159fa55bf2a69e99193b95",
+      "fields": 108568,
+      "game_over_refresh": 65254,
+      "score": 1844100,
+      "individual_awards": 27776,
+      "credit_score_sha256": "d7247d58c182b185b82f14f796bae8df9b29e6baba2e324245e84503d255adc2",
+      "awards_sha256": "8af34bc507984b30dc8409769cee90cc6ae285497ea7a33a17778f8932290e3d",
+      "all_baseline_credit_scores_preserved": false,
+      "all_baseline_awards_preserved": true,
+      "stage_entries": {
+        "1": 3082,
+        "2": 15551,
+        "3": 28488,
+        "4": 44943,
+        "5": 58906
+      },
+      "baseline_changed": [
+        "credit_fields_sha256",
+        "credit_score_sha256",
+        "stage_starts",
+        "picture_hashes"
+      ]
+    }
+  ],
+  "other_ship_arcade_pictures": {
+    "004": {
+      "compared": 35267,
+      "baseline_exact_at_merged_refreshes": 33363,
+      "updated_exact": 33364,
+      "first_different": 2927,
+      "game_over": 38230,
+      "score": 509560,
+      "same_picture_as_overlay_build": 35142,
+      "differing_pixels_on_changed_images": {
+        "affected": 117,
+        "baseline_pixels": 593303,
+        "updated_pixels": 599079
+      }
+    },
+    "010": {
+      "compared": 62099,
+      "baseline_exact_at_merged_refreshes": 59960,
+      "updated_exact": 59957,
+      "first_different": 2927,
+      "game_over": 65218,
+      "score": 1479910,
+      "same_picture_as_overlay_build": 61948,
+      "stage_4": {
+        "shared": 13577,
+        "exact": 13255,
+        "first_difference": 46128,
+        "first_rgb_identical_to_archived_native": true
+      },
+      "differing_pixels_on_changed_images": {
+        "affected": 156,
+        "baseline_pixels": 528558,
+        "updated_pixels": 531391
+      }
+    }
+  },
+  "evidence_sha256": {
+    "arcade-awards.csv.gz": "5a5c84eca9ddacfecf580c747aac7a4d35c1d2733660814c6c34fea3d003130f",
+    "arcade-fields.csv.gz": "8cbff1786d98e0070378de3ba582f414029b21b555d89f3c45978290059240c1",
+    "enhanced-awards.csv.gz": "5a5c84eca9ddacfecf580c747aac7a4d35c1d2733660814c6c34fea3d003130f",
+    "enhanced-fields.csv.gz": "8cbff1786d98e0070378de3ba582f414029b21b555d89f3c45978290059240c1",
+    "juet-awards.csv.gz": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+    "juet-fields.csv.gz": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc"
+  },
+  "winbox": {
+    "cpu_quota": 14,
+    "memory_limit_bytes": 9663676416,
+    "observed_build_and_credit_batch_peak_bytes": 5394173952,
+    "events_before": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n",
+    "events_after": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n",
+    "earlier_throughput_measurement": {
+      "workload": "28 isolated copies of the same 2966-refresh S.O.Q.-010 opening replay, two batches per concurrency setting",
+      "median_wall_seconds": {
+        "10": 9.632227200010675,
+        "14": 8.128784859509324
+      },
+      "peak_bytes": {
+        "10": 4136165376,
+        "14": 4244529152
+      },
+      "identical_image_digest": true,
+      "memory_pressure_counters_changed": false
+    },
+    "two_overlay_qualification_peak_bytes": 5544566784
+  },
+  "calibrated_overlays": "the measured Stage 4 and Stage 5 cartridge ranges",
+  "previous_integrated_build": {
+    "source": "1a913bd0247c2c49c2c9094f3e7b1723e42b8377",
+    "linux_sha256": "aa5d1a99ba7daed9c3001f71b7b0d99d7e66ad004c3e3e4968d77c5a8b7c40cf",
+    "025_shared_gameplay": {
+      "reference": 105028,
+      "native": 61856,
+      "reference_only": 43172,
+      "native_only": 0,
+      "compared": 61856,
+      "exact": 59025,
+      "different": 2831,
+      "first_difference": 3207
+    },
+    "025_stage_5_entry": {
+      "stage": 4,
+      "refresh": 58907,
+      "score": 1668950
+    },
+    "025_game_over": 65254,
+    "025_score": 1844100,
+    "025_differing_pixels": 81415540,
+    "other_ships": {
+      "004": {
+        "compared": 35267,
+        "baseline_exact_at_merged_refreshes": 33363,
+        "updated_exact": 33364,
+        "first_different": 2927,
+        "game_over": 38230,
+        "score": 509560,
+        "same_picture_as_overlay_build": 35151,
+        "differing_pixels_on_changed_images": {
+          "affected": 118,
+          "baseline_pixels": 592563,
+          "updated_pixels": 597591
+        }
+      },
+      "010": {
+        "compared": 38459,
+        "baseline_exact_at_merged_refreshes": 37469,
+        "updated_exact": 36827,
+        "first_different": 2927,
+        "game_over": 41422,
+        "score": 831240,
+        "same_picture_as_overlay_build": 37711,
+        "differing_pixels_on_changed_images": {
+          "affected": 760,
+          "baseline_pixels": 19226,
+          "updated_pixels": 45610707
+        }
+      }
+    }
+  },
+  "timing_measurement": {
+    "unit": "SH-2 clocks per output byte from uncached ROM to high memory",
+    "stage_4": {
+      "source_begin": "22160000",
+      "source_end_exclusive": "22178000",
+      "destination": "060e0000",
+      "copy_bytes": 49152,
+      "uninterrupted_2048_byte_spans": 18,
+      "clocks_per_span": 49152
+    },
+    "stage_5": {
+      "source_begin": "22178000",
+      "source_end_exclusive": "2219c000",
+      "destination": "060e0000",
+      "copy_bytes": 73728,
+      "uninterrupted_2048_byte_spans": 28,
+      "clocks_per_span": 49152
+    },
+    "sample_csv_sha256": "5df4cc5ee6de970eb2fbcb6f1b0728ac248d57a9eeb0feca5106fcc1cb087a21"
+  },
+  "cabinet_diagnostics": {
+    "ST-V Arcade": "pass",
+    "Terra Diver Enhanced Edition": "pass",
+    "checks": "cold sprite memory, attract, memory test pictures and low-lag Stage 1 entry"
+  },
+  "stage_5_display_wait": {
+    "update": 5170,
+    "pc": "0605d9ca",
+    "interrupt_pc": "0600202c",
+    "reference_SH2_clocks_after_handler": 664,
+    "native_ns_after_handler": -43600,
+    "native_SH2_clocks_after_handler_approx": -1249,
+    "native_timestamp_resolution_ns": 400,
+    "diagnostic_pictures_confirmed_at_refreshes": [
+      64090,
+      64091
+    ]
+  },
+  "award_regression_checks": {
+    "010 ST-V Arcade": {
+      "original": 35279,
+      "native": 27203,
+      "exact_at_same_ordinal": 27119,
+      "consecutive_exact": 27115,
+      "first_difference": {
+        "award": 27116,
+        "original": [
+          64721,
+          10,
+          1479040
+        ],
+        "native": [
+          64720,
+          10,
+          1479040
+        ]
+      },
+      "required_exact_prefix": 27115,
+      "prefix_passed": true
+    },
+    "025 ST-V Arcade": {
+      "original": 47147,
+      "native": 27776,
+      "exact_at_same_ordinal": 27515,
+      "consecutive_exact": 27515,
+      "first_difference": {
+        "award": 27516,
+        "original": [
+          64093,
+          10,
+          1831540
+        ],
+        "native": [
+          64091,
+          10,
+          1831540
+        ]
+      },
+      "required_exact_prefix": 27515,
+      "prefix_passed": true
+    },
+    "025 Terra Diver Enhanced Edition": {
+      "original": 47147,
+      "native": 27776,
+      "exact_at_same_ordinal": 27515,
+      "consecutive_exact": 27515,
+      "first_difference": {
+        "award": 27516,
+        "original": [
+          64093,
+          10,
+          1831540
+        ],
+        "native": [
+          64091,
+          10,
+          1831540
+        ]
+      },
+      "required_exact_prefix": 27515,
+      "prefix_passed": true
+    }
+  },
+  "010_overlay_only_pixel_comparison": {
+    "control": "Same integrated scanout binary sources with the stage overlay copy charged 445 ns everywhere. Both consecutive award sequences match.",
+    "mixed_reference": "moving-010-juet-fields.csv.gz",
+    "stages": {
+      "1": {
+        "compared": 12399,
+        "control_exact": 12078,
+        "tested_exact": 12078,
+        "newly_exact": [],
+        "newly_different": []
+      },
+      "2": {
+        "compared": 14217,
+        "control_exact": 13851,
+        "tested_exact": 13851,
+        "newly_exact": [],
+        "newly_different": []
+      },
+      "3": {
+        "compared": 16296,
+        "control_exact": 15987,
+        "tested_exact": 15987,
+        "newly_exact": [],
+        "newly_different": []
+      },
+      "4": {
+        "compared": 13577,
+        "control_exact": 13255,
+        "tested_exact": 13255,
+        "newly_exact": [],
+        "newly_different": []
+      },
+      "5": {
+        "compared": 5610,
+        "control_exact": 4786,
+        "tested_exact": 4786,
+        "newly_exact": [],
+        "newly_different": []
+      }
+    }
+  },
+  "published_build_verification": {
+    "other_verified_source": "4e29a90c8a9b4efde504f1385b0a4e6125228aa7",
+    "other_verified_linux_sha256": "f8fbb1816ee538edeb2a3faad8ba53f19a98a6312da2c821d2fd91767fa63d33",
+    "cold_stock_transcripts_byte_identical": [
+      "ST-V Arcade field RAM and RGB hashes",
+      "ST-V Arcade individual score writes",
+      "Enhanced field RAM and RGB hashes",
+      "Enhanced individual score writes"
+    ],
+    "cross_ship_cold_credits_repeated": [
+      {
+        "ship": "004",
+        "mode": "stv",
+        "awards": 8778,
+        "score": 509560,
+        "terminal": 38230
+      },
+      {
+        "ship": "004",
+        "mode": "default",
+        "awards": 8778,
+        "score": 509560,
+        "terminal": 38230
+      },
+      {
+        "ship": "010",
+        "mode": "stv",
+        "awards": 27203,
+        "score": 1479910,
+        "terminal": 65218
+      },
+      {
+        "ship": "010",
+        "mode": "default",
+        "awards": 27203,
+        "score": 1479910,
+        "terminal": 65218
+      },
+      {
+        "ship": "025",
+        "mode": "default",
+        "awards": 27776,
+        "score": 1844100,
+        "terminal": 65254
+      }
+    ],
+    "observed_winbox_peak_bytes": 5945065472,
+    "memory_events_before": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n",
+    "memory_events_after": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n",
+    "method": "All same-refresh images and field-end RAM, all individual score writes, stage exits and credit outcomes matched the previous independently rebuilt two-overlay source. Regression RAM, balances, awards and sampled images were byte-identical for the repeated guard credits."
+  },
+  "additional_integration_verification": {
+    "source": "934a7ebf1b85d858c3bc3294bf439a078b1fb53f",
+    "linux_sha256": "f893f6ce4cbbf9ce483d021841be535db9582f2088b0160340870418baad9368",
+    "compared_fields_per_stock_edition": 108568,
+    "field_ram_rgb_and_individual_award_files_byte_identical": true,
+    "final_candidate_repeated_010_credits": [
+      {
+        "mode": "stv",
+        "awards": 27203,
+        "terminal_refresh": 65218,
+        "score": 1479910
+      },
+      {
+        "mode": "default",
+        "awards": 27203,
+        "terminal_refresh": 65218,
+        "score": 1479910
+      }
+    ]
+  }
+}

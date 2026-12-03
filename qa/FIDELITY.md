@@ -2,6 +2,34 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Current normal-lives replay results, 3 December 2026
+
+Build `feaecda` limits the calibrated copy timing to the measured Stage 4 and Stage 5 cartridge ranges. On S.O.Q.-010 this restored the credit from game over in Stage 3 at **831,240** on refresh **41,422** to Stage 5 at **1,479,910** on refresh **65,218**. The combined scanout and overlay build `1a913bd` had moved award 11,341 one refresh early. The corrected build reproduces the first 27,115 JUET awards by amount, resulting score and absolute refresh. ST-V Arcade, Enhanced with stock rules, and Enhanced with its default bomb rules reproduced that award sequence and final score. [Regression capture for the intermediate development build](stock-score-replays/stage5-integrated-check.json)
+
+The unchanged S.O.Q.-025 recording contains one coin, one start and two spare ships on Normal. Both editions booted separately and ran all 108,568 refreshes through `port.py play`. Their per-refresh RAM, RGB hashes and individual award files match each other byte for byte. The same files also matched across builds `4e29a90`, `934a7eb` and `feaecda`. The reference used the JUET 960821 cartridge in Beetle Saturn. [Tape](stock-score-replays/moving-025.tdr) · [Exact results and build, replay and reference identifiers](stock-score-replays/stage5-verified-check.json)
+
+| S.O.Q.-025 event | JUET | ST-V Arcade and Enhanced, each |
+| --- | ---: | ---: |
+| Stage 4 exit | 1,668,950 at 58,824 | 1,668,950 at 58,824 |
+| First playable Stage 5 refresh | 58,906 | 58,906 |
+| Award 27,516, +10 for 1,831,540 | 64,093 | 64,091 |
+| End of the credit | Ending at 108,508 with 4,290,670 | Game over at 65,254 with 1,844,100 |
+
+All four native stage exits matched JUET in score and refresh. The first 27,515 individual awards matched. The update counter first differed at refresh 21,400 in Stage 2. On refresh 64,090, the port first used a different pad value and moved the ship on the Stage 5 route. Its field-end score first differed at 64,091.
+
+Of 61,857 shared gameplay refreshes, **59,026** pictures match every RGB pixel and 2,831 differ at 81,415,312 pixel positions in total. The first picture difference is 134 text pixels at 3,207. The S.O.Q.-025 Stage 4 picture first differs at refresh 45,137, with 28 pixels on rows 35–36 between x = 131 and x = 149. S.O.Q.-010's first Stage 4 difference remains seven pixels on row 33 at refresh 46,128. Another 43,171 original gameplay pictures had no live native counterpart. Native Stage 5 clear, Stage 6 and the ending remain unverified. [Pixel counts and bounds for each differing gameplay picture](stock-score-replays/moving-025-verified-pixel-differences.csv.gz)
+
+| Other stock routes in ST-V Arcade | Shared gameplay pictures | Pixel-exact | First different picture | Final native score |
+| --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 35,267 | 33,364 | 2,927 | 509,560 |
+| S.O.Q.-010 | 62,099 | 59,957 | 2,927 | 1,479,910 |
+
+Compared with the earlier `9e6d181` benchmark, S.O.Q.-025 has one additional shared gameplay picture, the same number of exact pictures and 1,998 more differing pixel positions. S.O.Q.-004 gained one exact picture and S.O.Q.-010 lost three. To isolate the loader from the separately merged scanout changes, a control build kept the same scanout implementation and disabled the overlay timing change. With the scanout held fixed, S.O.Q.-010 matched the same 59,957 gameplay pictures in both builds. Nine pictures changed between them, all of which already differed from JUET.
+
+At Stage 5 update 5,170, the port reached the display wait 43.6 µs before its VBlank-out handler. JUET reached it 664 SH-2 clocks after the handler. The instrumented port reproduced the stock picture hashes on both 64,090 and 64,091. The pictures matched at 64,090 and differed by 31,681 pixels at 64,091.
+
+The award checker can also guard the known exact portion of a credit. For an S.O.Q.-010 log from the launcher command below, use `--reference qa/stock-score-replays/moving-010-juet-awards.csv.gz --require-exact-prefix 27115`. For S.O.Q.-025 use its reference and 27515. It still reports the first difference across the full credit. Omitting the prefix option checks complete equality.
+
 ## Stage overlay timing in isolation, 3 December 2026
 
 With the overlay timing change on build `2e1063e`, ST-V Arcade and Terra Diver Enhanced Edition enter Stage 5 at update 0 on refresh **58,906**, with **1,668,950** points, exactly as JUET does. The previous build entered one refresh late. The stage loader copies one byte from uncached cartridge ROM to high work RAM every 24 SH-2 clocks. JUET took 49,152 clocks for each of 28 uninterrupted 2,048-byte spans. That build budgets 838 ns per loop iteration at the 352-dot clock, including its 400 ns branch.
