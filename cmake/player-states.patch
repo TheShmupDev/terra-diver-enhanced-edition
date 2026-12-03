@@ -140,22 +140,25 @@
              args >> phase;
 --- a/host.cpp
 +++ b/host.cpp
-@@ -34,4 +34,9 @@
+@@ -34,4 +34,10 @@
  #include "host_sdl.h"
  #include "reflex.h"
 +#include "player_state.h"
 +#include "practise.h"
 +#include "stv/enhanced.h"
++#include "saturn_loading.h"
 +#include "state_shortcuts.h"
 +#include <array>
  #include "online_card.h"
  #include "pace.h"
-@@ -61,6 +65,10 @@
+@@ -61,6 +65,12 @@
  static bool g_paced;
 
 -bool host_wants_frame() { return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0); }
 -uint16_t host_pad(int slot) { return g_buttons[slot]; }
 +bool host_wants_frame() {
++    saturn_loading::accelerating = g_win && saturn_loading::in_transition();
++    if (saturn_loading::accelerating) return sat_vblanks() % 8 == 0;
 +    if (practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 8 == 0;
 +    if (enhanced::quick_boot) return g_win && sat_vblanks() % 120 == 0;
 +    return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
@@ -167,7 +170,7 @@
 
  void host_audio_push(const int16_t* lr, int frames) {
 -    if (sat_resuming()) return;
-+    if (enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
++    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
      int queued = [] { HostCall in("SDL_GetAudioStreamQueued"); return SDL_GetAudioStreamQueued(g_audio) / 4; }();
      if (queued + frames > kMax) { ++g_dropped; return; }
 @@ -259,18 +266,34 @@
@@ -575,7 +578,7 @@
  void host_pace(uint64_t now) {
      if (!g_win) return;
 -    if (sat_resuming()) {
-+    if (enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
++    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
          g_base = Clock::now() - std::chrono::nanoseconds(now);
          return;
 --- a/settings.cpp

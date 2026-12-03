@@ -41,7 +41,7 @@ static const Sprite& sprite(MenuId id) {
     case M_GAME_OPTIONS: return sliders;
     case M_VIDEO: case M_WINDOW_MODE: return screen;
     case M_SAVES: return folder;
-    case M_SCORE_BOARD: case M_ONLINE_RANKINGS: return podium;
+    case M_SCORE_BOARD: return podium;
     case M_RESTART: case M_RETRY: case M_VSYNC: return restart;
     case M_QUIT: return exit;
     case M_STAGE: return flag;
@@ -57,7 +57,7 @@ static const Sprite& sprite(MenuId id) {
     case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return speaker;
     case M_CRT: return filter;
     case M_PICTURE_SCALE: return scale;
-    case M_NO_SLOWDOWN: case M_EARLY_SPRITES: case M_PREVIEW_SPRITES: return fast;
+    case M_FAST_SATURN_LOADING: case M_NO_SLOWDOWN: case M_EARLY_SPRITES: case M_PREVIEW_SPRITES: return fast;
     }
     return sliders;
 }

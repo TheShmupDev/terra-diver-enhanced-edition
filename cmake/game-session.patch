@@ -86,7 +86,7 @@
  }
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -14,6 +14,15 @@
+@@ -14,6 +14,16 @@
 
  [game]
  save_slot = 1
@@ -97,6 +97,7 @@
 +enhanced_no_slowdown = false
 +enhanced_oubu = true
 +arcade_quick_boot = true
++saturn_fast_loading = false
 +enhanced_saturn_music = true
 +enhanced_saturn_bullets = false
  language = japanese

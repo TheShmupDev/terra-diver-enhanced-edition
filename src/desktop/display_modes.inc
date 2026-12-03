@@ -86,6 +86,16 @@ static void set_no_slowdown(bool enabled) {
     }
 }
 
+static void set_fast_saturn_loading(bool enabled) {
+    if (enabled == saturn_loading::enabled) return;
+    g_settings.set("game", "saturn_fast_loading", enabled ? "true" : "false");
+    if (host_settings_save()) saturn_loading::enabled = enabled;
+    else {
+        g_settings.set("game", "saturn_fast_loading", saturn_loading::enabled ? "true" : "false");
+        host_notify("Could not save Fast Saturn loading", "Check write access to the settings file.");
+    }
+}
+
 static bool replay_lag_setting(bool configured) {
     using namespace terra_replay;
     if (mode == Mode::Record) tape.early = configured;
