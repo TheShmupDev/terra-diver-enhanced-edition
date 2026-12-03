@@ -40,7 +40,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
     for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(site+archive,{method,redirect:'manual'});
      assert.equal(redirected.status,307);
-     assert.equal(redirected.headers.get('location'),'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/v0.4.2/Terra-Diver-Enhanced-Edition.zip');
+     assert.equal(redirected.headers.get('location'),'https://shmupdev.com/downloads/v0.4.2/Terra-Diver-Enhanced-Edition.zip');
     }
    }
    for(const route of ['/','/poll','/?preview=1']){

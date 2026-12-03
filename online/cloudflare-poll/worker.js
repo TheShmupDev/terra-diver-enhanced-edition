@@ -133,7 +133,7 @@ const pollWorker = {
         // Older bookmarks and the current download both resolve to the published release.
         if (['/downloads/Terra-Diver-Enhanced-Edition.zip', '/downloads/Terra-Diver-Playtest-Kit.zip'].includes(url.pathname) &&
             (request.method === 'GET' || request.method === 'HEAD')) {
-            const releaseArchive = 'https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/download/v0.4.2/Terra-Diver-Enhanced-Edition.zip';
+            const releaseArchive = 'https://shmupdev.com/downloads/v0.4.2/Terra-Diver-Enhanced-Edition.zip';
             return new Response(null, {status: 307, headers: {Location: releaseArchive, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
