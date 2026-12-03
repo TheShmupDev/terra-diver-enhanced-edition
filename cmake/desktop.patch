@@ -159,6 +159,21 @@
  static uint64_t g_draw_end, g_frame_changes, g_draws;
 
  // the drawing state that outlives a draw
+@@ -68,7 +68,14 @@
+
+ void vdp1_init() {
+     g_reg[MODR] = 0x1000;                       // version 1
++#ifdef TERRA_STATE_ARCADE
++    // The JUET reference powers up both 512-by-256 sprite planes with all bits set.
++    for (auto& buffer : g_fb)
++        std::fill_n(buffer, 512 * 256, uint16_t(0xffff));
++    g_reg[EDSR] = 0;
++#else
+     g_reg[EDSR] = 0x0002;                       // the last draw has ended
++#endif
+ }
+
+ static uint16_t vw(uint32_t a) {
 @@ -124,9 +124,9 @@
          break;
      }
@@ -323,7 +338,7 @@
          g_drawing = false;
          g_reg[EDSR] |= 2;                        // CEF
          scu_raise(IRQ_SPRITE_END);
-@@ -622,13 +571,14 @@
+@@ -622,13 +571,27 @@
              g_hi[which][y * 1024 + x] = fb8 ? (x & 1 ? g_reg[EWDR] & 0xFF : g_reg[EWDR] >> 8) : g_reg[EWDR];
  }
 
@@ -332,9 +347,22 @@
      // the field that has just been shown erased the framebuffer shown, if it had to
      if (g_erase_field) { erase(g_draw_fb ^ 1); g_erase_field = false; }
      bool one_cycle = !(g_reg[FBCR] & 2);
++#ifdef TERRA_STATE_ARCADE
++    // FBCR arms one manual request. Its final FCT bit selects swap or erase.
++    // Either pending flag can be set in states written by previous builds.
++    const bool manual = g_change_pending || g_erase_pending;
++    g_change_pending = g_erase_pending = false;
++    if (!one_cycle && manual && !(g_reg[FBCR] & 1)) g_erase_field = true;
++    if (one_cycle || (manual && (g_reg[FBCR] & 1))) {
++        vdp1_tick(now);
++        g_drawing = false;
++        g_reg[EDSR] >>= 1;
++        g_reg[LOPR] = g_reg[COPR];
++#else
      if (g_erase_pending) { g_erase_field = true; g_erase_pending = false; }
      if (one_cycle || g_change_pending) {
          g_change_pending = false;
++#endif
 +        completed_list = false;
          g_draw_fb ^= 1;
          ++g_frame_changes;

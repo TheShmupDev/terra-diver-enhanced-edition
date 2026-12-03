@@ -30,16 +30,17 @@ def check(binary, cartridge, enhanced=False):
         )
         if run.returncode:
             raise RuntimeError(run.stdout.decode(errors='replace')[-1600:])
-        # The first 512 KiB of the dump are sprite VRAM in bus byte order.
-        # This digest is from the independent JUET reference at refresh one.
+        # Refresh one in JUET, in bus byte order. The draw buffer follows sprite VRAM.
         with (folder / 'dump-1.bin').open('rb') as dump:
             if sha256(dump.read(0x80000)).hexdigest() != 'b633b3f6d7e170519672268fa81bd088e224d600824731f498836a8e1480f280':
                 raise AssertionError('Cold VDP1 RAM differs from the cartridge reference')
+            if sha256(dump.read(0x40000)).hexdigest() != '3b874d3ba46c638fc3094f8e92fb744ca974893873f8885f54e23760f9b6311b':
+                raise AssertionError('Cold sprite framebuffer differs from the cartridge reference')
         for field, digest in expected.items():
             with Image.open(folder / f'shot-{field}.png') as image:
                 if sha256(image.convert('RGB').tobytes()).hexdigest() != digest:
                     raise AssertionError(f'Cabinet diagnostic result differs at field {field}')
-        print('Cold VDP1 RAM and the completed cabinet RAM and cartridge ROM test screens matched.')
+        print('Cold sprite VRAM, the draw framebuffer and both completed cabinet memory-test screens matched.')
 
 
 if __name__ == '__main__':
