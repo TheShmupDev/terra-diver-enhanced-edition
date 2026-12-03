@@ -16,9 +16,7 @@ static void dma_start(int level, uint64_t start_time);
 static bool copying_dma;
 static uint64_t sprite_write_time = UINT64_MAX;
 
-uint64_t stv_vdp1_write_time() {
-    return sprite_write_time == UINT64_MAX ? master_bus_time() : sprite_write_time;
-}
+uint64_t stv_sprite_dma_write_time() { return sprite_write_time; }
 
 // The JUET reference services cartridge DMA in 127-clock windows. Its
 // 16-bit B bus can publish the two halves of a texture word on different
@@ -120,6 +118,40 @@ static void cd_dma_tick() {
 }
 
 #ifdef TERRA_STATE_ARCADE
+// JUET finishes these texture uploads between ordinary device polls. Its
+// 40 x 40 ship frame takes 6,400 SH-2 clocks. Each 32 x 32 effect tile
+// takes 4,096 clocks. The completion IRQ can interrupt the guest's sprite code.
+static void poll_sprite_completion() {
+    if (!cd_dma_active || copying_dma) return;
+    const int level = active_dma_level();
+    if (level < 0) return;
+    const auto& transfer = cd_dma[level];
+    if (sprite_read_add[level] != 4 || transfer.write_add != 2 ||
+        transfer.dest < 0x05c00000u || transfer.dest >= 0x05c80000u) return;
+
+    // The moving cursors retain the same end addresses after a partial copy
+    // or a state restore, even for older states without the initial DMA size.
+    const uint32_t source_end = transfer.source + transfer.remaining;
+    const uint32_t size = sprite_dma_size[level];
+    const bool ship_frame = size <= 0x640 && source_end == 0x02c05dc8u + 0x640;
+    // These effect tiles share a slot across pilots. JUET's measured pair
+    // runs with the S.O.Q.-004 animation table in the P1 sprite object.
+    const bool effect_tile = size <= 0x400 &&
+        (source_end == 0x02c49998u + 0x400 || source_end == 0x02c49d98u + 0x400) &&
+        transfer.dest + transfer.remaining == 0x05c7ed40u + 0x400 &&
+        (ld32(0x0607c440u + 0x84) & 0x1fffffffu) == 0x02be5cc8u;
+    if (!ship_frame && !effect_tile) return;
+
+    const uint64_t words = (transfer.remaining + 3u) / 4u;
+    const uint64_t now = master_bus_time();
+    if (now >= cd_dma_time + onchip_phi_ns(16 * words)) cd_dma_tick_until(now);
+}
+
+void stv_check_interrupt(SH2Context& cpu) {
+    poll_sprite_completion();
+    if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
+}
+
 void stv_timing::poll_copy_dma() {
     if (cd_dma_active && !copying_dma) cd_dma_tick();
 }

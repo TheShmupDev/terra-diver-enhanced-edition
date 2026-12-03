@@ -2,6 +2,7 @@
 #include <memory>
 #include <future>
 #include "../../setup/replay_board.h"
+#include "../../setup/system_curl.h"
 #include <sstream>
 
 #include "score_notice.h"
@@ -69,7 +70,7 @@ static void poll_request() {
     if (!process || !SDL_WaitProcess(process, false, &status)) return;
     size_t size = 0;
     std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_ReadProcess(process, &size, &status), SDL_free);
-    fetching->offline = status != 0 || !bytes || size > 2048 ||
+    fetching->offline = setup::curl_exit_code(process, status) != 0 || !bytes || size > 2048 ||
                         !read_board(std::string(static_cast<const char*>(bytes.get()), size), *fetching);
     fetching->retry_at = SDL_GetTicks() + (fetching->offline ? 15000 : 60000);
     SDL_DestroyProcess(process);
@@ -90,7 +91,7 @@ static void request(Board& board) {
                      "&difficulty=" + (difficulty ? std::to_string(difficulty) : "all");
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
                           "--connect-timeout", "3", "--max-time", "6", "--max-filesize", "2048", url.c_str(), nullptr};
-    process = SDL_CreateProcess(args, true);
+    process = setup::start_curl(args, true);
     if (process) fetching = &board;
     else { board.offline = true; board.retry_at = SDL_GetTicks() + 15000; }
 }

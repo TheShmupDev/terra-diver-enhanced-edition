@@ -59,7 +59,7 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
-+enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_NO_SLOWDOWN, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING };
  #include "stv/enhanced_options.h"
  #include <bitset>
  #include <optional>
@@ -115,7 +115,7 @@
      if (id == M_SHIP) { practise_options.ship = i + 1; return; }
      if (id == M_SECTION) { practise_options.boss = i != 0; return; }
      if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
-@@ -759,124 +779,135 @@
+@@ -759,124 +779,134 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
      case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
@@ -176,7 +176,6 @@
 -    case M_NO_SLOWDOWN: return "No slowdown";
 +    case M_SAVES: return "Open save files";
 +    case M_RESTART: return settings_page ? "Restart to apply changes" : "Restart game";
-+    case M_NO_SLOWDOWN: return "Prevent arcade slowdown";
      case M_QUIT: return "Quit";
      }
      return "";
@@ -207,7 +206,7 @@
          }
 -    } else if (options_page) {
 +    } else if (settings_page == M_GAME_OPTIONS) {
-+        items = {{M_LANGUAGE, Control::Choice}, {M_NO_SLOWDOWN, Control::Switch}};
++        items = {{M_LANGUAGE, Control::Choice}};
 +        if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
          if (enhanced::active) {
 -            const auto section = *options_page == M_BUG_FIXES ? enhanced::Section::BugFixes : enhanced::Section::Enhancements;
@@ -323,7 +322,7 @@
  }
 
  static SDL_FRect segment(const MenuLayout& l, const MenuRow& r, int i) {
-@@ -890,8 +921,7 @@
+@@ -890,8 +920,7 @@
  static void menu_close() {
      controls::active = false;
      practise_screen = false;
@@ -333,7 +332,7 @@
      g_menu_open = false;
      for (auto& h : g_held_over) h = 0xFFFF;
  }
-@@ -903,10 +933,9 @@
+@@ -903,10 +932,9 @@
          else menu_close();
          return;
      }
@@ -347,7 +346,7 @@
      } else menu_close();
  }
 
-@@ -923,15 +952,6 @@
+@@ -923,15 +951,6 @@
  }
 
  // Enter, A, or a tap on the row's label: an action acts, and the rest move on a step.
@@ -363,7 +362,7 @@
  static void save_enhancement(MenuId id, bool enabled) {
      const auto index = id - M_BONUS_STEP;
      const auto key = enhanced::options[index].key;
-@@ -946,15 +966,32 @@
+@@ -946,15 +965,32 @@
      // Only successful changes flip the bit. A second change restores the boot setting.
      pending_enhancements.flip(index);
  }
@@ -396,7 +395,7 @@
          break;
      case M_CANCEL_WAIT: practise::cancel_wait(); menu_close(); break;
      case M_SLOT: step_slot(1); break;
-@@ -968,31 +1005,14 @@
+@@ -968,31 +1004,14 @@
          if (player_state::request(action, current_slot())) menu_close();
          break;
      }
@@ -431,15 +430,15 @@
      case M_RESTART:
          terra_session::action = terra_session::Action::Restart;
          menu_quit(false);
-@@ -1003,7 +1023,6 @@
-     case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
+@@ -1003,7 +1022,5 @@
+-    case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
      case M_QUIT: menu_quit(false); break;
      case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
 -    case M_ONLINE_RANKINGS: set_online_rankings(!g_settings.flag("online", "leaderboards")); break;
      case M_OUBU: set_oubu(!roster::enabled); break;
      case M_PREVIEW_SPRITES: set_sprite_preview(!terra_preview_sprites); break;
      case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
-@@ -1012,6 +1031,10 @@
+@@ -1012,6 +1029,10 @@
 
  static void menu_tap(float x, float y) {
      MenuLayout l = menu_layout();
@@ -450,7 +449,7 @@
      if (inside(l.back_button, x, y)) {
          menu_back();
          return;
-@@ -1027,9 +1050,9 @@
+@@ -1027,9 +1048,9 @@
              const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
              static constexpr int steps[] = {-10, -1, 0, 1, 10};
              step_number(r.id, steps[part + (wide ? 0 : 1)]);
@@ -462,7 +461,7 @@
          } else menu_activate(r.id);
          return;
      }
-@@ -1066,15 +1089,17 @@
+@@ -1066,15 +1087,16 @@
  static void on_menu_key(int dy, bool activate, bool back, int dx) {
      MenuLayout l = menu_layout();
      int n = (int)l.rows.size();
@@ -478,12 +477,12 @@
      else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
 +    else if (dx && r.id == M_FAST_SATURN_LOADING) set_fast_saturn_loading(dx > 0);
 +    else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
-     else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
+-    else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
 -    else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);
      else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
      else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
      else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
-@@ -1128,6 +1153,10 @@
+@@ -1128,6 +1150,10 @@
              }
              break;
          }
@@ -494,7 +493,7 @@
          if (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN) {
              step_focused_range(k == SDL_SCANCODE_PAGEUP ? -10 : 10);
              break;
-@@ -1146,8 +1175,16 @@
+@@ -1146,8 +1172,16 @@
                  state_shortcut(pad->map.shortcuts, b);
                  remember_combat_press(e);
              }
@@ -511,7 +510,7 @@
          if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
              step_focused_range(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
              break;
-@@ -1158,6 +1195,12 @@
+@@ -1158,6 +1192,12 @@
                      b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? 1 : 0);
          break;
      }
@@ -524,7 +523,7 @@
      case SDL_EVENT_MOUSE_BUTTON_DOWN:
          if (g_menu_open && e.button.which != SDL_TOUCH_MOUSEID) {
              controls::last_pad = 0;
-@@ -1276,75 +1319,9 @@
+@@ -1276,75 +1316,9 @@
      for (int i = -1; i <= 1; ++i)
          fill_rounded({l.menu_x - 0.5f * l.menu_r, l.menu_y + i * 0.32f * l.menu_r - 0.07f * l.menu_r, l.menu_r, 0.14f * l.menu_r},
                       0.07f * l.menu_r, rgba(1, 1, 1, 0.8f));
@@ -601,7 +600,7 @@
 
  // While --resume plays its presses: the game going by at speed, dimmed, under a card saying what the
  // run is getting to and how far it has got.
-@@ -1435,21 +1412,29 @@
+@@ -1435,21 +1409,29 @@
      if (playing) reflex::after_present();
  }
 

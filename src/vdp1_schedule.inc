@@ -109,11 +109,20 @@ static void advance_commands(uint64_t now) {
 void vdp1_before_cpu_write() {
     if (!g_drawing || command_address == list_done) return;
 #ifdef TERRA_STATE_ARCADE
-    extern uint64_t stv_vdp1_write_time();
-    advance_commands(stv_vdp1_write_time());
-#else
-    advance_commands(master_bus_time());
+    extern uint64_t stv_sprite_dma_write_time();
+    const uint64_t write_time = stv_sprite_dma_write_time();
+    if (write_time != UINT64_MAX) {
+        if (write_time < g_draw_end) return;
+        // JUET's reference VDP1 services drawing in 263-clock intervals.
+        // A texture DMA halfword may arrive between visits. Finish the
+        // work due at the last visit before exposing the new texels.
+        constexpr unsigned service_clocks = 263;
+        const uint64_t elapsed = onchip_phi_clocks(write_time - draw_start);
+        advance_commands(draw_start + onchip_phi_ns(elapsed - elapsed % service_clocks));
+        return;
+    }
 #endif
+    advance_commands(master_bus_time());
 }
 
 #ifdef TERRA_STATE_ARCADE

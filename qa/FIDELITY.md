@@ -2,6 +2,67 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Arcade pilot selection, sprites and stock scoring, 3 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition now use the cartridge's blocking artwork transfer costs during pilot selection. All 361 pictures from refresh 2,040 through 2,400 matched JUET pixel for pixel for each pilot in both editions, up from 93 of 361. The selection animation starts at refresh 2,095. The S.O.Q.-010 picture at refresh 2,200 went from 5,081 differing pixels to zero.
+
+JUET takes 6,400 SH-2 clocks to transfer the 1,600-byte ship frame at cartridge address `02C05DC8`. It takes 4,096 clocks per 1,024-byte effect tile at `02C49998` and `02C49D98` on the S.O.Q.-004 route. Servicing these completions at the first eligible interrupt check lets the cartridge determine sprite order and read the controller on the expected update. The two effect tiles share a destination slot across pilots. The implementation identifies the measured transfers using their end addresses and the animation table in the P1 sprite object. The [SCU test](stv_sprite_dma.cpp) covers partially completed transfers, checks the interrupt on either side of each deadline and exercises the ordinary schedule with an adjacent tile and a different animation table.
+
+| Opening gameplay, per edition | Differing pixels before | Differing pixels after | Fully matching pictures after |
+| --- | ---: | ---: | ---: |
+| S.O.Q.-004 | 58,800 | 58,800 | 1,693 / 1,800 |
+| S.O.Q.-010 | 34,972 | 19,661 | 1,726 / 1,800 |
+| S.O.Q.-025 | 51,773 | 51,773 | 1,695 / 1,800 |
+| All pilots | 145,545 | 130,234 | 5,114 / 5,400 |
+
+Correcting the beam's draw order on S.O.Q.-010 update 1,240 reduced the difference from 3,283 pixels to 479. Across the opening gameplay replay, 47 pictures improved and every other picture kept its previous pixel count. Timing, position, ship, lives, bombs, score, rank and RNG matched on all 5,400 updates per edition. Stage 1 starts at refresh 2,805 on all three opening routes. The [opening regression limits](stv-short-replay.json) cover the pilot selection checkpoints and all 1,800 gameplay pictures for each ship.
+
+The launch animation remains a separate timing gap. Of 432 pictures from refresh 2,380 through 2,811, 166 matched on S.O.Q.-004, 168 on S.O.Q.-010 and 166 on S.O.Q.-025. A trial that timed the flight dispatcher instruction by instruction matched all 432 S.O.Q.-010 launch pictures but ended its stock credit at 720,180 in Stage 3. The development build retains the timing that reaches Stage 5 with 1,479,910.
+
+| Stock moving credit | Consecutive exact individual awards | First differing award | Native final score |
+| --- | ---: | --- | ---: |
+| S.O.Q.-004 | 32,893 of 32,893 | Entire credit matches | 1,619,490 |
+| S.O.Q.-010 | 27,115 | 10 points on native refresh 64,720 and JUET refresh 64,721 | 1,479,910 |
+| S.O.Q.-025 | 27,515 | 10 points on native refresh 64,091 and JUET refresh 64,093 | 1,844,100 |
+
+On the [S.O.Q.-004 tape](stock-score-replays/moving-004.tdr), the previous build matched 8,495 individual awards and ended at refresh 38,230 with 509,560 points. It fell one gameplay update behind at 37,232. JUET made two 10-point awards at 37,234, and the previous build issued both at 37,236. The updated credit matches every award in order, amount, running balance and refresh and ends at JUET refresh 84,306. On all 81,101 gameplay refreshes across the six stages, both editions also matched the JUET scene, score, stage, gameplay update counter and selected ship. The S.O.Q.-010 and S.O.Q.-025 stock runs still diverge in Stage 5.
+
+On macOS, ST-V Arcade matched 38 of 40 selected S.O.Q.-004 pictures from the first scoring divergence through game over. Refreshes 37,232 and 37,235 differed by 12 and seven pixels respectively. The Enhanced Edition check on the two other moving credits matched 2,017 of 2,081 sampled S.O.Q.-010 pictures and 1,958 of 2,074 sampled S.O.Q.-025 pictures across Stages 1–5.
+
+The [S.O.Q.-004 award reference](stock-score-replays/moving-004-juet-awards.csv.gz) was recorded from the unmodified Japanese cartridge. The score observer and a second run using the pristine reference core agreed on all 84,366 field-end RAM samples. The following commands replay the complete credit and check every award. Add `--enhanced` to the game command to check Terra Diver Enhanced Edition.
+
+```sh
+out=$(mktemp -d)
+build/stv/TerraDiverSTV --headless --cartridge private/variants/stv/cartridge.bin \
+  --play-replay qa/stock-score-replays/moving-004.tdr --settings qa/original-video.ini --save - \
+  --out "$out" --watch 060bda30:060bda33 --progress "$out/credit.trace" \
+  --progress-keep field-end,0608da80:2,060bda30:4,0608db98:4,060bd9a8:4,060bd9f6:2 \
+  > "$out/replay.log" 2>&1
+python3 qa/stv_award_writes.py "$out/replay.log" "$out/credit.trace" "$out/awards.csv" \
+  --reference qa/stock-score-replays/moving-004-juet-awards.csv.gz
+```
+
+## Arcade sprite texture timing, 3 December 2026
+
+ST-V Arcade and Enhanced now advance VDP1 drawing to the preceding 263-clock drawing service when the SCU delivers a sprite texture write. This models when the JUET reference samples the new texture during an active draw. Ordinary CPU writes still use their bus timestamps. The interval comes from Beetle Saturn's VDP1 scheduler. These measurements use original sprite timing (Reduce sprite lag off) and stock rules.
+
+The opening replay in `qa/stv_accuracy.py` compares all 352 × 224 RGB pixels on each of the first 1,800 gameplay updates for each pilot. The before build includes the BIOS artwork change below. Both editions produced the following results independently.
+
+| Pilot | Differing pixels before | Differing pixels after | Pictures improved | Pictures worsened |
+| --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 62,309 | 58,800 | 58 | 0 |
+| S.O.Q.-010 | 37,021 | 34,972 | 36 | 0 |
+| S.O.Q.-025 | 55,240 | 51,773 | 44 | 0 |
+| Total | 154,570 | 145,545 | 138 | 0 |
+
+Of 5,400 opening pictures, 5,104 now match every reference pixel, up from 5,103. S.O.Q.-010 update 1,504 gained the exact match. All 5,400 updates matched JUET on timing, player position, ship, lives, bombs, score, rank and RNG state. The older short-replay acceptance limits still fail on both builds, including the S.O.Q.-010 pilot-selection picture at refresh 2,200 and its worst gameplay picture at update 1,240.
+
+The remaining beam drawn over the explosion on S.O.Q.-010 update 1,240 can be traced back three updates. At update 1,237, guest instruction `0600F5E4` reads a stack slot at `060FFF24` before the routine has initialized it. JUET reads `20200000` and the port reads zero. At update 1,238 only one of 208 submitted sprite depths differs. The beam gets depth zero on JUET and `01C1` on the port. Both fetch the same 212 VDP1 command addresses, with command `0120` fifth on JUET and 186th on the port. The native DMA interrupt handler used the same stack slot just before the calculation. Its timing is a separate open issue.
+
+The [moving S.O.Q.-010](stock-score-replays/moving-010.tdr) and [moving S.O.Q.-025](stock-score-replays/moving-025.tdr) credits were also sampled every 30 shared gameplay refreshes within each stage, plus the last refresh and selected comparison points. Exact pictures rose from 2,016 to 2,017 of 2,081 on S.O.Q.-010 and from 1,955 to 1,958 of 2,074 on S.O.Q.-025. The newly exact refreshes were 34,255 on S.O.Q.-010 and 10,552, 35,448 and 59,477 on S.O.Q.-025, covering Stages 1, 3 and 5. All previously exact samples stayed exact. ST-V Arcade on Linux and Enhanced on macOS produced identical RGB hashes on all 4,155 samples. A separate ST-V check revisited 102 selected Stage 6 refreshes on a held-lives S.O.Q.-004 route. Differing pixels fell from 39,118 to 36,923 across those refreshes.
+
+Full-credit checks from power-on for all three pilots reproduced the pre-change per-refresh gameplay traces and individual score awards in both editions. The known normal-lives Stage 5 control divergence described below persists.
+
 ## Arcade startup and artwork timing, 3 December 2026
 
 The Japanese cabinet BIOS wrote 50,784 artwork bytes to VDP1 sprite RAM on refreshes 1,161–1,166. The JUET trace measured 11 SH-2 clocks between successive literal writes and 42 between successive copies from previously decoded sprite data. Both editions now use these two timings when the BIOS writes to sprite RAM. At refresh 1,423 this takes the picture from 9,459 differing pixels to an exact match.
