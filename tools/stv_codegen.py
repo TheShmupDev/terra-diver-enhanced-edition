@@ -119,9 +119,9 @@ class FirmwareBody(ShipBody):
                 assert ins.text == "mov.w @r2,r1"
                 return ("if ((c.r[2] & 0x1e000000u) == 0x02000000u) "
                         "stv_timing::advance(c, 1730); " + original)
-            # Video RAM fills write two longwords per iteration. The packed
-            # cabinet graphics emit one byte per literal or back-reference.
-            costs = {0x06024a04: ("mov.l", 45), 0x06025716: ("mov.b", 1230),
+            # JUET fills two VRAM longwords in 12 SH-2 clocks at master/61.
+            # The loop poll accounts for 400 ns of that 419 ns interval.
+            costs = {0x06024a04: ("mov.l", 19), 0x06025716: ("mov.b", 1230),
                      0x06025762: ("mov.b", 1230)}
             if ins.pc in costs:
                 opcode, ns = costs[ins.pc]
