@@ -49,11 +49,11 @@ inline bool stage_loading() {
     return ld8(0x0608da80) == 6 && ld32(0x060bd9a8) == 0;
 }
 
-// The Stage 5 overlay spans 0x12000 odd-lane bytes in the JUET cartridge.
-// Its measured ROM-to-high-RAM loop takes 24 SH-2 clocks per output byte.
+// The Stage 4 and 5 overlays occupy adjacent odd-lane ranges in JUET.
+// Both ROM-to-high-RAM loops take 24 SH-2 clocks per output byte.
 // The branch already charges 400 ns of the 838 ns iteration at 352 dots.
 inline bool stage_overlay_copy(const SH2Context& cpu) {
-    return cpu.r[4] >= 0x22178000u && cpu.r[4] < 0x2219c000u &&
+    return cpu.r[4] >= 0x22160000u && cpu.r[4] < 0x2219c000u &&
            (cpu.r[5] & 0x1ff00000u) == 0x06000000u && stage_loading();
 }
 
