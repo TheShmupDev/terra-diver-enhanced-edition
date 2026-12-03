@@ -14,11 +14,9 @@ static void setting_label(const char *name) {
 }
 
 void Wizard::picture_page() {
-    setting_label("Window");
-    ImGui::Combo("##window", &window_mode, terra_window::names, IM_ARRAYSIZE(terra_window::names));
+    terra_menu::option_row("Window", window_mode, terra_window::names);
     const char *filters[] = {"Off", "Lottes", "Royale"};
-    setting_label("TV filter");
-    ImGui::Combo("##filter", &crt, filters, 3);
+    terra_menu::option_row("TV filter", crt, filters);
     setting_label("Master volume");
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
@@ -39,19 +37,14 @@ void Wizard::picture_page() {
     ImGui::Spacing();
     const char *ranks[] = {"Off", "Number", "Graph", "Both"};
     const char *sync[] = {"Off", "On", "Adaptive"};
-    setting_label("Rank HUD");
-    ImGui::Combo("##rank", &rank, ranks, 4);
-    setting_label("Rank HUD position");
-    ImGui::Combo("##rank-location", &rank_location, terra_rank::location_names, IM_ARRAYSIZE(terra_rank::location_names));
-    setting_label("Screen sync");
-    ImGui::Combo("##sync", &vsync, sync, 3);
+    terra_menu::option_row("Rank HUD", rank, ranks);
+    terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
+    terra_menu::option_row("Screen sync", vsync, sync);
 #ifdef _WIN32
     const char *reflex_options[] = {"Off", "On", "Boost"};
-    setting_label("NVIDIA Reflex");
-    ImGui::Combo("##reflex", &reflex, reflex_options, 3);
+    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
-    setting_label("Picture size");
-    ImGui::Combo("##picture-size", &picture_scale, terra_picture::names, IM_ARRAYSIZE(terra_picture::names));
+    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     if (has_saturn)
         ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
     if (has_arcade)
@@ -91,8 +84,7 @@ void Wizard::ready_page() {
 
 void Wizard::game_settings_page() {
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
-    setting_label("Language");
-    if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
+    if (terra_menu::option_row("Language", language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);
 
     if (has_saturn) {

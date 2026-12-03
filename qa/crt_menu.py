@@ -27,7 +27,7 @@ def check(binary, cue):
         settings = work / 'settings.ini'
         settings.write_text('[display]\nvsync = off\n')  # Existing installations omit crt_filter.
         args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--settings', str(settings),
-                '--save', '-', '--fast-drive', '--input', '@' + str(Path(__file__).with_name('stage1.input').resolve()),
+                '--save', work / 'backup', '--fast-drive', '--input', '@' + str(Path(__file__).with_name('stage1.input').resolve()),
                 '--resume', '3260', '--clock', '1997-01-28T12:00:00', '--out', temp, '--scale', '3']
         for launch in range(2):
             log = work / 'test.log'
@@ -44,7 +44,7 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(7):  # Graphics and audio follows Controls and Game settings.
+                    for _ in range(6):  # Graphics and audio follows Controls and Game settings.
                         key('Down')
                     key('Return')
                     key('Down')  # Picture scale

@@ -3,6 +3,7 @@
 #include "app_identity.h"
 #include "menu_favicon.h"
 #include "imgui.h"
+#include <algorithm>
 
 namespace terra_menu {
 inline ImVec4 color(SDL_FColor c) { return {c.r, c.g, c.b, c.a}; }
@@ -25,6 +26,48 @@ inline void style() {
     s.Colors[ImGuiCol_TextDisabled] = color(muted);
     s.Colors[ImGuiCol_Border] = s.Colors[ImGuiCol_Separator] = color(line);
     s.Colors[ImGuiCol_TableHeaderBg] = color(header);
+}
+
+// Keep the setting and all its choices together. On narrow windows the
+// choices move below the label and wrap at option boundaries.
+template<class Label>
+inline bool option_row(const char* label, int& selected, int count, Label name) {
+    const auto& style = ImGui::GetStyle();
+    const float spacing = style.ItemSpacing.x;
+    const float radio = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x;
+    const float left = ImGui::GetCursorScreenPos().x;
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float label_width = std::max(164.f, ImGui::CalcTextSize(label).x + spacing);
+    float choices_width = 0;
+    for (int i = 0; i < count; ++i)
+        choices_width += radio + ImGui::CalcTextSize(name(i)).x + (i ? spacing : 0);
+
+    ImGui::PushID(label);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (label_width + choices_width <= width) {
+        ImGui::SameLine();
+        ImGui::SetCursorScreenPos({left + label_width, ImGui::GetCursorScreenPos().y});
+    }
+    bool changed = false;
+    for (int i = 0; i < count; ++i) {
+        const char* text = name(i);
+        if (i && ImGui::GetItemRectMax().x + spacing + radio + ImGui::CalcTextSize(text).x <= left + width)
+            ImGui::SameLine();
+        ImGui::PushID(i);
+        if (ImGui::RadioButton(text, selected == i) && selected != i) {
+            selected = i;
+            changed = true;
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+template<size_t N>
+inline bool option_row(const char* label, int& selected, const char* const (&names)[N]) {
+    return option_row(label, selected, int(N), [&](int i) { return names[i]; });
 }
 
 inline void heading(const char* title) {

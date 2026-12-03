@@ -167,18 +167,17 @@ def check(binary, cue, screenshot=None):
                         if launch == 0:
                             key('Escape')
                             key('Down')  # Practise setup.
+                            key('Down')  # Save state.
                             key('Down')  # Slot selector on the main pause menu.
                             key('Page_Down')
                             assert ini()['game']['save_slot'] == '11'
                             key('Page_Up')
                             assert ini()['game']['save_slot'] == '1'
-                            key('Down')
-                            key('Return')  # Empty Load stays on the menu.
-                            key('Down')
+                            key('Up')  # Save state sits directly above the selector.
                             key('Return')
                             wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
                             key('Escape')
-                            for _ in range(3):
+                            for _ in range(4):  # Load state appears below the occupied slot.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)

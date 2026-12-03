@@ -39,8 +39,7 @@ static std::string menu_help(MenuId id) {
     case M_PRACTISE_SETUP: return "Choose a stage, boss, ship and starting loadout.";
     case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_description : "This slot is empty.";
     case M_LOAD_PREVIOUS: return previous_slot_description;
-    case M_LOAD_POINT:
-        return slot_filled ? slot_description : "Choose an occupied slot to load a save.";
+    case M_LOAD_POINT: return slot_description;
     case M_RESTART: return "Restart the current edition.";
     default: return {};
     }
@@ -130,7 +129,6 @@ static void draw_menu() {
         fill(r.r, selected || launch ? focus : field);
         if (launch && !selected) fill({r.r.x, r.r.y, 3 * u, r.r.h}, ember);
         if (selected) fill({r.r.x, r.r.y, 5 * u, r.r.h}, gold);
-        const bool empty_load = r.id == M_LOAD_POINT && !slot_filled;
         const float icon_size = 17 * u;
         pause_icons::draw(r.id, r.r.x + 14 * u, r.r.y + (r.r.h - icon_size) / 2, icon_size,
                           selected ? gold : muted);
@@ -139,8 +137,7 @@ static void draw_menu() {
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
                                           (practise_options.boss ? " boss" : "") : menu_label(r.id);
-        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u,
-                  empty_load ? muted : ink, true, UiAlign::Left);
+        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
             const bool sub = r.id == M_VIDEO || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
@@ -151,9 +148,16 @@ static void draw_menu() {
         if (r.control == Control::Switch) {
             menu_text(a, menu_switch_on(r.id) ? "On" : "Off", 18 * u, ink);
         } else if (r.control == Control::Choice) {
-            ui_text(a.x + 15 * u, a.y + a.h / 2, 20 * u, "‹", gold, true);
-            ui_text(a.x + a.w - 15 * u, a.y + a.h / 2, 20 * u, "›", gold, true);
-            menu_text({a.x + 32 * u, a.y, a.w - 64 * u, a.h}, choice_name(r.id, choice_at(r.id)), 19 * u, ink);
+            const int current = choice_at(r.id);
+            for (int k = 0; k < choice_count(r.id); ++k) {
+                auto cell = segment(l, r, k);
+                cell.x += u;
+                cell.w -= 2 * u;
+                fill(cell, k == current ? gold : well);
+                cell.x += 3 * u;
+                cell.w -= 6 * u;
+                menu_text(cell, choice_name(r.id, k), 16 * u, k == current ? panel : ink, k == current);
+            }
         } else {
             const auto* field = practise_row(r.id);
             const auto* volume = volume_control(r.id);
