@@ -15,7 +15,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 111
+        "picture": 107
       },
       "differing_pixels": {
         "field-800": 0,
@@ -46,9 +46,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 108341,
-        "worst_update": 1498,
-        "worst_differing": 3326
+        "differing": 64636,
+        "worst_update": 1270,
+        "worst_differing": 2896
       }
     },
     "2": {
@@ -62,7 +62,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 88
+        "picture": 83
       },
       "differing_pixels": {
         "field-800": 0,
@@ -93,9 +93,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 59062,
-        "worst_update": 973,
-        "worst_differing": 2774
+        "differing": 33411,
+        "worst_update": 1224,
+        "worst_differing": 2322
       }
     },
     "3": {
@@ -109,7 +109,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 110
+        "picture": 108
       },
       "differing_pixels": {
         "field-800": 0,
@@ -129,7 +129,7 @@
         "update-600": 0,
         "update-720": 0,
         "update-840": 0,
-        "update-960": 42,
+        "update-960": 33,
         "update-1080": 0,
         "update-1200": 0,
         "update-1320": 0,
@@ -140,11 +140,11 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 91512,
-        "worst_update": 1222,
-        "worst_differing": 3233
+        "differing": 56583,
+        "worst_update": 1234,
+        "worst_differing": 2631
       }
     }
   },
-  "measurement": "S.O.Q.-010 also has a 63-picture normal-lives Stage 4\u20135 comparison in stock-score-replays/scene-and-texture-timing.json."
+  "measurement": "Moving S.O.Q.-010 late-stage pictures are measured in stock-score-replays/vblank-sprite-timing.json."
 }

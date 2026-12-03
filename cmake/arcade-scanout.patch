@@ -1,6 +1,15 @@
 --- a/video.cpp
 +++ b/video.cpp
-@@ -25,9 +25,8 @@
+@@ -7,7 +7,7 @@
+ // display (224, or 240 with TVMD's VRESO 1; 224 too for VRESO 2, PAL's 256
+ // lines, which a 60 Hz raster has no room for) VBlank-IN. At VBlank-IN the
+ // field that has ended is composed (vdp2.cpp) when a window or a picture
+-// file wants it; at VBlank-OUT VDP1 erases and changes frame (vdp1.cpp).
++// file wants it. VBlank-OUT arms the VDP1 frame change for the next HBlank.
+ //
+ // VDP1 is vdp1.cpp, VDP2's picture vdp2.cpp; VDP2's registers, VRAM and
+ // colour RAM keep what is written.
+@@ -25,12 +25,12 @@
  #include <string>
  #include <vector>
 
@@ -12,7 +21,11 @@
  static const int kLines = 263;
  static uint64_t g_line_abs;                      // raster lines since power-on
  static uint64_t g_vblanks;
-@@ -39,7 +38,7 @@
++static uint64_t frame_change_due;
+ static Frame g_frame;
+ // A field-end RAM sample is later than scanout. Capture the displayed picture
+ // at vertical blanking before the game starts modifying the next field.
+@@ -39,7 +39,7 @@
 
  uint64_t sat_vblanks() { return g_vblanks; }
  uint64_t video_frame_changes() { return vdp1_frame_changes(); }
@@ -21,31 +34,49 @@
  uint64_t video_draws() { return vdp1_draws(); }
 
  static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
-@@ -68,3 +67,7 @@
+@@ -65,7 +65,12 @@
+     }
+ }
+
 -void video_reboot() { std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs); }
 +void video_reboot() {
 +    extern void stv_reset_draw_fraction();
++    frame_change_due = 0;
 +    stv_reset_draw_fraction();
 +    std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs);
 +}
 
  static int display_lines() {
-@@ -80,6 +83,14 @@
+     int vreso = reg16(g_vdp2_regs, 0x00) >> 4 & 3;
+@@ -79,6 +84,27 @@
+     const int elapsed = (int(g_line_abs % kLines) + kLines - active) % kLines;
      const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
- }
++}
 +
 +static uint64_t scanout_line_at(uint64_t now, uint64_t& elapsed_ns) {
 +    const uint64_t line = raster.line_number(now);
 +    elapsed_ns = now < raster.origin_ns ? 0 : now - raster.line_time(line);
-+    return line;
++    // The scheduler signals VBlank-out on line zero. JUET displays row zero
++    // after the following HSYNC. Keep the horizontal back porch on each row.
++    return line ? line - 1 : 0;
 +}
 +
 +#include "saturn_scanout.inc"
++
++// VBlank-out arms a framebuffer change. VDP1 sees it on the next rising HBlank.
++void vdp1_vblank_out_at(uint64_t now);
++
++static void service_frame_change(uint64_t now) {
++    if (frame_change_due && now >= frame_change_due) {
++        const uint64_t edge = frame_change_due;
++        frame_change_due = 0;
++        vdp1_vblank_out_at(edge);
++    }
+ }
 
  static bool listed(const std::string& list, const std::string& item) {
-     return !list.empty() && ("," + list + ",").find("," + item + ",") != std::string::npos;
-@@ -132,15 +143,19 @@
+@@ -132,14 +158,18 @@
  }
 
  uint64_t video_next_blanking_line(uint64_t now) {
@@ -66,8 +97,7 @@
      sync_resumes = resume_at;
      video_reboot();
  }
-
-@@ -148,23 +163,24 @@
+@@ -148,27 +178,29 @@
      const unsigned line = g_line_abs % kLines;
      if (line >= 237 && line < 240) return sat_now();
      const unsigned distance = (237 + kLines - line) % kLines;
@@ -79,24 +109,40 @@
 -    uint64_t target = now / kLineNs;
 +    uint64_t target = raster.line_number(now);
      while (g_line_abs < target) {
-         ++g_line_abs;
+-        ++g_line_abs;
 -        if (g_line_abs * kLineNs < sync_resumes) continue;
-+        if (raster.line_time(g_line_abs) < sync_resumes) continue;
++        const uint64_t line_start = raster.line_time(++g_line_abs);
++        if (line_start < sync_resumes) continue;
++        service_frame_change(line_start);
          int line = (int)(g_line_abs % kLines);
          if (line == 0) {
 +            scanned_lines = 0;
              field_palettes.clear();
              scu_raise(IRQ_VBLANK_OUT);
              scu_frame_event(1);
-             // On JUET, the new command list starts on raster line zero.
-             vdp1_vblank_out();
+-            // On JUET, the new command list starts on raster line zero.
+-            vdp1_vblank_out();
++            frame_change_due = line_start + ntsc_raster::right_border_ns(reg16(g_vdp2_regs, 0));
          }
 -        if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
-+        if (line == display_lines()) vblank_in(raster.line_time(g_line_abs));
++        if (line == display_lines()) vblank_in(line_start);
          scu_raise(IRQ_HBLANK_IN);
          scu_line(line);
          if (line == 0) break;                   // let the CPU service VBlank-OUT before the following line
-@@ -195,9 +211,10 @@
+     }
++    service_frame_change(now);
+     vdp1_tick(now);
+ }
+
+@@ -187,6 +219,7 @@
+ }
+
+ uint32_t video_read(uint32_t a, int size) {
++    if (frame_change_due && a >= 0x05c00000u) service_frame_change(master_bus_time());
+     if (a < 0x05B01000u) return sound_read(a, size);
+     uint32_t off;
+     if (uint8_t* p = area(a, off)) return mem_rd(p, off, size);
+@@ -195,9 +228,10 @@
      off = a & 0x1FF;
      if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
          int line = (int)(g_line_abs % kLines);
@@ -110,7 +156,15 @@
          uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
          set16(g_vdp2_regs, 0x04, tvstat);
          set16(g_vdp2_regs, 0x0A, (uint16_t)line);
-@@ -213,6 +230,7 @@
+@@ -206,6 +240,7 @@
+ }
+
+ void video_write(uint32_t a, uint32_t v, int size) {
++    if (frame_change_due && a >= 0x05c00000u) service_frame_change(master_bus_time());
+     if (a < 0x05B01000u) { sound_write(a, v, size); return; }
+     if (a >= 0x05C00000u && a < 0x05C80000u) {
+         extern void vdp1_before_cpu_write();
+@@ -213,6 +248,7 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -118,7 +172,7 @@
          if (p == g_vdp2_cram) {
              const unsigned line = g_line_abs % kLines;
              if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
-@@ -227,12 +245,15 @@
+@@ -227,12 +263,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
@@ -132,15 +186,16 @@
      s(g_line_abs), s(g_vblanks);
 -    if (s.loading) { sync_resumes = 0; field_palettes.clear(); }
 +    if (s.loading) raster.restore_rounded_clock(g_line_abs);
-+    if (s.loading) { sync_resumes = 0; scanned_lines = 0; field_palettes.clear(); }
++    if (s.loading) { frame_change_due = 0; sync_resumes = 0; scanned_lines = 0; field_palettes.clear(); }
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -242,4 +263,6 @@
+@@ -242,4 +281,7 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }
 -}
 +    scanout_state(s);
 +    if (!s.loading || s.pos < s.data.size()) s(raster.origin_ns);
++    if (!s.loading || s.pos < s.data.size()) s(frame_change_due);
 +}

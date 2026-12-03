@@ -33,9 +33,19 @@ constexpr unsigned dots_since_hsync(uint64_t elapsed_ns, unsigned line_dots) {
 
 constexpr unsigned line_dots(uint16_t tvmd) { return (tvmd & 1) ? 455 : 427; }
 
+constexpr unsigned right_border_dot(uint16_t tvmd) {
+    return 80 + ((tvmd & 1) ? 352u : 320u);
+}
+
+// First nanosecond in the right border, measured from the preceding HSYNC.
+constexpr uint64_t right_border_ns(uint16_t tvmd) {
+    const unsigned divisor = 9 * line_dots(tvmd);
+    return (uint64_t(right_border_dot(tvmd)) * 572000 + divisor - 1) / divisor;
+}
+
 // VCounter advances at HSYNC. HBlank spans the right border of the old
 // line and the first 80 dots of the new one in both horizontal modes.
 constexpr bool horizontal_blank(unsigned dot, uint16_t tvmd) {
-    return dot < 80 || dot >= 80 + ((tvmd & 1) ? 352u : 320u);
+    return dot < 80 || dot >= right_border_dot(tvmd);
 }
 } // namespace ntsc_raster

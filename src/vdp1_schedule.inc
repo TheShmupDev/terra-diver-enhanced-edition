@@ -9,7 +9,7 @@ extern uint64_t master_bus_time();
 static uint64_t sprite_bus_busy_until;
 #endif
 
-static void draw() {
+static void draw(uint64_t now = sat_now()) {
     g_reg[EDSR] = uint16_t((g_reg[EDSR] >> 1) & 1);
     if ((g_reg[TVMR] & 3) == 3) sat_fatal("VDP1: unsupported TVMR %04X", g_reg[TVMR]);
     g_fb8 = g_reg[TVMR] & 1;
@@ -28,7 +28,7 @@ static void draw() {
 #ifndef TERRA_STATE_ARCADE
     g_dta = 0;
 #endif
-    draw_start = sat_now();
+    draw_start = now;
 #ifdef TERRA_STATE_ARCADE
     draw_start = std::max(draw_start, sprite_bus_busy_until);
 #endif

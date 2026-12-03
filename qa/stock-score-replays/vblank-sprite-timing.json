@@ -1,0 +1,399 @@
+{
+  "reference": {
+    "cartridge": "JUET 960821",
+    "core": "Beetle Saturn 7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "bios": "epr-20091.ic8",
+    "difficulty": "Normal",
+    "video": "352 x 224 RGB, original sprite timing",
+    "previous_build": "13465da4d27c51a63b3869915a89c9157f515005"
+  },
+  "stage4_sprite_start": {
+    "clock": "SH-2 cycles within the reference field, 352-dot mode",
+    "samples": [
+      {
+        "update": 180,
+        "vblank_out": 14556,
+        "automatic_draw": 16284,
+        "interval": 1728
+      },
+      {
+        "update": 181,
+        "vblank_out": 14560,
+        "automatic_draw": 16288,
+        "interval": 1728
+      },
+      {
+        "update": 182,
+        "vblank_out": 14558,
+        "automatic_draw": 16286,
+        "interval": 1728
+      },
+      {
+        "update": 183,
+        "vblank_out": 14560,
+        "automatic_draw": 16288,
+        "interval": 1728
+      },
+      {
+        "update": 184,
+        "vblank_out": 14560,
+        "automatic_draw": 16288,
+        "interval": 1728
+      },
+      {
+        "update": 185,
+        "vblank_out": 14558,
+        "automatic_draw": 16286,
+        "interval": 1728
+      }
+    ]
+  },
+  "openings_both_editions": [
+    {
+      "ship": 1,
+      "compared": 1800,
+      "gameplay_or_timing_differences": 0,
+      "exact_before": 1689,
+      "exact_after": 1693,
+      "pixels_before": 108341,
+      "pixels_after": 64636
+    },
+    {
+      "ship": 2,
+      "compared": 1800,
+      "gameplay_or_timing_differences": 0,
+      "exact_before": 1712,
+      "exact_after": 1717,
+      "pixels_before": 59062,
+      "pixels_after": 33411
+    },
+    {
+      "ship": 3,
+      "compared": 1800,
+      "gameplay_or_timing_differences": 0,
+      "exact_before": 1690,
+      "exact_after": 1692,
+      "pixels_before": 91512,
+      "pixels_after": 56583
+    }
+  ],
+  "normal_lives_010_sample_both_editions": {
+    "arcade_replay_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+    "sample_ranges": [
+      [
+        46004,
+        59603,
+        300
+      ],
+      [
+        59664,
+        64720,
+        300
+      ]
+    ],
+    "compared": 63,
+    "exact_before": 60,
+    "exact_after": 61,
+    "pixels_before": 708,
+    "pixels_after": 418,
+    "remaining_pixels_by_refresh": {
+      "48404": 303,
+      "62364": 115
+    }
+  },
+  "normal_lives": {
+    "editions": [
+      "ST-V Arcade",
+      "Enhanced with stock bomb rules",
+      "Enhanced with default bomb rules"
+    ],
+    "ships": {
+      "S.O.Q.-004": {
+        "strict_awards": 5743,
+        "awards_on_refresh": 5743,
+        "award_totals": 5749,
+        "end_score": 509560,
+        "end_refresh": 38230
+      },
+      "S.O.Q.-010": {
+        "strict_awards": 16803,
+        "awards_on_refresh": 16803,
+        "award_totals": 16809,
+        "end_score": 1479910,
+        "end_refresh": 65218
+      },
+      "S.O.Q.-025": {
+        "strict_awards": 2411,
+        "awards_on_refresh": 15416,
+        "award_totals": 15424,
+        "end_score": 1844100,
+        "end_refresh": 65254
+      }
+    }
+  },
+  "held_lives_004": {
+    "spare_lives_held": 3,
+    "editions": [
+      "ST-V Arcade",
+      "Enhanced with stock bomb rules"
+    ],
+    "stages": [
+      {
+        "stage": 1,
+        "paired": 12396,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 492650,
+        "clear_refresh": 15482,
+        "refreshes_matching": 12396,
+        "first_different_update": 37,
+        "exact_before": {
+          "arcade": 12141,
+          "enhanced_stock": 12141
+        },
+        "exact_after_both_editions": 12206,
+        "new_exact": {
+          "arcade": 65,
+          "enhanced_stock": 65
+        },
+        "lost_exact_both_editions": 0
+      },
+      {
+        "stage": 2,
+        "paired": 14208,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 821120,
+        "clear_refresh": 29784,
+        "refreshes_matching": 14208,
+        "first_different_update": 1181,
+        "exact_before": {
+          "arcade": 14022,
+          "enhanced_stock": 14022
+        },
+        "exact_after_both_editions": 14079,
+        "new_exact": {
+          "arcade": 57,
+          "enhanced_stock": 57
+        },
+        "lost_exact_both_editions": 0
+      },
+      {
+        "stage": 3,
+        "paired": 16938,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 1305250,
+        "clear_refresh": 46837,
+        "refreshes_matching": 16938,
+        "first_different_update": 1074,
+        "exact_before": {
+          "arcade": 16696,
+          "enhanced_stock": 16696
+        },
+        "exact_after_both_editions": 16766,
+        "new_exact": {
+          "arcade": 70,
+          "enhanced_stock": 70
+        },
+        "lost_exact_both_editions": 0
+      },
+      {
+        "stage": 4,
+        "paired": 13624,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 1346670,
+        "clear_refresh": 60536,
+        "refreshes_matching": 13624,
+        "first_different_update": 184,
+        "exact_before": {
+          "arcade": 13340,
+          "enhanced_stock": 13340
+        },
+        "exact_after_both_editions": 13400,
+        "new_exact": {
+          "arcade": 60,
+          "enhanced_stock": 60
+        },
+        "lost_exact_both_editions": 0
+      },
+      {
+        "stage": 5,
+        "paired": 12905,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 1756170,
+        "clear_refresh": 73524,
+        "refreshes_matching": 12905,
+        "first_different_update": 46,
+        "exact_before": {
+          "arcade": 12530,
+          "enhanced_stock": 12530
+        },
+        "exact_after_both_editions": 12605,
+        "new_exact": {
+          "arcade": 75,
+          "enhanced_stock": 75
+        },
+        "lost_exact_both_editions": 0
+      },
+      {
+        "stage": 6,
+        "paired": 45166,
+        "different_gameplay": {},
+        "missing": 0,
+        "extra": 0,
+        "clear_score": 2724830,
+        "clear_refresh": 118915,
+        "refreshes_matching": 45163,
+        "first_different_update": 605,
+        "exact_before": {
+          "arcade": 42980,
+          "enhanced_stock": 42981
+        },
+        "exact_after_both_editions": 43556,
+        "new_exact": {
+          "arcade": 577,
+          "enhanced_stock": 576
+        },
+        "lost_exact_both_editions": 1
+      }
+    ]
+  },
+  "windows_x64": {
+    "editions": [
+      "ST-V Arcade",
+      "Enhanced with stock bomb rules"
+    ],
+    "checked_normal_010_consecutive_awards": 16803,
+    "end_score": 1479910,
+    "end_refresh": 65218,
+    "held_004_pictures": {
+      "sampled": 13,
+      "match_linux": 13,
+      "match_reference": 9,
+      "compared_mac": 12,
+      "match_mac": 12
+    }
+  },
+  "normal_lives_010_stage5_wait": {
+    "update": 5103,
+    "wait_entry_pc": "0605d9ca",
+    "interrupt_dispatch_pc": "0600202c",
+    "vblank_out_vector": "41",
+    "reference_field_end": 64714,
+    "reference_wait_sh2_clocks": 15876,
+    "reference_vblank_out_handler_sh2_clocks": 14813,
+    "reference_wait_minus_handler_sh2_clocks": 1063,
+    "native_wait_minus_handler_ns": -10000,
+    "next_update": 5104,
+    "reference_next_refresh": 64715,
+    "native_next_refresh": 64714
+  },
+  "held_lives_004_timing_differences": [
+    {
+      "update": 19017,
+      "original_refresh": 92632,
+      "native_refresh": 92633
+    },
+    {
+      "update": 22999,
+      "original_refresh": 96682,
+      "native_refresh": 96681
+    },
+    {
+      "update": 32230,
+      "original_refresh": 105946,
+      "native_refresh": 105945
+    }
+  ],
+  "held_lives_004_new_picture_difference": {
+    "stage": 6,
+    "update": 32825,
+    "refresh": 106551,
+    "differing_pixels": 10579,
+    "bounds": [
+      1,
+      0,
+      352,
+      224
+    ],
+    "matches_original_update": 32826,
+    "matches_original_refresh": 106552
+  },
+  "macos_cold_picture_intervals_both_editions": {
+    "four": {
+      "first_update": 184,
+      "last_update": 184,
+      "first_refresh": 47093,
+      "last_refresh": 47093,
+      "pixels_before": 63,
+      "pixels_after": 43,
+      "remaining_pixels_by_refresh": {
+        "47093": 43
+      },
+      "missing_text_pixels_by_row": {
+        "42": 20,
+        "43": 23
+      },
+      "inclusive_x_range": [
+        33,
+        55
+      ]
+    },
+    "five": {
+      "first_update": 10829,
+      "last_update": 10845,
+      "first_refresh": 71447,
+      "last_refresh": 71463,
+      "pixels_before": 1695,
+      "pixels_after": 1090,
+      "remaining_pixels_by_refresh": {
+        "71447": 60,
+        "71448": 91,
+        "71449": 168,
+        "71450": 118,
+        "71451": 17,
+        "71452": 112,
+        "71453": 79,
+        "71454": 169,
+        "71455": 43,
+        "71456": 54,
+        "71457": 15,
+        "71458": 62,
+        "71459": 20,
+        "71460": 34,
+        "71461": 6,
+        "71462": 41,
+        "71463": 1
+      }
+    },
+    "six": {
+      "first_update": 33710,
+      "last_update": 33726,
+      "first_refresh": 107444,
+      "last_refresh": 107460,
+      "pixels_before": 892,
+      "pixels_after": 5,
+      "remaining_pixels_by_refresh": {
+        "107459": 1,
+        "107460": 4
+      }
+    }
+  },
+  "macos_cold_vs_linux_held_campaign": {
+    "sampled_per_edition": 47,
+    "exact_arcade": 47,
+    "exact_enhanced_stock": 45,
+    "enhanced_different_refreshes": [
+      71455,
+      71456
+    ]
+  }
+}

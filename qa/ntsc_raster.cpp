@@ -18,6 +18,9 @@ int main() {
         const uint64_t first_pixel = (80 * 572000 + 9 * dots - 1) / (9 * dots);
         if (ntsc_raster::dots_since_hsync(first_pixel - 1, dots) != 79 ||
             ntsc_raster::dots_since_hsync(first_pixel, dots) != 80) return 1;
+        const auto border = ntsc_raster::right_border_ns(mode);
+        if (ntsc_raster::dots_since_hsync(border - 1, dots) != 80 + width - 1 ||
+            ntsc_raster::dots_since_hsync(border, dots) != 80 + width) return 1;
         for (unsigned dot = 0; dot < dots; ++dot) {
             const bool visible = dot >= 80 && dot < 80 + width;
             if (ntsc_raster::horizontal_blank(dot, mode) == visible) return 1;

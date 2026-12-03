@@ -2,7 +2,43 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Normal-lives S.O.Q.-010 score and late-stage pictures
+## Sprite timing and the first S.O.Q.-010 frame wait, 3 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition start the automatic sprite list at the first horizontal blank after VBlank-out. On six consecutive Stage 4 updates, the JUET reference started drawing exactly 1,728 SH-2 clocks after VBlank-out (432 dots in 352-wide mode, about 60.34 microseconds). Both editions also start counting visible background rows after the following horizontal sync.
+
+| macOS moving replay with original video timing | Before | After |
+| --- | ---: | ---: |
+| S.O.Q.-004, -010 and -025 openings, differing RGB pixels across 5,400 pictures per edition | 258,915 | 154,630 |
+| S.O.Q.-010, normal lives, exact pictures across 63 Stage 4–5 samples | 60 | 61 |
+| S.O.Q.-010, differing pixels across those samples | 708 | 418 |
+| S.O.Q.-004, held lives, first Stage 4 text difference, update 184, differing pixels | 63 | 43 |
+| S.O.Q.-004, held lives, Stage 5 ship, updates 10,829–10,845, differing pixels | 1,695 | 1,090 |
+| S.O.Q.-004, held lives, Stage 6 ship, updates 33,710–33,726, differing pixels | 892 | 5 |
+
+The normal-lives S.O.Q.-010 credit still clears Stage 4 at 1,255,550 on refresh 59,604, with the first 16,803 awards matching in points, stage, update and refresh. The first Stage 5 timing split starts at the end of update 5,103. The cartridge enters its wait at `0605D9CA` **1,063 SH-2 clocks after** the VBlank-out handler. The port enters the same wait **10 microseconds before** the handler. JUET consequently advances update 5,104 on refresh 64,715 and the port on 64,714. This changes the fire input on the next update. Both editions finish the credit at 1,479,910. JUET reaches 1,976,800. The S.O.Q.-004 and -025 normal-lives replays also retain their earlier award streaks and ending scores.
+
+On the separate S.O.Q.-004 diagnostic with three spare lives held, all 115,237 gameplay updates match in score, position, ship, lives, bombs, rank and random state. Of those, 115,234 occur on the same refresh as JUET. The three timing differences are in Stage 6. The ending is 2,724,830 on refresh 118,915.
+
+| Whole pictures on the original refresh | ST-V Arcade, before → after | Enhanced Edition with stock bombs, before → after |
+| --- | ---: | ---: |
+| Stage 4 (13,624 updates) | 13,340 → 13,400 | 13,340 → 13,400 |
+| Stage 5 (12,905 updates) | 12,530 → 12,605 | 12,530 → 12,605 |
+| Stage 6 (45,166 updates) | 42,980 → 43,556 | 42,981 → 43,556 |
+
+Across Stages 4–6, ST-V Arcade gained 712 exact pictures and Enhanced Edition gained 711. Both lost one previously exact picture. At Stage 6 update 32,825, refresh 106,551, both editions already show the complete picture that JUET displays one refresh later. That changes 10,579 pixels. The first Stage 4 difference still occurs on refresh 47,093. The 43 missing text pixels are on rows 42 and 43, between x = 33 and 55. The Stage 6 ship interval now matches in 15 of its 17 pictures.
+
+Windows x64 and Linux produced identical normal-lives S.O.Q.-010 score results and all 13 sampled Stage 4–6 pictures in both editions. All 12 pictures also captured on macOS matched Windows. Nine of those 13 matched the cartridge. In the wider 47-picture check, the macOS captures matched the Linux campaign on all 47 ST-V Arcade pictures and 45 Enhanced pictures. The two Enhanced differences occurred at Stage 5 refreshes 71,455 and 71,456. [Detailed measurements](stock-score-replays/vblank-sprite-timing.json)
+
+To check the score and pixels together against a fresh JUET boot, run the moving S.O.Q.-010 tape with both limits.
+
+```sh
+python3 qa/stv_player_score.py CORE BIOS_DIR JUET_ZIP BINARY CARTRIDGE qa/stock-score-replays/moving-010.tdr \
+  --require-exact-awards 16803 \
+  --picture-range 46004 59603 300 --picture-range 59664 64720 300 \
+  --require-exact-pictures 61 --max-differing-pixels 418
+```
+
+## Normal-lives S.O.Q.-010 score and late-stage pictures at 13465da
 
 ST-V Arcade and Terra Diver Enhanced Edition now clear Stages 1–4 on the same refresh and with the same score as the JUET cartridge on the moving S.O.Q.-010 replay. Stage 4 clears at **1,255,550 on refresh 59,604**. All 16,803 awards up to the first Stage 5 timing difference match in points, gameplay update and refresh. Both the stock and default Enhanced bomb rules gave the same score on this tape.
 
