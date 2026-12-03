@@ -69,6 +69,7 @@ def exercise(browser, origin, root):
     page.locator("#rename input").fill("Nova")
     page.locator("#rename button").click()
     expect(page.locator("#pilot-name")).to_have_text("Nova")
+    expect(page.locator("#score-history")).to_have_attribute("href", re.compile(r"/pilots/[0-9a-f]{32}"))
     with closing(service.connect()) as db:
         assert db.execute("SELECT pilot FROM runs WHERE id=?", (key,)).fetchone()[0] == "Nova"
     page.locator("#devices button").first.click()

@@ -206,7 +206,7 @@ static void poll_rank_estimate() {
                              g_settings.get("online", "board_name"), cached_only);
     }
     if (new_local_score) {
-        notify_highscore(board ? board->record(new_local_score) :
+        notify_highscore(board ? board->record(new_local_score, new_local_ship) :
             score_notice::Notice{score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(new_local_score).text}, true);
         new_local_score = 0;
     }

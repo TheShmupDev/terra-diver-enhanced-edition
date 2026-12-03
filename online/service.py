@@ -46,6 +46,10 @@ def initialize():
             db.execute("ALTER TABLE runs ADD COLUMN difficulty INTEGER CHECK(difficulty BETWEEN 1 AND 8)")
         if "reported_score" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN reported_score INTEGER CHECK(reported_score BETWEEN 1 AND 4294967295)")
+        columns = {col["name"] for col in db.execute("PRAGMA table_info(runs)")}
+        for column in ("game_version", "upload_version"):
+            if column not in columns:
+                db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
         db.execute("""CREATE TABLE IF NOT EXISTS score_placements(
             run_id TEXT PRIMARY KEY, place INTEGER NOT NULL, previous_best INTEGER NOT NULL)""")
         # Existing links keep their IDs and files. Withdraw older verdicts until
@@ -59,6 +63,12 @@ def initialize():
             db.execute("DELETE FROM score_placements")
             db.execute("PRAGMA user_version=3")
         pilots.initialize(db)
+        if db.execute("PRAGMA user_version").fetchone()[0] < 4:
+            # Award a stable receipt to existing ship records that now enter the board.
+            db.execute(frontend.score_positions(all_editions=True) + """
+                UPDATE score_placements SET place=positions.place, previous_best=-1
+                FROM positions WHERE run_id=positions.id AND score_placements.place=0""")
+            db.execute("PRAGMA user_version=4")
         db.execute("CREATE INDEX IF NOT EXISTS edition_rank ON runs((flags & 65),score DESC,created,id) WHERE status='ranked'")
         db.execute("CREATE INDEX IF NOT EXISTS rankings ON runs(status,flags,score DESC)")
 
@@ -86,7 +96,7 @@ class PilotConflict(Exception):
     pass
 
 
-def store(data, pilot, reported_score=None, env=None):
+def store(data, pilot, reported_score=None, env=None, reported_ship=None):
     flags, fields = validate_replay(data)
     # Publishing a leaderboard entry must never change the visibility of a
     # link previously shared without a pilot name.
@@ -107,33 +117,30 @@ def store(data, pilot, reported_score=None, env=None):
             used = db.execute("SELECT coalesce(sum(length(tape)),0) FROM runs").fetchone()[0]
             if used + len(data) > DISK_BUDGET:
                 raise OverflowError("Replay storage is full.")
-            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created,reported_score,pilot_id) VALUES(?,?,?,?,?,?,?,?,?)",
-                       (key, data, flags, fields, pilot, "queued", int(time.time()), reported_score, owner["id"] if owner else None))
+            versions = [env.get(header) if owner else None
+                        for header in ("HTTP_X_TERRA_GAME_VERSION", "HTTP_X_TERRA_UPLOAD_VERSION")]
+            if any(v is not None and not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", v) for v in versions):
+                raise ValueError("Invalid release version.")
+            db.execute("""INSERT INTO runs(id,tape,flags,fields,pilot,status,created,reported_score,pilot_id,ship,
+                          game_version,upload_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       (key, data, flags, fields, pilot, "queued", int(time.time()), reported_score, owner["id"] if owner else None, reported_ship, *versions))
         elif row["status"] == "failed":
             raise RejectedReplay("Player-controlled gameplay could not be verified for this recording.")
         elif owner and row["pilot_id"] != owner["id"]:
             raise PilotConflict("This replay already has a leaderboard submission under another name.")
         elif reported_score is not None and row["status"] in ("queued", "checking"):
-            db.execute("UPDATE runs SET reported_score=? WHERE id=? AND reported_score IS NULL", (reported_score, key))
+            db.execute("UPDATE runs SET reported_score=?,ship=? WHERE id=? AND reported_score IS NULL", (reported_score, reported_ship, key))
     return key
 
 
-def pilot_best(db, edition, pilot):
-    return db.execute("""SELECT score,created,id FROM runs
-        WHERE status='ranked' AND (flags & 65)=? AND pilot=? COLLATE NOCASE
-        ORDER BY score DESC,created,id LIMIT 1""", (edition, pilot)).fetchone()
-
-
-def board_place(db, edition, pilot, score, created, key):
-    # Every rival with at least one better run occupies exactly one place ahead.
-    return db.execute("""SELECT count(DISTINCT pilot COLLATE NOCASE) + 1 FROM runs
-        WHERE status='ranked' AND (flags & 65)=? AND pilot!=? COLLATE NOCASE AND
-        (score > ? OR (score = ? AND (created,id) < (?,?)))""",
-        (edition, pilot, score, score, created, key)).fetchone()[0]
+def ship_placement(db, edition, owner, ship):
+    query = frontend.score_positions()
+    return db.execute(query + " SELECT id,place FROM positions WHERE owner=? AND ship IS ?",
+                      (edition, owner, ship)).fetchone()
 
 
 def placement_receipt(db, key):
-    row = db.execute("""SELECT r.status,r.pilot,(r.flags & 65) AS edition,p.place,p.previous_best
+    row = db.execute("""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best
         FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
@@ -143,10 +150,10 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        best = pilot_best(db, row["edition"], row["pilot"])
-        if best["id"] != key:
+        best = ship_placement(db, row["edition"], row["owner"], row["ship"])
+        if not best or best["id"] != key:
             return "unranked"
-        return f'ranked {board_place(db, row["edition"], row["pilot"], *best)} -1'
+        return f'ranked {best["place"]} -1'
     if row["place"] == 0:
         return "unranked"
     return f'ranked {row["place"]} {row["previous_best"]}'
@@ -176,7 +183,7 @@ def worker(env, start, path):
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot,created,(flags & 65) AS edition FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
+        row = db.execute("SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -199,14 +206,15 @@ def worker(env, start, path):
             difficulty = int(ranked[3]) if ranked[3] else None
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
         if status == "ranked":
-            edition, pilot = row["edition"], row["pilot"]
-            best = pilot_best(db, edition, pilot)
-            previous = board_place(db, edition, pilot, *best) if best else 0
-            wins = not best or (-score, row["created"], key) < (-best["score"], best["created"], best["id"])
-            place = board_place(db, edition, pilot, score, row["created"], key) if wins else 0
-            db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)", (key, place, previous))
+            slot = (row["edition"], row["owner"], ship)
+            previous = ship_placement(db, *slot)
         changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, difficulty, status, key, lease)).rowcount
+        if changed and status == "ranked":
+            current = ship_placement(db, *slot)
+            place = current["place"] if current["id"] == key else 0
+            db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)",
+                       (key, place, previous["place"] if previous else 0))
         return reply(start, "204 No Content" if changed else "409 Conflict")
 
 
@@ -265,7 +273,10 @@ def app(env, start):
             if reported is not None and (not pilot or not re.fullmatch(r"[1-9][0-9]{0,9}", reported)
                                          or int(reported) > 0xffffffff):
                 raise ValueError("A reported score needs a pilot name and a positive 32-bit point total.")
-            key = store(data, pilot, int(reported) if reported is not None else None, env)
+            ship = env.get("HTTP_X_TERRA_REPORTED_SHIP")
+            if ship is not None and (reported is None or not re.fullmatch(r"[1-4]", ship)):
+                raise ValueError("A reported ship needs a reported score and a ship number from 1 to 4.")
+            key = store(data, pilot, int(reported) if reported else None, env, int(ship) if ship else None)
             return reply(start, "200 OK", key, headers=[("Location", "/r/" + key)])
         if method not in ("GET", "HEAD"):
             return reply(start, "405 Method Not Allowed")
@@ -284,6 +295,12 @@ def app(env, start):
                          (STATIC / "upload.html").read_text() + '</div>'), "text/html; charset=utf-8")
         with closing(connect()) as db:
             query = env.get("QUERY_STRING", "")
+            profile = re.fullmatch(r"/pilots/(" + ID + ")", path)
+            if profile:
+                pilot = db.execute("SELECT id,name FROM pilots WHERE id=?", (profile[1],)).fetchone()
+                if not pilot:
+                    return reply(start, "404 Not Found", "Pilot not found.")
+                return reply(start, "200 OK", frontend.pilot_history(db, pilot, query), "text/html; charset=utf-8")
             if path in ("/", "/games/terra-diver-enhanced-edition"):
                 filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "page")}
                 if (path == "/" and filters) or "page" in filters:
@@ -328,7 +345,7 @@ def app(env, start):
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,status,score,reported_score,ship,difficulty,substr(tape,11,1) AS rules"
+                columns = "status,tape" if download else "flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,substr(tape,11,1) AS rules"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):

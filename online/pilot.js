@@ -29,7 +29,8 @@ async function refresh(message = "") {
     $("back").hidden = !me.name || location.search !== "?return=share";
     statusLine.textContent = message;
     $("devices").replaceChildren();
-    if (!me.name) return;
+    if (!me.name) { $("score-history").removeAttribute("href"); return; }
+    $("score-history").href = "/pilots/" + me.id;
     for (const device of me.devices) {
         const item = document.createElement("li");
         item.append(device.label + " · linked " + new Date(device.linked * 1000).toLocaleString() + " ");

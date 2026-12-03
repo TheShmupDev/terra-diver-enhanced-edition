@@ -1,3 +1,4 @@
+#include "release_version.h"
 #include "wizard.h"
 #include "oubu.h"
 #include <fstream>
@@ -321,6 +322,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
             game_notice_file.filename().string().c_str(), true))
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
     game_process = SDL_CreateProcessWithProperties(props);
     if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
