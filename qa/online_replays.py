@@ -200,6 +200,17 @@ def check():
         assert sat.encode() in call(route, QUERY_STRING='ship=hoga&edition=saturn')[1]
         assert sat.encode() not in call(route, QUERY_STRING='ship=hoga&edition=stv')[1]
         assert sat.encode() not in call(route, QUERY_STRING='edition=stv&ship=shiden')[1]
+    for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
+        for edition in ('stv', 'enhanced', 'saturn'):
+            page = call(route, QUERY_STRING=f'edition={edition}&difficulty=4')[1]
+            options = page.split(b'<select name="difficulty">')[1].split(b'</select>')[0]
+            assert options.count(b'(Arcade') == 1
+            if edition == 'saturn':
+                assert b'value="4" selected>4</option>' in options
+                assert b'value="5">5 (Arcade equivalent)</option>' in options
+            else:
+                assert b'value="4" selected>4 (Arcade default)</option>' in options
+                assert b'value="5">5</option>' in options
     # Public labels follow each run's edition, including on the combined board.
     for flags, level, expected in ((0, 4, 'Difficulty 4'), (0, 5, 'Difficulty 5 (Arcade equivalent)'),
                                    (65, 4, 'Difficulty 4 (Arcade default)'), (1, 5, 'Difficulty 5')):

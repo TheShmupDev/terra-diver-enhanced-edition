@@ -99,18 +99,17 @@ def board_edition(params):
     return "stv" if version == "all" else version
 
 
-DIFFICULTIES = {"all": "All levels", **{str(i): str(i) for i in range(1, 9)},
-                "4": "4 (Arcade default on ST-V and Enhanced)", "5": "5 (Arcade equivalent on Saturn)"}
+DIFFICULTY_LEVELS = tuple(str(level) for level in range(1, 9))
 
 
 def difficulty_label(level, flags):
     if not level:
-        return "Difficulty unverified"
+        return "unverified"
     if flags & 1 and level == 4:
-        return "Difficulty 4 (Arcade default)"
+        return "4 (Arcade default)"
     if not flags & 1 and level == 5:
-        return "Difficulty 5 (Arcade equivalent)"
-    return f"Difficulty {level}"
+        return "5 (Arcade equivalent)"
+    return str(level)
 
 
 def ship_icon(ship):
@@ -135,9 +134,9 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
     conditions = []
     edition_filter = "" if version == "all" else " AND (flags & 65)=?"
     values = [] if version == "all" else [EDITION_FLAGS[version]]
-    if difficulty not in DIFFICULTIES:
-        raise ValueError("Unknown difficulty.")
     if difficulty != "all":
+        if difficulty not in DIFFICULTY_LEVELS:
+            raise ValueError("Unknown difficulty.")
         conditions.append("difficulty=?")
         values.append(int(difficulty))
     selected = {settings} if isinstance(settings, str) else set(settings)
@@ -267,9 +266,10 @@ def rankings(db, query, *, top_ten=False):
         tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
     tab_bar = '<nav class="edition-tabs" aria-label="Leaderboard edition">' + "".join(tabs) + '</nav>'
     clear_url = f'{route}?edition={version}&amp;settings=all#rankings'
+    levels = {"all": "All levels", **{n: difficulty_label(int(n), EDITION_FLAGS[version]) for n in DIFFICULTY_LEVELS}}
     groups = [
         ("ship", "Ship", {"all": "All ships", **{k: name for k, (_, name) in SHIPS.items()}}, ship),
-        ("difficulty", "Difficulty", DIFFICULTIES, difficulty),
+        ("difficulty", "Difficulty", levels, difficulty),
     ]
     fields = []
     for key, label, choices, selected in groups:
@@ -319,7 +319,7 @@ def rankings(db, query, *, top_ten=False):
             download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
                         f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
-                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
+                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
                            f'<td class="points">{row["score"]:,}</td><td>{watch} {download}</td></tr>')
         results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
                    '<th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
@@ -376,7 +376,7 @@ def replay_details(replay_id, row):
     elif row["pilot"]:
         points = f'{row["score"]:,} points' if status == "ranked" else "No eligible player-one score"
         ship = ship_name(row["ship"]) if status == "ranked" else ""
-        text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
+        text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
         text += watch_link(replay_id) + " "
         text += f'<a class="action" href="/r/{replay_id}.tdr" aria-label="Download replay" title="Download replay">{DOWNLOAD_ICON}</a>'
