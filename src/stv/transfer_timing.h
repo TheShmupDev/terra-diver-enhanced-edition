@@ -49,6 +49,14 @@ inline bool stage_loading() {
     return ld8(0x0608da80) == 6 && ld32(0x060bd9a8) == 0;
 }
 
+// The overlay loader emits one high-RAM byte per uncached cartridge word.
+// JUET takes 24 SH-2 clocks between reads. The branch pays 400 ns of the
+// 838 ns iteration at the 352-dot clock.
+inline bool stage_overlay_copy(const SH2Context& cpu) {
+    return cpu.r[4] >= 0x22000000u && cpu.r[4] < 0x25000000u &&
+           (cpu.r[5] & 0x1ff00000u) == 0x06000000u && stage_loading();
+}
+
 inline bool sound_ram(uint32_t address) {
     return (address & 0x1ff80000u) == 0x05a00000u;
 }
