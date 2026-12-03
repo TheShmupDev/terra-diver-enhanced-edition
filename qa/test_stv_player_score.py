@@ -49,8 +49,19 @@ class CreditEndingTest(unittest.TestCase):
         credit.observe(Sample(108507, 0x0604, 4290670, 6, 0, 0x0300))
         credit.observe(Sample(108508, 0x0500, 4290670, 6, 0, 0x0300))
         self.assertEqual(credit.outcome, 'stage 6 cleared')
+        self.assertEqual(credit.stage_exits[6], StageClear(6, 108507, 4290670))
         self.assertEqual(credit.clears[-1], StageClear(6, 108508, 4290670))
         self.assertEqual(credit.awards[-1].stage, 6)
+
+    def test_equal_stage_exit_can_precede_a_late_next_stage(self):
+        original, native = play_stages(4), play_stages(4)
+        for credit, entry in ((original, 58906), (native, 58907)):
+            for refresh in (58824, 58825):
+                credit.observe(Sample(refresh, 0x0601, 1668950, 4, 13879, 0x0300))
+            credit.observe(Sample(entry, 0x0602, 1668950, 4, 0, 0x0300))
+        self.assertEqual(original.stage_exits, {4: StageClear(4, 58824, 1668950)})
+        self.assertEqual(original.stage_exits, native.stage_exits)
+        self.assertEqual(native.clears[-1].refresh - original.clears[-1].refresh, 1)
 
     def test_points_on_ending_refresh_belong_to_stage_six(self):
         credit = play_stages(6)

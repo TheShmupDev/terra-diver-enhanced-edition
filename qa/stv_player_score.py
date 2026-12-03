@@ -76,6 +76,7 @@ class Credit:
     picture_differences: dict[int, int] = member(default_factory=dict, compare=False)
     picture_samples: dict[int, Sample] = member(default_factory=dict, compare=False)
     first_picture_difference: tuple[Sample, tuple[int, int, int, int]] | None = member(default=None, compare=False)
+    stage_exits: dict[int, StageClear] = member(default_factory=dict)
 
     def observe(self, sample):
         f, scene, score, index, tick, ships, pilot = sample
@@ -89,6 +90,11 @@ class Credit:
             if not self.selected or scene != 0x0602 or index != 0 or ships >> 8 not in (1, 2, 3):
                 return
             self.ship = ships >> 8
+        # The stage number advances when the previous stage hands off to the
+        # loader. The next playable scene or ending can start many fields later.
+        if index == len(self.stages) and index > 0 and index not in self.stage_exits:
+            if scene == (0x0604 if index == 6 else 0x0601):
+                self.stage_exits[index] = StageClear(index, f, score)
         if scene == 0x0602:
             if ships & 255:
                 raise ValueError('A second pilot joined. Choose a solo P1 recording.')
@@ -230,12 +236,14 @@ def credit_report(data, original, native):
     exact_through_stage = 0
     if original.ship == native.ship:
         for a, b in zip(original.clears, native.clears):
-            if a != b or (first_different_refresh is not None and first_different_refresh <= a.refresh):
+            if (a != b or original.stage_exits.get(a.stage) != native.stage_exits.get(a.stage)
+                    or (first_different_refresh is not None and first_different_refresh <= a.refresh)):
                 break
             exact_through_stage = a.stage
 
     def summary(credit):
         return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
+                    stage_exits=[s._asdict() for s in credit.stage_exits.values()],
                     score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
                     ending_refresh=credit.ending_refresh)
 
@@ -280,7 +288,8 @@ def matches_through_refresh(original, native, refresh, fields):
         awards = [a for a in credit.awards if a.refresh <= refresh]
         clears = [c for c in credit.clears if c.refresh <= refresh]
         outcome = credit.outcome if credit.ending_refresh == refresh else None
-        return credit.ship, awards, clears, outcome
+        exits = [e for e in credit.stage_exits.values() if e.refresh <= refresh]
+        return credit.ship, awards, clears, exits, outcome
 
     return score_at(original) == score_at(native)
 
