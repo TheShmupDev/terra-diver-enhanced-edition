@@ -51,8 +51,9 @@ def check(binary, cue):
                     key('Down')  # CRT filter
 
                     def picture():
-                        # This strip contains the paused game, outside the menu panel.
-                        return window.get_image(2, 60, 8, 530, X.ZPixmap, 0xffffffff).data
+                        # Sample inside the 4:3 integer picture and outside the menu.
+                        # The outermost columns are black in both integer modes.
+                        return window.get_image(64, 60, 8, 530, X.ZPixmap, 0xffffffff).data
 
                     def wait_picture(matches, message='Paused CRT picture did not follow the display size'):
                         deadline = time.monotonic() + 5
