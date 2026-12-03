@@ -1,17 +1,6 @@
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -67,6 +67,10 @@
-         }
-         any = true;
-     }
-+}
-+
-+void stv_check_interrupt(SH2Context& cpu) {
-+    if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
- }
-
- // ---- DMA -------------------------------------------------------------------------------
-@@ -110,6 +114,7 @@
+@@ -110,6 +110,7 @@
  static unsigned sdram_phase;
  static uint32_t sprite_read_add[3]{};
 
@@ -19,7 +8,7 @@
  #include "cd_dma.inc"
 
  static void dma_start(int lvl, uint64_t start_time) {
-@@ -136,14 +141,17 @@
+@@ -136,14 +137,17 @@
          const bool texture = dst >= 0x05c00000 && dst < 0x05c80000;
          const bool cart = src >= 0x02000000 && src < 0x05000000;
          const bool combat = terra_timing::combat_active && !g_cpu->cpu;
@@ -39,7 +28,7 @@
              // The SCU owns high work RAM during a C-bus to VDP1 transfer.
              // Two clocks per longword overlap the writes to the 16-bit B bus.
              const unsigned words = (cnt + 3) / 4;
-@@ -155,6 +163,7 @@
+@@ -155,6 +159,7 @@
          }
          if (g_cfg.accurate_drive && cd_port && !radd) {
              sprite_read_add[lvl] = 0;
@@ -47,7 +36,7 @@
              if (!cd_dma_active) cd_dma_time = start_time;
              cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
              cd_dma_active |= 0x10u << (4 * lvl);
-@@ -288,4 +297,15 @@
+@@ -288,4 +293,15 @@
          std::fill_n(sprite_read_add, 3, 0u);
          sdram_phase = 0;
      }

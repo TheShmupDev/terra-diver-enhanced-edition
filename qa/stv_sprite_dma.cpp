@@ -13,9 +13,10 @@ static SH2Context cpu;
 SH2Context* g_cpu = &cpu;
 static uint64_t clocks;
 static std::vector<uint64_t> write_times;
-static constexpr uint32_t cartridge = 0x02000000, texture = 0x05c518c0;
-static constexpr unsigned bytes = 80;
-extern uint64_t stv_vdp1_write_time();
+static uint32_t cartridge = 0x02000000, texture = 0x05c518c0;
+static unsigned bytes = 80;
+extern void stv_check_interrupt(SH2Context&);
+extern uint64_t stv_sprite_dma_write_time();
 
 static void check(bool ok, const char* message) {
     if (!ok) {
@@ -37,7 +38,7 @@ void sh2_io_write(uint32_t address, uint32_t value, int size) {
     check(size == 2 && address == texture + offset, "incorrect B-bus write address");
     const uint32_t word = (cartridge + (offset & ~3u)) ^ 0x12345678;
     check(value == ((offset & 2) ? (word & 0xffff) : (word >> 16)), "incorrect B-bus halfword");
-    write_times.push_back(stv_vdp1_write_time());
+    write_times.push_back(stv_sprite_dma_write_time());
 }
 void stv_hold_bus(uint64_t) {}
 void stv_hold_sprite_bus(uint64_t) {}
@@ -51,15 +52,41 @@ void sat_trace(const char*, ...) {}
     std::abort();
 }
 
-int main() {
-    terra_timing::combat_active = true;
+static void start_transfer() {
+    write_times.clear();
     scu_write(0x00, cartridge, 4);
     scu_write(0x04, texture, 4);
     scu_write(0x08, bytes, 4);
     scu_write(0x0c, 0x101, 4);  // advance the cartridge by four and VDP1 by two
     scu_write(0x14, 7, 4);
     scu_write(0x10, 0x101, 4);
+}
 
+static void check_completion(uint32_t source, uint32_t destination, unsigned size, bool precise = true) {
+    cartridge = source;
+    texture = destination;
+    bytes = size;
+    const uint64_t end = clocks + 4 * size;
+    scu_write(0xa4, 0, 4);
+    start_transfer();
+    clocks += 128;
+    scu_line(3);  // service part of the transfer before the next interrupt check
+    clocks = end - 1;
+    stv_check_interrupt(cpu);
+    check(!(scu_read(0xa4, 4) & (1u << IRQ_DMA0)), "completion raised before the last sprite word");
+    clocks = end;
+    stv_check_interrupt(cpu);
+    if (!precise) {
+        check(!(scu_read(0xa4, 4) & (1u << IRQ_DMA0)), "different sprite upload took the paired effect path");
+        scu_line(4);
+    }
+    check((scu_read(0xa4, 4) & (1u << IRQ_DMA0)) && write_times.size() == bytes / 2,
+          "sprite transfer missed its completion interrupt");
+}
+
+int main() {
+    terra_timing::combat_active = true;
+    start_transfer();
     clocks = 64;
     scu_line(1);
     const auto saved_writes = write_times.size();
@@ -88,4 +115,12 @@ int main() {
     scu_line(2);
     check(write_times.size() == bytes / 2 && write_times[saved_writes] == 64 &&
           write_times[saved_writes + 17] == 191, "legacy transfer failed to resume");
+
+    check_completion(0x02c05dc8, 0x05c7f9c0, 0x640);
+    check_completion(0x02c49598, 0x05c7ed40, 0x400, false);
+    st32(0x0607c440 + 0x84, 0x22c05748);
+    check_completion(0x02c49998, 0x05c7ed40, 0x400, false);
+    st32(0x0607c440 + 0x84, 0x22be5cc8);
+    check_completion(0x02c49998, 0x05c7ed40, 0x400);
+    check_completion(0x02c49d98, 0x05c7ed40, 0x400);
 }

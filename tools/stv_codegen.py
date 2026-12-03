@@ -7,9 +7,9 @@ from .sh2_issue import time_body
 class FirmwareBody(ShipBody):
     ship_platform = "stv"
 
-    # The cartridge uploads its attract art in blocking batches. The playable
-    # scenes stream the same formats alongside the rest of the frame.
-    attract_transfer_costs = {0x0600474c: 140, 0x06004760: 600, 0x0600476a: 520,
+    # Attract and pilot selection upload artwork in blocking batches. During
+    # gameplay the cartridge streams the same formats alongside the rest of the frame.
+    artwork_transfer_costs = {0x0600474c: 140, 0x06004760: 600, 0x0600476a: 520,
                              0x06004800: 900, 0x06004856: 1410}
 
     # JUET reads a cartridge token, then emits one or more tile bytes.
@@ -55,7 +55,7 @@ class FirmwareBody(ShipBody):
             return lines
         if self.img.base == 0x06004000 and self.f.entry in (0x0600472c, 0x06004790):
             lines[1:1] = ["    const auto scene = ld8(0x0608DA80u);",
-                          "    const bool attract = scene == 7 || scene == 12 || scene == 14;"]
+                          "    const bool loading_artwork = scene == 7 || scene == 10 || scene == 12 || scene == 14;"]
             self.locations = [(address, line + 2, kind) for address, line, kind in self.locations]
         # The direct decoder charges cartridge time per literal and per token.
         # Its back-references read the output buffer in work RAM.
@@ -141,10 +141,10 @@ class FirmwareBody(ShipBody):
         assert ins.op == opcode
         if ins.pc == 0x06004112:
             ns = f"stv_timing::stage_overlay_copy(c) ? 438 : {ns}"
-        if ins.pc in self.attract_transfer_costs:
+        if ins.pc in self.artwork_transfer_costs:
             if ins.pc in self.stage_ring_costs:
                 ns = f"(scene == 6 ? {self.stage_ring_costs[ins.pc]} : {ns})"
-            ns = f"attract ? {self.attract_transfer_costs[ins.pc]} : {ns}"
+            ns = f"loading_artwork ? {self.artwork_transfer_costs[ins.pc]} : {ns}"
         if ins.pc == 0x06024472:
             # Each transformed tile already incurs 60 issue units (1,600 ns)
             # in the timed combat loop. JUET writes successive map words about

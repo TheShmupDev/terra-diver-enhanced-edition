@@ -105,6 +105,9 @@ void Wizard::game_settings_page() {
     if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
 
+    if (has_saturn || has_arcade)
+        option("Prevent arcade slowdown (Saturn and ST-V)", "no_slowdown", false);
+
     ImGui::SeparatorText("Fourth ship (Obu)");
     if (has_oubu) {
         if (has_arcade) {

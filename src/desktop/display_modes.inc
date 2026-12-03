@@ -73,19 +73,6 @@ static void load_gameplay_speed(const Settings& settings) {
     terra_timing::no_slowdown = mode == Mode::Play ? tape.no_slowdown : configured;
 }
 
-static void set_no_slowdown(bool enabled) {
-    if (terra_replay::mode != terra_replay::Mode::Off) {
-        host_notify("Replay timing is fixed", "Change this setting before recording.");
-        return;
-    }
-    g_settings.set("game", speed_setting(), enabled ? "true" : "false");
-    if (host_settings_save()) terra_timing::no_slowdown = enabled;
-    else {
-        g_settings.set("game", speed_setting(), terra_timing::no_slowdown ? "true" : "false");
-        host_notify("Could not save No slowdown", "Check write access to the settings file.");
-    }
-}
-
 static void set_fast_saturn_loading(bool enabled) {
     if (enabled == saturn_loading::enabled) return;
     g_settings.set("game", "saturn_fast_loading", enabled ? "true" : "false");

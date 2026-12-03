@@ -36,7 +36,7 @@ Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds.
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
 - **Fast Saturn loading.** On Sega Saturn, enable **Game settings → Fast Saturn loading** to shorten loading screens.
-- **Slowdown toggle.** Original slowdown is on by default. Choose **Esc → Game settings → Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
+- **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Game settings**, enable **Prevent arcade slowdown** for your edition to keep combat running at one game update per refresh during busy fights.
 - **Practise and save states.** Press **F2** to set up a stage or boss and **F3** to retry it. Launching Practise ends your current run. Use **F5** to save your place and **F8** to load it. Each edition and ship variant has 100 slots.
 - **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.
 - **Verified leaderboards.** On the in-game score screen, hold Tab or the right stick button to view internet scores. Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Choose **Watch** beside a score in the launcher to see the run.

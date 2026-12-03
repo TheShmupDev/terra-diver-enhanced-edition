@@ -10,11 +10,14 @@ static SH2Context cpu;
 SH2Context* g_cpu = &cpu;
 uint8_t g_wram_h[0x100000], g_vdp2_cram[0x1000], g_vdp2_regs[0x200];
 static uint64_t clocks;
+static uint64_t dma_write_time = UINT64_MAX;
 static unsigned ends;
 uint64_t sat_now() { return clocks; }
 uint64_t master_bus_time() { return clocks; }
-uint64_t stv_vdp1_write_time() { return clocks; }
+uint64_t stv_sprite_dma_write_time() { return dma_write_time; }
+extern void vdp1_before_cpu_write();
 uint64_t onchip_phi_ns(uint64_t cycles) { return cycles; }
+uint64_t onchip_phi_clocks(uint64_t ns) { return ns; }
 void scu_raise(int irq) { if (irq == IRQ_SPRITE_END) ++ends; }
 void scu_frame_event(int) {}
 void sat_trace(const char*, ...) {}
@@ -111,4 +114,20 @@ int main() {
     swap();
     vdp1_tick(clocks += 100);
     check(ends == 1 && vdp1_reg_read(0x10, 2) == 0, "aborted list raised a draw-end interrupt");
+
+    // Skipped commands take 16 clocks each. Observe the fetch cursor on
+    // either side of a drawing service while a cartridge DMA writes VRAM.
+    for (unsigned i = 0; i < 24; ++i) g_vdp1_vram[i * 32] = 0x40;
+    g_vdp1_vram[24 * 32] = 0x80;
+    vdp1_reg_write(0x04, 1, 2);
+    dma_write_time = clocks + 262;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 0, "texture write advanced drawing past its service");
+    ++dma_write_time;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 64, "texture write missed the next drawing service");
+    dma_write_time = UINT64_MAX;
+    clocks += 288;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 72, "CPU write lost its own bus timing");
 }
