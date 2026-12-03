@@ -68,6 +68,11 @@ jobs:
           | macOS 13 or later, Apple Silicon | [Mac disk image (.dmg)](${release_url}-Mac-Apple-Silicon.dmg) |
           | Linux x64, Ubuntu 24.04 or compatible | [Debian package (.deb)](${release_url}-Linux-x64.deb) · [Portable archive (.tar.gz)](${release_url}-Linux-x64.tar.gz) |
           EOF
+          changes="$GITHUB_WORKSPACE/.github/release-notes/$tag.md"
+          if [[ -f "$changes" ]]; then
+            echo >> notes.md
+            cat "$changes" >> notes.md
+          fi
           if ! grep -Fxq "$tag" tags; then
             gh release create "$tag" --draft --verify-tag --target main --title "Terra Diver Enhanced Edition $version" \
               --notes-file notes.md
