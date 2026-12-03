@@ -34,21 +34,20 @@
  uint64_t video_draws() { return vdp1_draws(); }
 
  static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
-@@ -65,7 +65,12 @@
+@@ -65,7 +65,11 @@
      }
  }
 
 -void video_reboot() { std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs); }
 +void video_reboot() {
 +    extern void stv_reset_draw_fraction();
-+    frame_change_due = 0;
 +    stv_reset_draw_fraction();
 +    std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs);
 +}
 
  static int display_lines() {
      int vreso = reg16(g_vdp2_regs, 0x00) >> 4 & 3;
-@@ -79,6 +84,27 @@
+@@ -79,6 +83,27 @@
      const int elapsed = (int(g_line_abs % kLines) + kLines - active) % kLines;
      const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
@@ -76,7 +75,7 @@
  }
 
  static bool listed(const std::string& list, const std::string& item) {
-@@ -132,14 +158,18 @@
+@@ -132,14 +157,20 @@
  }
 
  uint64_t video_next_blanking_line(uint64_t now) {
@@ -95,9 +94,11 @@
 +    raster.origin_ns = now - raster.elapsed_in_line(now);
 +    g_line_abs = 0;
      sync_resumes = resume_at;
++    // A clock change starts a new raster. SYSRES keeps the pending swap.
++    frame_change_due = 0;
      video_reboot();
  }
-@@ -148,27 +178,29 @@
+@@ -148,27 +179,29 @@
      const unsigned line = g_line_abs % kLines;
      if (line >= 237 && line < 240) return sat_now();
      const unsigned distance = (237 + kLines - line) % kLines;
@@ -134,7 +135,7 @@
      vdp1_tick(now);
  }
 
-@@ -187,6 +219,7 @@
+@@ -187,6 +220,7 @@
  }
 
  uint32_t video_read(uint32_t a, int size) {
@@ -142,7 +143,7 @@
      if (a < 0x05B01000u) return sound_read(a, size);
      uint32_t off;
      if (uint8_t* p = area(a, off)) return mem_rd(p, off, size);
-@@ -195,9 +228,10 @@
+@@ -195,9 +229,10 @@
      off = a & 0x1FF;
      if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
          int line = (int)(g_line_abs % kLines);
@@ -156,7 +157,7 @@
          uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
          set16(g_vdp2_regs, 0x04, tvstat);
          set16(g_vdp2_regs, 0x0A, (uint16_t)line);
-@@ -206,6 +240,7 @@
+@@ -206,6 +241,7 @@
  }
 
  void video_write(uint32_t a, uint32_t v, int size) {
@@ -164,7 +165,7 @@
      if (a < 0x05B01000u) { sound_write(a, v, size); return; }
      if (a >= 0x05C00000u && a < 0x05C80000u) {
          extern void vdp1_before_cpu_write();
-@@ -213,12 +248,13 @@
+@@ -213,12 +249,13 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -181,7 +182,7 @@
                  std::copy_n(p, palette.colours.size(), palette.colours.begin());
              }
          }
-@@ -227,12 +263,15 @@
+@@ -227,12 +264,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
@@ -199,7 +200,7 @@
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -242,4 +281,7 @@
+@@ -242,4 +282,7 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }

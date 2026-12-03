@@ -338,7 +338,42 @@
          g_drawing = false;
          g_reg[EDSR] |= 2;                        // CEF
          scu_raise(IRQ_SPRITE_END);
-@@ -622,13 +571,27 @@
+@@ -612,6 +561,34 @@
+ static void erase(int which) {
+     int x0 = (g_reg[EWLR] >> 9 & 0x7F) * 8, y0 = g_reg[EWLR] & 0x1FF;
+     int x1 = (g_reg[EWRR] >> 9 & 0x7F) * 8, y1 = g_reg[EWRR] & 0x1FF;
++#ifdef TERRA_STATE_ARCADE
++    if (!(g_reg[TVMR] & 2)) {
++        // Scanout erases one row per active line, starting at EWLR. The chip
++        // writes at least two words and wraps addresses within its physical RAM.
++        x0 &= 0x1ff;
++        x1 = std::max(x1, x0 + 2);
++        const unsigned vreso = (g_vdp2_regs[1] >> 4) & 3;
++        y1 = std::min(y1, y0 + (vreso == 1 ? 240 : 224) - 1);
++        const uint16_t fill = g_reg[EWDR];
++        const bool fb8 = g_reg[TVMR] & 1;
++        for (int y = y0; y <= y1; ++y) {
++            const int row = y & 255;
++            auto* words = g_fb[which] + row * 512;
++            std::fill(words + x0, words + std::min(x1, 512), fill);
++            if (x1 > 512) std::fill_n(words, x1 - 512, fill);
++            if (!g_hi_on[which]) continue;
++            for (int x = x0; x < x1; ++x) {
++                const int dot = (x & 511) * (fb8 ? 2 : 1);
++                for (int field = 0; field < 2; ++field) {
++                    uint16_t* pixel = &g_hi[which][(2 * row + field) * 1024 + dot];
++                    pixel[0] = fb8 ? fill >> 8 : fill;
++                    if (fb8) pixel[1] = fill & 0xff;
++                }
++            }
++        }
++        return;
++    }
++#endif
+     for (int y = y0; y <= y1 && y < 256; ++y)
+         for (int x = x0; x < x1 && x < 512; ++x) g_fb[which][y * 512 + x] = g_reg[EWDR];
+     if (!g_hi_on[which]) return;
+@@ -622,13 +599,27 @@
              g_hi[which][y * 1024 + x] = fb8 ? (x & 1 ? g_reg[EWDR] & 0xFF : g_reg[EWDR] >> 8) : g_reg[EWDR];
  }
 
@@ -367,7 +402,7 @@
          g_draw_fb ^= 1;
          ++g_frame_changes;
          if (g_cfg.interp) {
-@@ -642,9 +592,11 @@
+@@ -642,9 +620,11 @@
          }
          if (one_cycle) g_erase_field = true;
          sat_trace("VDP1 frame change %llu", (unsigned long long)g_frame_changes);
@@ -382,7 +417,7 @@
 
  // ---- the bus ------------------------------------------------------------------------------
  uint32_t vdp1_reg_read(uint32_t off, int size) {
-@@ -706,6 +654,7 @@
+@@ -706,6 +682,7 @@
      int8_t hi_target = g_hi_target == g_hi[0] ? 0 : g_hi_target == g_hi[1] ? 1 : -1;
      s(target), s(hi_target);
      if (s.loading) {
@@ -390,7 +425,7 @@
          if (target < 0) state_fail("VDP1 was drawing a frame in between");
          g_target = g_fb[target];
          g_hi_target = hi_target < 0 ? nullptr : g_hi[hi_target];
-@@ -714,4 +663,12 @@
+@@ -714,4 +691,12 @@
      s(g_dil), s(g_draw_fb), s(g_reg), s(g_change_pending), s(g_erase_pending), s(g_erase_field), s(g_drawing);
      s(g_draw_end), s(g_frame_changes), s(g_draws);
      s(g_sys_x), s(g_sys_y), s(g_ux0), s(g_uy0), s(g_ux1), s(g_uy1), s(g_local_x), s(g_local_y), s(g_fb8);
