@@ -76,6 +76,7 @@ class Credit:
     picture_differences: dict[int, int] = member(default_factory=dict, compare=False)
     picture_samples: dict[int, Sample] = member(default_factory=dict, compare=False)
     first_picture_difference: tuple[Sample, tuple[int, int, int, int]] | None = member(default=None, compare=False)
+    stage_exits: dict[int, StageClear] = member(default_factory=dict)
 
     def observe(self, sample):
         f, scene, score, index, tick, ships, pilot = sample
@@ -89,6 +90,11 @@ class Credit:
             if not self.selected or scene != 0x0602 or index != 0 or ships >> 8 not in (1, 2, 3):
                 return
             self.ship = ships >> 8
+        # The stage number advances when the previous stage hands off to the
+        # loader. The next playable scene or ending can start many fields later.
+        if index == len(self.stages) and index > 0 and index not in self.stage_exits:
+            if scene == (0x0604 if index == 6 else 0x0601):
+                self.stage_exits[index] = StageClear(index, f, score)
         if scene == 0x0602:
             if ships & 255:
                 raise ValueError('A second pilot joined. Choose a solo P1 recording.')
@@ -117,7 +123,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     if inspect_stage:
         ranges.extend(f'{address:08X}:{width}' for address, width in PILOT_PROBES)
     marker = folder / f'shot-{fields}.png'
-    shots = ','.join(map(str, sorted({fields, *picture_fields})))
+    requested = {fields, *picture_fields}
+    shots = 'all' if len(requested) == fields and min(requested) == 1 else ','.join(map(str, sorted(requested)))
     settings = '-'
     if picture_fields:
         settings = folder / 'original-video.ini'
@@ -229,12 +236,14 @@ def credit_report(data, original, native):
     exact_through_stage = 0
     if original.ship == native.ship:
         for a, b in zip(original.clears, native.clears):
-            if a != b or (first_different_refresh is not None and first_different_refresh <= a.refresh):
+            if (a != b or original.stage_exits.get(a.stage) != native.stage_exits.get(a.stage)
+                    or (first_different_refresh is not None and first_different_refresh <= a.refresh)):
                 break
             exact_through_stage = a.stage
 
     def summary(credit):
         return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
+                    stage_exits=[s._asdict() for s in credit.stage_exits.values()],
                     score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
                     ending_refresh=credit.ending_refresh)
 
@@ -279,7 +288,8 @@ def matches_through_refresh(original, native, refresh, fields):
         awards = [a for a in credit.awards if a.refresh <= refresh]
         clears = [c for c in credit.clears if c.refresh <= refresh]
         outcome = credit.outcome if credit.ending_refresh == refresh else None
-        return credit.ship, awards, clears, outcome
+        exits = [e for e in credit.stage_exits.values() if e.refresh <= refresh]
+        return credit.ship, awards, clears, exits, outcome
 
     return score_at(original) == score_at(native)
 
@@ -292,11 +302,12 @@ def compare(args):
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
     # The comparison cartridge always runs with the stock bomb rules.
-    enhanced = data[:5] == b'TDRP\x02'
-    allowed_flags = 0x01 | 0x04 | 0x80 | (0x40 if enhanced else 0)
-    if (len(data) < (15 if enhanced else 14) or data[:4] != b'TDRP' or data[4] not in (1, 2)
-            or not data[5] & 1 or bool(data[5] & 0x40) != enhanced or data[5] & ~allowed_flags):
+    enhanced_tape = data[:5] == b'TDRP\x02'
+    allowed_flags = 0x01 | 0x04 | 0x80 | (0x40 if enhanced_tape else 0)
+    if (len(data) < (15 if enhanced_tape else 14) or data[:4] != b'TDRP' or data[4] not in (1, 2)
+            or not data[5] & 1 or bool(data[5] & 0x40) != enhanced_tape or data[5] & ~allowed_flags):
         raise ValueError('Choose an ST-V or Enhanced replay with original timing and the three Sega ships.')
+    enhanced = enhanced_tape or getattr(args, 'enhanced', False)
     fields = int.from_bytes(data[6:10], 'little')
     picture_fields = set()
     for start, end, step in getattr(args, 'picture_range', ()):
@@ -342,7 +353,7 @@ def compare(args):
                 original=scene_at(reference_sample), native=scene_at(native.picture_samples[first]))
 
     if enhanced:
-        report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
+        report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10] if enhanced_tape else 0)
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
@@ -368,6 +379,8 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'bios', 'rom', 'binary', 'cartridge', 'replay'):
         cli.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
+    cli.add_argument('--enhanced', action='store_true',
+                     help='play a stock arcade tape in Enhanced with its recorded rules')
     gate = cli.add_mutually_exclusive_group()
     gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
     gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',

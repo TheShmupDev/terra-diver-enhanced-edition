@@ -1241,7 +1241,8 @@
  static bool listed(const std::string& list, const std::string& item) {
 @@ -80,7 +93,7 @@
      const bool again = online_sync_again();
-     bool shot = listed(g_cfg.shots, n);
+-    bool shot = listed(g_cfg.shots, n);
++    bool shot = g_cfg.shots == "all" || listed(g_cfg.shots, n);
      bool show = !again && (host_wants_frame() || movie_on());
 -    bool compose = shot || show;
 +    bool compose = shot || show || agent_latch_video;
