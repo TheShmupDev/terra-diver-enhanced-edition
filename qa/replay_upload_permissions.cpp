@@ -63,6 +63,24 @@ int main(int argc, char** argv) {
         const auto pending_board = setup::parse_replay_board("TDS6\t0\n1\t0\t1\t0123456789abcdef0123456789abcdef\tPilot\t1,234\tST-V Arcade\n");
         if (pending_board.runs.size() != 1 || !pending_board.runs.front().unverified)
             throw std::runtime_error("Provisional score lost its unverified label");
+        std::string scores = "TDS6\t0\n";
+        for (int rank = 1; rank <= 12; ++rank)
+            scores += std::to_string(rank) + "\t1\t0\t0123456789abcdef0123456789abcdef\tPilot " +
+                      std::to_string(rank) + "\t100\tToryu\n";
+        scores += "200";
+        for (const std::string edition : {"enhanced", "stv", "saturn"}) {
+            curl_args.clear();
+            mock_response = scores.c_str();
+            const auto board = setup::fetch_top_ten(dir, edition);
+            const auto filters = edition == "enhanced" ? "&settings=bonus-step&settings=bonus-cap&settings=bomb-stock" : "&settings=all";
+            if (curl_args.back().find("&pending=1&edition=" + edition + filters + "&difficulty=all&page=1") == std::string::npos ||
+                board.from_cache || board.runs.size() != 10 || board.runs.back().place != "10")
+                throw std::runtime_error("Top ten did not match the website's edition defaults or row limit");
+            mock_response = nullptr;
+            const auto offline = setup::fetch_top_ten(dir, edition);
+            if (!offline.from_cache || offline.runs.size() != 10)
+                throw std::runtime_error("Lost cached top ten");
+        }
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
         fresh.initialize_leaderboard_defaults();

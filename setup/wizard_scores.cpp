@@ -25,7 +25,7 @@ void Wizard::score_setup() {
         if (enabled && name.empty()) name = suggest_pilot();
         if (!save_score_choice(enabled, name)) enabled = !enabled;
     }
-    if (enabled) pilot_controls();
+    if (preferences.online_enabled("score_uploads") || !pilot_profile.get("pilot", "device", "").empty()) pilot_controls();
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
 

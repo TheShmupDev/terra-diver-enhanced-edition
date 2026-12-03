@@ -67,7 +67,7 @@ def check(binary, cue, screenshot=None):
                 nonlocal binding_page
                 binding_page = 0
                 key('Escape')
-                for _ in range(7 if has_previous else 6):  # An overwritten slot adds a recovery row.
+                for _ in range(6 if has_previous else 5):  # An overwritten slot adds a recovery row.
                     key('Down')
                 key('Return')
 
@@ -173,13 +173,12 @@ def check(binary, cue, screenshot=None):
                             key('Page_Up')
                             assert ini()['game']['save_slot'] == '1'
                             key('Down')
-                            key('Down')
                             key('Return')  # Empty Load stays on the menu.
-                            key('Up')
+                            key('Down')
                             key('Return')
                             wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
                             key('Escape')
-                            for _ in range(4):
+                            for _ in range(3):
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)
@@ -239,7 +238,7 @@ def check(binary, cue, screenshot=None):
                             pad('t', 0)
                             # Change one binding using only the pad. Swap with Move down.
                             press(4)
-                            for _ in range(6):
+                            for _ in range(5):
                                 pad('v', 120)
                                 pad('v', 0)
                             press(0)

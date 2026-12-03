@@ -30,6 +30,7 @@ struct RankEstimate {
 RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,
                                 const std::string& pilot, bool cached_only = false);
 
+ReplayBoard fetch_top_ten(std::filesystem::path home, std::string edition);
 ReplayBoard parse_replay_board(const std::string& body);
 ReplayBoard fetch_replay_board(unsigned page, std::filesystem::path home, std::string edition, std::string settings, int difficulty = 0);
 }

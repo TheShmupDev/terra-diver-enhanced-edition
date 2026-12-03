@@ -106,7 +106,7 @@ void Wizard::files_page() {
             body_text("You can play while the download finishes.", muted);
         }
         transfer_progress();
-        score_setup();
+        if (ImGui::CollapsingHeader("Pilot")) score_setup();
         return;
     }
     ImGui::BeginDisabled(dialog_open());

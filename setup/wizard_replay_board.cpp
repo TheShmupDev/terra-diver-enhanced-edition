@@ -8,6 +8,95 @@ namespace setup {
 static constexpr const char* editions[] = {"stv", "saturn", "enhanced"};
 static constexpr const char* settings[] = {"all", "slowdown", "no-slowdown", "original", "four-ships", "reduced-lag", "bonus-step", "bonus-cap", "bomb-stock"};
 
+static void ship_marker(unsigned ship) {
+    if (ship) {
+        const auto pos = ImGui::GetCursorScreenPos();
+        const float scale = ImGui::GetTextLineHeight() / ship_icon::height;
+        auto* draw = ImGui::GetWindowDrawList();
+        ship_icon::draw(ship, pos.x, pos.y, scale, [&](const SDL_FRect& r, unsigned rgb) {
+            draw->AddRectFilled({r.x, r.y}, {r.x+r.w, r.y+r.h}, IM_COL32(rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255));
+        });
+        ImGui::Dummy({ship_icon::width*scale, ship_icon::height*scale});
+        ImGui::SameLine();
+    }
+}
+
+static constexpr struct { const char* key; const char* label; } top_editions[] = {
+    {"enhanced", "Enhanced Edition"}, {"stv", "ST-V Arcade"}, {"saturn", "Sega Saturn"}
+};
+
+void Wizard::refresh_top_ten() {
+    auto& board = top_tens[top_edition];
+    if (board.request.valid()) return;
+    board.error.clear();
+    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key);
+}
+
+void Wizard::leaderboards_page() {
+    using namespace std::chrono_literals;
+    ImGui::BeginDisabled(replay_transfer.valid());
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Top 10");
+    const float pilot_width = ImGui::CalcTextSize("Pilot").x + 2 * ImGui::GetStyle().FramePadding.x;
+    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pilot_width);
+    if (button("Pilot", false, {pilot_width, 0})) show_page(Page::Pilot);
+
+    for (int i = 0; i < IM_ARRAYSIZE(top_editions); ++i) {
+        if (i) ImGui::SameLine();
+        if (button(top_editions[i].label, i == top_edition, {0, 0}) && i != top_edition) {
+            top_edition = i;
+            refresh_top_ten();
+        }
+    }
+    auto& board = top_tens[top_edition];
+    if (board.request.valid() && board.request.wait_for(0ms) == std::future_status::ready) {
+        try {
+            board.scores = board.request.get();
+        } catch (const std::exception& e) {
+            board.error = e.what();
+            if (board.scores) board.error += " Showing previous scores.";
+        }
+    }
+    if (board.request.valid()) body_text("Loading scores…", muted);
+    if (!board.error.empty()) body_text(board.error, error_color);
+    if (board.scores) {
+        const auto& scores = *board.scores;
+        if (!scores.notice.empty()) body_text(scores.notice, muted);
+        if (scores.runs.empty()) body_text("No scores yet.", muted);
+        else if (ImGui::BeginTable("top-ten", 4, ImGuiTableFlags_BordersInnerH)) {
+            ImGui::TableSetupColumn("Rank", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("Pilot", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("##replay", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Unverified").x);
+            ImGui::TableHeadersRow();
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 2});
+            for (const auto& run : scores.runs) {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextUnformatted(run.place.c_str());
+                ImGui::TableSetColumnIndex(1);
+                ship_marker(run.ship);
+                ImGui::TextUnformatted(run.pilot.c_str());
+                ImGui::TableSetColumnIndex(2);
+                ImGui::TextUnformatted(run.score.c_str());
+                ImGui::TableSetColumnIndex(3);
+                if (run.unverified) ImGui::TextColored(accent, "Unverified");
+                else {
+                    ImGui::PushID(run.id.c_str());
+                    online_run_controls(run);
+                    ImGui::PopID();
+                }
+            }
+            ImGui::PopStyleVar();
+            ImGui::EndTable();
+        }
+    }
+    if (!board.request.valid() && (!board.error.empty() || (board.scores && board.scores->from_cache)) &&
+        button("Retry", false, {0, 0})) refresh_top_ten();
+    if (!feedback.empty()) body_text(feedback, accent);
+    ImGui::EndDisabled();
+}
+
 void Wizard::request_board(unsigned number) {
     if (number != board_page) online_board.reset();
     board_page = number;
@@ -47,16 +136,7 @@ void Wizard::online_replays_page() {
         ImGui::PushID(run.id.c_str());
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        if (run.ship) {
-            const auto pos = ImGui::GetCursorScreenPos();
-            const float scale = ImGui::GetTextLineHeight() / ship_icon::height;
-            auto* draw = ImGui::GetWindowDrawList();
-            ship_icon::draw(run.ship, pos.x, pos.y, scale, [&](const SDL_FRect& r, unsigned rgb) {
-                draw->AddRectFilled({r.x, r.y}, {r.x+r.w, r.y+r.h}, IM_COL32(rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255));
-            });
-            ImGui::Dummy({ship_icon::width*scale, ship_icon::height*scale});
-            ImGui::SameLine();
-        }
+        ship_marker(run.ship);
         body_text(heading);
         body_text(run.details, muted);
         ImGui::TableSetColumnIndex(1);

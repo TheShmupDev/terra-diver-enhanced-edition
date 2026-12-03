@@ -2,9 +2,11 @@
 #include "../src/desktop/state_shortcuts.h"
 #include "../src/desktop/control_assignment.h"
 
+#include "../src/audio_mix.h"
 #include "arcade.h"
 #include "ps_disc.h"
 #include "game_download.h"
+#include "launcher_update.h"
 #include "preferences.h"
 #include "replay_online.h"
 #include "../src/desktop/window_mode.h"
@@ -35,13 +37,15 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, OnlineReplays, LeaderboardSettings, Experimental, GameSettings };
+enum class Page { Files, Controls, Picture, Ready, Replays, Leaderboards, OnlineReplays, Pilot, Experimental, GameSettings };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
     SDL_Window *window;
     ImFont *enhanced_font = nullptr;
     Paths files;
+    LauncherUpdate update;
+    void update_controls(bool other_work);
     Preferences preferences, pilot_profile;
     Selection selection;
     disc::Progress progress;
@@ -70,6 +74,15 @@ struct Wizard {
     std::future<ReplayTransfer> replay_transfer;
     std::future<ReplayBoard> board_request;
     std::optional<ReplayBoard> online_board;
+    struct TopTen {
+        std::future<ReplayBoard> request;
+        std::optional<ReplayBoard> scores;
+        std::string error;
+    };
+    TopTen top_tens[3];
+    int top_edition = 0;
+    void refresh_top_ten();
+    void leaderboards_page();
     unsigned board_page = 1;
     int board_edition = 0, board_settings = 0, board_difficulty = 0;
     std::string board_error;
@@ -108,6 +121,7 @@ struct Wizard {
     bool binding_gamepad = false, focus_content = true;
     bool trigger_ready[2]{};
     int volume = 85;
+    int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
     bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
     int rank_location = terra_rank::BottomLeft;

@@ -8,6 +8,9 @@
 #include "imgui_impl_sdlrenderer3.h"
 #include <SDL3/SDL_main.h>
 #include <stdexcept>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 using namespace setup;
 
@@ -23,6 +26,7 @@ int main(int argc, char **argv) {
             throw std::runtime_error(
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
+        bool upgraded = false;
         SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (play_enhanced ? SDL_WINDOW_HIDDEN : 0));
         if (!window)
@@ -80,6 +84,11 @@ int main(int argc, char **argv) {
                     if (!capturing_binding)
                         ImGui_ImplSDL3_ProcessEvent(&event);
                 }
+                wizard.update.poll();
+                if (wizard.update.state == LauncherUpdate::State::Restart) {
+                    upgraded = true;
+                    break;
+                }
                 wizard.poll_scores();
                 if (wizard.poll_running_game()) {
                     // Start the next download during play. Present the final result on return.
@@ -87,7 +96,7 @@ int main(int argc, char **argv) {
                     SDL_Delay(80);
                     continue;
                 }
-                wizard.poll_import();
+                if (!wizard.update.busy()) wizard.poll_import();
                 const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
                 if (settling_pad) {
                     auto* pad = SDL_GetGamepadFromID(settling_pad);
@@ -113,6 +122,17 @@ int main(int argc, char **argv) {
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
         SDL_Quit();
+#ifndef _WIN32
+        if (upgraded) {
+#ifdef __APPLE__
+            auto executable = paths.engine.parent_path() / "TerraDiverSetup";
+#else
+            auto executable = paths.engine.parent_path().parent_path() / terra_game_title;
+#endif
+            execl(executable.c_str(), executable.c_str(), static_cast<char*>(nullptr));
+            throw std::runtime_error("Update installed. Open Terra Diver Enhanced Edition to play.");
+        }
+#endif
         return 0;
     } catch (const std::exception &e) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, terra_game_title, e.what(), nullptr);

@@ -19,11 +19,18 @@ void Wizard::picture_page() {
     const char *filters[] = {"Off", "Lottes", "Royale"};
     setting_label("TV filter");
     ImGui::Combo("##filter", &crt, filters, 3);
-    setting_label("Volume");
+    setting_label("Master volume");
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
         test_audio();
+    for (int i = 0; i < terra_audio::Count; ++i) {
+        const auto& control = terra_audio::controls[i];
+        setting_label(control.label);
+        ImGui::PushID(control.key);
+        ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
+        ImGui::PopID();
+    }
     bool music = preferences.get("audio", "menu_music", "true") == "true";
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
@@ -61,10 +68,6 @@ void Wizard::play_enhanced_button() {
 }
 
 void Wizard::ready_page() {
-    if (preferences.online_enabled("score_uploads") && pilot_profile.get("pilot", "device", "").empty()) {
-        pilot_controls();
-        if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
-    }
     if (has_arcade) {
         play_enhanced_button();
         if (terra_launcher::action("Play ST-V Arcade", false, 48)) launch(Game::Arcade, false);
@@ -138,7 +141,7 @@ void Wizard::save_preference(const char *section, const char *key, const char *v
 }
 
 void Wizard::experimental_page() {
-    if (button("Leaderboard settings")) show_page(Page::LeaderboardSettings);
+    if (button("Pilot")) show_page(Page::Pilot);
     ImGui::Spacing();
     body_text("Online leaderboards");
     auto online_toggle = [&](const char *label, const char *key) {

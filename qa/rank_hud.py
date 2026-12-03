@@ -61,7 +61,7 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                         if game.poll() is not None or time.monotonic() > end:
                             raise RuntimeError(log.read_text(errors='replace')[-1600:])
                         time.sleep(0.04)
-                    key(ESC, DOWN, DOWN, DOWN, DOWN, DOWN, ENTER, DOWN, DOWN, DOWN, DOWN)
+                    key(ESC, *([DOWN] * 7), ENTER, DOWN, DOWN, DOWN, DOWN)
                     if launch:
                         combined = capture('relaunch-top')
                         key(DOWN, RIGHT)  # Top center wraps to bottom left.

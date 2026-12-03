@@ -90,11 +90,12 @@ static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
     return board;
 }
 
-ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings, int difficulty) {
+static ReplayBoard fetch_board_page(unsigned page, const fs::path& home, const std::string& edition,
+                                   const std::string& cache_key, const std::string& settings_query, int difficulty) {
     constexpr size_t limit = 128 * 1024;
     const auto level = difficulty ? std::to_string(difficulty) : "all";
-    auto cache = home / "single-credit-boards" / edition / settings / level / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + "&settings=" + settings + "&difficulty=" + level + "&page=" + std::to_string(page);
+    auto cache = home / "single-credit-boards" / edition / cache_key / level / (std::to_string(page) + ".scores");
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + settings_query + "&difficulty=" + level + "&page=" + std::to_string(page);
     try {
         auto body = transfer({url}, limit);
         if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
@@ -111,6 +112,19 @@ ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition
         board.notice = std::string(error.what()) + " Showing saved scores.";
         return board;
     }
+}
+
+ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings, int difficulty) {
+    return fetch_board_page(page, home, edition, settings, "&settings=" + settings, difficulty);
+}
+
+ReplayBoard fetch_top_ten(fs::path home, std::string edition) {
+    // Match the website's default Enhanced board, including all three scoring fixes.
+    auto board = edition == "enhanced"
+        ? fetch_board_page(1, home, edition, "scoring-fixes", "&settings=bonus-step&settings=bonus-cap&settings=bomb-stock", 0)
+        : fetch_replay_board(1, home, edition, "all");
+    if (board.runs.size() > 10) board.runs.resize(10);
+    return board;
 }
 
 RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition,
