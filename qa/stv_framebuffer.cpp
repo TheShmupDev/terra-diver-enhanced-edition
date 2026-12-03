@@ -62,6 +62,39 @@ int main() {
     check(vdp1_dot(0, 0, false) == second && vdp1_fb_read(0, 2) == fill,
           "erase followed by swap erased the new display");
 
+    // EWLR chooses the first erase row. Each active scanline advances its
+    // counter once, even when the requested rectangle is taller than the field.
+    const auto erase_window = [&](uint16_t left, uint16_t right, uint16_t colour) {
+        vdp1_reg_write(0x06, colour, 2);
+        vdp1_reg_write(0x08, left, 2);
+        vdp1_reg_write(0x0a, right, 2);
+        manual(2);
+        vdp1_vblank_out();
+        vdp1_vblank_out();
+    };
+    erase_window(3, uint16_t((1 << 9) | 250), first);
+    check(vdp1_dot(0, 226, false) == first && vdp1_dot(0, 227, false) == 0xffff,
+          "224-line erase exceeded its field budget");
+    g_vdp2_regs[1] = 0x10;
+    erase_window(3, uint16_t((1 << 9) | 250), second);
+    check(vdp1_dot(0, 242, false) == second && vdp1_dot(0, 243, false) == 0xffff,
+          "240-line erase used the wrong field budget");
+    g_vdp2_regs[1] = 0;
+    erase_window(2 << 9, 2 << 9, fill);
+    check(vdp1_dot(16, 0, false) == fill && vdp1_dot(17, 0, false) == fill &&
+          vdp1_dot(18, 0, false) == 0xffff, "zero-width erase did not write exactly two words");
+    erase_window(uint16_t((63 << 9) | 255), uint16_t((65 << 9) | 256), first);
+    check(vdp1_dot(511, 255, false) == first && vdp1_dot(0, 255, false) == first &&
+          vdp1_dot(7, 0, false) == first && vdp1_dot(8, 0, false) == 0xffff,
+          "erase coordinates did not wrap in the framebuffer");
+
+    vdp1_reg_write(0x00, 1, 2);  // In 8-bit mode each erase word holds two dots.
+    erase_window(uint16_t((63 << 9) | 249), uint16_t((65 << 9) | 249), 0x5ca3);
+    check(vdp1_dot(1022, 249, false) == 0x5c && vdp1_dot(1023, 249, false) == 0xa3 &&
+          vdp1_dot(0, 249, false) == 0x5c && vdp1_dot(1, 249, false) == 0xa3,
+          "8-bit erase did not preserve byte order across the end of the row");
+    vdp1_reg_write(0x00, 0, 2);
+
     // A skipped command followed by END leaves COPR at byte 32 (register value 4).
     g_vdp1_vram[0] = 0x40;
     g_vdp1_vram[32] = 0x80;

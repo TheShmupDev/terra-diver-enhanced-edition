@@ -19,8 +19,8 @@
       },
       "differing_pixels": {
         "field-800": 0,
-        "field-1500": 7884,
-        "field-1800": 53436,
+        "field-1500": 7068,
+        "field-1800": 53747,
         "field-2000": 576,
         "field-2150": 4432,
         "field-2200": 6123,
@@ -46,7 +46,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 64572,
+        "differing": 64573,
         "worst_update": 1270,
         "worst_differing": 2896
       }
@@ -66,8 +66,8 @@
       },
       "differing_pixels": {
         "field-800": 0,
-        "field-1500": 7884,
-        "field-1800": 53436,
+        "field-1500": 7068,
+        "field-1800": 53747,
         "field-2000": 576,
         "field-2150": 4432,
         "field-2200": 4980,
@@ -93,7 +93,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 33349,
+        "differing": 34312,
         "worst_update": 1224,
         "worst_differing": 2322
       }
@@ -113,8 +113,8 @@
       },
       "differing_pixels": {
         "field-800": 0,
-        "field-1500": 7884,
-        "field-1800": 53436,
+        "field-1500": 7068,
+        "field-1800": 53747,
         "field-2000": 576,
         "field-2150": 4432,
         "field-2200": 4980,
@@ -140,7 +140,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 56519,
+        "differing": 56465,
         "worst_update": 1234,
         "worst_differing": 2631
       }
