@@ -2,7 +2,33 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## S.O.Q.-025 normal-lives clearing tape, 3 December 2026
+## Stage overlay timing in isolation, 3 December 2026
+
+With the overlay timing change on build `2e1063e`, ST-V Arcade and Terra Diver Enhanced Edition enter Stage 5 at update 0 on refresh **58,906**, with **1,668,950** points, exactly as JUET does. The previous build entered one refresh late. The stage loader copies one byte from uncached cartridge ROM to high work RAM every 24 SH-2 clocks. JUET took 49,152 clocks for each of 28 uninterrupted 2,048-byte spans. That build budgets 838 ns per loop iteration at the 352-dot clock, including its 400 ns branch.
+
+Both editions replayed all 108,568 refreshes of the same single-credit tape from power-on through the regular game launcher. The fresh JUET reference cleared all six stages. The two native runs produced identical field traces, RGB hashes and individual award lists. All four stage exits, subsequent stage entries and clear scores matched JUET. The first **27,515** individual awards also matched in amount, balance and refresh. [Controller tape](stock-score-replays/moving-025.tdr) · [Build, reference and replay identifiers and exact comparisons](stock-score-replays/stage5-overlay-copy.json)
+
+| S.O.Q.-025 stock rules | First Stage 5 movement difference | First score difference | Last life lost | Credit result |
+| --- | ---: | ---: | ---: | --- |
+| JUET 960821 | — | — | All ships retained | Ending at 108,508 with 4,290,670 |
+| ST-V Arcade and Enhanced, independently | 64,090 | 64,091 | 64,988 | Game over at 65,254 with 1,844,100 |
+
+Of 61,857 refreshes with gameplay on both JUET and the port, **59,028** have identical 352 × 224 pictures and **2,829** differ. Another 43,171 JUET gameplay refreshes extend past the port's gameplay. The pixel comparison across shared refreshes went from 81,413,314 differing pixels to 81,412,164, including the newly shared Stage 5 entry with 105 differing pixels. Four pictures became exact. Two previously exact Stage 4 pictures gained differences of six pixels at 45,983 and 60 pixels at 46,587. Stage 4's first difference remains 45,137. [Differing pixels and bounds for every shared gameplay refresh that differs](stock-score-replays/moving-025-overlay-pixel-differences.csv.gz)
+
+The first picture difference on this route is 134 text pixels at 3,207. The port and JUET issued the same 1,057 observed writes in the same order. The port latched 928 of them one row later and 129 two rows later. Applying the measured JUET latch rows in a diagnostic renderer reproduced all pixels at 3,207 and 3,226. A general scanout correction remains open. The first update-counter difference is at 21,400 in Stage 2 and has no score effect.
+
+At the Stage 5 split, the picture at 64,090 still matches. The port has already latched a different pad value and moved the ship. Award 27,516 adds 10 points for a balance of 1,831,540 on refresh 64,091 in the port and 64,093 in JUET. On the baseline trace, JUET's update 5,170 reached the display wait 664 SH-2 clocks after the VBlank-out handler. The port reached it about 1,260 clocks before the handler. The first sprite DMA completed in about the same time on both systems, but the port requested it roughly 1,160 clocks earlier. Within the 256-iteration sprite-list loop, JUET took 11,448 clocks between the first and last visits and the port took about 10,966. A trial charging competing cache fills still split both S.O.Q.-025 and S.O.Q.-010 on their original problem refreshes.
+
+Cold replays on S.O.Q.-004 and S.O.Q.-010 reproduced the baseline score on every refresh of the credit and every individual award in ST-V Arcade, Enhanced with stock rules and Enhanced with its default bomb rules. Enhanced defaults also reproduced all 27,776 S.O.Q.-025 awards. The full RGB check on the two guard ships used ST-V Arcade. The table counts pixels only on pictures that changed between builds. All other shared pictures contribute equally to both totals.
+
+| Ship | Shared gameplay pictures | Exact on baseline | Exact after change | Baseline differing pixels on changed pictures | After change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 35,267 | 33,363 | 33,371 | 87,547 | 84,587 |
+| S.O.Q.-010 | 62,099 | 59,960 | 59,956 | 11,488 | 12,824 |
+
+Desktop Stage 5 clear, Stage 6 scoring and the ending remain unverified on the clearing tape. The JUET reference runs used Beetle Saturn. A physical board comparison remains open.
+
+## S.O.Q.-025 normal-lives clearing tape baseline, 3 December 2026
 
 The JUET 960821 cartridge cleared Stage 6 and entered the ending with **4,290,670 points on refresh 108,508**. ST-V Arcade and Terra Diver Enhanced Edition both lost their last ship in Stage 5 on refresh **64,988**. Game over appeared at **65,254** with **1,844,100 points**. This tape establishes an ending reference. Desktop ending parity is still open.
 

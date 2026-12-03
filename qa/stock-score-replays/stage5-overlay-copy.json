@@ -598,6 +598,7 @@
     "rejected_trials": [
       "Sound-copy timing moved earlier score awards on cold credits.",
       "Charging master sprite-sort cache fills during second-CPU activity still split S.O.Q.-010 at 64714 and S.O.Q.-025 at 64090.",
+      "Timing only the stage 5 ROM segment at 0x22178000 through 0x2219bfff left the cold S.O.Q.-025 Stage 5 entry at refresh 58907.",
       "Accumulating the fractional part of the overlay loop period cut the cold S.O.Q.-010 matching award prefix to 11340."
     ]
   },
@@ -829,6 +830,11 @@
           ],
           "first_difference": 30715
         }
+      },
+      "pixels_on_changed_images": {
+        "affected": 82,
+        "baseline_pixels": 87547,
+        "updated_pixels": 84587
       }
     },
     "010": {
@@ -905,6 +911,11 @@
           "newly_different": [],
           "first_difference": 59668
         }
+      },
+      "pixels_on_changed_images": {
+        "affected": 76,
+        "baseline_pixels": 11488,
+        "updated_pixels": 12824
       }
     }
   },
