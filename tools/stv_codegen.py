@@ -138,6 +138,8 @@ class FirmwareBody(ShipBody):
             return original
         opcode, ns = self.transfer_costs[ins.pc]
         assert ins.op == opcode
+        if ins.pc == 0x06004112:
+            ns = f"stv_timing::stage_overlay_copy(c) ? 438 : {ns}"
         if ins.pc in self.attract_transfer_costs:
             if ins.pc in self.stage_ring_costs:
                 ns = f"(scene == 6 ? {self.stage_ring_costs[ins.pc]} : {ns})"
