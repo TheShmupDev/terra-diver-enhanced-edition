@@ -2,6 +2,48 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## S.O.Q.-025 normal-lives clearing tape, 3 December 2026
+
+The JUET 960821 cartridge cleared Stage 6 and entered the ending with **4,290,670 points on refresh 108,508**. ST-V Arcade and Terra Diver Enhanced Edition both lost their last ship in Stage 5 on refresh **64,988**. Game over appeared at **65,254** with **1,844,100 points**. This tape establishes an ending reference. Desktop ending parity is still open.
+
+All three runs started from power-on with the Japanese BIOS, Normal difficulty, two spare lives and the same controller file. The 108,568-refresh tape has 53,402 input changes, one coin, one start and one player. Its author used assisted inputs. Playback used the recorded buttons with original timing, stock bombs, no held lives, no continues and no stage resets. JUET had three spares at the ending. Enhanced now accepts the stock arcade tape directly and loads its stock rules for playback. [Controller tape](stock-score-replays/moving-025.tdr)
+
+| Stage | JUET / desktop gameplay refreshes | Exact RGB pictures | First different picture | Stage exit, JUET / desktop | Score at exit, JUET / desktop | Next stage or ending, JUET / desktop |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| 1 | 12,398 / 12,398 | 11,970 | 3,207 | 15,480 / 15,480 | 173,400 / 173,400 | 15,551 / 15,551 |
+| 2 | 12,852 / 12,852 | 12,645 | 16,786 | 28,403 / 28,403 | 675,710 / 675,710 | 28,488 / 28,488 |
+| 3 | 16,382 / 16,382 | 16,090 | 29,685 | 44,870 / 44,870 | 1,338,920 / 1,338,920 | 44,943 / 44,943 |
+| 4 | 13,881 / 13,881 | 13,572 | 45,137 | 58,824 / 58,824 | 1,668,950 / 1,668,950 | 58,906 / 58,907 |
+| 5 | 12,847 / 6,343 | 4,749 | 58,910 | 71,753 / game over | 2,111,690 / no clear | 71,839 / no entry |
+| 6 | 36,668 / 0 | 0 | No shared gameplay | 108,507 / no clear | 4,290,670 / no clear | 108,508 / no ending |
+
+Of 61,856 refreshes with gameplay on both machines, **59,026 pictures match exactly** at 352 × 224. The other 2,830 shared pictures differ at 81,413,314 RGB pixel positions in total. From the Stage 5 input split at 64,090 onward, the shared pictures account for 80,451,137 of those differing pixels. JUET has another 43,172 gameplay refreshes. The first difference at 3,207 affects 134 pixels on rows 41–47 during update 123. The first field-end update-counter difference occurs at 21,400 in Stage 2. Field-end scores match on every shared gameplay refresh through Stage 4. At 45,137 its title differs by 28 pixels on rows 35 and 36. Stage exit is the refresh on which JUET advances its stage number. The final Stage 4 award also lands together at 58,460. The one-refresh difference comes during the load into Stage 5, which opens at update 0 on JUET and update 1 on the desktop. JUET leaves Stage 6 at 108,507, enters the ending one refresh later and stays in the ending through the last recorded refresh. Both desktop playbacks reached the final refresh of the tape. The first credit had already ended on each.
+
+The score observer captured **47,147 individual awards on JUET and 27,776 in each desktop edition**. The first **27,515** match in amount, resulting total and refresh. Award 27,516 adds 10 points for 1,831,540 at 64,093 on JUET and 64,091 on the desktop. The first 27,542 awards still agree in amount and total when compared in order. At award 27,543 JUET adds 3,000, while the port adds 10. The first field-end difference in latched buttons and position is at 64,090. That picture still matches. At 64,091 the score differs and 31,681 pixels have changed relative to JUET. The desktop death flag rises at 64,254, 64,725 and 64,988. JUET retains all its ships through this section. Both editions produced identical RAM rows and RGB hashes throughout the tape and identical individual award lists for the credit. [Same-refresh pictures and difference masks](stock-score-replays/moving-025-rgb.png) [Comparison and identifiers](stock-score-replays/normal-025-full-credit.json) · [JUET refresh data](stock-score-replays/moving-025-juet-fields.csv.gz) · [JUET individual awards](stock-score-replays/moving-025-juet-awards.csv.gz) · [Differing gameplay pixels by refresh](stock-score-replays/moving-025-pixel-differences.csv.gz)
+
+### S.O.Q.-010 display and timing diagnosis
+
+On Stage 1 refresh 2,927, the desktop and cartridge issued the same 1,057 video-memory writes in the same order through the first 90 scanlines. In a diagnostic build, replaying the JUET row latch for each of those writes fixed all 222 differing pixels. The other 40 surrounding pictures retained their previous results. Carrying the native scheduler's sub-400 ns fraction to the display changed none of the 1,499 opening S.O.Q.-010 or 1,219 S.O.Q.-025 pictures tested.
+
+On Stage 5 refresh 64,714, the original reaches its display wait 1,063 SH-2 clocks after its VBlank-out handler. The desktop reaches the wait 10 microseconds before its handler. Measured from the preceding handler, the desktop arrives 1,504 SH-2 clocks early. Within that interval the sprite-list routine at `0605EFD0` iterates 256 times on both machines. Thirty iterations account for a 523-clock difference. During the master CPU's word read at `0605F03C` from `06091692`, the cartridge's second SH-2 occupied the shared bus for 10 clocks before the read could start. The share of the remaining timing error attributable to the second CPU is unresolved.
+
+Two isolated builds modeled competing sprite-list accesses. Including the second processor's bus arbitration clocks moved the first local disagreement in update, score or RNG from 64,714 to 64,731 on a saved Stage 5 position. From power-on, however, consecutive S.O.Q.-010 field-end score changes matching JUET fell from 16,803 to 6,177. The other trial matched 7,831. The gameplay build retains the previously verified timing. Neither trial changes the controller schedule.
+
+For a cold replay through the game's normal entry point, run the following command with either edition name. The full reference files use row-major RGB SHA-256 at each absolute refresh, field-end RAM and individual P1 score writes. The usual score comparison also accepts `--enhanced` with this stock tape.
+
+```sh
+mkdir -p /path/to/output
+python3 port.py play enhanced -- --headless --settings qa/original-video.ini --save - \
+  --cartridge /path/to/cartridge.bin --play-replay qa/stock-score-replays/moving-025.tdr \
+  --out /path/to/output --shot 3207,45137,64091,108508 \
+  --progress /path/to/output/credit.trace --progress-keep field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2 \
+  --watch 060BDA30:060BDA33 > /path/to/output/replay.log 2>&1
+python3 qa/stv_award_writes.py /path/to/output/replay.log /path/to/output/credit.trace \
+  /path/to/output/awards.csv --reference qa/stock-score-replays/moving-025-juet-awards.csv.gz
+```
+
+Use `--shot all` to write every refresh into the output directory. The award comparison reports the first remaining difference and exits with a failing parity result on this build.
+
 ## Normal-lives S.O.Q.-010 credit, 3 December 2026
 
 The moving S.O.Q.-010 tape boots the game, inserts one credit and supplies 40,293 controller changes across 83,302 refreshes. ST-V Arcade, Terra Diver Enhanced Edition with stock bombs, and Enhanced with its default bomb rules produced identical field-end traces and native RGB hashes on macOS. Each run used Normal difficulty, original video timing, two spare ships, a fresh cabinet and the same clock. The comparison uses JUET 960821 in Beetle Saturn with the Japanese BIOS. The original and all three native runs ended after the last life.
