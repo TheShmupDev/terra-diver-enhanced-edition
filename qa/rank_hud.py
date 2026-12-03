@@ -25,7 +25,7 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
     else:
         replay = Path(__file__).with_name('stage1.input').resolve()
         args = ['--cue', media.resolve(), '--fast-drive', '--cheat', 'SOQ:060C55AC=03', '--input', '@' + str(replay)]
-    args = [binary.resolve(), *args, '--settings', settings, '--save', '-', '--scale', '3',
+    args = [binary.resolve(), *args, '--settings', settings, '--save', work / 'backup', '--scale', '3',
             '--clock', '1997-01-28T12:00:00', '--resume', '6800', '--out', work]
     fifo = fixture / 'rank-keys'
     os.mkfifo(fifo)
@@ -61,7 +61,7 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                         if game.poll() is not None or time.monotonic() > end:
                             raise RuntimeError(log.read_text(errors='replace')[-1600:])
                         time.sleep(0.04)
-                    key(ESC, *([DOWN] * 7), ENTER, DOWN, DOWN, DOWN, DOWN)
+                    key(ESC, *([DOWN] * 6), ENTER, UP, UP)  # HUD mode and position are the final two Graphics rows.
                     if launch:
                         combined = capture('relaunch-top')
                         key(DOWN, RIGHT)  # Top center wraps to bottom left.

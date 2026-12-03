@@ -66,9 +66,9 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
         if (!pilot.empty() && !valid_board_name(pilot))
             throw std::runtime_error("Use letters, numbers, spaces, dots, underscores or hyphens for your pilot name.");
         if (!settings.online_enabled("replay_uploads"))
-            throw std::runtime_error("Replay uploads are off in Experimental.");
+            throw std::runtime_error("Replay uploads are off under Leaderboards > Pilot.");
         if (!pilot.empty() && !settings.online_enabled("score_uploads"))
-            throw std::runtime_error("Score uploads are off in Experimental.");
+            throw std::runtime_error("Score uploads are off under Leaderboards > Pilot.");
         if (automatic && (pilot.empty() || settings.score_queue().empty() ||
             path.parent_path().parent_path() != settings.score_queue()))
             throw std::runtime_error("Online highscore settings changed.");

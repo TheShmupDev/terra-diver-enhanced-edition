@@ -85,15 +85,13 @@ void Wizard::path_entry() {
     if (pad_mode) return;
     const float width = ImGui::CalcTextSize("Import").x + 2 * ImGui::GetStyle().FramePadding.x;
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - width - ImGui::GetStyle().ItemSpacing.x);
-    auto &path_input = page == Page::Experimental ? ship_path : files_path;
-    const char *hint = page == Page::Experimental ? "Paste a PS1 disc path" : "Paste a file or folder path";
-    const bool enter = ImGui::InputTextWithHint("##path", hint, path_input,
-                                                sizeof path_input, ImGuiInputTextFlags_EnterReturnsTrue);
+    const bool enter = ImGui::InputTextWithHint("##path", "Paste a file or folder path", files_path,
+                                                sizeof files_path, ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    auto path = trim(path_input);
+    auto path = trim(files_path);
     ImGui::BeginDisabled(path.empty());
     if (button("Import", false, {width, 0}) || (enter && !path.empty()))
-        start_import(path, page == Page::Experimental ? std::optional(Game::PlayStation) : std::nullopt);
+        start_import(path);
     ImGui::EndDisabled();
 }
 
@@ -133,7 +131,7 @@ void Wizard::files_page() {
             ImGui::AlignTextToFramePadding();
             body_text("Installed", accent);
         } else {
-            if (button("Download", false, {0, 0})) {
+            if (button(game == Game::PlayStation ? "Download (232 MiB)" : "Download", false, {0, 0})) {
                 importing = game;
                 start_download();
             }
@@ -148,7 +146,7 @@ void Wizard::files_page() {
         file_row(Game::Arcade, "ST-V Arcade", has_arcade);
         file_row(Game::Saturn, "Sega Saturn", has_saturn);
     }
-    if (include_ps1 || has_oubu)
+    if (show_options || include_ps1 || has_oubu)
         file_row(Game::PlayStation, "PS1 ship (Obu)", has_oubu);
     if (!show_options) {
         ImGui::EndDisabled();
@@ -157,7 +155,7 @@ void Wizard::files_page() {
 
     ImGui::Spacing();
     body_text("Import local files");
-    body_text("Choose a Saturn Rev A disc folder or the ST-V ZIPs (sokyugrt.zip and stvbios.zip).", muted);
+    body_text("Choose a Saturn Rev A disc folder, ST-V ZIPs (sokyugrt.zip and stvbios.zip), or a Japanese PS1 disc (SLPS-01172).", muted);
     if (button("Choose folder", false, {0, 0})) browse();
     ImGui::SameLine();
     if (button("Choose ZIP", false, {0, 0})) browse(true, FileDialog::ArcadeZip);

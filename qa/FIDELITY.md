@@ -2,6 +2,12 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Stage 4 and Stage 5 timing in 0.4.10
+
+ST-V Arcade and Enhanced now use the measured cartridge copy timing for the Stage 4 and Stage 5 overlays. On the stock S.O.Q.-025 replay, both editions clear Stage 4 with 1,668,950 points on refresh 58,824 and enter Stage 5 on refresh 58,906, matching JUET. The first 27,515 awards match in amount, total and refresh. S.O.Q.-010 retains its first 27,115 matching awards in both editions, including Enhanced with its default rules.
+
+Of 61,857 shared S.O.Q.-025 gameplay pictures, 59,026 match every pixel. Stage 4 first differs by 28 pixels at refresh 45,137. The ship moves early at 64,090, and the score first differs at 64,091. Both ports end in Stage 5 at 1,844,100 on refresh 65,254. JUET reaches the ending at 4,290,670 on refresh 108,508. [Tested builds, settings and per-stage results](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/63585f2/qa/stock-score-replays/stage5-verified-check.json)
+
 ## S.O.Q.-025 normal-lives clearing tape, 3 December 2026
 
 The JUET 960821 cartridge cleared Stage 6 and entered the ending with **4,290,670 points on refresh 108,508**. ST-V Arcade and Terra Diver Enhanced Edition both lost their last ship in Stage 5 on refresh **64,988**. Game over appeared at **65,254** with **1,844,100 points**. This tape establishes an ending reference. Desktop ending parity is still open.

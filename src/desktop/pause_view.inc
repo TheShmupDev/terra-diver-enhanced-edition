@@ -16,7 +16,7 @@ static std::string menu_help(MenuId id) {
     case M_STAGE: return "Choose one of the six campaign stages.";
     case M_SECTION: return "Begin at the stage entrance or go directly to its boss.";
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
-    case M_SATURN_MUSIC: return "Use the Saturn music volume mix during play. Restart to apply changes.";
+    case M_SATURN_MUSIC: return "Choose the in-game music mix for Enhanced Edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
@@ -39,8 +39,7 @@ static std::string menu_help(MenuId id) {
     case M_PRACTISE_SETUP: return "Choose a stage, boss, ship and starting loadout.";
     case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_description : "This slot is empty.";
     case M_LOAD_PREVIOUS: return previous_slot_description;
-    case M_LOAD_POINT:
-        return slot_filled ? slot_description : "Choose an occupied slot to load a save.";
+    case M_LOAD_POINT: return slot_description;
     case M_RESTART: return "Restart the current edition.";
     default: return {};
     }
@@ -107,7 +106,7 @@ static void draw_menu() {
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
     const char* title = practise_screen ? "Practise setup" :
-                        game_options ? menu_label(M_GAME_OPTIONS) : g_video_options ? menu_label(M_VIDEO) :
+                        settings_page ? menu_label(*settings_page) :
                         player_state::practising ? "Practise paused" : "Pause menu";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);
     const auto* pad = controls::last_pad ? open_pad(controls::last_pad) : nullptr;
@@ -130,7 +129,6 @@ static void draw_menu() {
         fill(r.r, selected || launch ? focus : field);
         if (launch && !selected) fill({r.r.x, r.r.y, 3 * u, r.r.h}, ember);
         if (selected) fill({r.r.x, r.r.y, 5 * u, r.r.h}, gold);
-        const bool empty_load = r.id == M_LOAD_POINT && !slot_filled;
         const float icon_size = 17 * u;
         pause_icons::draw(r.id, r.r.x + 14 * u, r.r.y + (r.r.h - icon_size) / 2, icon_size,
                           selected ? gold : muted);
@@ -139,10 +137,9 @@ static void draw_menu() {
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
                                           (practise_options.boss ? " boss" : "") : menu_label(r.id);
-        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u,
-                  empty_load ? muted : ink, true, UiAlign::Left);
+        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
-            const bool sub = r.id == M_VIDEO || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;
@@ -151,9 +148,16 @@ static void draw_menu() {
         if (r.control == Control::Switch) {
             menu_text(a, menu_switch_on(r.id) ? "On" : "Off", 18 * u, ink);
         } else if (r.control == Control::Choice) {
-            ui_text(a.x + 15 * u, a.y + a.h / 2, 20 * u, "‹", gold, true);
-            ui_text(a.x + a.w - 15 * u, a.y + a.h / 2, 20 * u, "›", gold, true);
-            menu_text({a.x + 32 * u, a.y, a.w - 64 * u, a.h}, choice_name(r.id, choice_at(r.id)), 19 * u, ink);
+            const int current = choice_at(r.id);
+            for (int k = 0; k < choice_count(r.id); ++k) {
+                auto cell = segment(l, r, k);
+                cell.x += u;
+                cell.w -= 2 * u;
+                fill(cell, k == current ? gold : well);
+                cell.x += 3 * u;
+                cell.w -= 6 * u;
+                menu_text(cell, choice_name(r.id, k), 16 * u, k == current ? panel : ink, k == current);
+            }
         } else {
             const auto* field = practise_row(r.id);
             const auto* volume = volume_control(r.id);

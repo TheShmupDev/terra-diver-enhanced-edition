@@ -163,7 +163,7 @@ void Wizard::handle_event(const SDL_Event &e) {
         pad_mode = false;
     if (e.type == SDL_EVENT_QUIT ||
         (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
-        if (!dialog_open() && (page != Page::Picture || save_options())) {
+        if (!dialog_open() && save_options()) {
             quit_requested = true;
             progress.cancel = true;
         }
@@ -177,7 +177,7 @@ void Wizard::handle_event(const SDL_Event &e) {
     if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open() && !choosing_path) {
         if (page == Page::Replays && !replay_transfer.valid()) {
             import_replay(fs::u8path(e.drop.data));
-        } else if (page == Page::Files || page == Page::Experimental ||
+        } else if (page == Page::Files ||
                    (page == Page::Ready && ps_disc::recognizes(fs::u8path(e.drop.data)))) {
             if (quick_install) pause_install();
             dropped_paths.emplace_back(e.drop.data);

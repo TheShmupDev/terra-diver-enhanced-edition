@@ -175,3 +175,7 @@ footer a, .mast nav a, .filters a, .text-link { display: inline-block; min-heigh
 input[type=file] { width: 100%; }
 button, input { border-color: #546f80; }
 .skip:focus { z-index: 1; }
+
+#analytics-choice { padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#analytics-choice p { margin: 4px 0 8px; }
+#analytics-choice[hidden], #analytics-settings[hidden] { display: none; }

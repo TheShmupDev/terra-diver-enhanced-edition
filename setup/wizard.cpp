@@ -62,7 +62,7 @@ void Wizard::load_choices() {
         return parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() &&
                level >= 0 && level <= 100 ? level : fallback;
     };
-    volume = percent("volume", 85);
+    volume = percent(terra_audio::master.key, terra_audio::master.initial);
     for (int i = 0; i < terra_audio::Count; ++i)
         channel_volume[i] = percent(terra_audio::controls[i].key, terra_audio::controls[i].initial);
 }
@@ -134,7 +134,7 @@ void Wizard::show_page(Page next_page) {
     page = next_page;
     feedback.clear();
     error_message.clear();
-    if (page == Page::Picture) {
+    if (page == Page::Graphics || page == Page::Sound) {
         preferences = Preferences(files.home / "settings.ini");
         load_choices();
     }
@@ -177,7 +177,7 @@ void Wizard::test_audio() {
 }
 
 bool Wizard::save_options() {
-    if (page == Page::Picture) {
+    if (page == Page::Graphics) {
         preferences.set("display", "vsync", sync_ids[vsync]);
         preferences.set("display", "crt_filter", crt_ids[crt]);
         // The game and launcher share this file. Only write HUD choices edited on this page.
@@ -193,9 +193,12 @@ bool Wizard::save_options() {
         preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
         if (window_mode != terra_window::Windowed)
             preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
-        preferences.set("audio", "volume", std::to_string(volume));
+    } else if (page == Page::Sound) {
+        preferences.set("audio", terra_audio::master.key, std::to_string(volume));
         for (int i = 0; i < terra_audio::Count; ++i)
             preferences.set("audio", terra_audio::controls[i].key, std::to_string(channel_volume[i]));
+    } else {
+        return true;
     }
     try {
         preferences.save();
@@ -260,7 +263,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     }
     if (ship) {
         try {
-            if (!has_oubu) throw std::runtime_error("Install Obu on the Experimental tab.");
+            if (!has_oubu) throw std::runtime_error("Install Obu on the Files tab.");
             if (!arcade) {
                 progress.cancel = false;
                 oubu::prepare_saturn(files.home, progress);

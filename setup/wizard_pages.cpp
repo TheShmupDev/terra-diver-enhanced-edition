@@ -13,13 +13,32 @@ static void setting_label(const char *name) {
     ImGui::SetNextItemWidth(-1);
 }
 
-void Wizard::picture_page() {
-    setting_label("Window");
-    ImGui::Combo("##window", &window_mode, terra_window::names, IM_ARRAYSIZE(terra_window::names));
+void Wizard::graphics_page() {
+    terra_menu::option_row("Window", window_mode, terra_window::names);
+    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     const char *filters[] = {"Off", "Lottes", "Royale"};
-    setting_label("TV filter");
-    ImGui::Combo("##filter", &crt, filters, 3);
-    setting_label("Master volume");
+    terra_menu::option_row("TV filter", crt, filters);
+    const char *sync[] = {"Off", "On", "Adaptive"};
+    terra_menu::option_row("VSync", vsync, sync);
+#ifdef _WIN32
+    const char *reflex_options[] = {"Off", "On", "Boost"};
+    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
+#endif
+    if (has_saturn)
+        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
+    if (has_arcade)
+        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
+    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
+        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
+
+    ImGui::Spacing();
+    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
+    terra_menu::option_row("Rank HUD", rank, ranks);
+    terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
+}
+
+void Wizard::sound_page() {
+    setting_label(terra_audio::master.label);
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
@@ -34,30 +53,14 @@ void Wizard::picture_page() {
     bool music = preferences.get("audio", "menu_music", "true") == "true";
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
+    if (has_arcade) {
+        const auto& track = enhanced::soundtrack;
+        int mix = preferences.get("game", track.key, track.initial ? "true" : "false") == "true";
+        if (terra_menu::option_row(track.label, mix, enhanced::music_mixes))
+            save_preference("game", track.key, mix ? "true" : "false");
+    }
     if (!feedback.empty())
         body_text(feedback, muted);
-    ImGui::Spacing();
-    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
-    const char *sync[] = {"Off", "On", "Adaptive"};
-    setting_label("Rank HUD");
-    ImGui::Combo("##rank", &rank, ranks, 4);
-    setting_label("Rank HUD position");
-    ImGui::Combo("##rank-location", &rank_location, terra_rank::location_names, IM_ARRAYSIZE(terra_rank::location_names));
-    setting_label("Screen sync");
-    ImGui::Combo("##sync", &vsync, sync, 3);
-#ifdef _WIN32
-    const char *reflex_options[] = {"Off", "On", "Boost"};
-    setting_label("NVIDIA Reflex");
-    ImGui::Combo("##reflex", &reflex, reflex_options, 3);
-#endif
-    setting_label("Picture size");
-    ImGui::Combo("##picture-size", &picture_scale, terra_picture::names, IM_ARRAYSIZE(terra_picture::names));
-    if (has_saturn)
-        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
-    if (has_arcade)
-        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
-    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
-        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
 }
 
 void Wizard::play_enhanced_button() {
@@ -91,24 +94,30 @@ void Wizard::ready_page() {
 
 void Wizard::game_settings_page() {
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
-    setting_label("Language");
-    if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
+    if (terra_menu::option_row("Language", language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);
 
-    if (has_saturn) {
-        bool fast = preferences.get("game", "saturn_fast_loading", "false") == "true";
-        if (ImGui::Checkbox("Fast Saturn loading", &fast))
-            save_preference("game", "saturn_fast_loading", fast ? "true" : "false");
-    }
-    if (has_arcade) {
-        bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
-        if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
+    auto option = [&](const char* label, const char* key, bool initial) {
+        bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
+        if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
+    };
 
+    if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
+    if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
+
+    ImGui::SeparatorText("Fourth ship (Obu)");
+    if (has_oubu) {
+        if (has_arcade) {
+            option("Enable in Enhanced Edition", "enhanced_oubu", true);
+            option("Enable in ST-V Arcade", "arcade_oubu", false);
+        }
+        if (has_saturn) option("Enable in Sega Saturn", "saturn_oubu", false);
+    } else if (button("Install Obu…")) {
+        show_page(Page::Files);
+    }
+
+    if (has_arcade) {
         ImGui::SeparatorText(terra_game_title);
-        auto option = [&](const char* label, const char* key, bool initial) {
-            bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
-            if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
-        };
         for (const auto& item : enhanced::options) {
             if (item.section != enhanced::Section::Enhancements) continue;
             if (!has_saturn && std::string_view(item.key) == "enhanced_saturn_bullets") {
@@ -118,8 +127,6 @@ void Wizard::game_settings_page() {
             option(item.label, item.key, item.initial);
         }
         option("Prevent arcade slowdown", "enhanced_no_slowdown", false);
-        if (has_oubu) option("Fourth ship (Obu)", "enhanced_oubu", true);
-        else body_text("Install Obu on the Experimental tab to fly the fourth ship.", muted);
 
         ImGui::SeparatorText("Bug fixes");
         for (const auto& item : enhanced::options) {
@@ -143,56 +150,6 @@ void Wizard::save_preference(const char *section, const char *key, const char *v
     } catch (const std::exception &e) {
         error_message = e.what();
     }
-}
-
-void Wizard::experimental_page() {
-    if (button("Pilot")) show_page(Page::Pilot);
-    ImGui::Spacing();
-    body_text("Online leaderboards");
-    auto online_toggle = [&](const char *label, const char *key) {
-        bool enabled = preferences.online_enabled(key);
-        if (ImGui::Checkbox(label, &enabled)) {
-            save_preference("online", key, enabled ? "true" : "false");
-            submit_score = preferences.online_enabled("score_uploads");
-        }
-    };
-    ImGui::BeginDisabled(dialog_open() || import_job.valid() || !dropped_paths.empty());
-    if (button("View leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
-    ImGui::EndDisabled();
-    if (preferences.score_queue().empty()) {
-        online_toggle("Allow replay uploads", "replay_uploads");
-        ImGui::SameLine(200);
-        ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
-        online_toggle("Allow score uploads", "score_uploads");
-        ImGui::EndDisabled();
-    }
-    ImGui::Spacing();
-    body_text("Fourth ship · Obu");
-    if (!feedback.empty()) body_text(feedback, muted);
-    if (import_job.valid()) {
-        transfer_progress();
-        return;
-    }
-    if (!has_oubu) {
-        body_text("Download the ship or import a Japanese PS1 disc (SLPS-01172).", muted);
-        ImGui::BeginDisabled(dialog_open());
-        if (button("Download Obu (232 MiB)", true)) {
-            importing = Game::PlayStation;
-            start_download();
-        }
-        ImGui::SameLine();
-        if (button("Choose PS1 disc")) browse(true, FileDialog::PlayStationDisc);
-        path_entry();
-        ImGui::EndDisabled();
-        return;
-    }
-    if (!has_saturn && !has_arcade) body_text("Installed. Add an edition on the Files tab to play.", accent);
-    auto ship_toggle = [&](const char *label, const char *key) {
-        bool enabled = preferences.get("game", key, "false") == "true";
-        if (ImGui::Checkbox(label, &enabled)) save_preference("game", key, enabled ? "true" : "false");
-    };
-    if (has_saturn) ship_toggle("Enable in Saturn", "saturn_oubu");
-    if (has_arcade) ship_toggle("Enable in ST-V Arcade", "arcade_oubu");
 }
 
 } // namespace setup

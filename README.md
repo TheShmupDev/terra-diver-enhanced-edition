@@ -14,7 +14,7 @@ Extract the download and install Terra Diver Enhanced Edition. Open the launcher
 
 ## Arcade scoring fixes
 
-Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. The Saturn music mix and all three bomb fixes start on. You can switch each one under **Esc → Game settings** and restart to apply it.
+Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. The Saturn music mix and all three bomb fixes start on. Choose the soundtrack mix under **Esc → Sound** and the bomb fixes under **Esc → Game settings**. Restart to apply changes.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.
@@ -22,9 +22,9 @@ Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds.
 
 ## Play features
 
-- **Audio mix.** In all three editions, open **Esc → Graphics and audio** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
+- **Audio mix.** In all three editions, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
 - **Language options.** All three editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
-- **Live rank graph.** Choose **Esc → Graphics and audio → Rank HUD → Both** to see the current rank and its graph during play and replays.
+- **Live rank graph.** Choose **Esc → Graphics → Rank HUD → Both** to see the current rank and its graph during play and replays.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 

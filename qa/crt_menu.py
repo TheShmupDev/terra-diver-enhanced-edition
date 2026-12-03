@@ -27,7 +27,7 @@ def check(binary, cue):
         settings = work / 'settings.ini'
         settings.write_text('[display]\nvsync = off\n')  # Existing installations omit crt_filter.
         args = [str(binary.resolve()), '--cue', str(cue.resolve()), '--settings', str(settings),
-                '--save', '-', '--fast-drive', '--input', '@' + str(Path(__file__).with_name('stage1.input').resolve()),
+                '--save', work / 'backup', '--fast-drive', '--input', '@' + str(Path(__file__).with_name('stage1.input').resolve()),
                 '--resume', '3260', '--clock', '1997-01-28T12:00:00', '--out', temp, '--scale', '3']
         for launch in range(2):
             log = work / 'test.log'
@@ -44,15 +44,16 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(7):  # Graphics and audio follows Controls and Game settings.
+                    for _ in range(6):  # Graphics follows Controls and Game settings.
                         key('Down')
                     key('Return')
                     key('Down')  # Picture scale
                     key('Down')  # CRT filter
 
                     def picture():
-                        # This strip contains the paused game, outside the menu panel.
-                        return window.get_image(2, 60, 8, 530, X.ZPixmap, 0xffffffff).data
+                        # Sample inside the 4:3 integer picture and outside the menu.
+                        # The outermost columns are black in both integer modes.
+                        return window.get_image(64, 60, 8, 530, X.ZPixmap, 0xffffffff).data
 
                     def wait_picture(matches, message='Paused CRT picture did not follow the display size'):
                         deadline = time.monotonic() + 5

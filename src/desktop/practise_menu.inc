@@ -20,6 +20,7 @@ static const PractiseRow* practise_row(MenuId id) {
     return nullptr;
 }
 static const terra_audio::VolumeControl* volume_control(MenuId id) {
+    if (id == M_MASTER_VOLUME) return &terra_audio::master;
     if (id < M_MUSIC_VOLUME || id > M_MENU_VOLUME) return nullptr;
     return &terra_audio::controls[id - M_MUSIC_VOLUME];
 }
@@ -29,8 +30,10 @@ static void step_number(MenuId id, int delta) {
         const int level = std::clamp(previous + delta, 0, 100);
         if (level == previous) return;
         g_settings.set("audio", control->key, std::to_string(level));
-        if (host_settings_save()) load_audio_mix(g_settings);
-        else {
+        if (host_settings_save()) {
+            load_audio_mix(g_settings);
+            if (id == M_MASTER_VOLUME && g_audio) SDL_SetAudioStreamGain(g_audio, level / 100.f);
+        } else {
             g_settings.set("audio", control->key, std::to_string(previous));
             host_notify("Could not save volume", "Check write access to the settings file.");
         }

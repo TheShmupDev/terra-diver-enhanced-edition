@@ -37,6 +37,8 @@ void Wizard::leaderboards_page() {
     ImGui::BeginDisabled(replay_transfer.valid());
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Top 10");
+    ImGui::SameLine();
+    if (button("Full leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
     const float pilot_width = ImGui::CalcTextSize("Pilot").x + 2 * ImGui::GetStyle().FramePadding.x;
     ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pilot_width);
     if (button("Pilot", false, {pilot_width, 0})) show_page(Page::Pilot);
@@ -125,7 +127,8 @@ void Wizard::online_replays_page() {
     }
 
     ImGui::BeginDisabled(replay_transfer.valid());
-    if (button("Replay library", false, {0, 0})) show_page(Page::Replays);
+    if (button(return_page == Page::Leaderboards ? "Back to Top 10" : "Replay library", false, {0, 0}))
+        show_page(return_page);
     ImGui::SameLine();
     ImGui::BeginDisabled(board_request.valid());
     if (button("Refresh scores", false, {0, 0})) request_board(board_page);

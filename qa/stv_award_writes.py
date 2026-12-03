@@ -80,13 +80,17 @@ def compare_awards(original, native):
                 consecutive_exact=exact_prefix, first_difference=first)
 
 
-def main():
+def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('log', type=Path, help='combined desktop output with --watch 060bda30:060bda33')
     cli.add_argument('trace', type=Path, help='field-end progress file with scene, score, stage, update and ships')
     cli.add_argument('output', type=Path)
     cli.add_argument('--reference', type=Path, help='compare to an original award CSV or CSV.GZ from the same tape')
-    args = cli.parse_args()
+    cli.add_argument('--require-exact-prefix', type=int, metavar='N',
+                     help='pass if the first N awards match the reference in timing, amount and total')
+    args = cli.parse_args(argv)
+    if args.require_exact_prefix is not None and (not args.reference or args.require_exact_prefix < 1):
+        cli.error('--require-exact-prefix requires --reference and a positive award count')
     if any(path and args.output.resolve() == path.resolve() for path in (args.log, args.trace, args.reference)):
         cli.error('Choose an output separate from the input files.')
     with args.log.open() as log, args.trace.open() as trace:
@@ -101,8 +105,13 @@ def main():
         with opener(args.reference, 'rt', newline='') as f:
             original = [tuple(int(row[key]) for key in ('refresh', 'delta', 'score')) for row in csv.DictReader(f)]
         report = compare_awards(original, rows)
+        passed = report['first_difference'] is None
+        if args.require_exact_prefix is not None:
+            report['required_exact_prefix'] = args.require_exact_prefix
+            passed = report['consecutive_exact'] >= args.require_exact_prefix
+            report['prefix_passed'] = passed
         print(json.dumps(report, indent=2))
-        return int(report['first_difference'] is not None)
+        return int(not passed)
     return 0
 
 
