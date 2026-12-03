@@ -1,0 +1,776 @@
+{
+  "reference": {
+    "core": "Beetle Saturn 7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "cartridge": "JUET 960821",
+    "bios": "epr-20091.ic8",
+    "difficulty": "Normal",
+    "picture": "352 x 224 RGB, original sprite timing",
+    "previous_build": "f6dd74c"
+  },
+  "score_010": {
+    "replay_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+    "recorded_refreshes": 83302,
+    "scripted_input": true,
+    "original": {
+      "ship": 2,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stage_clears": [
+        {
+          "stage": 1,
+          "refresh": 15272,
+          "score": 143100
+        },
+        {
+          "stage": 2,
+          "refresh": 29575,
+          "score": 509680
+        },
+        {
+          "stage": 3,
+          "refresh": 45944,
+          "score": 1029500
+        },
+        {
+          "stage": 4,
+          "refresh": 59604,
+          "score": 1255550
+        },
+        {
+          "stage": 5,
+          "refresh": 72552,
+          "score": 1761840
+        }
+      ],
+      "score": 1976800,
+      "awards": 21874,
+      "outcome": "credit ended",
+      "ending_refresh": 83242
+    },
+    "native": {
+      "ship": 2,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "stage_clears": [
+        {
+          "stage": 1,
+          "refresh": 15272,
+          "score": 143100
+        },
+        {
+          "stage": 2,
+          "refresh": 29575,
+          "score": 509680
+        },
+        {
+          "stage": 3,
+          "refresh": 45944,
+          "score": 1029500
+        },
+        {
+          "stage": 4,
+          "refresh": 59604,
+          "score": 1255550
+        }
+      ],
+      "score": 1479910,
+      "awards": 16864,
+      "outcome": "credit ended",
+      "ending_refresh": 65218
+    },
+    "matching_awards_before_first_difference": 16803,
+    "first_different_award": {
+      "original": {
+        "refresh": 64721,
+        "stage": 5,
+        "update": 5108,
+        "score": 1479040
+      },
+      "native": {
+        "refresh": 64720,
+        "stage": 5,
+        "update": 5108,
+        "score": 1479040
+      }
+    },
+    "matching_awards_on_original_refresh": 16803,
+    "first_different_score_refresh": {
+      "original": {
+        "refresh": 64721,
+        "stage": 5,
+        "update": 5108,
+        "score": 1479040
+      },
+      "native": {
+        "refresh": 64720,
+        "stage": 5,
+        "update": 5108,
+        "score": 1479040
+      }
+    },
+    "matching_award_totals_before_first_difference": 16809,
+    "first_different_award_total": {
+      "original": {
+        "refresh": 64756,
+        "stage": 5,
+        "update": 5129,
+        "score": 1479110
+      },
+      "native": {
+        "refresh": 64753,
+        "stage": 5,
+        "update": 5127,
+        "score": 1479100
+      }
+    },
+    "score_exact_through_stage": 4,
+    "final_score_matched": false,
+    "exact": false,
+    "previous_native": {
+      "ship": 2,
+      "stages": [
+        1,
+        2,
+        3
+      ],
+      "stage_clears": [
+        {
+          "stage": 1,
+          "refresh": 15272,
+          "score": 143100
+        },
+        {
+          "stage": 2,
+          "refresh": 29575,
+          "score": 509680
+        }
+      ],
+      "score": 831240,
+      "awards": 7938,
+      "outcome": "credit ended",
+      "ending_refresh": 41422
+    }
+  },
+  "normal_lives": {
+    "004_arcade": {
+      "strict_awards": 5743,
+      "awards_on_refresh": 5743,
+      "award_totals": 5749,
+      "end_score": 509560,
+      "end_refresh": 38230
+    },
+    "004_stock": {
+      "strict_awards": 5743,
+      "awards_on_refresh": 5743,
+      "award_totals": 5749,
+      "end_score": 509560,
+      "end_refresh": 38230
+    },
+    "010_arcade": {
+      "strict_awards": 16803,
+      "awards_on_refresh": 16803,
+      "award_totals": 16809,
+      "end_score": 1479910,
+      "end_refresh": 65218
+    },
+    "010_stock": {
+      "strict_awards": 16803,
+      "awards_on_refresh": 16803,
+      "award_totals": 16809,
+      "end_score": 1479910,
+      "end_refresh": 65218
+    },
+    "010_default": {
+      "strict_awards": 16803,
+      "awards_on_refresh": 16803,
+      "award_totals": 16809,
+      "end_score": 1479910,
+      "end_refresh": 65218
+    },
+    "025_arcade": {
+      "strict_awards": 2411,
+      "awards_on_refresh": 15416,
+      "award_totals": 15424,
+      "end_score": 1844100,
+      "end_refresh": 65254
+    },
+    "025_stock": {
+      "strict_awards": 2411,
+      "awards_on_refresh": 15416,
+      "award_totals": 15424,
+      "end_score": 1844100,
+      "end_refresh": 65254
+    },
+    "025_default": {
+      "strict_awards": 2411,
+      "awards_on_refresh": 15416,
+      "award_totals": 15424,
+      "end_score": 1844100,
+      "end_refresh": 65254
+    }
+  },
+  "sampled_normal_010_pictures": {
+    "sampling": "One refresh every 300, starting 60 refreshes after each of the Stage 3 and Stage 4 clears. The last sample is 64464, before the first score timing split.",
+    "old": {
+      "4": {
+        "photos": 46,
+        "exact": 0,
+        "differing_pixels": 2631932,
+        "worst": 77268
+      },
+      "5": {
+        "photos": 17,
+        "exact": 0,
+        "differing_pixels": 1310231,
+        "worst": 78705
+      }
+    },
+    "arcade": {
+      "4": {
+        "photos": 46,
+        "exact": 45,
+        "differing_pixels": 305,
+        "worst": 305
+      },
+      "5": {
+        "photos": 17,
+        "exact": 15,
+        "differing_pixels": 403,
+        "worst": 344
+      }
+    },
+    "stock": {
+      "4": {
+        "photos": 46,
+        "exact": 45,
+        "differing_pixels": 305,
+        "worst": 305
+      },
+      "5": {
+        "photos": 17,
+        "exact": 15,
+        "differing_pixels": 403,
+        "worst": 344
+      }
+    },
+    "remaining_differences": [
+      {
+        "stage": 4,
+        "update": 2460,
+        "refresh": 48404,
+        "differing_pixels": 305
+      },
+      {
+        "stage": 5,
+        "update": 2760,
+        "refresh": 62364,
+        "differing_pixels": 344
+      },
+      {
+        "stage": 5,
+        "update": 3060,
+        "refresh": 62664,
+        "differing_pixels": 59
+      }
+    ]
+  },
+  "opening_pictures": {
+    "004": {
+      "previous": {
+        "differing_pictures": 107,
+        "differing_pixels": 107872
+      },
+      "sprite_dma_only": {
+        "differing_pictures": 106,
+        "differing_pixels": 106174
+      },
+      "combined": {
+        "differing_pictures": 111,
+        "differing_pixels": 108341
+      }
+    },
+    "010": {
+      "previous": {
+        "differing_pictures": 90,
+        "differing_pixels": 62630
+      },
+      "sprite_dma_only": {
+        "differing_pictures": 90,
+        "differing_pixels": 61508
+      },
+      "combined": {
+        "differing_pictures": 88,
+        "differing_pixels": 59062
+      }
+    },
+    "025": {
+      "previous": {
+        "differing_pictures": 102,
+        "differing_pixels": 83930
+      },
+      "sprite_dma_only": {
+        "differing_pictures": 102,
+        "differing_pixels": 82883
+      },
+      "combined": {
+        "differing_pictures": 110,
+        "differing_pixels": 91512
+      }
+    }
+  },
+  "cartridge_texture_dma": {
+    "sprite_source_bytes": 1600,
+    "stage": 5,
+    "update": 10827,
+    "first_halfword_address": "05c7f9c0",
+    "reference_service_clock": [
+      75962,
+      76089,
+      76216
+    ],
+    "first_halfword_address_by_service": [
+      "05c7f9c0",
+      "05c7f9e2",
+      "05c7fa02"
+    ],
+    "service_period_clocks": 127
+  },
+  "normal_025_timing": {
+    "first_observed_stage5_differences": {
+      "refresh": {
+        "update": 5171,
+        "original": 64091,
+        "native": 64090
+      },
+      "pad": {
+        "update": 5172,
+        "original": 160,
+        "native": 161,
+        "original_refresh": 64093,
+        "native_refresh": 64091
+      },
+      "y": {
+        "update": 5176,
+        "original": 5498624,
+        "native": 5035264,
+        "original_refresh": 64100,
+        "native_refresh": 64098
+      },
+      "rng": {
+        "update": 5177,
+        "original": 2299640984,
+        "native": 3895899297,
+        "original_refresh": 64101,
+        "native_refresh": 64099
+      },
+      "score": {
+        "update": 5186,
+        "original": 1831660,
+        "native": 1831690,
+        "original_refresh": 64118,
+        "native_refresh": 64115
+      },
+      "x": {
+        "update": 5186,
+        "original": 4279726848,
+        "native": 4279263488,
+        "original_refresh": 64118,
+        "native_refresh": 64115
+      },
+      "lives": {
+        "update": 5322,
+        "original": 2,
+        "native": 1,
+        "original_refresh": 64263,
+        "native_refresh": 64255
+      },
+      "bombs": {
+        "update": 5322,
+        "original": 0,
+        "native": 3,
+        "original_refresh": 64263,
+        "native_refresh": 64255
+      },
+      "rank": {
+        "update": 5348,
+        "original": 159,
+        "native": 151,
+        "original_refresh": 64289,
+        "native_refresh": 64281
+      }
+    },
+    "wait_entry_pc": "0605d9ca",
+    "vblank_out_vector": "41",
+    "update_before_split": 5170,
+    "reference_wait_entry_clocks_after_vblank_out": 664,
+    "native_wait_entry_nanoseconds_before_vblank_out": 44000,
+    "stage4": {
+      "updates_compared": 13878,
+      "first_refresh_difference": {
+        "update": 7397,
+        "reference": 52341,
+        "native": 52342,
+        "reference_refresh": 52341,
+        "native_refresh": 52342
+      },
+      "pilot_state_differences": []
+    }
+  },
+  "isolated_held_004_pictures": {
+    "stage4_first_difference": {
+      "update": 184,
+      "refresh": 47093,
+      "pixels": 63
+    },
+    "stage5_updates": [
+      10829,
+      10845
+    ],
+    "stage5_pixels": 1695,
+    "stage6_updates": [
+      33710,
+      33726
+    ],
+    "stage6_previous_pixels": 982,
+    "stage6_pixels": 892
+  },
+  "held_004_by_stage": {
+    "arcade": [
+      {
+        "stage": 1,
+        "expected": 12396,
+        "paired": 12396,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 492650,
+        "clear_refresh": 15482,
+        "refreshes_matching": 12396,
+        "pictures_before": 12139,
+        "pictures_after": 12141,
+        "gained": 3,
+        "lost": 1,
+        "first_different_update": 37
+      },
+      {
+        "stage": 2,
+        "expected": 14208,
+        "paired": 14208,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 821120,
+        "clear_refresh": 29784,
+        "refreshes_matching": 14208,
+        "pictures_before": 14019,
+        "pictures_after": 14022,
+        "gained": 3,
+        "lost": 0,
+        "first_different_update": 1180
+      },
+      {
+        "stage": 3,
+        "expected": 16938,
+        "paired": 16938,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1305250,
+        "clear_refresh": 46837,
+        "refreshes_matching": 16938,
+        "pictures_before": 16694,
+        "pictures_after": 16696,
+        "gained": 2,
+        "lost": 0,
+        "first_different_update": 1074
+      },
+      {
+        "stage": 4,
+        "expected": 13624,
+        "paired": 13624,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1346670,
+        "clear_refresh": 60536,
+        "refreshes_matching": 13624,
+        "pictures_before": 13338,
+        "pictures_after": 13340,
+        "gained": 2,
+        "lost": 0,
+        "first_different_update": 184
+      },
+      {
+        "stage": 5,
+        "expected": 12905,
+        "paired": 12905,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1756170,
+        "clear_refresh": 73524,
+        "refreshes_matching": 12905,
+        "pictures_before": 12526,
+        "pictures_after": 12530,
+        "gained": 4,
+        "lost": 0,
+        "first_different_update": 46
+      },
+      {
+        "stage": 6,
+        "expected": 45166,
+        "paired": 45166,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 2724830,
+        "clear_refresh": 118915,
+        "refreshes_matching": 45163,
+        "pictures_before": 42943,
+        "pictures_after": 42980,
+        "gained": 37,
+        "lost": 0,
+        "first_different_update": 605
+      }
+    ],
+    "stock": [
+      {
+        "stage": 1,
+        "expected": 12396,
+        "paired": 12396,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 492650,
+        "clear_refresh": 15482,
+        "refreshes_matching": 12396,
+        "pictures_before": 12138,
+        "pictures_after": 12141,
+        "gained": 4,
+        "lost": 1,
+        "first_different_update": 37
+      },
+      {
+        "stage": 2,
+        "expected": 14208,
+        "paired": 14208,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 821120,
+        "clear_refresh": 29784,
+        "refreshes_matching": 14208,
+        "pictures_before": 14019,
+        "pictures_after": 14022,
+        "gained": 3,
+        "lost": 0,
+        "first_different_update": 1180
+      },
+      {
+        "stage": 3,
+        "expected": 16938,
+        "paired": 16938,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1305250,
+        "clear_refresh": 46837,
+        "refreshes_matching": 16938,
+        "pictures_before": 16694,
+        "pictures_after": 16696,
+        "gained": 2,
+        "lost": 0,
+        "first_different_update": 1074
+      },
+      {
+        "stage": 4,
+        "expected": 13624,
+        "paired": 13624,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1346670,
+        "clear_refresh": 60536,
+        "refreshes_matching": 13624,
+        "pictures_before": 13338,
+        "pictures_after": 13340,
+        "gained": 2,
+        "lost": 0,
+        "first_different_update": 184
+      },
+      {
+        "stage": 5,
+        "expected": 12905,
+        "paired": 12905,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 1756170,
+        "clear_refresh": 73524,
+        "refreshes_matching": 12905,
+        "pictures_before": 12526,
+        "pictures_after": 12530,
+        "gained": 4,
+        "lost": 0,
+        "first_different_update": 46
+      },
+      {
+        "stage": 6,
+        "expected": 45166,
+        "paired": 45166,
+        "missing": 0,
+        "extra": 0,
+        "gameplay_differences": {},
+        "clear_score": 2724830,
+        "clear_refresh": 118915,
+        "refreshes_matching": 45163,
+        "pictures_before": 42944,
+        "pictures_after": 42981,
+        "gained": 38,
+        "lost": 1,
+        "first_different_update": 605
+      }
+    ]
+  },
+  "windows_checks": {
+    "arcade": {
+      "score": 1479910,
+      "score_refresh": 65218,
+      "pictures_compared": 13,
+      "pictures_matching_linux": 13,
+      "pictures_matching_reference": 7
+    },
+    "stock": {
+      "score": 1479910,
+      "score_refresh": 65218,
+      "pictures_compared": 13,
+      "pictures_matching_linux": 13,
+      "pictures_matching_reference": 7
+    }
+  },
+  "held_other_ships": {
+    "010": [
+      {
+        "stage": 1,
+        "original_score": 399030,
+        "original_refresh": 15481,
+        "previous_score": 399030,
+        "previous_refresh": 15481,
+        "current_score": 399030,
+        "current_refresh": 15481
+      },
+      {
+        "stage": 2,
+        "original_score": 613270,
+        "original_refresh": 29836,
+        "previous_score": 622780,
+        "previous_refresh": 29838,
+        "current_score": 622780,
+        "current_refresh": 29838
+      },
+      {
+        "stage": 3,
+        "original_score": 1087740,
+        "original_refresh": 46857,
+        "previous_score": 888350,
+        "previous_refresh": 46794,
+        "current_score": 888350,
+        "current_refresh": 46794
+      },
+      {
+        "stage": 4,
+        "original_score": 1232040,
+        "original_refresh": 60627,
+        "previous_score": 943030,
+        "previous_refresh": 60723,
+        "current_score": 943030,
+        "current_refresh": 60723
+      },
+      {
+        "stage": 5,
+        "original_score": 1629980,
+        "original_refresh": 73652,
+        "previous_score": 1322350,
+        "previous_refresh": 73641,
+        "current_score": 1097070,
+        "current_refresh": 73714
+      },
+      {
+        "stage": 6,
+        "original_score": 3075130,
+        "original_refresh": 115885,
+        "previous_score": 1888530,
+        "previous_refresh": 118395,
+        "current_score": 2487270,
+        "current_refresh": 117734
+      }
+    ],
+    "025": [
+      {
+        "stage": 1,
+        "original_score": 527750,
+        "original_refresh": 15478,
+        "previous_score": 527750,
+        "previous_refresh": 15478,
+        "current_score": 527750,
+        "current_refresh": 15478
+      },
+      {
+        "stage": 2,
+        "original_score": 703680,
+        "original_refresh": 29829,
+        "previous_score": 703680,
+        "previous_refresh": 29829,
+        "current_score": 703680,
+        "current_refresh": 29829
+      },
+      {
+        "stage": 3,
+        "original_score": 1067020,
+        "original_refresh": 47007,
+        "previous_score": 1067020,
+        "previous_refresh": 47007,
+        "current_score": 1067020,
+        "current_refresh": 47007
+      },
+      {
+        "stage": 4,
+        "original_score": 1189870,
+        "original_refresh": 60792,
+        "previous_score": 1151890,
+        "previous_refresh": 60785,
+        "current_score": 1151890,
+        "current_refresh": 60785
+      },
+      {
+        "stage": 5,
+        "original_score": 2631020,
+        "original_refresh": 73752,
+        "previous_score": 1451200,
+        "previous_refresh": 73627,
+        "current_score": 1451200,
+        "current_refresh": 73627
+      },
+      {
+        "stage": 6,
+        "original_score": 4254650,
+        "original_refresh": 115708,
+        "previous_score": 2821670,
+        "previous_refresh": 117531,
+        "current_score": 2821670,
+        "current_refresh": 117531
+      }
+    ]
+  }
+}

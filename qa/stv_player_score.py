@@ -11,10 +11,25 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 from behavior import BUTTONS
-from stv_accuracy import original_cabinet
+from stv_accuracy import ORIGINAL_VIDEO, cartridge_frame, count_pixels, original_cabinet
 
 CABINET_BUTTONS = tuple((bit, 'COIN' if name == 'X' else name) for bit, name in BUTTONS
                         if name in ('A', 'B', 'C', 'START', 'X', 'RIGHT', 'LEFT', 'DOWN', 'UP'))
+
+
+class Pilot(NamedTuple):
+    pad: int
+    x: int
+    y: int
+    lives: int
+    bombs: int
+    rank: int
+    rng: int
+
+
+# JUET player 1. The two coordinates are raw 16.16 fixed-point words.
+PILOT_PROBES = ((0x060BDA1C, 2), (0x060BD9CC, 4), (0x060BD9D0, 4),
+                (0x060BDA28, 1), (0x060BDA2A, 1), (0x0608DBA4, 4), (0x06078834, 4))
 
 
 class Sample(NamedTuple):
@@ -24,13 +39,13 @@ class Sample(NamedTuple):
     stage: int
     tick: int
     ships: int
-    pad: int | None = None
+    pilot: Pilot | None = None
 
 
 class Update(NamedTuple):
     refresh: int
-    pad: int
     score: int
+    pilot: Pilot
 
 
 class Award(NamedTuple):
@@ -58,9 +73,10 @@ class Credit:
     ending_refresh: int | None = None
     inspect_stage: int | None = member(default=None, compare=False)
     updates: dict[int, Update] = member(default_factory=dict, compare=False)
+    picture_differences: dict[int, int] = member(default_factory=dict, compare=False)
 
     def observe(self, sample):
-        f, scene, score, index, tick, ships, pad = sample
+        f, scene, score, index, tick, ships, pilot = sample
         if self.ending_refresh is not None:
             return
         if not self.ship:
@@ -78,8 +94,8 @@ class Credit:
                 if self.stages:
                     self.clears.append(StageClear(index, f, score))
                 self.stages.append(index + 1)
-            if index + 1 == self.inspect_stage and tick > 0 and pad is not None:
-                self.updates.setdefault(tick, Update(f, pad, score))
+            if index + 1 == self.inspect_stage and tick > 0 and pilot is not None:
+                self.updates.setdefault(tick, Update(f, score, pilot))
         if scene >> 8 in (2, 5, 7, 10, 11, 14, 15):
             # JUET advances its stage index as it enters the ending. Use the
             # six playable stages already observed on this credit.
@@ -94,19 +110,24 @@ class Credit:
             self.score = score
 
 
-def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None):
+def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None, picture_fields=()):
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
     if inspect_stage:
-        ranges.append('060BDA1C:2')
+        ranges.extend(f'{address:08X}:{width}' for address, width in PILOT_PROBES)
     marker = folder / f'shot-{fields}.png'
+    shots = ','.join(map(str, sorted({fields, *picture_fields})))
+    settings = '-'
+    if picture_fields:
+        settings = folder / 'original-video.ini'
+        settings.write_bytes(ORIGINAL_VIDEO.read_bytes())
 
     def playback(trigger):
         path = folder / 'credit.trace'
         path.write_text('')
         marker.unlink(missing_ok=True)
         edition = ['--enhanced'] if enhanced else []
-        proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', '-',
-                               '--play-replay', replay, '--out', folder, '--shot', str(fields),
+        proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', settings,
+                               '--play-replay', replay, '--out', folder, '--shot', shots,
                                '--progress', path, '--progress-keep', ','.join([trigger, *ranges])],
                               cwd=folder, capture_output=True, text=True)
         if proc.returncode or not marker.is_file():
@@ -114,7 +135,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
         with path.open() as trace:
             for line in trace:
                 f, _, *state = line.split()
-                yield Sample(int(f), *(int(x, 16) for x in state))
+                scene, score, stage, tick, ships, *pilot = (int(x, 16) for x in state)
+                yield Sample(int(f), scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None)
 
     # Reading the SH-2 free-running counter is side-effect free. Its changing
     # value makes the desktop tracer emit every field in one playback. JUET
@@ -146,7 +168,7 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     return credit
 
 
-def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=None):
+def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=None, picture_fields=()):
     header = 11 if data[4] == 2 else 10
     changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[header:-4]))
     change = next(changes, None)
@@ -174,10 +196,15 @@ def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=Non
                 game.pads[port] = keys
             game.run()
             game.audio.clear()
+            if f + 1 in picture_fields:
+                credit.picture_differences[f + 1] = count_pixels(folder / f'shot-{f + 1}.png', cartridge_frame(game))
+            stage = game.read32(0x0608db98)
+            pilot = None
+            if stage + 1 == inspect_stage:
+                pilot = Pilot(*(int.from_bytes(game.read(address, width), 'big') for address, width in PILOT_PROBES))
             credit.observe(Sample(f + 1, int.from_bytes(game.read(0x0608da80, 2), 'big'), game.read32(0x060bda30),
-                                  game.read32(0x0608db98), game.read32(0x060bd9a8),
-                                  int.from_bytes(game.read(0x060bd9f6, 2), 'big'),
-                                  int.from_bytes(game.read(0x060bda1c, 2), 'big') if inspect_stage else None))
+                                  stage, game.read32(0x060bd9a8), int.from_bytes(game.read(0x060bd9f6, 2), 'big'),
+                                  pilot))
             if credit.ending_refresh is not None:
                 break
     return credit
@@ -242,10 +269,13 @@ def update_report(stage, original, native):
         if a is None or b is None:
             first.setdefault('missing_update', dict(update=tick, original=a and a.refresh, native=b and b.refresh))
             continue
-        for key in Update._fields:
-            x, y = getattr(a, key), getattr(b, key)
+        original_values = (a.refresh, a.score, *a.pilot)
+        native_values = (b.refresh, b.score, *b.pilot)
+        for key, x, y in zip(('refresh', 'score', *Pilot._fields), original_values, native_values):
             if x != y and key not in first:
                 first[key] = dict(update=tick, original=x, native=y)
+                if key != 'refresh':
+                    first[key].update(original_refresh=a.refresh, native_refresh=b.refresh)
     return dict(stage=stage, original_updates=len(original.updates), native_updates=len(native.updates),
                 first_differences=first)
 
@@ -279,22 +309,40 @@ def compare(args):
             or not data[5] & 1 or bool(data[5] & 0x40) != enhanced or data[5] & ~allowed_flags):
         raise ValueError('Choose an ST-V or Enhanced replay with original timing and the three Sega ships.')
     fields = int.from_bytes(data[6:10], 'little')
+    picture_fields = set()
+    for start, end, step in getattr(args, 'picture_range', ()):
+        if not (1 <= start <= end <= fields and step >= 1):
+            raise ValueError('Choose a positive picture interval within the recording and a positive step.')
+        picture_fields.update(range(start, end + 1, step))
+    required_pictures = getattr(args, 'require_exact_pictures', None)
+    if required_pictures is not None and not 1 <= required_pictures <= len(picture_fields):
+        raise ValueError('Choose a positive exact-picture count within the requested sample.')
     # Native playback validates the whole tape, including its checksum, before the original consumes it.
     with TemporaryDirectory() as temp:
         folder = Path(temp)
         stage = getattr(args, 'inspect_stage', None)
         native = native_credit(args.binary, args.cartridge, args.replay, fields, folder,
-                               enhanced=enhanced, inspect_stage=stage)
-        original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder, inspect_stage=stage)
+                               enhanced=enhanced, inspect_stage=stage, picture_fields=picture_fields)
+        original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder, inspect_stage=stage,
+                                    picture_fields=picture_fields)
     report = credit_report(data, original, native)
     if stage:
         report['gameplay_updates'] = update_report(stage, original, native)
+    if picture_fields:
+        diffs = original.picture_differences
+        report['pictures'] = dict(requested=len(picture_fields), compared=len(diffs),
+                                  exact=sum(n == 0 for n in diffs.values()), differing_pixels=sum(diffs.values()),
+                                  differences={f: n for f, n in diffs.items() if n},
+                                  missing_refreshes=sorted(picture_fields - diffs.keys()))
     if enhanced:
         report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
+    if required_pictures is not None and (report['pictures']['missing_refreshes']
+                                          or report['pictures']['exact'] < required_pictures):
+        return False
     if required_awards is not None:
         return original.ship == native.ship and report['matching_awards_on_original_refresh'] >= required_awards
     if getattr(args, 'require_through_refresh', None) is not None:
@@ -316,7 +364,11 @@ if __name__ == '__main__':
                       help='require both credits to reach refresh N with identical point awards and stage clears')
     gate.add_argument('--require-awards-on-refresh', type=int, metavar='N',
                       help='require the first N score awards to have the original points and refresh')
+    cli.add_argument('--picture-range', type=int, nargs=3, action='append', default=[],
+                     metavar=('FIRST', 'LAST', 'STEP'), help='compare RGB pictures on this inclusive interval of refreshes')
+    cli.add_argument('--require-exact-pictures', type=int, metavar='N',
+                     help='also require N sampled pictures to match the original cartridge on the same refresh')
     cli.add_argument('--output', type=Path)
     cli.add_argument('--inspect-stage', type=int, choices=range(1, 7), metavar='N',
-                     help='compare the refresh, latched P1 buttons and score on the first field of each update')
+                     help='trace timing, P1 buttons, position, lives, bombs, score, rank and RNG at each update')
     raise SystemExit(0 if compare(cli.parse_args()) else 1)

@@ -11,7 +11,7 @@
  }
 
  // ---- DMA -------------------------------------------------------------------------------
-@@ -109,6 +113,7 @@
+@@ -110,6 +114,7 @@
  static unsigned sdram_phase;
  static uint32_t sprite_read_add[3]{};
 
@@ -19,7 +19,7 @@
  #include "cd_dma.inc"
 
  static void dma_start(int lvl, uint64_t start_time) {
-@@ -135,14 +140,16 @@
+@@ -136,14 +141,17 @@
          const bool texture = dst >= 0x05c00000 && dst < 0x05c80000;
          const bool cart = src >= 0x02000000 && src < 0x05000000;
          const bool combat = terra_timing::combat_active && !g_cpu->cpu;
@@ -29,6 +29,7 @@
              if (!cd_dma_active) cd_dma_time = master_bus_time();
              cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
              sprite_read_add[lvl] = radd;
++            sprite_dma_size[lvl] = cnt;
              cd_dma_active |= 0x10u << (4 * lvl);
              return;
          }
@@ -38,6 +39,31 @@
              // The SCU owns high work RAM during a C-bus to VDP1 transfer.
              // Two clocks per longword overlap the writes to the 16-bit B bus.
              const unsigned words = (cnt + 3) / 4;
+@@ -155,6 +163,7 @@
+         }
+         if (g_cfg.accurate_drive && cd_port && !radd) {
+             sprite_read_add[lvl] = 0;
++            sprite_dma_size[lvl] = cnt;
+             if (!cd_dma_active) cd_dma_time = start_time;
+             cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
+             cd_dma_active |= 0x10u << (4 * lvl);
+@@ -288,4 +297,15 @@
+         std::fill_n(sprite_read_add, 3, 0u);
+         sdram_phase = 0;
+     }
+-}
++    if (!s.loading || s.pos < s.data.size()) {
++        s(sprite_dma_size);
++        for (int level = 0; level < 3; ++level)
++            if (sprite_dma_size[level] > (level ? 0x1000u : 0x100000u) ||
++                sprite_dma_size[level] < cd_dma[level].remaining)
++                state_fail("invalid SCU sprite DMA size");
++    } else {
++        // Older states resume at the start of a new SCU service window.
++        for (int level = 0; level < 3; ++level)
++            sprite_dma_size[level] = cd_dma[level].remaining;
++    }
++}
 --- a/mmio.cpp
 +++ b/mmio.cpp
 @@ -139,7 +139,10 @@
