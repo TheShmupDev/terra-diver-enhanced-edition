@@ -20,16 +20,42 @@ uint64_t stv_vdp1_write_time() {
     return sprite_write_time == UINT64_MAX ? master_bus_time() : sprite_write_time;
 }
 
-// The cartridge supplies a longword every 16 clocks. VDP1 can fetch a
-// sprite row between two writes even when the SCU services both in one poll.
-static void copy_arcade_dma(CdDma& transfer, uint32_t bytes, unsigned read_add) {
+// The JUET reference services cartridge DMA in 127-clock windows. Its
+// 16-bit B bus can publish the two halves of a texture word on different
+// visits. Keep the window phase across CPU polls and in-flight save states.
+static uint32_t sprite_dma_size[3]{};
+static constexpr unsigned sprite_service_clocks = 127;
+
+static void copy_arcade_dma(int level, CdDma& transfer, uint32_t bytes, unsigned read_add) {
     copying_dma = true;
     if (transfer.dest >= 0x05c00000 && transfer.dest < 0x05c80000) {
         const uint64_t now = master_bus_time();
+        const bool cartridge = transfer.source >= 0x02000000u && transfer.source < 0x05000000u;
+        const uint64_t elapsed = (sprite_dma_size[level] - transfer.remaining) / 4u * 16u;
+        const uint64_t origin = cd_dma_time - std::min(cd_dma_time, onchip_phi_ns(elapsed));
+        const auto service_time = [&](uint64_t clocks) {
+            const uint64_t window = clocks / sprite_service_clocks * sprite_service_clocks;
+            return std::min(now, origin + onchip_phi_ns(window));
+        };
         for (uint32_t offset = 0; offset < bytes; offset += 4) {
-            // A shared-bus request can flush a pending burst at the current access.
-            sprite_write_time = std::min(now, cd_dma_time + onchip_phi_ns(uint64_t(offset / 4) * 16));
-            copy(transfer.source, transfer.dest, std::min(4u, bytes - offset), read_add, transfer.write_add);
+            const uint64_t word = elapsed + uint64_t(offset / 4) * 16;
+            // The SCU begins the cartridge read if the preceding write has
+            // finished within this window. It checks again before the low half.
+            sprite_write_time = cartridge ? service_time(word > 14 ? word - 14 : 0)
+                                          : std::min(now, cd_dma_time + onchip_phi_ns(word - elapsed));
+            const uint32_t count = std::min(4u, bytes - offset);
+            const uint64_t low_time = cartridge ? service_time(word + 1) : sprite_write_time;
+            if (count == 4 && low_time != sprite_write_time && bbus(transfer.dest)) {
+                const uint32_t value = ld32(transfer.source);
+                st16(transfer.dest, value >> 16);
+                transfer.dest += transfer.write_add;
+                sprite_write_time = low_time;
+                st16(transfer.dest, value & 0xffff);
+                transfer.dest += transfer.write_add;
+                transfer.source += read_add;
+            } else {
+                copy(transfer.source, transfer.dest, count, read_add, transfer.write_add);
+            }
         }
         sprite_write_time = UINT64_MAX;
     } else {
@@ -64,7 +90,7 @@ static void cd_dma_tick_until(uint64_t now) {
         const uint32_t bytes = units == needed ? transfer.remaining : units * 4u;
 #ifdef TERRA_STATE_ARCADE
         const unsigned read_add = sprite_read_add[level];
-        copy_arcade_dma(transfer, bytes, read_add);
+        copy_arcade_dma(level, transfer, bytes, read_add);
 #else
         constexpr unsigned read_add = 0;
         copy(transfer.source, transfer.dest, bytes, read_add, transfer.write_add);

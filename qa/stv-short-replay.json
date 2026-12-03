@@ -15,7 +15,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 107
+        "picture": 111
       },
       "differing_pixels": {
         "field-800": 0,
@@ -46,9 +46,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 107872,
+        "differing": 108341,
         "worst_update": 1498,
-        "worst_differing": 3472
+        "worst_differing": 3326
       }
     },
     "2": {
@@ -62,7 +62,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 90
+        "picture": 88
       },
       "differing_pixels": {
         "field-800": 0,
@@ -93,9 +93,9 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 62630,
-        "worst_update": 1240,
-        "worst_differing": 3445
+        "differing": 59062,
+        "worst_update": 973,
+        "worst_differing": 2774
       }
     },
     "3": {
@@ -109,7 +109,7 @@
         "score": 0,
         "rank": 0,
         "rng": 0,
-        "picture": 102
+        "picture": 110
       },
       "differing_pixels": {
         "field-800": 0,
@@ -140,10 +140,11 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 83930,
+        "differing": 91512,
         "worst_update": 1222,
-        "worst_differing": 3290
+        "worst_differing": 3233
       }
     }
-  }
+  },
+  "measurement": "S.O.Q.-010 also has a 63-picture normal-lives Stage 4\u20135 comparison in stock-score-replays/scene-and-texture-timing.json."
 }

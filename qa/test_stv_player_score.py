@@ -1,7 +1,7 @@
 """Check JUET credit outcomes and the first divergence in a score recording."""
 import unittest
 
-from stv_player_score import Award, Credit, Sample, StageClear, credit_report
+from stv_player_score import Award, Credit, Pilot, Sample, StageClear, credit_report, update_report
 
 
 def play_stages(count):
@@ -33,6 +33,24 @@ class CreditEndingTest(unittest.TestCase):
                 credit.observe(Sample(20, scene, 1500, index, 100, 0x0300))
                 self.assertEqual(credit.outcome, 'credit ended')
                 self.assertEqual(len(credit.clears), count - 1)
+
+
+class StageInspectionTest(unittest.TestCase):
+    def test_first_refresh_and_pilot_state_for_each_update(self):
+        pilot = Pilot(0xa1, 100, 200, 2, 0, 154, 321)
+        original, native = play_stages(1), play_stages(1)
+        for credit in (original, native):
+            credit.inspect_stage = 1
+            credit.observe(Sample(10, 0x0602, 50, 0, 2, 0x0300, pilot))
+        original.observe(Sample(11, 0x0602, 50, 0, 2, 0x0300, pilot._replace(x=105)))
+        original.observe(Sample(13, 0x0602, 50, 0, 3, 0x0300, pilot._replace(pad=0xa0)))
+        native.observe(Sample(12, 0x0602, 50, 0, 3, 0x0300, pilot))
+        native.observe(Sample(13, 0x0602, 60, 0, 4, 0x0300, pilot))
+        diff = update_report(1, original, native)['first_differences']
+        self.assertEqual(set(diff), {'refresh', 'pad', 'missing_update'})
+        self.assertEqual(diff['pad'], dict(update=3, original=0xa0, native=0xa1,
+                                           original_refresh=13, native_refresh=12))
+        self.assertEqual(diff['missing_update'], dict(update=4, original=None, native=13))
 
 
 class AwardComparisonTest(unittest.TestCase):

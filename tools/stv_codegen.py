@@ -71,9 +71,9 @@ class FirmwareBody(ShipBody):
                             " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(address, line + 1, kind) for address, line, kind in self.locations]
-            # The dispatcher entered before combat. Its per-frame scene flags
-            # and optional update must sample the current master issue clock.
-            live_issue_pcs = range(0x06012544, 0x0601257E)
+            # The dispatcher entered before combat. Sample the live SH-2 clock
+            # for its scene-number bounds check and its per-frame scene flags.
+            live_issue_pcs = {*range(0x06012272, 0x0601227A, 2), *range(0x06012544, 0x0601257E, 2)}
         time_body(self, lines, live_issue_pcs=live_issue_pcs)
         if self.img.base == 0x06004000 and self.f.entry == 0x0605349C:
             # This general byte-copy loop runs from work RAM while the SCU streams

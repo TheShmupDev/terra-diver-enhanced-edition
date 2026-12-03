@@ -47,6 +47,19 @@ def original_cabinet(core_path, bios, rom, folder):
         core.close()
 
 
+def cartridge_frame(core):
+    from PIL import Image
+    raw, w, h, pitch, fmt = core._raw
+    if fmt == PIXEL_XRGB8888:
+        image = Image.frombytes('RGB', (w, h), raw, 'raw', 'BGRX', pitch)
+    else:
+        image = Image.frombytes('RGB', (w, h), core.frame.rgb)
+    if w != 352 or h < 224:
+        raise ValueError(f'Unexpected arcade reference viewport {w} x {h}')
+    y = (h - 224) // 2
+    return image.crop((0, y, w, y + 224))
+
+
 @contextmanager
 def reference(core_path, bios, rom, folder, *, hold_lives=False):
     with original_cabinet(core_path, bios, rom, folder) as core:
@@ -59,18 +72,6 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
             field += 1
             if hold_lives and field > 2100:
                 core.write(0x060bda28, b'\x03')
-
-        def frame():
-            from PIL import Image
-            raw, w, h, pitch, fmt = core._raw
-            if fmt == PIXEL_XRGB8888:
-                image = Image.frombytes('RGB', (w, h), raw, 'raw', 'BGRX', pitch)
-            else:
-                image = Image.frombytes('RGB', (w, h), core.frame.rgb)
-            if w != 352 or h < 224:
-                raise ValueError(f'Unexpected arcade reference viewport {w} x {h}')
-            y = (h - 224) // 2
-            return image.crop((0, y, w, y + 224))
 
         def pad(buttons):
             core.pads[0] = set(filter(None, buttons.split('+')))
@@ -86,7 +87,7 @@ def reference(core_path, bios, rom, folder, *, hold_lives=False):
                 return bytes(bus)
             return core.read(address, size)
 
-        yield step, read, pad, frame
+        yield step, read, pad, lambda: cartridge_frame(core)
 
 
 @contextmanager
@@ -179,19 +180,20 @@ def record(args):
     print(f'Recorded ship {args.ship}, Stage 1 entry at field {data["entry"]}.')
 
 
-def compare(args):
+def count_pixels(path, image):
     from PIL import Image, ImageChops
+    with Image.open(path) as expected:
+        if image.size != expected.size:
+            raise ValueError(f'{path}: stored image {expected.size}, compared image {image.size}')
+        red, green, blue = ImageChops.difference(image, expected.convert('RGB')).split()
+        return image.width * image.height - ImageChops.lighter(
+            red, ImageChops.lighter(green, blue)).histogram()[0]
+
+
+def compare(args):
     with gzip.open(args.directory / 'reference.json.gz', 'rt') as f:
         ref = json.load(f)
     pixels = {}
-
-    def count_pixels(path, image):
-        with Image.open(path) as expected:
-            if image.size != expected.size:
-                raise ValueError(f'{path}: reference {expected.size}, native {image.size}')
-            red, green, blue = ImageChops.difference(image, expected).split()
-            return image.width * image.height - ImageChops.lighter(
-                red, ImageChops.lighter(green, blue)).histogram()[0]
 
     def check_image(name, image):
         pixels[name] = count_pixels(args.directory / f'{name}.png', image)

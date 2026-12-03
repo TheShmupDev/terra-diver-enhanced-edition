@@ -50,3 +50,10 @@ terra_patch_runtime(stv-bus "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-st
 set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/machine.cpp")
 target_compile_definitions(saturn_machine PRIVATE TERRA_STATE_ARCADE)
 include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")
+
+add_executable(terra_check_stv_sprite_dma EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/../qa/stv_sprite_dma.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/scu.cpp")
+target_compile_definitions(terra_check_stv_sprite_dma PRIVATE TERRA_STATE_ARCADE)
+target_include_directories(terra_check_stv_sprite_dma PRIVATE
+    "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")
