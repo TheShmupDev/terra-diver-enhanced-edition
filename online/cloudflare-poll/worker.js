@@ -11,8 +11,8 @@ import rankHud from '../assets/terra-diver-rank-hud.png';
 import rankStyle from '../assets/rank-hud.css';
 import releaseStory from '../terra-diver-release.html';
 import releaseStyle from '../assets/terra-diver-release.css';
+import {gamePath, metadata, searchHead, sitemap} from './search.js';
 
-const gamePath = '/games/terra-diver-enhanced-edition';
 const oldGamePath = '/games/terra-diver';
 const path = '/polls/after-mars-matrix/vote';
 const script = '/polls/check.js';
@@ -214,6 +214,11 @@ export default {
         const url = new URL(request.url);
         const pathname = url.pathname;
         const game = pathname === gamePath;
+        if (pathname === '/sitemap.xml' && ['GET', 'HEAD'].includes(request.method)) {
+            return new Response(request.method === 'HEAD' ? null : sitemap(), {
+                headers: {'Content-Type': 'application/xml; charset=utf-8'}
+            });
+        }
         if (pathname === oldGamePath) {
             url.pathname = gamePath;
             return Response.redirect(url.href, 308);
@@ -238,20 +243,12 @@ export default {
         const gameTitle = 'Terra Diver Enhanced Edition';
         const setText = value => ({element(el) { el.setInnerContent(value); }});
         const replaceHtml = value => ({element(el) { el.replace(value, {html: true}); }});
-        let title = '';
+        const meta = response.ok && request.method === 'GET' ? await metadata(new URL(request.url), response) : null;
         const rewriter = new HTMLRewriter()
             .on('head', {element(head) {
-                head.append('<link rel="icon" href="/favicon.ico?v=82efd816" sizes="16x16 32x32 48x48 64x64">', {html: true});
-            }})
-            .on('title', {text(chunk) {
-                title += chunk.text;
-                if (chunk.lastInTextNode) {
-                    const pageTitle = game ? gameTitle : title.replace(/TheShmupDev$/, 'ShmupDev');
-                    chunk.replace(home ? 'ShmupDev' : pageTitle, {html: true});
-                    title = '';
-                } else {
-                    chunk.remove();
-                }
+                const icons = '<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">' +
+                    '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">';
+                head.append(icons + (meta ? searchHead(pathname, meta) : ''), {html: true});
             }})
             .on('header.mast .site-name', {element(el) { el.setInnerContent('ShmupDev'); }})
             .on('header.mast nav a[href="/"]', {element(el) { el.setInnerContent('Home'); }})
@@ -260,15 +257,15 @@ export default {
                 el.setAttribute('href', gamePath + el.getAttribute('href').slice(oldGamePath.length));
             }})
             .on('header.mast nav a[href="/poll"]', {element(el) { el.remove(); }});
+        if (meta) rewriter.on('head > title', setText(meta.title));
         if (home) {
             rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory))
                 .on('section#ethos', replaceHtml(homeEthos))
-                .on('main > h1', {element(el) { el.setInnerContent('Home'); }})
+                .on('main > h1', {element(el) { el.setInnerContent('ShmupDev'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
         }
         if (pathname === '/leaderboard') {
-            rewriter.on('main > h1', setText(gameTitle + ' leaderboard'))
-                .on('title', setText(gameTitle + ' leaderboard · ShmupDev'));
+            rewriter.on('main > h1', setText(gameTitle + ' leaderboard'));
         }
         if (game) {
             rewriter.on('main > h1', replaceHtml(gameHeading.trim()))
