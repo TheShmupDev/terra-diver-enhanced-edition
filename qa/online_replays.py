@@ -157,7 +157,10 @@ def check():
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
         assert b'aria-current="page">STV (1)</a>' in board
         assert b'terradiver://watch/' + ranked in board
-        assert b'terradiver://watch/' + ranked in call(ranked_path)[1]
+        details = call(ranked_path)[1]
+        assert b'terradiver://watch/' + ranked in details and ranked_path.encode() + b'.tdr' in details
+        assert b'title="Watch Captain Waffle in Terra Diver"><svg' in board
+        assert b'title="Watch replay in Terra Diver"><svg' in details
         assert key not in board  # Other players' unlisted recordings stay unlisted.
         assert ranked not in call(route, QUERY_STRING='edition=saturn')[1]
         assert ranked in call(route, QUERY_STRING='edition=stv&ship=shiden')[1]
@@ -260,7 +263,7 @@ def check():
         assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
         assert 'alt="Terra Diver Enhanced Edition"></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert b'aria-current="page">Saturn (13)</a>' in game
-        assert game.count(b'aria-label="Replay download for ') == 10
+        assert game.count(b'class="replay-watch"') == game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
         assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]
     assert b'href="/leaderboard?edition=saturn&amp;ship=hoga#rankings"' in game

@@ -30,6 +30,14 @@ ASSETS = {
 }
 
 
+def watch_link(replay_id, pilot=""):
+    label = f"Watch {html.escape(pilot)} in Terra Diver" if pilot else "Watch replay in Terra Diver"
+    return (f'<a class="replay-watch" href="terradiver://watch/{replay_id}" aria-label="{label}" title="{label}">'
+            '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false">'
+            '<circle cx="22" cy="22" r="12" fill="none" stroke="currentColor" stroke-width="2"/>'
+            '<path d="M19 16v12l9-6z" fill="currentColor"/></svg></a>')
+
+
 def page(title, body):
     label = html.escape(title)
     browser_title = "ShmupDev" if title == "Home" else f"{label} · ShmupDev"
@@ -307,7 +315,7 @@ def rankings(db, query, *, top_ten=False):
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
             pending = row["status"] != "ranked"
             badge = ' <span class="unverified-badge">Unverified</span>' if pending else ""
-            watch = "" if pending else f'<a class="replay-watch" href="terradiver://watch/{row["id"]}" aria-label="Watch {pilot} in Terra Diver">Watch</a>'
+            watch = "" if pending else watch_link(row["id"], row["pilot"])
             download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
                         f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
@@ -337,7 +345,7 @@ def rankings(db, query, *, top_ten=False):
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
             '<link rel="stylesheet" href="/assets/leaderboard-options.css">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
-            '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select Watch again.</p>'
+            '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'
             '<script src="/leaderboard.js" defer></script></div></section>')
 
 
@@ -370,9 +378,9 @@ def replay_details(replay_id, row):
         ship = ship_name(row["ship"]) if status == "ranked" else ""
         text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
-        text += f'<a class="action" href="terradiver://watch/{replay_id}">Watch in Terra Diver</a> '
+        text += watch_link(replay_id) + " "
         text += f'<a class="action" href="/r/{replay_id}.tdr" aria-label="Download replay" title="Download replay">{DOWNLOAD_ICON}</a>'
-        text += '<p>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select Watch again. You can also copy this link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
+        text += '<p>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again. You can also copy this link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
     if status != "failed":
         text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'
     return page("Replay", '<div class="panel">' + text + '</div>')
