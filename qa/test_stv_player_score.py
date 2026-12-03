@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from stv_player_score import Award, Credit, Pilot, Sample, StageClear, compare, credit_report, update_report
+from stv_player_score import Award, Credit, Pilot, Sample, StageClear, compare, credit_report, native_credit, update_report
 
 
 def play_stages(count):
@@ -16,6 +16,30 @@ def play_stages(count):
     for index in range(count):
         credit.observe(Sample(index + 2, 0x0602, index * 100, index, 1, 0x0300))
     return credit
+
+
+class NativeFieldTraceTest(unittest.TestCase):
+    def test_trace_must_include_every_refresh_through_the_tape_end(self):
+        rows = ['1 0a00 00000000 00000000 00000000 0000',
+                '2 0602 00000000 00000000 00000001 0100',
+                '3 0602 00000000 00000000 00000001 0100',
+                '4 0602 0000000a 00000000 00000002 0100']
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+
+            def playback(args, **kwargs):
+                self.assertIn('field-end,0608DA80:2', args[args.index('--progress-keep') + 1])
+                (folder / 'shot-4.png').touch()
+                (folder / 'credit.trace').write_text('\n'.join(trace) + '\n')
+                return Namespace(returncode=0)
+
+            with patch('stv_player_score.subprocess.run', side_effect=playback):
+                trace = rows
+                credit = native_credit('game', 'cartridge', 'replay', 4, folder)
+                self.assertEqual(credit.awards, [Award(4, 1, 2, 10)])
+                for trace in (rows[:2] + rows[3:], rows[:-1]):
+                    with self.subTest(trace=trace), self.assertRaisesRegex(ValueError, 'field-end trace'):
+                        native_credit('game', 'cartridge', 'replay', 4, folder)
 
 
 class CreditEndingTest(unittest.TestCase):

@@ -10,24 +10,25 @@ Frame scanned_picture;
 int scanned_lines;
 uint16_t scanned_mode;
 
-void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value, int size) {
-    if (terra_early_sprites || g_cfg.interp || !g_vblanks) return;
-    // A batch of translated instructions can cross HSYNC before the next device poll.
-    const uint64_t now = master_bus_time();
+// An active row latches its colours and tile data after the horizontal back
+// porch. CPU writes can cross this boundary between scheduler polls.
+int visible_rows_started(uint64_t now, uint16_t geometry) {
     uint64_t elapsed_ns;
     const uint64_t beam = scanout_line_at(now, elapsed_ns);
     const uint64_t field_start = g_line_abs - g_line_abs % kLines;
-    if (beam < field_start || beam >= field_start + kLines) return;
+    if (beam < field_start || beam >= field_start + display_lines()) return 0;
     const int line = int(beam - field_start);
+    const unsigned dots = ntsc_raster::line_dots(geometry);
+    return line + int(ntsc_raster::dots_since_hsync(elapsed_ns, dots) >= 80);
+}
+
+void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value, int size) {
+    if (terra_early_sprites || g_cfg.interp || !g_vblanks) return;
     const uint16_t tv_mode = reg16(g_vdp2_regs, 0);
     const uint16_t geometry = tv_mode & 0xFF;
     if (scanned_mode != geometry) scanned_lines = 0;
-    // VCounter advances at HSYNC. Active pixels start after the back porch:
-    // 80 of 455 dot clocks in 352-wide mode, or 80 of 427 in 320-wide mode.
-    const unsigned line_clocks = ntsc_raster::line_dots(geometry);
-    const bool active_started = ntsc_raster::dots_since_hsync(elapsed_ns, line_clocks) >= 80;
-    const int finished = line + int(active_started);
-    if (finished <= scanned_lines || line >= display_lines()) return;
+    const int finished = visible_rows_started(master_bus_time(), geometry);
+    if (finished <= scanned_lines) return;
     const bool changing_display = memory == g_vdp2_regs && offset < 2;
     if (!(tv_mode & 0x8000) && !changing_display) return;
     if (mem_rd(memory, offset, size) == value) return;
