@@ -1,7 +1,7 @@
 // Included by video.cpp. Keep the rows already displayed when the SH-2 changes
 // a tile, palette or scroll register before the end of the visible field.
 extern bool terra_early_sprites;
-void vdp2_compose_lines(Frame& frame, int first_line, int end_line);
+void vdp2_compose_lines(Frame& frame, int first_line, int end_line, bool display_enabled);
 
 extern uint64_t master_bus_time();
 
@@ -16,27 +16,68 @@ int visible_rows_started(uint64_t now, uint16_t geometry) {
     uint64_t elapsed_ns;
     const uint64_t beam = scanout_line_at(now, elapsed_ns);
     const uint64_t field_start = g_line_abs - g_line_abs % kLines;
-    if (beam < field_start || beam >= field_start + display_lines()) return 0;
+    if (beam < field_start) return 0;
+    if (beam >= field_start + display_lines()) {
+#ifdef TERRA_ARCADE_VIDEO
+        if (terra_early_sprites) return display_lines();
+#endif
+        return 0;
+    }
     const int line = int(beam - field_start);
     const unsigned dots = ntsc_raster::line_dots(geometry);
     return line + int(ntsc_raster::dots_since_hsync(elapsed_ns, dots) >= 80);
 }
 
+// The compositor takes the display state separately because the ST-V VDP2
+// samples DISP at the start of active scanout. TVMD retains the written bit.
+void compose_rows(Frame& frame, int first, int end) {
+#ifdef TERRA_ARCADE_VIDEO
+    vdp2_compose_lines(frame, first, end, display_enabled());
+#else
+    vdp2_compose_lines(frame, first, end, (reg16(g_vdp2_regs, 0) & 0x8000) != 0);
+#endif
+}
+
+#ifdef TERRA_ARCADE_VIDEO
+#include "stv/preview_scanout.inc"
+#endif
+
 void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value, int size) {
-    if (terra_early_sprites || g_cfg.interp || !g_vblanks) return;
+    if (g_cfg.interp || !g_vblanks) return;
+#ifndef TERRA_ARCADE_VIDEO
+    if (terra_early_sprites) return;
+#endif
     const uint16_t tv_mode = reg16(g_vdp2_regs, 0);
     const uint16_t geometry = tv_mode & 0xFF;
     if (scanned_mode != geometry) scanned_lines = 0;
     const int finished = visible_rows_started(master_bus_time(), geometry);
-    if (finished <= scanned_lines) return;
+    if (!finished || (!terra_early_sprites && finished <= scanned_lines)) return;
     const bool changing_display = memory == g_vdp2_regs && offset < 2;
-    if (!(tv_mode & 0x8000) && !changing_display) return;
-    if (mem_rd(memory, offset, size) == value) return;
+    if (!(tv_mode & 0x8000) && !changing_display) {
+#ifdef TERRA_ARCADE_VIDEO
+        if (!terra_early_sprites || background_writes.empty()) return;
+#else
+        return;
+#endif
+    }
     if (g_cfg.headless && g_cfg.agent_fd < 0 && g_cfg.shots.empty() && !movie_on() &&
         g_cfg.state_out.empty() && g_cfg.rewind.empty() && g_cfg.sync < 0) return;
 
+    const uint32_t previous = mem_rd(memory, offset, size);
+    if (previous == value) return;
+#ifdef TERRA_ARCADE_VIDEO
+    if (terra_early_sprites) {
+        // Colour RAM already has a per-line history for both sprite modes.
+        if (memory != g_vdp2_cram) {
+            const int row = background_writes.empty() ? finished : std::max<int>(finished, background_writes.back().rows);
+            background_writes.push_back({offset, previous, uint16_t(row), uint8_t(size),
+                                         memory == g_vdp2_regs, display_latched});
+        }
+        return;
+    }
+#endif
     scanned_mode = geometry;
-    vdp2_compose_lines(scanned_picture, scanned_lines, finished);
+    compose_rows(scanned_picture, scanned_lines, finished);
     scanned_lines = finished;
 }
 
@@ -65,10 +106,16 @@ void scanout_state(State& state) {
 } // namespace
 
 void vdp2_compose(Frame& picture) {
+#ifdef TERRA_ARCADE_VIDEO
+    if (terra_early_sprites && !g_cfg.interp && !background_writes.empty()) {
+        compose_preview(picture);
+        return;
+    }
+#endif
     const bool use_prefix = scanned_lines && scanned_mode == (reg16(g_vdp2_regs, 0) & 0xFF) &&
                             !terra_early_sprites && !g_cfg.interp;
     const int first_line = use_prefix ? scanned_lines : 0;
-    vdp2_compose_lines(picture, first_line, vdp2_lines());
+    compose_rows(picture, first_line, vdp2_lines());
     if (use_prefix)
         std::copy_n(scanned_picture.px.begin(), size_t(scanned_rows()) * scanned_picture.w, picture.px.begin());
 }

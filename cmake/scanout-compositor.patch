@@ -45,7 +45,7 @@
 +        std::copy_n(heading_back[y], width, f.px.data() + y * f.w + (f.w - width) / 2);
 +}
 +
-+void vdp2_compose_lines(Frame& f, int first_line, int end_line) {
++void vdp2_compose_lines(Frame& f, int first_line, int end_line, bool display_enabled) {
      uint16_t tvmd = reg(0x00);
      static const int kWidths[4] = {320, 352, 640, 704};
      int hreso = tvmd & 7;
@@ -60,7 +60,7 @@
 +    if (first >= end) return;
 +    const int heading_end = heading_rows * (dd ? 2 : 1);
 +    const int heading_span = heading_width * (f.w >= 640 ? 2 : 1);
-+    if (!(tvmd & 0x8000)) {
++    if (!display_enabled) {
 +        for (int y = first; y < std::min(end, heading_end); ++y)
 +            std::fill_n(heading_back[y], heading_span, 0);
 +        std::fill(f.px.begin() + first * f.w, f.px.begin() + end * f.w, 0);

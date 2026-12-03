@@ -23,8 +23,8 @@ const uint8_t* stv_palette_at_line(int) { return g_vdp2_cram; }
 #endif
 
 #ifdef TERRA_QA_SCANOUT
-void vdp2_compose_lines(Frame&, int first_line, int end_line);
-void vdp2_compose(Frame& frame) { vdp2_compose_lines(frame, 0, vdp2_lines()); }
+void vdp2_compose_lines(Frame&, int first_line, int end_line, bool display_enabled);
+void vdp2_compose(Frame& frame) { vdp2_compose_lines(frame, 0, vdp2_lines(), (g_vdp2_regs[0] & 0x80) != 0); }
 #endif
 
 uint16_t vdp1_dot(int x, int y, bool double_density) {

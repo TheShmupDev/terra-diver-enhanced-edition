@@ -176,11 +176,11 @@
 +uint64_t stv_peripheral_scan_end(uint64_t now, uint8_t options) {
 +    const uint64_t line = raster.line_number(now);
 +    const uint64_t field = line - line % kLines;
-+    uint64_t blank = raster.line_time(field + display_lines());
-+    const uint64_t blank_out = raster.line_time(field + kLines - 1);
++    uint64_t blank = raster.line_time(field + 1 + display_lines());
++    const uint64_t blank_out = raster.line_time(field + kLines);
 +    if (now >= blank) {
 +        now = std::max(now, blank_out);
-+        blank = raster.line_time(field + kLines + display_lines());
++        blank = raster.line_time(field + kLines + 1 + display_lines());
 +    }
 +    // The 4 MHz SMPC spends 120 clocks starting a scan and 380 visiting
 +    // each port. An enabled cabinet port takes two 50-clock probes and 26
@@ -292,7 +292,18 @@
      }
      if (off >= 0x70) {
          g_port[off & 0xF] = uint8_t(v);
-@@ -444,6 +442,7 @@
+@@ -436,14 +434,17 @@
+     }
+ }
+
++bool stv_external_vblank();
++
+ void smpc_tick() {
+     // The reset firmware checks OREG31, issues SYSRES and waits for a reset.
+     // Restart it at the next field boundary with the completed command code.
+-    if (reset_field && sat_vblanks() >= reset_field && !(ld16(0x25f80004) & 8)) {
++    if (reset_field && sat_vblanks() >= reset_field && !stv_external_vblank()) {
+         reset_field = 0;
          std::memset(g_ireg, 0, sizeof g_ireg);
          std::memset(g_oreg, 0, sizeof g_oreg);
          std::memset(g_port, 0, sizeof g_port);
@@ -300,7 +311,7 @@
          g_sr = g_sf = 0;
          g_irq = g_peri_pending = g_oreg_peri = false;
          g_oreg[31] = 0x0D;
-@@ -466,6 +465,8 @@
+@@ -466,6 +467,8 @@
      s.vec(g_peri), s(g_peri_pos), s(g_oreg_peri);
      if (!s.loading || s.pos < s.data.size()) s(reset_field);
      else reset_field = 0;

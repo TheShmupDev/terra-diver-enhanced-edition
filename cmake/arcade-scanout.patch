@@ -9,7 +9,7 @@
  //
  // VDP1 is vdp1.cpp, VDP2's picture vdp2.cpp; VDP2's registers, VRAM and
  // colour RAM keep what is written.
-@@ -25,12 +25,12 @@
+@@ -25,12 +25,15 @@
  #include <string>
  #include <vector>
 
@@ -22,10 +22,13 @@
  static uint64_t g_line_abs;                      // raster lines since power-on
  static uint64_t g_vblanks;
 +static uint64_t frame_change_due;
++static bool display_latched;
++static bool display_enabled() { return display_latched && (g_vdp2_regs[0] & 0x80); }
++static void reset_field_scanout();
  static Frame g_frame;
  // A field-end RAM sample is later than scanout. Capture the displayed picture
  // at vertical blanking before the game starts modifying the next field.
-@@ -39,7 +39,7 @@
+@@ -39,7 +42,7 @@
 
  uint64_t sat_vblanks() { return g_vblanks; }
  uint64_t video_frame_changes() { return vdp1_frame_changes(); }
@@ -34,7 +37,7 @@
  uint64_t video_draws() { return vdp1_draws(); }
 
  static uint16_t reg16(const uint8_t* r, uint32_t o) { return (uint16_t)(r[o] << 8 | r[o + 1]); }
-@@ -65,7 +65,11 @@
+@@ -65,7 +68,13 @@
      }
  }
 
@@ -42,15 +45,22 @@
 +void video_reboot() {
 +    extern void stv_reset_draw_fraction();
 +    stv_reset_draw_fraction();
++    display_latched = false;
++    reset_field_scanout();
 +    std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs);
 +}
 
  static int display_lines() {
      int vreso = reg16(g_vdp2_regs, 0x00) >> 4 & 3;
-@@ -79,6 +83,27 @@
+@@ -79,6 +88,38 @@
      const int elapsed = (int(g_line_abs % kLines) + kLines - active) % kLines;
      const int sample_line = active == 240 ? 262 : 254;
      return elapsed >= sample_line - active;
++}
++
++// VBlank-out is on scheduler line zero, one HSYNC before VCounter wraps.
++bool stv_external_vblank() {
++    return int(g_line_abs % kLines) > display_lines();
 +}
 +
 +static uint64_t scanout_line_at(uint64_t now, uint64_t& elapsed_ns) {
@@ -62,6 +72,12 @@
 +}
 +
 +#include "saturn_scanout.inc"
++
++static void reset_field_scanout() {
++    scanned_lines = 0;
++    field_palettes.clear();
++    background_writes.clear();
++}
 +
 +// VBlank-out arms a framebuffer change. VDP1 sees it on the next rising HBlank.
 +void vdp1_vblank_out_at(uint64_t now);
@@ -75,7 +91,7 @@
  }
 
  static bool listed(const std::string& list, const std::string& item) {
-@@ -132,14 +157,20 @@
+@@ -132,15 +173,21 @@
  }
 
  uint64_t video_next_blanking_line(uint64_t now) {
@@ -98,7 +114,8 @@
 +    frame_change_due = 0;
      video_reboot();
  }
-@@ -148,27 +179,29 @@
+
+@@ -148,27 +195,29 @@
      const unsigned line = g_line_abs % kLines;
      if (line >= 237 && line < 240) return sat_now();
      const unsigned distance = (237 + kLines - line) % kLines;
@@ -117,8 +134,8 @@
 +        service_frame_change(line_start);
          int line = (int)(g_line_abs % kLines);
          if (line == 0) {
-+            scanned_lines = 0;
-             field_palettes.clear();
+-            field_palettes.clear();
++            reset_field_scanout();
              scu_raise(IRQ_VBLANK_OUT);
              scu_frame_event(1);
 -            // On JUET, the new command list starts on raster line zero.
@@ -126,6 +143,7 @@
 +            frame_change_due = line_start + ntsc_raster::right_border_ns(reg16(g_vdp2_regs, 0));
          }
 -        if (line == display_lines()) vblank_in(g_line_abs * kLineNs);
++        if (line == 1) display_latched = (reg16(g_vdp2_regs, 0) & 0x8000) != 0;
 +        if (line == display_lines()) vblank_in(line_start);
          scu_raise(IRQ_HBLANK_IN);
          scu_line(line);
@@ -135,7 +153,7 @@
      vdp1_tick(now);
  }
 
-@@ -187,6 +220,7 @@
+@@ -187,6 +236,7 @@
  }
 
  uint32_t video_read(uint32_t a, int size) {
@@ -143,21 +161,25 @@
      if (a < 0x05B01000u) return sound_read(a, size);
      uint32_t off;
      if (uint8_t* p = area(a, off)) return mem_rd(p, off, size);
-@@ -195,9 +229,10 @@
+@@ -195,10 +245,13 @@
      off = a & 0x1FF;
      if (off == 0x04 || off == 0x08 || off == 0x0A) {   // TVSTAT, HCNT, VCNT: from the raster
          int line = (int)(g_line_abs % kLines);
 -        // HBLANK: the last sixth of every line (about 10.9 of NTSC's 63.6 us)
 -        const uint64_t line_ns = kLineNs;
 -        bool hblank = sat_now() % line_ns >= line_ns - line_ns / 6;
+-        uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
 +        const uint16_t mode = reg16(g_vdp2_regs, 0);
 +        const uint64_t elapsed = raster.elapsed_in_line(master_bus_time());
 +        const unsigned dot = ntsc_raster::dots_since_hsync(elapsed, ntsc_raster::line_dots(mode));
 +        const bool hblank = ntsc_raster::horizontal_blank(dot, mode);
-         uint16_t tvstat = (uint16_t)((line >= display_lines() ? 8 : 0) | (hblank ? 4 : 0) | ((g_vblanks & 1) ? 2 : 0));
++        const bool blank = !display_enabled() || line == 0 || stv_external_vblank();
++        const bool odd = !(mode & 0xc0) || (g_vblanks & 1);
++        uint16_t tvstat = (blank ? 8 : 0) | (hblank ? 4 : 0) | (odd ? 2 : 0);
          set16(g_vdp2_regs, 0x04, tvstat);
          set16(g_vdp2_regs, 0x0A, (uint16_t)line);
-@@ -206,6 +241,7 @@
+     }
+@@ -206,6 +259,7 @@
  }
 
  void video_write(uint32_t a, uint32_t v, int size) {
@@ -165,7 +187,7 @@
      if (a < 0x05B01000u) { sound_write(a, v, size); return; }
      if (a >= 0x05C00000u && a < 0x05C80000u) {
          extern void vdp1_before_cpu_write();
-@@ -213,12 +249,13 @@
+@@ -213,12 +267,13 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
@@ -182,25 +204,41 @@
                  std::copy_n(p, palette.colours.size(), palette.colours.begin());
              }
          }
-@@ -227,12 +264,15 @@
+@@ -227,12 +282,31 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
      if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
 -    mem_wr(g_vdp2_regs, a & 0x1FF, v, size);
 +    off = a & 0x1FF;
 +    if (off < 2 || off >= 0x20) before_display_write(g_vdp2_regs, off, v, size);
++    const uint8_t previous_geometry = g_vdp2_regs[1];
++    const bool was_enabled = (g_vdp2_regs[0] & 0x80) != 0;
 +    mem_wr(g_vdp2_regs, off, v, size);
++    if (off < 2) {
++        if (!was_enabled || !(g_vdp2_regs[0] & 0x80)) display_latched = false;
++        if (previous_geometry != g_vdp2_regs[1]) {
++            background_writes.clear();
++            scanned_lines = 0;
++        }
++    }
  }
 
  void video_state(State& s) {
      s(g_line_abs), s(g_vblanks);
 -    if (s.loading) { sync_resumes = 0; field_palettes.clear(); }
-+    if (s.loading) raster.restore_rounded_clock(g_line_abs);
-+    if (s.loading) { frame_change_due = 0; sync_resumes = 0; scanned_lines = 0; field_palettes.clear(); }
++    if (s.loading) {
++        raster.restore_rounded_clock(g_line_abs);
++        // Older saves restore TVMD in the following VDP section.
++        // Let that register supply DISP until the next hardware latch.
++        display_latched = true;
++        frame_change_due = 0;
++        sync_resumes = 0;
++        reset_field_scanout();
++    }
      if (s.loading && s.pos == s.data.size()) return;
      s(sync_resumes);
      uint16_t count = uint16_t(field_palettes.size());
-@@ -242,4 +282,7 @@
+@@ -242,4 +316,9 @@
      for (auto& palette : field_palettes) {
          s(palette.last_line), s(palette.colours);
      }
@@ -208,4 +246,6 @@
 +    scanout_state(s);
 +    if (!s.loading || s.pos < s.data.size()) s(raster.origin_ns);
 +    if (!s.loading || s.pos < s.data.size()) s(frame_change_due);
++    if (!s.loading || s.pos < s.data.size()) s(display_latched);
++    preview_scanout_state(s);
 +}
