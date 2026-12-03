@@ -323,7 +323,15 @@
          g_drawing = false;
          g_reg[EDSR] |= 2;                        // CEF
          scu_raise(IRQ_SPRITE_END);
-@@ -629,6 +576,7 @@
+@@ -622,13 +571,14 @@
+             g_hi[which][y * 1024 + x] = fb8 ? (x & 1 ? g_reg[EWDR] & 0xFF : g_reg[EWDR] >> 8) : g_reg[EWDR];
+ }
+
+-void vdp1_vblank_out() {
++void vdp1_vblank_out_at(uint64_t now) {
+     // the field that has just been shown erased the framebuffer shown, if it had to
+     if (g_erase_field) { erase(g_draw_fb ^ 1); g_erase_field = false; }
+     bool one_cycle = !(g_reg[FBCR] & 2);
      if (g_erase_pending) { g_erase_field = true; g_erase_pending = false; }
      if (one_cycle || g_change_pending) {
          g_change_pending = false;
@@ -331,6 +339,21 @@
          g_draw_fb ^= 1;
          ++g_frame_changes;
          if (g_cfg.interp) {
+@@ -642,9 +592,11 @@
+         }
+         if (one_cycle) g_erase_field = true;
+         sat_trace("VDP1 frame change %llu", (unsigned long long)g_frame_changes);
+-        if ((g_reg[PTMR] & 3) == 2) draw();
+-    }
+-}
++        if ((g_reg[PTMR] & 3) == 2) draw(now);
++    }
++}
++
++void vdp1_vblank_out() { vdp1_vblank_out_at(sat_now()); }
+
+ // ---- the bus ------------------------------------------------------------------------------
+ uint32_t vdp1_reg_read(uint32_t off, int size) {
 @@ -706,6 +654,7 @@
      int8_t hi_target = g_hi_target == g_hi[0] ? 0 : g_hi_target == g_hi[1] ? 1 : -1;
      s(target), s(hi_target);

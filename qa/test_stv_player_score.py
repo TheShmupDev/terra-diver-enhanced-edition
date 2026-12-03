@@ -1,7 +1,13 @@
 """Check JUET credit outcomes and the first divergence in a score recording."""
+import io
 import unittest
+from argparse import Namespace
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from stv_player_score import Award, Credit, Pilot, Sample, StageClear, credit_report, update_report
+from stv_player_score import Award, Credit, Pilot, Sample, StageClear, compare, credit_report, update_report
 
 
 def play_stages(count):
@@ -89,6 +95,32 @@ class AwardComparisonTest(unittest.TestCase):
         self.assertEqual(report['matching_award_totals_before_first_difference'], 1)
         self.assertIsNone(report['first_different_award_total'])
         self.assertFalse(report['exact'])
+
+
+class CombinedScoreAndPictureTest(unittest.TestCase):
+    def check(self, native_award, pictures, **limits):
+        award = Award(21, 1, 2, 30)
+        original = Credit(ship=1, awards=[award], picture_differences=pictures)
+        native = Credit(ship=1, awards=[native_award])
+        with TemporaryDirectory() as tmp:
+            replay = Path(tmp) / 'inputs.tdr'
+            replay.write_bytes(AwardComparisonTest.tape_header + bytes(4))
+            args = Namespace(replay=replay, core=None, bios=None, rom=None, cartridge=None, binary=None,
+                             output=None, picture_range=[(20, 21, 1)], **limits)
+            with patch('stv_player_score.native_credit', return_value=native), \
+                 patch('stv_player_score.cartridge_credit', return_value=original), redirect_stdout(io.StringIO()):
+                return compare(args)
+
+    def test_update_and_pixel_limits_apply_together(self):
+        award = Award(21, 1, 2, 30)
+        limits = dict(require_exact_awards=1, require_exact_pictures=1, max_differing_pixels=4)
+        self.assertTrue(self.check(award, {20: 0, 21: 4}, **limits))
+        self.assertFalse(self.check(award, {20: 0, 21: 5}, **limits))
+        self.assertFalse(self.check(award, {20: 0}, require_exact_awards=1, max_differing_pixels=0))
+        self.assertTrue(self.check(award, {20: 0, 21: 0}, require_exact_awards=1, max_differing_pixels=0))
+        late = award._replace(update=3)
+        self.assertFalse(self.check(late, {20: 0, 21: 4}, **limits))
+        self.assertTrue(self.check(late, {20: 0, 21: 4}, require_awards_on_refresh=1, max_differing_pixels=4))
 
 
 if __name__ == '__main__':

@@ -298,7 +298,8 @@ def matches_through_refresh(original, native, refresh, fields):
 
 def compare(args):
     required_awards = getattr(args, 'require_awards_on_refresh', None)
-    if required_awards is not None and required_awards < 1:
+    exact_awards = getattr(args, 'require_exact_awards', None)
+    if any(n is not None and n < 1 for n in (required_awards, exact_awards)):
         raise ValueError('Choose a positive number of consecutive score awards.')
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
@@ -317,6 +318,9 @@ def compare(args):
     required_pictures = getattr(args, 'require_exact_pictures', None)
     if required_pictures is not None and not 1 <= required_pictures <= len(picture_fields):
         raise ValueError('Choose a positive exact-picture count within the requested sample.')
+    pixel_limit = getattr(args, 'max_differing_pixels', None)
+    if pixel_limit is not None and (pixel_limit < 0 or not picture_fields):
+        raise ValueError('Choose a picture interval and a nonnegative total pixel limit.')
     # Native playback validates the whole tape, including its checksum, before the original consumes it.
     with TemporaryDirectory() as temp:
         folder = Path(temp)
@@ -340,9 +344,14 @@ def compare(args):
     print(result)
     if args.output:
         args.output.write_text(result + '\n')
-    if required_pictures is not None and (report['pictures']['missing_refreshes']
-                                          or report['pictures']['exact'] < required_pictures):
-        return False
+    if required_pictures is not None or pixel_limit is not None:
+        pictures = report['pictures']
+        if pictures['missing_refreshes'] or pictures['exact'] < (required_pictures or 0):
+            return False
+        if pixel_limit is not None and pictures['differing_pixels'] > pixel_limit:
+            return False
+    if exact_awards is not None:
+        return original.ship == native.ship and report['matching_awards_before_first_difference'] >= exact_awards
     if required_awards is not None:
         return original.ship == native.ship and report['matching_awards_on_original_refresh'] >= required_awards
     if getattr(args, 'require_through_refresh', None) is not None:
@@ -364,10 +373,14 @@ if __name__ == '__main__':
                       help='require both credits to reach refresh N with identical point awards and stage clears')
     gate.add_argument('--require-awards-on-refresh', type=int, metavar='N',
                       help='require the first N score awards to have the original points and refresh')
+    gate.add_argument('--require-exact-awards', type=int, metavar='N',
+                      help='require the first N awards to match in points, stage, gameplay update and refresh')
     cli.add_argument('--picture-range', type=int, nargs=3, action='append', default=[],
                      metavar=('FIRST', 'LAST', 'STEP'), help='compare RGB pictures on this inclusive interval of refreshes')
     cli.add_argument('--require-exact-pictures', type=int, metavar='N',
                      help='also require N sampled pictures to match the original cartridge on the same refresh')
+    cli.add_argument('--max-differing-pixels', type=int, metavar='N',
+                     help='also limit the total mismatching RGB pixels across all requested refreshes')
     cli.add_argument('--output', type=Path)
     cli.add_argument('--inspect-stage', type=int, choices=range(1, 7), metavar='N',
                      help='trace timing, P1 buttons, position, lives, bombs, score, rank and RNG at each update')
