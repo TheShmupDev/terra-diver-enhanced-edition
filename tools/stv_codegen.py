@@ -119,14 +119,15 @@ class FirmwareBody(ShipBody):
                 assert ins.text == "mov.w @r2,r1"
                 return ("if ((c.r[2] & 0x1e000000u) == 0x02000000u) "
                         "stv_timing::advance(c, 1730); " + original)
-            # JUET fills two VRAM longwords in 12 SH-2 clocks at master/61.
-            # The loop poll accounts for 400 ns of that 419 ns interval.
-            costs = {0x06024a04: ("mov.l", 19), 0x06025716: ("mov.b", 1230),
-                     0x06025762: ("mov.b", 1230)}
-            if ins.pc in costs:
-                opcode, ns = costs[ins.pc]
-                assert ins.op == opcode
-                return f"stv_timing::advance(c, {ns}); " + original
+            if ins.pc == 0x06024a04:
+                # JUET fills two VRAM longwords in 12 SH-2 clocks at master/61.
+                # The loop poll accounts for 400 ns of that 419 ns interval.
+                assert ins.op == "mov.l"
+                return "stv_timing::advance(c, 19); " + original
+            if ins.pc in (0x06025716, 0x06025762):
+                assert ins.text == "mov.b r1,@r5"
+                back_reference = "true" if ins.pc == 0x06025762 else "false"
+                return f"stv_timing::advance(c, stv_timing::bios_unpack_ns(c.r[5], {back_reference})); " + original
         if self.img.base == 0x2f000 and ins.pc in (0x2f500, 0x2f612):
             # The BIOS computes the next pattern once per tested byte or word.
             # The two 512 KiB low RAM chips each take about 1,380 video fields.

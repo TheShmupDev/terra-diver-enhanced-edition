@@ -2,6 +2,23 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Arcade startup and artwork timing, 3 December 2026
+
+The Japanese cabinet BIOS wrote 50,784 artwork bytes to VDP1 sprite RAM on refreshes 1,161–1,166. The JUET trace measured 11 SH-2 clocks between successive literal writes and 42 between successive copies from previously decoded sprite data. Both editions now use these two timings when the BIOS writes to sprite RAM. At refresh 1,423 this takes the picture from 9,459 differing pixels to an exact match.
+
+The comparison started at power-on with the [S.O.Q.-010 controller recording](stock-score-replays/moving-010.tdr). It sampled every refresh through 1,500, then every fifth starting at 1,501, plus 3,100. ST-V Arcade and Enhanced with stock rules produced identical pictures through their respective launchers. Of 1,821 samples, 23 had different output widths between the port and reference and were excluded from the pixel totals. Each remaining picture was compared on the same numbered refresh using original video settings.
+
+| Across 1,798 comparable startup and opening pictures | Before | After |
+| --- | ---: | ---: |
+| Pictures matching every RGB pixel | 1,491 | 1,499 |
+| Differing pixel positions | 3,009,192 | 2,856,201 |
+
+All previously exact pictures stayed exact. Of the pictures that previously differed, 70 improved and 58 had more differing pixels. The cabinet diagnostics now check three of the newly exact refreshes (1,423, 1,561 and 1,766) with the desktop Reduce sprite lag option both on and off.
+
+The separate opening-gameplay test covers the first 1,800 updates for each of the three pilots. Both editions matched JUET on all 5,400 updates for timing, position, ship, lives, bombs, score, rank and random-number state. The number of pixel-exact gameplay pictures stayed at 5,103. Across 425,779,200 pixel comparisons, differing pixels increased from 154,539 to 154,570.
+
+Full-credit replays in both editions reproduced the three normal-lives final scores below. S.O.Q.-010 matched the first 27,115 JUET score awards and S.O.Q.-025 matched the first 27,515, including the refresh on which each award appeared. The later Stage 5 divergence persists.
+
 ## Current normal-lives replay results, 3 December 2026
 
 Build `feaecda` limits the calibrated copy timing to the measured Stage 4 and Stage 5 cartridge ranges. On S.O.Q.-010 this restored the credit from game over in Stage 3 at **831,240** on refresh **41,422** to Stage 5 at **1,479,910** on refresh **65,218**. The combined scanout and overlay build `1a913bd` had moved award 11,341 one refresh early. The corrected build reproduces the first 27,115 JUET awards by amount, resulting score and absolute refresh. ST-V Arcade, Enhanced with stock rules, and Enhanced with its default bomb rules reproduced that award sequence and final score. [Regression capture for the intermediate development build](stock-score-replays/stage5-integrated-check.json)
