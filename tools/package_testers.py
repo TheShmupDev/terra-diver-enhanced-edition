@@ -34,13 +34,13 @@ def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
             f'2. Open {TITLE}\nChoose Download. You can play Enhanced Edition as soon as the ST-V Arcade files are ready while Sega Saturn finishes downloading. Tick Include PS1 fourth ship before downloading to add Ōbu.\n'
-            'Choose Japanese, Raizing English, or Full English under Game settings. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
+            'Choose Japanese, Raizing English, or Full English under Game settings.\n\n'
             '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
             'You can also select Play ST-V Arcade or Play Sega Saturn. Esc pauses.\n'
-            'Install Ōbu on Experimental and enable it for the editions you play.\n'
+            'Install Ōbu on Files and enable it for the editions you play under Game settings > Fourth ship (Obu).\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
-            'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
+            'Choose Export replay for a local .tdr file. To share online, allow replay uploads under Leaderboards > Pilot, then choose Share & copy link in Replays.\n'
             'Select Watch on the website to open a replay in the installed launcher. On Linux, install the .deb for website replay links.\n'
             'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
 

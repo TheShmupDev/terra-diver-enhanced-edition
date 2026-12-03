@@ -78,8 +78,7 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
                             fs::exists(source / "stvbios.zip") || arcade::installed(source)));
             importing = arcade ? Game::Arcade : Game::Saturn;
         }
-        const Page target = importing == Game::PlayStation ? Page::Experimental : Page::Files;
-        if (page != target) show_page(target);
+        if (page != Page::Files) show_page(Page::Files);
         if (importing == Game::Arcade) {
             arcade_files.select(source);
             if (!arcade_files.complete()) {
@@ -225,7 +224,7 @@ void Wizard::poll_import() {
         download_status.phase = game_download::Phase::Idle;
         refresh_games();
         if (failure.empty()) {
-            (importing == Game::PlayStation ? ship_path : files_path)[0] = 0;
+            files_path[0] = 0;
             arcade_files = {};
             if (importing != Game::PlayStation) {
                 try {
@@ -248,7 +247,12 @@ void Wizard::poll_import() {
             }
             next_download();
         } else if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
-            show_page(importing == Game::PlayStation ? Page::Experimental : Page::Ready);
+            if (importing == Game::PlayStation) {
+                show_page(has_saturn || has_arcade ? Page::GameSettings : Page::Files);
+                if (!has_saturn && !has_arcade) feedback = "Obu installed. Add an edition to play.";
+            } else {
+                show_page(Page::Ready);
+            }
         }
     }
     if (!import_job.valid() && !dropped_paths.empty()) {

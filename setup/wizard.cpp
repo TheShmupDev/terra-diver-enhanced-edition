@@ -260,7 +260,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     }
     if (ship) {
         try {
-            if (!has_oubu) throw std::runtime_error("Install Obu on the Experimental tab.");
+            if (!has_oubu) throw std::runtime_error("Install Obu on the Files tab.");
             if (!arcade) {
                 progress.cancel = false;
                 oubu::prepare_saturn(files.home, progress);

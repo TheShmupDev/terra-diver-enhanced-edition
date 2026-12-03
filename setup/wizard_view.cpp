@@ -113,11 +113,11 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Leaderboards, "Leaderboards"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
-                            {Page::Picture, "Picture & sound"}, {Page::Experimental, "Experimental"},
+                            {Page::Picture, "Picture & sound"},
                             {Page::Replays, "Replays"}, {Page::Files, "Files"}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
-        if (playable || tab.page == Page::Files || tab.page == Page::Experimental || tab.page == Page::Replays || tab.page == Page::Leaderboards)
+        if (playable || tab.page == Page::Files || tab.page == Page::Replays || tab.page == Page::Leaderboards)
             available.push_back(tab.page);
     if (navigation && !first_setup && !entry) {
         const int step = int(ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) -
@@ -180,7 +180,6 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::Leaderboards: leaderboards_page(); break;
     case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
-    case Page::Experimental: experimental_page(); break;
     }
     if (!error_message.empty()) body_text(error_message, error_color);
     ImGui::EndChild();

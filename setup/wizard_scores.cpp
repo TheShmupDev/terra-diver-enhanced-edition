@@ -25,6 +25,20 @@ void Wizard::score_setup() {
         if (enabled && name.empty()) name = suggest_pilot();
         if (!save_score_choice(enabled, name)) enabled = !enabled;
     }
+    if (preferences.score_queue().empty()) {
+        auto online_toggle = [&](const char *label, const char *key) {
+            bool enabled = preferences.online_enabled(key);
+            if (ImGui::Checkbox(label, &enabled)) {
+                save_preference("online", key, enabled ? "true" : "false");
+                submit_score = preferences.online_enabled("score_uploads");
+            }
+        };
+        online_toggle("Allow replay uploads", "replay_uploads");
+        ImGui::SameLine(200);
+        ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
+        online_toggle("Allow score uploads", "score_uploads");
+        ImGui::EndDisabled();
+    }
     if (preferences.online_enabled("score_uploads") || !pilot_profile.get("pilot", "device", "").empty()) pilot_controls();
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }

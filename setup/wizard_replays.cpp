@@ -74,7 +74,7 @@ void Wizard::watch_replay() {
             return;
         }
         if ((tape.four_ships || tape.oubu) && !has_oubu) {
-            show_page(Page::Experimental);
+            show_page(Page::Files);
             feedback = "Install Obu to watch this replay.";
             return;
         }

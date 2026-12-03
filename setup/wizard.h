@@ -37,7 +37,7 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, Leaderboards, OnlineReplays, Pilot, Experimental, GameSettings };
+enum class Page { Files, Controls, Picture, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -110,7 +110,7 @@ struct Wizard {
     Game importing = Game::Saturn;
     bool has_saturn = false, has_arcade = false, has_oubu = false;
     bool quit_requested = false;
-    char files_path[2048]{}, ship_path[2048]{};
+    char files_path[2048]{};
     std::string error_message, feedback;
     SDL_AudioStream *sound = nullptr;
     SDL_Process *game_process = nullptr;
@@ -173,7 +173,6 @@ struct Wizard {
     void pause_install();
     void download_progress();
     void save_preference(const char *section, const char *key, const char *value);
-    void experimental_page();
     void path_entry();
     void transfer_progress();
     void refresh_games();
