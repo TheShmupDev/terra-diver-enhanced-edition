@@ -44,3 +44,11 @@ python3 tools/package_testers.py archive dist/Release
 ## Check
 
 Start with a fresh profile. Confirm setup is idle, choose **Download** with the PS1 option off, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** under **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.
+
+## Launcher upgrades
+
+Starting with 0.4.4, opening the installed launcher checks for a newer release. Choose **Upgrade** to download the package for this installation and reopen the updated launcher. Downloads can be cancelled. Linux .deb installations use the system authorisation prompt. On Mac, move the app out of its disk image before upgrading. Saved games, replays, imported media and pilot settings stay in the player’s profile.
+
+For each release, set the three-part version in `setup/VERSION` before building the launchers and packages. The archive command also writes `terra-diver-updates.txt` with the byte length and SHA-256 of each platform package. Upload all four packages to `/downloads/v<version>/` on shmupdev.com and verify them before publishing the generated manifest at `/downloads/terra-diver-updates.txt`. Serve the files directly over HTTPS. The manifest publishes the upgrade offer, so replace it last and revalidate or purge its cache. Players on 0.4.3 or earlier need to install an update-capable launcher once.
+
+On Mac or Linux, build the `terra_check_launcher_update` target and run `python3 qa/launcher_update.py build/setup/terra_check_launcher_update`. It checks version ordering, offline startup, consent before download, cancellation, integrity failures and installation using a private HTTPS fixture and disposable profile.
