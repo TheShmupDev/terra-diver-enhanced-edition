@@ -200,6 +200,7 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
     if (terra_language::uses_export_script()) sh2_hook_set(0x06005870, 2, 1);
 #else
+    saturn_loading::enabled = settings.flag("game", "saturn_fast_loading");
     if (!terra_language::uses_export_script()) return;
     sh2_hook_set(0x06007834, 3, 1);
     if (terra_language::active == terra_language::Full) sh2_hook_add(0x060091ac, english_title_choice);

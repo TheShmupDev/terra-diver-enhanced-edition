@@ -95,6 +95,11 @@ void Wizard::game_settings_page() {
     if (ImGui::Combo("##game-language", &language, terra_language::names, terra_language::Count))
         save_preference("game", "language", terra_language::keys[language]);
 
+    if (has_saturn) {
+        bool fast = preferences.get("game", "saturn_fast_loading", "false") == "true";
+        if (ImGui::Checkbox("Fast Saturn loading", &fast))
+            save_preference("game", "saturn_fast_loading", fast ? "true" : "false");
+    }
     if (has_arcade) {
         bool quick = preferences.get("game", "arcade_quick_boot", "true") == "true";
         if (ImGui::Checkbox("Fast ST-V startup", &quick)) save_preference("game", "arcade_quick_boot", quick ? "true" : "false");
@@ -151,8 +156,6 @@ void Wizard::experimental_page() {
             submit_score = preferences.online_enabled("score_uploads");
         }
     };
-    online_toggle("Show in game", "leaderboards");
-    ImGui::SameLine(200);
     ImGui::BeginDisabled(dialog_open() || import_job.valid() || !dropped_paths.empty());
     if (button("View leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
     ImGui::EndDisabled();

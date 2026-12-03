@@ -13,6 +13,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
+    if (new URL(req.url).pathname === '/downloads/terra-diver-updates.txt') return new Response('0.4.5\n');
     if(req.url.startsWith('https://challenges.cloudflare.com/')){
       const token=(await req.formData()).get('response');
       return Response.json({success:token!=='invalid',hostname:token==='wrong-host'?'other.example':'shmupdev.com',action:token==='other-action'?'other':'community_poll'});
@@ -40,7 +41,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
     for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(site+archive,{method,redirect:'manual'});
      assert.equal(redirected.status,307);
-     assert.equal(redirected.headers.get('location'),'https://shmupdev.com/downloads/v0.4.3/Terra-Diver-Enhanced-Edition.zip');
+     assert.equal(redirected.headers.get('location'),'https://shmupdev.com/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip');
     }
    }
    for(const route of ['/','/poll','/?preview=1']){

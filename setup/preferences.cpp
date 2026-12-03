@@ -67,8 +67,6 @@ void Preferences::save_leaderboard_profile(bool enabled, const std::string& name
         next.set("online", "automatic_scores", id);
         next.set("online", "replay_uploads", enabled ? "true" : "false");
         next.set("online", "score_uploads", enabled ? "true" : "false");
-        if (!enabled || get("online", "leaderboards", "").empty())
-            next.set("online", "leaderboards", "false");
     }
     next.set("online", "board_name", name);
     next.set("replays", "pilot", name);

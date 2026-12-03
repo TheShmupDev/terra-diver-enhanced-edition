@@ -22,6 +22,7 @@ static std::string menu_help(MenuId id) {
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
     case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
+    case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
     case M_NO_SLOWDOWN: return "Keep the game running at full speed during busy fights.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_PREVIEW_SPRITES: return "Draw supported player and weapon sprites one frame earlier.";
@@ -50,8 +51,8 @@ static bool menu_switch_on(MenuId id) {
         return g_settings.flag("game", enhanced::options[id - M_BONUS_STEP].key);
     switch (id) {
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
+    case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_NO_SLOWDOWN: return terra_timing::no_slowdown;
-    case M_ONLINE_RANKINGS: return g_settings.flag("online", "leaderboards");
     case M_OUBU: return roster::enabled;
     case M_PREVIEW_SPRITES: return terra_preview_sprites;
     default: return terra_early_sprites;
