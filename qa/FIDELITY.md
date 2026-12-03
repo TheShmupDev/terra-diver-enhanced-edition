@@ -2,6 +2,33 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Cabinet startup, sprite erase and Stage 6 command timing, 3 December 2026
+
+The cabinet BIOS fills video RAM at 12 SH-2 clocks per pair of longwords. The port now charges the measured 419 ns per iteration, including the existing 400 ns loop poll. At refresh 1,425 on the moving S.O.Q.-010 tape, the previous build differed from JUET at 9,459 pixels. The updated picture matches the cartridge exactly.
+
+ST-V Arcade and Terra Diver Enhanced Edition produced the same RGB on all 1,821 sampled startup refreshes through 3,100. The comparison below uses the 1,796 refreshes where JUET and both builds all had the same viewport dimensions.
+
+| Same-refresh JUET comparison, per edition | Previous build | Updated build |
+| --- | ---: | ---: |
+| Exact startup pictures among the 1,796 comparable refreshes | 1,410 | 1,481 |
+| Differing startup pixels | 3,484,436 | 3,197,581 |
+| Differing gameplay pixels on the three 1,800-update openings | 154,440 | 155,350 |
+| Differing pixels on the first 1,057 normal-lives Stage 4 pictures | 9,041 | 9,039 |
+
+The opening gameplay pixel totals changed from 64,572 to 64,573 on S.O.Q.-004, from 33,349 to 34,312 on S.O.Q.-010, and from 56,519 to 56,465 on S.O.Q.-025. Timing, score, rank, RNG, position, ship and stocks match JUET on all 5,400 opening updates in each edition. On the normal-lives S.O.Q.-010 tape, 972 of the first 1,057 Stage 4 pictures match. The first difference is still seven text pixels on row 33 at refresh 46,128.
+
+Cold normal-lives credits on Linux retained 5,743, 16,803 and 15,416 consecutive awards matching the cartridge's points, stage, update and refresh on S.O.Q.-004, -010 and -025 respectively. The ending scores were 509,560, 1,479,910 and 1,844,100 in ST-V Arcade and Enhanced Edition with either stock or default bomb rules. Windows x64 reproduced all 83,302 macOS field-end score trace rows, all 1,057 Stage 4 pictures and the final recorded picture on S.O.Q.-010 in both editions.
+
+The BIOS requests 225 sprite framebuffer rows in 224-line mode. VDP1 erases one row per active scanline, writes at least two words per row and wraps physical framebuffer addresses. A cabinet system reset during horizontal blank preparation now preserves the pending sprite swap. The draw buffer matched all 131,072 reference words on each of refreshes 1, 2, 3, 32, 33, 34, 35, 36 and 100. Before this change two words differed at refresh 3 and 352 differed at refresh 36. The cabinet diagnostic checks the complete draw buffers on refreshes 1, 3, 32 and 36, the attract picture on 1,425, and the two completed memory-test screens.
+
+Across the complete six-stage S.O.Q.-004 route with three spare lives held, both editions now match 112,613 of 115,237 JUET pictures on their original refresh. ST-V Arcade regained the one-pixel difference at x = 123, y = 113 on Stage 6 refresh 77,798. Enhanced already matched that picture. All six stage-clear scores and refreshes match JUET, including the ending at 2,724,830 on refresh 118,915. All 115,237 sampled gameplay states match. macOS and Linux produced identical full-route ST-V Arcade RGB hashes.
+
+A separate cold desktop run compared 21 selected Stage 4 and Stage 6 pictures using the fixed-refresh S.O.Q.-004 input and three spare lives held. The differing pixel totals fell from 14,104 to 14,055 on ST-V Arcade and from 14,105 to 13,963 on Enhanced with stock bombs. On Stage 6 refresh 80,657 both editions improved from 555 differing pixels to 503. Enhanced improved from 1,819 to 1,736 on refresh 85,857. ST-V Arcade regressed by seven pixels on refresh 112,127 and five on 112,137.
+
+A Stage 6 trace on the held-lives S.O.Q.-004 route isolated the early picture at refresh 106,551. The guest store at `0x06058A3C` updates the first sprite command's link at `0x05C00002` to `0x0014`. On the preceding draw, JUET samples `0x0834` and receives the new link 2,265 SH-2 clocks later. In a port checkpoint replay the new link arrived about 33 microseconds before the fetch. Both machines used automatic swaps throughout this interval. The selected build still displays the next cartridge picture on refresh 106,551, with 10,579 differing pixels in both desktop editions.
+
+Around the first normal-lives S.O.Q.-004 score split, a checkpoint trace showed a missed gameplay update at refresh 37,232. The first score difference followed two refreshes later. Changing 64-bit division timing reproduced the cartridge's subsequent 200-refresh checkpoint trace but cut the power-on award streak from 5,743 to 2,476. A second experiment timed the attract-mode graphics decoder instruction by instruction. It made the title at refresh 1,761 exact but reduced the exact S.O.Q.-025 award streak from 15,416 to 14,636 and its final score from 1,844,100 to 1,685,480. Both experiments were dropped.
+
 ## Sprite framebuffers and the first normal-lives Stage 4 picture difference, 3 December 2026
 
 On the moving S.O.Q.-010 tape, both editions enter Stage 4 on refresh 45,944 with 1,029,500 points. The first 184 displayed pictures agree. On refresh 46,128, gameplay update 184, JUET already shows seven text pixels on row 33 between x = 36 and x = 49. The ports show them one refresh later. Both score counters still read 1,029,500. Nine identical text tile entries reach background RAM on scanline 31 in JUET and scanline 33 in the port. The first store is at guest address `0x060359F0` and writes `0xED57` to `0x05E6E208`. The separate held-lives S.O.Q.-004 route also first differs on update 184, on refresh 47,093.
