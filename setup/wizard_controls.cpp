@@ -167,7 +167,7 @@ void Wizard::handle_event(const SDL_Event &e) {
             progress.cancel = true;
         }
     }
-    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open() && !choosing_path && !editing_name) {
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open() && !choosing_path) {
         if (page == Page::Replays && !replay_transfer.valid()) {
             import_replay(fs::u8path(e.drop.data));
         } else if (page == Page::Files || page == Page::Experimental ||

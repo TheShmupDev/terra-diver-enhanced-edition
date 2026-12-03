@@ -164,7 +164,7 @@ void Wizard::next_download() {
     quick_install = false;
     if (!download_errors.empty()) {
         save_setup_choice("downloads", "paused");
-        if (!editing_name) focus_content = true;
+        focus_content = true;
         error_message = download_errors;
         return;
     }
@@ -238,7 +238,7 @@ void Wizard::poll_import() {
             error_message = failure;
         }
         if (quit_requested) return;
-        if (!editing_name) focus_content = true;
+        focus_content = true;
         if (quick_install) {
             if (!error_message.empty()) {
                 failed_downloads.push_back(importing);

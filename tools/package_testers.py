@@ -18,7 +18,7 @@ VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Enhanced Edition'
 ICONS = ROOT / 'src/desktop'
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg',
              'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
@@ -34,7 +34,7 @@ def guide(platform=None):
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
             f'2. Open {TITLE}\nChoose Download. You can play Enhanced Edition as soon as the ST-V Arcade files are ready while Sega Saturn finishes downloading. Tick Include PS1 fourth ship before downloading to add Ōbu.\n'
             'Choose Japanese, Raizing English, or Full English under Game settings. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Online highscores shares eligible scores and replays by default. During the download, select Edit name to change your public name or untick Online highscores to play privately. Change your name or opt out under Replays > Leaderboard settings.\n'
+            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Choose Create or link pilot to share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
             'You can also select Play ST-V Arcade or Play Sega Saturn. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'

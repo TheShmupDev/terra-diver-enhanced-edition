@@ -204,9 +204,8 @@ void Wizard::share_replay_controls() {
     if (scores_allowed) ImGui::Checkbox("Include my score on the leaderboard", &submit_score);
     const bool ranked = scores_allowed && submit_score;
     const auto name = preferences.leaderboard_name();
-    if (ranked)
-        body_text(name.empty() ? "Enter your public name in Leaderboard settings." : "Leaderboard name: " + name, muted);
-    ImGui::BeginDisabled(ranked && name.empty());
+    if (ranked) pilot_controls();
+    ImGui::BeginDisabled(ranked && pilot_profile.get("pilot", "device", "").empty());
     if (button("Share & copy link", true)) {
         if (ranked) score_notices.push_back({score_notice::Icon::Upload, "Uploading score…"});
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,

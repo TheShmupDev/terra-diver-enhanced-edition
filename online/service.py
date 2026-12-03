@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlencode
 from contextlib import closing
 from pathlib import Path
 
+import pilots
 import frontend
 import poll
 from replay_format import MAX_BYTES, validate_replay
@@ -57,6 +58,7 @@ def initialize():
                        "WHERE pilot!='' AND status!='failed'")
             db.execute("DELETE FROM score_placements")
             db.execute("PRAGMA user_version=3")
+        pilots.initialize(db)
         db.execute("CREATE INDEX IF NOT EXISTS edition_rank ON runs((flags & 65),score DESC,created,id) WHERE status='ranked'")
         db.execute("CREATE INDEX IF NOT EXISTS rankings ON runs(status,flags,score DESC)")
 
@@ -84,7 +86,7 @@ class PilotConflict(Exception):
     pass
 
 
-def store(data, pilot, reported_score=None):
+def store(data, pilot, reported_score=None, env=None):
     flags, fields = validate_replay(data)
     # Publishing a leaderboard entry must never change the visibility of a
     # link previously shared without a pilot name.
@@ -93,7 +95,10 @@ def store(data, pilot, reported_score=None):
     key = digest.hexdigest()[:32]
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT pilot,status FROM runs WHERE id=?", (key,)).fetchone()
+        owner = pilots.uploader(db, env) if pilot else None
+        if owner:
+            pilot = owner["name"]
+        row = db.execute("SELECT pilot_id,status FROM runs WHERE id=?", (key,)).fetchone()
         if not row:
             count, pending = db.execute("SELECT count(*),coalesce(sum(fields * CASE WHEN pilot='' THEN 1 ELSE 2 END),0) "
                                         "FROM runs WHERE status IN ('queued','checking')").fetchone()
@@ -102,11 +107,11 @@ def store(data, pilot, reported_score=None):
             used = db.execute("SELECT coalesce(sum(length(tape)),0) FROM runs").fetchone()[0]
             if used + len(data) > DISK_BUDGET:
                 raise OverflowError("Replay storage is full.")
-            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created,reported_score) VALUES(?,?,?,?,?,?,?,?)",
-                       (key, data, flags, fields, pilot, "queued", int(time.time()), reported_score))
+            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,created,reported_score,pilot_id) VALUES(?,?,?,?,?,?,?,?,?)",
+                       (key, data, flags, fields, pilot, "queued", int(time.time()), reported_score, owner["id"] if owner else None))
         elif row["status"] == "failed":
             raise RejectedReplay("Player-controlled gameplay could not be verified for this recording.")
-        elif pilot and row["pilot"] and pilot != row["pilot"]:
+        elif owner and row["pilot_id"] != owner["id"]:
             raise PilotConflict("This replay already has a leaderboard submission under another name.")
         elif reported_score is not None and row["status"] in ("queued", "checking"):
             db.execute("UPDATE runs SET reported_score=? WHERE id=? AND reported_score IS NULL", (reported_score, key))
@@ -208,6 +213,15 @@ def worker(env, start, path):
 def app(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     try:
+        if path.startswith("/api/pilot/"):
+            with closing(connect()) as db, db:
+                payload, headers = pilots.endpoint(db, env, path.removeprefix("/api/pilot/"))
+                if isinstance(payload, str):
+                    return reply(start, "200 OK", payload, headers=headers)
+                return reply(start, "200 OK", json.dumps(payload), "application/json", headers)
+        if path == "/pilot" and method in ("GET", "HEAD"):
+            return reply(start, "200 OK", frontend.page("Your pilot", (STATIC / "pilot.html").read_text()),
+                         "text/html; charset=utf-8")
         if method == "POST" and path in (poll.PATH, poll.CONFIRM_PATH):
             if env.get("HTTP_SEC_FETCH_SITE") == "cross-site":
                 return reply(start, "403 Forbidden")
@@ -251,7 +265,7 @@ def app(env, start):
             if reported is not None and (not pilot or not re.fullmatch(r"[1-9][0-9]{0,9}", reported)
                                          or int(reported) > 0xffffffff):
                 raise ValueError("A reported score needs a pilot name and a positive 32-bit point total.")
-            key = store(data, pilot, int(reported) if reported is not None else None)
+            key = store(data, pilot, int(reported) if reported is not None else None, env)
             return reply(start, "200 OK", key, headers=[("Location", "/r/" + key)])
         if method not in ("GET", "HEAD"):
             return reply(start, "405 Method Not Allowed")
@@ -326,6 +340,8 @@ def app(env, start):
                 if row:
                     return reply(start, "200 OK", frontend.replay_details(key, row), "text/html; charset=utf-8")
         return reply(start, "404 Not Found", "Replay or page not found.")
+    except pilots.Problem as exc:
+        return reply(start, exc.status, str(exc))
     except ValueError as exc:
         return reply(start, "400 Bad Request", str(exc))
     except RejectedReplay as exc:

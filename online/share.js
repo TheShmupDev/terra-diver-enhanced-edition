@@ -1,51 +1,29 @@
 const output = document.querySelector("output");
 const upload = document.querySelector("#upload");
+let accountName = "", accountId = "";
 if (upload) {
-    const pilot = upload.elements.pilot;
-    const remember = upload.elements.remember;
-    upload.querySelector('button[type="submit"]').disabled = false;
-    const pick = names => names[Math.floor(Math.random() * names.length)];
-    const suggest = () => pick(["Cosmic", "Lunar", "Orbital", "Solar", "Turbo", "Silver", "Amber", "Nova",
-        "Neon", "Crimson", "Golden", "Copper", "Stray", "Polar", "Lucky", "Silent"]) + " " +
-        pick(["Comet", "Falcon", "Kestrel", "Wasp", "Heron", "Sparrow", "Badger", "Mantis",
-            "Lynx", "Kite", "Raven", "Finch", "Orca", "Gecko", "Moth", "Swift"]) + (1000 + Math.floor(Math.random() * 9000));
-    const reroll = document.querySelector("#suggest-pilot");
-    let generated = suggest();
-    pilot.value = generated;
+    const label = document.querySelector("#pilot-label");
     const update = () => {
         const ranked = upload.elements.ranked.checked;
-        pilot.disabled = !ranked;
+        label.hidden = !ranked;
         upload.elements.score.disabled = !ranked;
-        document.querySelector('#score-label').hidden = !ranked;
-        reroll.hidden = !ranked;
-        document.querySelector("#pilot-label").hidden = !ranked;
-        document.querySelector("#remember-label").hidden = !ranked;
+        document.querySelector("#score-label").hidden = !ranked;
+        upload.querySelector('button[type="submit"]').disabled = ranked && !accountName;
     };
-    const save = () => {
-        pilot.value = pilot.value.trim() || generated;
-        if (upload.elements.ranked.checked && remember.checked && pilot.validity.valid) {
-            try { localStorage.setItem("terra-pilot", pilot.value); } catch {}
-        }
-    };
-    reroll.addEventListener("click", () => {
-        generated = suggest();
-        pilot.value = generated;
-        save();
-    });
-    remember.addEventListener("change", () => {
-        try {
-            if (remember.checked) {
-                const saved = localStorage.getItem("terra-pilot") || "";
-                if (pilot.value === generated && /^[A-Za-z0-9 ._-]{1,20}$/.test(saved) && saved.trim()) pilot.value = saved;
-                save();
-            } else {
-                localStorage.removeItem("terra-pilot");
-            }
-        } catch {}
-    });
-    pilot.addEventListener("change", save);
     upload.elements.ranked.addEventListener("change", update);
-    upload.addEventListener("submit", save);
+    fetch("/api/pilot/me", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})
+        .then(response => response.json()).then(data => {
+            accountName = data.name || "";
+            accountId = data.id || "";
+            if (accountName) label.textContent = "Playing as " + accountName;
+            else {
+                const link = document.createElement("a");
+                link.href = "/pilot?return=share";
+                link.textContent = "Sign in or create a pilot to submit your score";
+                label.append(link);
+            }
+            update();
+        }).catch(() => { label.textContent = "Pilot service unavailable. Try again shortly."; });
     update();
 }
 upload?.addEventListener("submit", async event => {
@@ -56,7 +34,8 @@ upload?.addEventListener("submit", async event => {
     output.textContent = "Uploading replay…";
     try {
         const file = form.elements.tape.files[0];
-        const headers = {"Content-Type": "application/octet-stream", "X-Terra-Pilot": form.elements.ranked.checked ? form.elements.pilot.value.trim() : ""};
+        const headers = {"X-Terra-Account":"1", "Content-Type": "application/octet-stream", "X-Terra-Pilot": form.elements.ranked.checked ? accountName : ""};
+        if (form.elements.ranked.checked) headers["X-Terra-Owner"] = accountId;
         if (form.elements.ranked.checked && form.elements.score.value)
             headers["X-Terra-Reported-Score"] = String(form.elements.score.valueAsNumber);
         const result = await fetch("/api/replays", {method: "POST", body: file, headers});

@@ -60,13 +60,15 @@ void Wizard::load_choices() {
 }
 
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
-    : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini"), page(Page::Files) {
+    : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini"),
+      pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
     refresh_games();
     const auto state = preferences.get("setup", "downloads", "");
     include_ps1 = preferences.get("setup", "include_ps1", "false") == "true";
     const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
     load_choices();
+    pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
         preferences.initialize_leaderboard_defaults();
     } catch (const std::exception& e) {
@@ -130,7 +132,7 @@ void Wizard::show_page(Page next_page) {
     }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
-    if (!editing_name) focus_content = true;
+    focus_content = true;
     binding_index = -1;
     quick_controls.cancel();
     binding_gamepad = false;

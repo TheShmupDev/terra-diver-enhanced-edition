@@ -10,6 +10,12 @@ struct ReplayTransfer {
     std::filesystem::path download, saved;
     bool retry = false;
 };
+struct PilotLink {
+    std::string code, id, name;
+    bool expired = false;
+};
+PilotLink begin_pilot_link(std::filesystem::path home);
+PilotLink check_pilot_link(std::filesystem::path home, std::string code);
 score_notice::Notice fetch_score_placement(const std::string& id);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);
 ReplayTransfer submit_pending_score(std::filesystem::path path, std::filesystem::path settings_file);

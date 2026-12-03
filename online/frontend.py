@@ -23,6 +23,7 @@ ASSETS = {
     "/assets/BarlowCondensed-ExtraBoldItalic.ttf": "font/ttf",
     "/assets/BarlowCondensed-OFL.txt": "text/plain; charset=utf-8",
     "/style.css": "text/css",
+    "/pilot.js": "text/javascript",
     "/share.js": "text/javascript",
     "/leaderboard.js": "text/javascript",
     "/news.js": "text/javascript",
@@ -41,7 +42,7 @@ def page(title, body):
 <title>{browser_title}</title><link rel="stylesheet" href="/style.css"></head><body>
 <a href="#main" class="skip">Skip to content</a>
 <header class="mast"><a href="/" class="site-name">ShmupDev</a>
-<nav aria-label="Main navigation"><a href="/">Home</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
+<nav aria-label="Main navigation"><a href="/">Home</a><a href="/pilot">Your pilot</a><a href="/games/terra-diver-enhanced-edition">{GAME_TITLE}</a></nav></header>
 <main id="main" tabindex="-1">{heading}{body}</main>
 <footer><nav aria-label="Site information"><a href="/privacy">Privacy and cookies</a>
 <a href="/accessibility">Accessibility and feedback</a></nav></footer></body></html>'''
@@ -153,11 +154,11 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
     if include_pending:
         eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
     query = f"""WITH eligible AS (
-        SELECT id, flags & 65 AS edition, pilot, created, status,
+        SELECT id, flags & 65 AS edition, pilot, coalesce(pilot_id,lower(pilot)) AS owner, created, status,
                CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
         FROM runs WHERE ({eligible}){edition_filter}
     ), attempts AS (
-        SELECT *, row_number() OVER (PARTITION BY edition, pilot COLLATE NOCASE
+        SELECT *, row_number() OVER (PARTITION BY edition, owner
                                      ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
         FROM eligible
     ), positions AS (

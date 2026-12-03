@@ -5,6 +5,10 @@
 #include "../src/replay.h"
 #include <algorithm>
 #include <iostream>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 namespace fs = std::filesystem;
 static std::vector<std::string> curl_args;
@@ -23,6 +27,9 @@ int curl_exit_code(SDL_Process *, int status) { return status; }
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--mock-http") {
+#ifdef _WIN32
+        _setmode(_fileno(stdout), _O_BINARY);
+#endif
         std::cout << argv[2];
         return 0;
     }
@@ -82,6 +89,24 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Renaming must persist and preserve pending submissions");
         if (!renamed.online_enabled("leaderboards"))
             throw std::runtime_error("Saving the board name lost the chosen overlay setting");
+        const std::string owner = "0123456789abcdef0123456789abcdef";
+        const std::string token(64, 'e');
+        const auto pairing = "ABCDEFGH\n" + token + "200";
+        mock_response = pairing.c_str();
+        const auto link = setup::begin_pilot_link(dir);
+        if (link.code != "ABCDEFGH") throw std::runtime_error("Missing launcher code");
+        mock_response = "pending200";
+        if (!setup::check_pilot_link(dir, link.code).id.empty()) throw std::runtime_error("Unapproved device linked");
+        const auto approved = owner + "\nNew Pilot200";
+        mock_response = approved.c_str();
+        curl_args.clear();
+        const auto identity = setup::check_pilot_link(dir, link.code);
+        if (identity.id != owner || identity.name != "New Pilot") throw std::runtime_error("Lost approved identity");
+        for (const auto& arg : curl_args)
+            if (arg.find(token) != std::string::npos) throw std::runtime_error("Device secret appeared in process arguments");
+        mock_response = "expired401";
+        if (!setup::check_pilot_link(dir, link.code).expired) throw std::runtime_error("Revoked device still linked");
+        setup::write_settings_file(dir / "pilot.ini", "[pilot]\nid=" + owner + "\ndevice=ABCDEFGH\n");
         auto pending_dir = first_queue / "pending";
         fs::create_directories(pending_dir);
         fs::copy_file(replay, pending_dir / "run.tdr");
@@ -157,6 +182,9 @@ int main(int argc, char** argv) {
         finish_recording();
         if (std::distance(fs::directory_iterator(score_queue), fs::directory_iterator()) != 1)
             throw std::runtime_error("Quit duplicated a queued highscore");
+        mock_response = "revoked401";
+        if (!setup::submit_pending_score(pending, settings).retry || !fs::exists(pending))
+            throw std::runtime_error("Revocation discarded an earned score");
         mock_response = "busy503";
         auto failed = setup::submit_pending_score(pending, settings);
         if (!failed.retry || !fs::exists(pending)) throw std::runtime_error("Temporary outage lost a highscore");

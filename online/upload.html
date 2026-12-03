@@ -4,8 +4,6 @@
 <form id="upload">
 <label>Replay file <input type="file" name="tape" accept=".tdr" required></label>
 <label><input type="checkbox" name="ranked" checked> Submit my score to the public leaderboard</label>
-<label id="pilot-label" hidden>Pilot name (up to 20 letters, numbers, spaces, dots, underscores or hyphens) <input name="pilot" maxlength="20" pattern="[A-Za-z0-9 ._\-]{1,20}" disabled></label>
+<p id="pilot-label" hidden></p>
 <label id="score-label" hidden>Score (optional, shown as unverified until playback finishes) <input type="number" name="score" min="1" max="4294967295" step="1" disabled></label>
-<button type="button" id="suggest-pilot" hidden>Suggest another name</button>
-<label id="remember-label" hidden><input type="checkbox" name="remember"> Use and remember my pilot name on this device</label>
 <button type="submit" disabled>Get share link</button></form><output aria-live="polite"></output><script src="/share.js"></script>

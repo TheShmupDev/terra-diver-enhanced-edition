@@ -35,14 +35,13 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool playable = has_arcade || has_saturn;
     const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool first_setup = page == Page::Files && (!playable || quick_install);
-    const bool entry = editing_name || choosing_path;
-    const bool navigation = (!busy || editing_name) && !capturing_control() && !back_owned &&
+    const bool entry = choosing_path;
+    const bool navigation = !busy && !capturing_control() && !back_owned &&
         !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
     const bool back = navigation && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false));
     Page destination = page;
     if (back && entry) {
-        editing_name = false;
         close_picker();
     } else if (back && !first_setup) {
         destination = (page == Page::OnlineReplays || page == Page::LeaderboardSettings) ? return_page :
@@ -99,15 +98,14 @@ void Wizard::draw(SDL_Texture* logo) {
         show_page(destination);
     }
     ImGui::Dummy({0, 5});
-    ImGui::PushID(editing_name ? 100 : choosing_path ? 101 : static_cast<int>(page));
+    ImGui::PushID(choosing_path ? 101 : static_cast<int>(page));
     ImGui::BeginChild("content", {0, -ImGui::GetFrameHeightWithSpacing()}, ImGuiChildFlags_NavFlattened);
     if (focus_content) {
         ImGui::SetKeyboardFocusHere();
         ImGui::SetNavCursorVisible(true);
         focus_content = false;
     }
-    if (editing_name) name_editor();
-    else if (choosing_path) controller_files();
+    if (choosing_path) controller_files();
     else switch (page) {
     case Page::Files: files_page(); break;
     case Page::Controls: controls_page(); break;

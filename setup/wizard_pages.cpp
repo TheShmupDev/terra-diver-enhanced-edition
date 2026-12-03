@@ -61,6 +61,10 @@ void Wizard::play_enhanced_button() {
 }
 
 void Wizard::ready_page() {
+    if (preferences.online_enabled("score_uploads") && pilot_profile.get("pilot", "device", "").empty()) {
+        pilot_controls();
+        if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
+    }
     if (has_arcade) {
         play_enhanced_button();
         if (terra_launcher::action("Play ST-V Arcade", false, 48)) launch(Game::Arcade, false);

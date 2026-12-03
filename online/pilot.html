@@ -1,0 +1,20 @@
+<p id="status" role="status" aria-live="polite">Loading your pilot…</p>
+<section id="signin" hidden><h2>Play under one name on every device</h2>
+<button id="login">Sign in with a passkey</button>
+<form id="create"><label>New pilot name <input name="name" required maxlength="20" autocomplete="off"></label>
+<button>Create pilot</button></form>
+<details><summary>Recover an existing pilot</summary><form id="recover">
+<label>Single-use recovery code <input name="code" required autocomplete="off" spellcheck="false"></label>
+<button>Set up a replacement passkey</button></form>
+<p>Recovery signs out your other devices. For a name used before pilot accounts, <a href="mailto:robjeffreygamesdev@gmail.com">email Rob to claim your old scores</a>.</p></details></section>
+<section id="backup" hidden><h2>Save your recovery code</h2>
+<p>Keep this code in your password manager. Use it once if you lose your passkey.</p>
+<code id="recovery-code"></code> <button id="saved">I’ve saved it</button></section>
+<section id="account" hidden><h2 id="pilot-name"></h2>
+<form id="link"><label>Launcher code <input name="code" required maxlength="9" autocomplete="off" spellcheck="false"></label>
+<button>Approve this launcher</button><p>Match the code on your launcher. Its waiting scores will upload under this pilot.</p></form>
+<h3>Linked devices</h3><ul id="devices"></ul>
+<details><summary>Change pilot name</summary><form id="rename"><label>New name <input name="name" required maxlength="20"></label><button>Save name</button></form></details>
+<button id="logout">Sign out of this browser</button></section>
+<a id="back" href="/share" hidden>Return to replay upload</a>
+<script src="/pilot.js"></script>

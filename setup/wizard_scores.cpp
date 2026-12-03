@@ -25,67 +25,95 @@ void Wizard::score_setup() {
         if (enabled && name.empty()) name = suggest_pilot();
         if (!save_score_choice(enabled, name)) enabled = !enabled;
     }
-    if (enabled) {
-        body_text("Eligible scores and replays are shared under your public name.", muted);
-        const auto label = "Edit name  ·  " + name + "###board-name";
-        if (button(label.c_str(), false)) {
-            name_draft = name;
-            editing_name = focus_content = true;
-        }
-    }
+    if (enabled) pilot_controls();
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
 
-void Wizard::name_editor() {
-    constexpr size_t max_name_length = 20;
-    ImGui::SeparatorText("Leaderboard name");
-    bool enter = false;
-    if (pad_mode) {
-        body_text(name_draft.empty() ? "Choose letters for your public name." : name_draft);
-        ImGui::SameLine();
-        ImGui::TextDisabled("(%zu / %zu)", name_draft.size(), max_name_length);
-        const char* letters = upper_case ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" :
-                                          "abcdefghijklmnopqrstuvwxyz0123456789._-";
-        const float gap = ImGui::GetStyle().ItemSpacing.x;
-        const float w = (ImGui::GetContentRegionAvail().x - 9 * gap) / 10;
-        for (int i = 0; letters[i]; ++i) {
-            if (i % 10) ImGui::SameLine();
-            const char key[] = {letters[i], 0};
-            ImGui::PushID(i);
-            if (button(key, false, {w, 39}) && name_draft.size() < max_name_length)
-                name_draft += letters[i];
-            ImGui::PopID();
-        }
-        if (button(upper_case ? "Lowercase###case" : "Uppercase###case")) upper_case = !upper_case;
-        ImGui::SameLine();
-        if (button("Space") && name_draft.size() < max_name_length) name_draft += ' ';
-        ImGui::SameLine();
-        if (button("Delete") && !name_draft.empty()) name_draft.pop_back();
+static std::string pilot_url(const std::string& code, const std::string& name) {
+    std::string url = "https://shmupdev.com/pilot#code=" + code + "&name=";
+    // The validated pilot alphabet contains only URL-safe characters and spaces.
+    for (char c : name) url += c == ' ' ? "%20" : std::string(1, c);
+    return url;
+}
+
+void Wizard::pilot_controls() {
+    const auto device = pilot_profile.get("pilot", "device", "");
+    if (!pairing_code.empty()) {
+        body_text("Match code " + pairing_code + " at shmupdev.com/pilot", accent);
+        if (button("Open pilot page")) SDL_OpenURL(pilot_url(pairing_code, preferences.leaderboard_name()).c_str());
+    } else if (!device.empty()) {
+        body_text("Playing as " + preferences.leaderboard_name(), accent);
+        if (button("Manage pilot and devices")) SDL_OpenURL("https://shmupdev.com/pilot");
     } else {
-        char input[max_name_length + 1];
-        SDL_strlcpy(input, name_draft.c_str(), sizeof input);
-        ImGui::SetNextItemWidth(-1);
-        enter = ImGui::InputTextWithHint("##board-name", "Your public nickname", input, sizeof input,
-                                         ImGuiInputTextFlags_EnterReturnsTrue);
-        name_draft = input;
+        body_text("Link once to upload your scores. You can play while your scores wait.", muted);
+        ImGui::BeginDisabled(pilot_link.valid());
+        if (button(opening_pilot ? "Connecting…" : "Create or link pilot", true)) {
+            opening_pilot = true;
+            score_settings_error.clear();
+            pilot_link = std::async(std::launch::async, begin_pilot_link, files.home);
+        }
+        ImGui::EndDisabled();
     }
-    if (button("Suggest another name")) name_draft = suggest_pilot();
-    const auto name = trim(name_draft);
-    const bool valid = valid_board_name(name);
-    if (!valid) body_text("Use 1–20 letters, numbers, spaces, dots, underscores or hyphens.", muted);
-    ImGui::BeginDisabled(!valid);
-    if ((button("Save name", true) || (enter && valid)) && save_score_choice(true, name)) {
-        editing_name = false;
-        focus_content = true;
+}
+
+void Wizard::poll_pilot() {
+    using namespace std::chrono_literals;
+    const auto now = SDL_GetTicks();
+    if (pilot_link.valid()) {
+        if (pilot_link.wait_for(0ms) != std::future_status::ready) return;
+        try {
+            const auto link = pilot_link.get();
+            if (opening_pilot) {
+                pilot_profile.set("pilot", "pending", link.code);
+                pilot_profile.save();
+                pairing_code = link.code;
+                SDL_OpenURL(pilot_url(link.code, preferences.leaderboard_name()).c_str());
+            } else if (link.expired) {
+                pairing_code.clear();
+                pilot_profile.set("pilot", "pending", "");
+                pilot_profile.set("pilot", "device", "");
+                pilot_profile.save();
+                score_settings_error = "Link expired or revoked. Create a new link to upload saved scores.";
+            } else if (!link.id.empty()) {
+                const auto owner = pilot_profile.get("pilot", "id", "");
+                if (!owner.empty() && owner != link.id) {
+                    pilot_profile.set("pilot", "pending", "");
+                    pilot_profile.save();
+                    pairing_code.clear();
+                    throw std::runtime_error("This profile belongs to another pilot. Link the original account to keep its scores together.");
+                }
+                if (pilot_profile.get("pilot", "device", "") != link.code) {
+                    pilot_profile.set("pilot", "device", link.code);
+                    pilot_profile.set("pilot", "id", link.id);
+                    pilot_profile.set("pilot", "pending", "");
+                    pilot_profile.save();
+                    next_score_check = 0;
+                }
+                if (preferences.leaderboard_name() != link.name) {
+                    auto next = preferences;
+                    next.set("online", "board_name", link.name);
+                    next.set("replays", "pilot", link.name);
+                    next.save();
+                    preferences = std::move(next);
+                    next_score_check = 0;
+                }
+                pairing_code.clear();
+                score_settings_error.clear();
+            }
+        } catch (const std::exception& e) { score_settings_error = e.what(); }
+        opening_pilot = false;
+        next_pilot_check = now + (pairing_code.empty() ? 60000 : 3000);
     }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (button("Cancel")) { editing_name = false; focus_content = true; }
-    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
+    if (now < next_pilot_check) return;
+    next_pilot_check = now + 3000;
+    const auto code = pairing_code.empty() ? pilot_profile.get("pilot", "device", "") : pairing_code;
+    if (!code.empty() && preferences.online_enabled("score_uploads"))
+        pilot_link = std::async(std::launch::async, check_pilot_link, files.home, code);
 }
 
 void Wizard::poll_scores() {
     using namespace std::chrono_literals;
+    poll_pilot();
     poll_score_notices();
     const auto now = SDL_GetTicks();
     if (score_upload.valid()) {
@@ -101,7 +129,7 @@ void Wizard::poll_scores() {
     if (now < next_score_check) return;
     next_score_check = now + 2000;
     const auto queue = preferences.score_queue();
-    if (queue.empty()) return;
+    if (queue.empty() || pilot_profile.get("pilot", "device", "").empty()) return;
     std::error_code error;
     for (fs::directory_iterator it(queue, error), end; !error && it != end; it.increment(error)) {
         const auto file = it->path() / "run.tdr";

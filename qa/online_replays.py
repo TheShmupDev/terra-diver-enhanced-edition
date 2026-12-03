@@ -32,6 +32,16 @@ def call(path, data=None, pilot='', auth='', **headers):
                HTTP_AUTHORIZATION=auth, CONTENT_LENGTH=str(len(data or b'')), CONTENT_TYPE='application/octet-stream')
     env["HTTP_X_TERRA_GAMEPLAY_VERIFICATION"] = "1"
     env["HTTP_X_TERRA_SINGLE_CREDIT"] = "1"
+    if path == "/api/replays" and pilot and not auth:
+        # Authenticated fixtures for the original replay/placement contract.
+        from secrets import token_hex
+        import pilots
+        with closing(service.connect()) as db, db:
+            db.execute("INSERT OR IGNORE INTO pilots(id,name) VALUES(?,?)", (token_hex(16), pilot))
+            owner = db.execute("SELECT id FROM pilots WHERE name=?", (pilot,)).fetchone()[0]
+            token = token_hex(32)
+            db.execute("INSERT INTO pilot_devices(token,pilot,label) VALUES(?,?,'QA')", (pilots.digest(token), owner))
+        env["HTTP_AUTHORIZATION"] = "Bearer " + token
     env.update(headers)
     env['wsgi.input'] = io.BytesIO(data or b'')
     status = []
@@ -366,7 +376,7 @@ def check_provisional_scores():
             assert b"verification=verified" in filtered
         assert call("/leaderboard", QUERY_STRING="edition=stv&verification=verified")[1] == baseline
         assert b"4000" not in call("/api/leaderboard", QUERY_STRING=legacy)[1]
-        assert b"4000\t0\t1\t1\t0\t1\tKIM" in call("/api/leaderboard", QUERY_STRING=mixed)[1]
+        assert b"4000\t0\t1\t1\t0\t1\tKim" in call("/api/leaderboard", QUERY_STRING=mixed)[1]
         assert b"1\t0\t1\t" + key in call("/leaderboard", QUERY_STRING=mixed)[1]
         path = "/r/" + key.decode()
         assert b"Unverified" in call(path)[1] and call(path + ".tdr")[0] == 409

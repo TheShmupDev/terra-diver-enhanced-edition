@@ -13,8 +13,43 @@ const std::string prefix = std::string(replay_server) + "/r/";
 bool valid_id(const std::string& id) {
     return id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
-
+fs::path device_header(const fs::path& home, const std::string& code) {
+    if (code.size() != 8 || code.find_first_not_of("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") != code.npos)
+        throw LinkRequired("Link your pilot to upload your saved scores.");
+    return home / "pilot-devices" / code / "authorization";
 }
+}
+
+PilotLink begin_pilot_link(fs::path home) {
+    const auto body = transfer({"--request", "POST", "--header", std::string("X-Terra-Platform: ") + SDL_GetPlatform(),
+                                std::string(replay_server) + "/api/pilot/device/start"}, 96);
+    const auto code = body.substr(0, 8);
+    const auto header = device_header(home, code);
+    if (body.size() != 73 || body[8] != '\n' || body.find_first_not_of("0123456789abcdef", 9) != body.npos)
+        throw std::runtime_error("Invalid device link from the pilot service.");
+    fs::create_directories(header.parent_path().parent_path());
+    if (!fs::create_directory(header.parent_path())) throw std::runtime_error("Please start a new device link.");
+    // The container directory is private before any credential bytes are written.
+#ifndef _WIN32
+    fs::permissions(header.parent_path(), fs::perms::owner_all, fs::perm_options::replace);
+#endif
+    write_settings_file(header, "Authorization: Bearer " + body.substr(9) + "\n");
+    return {code};
+}
+
+PilotLink check_pilot_link(fs::path home, std::string code) {
+    const auto header = device_header(home, code);
+    if (!fs::is_regular_file(header)) return {code, {}, {}, true};
+    try {
+        const auto body = transfer({"--request", "POST", "--header", "@" + header.u8string(),
+                                    std::string(replay_server) + "/api/pilot/device/status"}, 96);
+        if (body == "pending") return {code};
+        if (body.size() <= 33 || body[32] != '\n' || !valid_id(body.substr(0, 32)) ||
+            !valid_board_name(body.substr(33))) throw std::runtime_error("Invalid linked pilot.");
+        return {code, body.substr(0, 32), body.substr(33)};
+    } catch (const LinkRequired&) { return {code, {}, {}, true}; }
+}
+
 static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings_file, bool automatic) {
     try {
         if (terra_replay::read(path).assisted_input)
@@ -31,6 +66,15 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
             path.parent_path().parent_path() != settings.score_queue()))
             throw std::runtime_error("Online highscore settings changed.");
         std::vector<std::string> args{"--header", "Content-Type: application/octet-stream", "--header", "X-Terra-Pilot: " + pilot};
+        if (!pilot.empty()) {
+            const Preferences identity(settings_file.parent_path() / "pilot.ini");
+            const auto owner = identity.get("pilot", "id", "");
+            if (!valid_id(owner)) throw LinkRequired("Link your pilot to upload your saved scores.");
+            const auto header = device_header(settings_file.parent_path(), identity.get("pilot", "device", ""));
+            if (!fs::is_regular_file(header)) throw LinkRequired("Link your pilot to upload your saved scores.");
+            args.insert(args.end(), {"--header", "@" + header.u8string(), "--header", "X-Terra-Account: 1",
+                                     "--header", "X-Terra-Owner: " + owner});
+        }
         const auto points = automatic ? terra_replay::reported_score(path) : 0;
         if (points) args.insert(args.end(), {"--header", "X-Terra-Reported-Score: " + std::to_string(points)});
         args.insert(args.end(), {"--data-binary", "@" + path.u8string(), std::string(replay_server) + "/api/replays"});
