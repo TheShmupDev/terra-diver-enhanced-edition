@@ -133,8 +133,11 @@ const pollWorker = {
         // Older bookmarks and the current download both resolve to the published release.
         if (['/downloads/Terra-Diver-Enhanced-Edition.zip', '/downloads/Terra-Diver-Playtest-Kit.zip'].includes(url.pathname) &&
             (request.method === 'GET' || request.method === 'HEAD')) {
-            const releaseArchive = 'https://shmupdev.com/downloads/v0.4.3/Terra-Diver-Enhanced-Edition.zip';
-            return new Response(null, {status: 307, headers: {Location: releaseArchive, 'Cache-Control': 'no-store'}});
+            const manifest = await fetch(new URL('/downloads/terra-diver-updates.txt', url), {cache: 'no-store'});
+            const version = manifest.ok && (await manifest.text()).split('\n', 1)[0].trim();
+            if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return fetch(request);
+            const archive = new URL(`/downloads/v${version}/Terra-Diver-Enhanced-Edition.zip`, url);
+            return new Response(null, {status: 307, headers: {Location: archive.href, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
             return new Response(request.method === 'HEAD' ? null : siteStyle, {

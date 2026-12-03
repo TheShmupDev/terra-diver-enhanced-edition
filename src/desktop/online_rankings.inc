@@ -27,8 +27,6 @@ static Board boards[std::size(edition_keys)][std::size(ship_keys)][std::size(tim
 static int edition = -1, ship = 0, timing = 0, difficulty = 0;
 static SDL_Process* process = nullptr;
 static Board* fetching = nullptr;
-static bool active = false, internet = false, manual = false;
-static uint64_t entered = 0;
 
 static bool showing_rankings() {
 #ifdef TERRA_STV
@@ -97,9 +95,15 @@ static void request(Board& board) {
     else { board.offline = true; board.retry_at = SDL_GetTicks() + 15000; }
 }
 
+static bool scores_held() {
+    return SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_TAB] ||
+           std::any_of(g_pads.begin(), g_pads.end(), [](const OpenPad& pad) {
+               return SDL_GetGamepadButton(pad.pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+           });
+}
+
 static bool handle(const SDL_Event& event) {
-    if (!pause_board_open && (g_menu_open || !active || !showing_rankings() || !g_settings.flag("online", "leaderboards")))
-        return false;
+    if (!pause_board_open && (g_menu_open || sat_resuming() || !showing_rankings())) return false;
     int action = 0;
     if (pause_board_open && (event.type == SDL_EVENT_FINGER_DOWN ||
         (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which != SDL_TOUCH_MOUSEID))) {
@@ -140,10 +144,13 @@ static bool handle(const SDL_Event& event) {
                (event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL) ||
                (event.type >= SDL_EVENT_FINGER_DOWN && event.type <= SDL_EVENT_FINGER_CANCELED);
     }
-    if (!action || (!pause_board_open && !internet && action != 1)) return false;
-    if (pause_board_open && action == 1) { pause_board_open = false; return true; }
-    if (!pause_board_open) manual = true;
-    if (action == 1) internet = !internet;
+    if (!action) return false;
+    if (action == 1) {
+        // The shortcut is momentary on the score screen. In the pause menu it dismisses the board.
+        pause_board_open = false;
+        return true;
+    }
+    if (!pause_board_open && !scores_held()) return false;
     if (action == 2) edition = (edition + 1) % std::size(edition_keys);
     if (action == 3) ship = (ship + 1) % std::size(ship_keys);
     if (action == 6) difficulty = (difficulty + 1) % 9;
@@ -216,40 +223,27 @@ static void draw() {
     poll_rank_estimate();
     poll_score_toast();
     poll_request();
-    if (!pause_board_open && (!showing_rankings() || sat_resuming() || !g_settings.flag("online", "leaderboards"))) {
-        active = false;
-        return;
-    }
-    if (g_menu_open && !pause_board_open) return;
-    if (!pause_board_open) {
-        const auto field = sat_vblanks();
-        if (!active || field < entered) {
-            active = true;
-            manual = false;
-            entered = field;
-        }
-        if (!manual) internet = ((field - entered) / 300) % 2 != 0;
-    }
-    auto& board = boards[edition][ship][timing][difficulty];
-    request(board);
+    if (!pause_board_open && (g_menu_open || sat_resuming() || !showing_rankings())) return;
     const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
     if (u <= 0) return;
     using namespace pause_theme;
     const auto accent = gold;
     const float mid = g_out_w * .5f;
-    if (!internet && !pause_board_open) {
+    if (!pause_board_open && !scores_held()) {
         const float bottom = g_out_h - 13*u;
-        ui_fill_rounded({mid-105*u,bottom-9*u,210*u,18*u},4*u,panel);
-        ui_text(mid,bottom,10*u,"Local scores   |   Tab / R3: Internet",ink,true);
+        ui_fill_rounded({mid-128*u,bottom-9*u,256*u,18*u},4*u,panel);
+        ui_text(mid,bottom,10*u,"Hold Tab / R3 for internet scores",ink,true);
         return;
     }
+    auto& board = boards[edition][ship][timing][difficulty];
+    request(board);
     const float w = 448*u, h = 296*u, x = mid - w/2, y = (g_out_h-h)/2;
     ui_fill_rounded({x,y,w,h},2*u,panel);
     ui_fill_rounded({x,y,w,2*u},0,ember);
     auto label = [&](float dx,float dy,float size,const std::string& value, SDL_FColor color,bool bold=false,
                      UiAlign align=UiAlign::Left) { ui_text(x+dx*u,y+dy*u,size*u,value,color,bold,align); };
     label(16,19,19,"Internet leaderboard",ink,true);
-    label(432,19,10,pause_board_open ? "Esc / B: Back" : "Tab / R3: Local",muted,false,UiAlign::Right);
+    label(432,19,10,pause_board_open ? "Esc / B: Back" : "Release Tab / R3: Local",muted,false,UiAlign::Right);
     label(16,43,11,std::string("F3 / LB: ") + edition_labels[edition],accent,true);
     label(228,43,11,std::string("F4 / RB: ") + ship_labels[ship],accent,true);
     label(16,63,11,std::string("< > Slowdown: ") + timing_labels[timing],accent,true);
