@@ -5,6 +5,9 @@
 #include <string>
 
 namespace setup {
+inline constexpr char replay_watch_prefix[] = "terradiver://watch/";
+std::string watch_replay_id(const std::string& uri);
+
 struct ReplayTransfer {
     std::string link, error;
     std::filesystem::path download, saved;

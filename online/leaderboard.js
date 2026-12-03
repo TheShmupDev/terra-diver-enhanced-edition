@@ -51,6 +51,9 @@ function fitScoreTooltip() {
 }
 
 const board = document.querySelector('#rankings .board');
+board.addEventListener('click', event => {
+    if (event.target.closest('.replay-watch')) board.querySelector('#watch-help').hidden = false;
+});
 const tabs = board.querySelector('.edition-tabs');
 setupControls(board.querySelector('.edition-content'));
 board.addEventListener('toggle', fitScoreTooltip, true);

@@ -90,6 +90,7 @@ struct Wizard {
     void score_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
+    std::string pending_watch_id;
     void poll_replay_transfer();
     arcade::Files arcade_files;
     std::deque<std::string> dropped_paths;

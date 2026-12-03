@@ -14,7 +14,10 @@ using namespace setup;
 int main(int argc, char **argv) {
     try {
         const bool play_enhanced = argc == 2 && std::string_view(argv[1]) == "--play-enhanced";
-        if (argc > 1 && !play_enhanced) return 2;
+        std::string watch_id;
+        if (argc == 2) watch_id = watch_replay_id(argv[1]);  // Linux desktop entry
+        if (argc == 3 && std::string_view(argv[1]) == "--watch-replay") watch_id = watch_replay_id(argv[2]);
+        if (argc > 1 && !play_enhanced && watch_id.empty()) return 2;
         terra_set_app_identity();
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(
@@ -56,6 +59,7 @@ int main(int argc, char **argv) {
             const auto logo = terra_launcher::load_logo(renderer);
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
+            wizard.pending_watch_id = watch_id;
             if (play_enhanced) {
                 wizard.launch(Game::Arcade, false, {}, false, true);
                 if (!wizard.game_process) SDL_ShowWindow(window);

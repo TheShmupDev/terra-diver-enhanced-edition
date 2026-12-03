@@ -167,6 +167,12 @@ void Wizard::handle_event(const SDL_Event &e) {
             progress.cancel = true;
         }
     }
+    // SDL delivers macOS browser URL opens as file-drop events, even on cold launch.
+    if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && std::string_view(e.drop.data).rfind("terradiver:", 0) == 0) {
+        auto id = watch_replay_id(e.drop.data);
+        if (!id.empty()) pending_watch_id = id;
+        return;
+    }
     if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !dialog_open() && !choosing_path) {
         if (page == Page::Replays && !replay_transfer.valid()) {
             import_replay(fs::u8path(e.drop.data));

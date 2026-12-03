@@ -119,6 +119,7 @@ def check():
             raise AssertionError('Accepted an incomplete playback')
     assert call(path + '.tdr')[0] == 409
     assert b'Download replay' not in call(path)[1]
+    assert b'terradiver://watch/' not in call(path)[1]
     assert call('/api/replays', data) == (code, key)
     assert call('/api/replays', b'999999')[0] == 413
     assert call('/api/replays', data, HTTP_X_TERRA_SCORE='999999')[0] == 400
@@ -155,7 +156,8 @@ def check():
         board = call(route, QUERY_STRING='edition=stv')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
         assert b'aria-current="page">STV (1)</a>' in board
-        assert b'<th scope="col" aria-label="Download replay"></th>' in board
+        assert b'terradiver://watch/' + ranked in board
+        assert b'terradiver://watch/' + ranked in call(ranked_path)[1]
         assert key not in board  # Other players' unlisted recordings stay unlisted.
         assert ranked not in call(route, QUERY_STRING='edition=saturn')[1]
         assert ranked in call(route, QUERY_STRING='edition=stv&ship=shiden')[1]
@@ -370,7 +372,7 @@ def check_provisional_scores():
         for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
             board = call(route, QUERY_STRING="edition=stv")[1]
             assert key in board and b'>Unverified</span>' in board and b">4,000</td>" in board
-            assert key + b".tdr" not in board
+            assert key + b".tdr" not in board and b"terradiver://watch/" + key not in board
             filtered = call(route, QUERY_STRING="edition=stv&verification=verified")[1]
             assert key not in filtered and b">kim</a>" in filtered.lower()
             assert b"verification=verified" in filtered

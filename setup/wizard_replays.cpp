@@ -124,6 +124,14 @@ void Wizard::export_replay(const fs::path& path) {
 
 void Wizard::poll_replay_transfer() {
     using namespace std::chrono_literals;
+    if (!pending_watch_id.empty() && !replay_transfer.valid() && !game_process && !import_job.valid() &&
+        !dialog_open() && !choosing_path && !quit_requested) {
+        show_page(Page::Replays);
+        OnlineRun run{pending_watch_id, "Replay " + pending_watch_id.substr(0, 8)};
+        pending_watch_id.clear();
+        feedback = "Opening replay…";
+        replay_transfer = std::async(std::launch::async, save_online_run, run, files.home);
+    }
     if (!replay_transfer.valid() || replay_transfer.wait_for(0ms) != std::future_status::ready) return;
     auto result = replay_transfer.get();
     error_message = result.error;

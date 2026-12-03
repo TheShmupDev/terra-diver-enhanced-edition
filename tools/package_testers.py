@@ -18,7 +18,7 @@ VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Enhanced Edition'
 ICONS = ROOT / 'src/desktop'
-VERSION = '0.4.2'
+VERSION = '0.4.3'
 DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg',
              'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
@@ -40,6 +40,7 @@ def guide(platform=None):
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads on Experimental, then choose Share & copy link.\n'
+            'Select Watch on the website to open a replay in the installed launcher. On Linux, install the .deb for website replay links.\n'
             'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
 
 
@@ -96,7 +97,8 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     shutil.copy2(ICONS / 'TerraDiver.icns', assets)
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
-                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='6',
+                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='7',
+                CFBundleURLTypes=[dict(CFBundleURLName='Terra Diver replay', CFBundleURLSchemes=['terradiver'])],
                 CFBundleShortVersionString=VERSION, CFBundleIconFile='TerraDiver.icns', LSMinimumSystemVersion='13.0',
                 NSHighResolutionCapable=True)
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
@@ -154,7 +156,7 @@ def linux_packages(work, output, root):
     launcher = deb / 'usr/share/applications/terra-diver-enhanced-edition.desktop'
     launcher.parent.mkdir(parents=True)
     launcher.write_text(f'[Desktop Entry]\nType=Application\nName={TITLE}\n'
-                        f'Exec="/opt/terra-diver-enhanced-edition/{TITLE}"\nIcon=terra-diver-enhanced-edition\nTerminal=false\nCategories=Game;ArcadeGame;\n')
+                        f'Exec="/opt/terra-diver-enhanced-edition/{TITLE}" %u\nMimeType=x-scheme-handler/terradiver;\nIcon=terra-diver-enhanced-edition\nTerminal=false\nCategories=Game;ArcadeGame;\n')
     icon = deb / 'usr/share/icons/hicolor/256x256/apps/terra-diver-enhanced-edition.png'
     icon.parent.mkdir(parents=True)
     with Image.open(app / 'TerraDiver.png') as im:

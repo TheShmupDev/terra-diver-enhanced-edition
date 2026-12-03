@@ -44,6 +44,9 @@ Section "Install"
   Delete "$INSTDIR\oubu\oubu-select.bin"
   RMDir "$INSTDIR\oubu"
   File /r "${PAYLOAD}/*"
+  WriteRegStr HKCU "Software\Classes\terradiver" "" "URL:Terra Diver Replay"
+  WriteRegStr HKCU "Software\Classes\terradiver" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\terradiver\shell\open\command" "" '"$INSTDIR\${APP_NAME}.exe" --watch-replay "%1"'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   Delete "$SMPROGRAMS\Terra Diver Playtest.lnk"
   ${If} ${FileExists} "$DESKTOP\Terra Diver Playtest.lnk"
@@ -61,6 +64,10 @@ Section "Install"
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
+  ReadRegStr $0 HKCU "Software\Classes\terradiver\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\${APP_NAME}.exe" --watch-replay "%1"'
+    DeleteRegKey HKCU "Software\Classes\terradiver"
+  ${EndIf}
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest"

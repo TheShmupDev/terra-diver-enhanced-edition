@@ -307,13 +307,14 @@ def rankings(db, query, *, top_ten=False):
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
             pending = row["status"] != "ranked"
             badge = ' <span class="unverified-badge">Unverified</span>' if pending else ""
+            watch = "" if pending else f'<a class="replay-watch" href="terradiver://watch/{row["id"]}" aria-label="Watch {pilot} in Terra Diver">Watch</a>'
             download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
                         f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
                            f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · {edition_label(row["flags"])} · {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
-                           f'<td class="points">{row["score"]:,}</td><td>{download}</td></tr>')
+                           f'<td class="points">{row["score"]:,}</td><td>{watch} {download}</td></tr>')
         results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Edition rank</th><th>Pilot / ship / edition</th>'
-                   '<th class="points">Score</th><th scope="col" aria-label="Download replay"></th></tr></thead><tbody>'
+                   '<th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
     elif verified_only or settings or ship != "all" or difficulty != "all":
         results = (f'<div class="empty"><h3>No scores match these filters</h3>'
@@ -336,6 +337,7 @@ def rankings(db, query, *, top_ten=False):
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
             '<link rel="stylesheet" href="/assets/leaderboard-options.css">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
+            '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select Watch again.</p>'
             '<script src="/leaderboard.js" defer></script></div></section>')
 
 
@@ -368,8 +370,9 @@ def replay_details(replay_id, row):
         ship = ship_name(row["ship"]) if status == "ranked" else ""
         text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
+        text += f'<a class="action" href="terradiver://watch/{replay_id}">Watch in Terra Diver</a> '
         text += f'<a class="action" href="/r/{replay_id}.tdr" aria-label="Download replay" title="Download replay">{DOWNLOAD_ICON}</a>'
-        text += '<p>Copy this share link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
+        text += '<p>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select Watch again. You can also copy this link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
     if status != "failed":
         text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'
     return page("Replay", '<div class="panel">' + text + '</div>')

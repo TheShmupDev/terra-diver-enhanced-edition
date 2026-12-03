@@ -20,6 +20,12 @@ fs::path device_header(const fs::path& home, const std::string& code) {
 }
 }
 
+std::string watch_replay_id(const std::string& uri) {
+    if (uri.compare(0, sizeof(replay_watch_prefix) - 1, replay_watch_prefix) != 0) return {};
+    auto id = uri.substr(sizeof(replay_watch_prefix) - 1);
+    return valid_id(id) ? id : std::string{};
+}
+
 PilotLink begin_pilot_link(fs::path home) {
     const auto body = transfer({"--request", "POST", "--header", std::string("X-Terra-Platform: ") + SDL_GetPlatform(),
                                 std::string(replay_server) + "/api/pilot/device/start"}, 96);
@@ -175,12 +181,16 @@ ReplayTransfer save_online_run(OnlineRun run, fs::path home) {
     try {
         if (!valid_id(run.id)) throw std::runtime_error("Invalid online replay ID.");
         auto path = online_replay_path(run, home);
-        if (fs::is_regular_file(path)) {
-            try {
-                terra_replay::read(path);
-                return {{}, {}, {}, path};
-            } catch (const std::runtime_error&) {
-                // Replace a damaged copy only after validating a fresh download.
+        // Both a website link and a leaderboard row identify the same recording by ID.
+        if (fs::is_directory(path.parent_path())) {
+            for (const auto& file : fs::directory_iterator(path.parent_path())) {
+                if (file.path().extension() != ".tdr" || !file.is_regular_file()) continue;
+                try {
+                    terra_replay::read(file.path());
+                    return {{}, {}, {}, file.path()};
+                } catch (const std::runtime_error&) {
+                    // Fetch a fresh copy if the cached recording is damaged.
+                }
             }
         }
         auto result = fetch_online(prefix + run.id, home);
