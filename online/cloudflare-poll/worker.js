@@ -130,6 +130,13 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
+        // Keep pre-publication misses out of the cache used for published packages.
+        if (/^\/downloads\/v\d+\.\d+\.\d+\/Terra-Diver-Enhanced-Edition(?:\.zip|-Mac-Apple-Silicon\.dmg|-Windows-x64\.exe|-Linux-x64\.(?:deb|tar\.gz))$/.test(url.pathname) &&
+            (request.method === 'GET' || request.method === 'HEAD')) {
+            const asset = new URL(url);
+            asset.search = '?published=1';
+            return fetch(new Request(asset, request), {cf: {cacheTtlByStatus: {'404': -1}}});
+        }
         // Older bookmarks and the current download both resolve to the published release.
         if (['/downloads/Terra-Diver-Enhanced-Edition.zip', '/downloads/Terra-Diver-Playtest-Kit.zip'].includes(url.pathname) &&
             (request.method === 'GET' || request.method === 'HEAD')) {

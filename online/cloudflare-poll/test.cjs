@@ -13,6 +13,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
+    if (new URL(req.url).pathname === '/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip') return new Response(null, {status: new URL(req.url).search === '?published=1' ? 200 : 404});
     if (new URL(req.url).pathname === '/downloads/terra-diver-updates.txt') return new Response('0.4.5\n');
     if(req.url.startsWith('https://challenges.cloudflare.com/')){
       const token=(await req.formData()).get('response');
@@ -45,6 +46,8 @@ async function submit(choice,proof,cookie='',confirm=false) {
    const css = await mf.dispatchFetch(site+'/style.css');
    assert.match(css.headers.get('Content-Type'), /text\/css/);
    assert((await css.text()).includes('color-scheme: light'));
+   const versioned = await mf.dispatchFetch(site+'/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip');
+   assert.equal(versioned.status,200);
    for (const archive of ['/downloads/Terra-Diver-Enhanced-Edition.zip','/downloads/Terra-Diver-Playtest-Kit.zip']) {
     for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(site+archive,{method,redirect:'manual'});
