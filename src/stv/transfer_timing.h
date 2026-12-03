@@ -61,6 +61,14 @@ inline bool sound_ram(uint32_t address) {
     return (address & 0x1ff80000u) == 0x05a00000u;
 }
 
+// The cabinet BIOS unpacks artwork into sprite RAM. The 400 ns loop poll
+// covers an 11-clock literal. Reading previous output back from VDP1 takes
+// 42 clocks per copied byte (~1,467 ns including the poll).
+inline unsigned bios_unpack_ns(uint32_t destination, bool back_reference) {
+    if ((destination & 0x1ff80000u) != 0x05c00000u) return 1230;
+    return back_reference ? 1067 : 0;
+}
+
 inline void ram_fill(SH2Context& cpu, uint32_t address) {
     // The reset firmware fills both banks with the same instruction loop.
     // It advances ~32,100 longwords per field in low RAM and ~89,800 in high RAM.
