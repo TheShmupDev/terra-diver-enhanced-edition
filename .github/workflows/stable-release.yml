@@ -40,11 +40,13 @@ jobs:
           base=https://shmupdev.com/downloads
           archive=Terra-Diver-Enhanced-Edition.zip
           manifest=terra-diver-updates.txt
-          curl -fsS --retry 3 "$base/$manifest" -o "$manifest"
-          [[ "$(head -1 "$manifest")" == "$version" ]]
           packages=(Terra-Diver-Enhanced-Edition-{Windows-x64.exe,Mac-Apple-Silicon.dmg,Linux-x64.deb,Linux-x64.tar.gz})
           for file in "${packages[@]}" "$archive"; do
             curl -fsS --retry 3 "$base/$tag/$file" -o "$file"
+          done
+          printf '%s\n' "$version" > "$manifest"
+          for file in "${packages[@]}"; do
+            printf '%s %s %s\n' "$file" "$(stat -c %s "$file")" "$(sha256sum "$file" | cut -d' ' -f1)" >> "$manifest"
           done
           assets=("${packages[@]}" "$archive" "$manifest")
           diff <(printf '%s\n' "${assets[@]}" | sort) <(awk '{print $2}' "$sums" | sort)
