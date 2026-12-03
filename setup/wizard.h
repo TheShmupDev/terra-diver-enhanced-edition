@@ -101,6 +101,7 @@ struct Wizard {
     std::future<score_notice::Notice> placement_request;
     void poll_score_notices();
     void score_setup();
+    void download_leaderboard_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
     std::string pending_watch_id;

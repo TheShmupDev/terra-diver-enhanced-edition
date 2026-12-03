@@ -46,8 +46,8 @@ std::string suggest_pilot() {
 void Preferences::initialize_leaderboard_defaults() {
     for (const char* key : {"automatic_scores", "score_uploads", "replay_uploads"})
         if (!get("online", key, "").empty()) return;
-    const auto name = leaderboard_name();
-    save_leaderboard_profile(true, name.empty() ? suggest_pilot() : name);
+    set("online", "leaderboard_onboarding", "offer");
+    save_leaderboard_profile(false, leaderboard_name());
 }
 
 void Preferences::save_leaderboard_profile(bool enabled, const std::string& name) {
@@ -68,6 +68,8 @@ void Preferences::save_leaderboard_profile(bool enabled, const std::string& name
         next.set("online", "replay_uploads", enabled ? "true" : "false");
         next.set("online", "score_uploads", enabled ? "true" : "false");
     }
+    if (enabled && next.get("online", "leaderboard_onboarding", "") == "offer")
+        next.set("online", "leaderboard_onboarding", "joined");
     next.set("online", "board_name", name);
     next.set("replays", "pilot", name);
     next.save();

@@ -85,9 +85,20 @@ int main(int argc, char** argv) {
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
         fresh.initialize_leaderboard_defaults();
-        if (!setup::valid_board_name(fresh.leaderboard_name()) || fresh.score_queue().empty() ||
-            !fresh.online_enabled("score_uploads") || !fresh.online_enabled("replay_uploads"))
-            throw std::runtime_error("New players must have a public name, an upload queue and both uploads enabled");
+        if (!fresh.leaderboard_name().empty() || !fresh.score_queue().empty() ||
+            fresh.online_enabled("score_uploads") || fresh.online_enabled("replay_uploads") ||
+            fresh.get("online", "leaderboard_onboarding", "") != "offer")
+            throw std::runtime_error("Fresh profiles must offer opt-in without enabling uploads");
+        const auto skip_file = dir / "skipped.ini";
+        setup::Preferences skipped(skip_file);
+        skipped.initialize_leaderboard_defaults();
+        skipped.set("online", "leaderboard_onboarding", "skipped");
+        skipped.save();
+        setup::Preferences skipped_again(skip_file);
+        skipped_again.initialize_leaderboard_defaults();
+        if (skipped_again.get("online", "leaderboard_onboarding", "") != "skipped" ||
+            !skipped_again.score_queue().empty() || skipped_again.online_enabled("replay_uploads"))
+            throw std::runtime_error("Skipping must stay hidden and leave uploads off across launches");
         for (const std::string invalid : {"", "   ", "Pilot@home", "123456789012345678901"}) {
             try { fresh.save_leaderboard_profile(true, invalid); }
             catch (const std::runtime_error&) { continue; }
@@ -95,7 +106,8 @@ int main(int argc, char** argv) {
         }
         fresh.save_leaderboard_profile(true, "First Pilot");
         const auto first_queue = fresh.score_queue();
-        if (!fs::is_directory(first_queue) || !fresh.get("online", "leaderboards", "").empty())
+        if (!fs::is_directory(first_queue) || !fresh.get("online", "leaderboards", "").empty() ||
+            fresh.get("online", "leaderboard_onboarding", "") != "joined")
             throw std::runtime_error("Expected an upload queue without the retired leaderboard display preference");
         setup::Preferences reopened(profile_file);
         reopened.initialize_leaderboard_defaults();
