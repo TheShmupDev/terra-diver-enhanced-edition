@@ -1,3 +1,4 @@
+#include "release_version.h"
 #include "replay_online.h"
 #include "replay_transport.h"
 #include "preferences.h"
@@ -79,10 +80,17 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
             const auto header = device_header(settings_file.parent_path(), identity.get("pilot", "device", ""));
             if (!fs::is_regular_file(header)) throw LinkRequired("Link your pilot to upload your saved scores.");
             args.insert(args.end(), {"--header", "@" + header.u8string(), "--header", "X-Terra-Account: 1",
-                                     "--header", "X-Terra-Owner: " + owner});
+                                     "--header", "X-Terra-Owner: " + owner,
+                                     "--header", std::string("X-Terra-Upload-Version: ") + terra_version});
+            const auto version = automatic ? terra_replay::recorded_version(path) : "";
+            if (!version.empty()) args.insert(args.end(), {"--header", "X-Terra-Game-Version: " + version});
         }
         const auto points = automatic ? terra_replay::reported_score(path) : 0;
-        if (points) args.insert(args.end(), {"--header", "X-Terra-Reported-Score: " + std::to_string(points)});
+        if (points) {
+            args.insert(args.end(), {"--header", "X-Terra-Reported-Score: " + std::to_string(points)});
+            const auto ship = terra_replay::reported_ship(path);
+            if (ship) args.insert(args.end(), {"--header", "X-Terra-Reported-Ship: " + std::to_string(ship)});
+        }
         args.insert(args.end(), {"--data-binary", "@" + path.u8string(), std::string(replay_server) + "/api/replays"});
         const auto id = transfer(std::move(args), 2048);
         if (!valid_id(id)) throw RetryTransfer("The server returned an invalid replay link.");
@@ -128,7 +136,7 @@ score_notice::Notice fetch_score_placement(const std::string& id) {
         throw std::runtime_error("Invalid leaderboard placement.");
     auto message = "Verified at #" + std::to_string(place);
     if (previous == -1) return {Icon::Place, message};
-    if (!previous) return {Icon::Place, message + " · First entry on the board"};
+    if (!previous) return {Icon::Place, message + " · First entry for this ship"};
     if (place < previous) {
         const int gain = previous - place;
         return {Icon::Gain, message + " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") +

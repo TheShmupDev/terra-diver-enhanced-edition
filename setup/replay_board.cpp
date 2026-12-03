@@ -147,10 +147,10 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
             value.erase(std::remove(value.begin(), value.end(), ','), value.end());
             const auto points = std::stoull(value);
             if (points > UINT32_MAX) throw invalid_board;
-            if (same_pilot(pilot, run.pilot)) {
-                result.personal_best = uint32_t(points);
-                result.place = expected_place;
-            } else result.rivals.push_back(uint32_t(points));
+            const bool personal = same_pilot(pilot, run.pilot);
+            // Older cached feeds omit the ship. A personal record there cannot support a ship-specific estimate.
+            if (personal && !run.ship && !run.unverified) throw invalid_board;
+            result.entries.push_back({uint32_t(points), personal ? run.ship : 0});
             ++expected_place;
         }
         if (!board.more) return result;
@@ -158,15 +158,21 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
     }
 }
 
-score_notice::Notice RankEstimate::record(uint32_t points) {
-    const auto previous = place;
-    if (points > personal_best) {
-        personal_best = points;
-        // Existing ties precede this new submission.
-        place = 1 + std::count_if(rivals.begin(), rivals.end(), [points](uint32_t rival) { return rival >= points; });
+score_notice::Notice RankEstimate::record(uint32_t points, unsigned ship) {
+    if (!ship || ship > 4)
+        return {score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(points).text};
+    const auto best = std::find_if(entries.begin(), entries.end(), [ship](const Entry& e) { return e.personal_ship == ship; });
+    const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
+    auto place = previous;
+    if (!previous || points > best->points) {
+        if (previous) entries.erase(best);
+        // Earlier submissions win ties. Other ships flown by this pilot keep their places in the comparison.
+        const auto next = std::find_if(entries.begin(), entries.end(), [points](const Entry& e) { return e.points < points; });
+        place = unsigned(next - entries.begin()) + 1;
+        entries.insert(next, {points, ship});
     }
     auto message = "Estimated at #" + std::to_string(place) + " · ";
-    if (!previous) message += "First entry on the board";
+    if (!previous) message += "First entry for this ship";
     else if (previous > place) {
         const auto gain = previous - place;
         message += "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") + " from #" + std::to_string(previous);
