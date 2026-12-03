@@ -1,15 +1,19 @@
 const $ = id => document.getElementById(id);
 const statusLine = $("status");
-const params = new URLSearchParams(location.hash.slice(1));
-$("link").elements.code.value = params.get("code") || "";
-$("create").elements.name.value = params.get("name") || "";
-if (/^[0-9a-f]{32}$/.test(params.get("claim") || "")) {
-    const form = $("recover");
-    form.elements.code.value = params.get("claim");
-    form.closest("details").open = true;
-    form.querySelector("button").textContent = "Claim pilot with a passkey";
+function readInvitation() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.has("code")) $("link").elements.code.value = params.get("code");
+    if (params.has("name")) $("create").elements.name.value = params.get("name");
+    if (/^[0-9a-f]{32}$/.test(params.get("claim") || "")) {
+        const form = $("recover");
+        form.elements.code.value = params.get("claim");
+        form.closest("details").open = true;
+        form.querySelector("button").textContent = "Claim pilot with a passkey";
+    }
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 }
-if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+readInvitation();
+window.addEventListener("hashchange", readInvitation);
 async function api(action, data = {}) {
     const response = await fetch("/api/pilot/" + action, {
         method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)
