@@ -4,7 +4,13 @@
 
 Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher includes Enhanced Edition, ST-V Arcade and Sega Saturn.
 
-[Official website](https://shmupdev.com/games/terra-diver-enhanced-edition) · [Download Terra Diver Enhanced Edition](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)
+**[Download for my computer](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)** · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq)
+
+| Platform | Direct download |
+| --- | --- |
+| Windows x64 | [Windows installer (.exe)](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest/download/Terra-Diver-Enhanced-Edition-Windows-x64.exe) |
+| macOS 13 or later, Apple Silicon | [Mac disk image (.dmg)](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest/download/Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg) |
+| Linux x64, Ubuntu 24.04 or compatible | [Debian package (.deb)](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest/download/Terra-Diver-Enhanced-Edition-Linux-x64.deb) · [Portable archive (.tar.gz)](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest/download/Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz) |
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
@@ -36,3 +42,9 @@ Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds.
 - **Verified leaderboards.** On the in-game score screen, hold Tab or the right stick button to view internet scores. Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Choose **Watch** beside a score in the launcher to see the run.
 
 [Leaderboard](https://shmupdev.com/games/terra-diver-enhanced-edition?edition=enhanced#rankings) · [Strategy guides and high-score runs](https://shmupdev.com/games/terra-diver-enhanced-edition#how-to-play) · [Fidelity notes](qa/FIDELITY.md)
+
+## Branches and releases
+
+Use `development` for ongoing work. `main` contains the source for the current stable download. Keep generated QA traces on `development` and local build output in ignored directories.
+
+To publish a version, promote its tested source to `main` with the matching `setup/VERSION` and package checksums in `.github/release.sha256`. The release workflow checks the individual platform packages and launcher update manifest against those checksums before publishing. After verifying the replacement, the workflow retires the previous public listing and keeps its version tag.
