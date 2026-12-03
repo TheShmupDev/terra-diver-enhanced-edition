@@ -79,7 +79,8 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool show_exit = !entry && !busy && !capturing_control() &&
         (first_setup || page == (playable ? Page::Ready : Page::Files));
     if (terra_launcher::banner(logo, enhanced_font, first_setup ? "Game setup" :
-                               page == Page::Ready && !entry ? "Select edition" : "Launcher", show_exit))
+                               page == Page::Ready && !entry ? "Select edition" : "Launcher", show_exit,
+                               "https://shmupdev.com/games/terra-diver-enhanced-edition"))
         quit_requested = true;
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());

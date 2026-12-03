@@ -2,6 +2,7 @@
 // Integers are little endian. Enhanced (v2) adds one rules byte to the v1 header.
 #pragma once
 #include <chrono>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -153,6 +154,7 @@ inline fs::path score_queue, local_save;
 inline uint16_t last_score_scene = 0xffff;
 inline uint32_t best_score = 0, queued_score = 0;
 inline uint32_t new_local_score = 0;
+inline uint8_t best_ship = 0, new_local_ship = 0;
 
 // Only automatic queue directories carry a local estimate. Legacy queues and
 // imported replay files can still be submitted for playback without one.
@@ -169,15 +171,44 @@ inline uint32_t reported_score(const fs::path& replay) {
     return points <= UINT32_MAX ? uint32_t(points) : 0;
 }
 
+inline unsigned reported_ship(const fs::path& replay) {
+    const auto name = replay.parent_path().filename().string();
+    const auto end = name.find('-', 6);
+    if (name.compare(0, 6, "score-") != 0 || end == name.npos || name.compare(end, 5, "-ship") != 0 ||
+        end + 6 >= name.size() || name[end + 6] != '-' || name[end + 5] < '1' || name[end + 5] > '4') return 0;
+    return unsigned(name[end + 5] - '0');
+}
+
+inline bool valid_game_version(const std::string& value) {
+    unsigned dots = 0, digits = 0;
+    for (char c : value) {
+        if (c >= '0' && c <= '9' && digits < 5) ++digits;
+        else if (c == '.' && digits && dots < 2) { ++dots; digits = 0; }
+        else return false;
+    }
+    return dots == 2 && digits;
+}
+
+inline std::string recorded_version(const fs::path& replay) {
+    const auto name = replay.parent_path().filename().string();
+    const auto start = name.find("-v");
+    if (start == name.npos) return {};
+    const auto end = name.find('-', start + 2);
+    const auto version = name.substr(start + 2, end - start - 2);
+    return valid_game_version(version) ? version : "";
+}
+
 inline bool score_started = false, score_selected = false, score_played = false, scoring_credit = false;
 
 inline void queue_score(uint32_t field, bool on_exit = false) {
     if (score_queue.empty() || best_score <= queued_score || tape.assisted_input) return;
     tape.fields = field;
+    const char* version = std::getenv("TERRA_GAME_VERSION");
+    const auto version_tag = version && valid_game_version(version) ? std::string("-v") + version : "";
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     try {
         for (unsigned i = 0;; ++i) {
-            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
+            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-ship" + std::to_string(best_ship) + version_tag + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
             if (!fs::create_directory(folder)) continue;
             try {
                 write(folder / "run.tdr", tape);
@@ -186,6 +217,7 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
                 fs::remove(folder, ignored);
                 throw;
             }
+            new_local_ship = best_ship;
             new_local_score = queued_score = best_score;
             break;
         }
@@ -220,7 +252,10 @@ inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8
         }
         if (scoring_credit) {
             score_played |= (pad & (tape.arcade ? 0xf710 : 0xf708)) != 0;
-            if (score_played && points > best_score) best_score = points;
+            if (score_played && points > best_score) {
+                best_score = points;
+                best_ship = ship;
+            }
         }
     }
 }

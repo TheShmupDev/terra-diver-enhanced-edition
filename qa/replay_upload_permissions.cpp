@@ -1,3 +1,4 @@
+#include "release_version.h"
 // Exercise the launcher's real upload boundary without opening a network connection.
 #include "../setup/preferences.h"
 #include "../setup/replay_online.h"
@@ -176,6 +177,11 @@ int main(int argc, char** argv) {
         setup::write_settings_file(settings, enabled + "123\n");
         score_queue = setup::Preferences(settings).score_queue();
         fs::create_directories(score_queue);
+#ifdef _WIN32
+        _putenv_s("TERRA_GAME_VERSION", "0.4.1");
+#else
+        setenv("TERRA_GAME_VERSION", "0.4.1", 1);
+#endif
         tape.arcade = true;
         observe_score(1, 0x0602, 999999, 1, 0x0400); // attract mode
         queue_score(2);
@@ -188,7 +194,7 @@ int main(int argc, char** argv) {
         observe_score(8, 0x0602, 999999, 1, 0x0400); // Continued score.
         if (best_score != 1234) throw std::runtime_error("Counted post-continue points");
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
-        if (new_local_score != 1234 || reported_score(pending) != 1234)
+        if (new_local_score != 1234 || reported_score(pending) != 1234 || new_local_ship != 1 || reported_ship(pending) != 1 || recorded_version(pending) != "0.4.1")
             throw std::runtime_error("Missing pre-upload score at the end of a credit");
         if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
@@ -205,6 +211,9 @@ int main(int argc, char** argv) {
         mock_response = "0123456789abcdef0123456789abcdef200";
         auto sent = setup::submit_pending_score(pending, settings);
         if (sent.link.empty() || fs::exists(pending) ||
+            std::find(curl_args.begin(), curl_args.end(), std::string("X-Terra-Upload-Version: ") + terra_version) == curl_args.end() ||
+            std::find(curl_args.begin(), curl_args.end(), "X-Terra-Game-Version: 0.4.1") == curl_args.end() ||
+            std::find(curl_args.begin(), curl_args.end(), "X-Terra-Reported-Ship: 1") == curl_args.end() ||
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Reported-Score: 1234") == curl_args.end() ||
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Pilot: Pilot") == curl_args.end())
             throw std::runtime_error("Automatic retry did not submit once with the configured name");
@@ -217,14 +226,24 @@ int main(int argc, char** argv) {
             if (card.heading != "SCORE" || card.number != "1,234" || !card.details.empty())
                 throw std::runtime_error("Pending toast should show the score alone");
         }
-        setup::RankEstimate estimate{{5000, 4000, 3000, 2000}, 1500, 5};
-        auto projected = estimate.record(4000);
+        mock_response = "TDS6\t0\n"
+            "1\t2\t0\t11111111111111111111111111111111\tPILOT\t5,000\tShiden\n"
+            "2\t1\t0\t22222222222222222222222222222222\tRival\t4,000\tToryu\n"
+            "3\t1\t0\t33333333333333333333333333333333\tOther\t3,000\tToryu\n"
+            "4\t2\t0\t44444444444444444444444444444444\tOther\t2,000\tShiden\n"
+            "5\t1\t0\t55555555555555555555555555555555\tPilot\t1,500\tToryu\n200";
+        auto estimate = setup::load_rank_estimate(dir, "stv", "pilot");
+        auto projected = estimate.record(4000, 1);
         auto card = score_notice::present(projected.icon, projected.text);
         if (card.heading != "EST. RANK" || card.number != "#3" || card.details != "Up 2 places from #5")
             throw std::runtime_error("Projection lost earlier ties or movement");
-        if (estimate.record(3000).text != "Estimated at #3 · 0 places gained" ||
-            estimate.record(6000).text != "Estimated at #1 · Up 2 places from #3")
+        if (estimate.record(3000, 1).text != "Estimated at #3 · 0 places gained" ||
+            estimate.record(6000, 1).text != "Estimated at #1 · Up 2 places from #3")
             throw std::runtime_error("Lost previous projected place between runs");
+        if (estimate.record(4500, 3).text != "Estimated at #3 · First entry for this ship" ||
+            estimate.record(5500, 3).text != "Estimated at #2 · Up 1 place from #3" ||
+            estimate.record(5100, 2).text != "Estimated at #3 · 0 places gained")
+            throw std::runtime_error("Projection mixed personal bests across ships");
         auto placement_card = score_notice::present(Icon::Gain, "Verified at #3 · Up 5 places from #8");
         if (placement_card.heading != "RANK" || placement_card.number != "#3" || placement_card.details != "Up 5 places from #8")
             throw std::runtime_error("Placement toast lost the rank or movement");
@@ -234,7 +253,7 @@ int main(int argc, char** argv) {
                 {"ranked 3 8200", "Verified at #3 · Up 5 places from #8", Icon::Gain},
                 {"ranked 3 4200", "Verified at #3 · Up 1 place from #4", Icon::Gain},
                 {"ranked 9 2200", "Verified at #9 · Best #2 · 0 places gained", Icon::Place},
-                {"ranked 4 0200", "Verified at #4 · First entry on the board", Icon::Place},
+                {"ranked 4 0200", "Verified at #4 · First entry for this ship", Icon::Place},
                 {"unranked200", "Replay verified. This run did not earn a leaderboard place.", Icon::Unranked},
                 {"failed200", "Replay verification failed. This run did not earn a leaderboard place.", Icon::Error}}) {
             mock_response = wire;

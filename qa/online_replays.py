@@ -368,6 +368,28 @@ def check_placements():
         assert [r["id"] for r in winners if r["pilot"].lower() == "kim"] == [expected_id]
         assert [r["place"] for r in winners] == list(range(1, len(winners) + 1))
         assert service.frontend.score_rows(db, "stv", "all", 1, 1)[0]["id"] == winners[1]["id"]
+    # Older lower-scoring credits with another ship now earn an edition place.
+    second = submit("Kim", b"250:3", 21)
+    fourth = submit("Kim", b"50:4", 22)
+    assert call(second) == (200, b"ranked 5 0")
+    assert call(fourth) == (200, b"ranked 6 0")
+    with closing(service.connect()) as db, db:
+        db.execute("UPDATE score_placements SET place=0 WHERE run_id=?", (second.split("/")[-2],))
+        db.execute("PRAGMA user_version=3")
+    service.initialize()
+    assert call(second) == (200, b"ranked 5 -1")
+    better = submit("KIM", b"550:3", 23)
+    assert call(better) == (200, b"ranked 2 5")
+    assert call(second) == (200, b"ranked 5 -1")
+    assert call(submit("Kim", b"549:3", 24)) == (200, b"unranked")
+    for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
+        board = call(route, QUERY_STRING="edition=stv")[1]
+        assert board.count(b">Kim</a>") == 3 and better.split("/")[-2].encode() in board
+        assert second.split("/")[-2].encode() not in board
+    for fmt in ("single-credit", "launcher"):
+        board = call("/leaderboard", QUERY_STRING=f"edition=stv&format={fmt}")[1]
+        assert board.count(b"\tKim\t") == 3
+    assert call("/api/leaderboard", QUERY_STRING="ship=hoga&format=single-credit")[1] == b"TDC1\n550\t3\t1\t2\tKim\n"
     print("Verified placement, previous best, unchanged rank and stable receipts passed.")
 
 
@@ -405,7 +427,61 @@ def check_provisional_scores():
             assert key in board and b">750</td>" in board and call(path + ".tdr")[0] == 200
         else:
             assert key not in board and b">kim</a>" in board.lower()
+    data = tape(events=((25, 0x800, 0, 0), (3050, 0x400, 0, 0)))
+    assert call("/api/replays", data, "Kim", HTTP_X_TERRA_REPORTED_SHIP="4")[0] == 400
+    assert call("/api/replays", data, "Kim", HTTP_X_TERRA_REPORTED_SCORE="800", HTTP_X_TERRA_REPORTED_SHIP="5")[0] == 400
+    code, key = call("/api/replays", data, "Kim", HTTP_X_TERRA_REPORTED_SCORE="800", HTTP_X_TERRA_REPORTED_SHIP="3")
+    assert code == 200
+    def scores(query):
+        return call("/api/leaderboard", QUERY_STRING=query)[1]
+    assert b"800\t3" in scores(mixed + "&ship=hoga") and b"550\t3" in scores(legacy + "&ship=hoga")
+    assert scores(mixed).count(b"\tKim\n") == 4
+    job = json.loads(call("/worker/next", b"", auth=auth)[1])
+    assert job["id"] == key.decode()
+    assert call("/worker/" + job["id"] + "/" + job["lease"], b"450:4", auth=auth)[0] == 204
+    assert b"550\t3" in scores(mixed + "&ship=hoga") and b"450\t4" in scores(mixed + "&ship=oubu")
+    assert scores(mixed).count(b"\tKim\n") == 4
+    unknown = tape(events=((26, 0x800, 0, 0), (3050, 0x400, 0, 0)))
+    assert call("/api/replays", unknown, "Kim", HTTP_X_TERRA_REPORTED_SCORE="9000")[0] == 200
+    assert scores(mixed).count(b"\tKim\n") == 4 and b"9000" not in scores(mixed)
     print("Unverified posting, filters, stable retries, corrected scores and rejected entries passed.")
+
+
+def check_pilot_history():
+    with closing(service.connect()) as db:
+        owner = db.execute("SELECT id FROM pilots WHERE name='Kim'").fetchone()[0]
+        ranked = db.execute("SELECT id FROM runs WHERE pilot_id=? AND status='ranked'", (owner,)).fetchall()
+        hidden = db.execute("SELECT id FROM runs WHERE pilot_id IS NOT ? OR status IN ('failed','unranked')", (owner,)).fetchall()
+    path = "/pilots/" + owner
+    code, history = call(path)
+    assert code == 200 and b"Score history" in history and b"Ship best" in history
+    assert all(row[0].encode() in history for row in ranked)
+    assert all(row[0].encode() not in history for row in hidden)
+    assert path.encode() in call("/leaderboard", QUERY_STRING="edition=stv")[1]
+    assert path.encode() in call("/r/" + ranked[0][0])[1]
+    assert call(path, QUERY_STRING="page=0")[0] == 400
+    assert call("/pilots/" + "0"*32)[0] == 404
+    data = tape(events=((27, 0x800, 0, 0), (3050, 0x400, 0, 0)))
+    headers = dict(HTTP_X_TERRA_GAME_VERSION="0.4.6", HTTP_X_TERRA_UPLOAD_VERSION="0.5.2", HTTP_X_TERRA_REPORTED_SCORE="123")
+    assert call("/api/replays", data, "Kim", HTTP_X_TERRA_GAME_VERSION="latest")[0] == 400
+    code, key = call("/api/replays", data, "Kim", **headers)
+    assert code == 200
+    headers["HTTP_X_TERRA_UPLOAD_VERSION"] = "0.6.0"
+    assert call("/api/replays", data, "Kim", **headers) == (200, key)
+    body = call(path)[1]
+    assert key in body and key + b".tdr" not in body and b"0.4.6" not in body and b"0.5.2" not in body
+    with closing(service.connect()) as db, db:
+        assert tuple(db.execute("SELECT game_version,upload_version FROM runs WHERE id=?", (key.decode(),)).fetchone()) == ("0.4.6","0.5.2")
+        assert db.execute("SELECT game_version FROM runs WHERE id=?", (ranked[0][0],)).fetchone()[0] is None
+        for seq in range(30):
+            db.execute("""INSERT INTO runs(id,flags,fields,tape,created,pilot,pilot_id,ship,status,score)
+                          VALUES(?,1,6000,?,?,'Kim',?,2,'ranked',100)""",
+                       (f"{seq:032x}", data, 2000000001 + seq, owner))
+    first, second = call(path)[1], call(path, QUERY_STRING="page=2")[1]
+    assert b"Older scores" in first and b"Newer scores" in second
+    assert f"{29:032x}".encode() in first and f"{29:032x}".encode() not in second
+    assert f"{0:032x}".encode() not in first and f"{0:032x}".encode() in second
+    print("Public pilot history, ship records, pagination, private versions and legacy uploads passed.")
 
 
 if __name__ == '__main__':
@@ -468,3 +544,4 @@ if __name__ == '__main__':
         service.initialize()
         check_placements()
         check_provisional_scores()
+        check_pilot_history()

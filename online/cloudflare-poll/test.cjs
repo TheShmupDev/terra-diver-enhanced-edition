@@ -7,16 +7,25 @@ const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
 const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a><a href="/games/terra-diver">Terra Diver</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
-  modules:[{type:'ESModule',path:folder+'/worker.js',contents:fs.readFileSync(folder+'/worker.js','utf8')},{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
+  modules:[...['worker.js', 'search.js'].map(file => ({type:'ESModule',path:folder+'/'+file,contents:fs.readFileSync(folder+'/'+file,'utf8')})),{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
     ...['terra-diver-rank-hud.png','terra-diver-logo.png'].map(file=>({type:'Data',path:folder+'/../assets/'+file,contents:fs.readFileSync(folder+'/../assets/'+file)})),
     ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-how-to-play.html','../features.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
+    if (new URL(req.url).pathname === '/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip') return new Response(null, {status: new URL(req.url).search === '?published=1' ? 200 : 404});
     if (new URL(req.url).pathname === '/downloads/terra-diver-updates.txt') return new Response('0.4.5\n');
     if(req.url.startsWith('https://challenges.cloudflare.com/')){
       const token=(await req.formData()).get('response');
       return Response.json({success:token!=='invalid',hostname:token==='wrong-host'?'other.example':'shmupdev.com',action:token==='other-action'?'other':'community_poll'});
+    }
+    const route = new URL(req.url).pathname;
+    const htmlResponse = html => new Response(html, {headers: {'Content-Type': 'text/html'}});
+    if (route.startsWith('/pilots/')) return htmlResponse(previous.replace('<h1>News</h1>', '<h1>Test Pilot</h1>'));
+    if (route.startsWith('/r/')) {
+      const summary = route.endsWith('1') ? '<p><a>Test Pilot</a> · 2,137,490 points · Shiden · Difficulty 4</p>' :
+        route.endsWith('2') ? '<p>Test Pilot · 300 points · <strong>Unverified</strong></p><p>Checking playback. Refresh this page for the result.</p>' : '';
+      return htmlResponse(previous.replace('</main>', '<div class="panel"><p>Enhanced Edition · 5m 42s</p>' + summary + '</div></main>'));
     }
     if (new URL(req.url).pathname === '/games/terra-diver-enhanced-edition') return new Response(null, {status:404});
     if (new URL(req.url).pathname === '/games/terra-diver') {
@@ -37,6 +46,8 @@ async function submit(choice,proof,cookie='',confirm=false) {
    const css = await mf.dispatchFetch(site+'/style.css');
    assert.match(css.headers.get('Content-Type'), /text\/css/);
    assert((await css.text()).includes('color-scheme: light'));
+   const versioned = await mf.dispatchFetch(site+'/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip');
+   assert.equal(versioned.status,200);
    for (const archive of ['/downloads/Terra-Diver-Enhanced-Edition.zip','/downloads/Terra-Diver-Playtest-Kit.zip']) {
     for (const method of ['GET','HEAD']) {
      const redirected = await mf.dispatchFetch(site+archive,{method,redirect:'manual'});
@@ -46,7 +57,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    }
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();
-     assert(html.includes(route === '/poll' ? '<title>Community poll · ShmupDev</title>' : '<title>ShmupDev</title>'));
+     assert(html.includes(route === '/poll' ? '<title>Vote for the next arcade shmup after Mars Matrix | ShmupDev</title>' : '<title>ShmupDev | Native arcade shmups for PC</title>'));
      assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('>TheShmupDev</a>'));
      assert(html.includes('<a href="/">Home</a>') && !html.includes('<a href="/poll">Vote</a>'));
      if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('src="/assets/arcade-replay.webp"') && !html.includes('id="terra-diver-rankings"'));
@@ -60,7 +71,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert.equal(moved.status,308);
    assert.equal(moved.headers.get('Location'),newUrl);
    const gamePage=await (await mf.dispatchFetch(newUrl)).text();
-   for (const fragment of [`<title>${gameTitle}</title>`, fs.readFileSync(folder+'/../terra-diver-heading.html','utf8').trim(), `<a href="/games/terra-diver-enhanced-edition">${gameTitle}</a>`]) {
+   for (const fragment of [`<title>${gameTitle} – Download and setup | ShmupDev</title>`, fs.readFileSync(folder+'/../terra-diver-heading.html','utf8').trim(), `<a href="/games/terra-diver-enhanced-edition">${gameTitle}</a>`]) {
      assert(gamePage.includes(fragment));
    }
    for (const id of ['setup','faq','features','how-to-play']) {
@@ -70,6 +81,29 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert(gamePage.includes('Old rankings'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
    assert(gamePage.includes('<strong>Download</strong>') && gamePage.includes('Include PS1 fourth ship') && gamePage.includes('SLPS-01172'));
+   const sitemap = await (await mf.dispatchFetch(site+'/sitemap.xml')).text();
+   assert(!sitemap.includes('/pilot') && !sitemap.includes('/r/'));
+   for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+     const html = await (await mf.dispatchFetch(match[1])).text();
+     assert(html.includes('rel="canonical" href="' + match[1] + '"'));
+     assert(html.includes('name="description"') && html.includes('content="max-image-preview:large"'));
+     assert.equal(html.match(/property="og:image"/g)?.length, 1);
+     assert(html.includes('content="summary_large_image"') && html.includes('href="/favicon-96.png"'));
+     const image = new URL(html.match(/property="og:image" content="([^"]+)"/)[1]);
+     assert(fs.existsSync(folder+'/public'+image.pathname));
+   }
+   const filtered = await (await mf.dispatchFetch(site+'/leaderboard?edition=stv&ship=toryu&utm_source=social')).text();
+   assert(filtered.includes('content="noindex, follow"') && filtered.includes('href="'+site+'/leaderboard?edition=stv"'));
+   assert(filtered.includes('property="og:url" content="'+site+'/leaderboard?edition=stv&amp;ship=toryu"'));
+   const id = '0'.repeat(31);
+   const ranked = await (await mf.dispatchFetch(site+'/r/'+id+'1')).text();
+   assert(ranked.includes('Test Pilot · 2,137,490 points | Terra Diver replay') && ranked.includes('content="max-image-preview:large"'));
+   for (const path of ['/pilot', '/r/'+id+'0', '/r/'+id+'2']) {
+     const html = await (await mf.dispatchFetch(site+path)).text();
+     assert(html.includes('content="noindex, follow"') && html.includes('property="og:title"'));
+   }
+   const pilot = await (await mf.dispatchFetch(site+'/pilots/'+id+'1?page=2')).text();
+   assert(pilot.includes('Test Pilot – Terra Diver score history – Page 2') && pilot.includes('score-history.jpg'));
    for(const proof of ['','invalid','wrong-host','other-action']) assert.equal((await submit('results',proof)).status,403);
    const get=await submit('results','r1');assert(!get.headers.has('Set-Cookie'));assert((await get.text()).includes('1 total vote'));
    const legacy='__Host-shmup-ballot='+'1'.repeat(32)+'.'+'a'.repeat(64);

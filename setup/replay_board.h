@@ -21,11 +21,13 @@ struct ReplayBoard {
     bool from_cache = false;
 };
 struct RankEstimate {
-    std::vector<uint32_t> rivals;
-    uint32_t personal_best = 0;
-    unsigned place = 0;
+    struct Entry {
+        uint32_t points;
+        unsigned personal_ship; // Zero for another pilot or an unconfirmed ship.
+    };
+    std::vector<Entry> entries; // Edition order, including this pilot's other ships.
     bool from_cache = false;
-    score_notice::Notice record(uint32_t points);
+    score_notice::Notice record(uint32_t points, unsigned ship);
 };
 RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,
                                 const std::string& pilot, bool cached_only = false);

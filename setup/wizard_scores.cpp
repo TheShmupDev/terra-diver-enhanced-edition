@@ -145,7 +145,7 @@ void Wizard::poll_scores() {
                                      header[5] & terra_replay::Arcade ? "stv" : "saturn";
                 try {
                     auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true);
-                    score_notices.push_back(board.record(points));
+                    score_notices.push_back(board.record(points, terra_replay::reported_ship(file)));
                 } catch (const std::exception&) {
                     score_notices.push_back({score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(points).text});
                 }

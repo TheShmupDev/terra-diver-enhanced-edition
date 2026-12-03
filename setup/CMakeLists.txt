@@ -84,6 +84,7 @@ add_executable(terra_check_ps_import EXCLUDE_FROM_ALL ../qa/ps_disc_import.cpp)
 target_link_libraries(terra_check_ps_import PRIVATE terra_disc)
 add_executable(terra_check_upload_permissions EXCLUDE_FROM_ALL
     ../qa/replay_upload_permissions.cpp replay_board.cpp replay_transport.cpp replay_online.cpp preferences.cpp)
+target_include_directories(terra_check_upload_permissions PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(terra_check_upload_permissions PRIVATE SDL3::SDL3)
 add_executable(terra_check_launcher_update EXCLUDE_FROM_ALL
     ../qa/launcher_update.cpp launcher_update.cpp update_install.cpp system_curl.cpp)

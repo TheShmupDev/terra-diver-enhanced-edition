@@ -133,9 +133,34 @@ def rule_summary(row):
     return "Enabled options: " + (", ".join(active) if active else "none")
 
 
+def score_positions(*, all_editions=False, include_pending=False):
+    edition_filter = "" if all_editions else " AND (flags & 65)=?"
+    eligible = "status='ranked'"
+    records = "SELECT * FROM attempts WHERE personal_place=1"
+    if include_pending:
+        eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
+        # Older uploads report points alone. Leave room for one unconfirmed ship
+        # until playback assigns it, within the four places available to a pilot.
+        records = """SELECT * FROM (
+            SELECT *, count(ship) OVER (PARTITION BY edition, owner) AS known_ships
+            FROM attempts WHERE personal_place=1
+        ) WHERE ship IS NOT NULL OR known_ships < 4"""
+    return f"""WITH eligible AS (
+        SELECT id, flags & 65 AS edition, coalesce(pilot_id,lower(pilot)) AS owner, ship, created, status,
+               CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
+        FROM runs WHERE ({eligible}){edition_filter}
+    ), attempts AS (
+        SELECT *, row_number() OVER (PARTITION BY edition, owner, ship
+                                     ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
+        FROM eligible
+    ), records AS ({records}), positions AS (
+        SELECT id, owner, ship, points, row_number() OVER (PARTITION BY edition ORDER BY points DESC,created,id) AS place
+        FROM records
+    )"""
+
+
 def score_query(version, ship, settings, difficulty, include_pending=False):
     conditions = []
-    edition_filter = "" if version == "all" else " AND (flags & 65)=?"
     values = [] if version == "all" else [EDITION_FLAGS[version]]
     if difficulty != "all":
         if difficulty not in DIFFICULTY_LEVELS:
@@ -146,7 +171,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
     if selected.difference(SETTINGS):
         raise ValueError("Unknown replay settings filter.")
     if "original" in selected:
-        conditions.extend(("flags IN (0,1,4,5)", "ship BETWEEN 1 AND 3"))
+        conditions.extend(("flags IN (0,1,4,5)", "runs.ship BETWEEN 1 AND 3"))
     timing = selected.intersection(("slowdown", "no-slowdown"))
     if len(timing) == 1:
         conditions.append("(flags & 32)=?")
@@ -160,26 +185,12 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
         allowed = ",".join(f"'{value:02X}'" for value in range(32) if value & fixes == fixes)
         conditions.append(f"(flags & 64)!=0 AND hex(substr(tape,11,1)) IN ({allowed})")
     if ship != "all":
-        conditions.append("ship=?")
+        conditions.append("runs.ship=?")
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
-    # Pick each pilot's edition record before assigning places, filtering and paging.
-    eligible = "status='ranked'"
-    if include_pending:
-        eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
-    query = f"""WITH eligible AS (
-        SELECT id, flags & 65 AS edition, pilot, coalesce(pilot_id,lower(pilot)) AS owner, created, status,
-               CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
-        FROM runs WHERE ({eligible}){edition_filter}
-    ), attempts AS (
-        SELECT *, row_number() OVER (PARTITION BY edition, owner
-                                     ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
-        FROM eligible
-    ), positions AS (
-        SELECT id, points, row_number() OVER (PARTITION BY edition ORDER BY points DESC,created,id) AS place
-        FROM attempts WHERE personal_place=1
-    ) SELECT id,place,pilot,points AS score,flags,ship,difficulty,status,substr(tape,11,1) AS rules
-      FROM positions JOIN runs USING(id)"""
+    query = score_positions(all_editions=version == "all", include_pending=include_pending) + """
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,status,substr(tape,11,1) AS rules
+        FROM positions JOIN runs USING(id)"""
     return query + where, values
 
 
@@ -308,7 +319,7 @@ def rankings(db, query, *, top_ten=False):
         for row in rows[:100]:
             place = row["place"]
             pilot = html.escape(row["pilot"])
-            path = "/r/" + row["id"]
+            path = "/pilots/" + row["pilot_id"] if row["pilot_id"] else "/r/" + row["id"]
             tip_id = "options-" + row["id"]
             tip = timing_label(row["flags"])
             if row["flags"] & 64:
@@ -350,6 +361,43 @@ def rankings(db, query, *, top_ten=False):
             '<script src="/leaderboard.js" defer></script></div></section>')
 
 
+def pilot_history(db, pilot, query):
+    page_number = parse_qs(query).get("page", ["1"])[0]
+    if not re.fullmatch(r"[1-9][0-9]{0,6}", page_number):
+        raise ValueError("Invalid score history page.")
+    number = int(page_number)
+    rows = db.execute(score_positions(all_editions=True) + """
+        SELECT r.id, r.flags, r.ship, r.status, p.place,
+               strftime('%Y-%m-%d %H:%M', r.created, 'unixepoch') AS uploaded,
+               CASE WHEN r.status='ranked' THEN r.score ELSE r.reported_score END AS points
+        FROM runs r LEFT JOIN positions p ON p.id=r.id
+        WHERE r.pilot_id=? AND r.pilot!='' AND (r.status='ranked' OR
+              (r.status IN ('queued','checking') AND r.reported_score IS NOT NULL))
+        ORDER BY r.created DESC,r.id DESC LIMIT 26 OFFSET ?""", (pilot["id"], (number - 1) * 25)).fetchall()
+    entries = []
+    for row in rows[:25]:
+        pending = row["status"] != "ranked"
+        label = "Unverified" if pending else "Verified"
+        if row["place"]:
+            label = f'Ship best · #{row["place"]}'
+        actions = "" if pending else replay_actions(row["id"], pilot["name"])
+        entries.append(f'<tr><td><a href="/r/{row["id"]}">{row["uploaded"]}</a></td>'
+                       f'<td>{edition_label(row["flags"])}<small>{ship_icon(row["ship"])}{ship_name(row["ship"])}</small></td>'
+                       f'<td class="points">{row["points"]:,}<small>{label}</small></td><td>{actions}</td></tr>')
+    table = ('<div class="score-table-scroll"><table aria-label="Pilot score history"><thead><tr>'
+             '<th>Uploaded (UTC)</th><th>Edition / ship</th><th class="points">Score</th><th aria-label="Replay actions"></th>'
+             '</tr></thead><tbody>' + "".join(entries) + '</tbody></table></div>') if entries else '<p>No scores on this page.</p>'
+    links = []
+    if number > 1:
+        links.append(f'<a href="?page={number - 1}">Newer scores</a>')
+    if len(rows) > 25:
+        links.append(f'<a href="?page={number + 1}">Older scores</a>')
+    paging = '<nav class="filters" aria-label="Score history pages">' + "".join(links) + '</nav>' if links else ""
+    return page(pilot["name"], '<link rel="stylesheet" href="/assets/leaderboard-options.css">'
+                '<section><h2 class="bar">Score history</h2><div class="board">' + table + paging +
+                '<a href="/leaderboard">View leaderboard</a></div></section>')
+
+
 def terra_diver(db, query):
     return page(GAME_TITLE, rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
                 + (ROOT / "features.html").read_text()
@@ -368,16 +416,19 @@ def replay_details(replay_id, row):
     if row["flags"] & 64:
         text += f'<p>{rule_summary(row)}</p>'
     status = row["status"]
+    pilot = html.escape(row["pilot"])
+    if row["pilot_id"] and pilot:
+        pilot = f'<a href="/pilots/{row["pilot_id"]}">{pilot}</a>'
     if status in ("queued", "checking"):
         if row["reported_score"] and row["pilot"]:
-            text += f'<p>{html.escape(row["pilot"])} · {row["reported_score"]:,} points · <strong>Unverified</strong></p>'
+            text += f'<p>{pilot} · {row["reported_score"]:,} points · <strong>Unverified</strong></p>'
         text += '<p>Checking playback. Refresh this page for the result.</p>'
     elif status == "failed":
         text += '<p>Playback could not be verified. This recording is unavailable.</p>'
     elif row["pilot"]:
         points = f'{row["score"]:,} points' if status == "ranked" else "No eligible player-one score"
         ship = ship_name(row["ship"]) if status == "ranked" else ""
-        text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
+        text += f'<p>{pilot} · {points}' + (f' · {ship} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
         text += '<link rel="stylesheet" href="/assets/leaderboard-options.css">'
         text += replay_actions(replay_id)
