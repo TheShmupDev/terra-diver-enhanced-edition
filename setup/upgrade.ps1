@@ -58,7 +58,10 @@ try {
             foreach ($relative in $applied) {
                 $target = Join-Path $InstallDir $relative
                 $previous = Join-Path $backup $relative
-                if ([IO.File]::Exists($previous)) { [IO.File]::Replace($previous, $target, $null) }
+                if ([IO.File]::Exists($previous)) {
+                    # Windows PowerShell converts $null to an empty string for a .NET string parameter.
+                    [IO.File]::Replace($previous, $target, [System.Management.Automation.Language.NullString]::Value)
+                }
                 else { [IO.File]::Delete($target) }
             }
             Start-Process -FilePath $launcher -WorkingDirectory $InstallDir
