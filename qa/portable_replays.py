@@ -23,18 +23,23 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
     pads = ('1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2800:,3000:RIGHT+A,3060:A'
             if arcade else '1450:START,1460:,1670:START,1680:,1850:A,1860:,2050:A,2060:,2290:A,2300:,3000:RIGHT+A,3060:A')
     results = []
-    for action in ('record', 'play'):
+    actions = ['record', 'play']
+    if arcade and not enhanced and not oubu:
+        actions.append('enhanced-play')
+    for action in actions:
         folder = work / (tape.stem + '-' + action)
         folder.mkdir()
         settings = folder / 'settings.ini'
         settings.write_text('[game]\nlanguage = english\nno_slowdown = true\nenhanced_no_slowdown = true\n'
                             'enhanced_bonus_step = false\nenhanced_bonus_cap = true\nenhanced_bomb_stock = true\n'
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
-        if action == 'play':
+        if action != 'record':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
         args = [*command, '--settings', settings, '--out', folder, '--shot', '5400',
                 '--peek', f'{score}:4,{difficulty_word}',
-                '--' + action + '-replay', tape]
+                '--record-replay' if action == 'record' else '--play-replay', tape]
+        if action == 'enhanced-play':
+            args.append('--enhanced')
         if action == 'record':
             args.extend(['--vblanks', '5400', '--input', pads + ',2750:2.A,3950:2.'])
         result = subprocess.run(args, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=150)
@@ -49,7 +54,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
         peek = re.search(rf'^  {score}: ([0-9A-F ]+)$', log, re.MULTILINE)
         assert peek, log[-2000:]
         results.append((peek[1], (folder / 'shot-5400.png').read_bytes()))
-    assert results[0] == results[1], f'{engine.name}: different score state or frame on playback'
+    assert all(result == results[0] for result in results[1:]), f'{engine.name}: different score state or frame on playback'
     assert int(results[0][0].split()[0], 16) > 0, 'Run did not earn a gameplay score'
     data = tape.read_bytes()
     assert int.from_bytes(data[6:10], 'little') == 5400 and data[5] & 4
@@ -80,5 +85,8 @@ if __name__ == '__main__':
         verify(args.stv, args.cartridge, True, root)
         verify(args.stv, args.cartridge, True, root, enhanced=True)
         wrong = subprocess.run([args.saturn, '--cue', args.cue, '--headless', '--play-replay', root / 'arcade.tdr'],
+                               cwd=root, capture_output=True)
+        assert wrong.returncode == 2 and b'matching edition' in wrong.stderr
+        wrong = subprocess.run([args.stv, '--cartridge', args.cartridge, '--headless', '--play-replay', root / 'enhanced.tdr'],
                                cwd=root, capture_output=True)
         assert wrong.returncode == 2 and b'matching edition' in wrong.stderr

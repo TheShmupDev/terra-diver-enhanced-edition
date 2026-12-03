@@ -117,7 +117,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     if inspect_stage:
         ranges.extend(f'{address:08X}:{width}' for address, width in PILOT_PROBES)
     marker = folder / f'shot-{fields}.png'
-    shots = ','.join(map(str, sorted({fields, *picture_fields})))
+    requested = {fields, *picture_fields}
+    shots = 'all' if len(requested) == fields and min(requested) == 1 else ','.join(map(str, sorted(requested)))
     settings = '-'
     if picture_fields:
         settings = folder / 'original-video.ini'
@@ -292,11 +293,12 @@ def compare(args):
     data = args.replay.read_bytes()
     # Both editions can use the English translation and locally scripted inputs.
     # The comparison cartridge always runs with the stock bomb rules.
-    enhanced = data[:5] == b'TDRP\x02'
-    allowed_flags = 0x01 | 0x04 | 0x80 | (0x40 if enhanced else 0)
-    if (len(data) < (15 if enhanced else 14) or data[:4] != b'TDRP' or data[4] not in (1, 2)
-            or not data[5] & 1 or bool(data[5] & 0x40) != enhanced or data[5] & ~allowed_flags):
+    enhanced_tape = data[:5] == b'TDRP\x02'
+    allowed_flags = 0x01 | 0x04 | 0x80 | (0x40 if enhanced_tape else 0)
+    if (len(data) < (15 if enhanced_tape else 14) or data[:4] != b'TDRP' or data[4] not in (1, 2)
+            or not data[5] & 1 or bool(data[5] & 0x40) != enhanced_tape or data[5] & ~allowed_flags):
         raise ValueError('Choose an ST-V or Enhanced replay with original timing and the three Sega ships.')
+    enhanced = enhanced_tape or getattr(args, 'enhanced', False)
     fields = int.from_bytes(data[6:10], 'little')
     picture_fields = set()
     for start, end, step in getattr(args, 'picture_range', ()):
@@ -342,7 +344,7 @@ def compare(args):
                 original=scene_at(reference_sample), native=scene_at(native.picture_samples[first]))
 
     if enhanced:
-        report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
+        report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10] if enhanced_tape else 0)
     result = json.dumps(report, indent=2)
     print(result)
     if args.output:
@@ -368,6 +370,8 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'bios', 'rom', 'binary', 'cartridge', 'replay'):
         cli.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
+    cli.add_argument('--enhanced', action='store_true',
+                     help='play a stock arcade tape in Enhanced with its recorded rules')
     gate = cli.add_mutually_exclusive_group()
     gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
     gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',
