@@ -173,7 +173,7 @@ def check():
         db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
     for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
         filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
-        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and b'Difficulty 4 (Arcade default)' in filtered
+        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)</small>'.encode() in filtered
         assert ranked not in call(route, QUERY_STRING='edition=stv&difficulty=5')[1]
     assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
         b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')

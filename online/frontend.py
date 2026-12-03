@@ -319,9 +319,9 @@ def rankings(db, query, *, top_ten=False):
             download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
                         f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
-                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · {edition_label(row["flags"])} · {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
+                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
                            f'<td class="points">{row["score"]:,}</td><td>{watch} {download}</td></tr>')
-        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Edition rank</th><th>Pilot / ship / edition</th>'
+        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
                    '<th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
     elif verified_only or settings or ship != "all" or difficulty != "all":
