@@ -8,9 +8,6 @@ import poll
 
 ROOT = Path(__file__).parent
 GAME_TITLE = "Terra Diver Enhanced Edition"
-DOWNLOAD_ICON = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-                 '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>')
 ASSETS = {
     **{f"/assets/{key}-icon.png": "image/png" for key in ("toryu", "shiden", "hoga", "oubu")},
     "/assets/leaderboard-options.css": "text/css",
@@ -30,12 +27,18 @@ ASSETS = {
 }
 
 
-def watch_link(replay_id, pilot=""):
-    label = f"Watch {html.escape(pilot)} in Terra Diver" if pilot else "Watch replay in Terra Diver"
-    return (f'<a class="replay-watch" href="terradiver://watch/{replay_id}" aria-label="{label}" title="{label}">'
-            '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false">'
-            '<circle cx="22" cy="22" r="12" fill="none" stroke="currentColor" stroke-width="2"/>'
-            '<path d="M19 16v12l9-6z" fill="currentColor"/></svg></a>')
+def replay_actions(replay_id, pilot=""):
+    pilot = html.escape(pilot)
+    watch = f"Watch {pilot} in Terra Diver" if pilot else "Watch replay in Terra Diver"
+    download = f"Replay download for {pilot}" if pilot else "Download replay"
+    svg = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+    return ('<span class="replay-actions">'
+            f'<a class="replay-watch" href="terradiver://watch/{replay_id}" aria-label="{watch}" title="{watch}">{svg}'
+            '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>'
+            '<path d="M10 7.5v9l6.5-4.5z" fill="currentColor"/></svg></a>'
+            f'<a class="replay-download" href="/r/{replay_id}.tdr" aria-label="{download}" title="Download replay">{svg}'
+            '<path d="M12 2.5v12m-4.5-4.5 4.5 4.5 4.5-4.5M2.5 16v5.5h19V16" fill="none" '
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span>')
 
 
 def page(title, body):
@@ -315,12 +318,10 @@ def rankings(db, query, *, top_ten=False):
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
             pending = row["status"] != "ranked"
             badge = ' <span class="unverified-badge">Unverified</span>' if pending else ""
-            watch = "" if pending else watch_link(row["id"], row["pilot"])
-            download = ("" if pending else f'<a href="{path}.tdr" class="replay-download" title="Download replay" '
-                        f'aria-label="Replay download for {pilot}">{DOWNLOAD_ICON}</a>')
+            actions = "" if pending else replay_actions(row["id"], row["pilot"])
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
                            f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
-                           f'<td class="points">{row["score"]:,}</td><td>{watch} {download}</td></tr>')
+                           f'<td class="points">{row["score"]:,}</td><td>{actions}</td></tr>')
         results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
                    '<th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
@@ -378,8 +379,8 @@ def replay_details(replay_id, row):
         ship = ship_name(row["ship"]) if status == "ranked" else ""
         text += f'<p>{html.escape(row["pilot"])} · {points}' + (f' · {ship} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}' if ship else '') + '</p>'
     if status in ("shared", "unranked", "ranked"):
-        text += watch_link(replay_id) + " "
-        text += f'<a class="action" href="/r/{replay_id}.tdr" aria-label="Download replay" title="Download replay">{DOWNLOAD_ICON}</a>'
+        text += '<link rel="stylesheet" href="/assets/leaderboard-options.css">'
+        text += replay_actions(replay_id)
         text += '<p>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again. You can also copy this link and choose <strong>Replays → Import copied link</strong> in the launcher.</p>'
     if status != "failed":
         text += '<button id="copy">Copy link</button><output></output><script src="/share.js"></script>'

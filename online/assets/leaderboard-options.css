@@ -55,9 +55,9 @@
 .board-filters fieldset { margin: 0; padding: .4rem .65rem; border: 1px solid var(--line); }
 .board-filters legend { font-weight: bold; }
 .board-filters fieldset label { display: flex; gap: .4rem; align-items: center; font-weight: normal; }
-.replay-watch { display: inline-flex; vertical-align: middle; }
-#rankings td:last-child { white-space: nowrap; }
-.replay-download { display: inline-grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; vertical-align: middle; }
+.replay-actions { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.replay-actions a { display: grid; place-items: center; width: 44px; height: 44px; }
+.replay-actions svg { display: block; }
 #board-filter-dialog { max-height: calc(100dvh - 2rem); overflow: auto; }
 
 .board-results { overflow: auto; overscroll-behavior-x: contain; }
