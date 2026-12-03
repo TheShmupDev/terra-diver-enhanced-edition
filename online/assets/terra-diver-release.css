@@ -26,3 +26,21 @@
 @media (max-width: 600px) {
     .release-story { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+.platform-download { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; font-size: 0; }
+.platform-download legend { padding: 0; margin-bottom: .35rem; font-size: .9375rem; font-weight: bold; }
+.platform-download > input {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+}
+.platform-download label {
+    display: inline-block; padding: .45rem .7rem; background: var(--cta); color: var(--ink);
+    border: 1px solid var(--line); font-size: .9375rem; cursor: pointer;
+}
+.platform-download label ~ label { border-left: 0; }
+.platform-download input:checked + label { background: var(--header); color: white; font-weight: bold; }
+.platform-download input:focus-visible + label { outline: 2px dashed var(--ink); outline-offset: 2px; position: relative; }
+.platform-download > div { display: none; margin-top: .65rem; font-size: 1rem; }
+.platform-download small { display: block; margin-top: .25rem; }
+#download-windows:checked ~ .windows-package,
+#download-macos:checked ~ .macos-package,
+#download-linux:checked ~ .linux-package { display: block; }

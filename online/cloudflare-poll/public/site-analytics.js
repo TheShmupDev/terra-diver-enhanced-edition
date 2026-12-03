@@ -104,8 +104,9 @@
     });
     document.addEventListener('click', event => {
         const link = event.target.closest?.('a[download]');
-        if (active && choice === 'allow' && link?.href === location.origin + '/downloads/Terra-Diver-Enhanced-Edition.zip') {
-            gtag('event', 'file_download', {file_name: 'Terra-Diver-Enhanced-Edition.zip', file_extension: 'zip'});
+        if (active && choice === 'allow' && link?.origin === location.origin && link.closest('.platform-download')) {
+            const filename = link.pathname.split('/').pop();
+            gtag('event', 'file_download', {file_name: filename, file_extension: filename.split('.').slice(1).join('.')});
         }
     });
     panel.hidden = choice !== null;
