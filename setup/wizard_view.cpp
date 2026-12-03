@@ -65,7 +65,7 @@ void Wizard::update_controls(bool other_work) {
         if (update.state == State::Failed) body_text(update.message, error_color);
         ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
         if (upgrade_button(update.state == State::Available ? "Upgrade" : "Retry update") &&
-            (page != Page::Picture || save_options())) update.upgrade();
+            save_options()) update.upgrade();
         ImGui::EndDisabled();
     } else if (page == Page::Files && !choosing_path && update.state != State::Unpackaged) {
         if (update.state == State::Checking) body_text("Checking for updates…", muted);
@@ -113,7 +113,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Leaderboards, "Leaderboards"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
-                            {Page::Picture, "Picture & sound"},
+                            {Page::Graphics, "Graphics"}, {Page::Sound, "Sound"},
                             {Page::Replays, "Replays"}, {Page::Files, "Files"}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
@@ -153,7 +153,7 @@ void Wizard::draw(SDL_Texture* logo) {
         }
     }
     ImGui::PopStyleVar(2);
-    if (destination != page && (page != Page::Picture || save_options())) {
+    if (destination != page && save_options()) {
         show_page(destination);
     }
     ImGui::Dummy({0, 5});
@@ -168,7 +168,8 @@ void Wizard::draw(SDL_Texture* logo) {
     else switch (page) {
     case Page::Files: files_page(); break;
     case Page::Controls: controls_page(); break;
-    case Page::Picture: picture_page(); break;
+    case Page::Graphics: graphics_page(); break;
+    case Page::Sound: sound_page(); break;
     case Page::Ready: ready_page(); break;
     case Page::GameSettings: game_settings_page(); break;
     case Page::Pilot:

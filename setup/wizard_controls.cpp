@@ -163,7 +163,7 @@ void Wizard::handle_event(const SDL_Event &e) {
         pad_mode = false;
     if (e.type == SDL_EVENT_QUIT ||
         (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
-        if (!dialog_open() && (page != Page::Picture || save_options())) {
+        if (!dialog_open() && save_options()) {
             quit_requested = true;
             progress.cancel = true;
         }

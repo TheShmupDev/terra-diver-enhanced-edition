@@ -7,6 +7,7 @@ struct VolumeControl {
     const char* label;
     int initial;
 };
+inline constexpr VolumeControl master{"volume", "Master volume", 85};
 inline constexpr VolumeControl controls[Count] = {
     {"music_volume", "Background music", 100},
     {"effects_volume", "Sound effects", 100},

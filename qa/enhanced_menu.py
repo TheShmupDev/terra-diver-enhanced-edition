@@ -19,7 +19,7 @@ def check(binary, cartridge):
         fifo = work / 'keys'
         os.mkfifo(fifo)
         settings = work / 'settings.ini'
-        settings.write_text('[display]\nvsync = off\n')
+        settings.write_text('[display]\nvsync = off\n[audio]\nvolume = 85\n')
         log = work / 'game.log'
         env = {**os.environ, 'SDL_VIDEO_DRIVER': 'dummy', 'SDL_AUDIO_DRIVER': 'dummy',
                'SDL_RENDER_DRIVER': 'software', 'TERRA_QA_CONTROLLERS': str(fifo),
@@ -61,7 +61,7 @@ def check(binary, cartridge):
                         press(R)  # Undoing the change also removes the restart shortcut.
                 press(R)
                 wait_for('Cabinet ready on refresh')
-                press(ESC, *([DOWN] * 5), ENTER, *([DOWN] * 4))  # First bomb fix.
+                press(ESC, *([DOWN] * 5), ENTER, *([DOWN] * 3))  # First bomb fix.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'
@@ -75,9 +75,14 @@ def check(binary, cartridge):
                 assert values() == (False, True, True, True, False)
                 press(ENTER, DOWN, DOWN, LEFT)  # Restore bonus steps, turn off extra bomb stock.
                 assert values() == (True, True, False, True, False)
-                press(*([UP] * 4), LEFT)  # Opt out of the default Saturn music mix.
+                press(ESC, DOWN, DOWN, ENTER)  # Sound opens on Master volume.
+                press(LEFT)
+                config = configparser.ConfigParser()
+                config.read(settings)
+                assert config.getint('audio', 'volume') == 84
+                press(UP, UP, LEFT)  # Soundtrack mix is just above Restart to apply.
                 assert values() == (True, True, False, False, False)
-                press(*([DOWN] * 4), RIGHT)
+                press(ESC, UP, UP, ENTER, *([DOWN] * 5), RIGHT)
                 assert values() == (True, True, True, False, False)
                 # Use the controller's top face button without leaving the setting.
                 for event in [b'+', b'b']:
@@ -85,7 +90,7 @@ def check(binary, cartridge):
                     time.sleep(.12)
                 wait_for('Cabinet ready on refresh', count=2)
                 assert values() == (True, True, True, False, False)
-                press(ESC, *([DOWN] * 5), ENTER, *([DOWN] * 6), LEFT)
+                press(ESC, *([DOWN] * 5), ENTER, *([DOWN] * 5), LEFT)
                 assert values() == (True, True, False, False, False)
                 press(ESC, ENTER, UP, ENTER)  # Return to Game settings and apply the change.
                 wait_for('Cabinet ready on refresh', count=3)

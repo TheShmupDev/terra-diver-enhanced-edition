@@ -13,11 +13,32 @@ static void setting_label(const char *name) {
     ImGui::SetNextItemWidth(-1);
 }
 
-void Wizard::picture_page() {
+void Wizard::graphics_page() {
     terra_menu::option_row("Window", window_mode, terra_window::names);
+    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     const char *filters[] = {"Off", "Lottes", "Royale"};
     terra_menu::option_row("TV filter", crt, filters);
-    setting_label("Master volume");
+    const char *sync[] = {"Off", "On", "Adaptive"};
+    terra_menu::option_row("VSync", vsync, sync);
+#ifdef _WIN32
+    const char *reflex_options[] = {"Off", "On", "Boost"};
+    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
+#endif
+    if (has_saturn)
+        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
+    if (has_arcade)
+        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
+    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
+        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
+
+    ImGui::Spacing();
+    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
+    terra_menu::option_row("Rank HUD", rank, ranks);
+    terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
+}
+
+void Wizard::sound_page() {
+    setting_label(terra_audio::master.label);
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
@@ -32,25 +53,14 @@ void Wizard::picture_page() {
     bool music = preferences.get("audio", "menu_music", "true") == "true";
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
+    if (has_arcade) {
+        const auto& track = enhanced::soundtrack;
+        int mix = preferences.get("game", track.key, track.initial ? "true" : "false") == "true";
+        if (terra_menu::option_row(track.label, mix, enhanced::music_mixes))
+            save_preference("game", track.key, mix ? "true" : "false");
+    }
     if (!feedback.empty())
         body_text(feedback, muted);
-    ImGui::Spacing();
-    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
-    const char *sync[] = {"Off", "On", "Adaptive"};
-    terra_menu::option_row("Rank HUD", rank, ranks);
-    terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
-    terra_menu::option_row("Screen sync", vsync, sync);
-#ifdef _WIN32
-    const char *reflex_options[] = {"Off", "On", "Boost"};
-    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
-#endif
-    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
-    if (has_saturn)
-        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
-    if (has_arcade)
-        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
-    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
-        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
 }
 
 void Wizard::play_enhanced_button() {

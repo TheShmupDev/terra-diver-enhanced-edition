@@ -16,7 +16,7 @@ static std::string menu_help(MenuId id) {
     case M_STAGE: return "Choose one of the six campaign stages.";
     case M_SECTION: return "Begin at the stage entrance or go directly to its boss.";
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
-    case M_SATURN_MUSIC: return "Use the Saturn music volume mix during play. Restart to apply changes.";
+    case M_SATURN_MUSIC: return "Choose the in-game music mix for Enhanced Edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
@@ -106,7 +106,7 @@ static void draw_menu() {
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
     const char* title = practise_screen ? "Practise setup" :
-                        game_options ? menu_label(M_GAME_OPTIONS) : g_video_options ? menu_label(M_VIDEO) :
+                        settings_page ? menu_label(*settings_page) :
                         player_state::practising ? "Practise paused" : "Pause menu";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);
     const auto* pad = controls::last_pad ? open_pad(controls::last_pad) : nullptr;
@@ -139,7 +139,7 @@ static void draw_menu() {
                                           (practise_options.boss ? " boss" : "") : menu_label(r.id);
         menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
-            const bool sub = r.id == M_VIDEO || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;

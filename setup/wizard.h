@@ -37,7 +37,7 @@ struct Paths {
 Paths setup_paths();
 
 using Game = game_download::Media;
-enum class Page { Files, Controls, Picture, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -201,7 +201,8 @@ struct Wizard {
     bool poll_running_game();
     void files_page();
     void controls_page();
-    void picture_page();
+    void graphics_page();
+    void sound_page();
     void ready_page();
     void game_settings_page();
     void play_enhanced_button();
