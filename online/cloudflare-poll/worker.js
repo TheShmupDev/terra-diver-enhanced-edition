@@ -10,6 +10,8 @@ import howToPlay from '../terra-diver-how-to-play.html';
 import gameFeatures from '../features.html';
 import rankHud from '../assets/terra-diver-rank-hud.png';
 import rankStyle from '../assets/rank-hud.css';
+import platformDownload from '../terra-diver-download.html';
+import platformScript from '../assets/terra-diver-download.js';
 import releaseStory from '../terra-diver-release.html';
 import releaseStyle from '../assets/terra-diver-release.css';
 import {gamePath, metadata, searchHead, sitemap} from './search.js';
@@ -131,21 +133,26 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
-        // Keep pre-publication misses out of the cache used for published packages.
-        if (/^\/downloads\/v\d+\.\d+\.\d+\/Terra-Diver-Enhanced-Edition(?:\.zip|-Mac-Apple-Silicon\.dmg|-Windows-x64\.exe|-Linux-x64\.(?:deb|tar\.gz))$/.test(url.pathname) &&
-            (request.method === 'GET' || request.method === 'HEAD')) {
-            const asset = new URL(url);
-            asset.search = '?published=1';
-            return fetch(new Request(asset, request), {cf: {cacheTtlByStatus: {'404': -1}}});
-        }
-        // Older bookmarks and the current download both resolve to the published release.
-        if (['/downloads/Terra-Diver-Enhanced-Edition.zip', '/downloads/Terra-Diver-Playtest-Kit.zip'].includes(url.pathname) &&
-            (request.method === 'GET' || request.method === 'HEAD')) {
+        const releaseFile = /^\/downloads\/(?:(v\d+\.\d+\.\d+)\/)?(Terra-Diver-Enhanced-Edition(?:\.zip|-Mac-Apple-Silicon\.dmg|-Windows-x64\.exe|-Linux-x64\.(?:deb|tar\.gz)))$/.exec(url.pathname);
+        const legacyZip = url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip';
+        if ((releaseFile || legacyZip) && ['GET', 'HEAD'].includes(request.method)) {
+            if (releaseFile?.[1]) {
+                // Keep pre-publication misses out of the cache used for published packages.
+                const asset = new URL(url);
+                asset.search = '?published=1';
+                return fetch(new Request(asset, request), {cf: {cacheTtlByStatus: {'404': -1}}});
+            }
+            const filename = releaseFile?.[2] ?? 'Terra-Diver-Enhanced-Edition.zip';
             const manifest = await fetch(new URL('/downloads/terra-diver-updates.txt', url), {cache: 'no-store'});
             const version = manifest.ok && (await manifest.text()).split('\n', 1)[0].trim();
-            if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return fetch(request);
-            const archive = new URL(`/downloads/v${version}/Terra-Diver-Enhanced-Edition.zip`, url);
-            return new Response(null, {status: 307, headers: {Location: archive.href, 'Cache-Control': 'no-store'}});
+            if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
+                if (filename.endsWith('.zip')) return fetch(request);
+                return new Response('The current installer is temporarily unavailable. Please try again shortly.', {
+                    status: 503, headers: {'Cache-Control': 'no-store', 'Retry-After': '60'}
+                });
+            }
+            const target = new URL(`/downloads/v${version}/${filename}`, url);
+            return new Response(null, {status: 307, headers: {Location: target.href, 'Cache-Control': 'no-store'}});
         }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
             return new Response(request.method === 'HEAD' ? null : siteStyle, {
@@ -158,6 +165,9 @@ const pollWorker = {
         }
         if (url.pathname === '/assets/rank-hud.css') {
             return new Response(request.method === 'HEAD' ? null : rankStyle, {headers: {'Content-Type': 'text/css'}});
+        }
+        if (url.pathname === '/assets/terra-diver-download.js') {
+            return new Response(request.method === 'HEAD' ? null : platformScript, {headers: {'Content-Type': 'text/javascript'}});
         }
         if (url.pathname === '/assets/terra-diver-release.css') {
             return new Response(request.method === 'HEAD' ? null : releaseStyle, {headers: {'Content-Type': 'text/css'}});
@@ -290,7 +300,7 @@ export default {
                 .replace("img-src 'self'", "img-src 'self' https://*.google-analytics.com https://www.googletagmanager.com"));
         }
         if (home) {
-            rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory))
+            rewriter.on('article#terra-diver-rankings, article#terra-diver-release', replaceHtml(releaseStory.replace('<!-- platform-download -->', platformDownload)))
                 .on('section#ethos', replaceHtml(homeEthos))
                 .on('main > h1', {element(el) { el.setInnerContent('ShmupDev'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
@@ -300,7 +310,7 @@ export default {
         }
         if (game) {
             rewriter.on('main > h1', replaceHtml(gameHeading.trim()))
-                .on('section#setup', replaceHtml(gameGuide))
+                .on('section#setup', replaceHtml(gameGuide.replace('<!-- platform-download -->', platformDownload)))
                 .on('section#faq', {element(el) { el.remove(); }})
                 .on('section#features', replaceHtml(gameFeatures))
                 .on('section#how-to-play', replaceHtml(howToPlay));

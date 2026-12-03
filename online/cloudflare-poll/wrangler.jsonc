@@ -13,6 +13,6 @@
   },
   "durable_objects": { "bindings": [{ "name": "BALLOTS", "class_name": "BallotBox" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BallotBox"] }],
-  "rules": [{ "type": "Text", "globs": ["**/*.client.txt", "**/terra-diver-release.html", "**/terra-diver-release.css", "**/features.html", "**/privacy.html", "**/home-ethos.html", "**/terra-diver-heading.html", "**/terra-diver-guide.html", "**/terra-diver-how-to-play.html", "**/style.css", "**/rank-hud.css"], "fallthrough": false },
+  "rules": [{ "type": "Text", "globs": ["**/*.client.txt", "**/terra-diver-release.html", "**/terra-diver-release.css", "**/features.html", "**/privacy.html", "**/home-ethos.html", "**/terra-diver-heading.html", "**/terra-diver-guide.html", "**/terra-diver-download.html", "**/terra-diver-download.js", "**/terra-diver-how-to-play.html", "**/style.css", "**/rank-hud.css"], "fallthrough": false },
             { "type": "Data", "globs": ["**/terra-diver-rank-hud.png", "**/terra-diver-logo.png"], "fallthrough": false }]
 }

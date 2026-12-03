@@ -12,6 +12,7 @@ ASSETS = {
     **{f"/assets/{key}-icon.png": "image/png" for key in ("toryu", "shiden", "hoga", "oubu")},
     "/assets/leaderboard-options.css": "text/css",
     "/assets/rank-hud.css": "text/css",
+    "/assets/terra-diver-download.js": "text/javascript",
     "/assets/terra-diver-release.css": "text/css",
     "/assets/terra-diver-logo.png": "image/png",
     "/assets/terra-diver.webp": "image/webp",
@@ -398,14 +399,18 @@ def pilot_history(db, pilot, query):
                 '<a href="/leaderboard">View leaderboard</a></div></section>')
 
 
+def download_section(template):
+    return (ROOT / template).read_text().replace("<!-- platform-download -->", (ROOT / "terra-diver-download.html").read_text())
+
+
 def terra_diver(db, query):
-    return page(GAME_TITLE, rankings(db, query, top_ten=True) + (ROOT / "terra-diver-guide.html").read_text()
+    return page(GAME_TITLE, rankings(db, query, top_ten=True) + download_section("terra-diver-guide.html")
                 + (ROOT / "features.html").read_text()
                 + (ROOT / "terra-diver-how-to-play.html").read_text())
 
 
 def homepage(db, voter):
-    home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", (ROOT / "terra-diver-release.html").read_text())
+    home = (ROOT / "home.html").read_text().replace("<!-- terra-diver-release -->", download_section("terra-diver-release.html"))
     home = home.replace("<!-- home-ethos -->", (ROOT / "home-ethos.html").read_text())
     return page("Home", home + poll.section(db, voter))
 

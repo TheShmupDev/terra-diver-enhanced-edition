@@ -281,7 +281,11 @@ def check():
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
-    assert b'href="https://shmupdev.com/downloads/Terra-Diver-Enhanced-Edition.zip"' in game
+    for page in (game, news):
+        assert page.count(b'class="platform-download"') == 1
+        for suffix in (b'Windows-x64.exe', b'Mac-Apple-Silicon.dmg', b'Linux-x64.deb', b'Linux-x64.tar.gz'):
+            assert b'/downloads/Terra-Diver-Enhanced-Edition-' + suffix + b'" download' in page
+        assert b'/downloads/Terra-Diver-Enhanced-Edition.zip' not in page
     with closing(service.connect()) as db, db:
         db.execute("DELETE FROM runs WHERE pilot LIKE 'Pilot %'")
         db.execute('DELETE FROM runs WHERE id=?', (sat,))

@@ -4,13 +4,13 @@
 
 Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher includes Enhanced Edition, ST-V Arcade and Sega Saturn.
 
-[Official website](https://shmupdev.com/games/terra-diver-enhanced-edition) · [Download Terra Diver Enhanced Edition](https://shmupdev.com/downloads/Terra-Diver-Enhanced-Edition.zip) · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)
+[Official website](https://shmupdev.com/games/terra-diver-enhanced-edition) · [Download Terra Diver Enhanced Edition](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
 ## Getting started
 
-Extract the download and install Terra Diver Enhanced Edition. Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
+Download and install the package for your platform. Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
 
 ## Arcade scoring fixes
 
