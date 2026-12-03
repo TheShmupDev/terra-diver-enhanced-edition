@@ -14,7 +14,7 @@ ST-V Arcade and Terra Diver Enhanced Edition now clear Stages 1–4 on the same 
 | Stage 4 pictures matching all 78,848 RGB pixels | 0 / 46 | 45 / 46 | 46 sampled |
 | Stage 5 pictures matching all 78,848 RGB pixels | 0 / 17 | 15 / 17 | 17 sampled |
 
-The picture comparison samples every 300 refreshes, beginning 60 refreshes after each stage entry and ending before the first different award. The previous credit had already ended. Both current editions differ from JUET by 708 pixels across the 63 pictures. At Stage 5 update 5,108, both score counters reach 1,479,040. The port awards it on refresh 64,720, one refresh early. The first different point total follows six awards later.
+The picture comparison samples every 300 refreshes, beginning 60 refreshes after each stage entry and ending before the first different award. The previous credit had already ended. Both current editions differ from JUET by 708 pixels across the 63 pictures. Stage 5 update 5,104 is the first to arrive early, at refresh 64,714 in the port and 64,715 in JUET. On update 5,105 the port latches fire held while JUET reads it released. At update 5,108, both score counters reach 1,479,040. The port awards it on refresh 64,720, one refresh early. The first different point total follows six awards later.
 
 The master SH-2 now uses its live instruction timing for the scene-number bounds check in JUET's resident dispatcher. The SCU also publishes cartridge texture writes in the groups visible in the JUET trace. During the Stage 5 ship upload, the first service delivered 17 halfwords, the next delivered 16, and the service starts were 127 SH-2 clocks apart. The two halves of one texture word can therefore become visible to VDP1 on different visits.
 
