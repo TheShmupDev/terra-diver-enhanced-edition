@@ -18,6 +18,10 @@ foreach(i RANGE ${last})
     string(APPEND entries "    {${number}, ${bytes}, \"${mode}\", ${index}, \"${sha1}\"},\n")
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/tracks.inc" CONTENT "${entries}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" release_version LIMIT_COUNT 1)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/release_version.h"
+     CONTENT "#pragma once\ninline constexpr char terra_version[] = \"${release_version}\";\n")
 include(FetchContent)
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
@@ -51,7 +55,7 @@ add_custom_command(OUTPUT "${regular_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${regular}" "-DOUTPUT=${regular_header}" -DNAME=inter_regular -P "${runtime}/embed.cmake"
     DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
 add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
-    main.cpp game_download.cpp preferences.cpp system_curl.cpp
+    main.cpp launcher_update.cpp update_install.cpp game_download.cpp preferences.cpp system_curl.cpp
     replay_board.cpp replay_transport.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp

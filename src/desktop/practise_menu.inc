@@ -19,8 +19,22 @@ static const PractiseRow* practise_row(MenuId id) {
     for (const auto& row : practise_rows) if (row.id == id) return &row;
     return nullptr;
 }
+static const terra_audio::VolumeControl* volume_control(MenuId id) {
+    if (id < M_MUSIC_VOLUME || id > M_MENU_VOLUME) return nullptr;
+    return &terra_audio::controls[id - M_MUSIC_VOLUME];
+}
 static void step_number(MenuId id, int delta) {
-    if (id == M_SLOT) step_slot(delta);
+    if (const auto* control = volume_control(id)) {
+        const int previous = g_settings.number("audio", control->key);
+        const int level = std::clamp(previous + delta, 0, 100);
+        if (level == previous) return;
+        g_settings.set("audio", control->key, std::to_string(level));
+        if (host_settings_save()) load_audio_mix(g_settings);
+        else {
+            g_settings.set("audio", control->key, std::to_string(previous));
+            host_notify("Could not save volume", "Check write access to the settings file.");
+        }
+    } else if (id == M_SLOT) step_slot(delta);
     else if (const auto* row = practise_row(id)) {
         int& value = practise_options.*row->value;
         const int max = id == M_BOMBS ? practise::max_bombs() : row->max;
@@ -28,7 +42,7 @@ static void step_number(MenuId id, int delta) {
         value = row->min + (value - row->min + delta % size + size) % size;
     }
 }
-static bool large_range(MenuId id) { return id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }
+static bool large_range(MenuId id) { return volume_control(id) || id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }
 static bool practise_available() {
     return player_state::available() && !sat_resuming() && !practise::preparing() &&
            (practise::phase != practise::Phase::Off || player_state::practising ||

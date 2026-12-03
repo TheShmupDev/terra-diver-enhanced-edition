@@ -1,6 +1,7 @@
 // Golden hashes cover both interleaved PCM channels from the Beetle Saturn
 // SCSP, after the same 27/32 output scaling as the game's native backend.
 #include "sound.h"
+#include "audio_mix.h"
 #include "state.h"
 #include <initializer_list>
 #include <cstdio>
@@ -168,5 +169,44 @@ int main() {
         std::fprintf(stderr, "CD stereo routing: %d %d\n", stereo[0], stereo[1]);
         return 1;
     }
-    std::puts("SCSP reference audio, state restoration and CD stereo routing passed.");
+    terra_audio::music = 50;
+    terra_audio::effects = 0;
+    scsp_sample(16000, -8000, stereo);
+    if (stereo[0] != 6750 || stereo[1] != -3375) return 1;
+
+    // Two sustained voices, panned apart. Reassign their sequence players
+    // while sounding, as the driver does when it reuses a slot.
+    scsp_reset();
+    reg(0x400, 0x20f);
+    for (int i = 0; i < 64; ++i) {
+        g_sound_ram[2 * i] = 0x40;
+        g_sound_ram[2 * i + 1] = 0;
+    }
+    for (int slot = 0; slot < 2; ++slot) {
+        reg(slot * 32 + 6, 48);
+        reg(slot * 32 + 12, 0x100); // Direct PCM.
+        reg(slot * 32 + 22, slot ? 0xef00 : 0xff00);
+        reg(slot * 32, 0x1820);
+    }
+    g_sound_ram[0x8006] = 14;
+    g_sound_ram[0x8046] = 2;
+    auto check_mix = [&](int music, int effects, int left, int right) {
+        terra_audio::music = music;
+        terra_audio::effects = effects;
+        scsp_sample(0, 0, stereo);
+        if (stereo[0] != left || stereo[1] != right) {
+            std::fprintf(stderr, "Mix %d/%d: got %d,%d expected %d,%d\n",
+                         music, effects, stereo[0], stereo[1], left, right);
+            std::exit(1);
+        }
+    };
+    check_mix(100, 100, 13824, 13824);
+    check_mix(0, 100, 0, 13824);
+    check_mix(100, 0, 13824, 0);
+    check_mix(25, 50, 3456, 6912);
+    check_mix(0, 0, 0, 0);
+    g_sound_ram[0x8006] = 0;
+    g_sound_ram[0x8046] = 14;
+    check_mix(25, 50, 6912, 3456);
+    std::puts("SCSP reference audio, state restoration, CD and independent channel levels passed.");
 }

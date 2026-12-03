@@ -12,9 +12,10 @@
  //   Copyright (c) ElSemi, R. Belmont (thanks-to kingshriek), BSD-3-Clause;
  //   the licence's text is in THIRD_PARTY.md at the root of saturn-recomp.
  // These follow Mednafen: the timers (free-running, loaded at the next count),
-@@ -50,33 +47,27 @@
+@@ -50,33 +47,28 @@
  #include "state.h"
  #include "sound.h"
++#include "audio_mix.h"
  #include <algorithm>
 -#include <cmath>
  #include <cstring>
@@ -51,7 +52,7 @@
      // register fields
      bool pcm8() const { return r[0] & 0x10; }
      int sbctl() const { return r[0] >> 9 & 3; }
-@@ -100,7 +91,7 @@
+@@ -100,7 +92,7 @@
      int mdxsl() const { return r[7] >> 6 & 63; }
      int mdysl() const { return r[7] & 63; }
      int oct() const { return ((r[8] >> 11 & 15) ^ 8) - 8; }
@@ -60,7 +61,7 @@
      bool lfore() const { return r[9] & 0x8000; }
      int lfof() const { return r[9] >> 10 & 31; }
      int plfows() const { return r[9] >> 8 & 3; }
-@@ -141,6 +132,7 @@
+@@ -141,6 +133,7 @@
  };
  
  Slot g_slot[32];
@@ -68,7 +69,7 @@
  uint16_t g_com[0x18];                           // 0x400-0x42F as written
  Timer g_timer[3];
  uint32_t g_scieb, g_scipd, g_scilv[3], g_mcieb, g_mcipd;
-@@ -152,200 +144,7 @@
+@@ -152,200 +145,7 @@
  DspCarry g_carry;
  uint32_t g_noise = 1;
  
@@ -270,7 +271,7 @@
  
  // ---- the DSP ------------------------------------------------------------------------------
  int32_t sext(int32_t v, int bits) { return (int32_t)((uint32_t)v << (32 - bits)) >> (32 - bits); }
-@@ -467,9 +266,11 @@
+@@ -467,9 +267,11 @@
  uint16_t monitor() {                            // 0x408: the slot MSLC names, CA, SGC, EG
      const Slot& s = g_slot[g_com[4] >> 11 & 31];
      uint32_t ca = (uint32_t)(s.pos >> (kShift + 12)) & 0xF;
@@ -284,7 +285,7 @@
  }
  
  void dma() {
-@@ -533,22 +334,9 @@
+@@ -533,22 +335,9 @@
          s.r[w] = (uint16_t)((s.r[w] & ~mask) | (v & mask));
          if (w == 0 && (s.r[0] & 0x1000)) {      // KYONEX: every slot takes its KYONB
              s.r[0] &= ~0x1000;
@@ -308,7 +309,7 @@
          return;
      }
      if (off < 0x430) {
-@@ -605,15 +393,16 @@
+@@ -605,15 +394,16 @@
  
  // ---- the interface ------------------------------------------------------------------------------
  void scsp_reset() {
@@ -328,7 +329,7 @@
      g_dsp = Dsp{};
      g_carry = DspCarry{};
      g_rbl = 8192;
-@@ -659,51 +448,53 @@
+@@ -659,51 +449,61 @@
      irq_update();
      ++g_samples;
  
@@ -349,8 +350,10 @@
 -    }
 +    // The DSP consumes the previous sample's sends. Direct and effect
 +    // returns then share the same signed fixed-point stereo mixer.
-     g_dsp.exts[0] = exts_l;
-     g_dsp.exts[1] = exts_r;
+-    g_dsp.exts[0] = exts_l;
+-    g_dsp.exts[1] = exts_r;
++    g_dsp.exts[0] = terra_audio::scale(exts_l, terra_audio::music);
++    g_dsp.exts[1] = terra_audio::scale(exts_r, terra_audio::music);
      dsp_step();
 -    for (int i = 0; i < 16; ++i) {
 -        const Slot& s = g_slot[i];
@@ -383,8 +386,16 @@
 +        const uint32_t feedback = (g_noise ^ (g_noise >> 5)) & 1;
 +        g_noise = (g_noise >> 1) | (feedback << 16);
 +        const int voice = pcm ? slot_level(s, pcm) : 0;
-+        send(voice, s.disdl(), s.dipan());
-+        if (s.imxl()) g_dsp.mixs[s.isel()] += (voice * 16) >> (7 - s.imxl());
++        int audible = voice;
++        if (voice && (terra_audio::music != 100 || terra_audio::effects != 100)) {
++            // Raizing reserves sequence player 7 for BGM. Both sound drivers store
++            // player * 0x200 at +6 in each 64-byte voice record (68K big endian).
++            const auto slot = &s - g_slot;
++            const bool music = g_sound_ram[0x8006 + slot * 64] == 14;
++            audible = terra_audio::scale(voice, music ? terra_audio::music : terra_audio::effects);
++        }
++        send(audible, s.disdl(), s.dipan());
++        if (s.imxl()) g_dsp.mixs[s.isel()] += (audible * 16) >> (7 - s.imxl());
 +        if (!s.stwinh()) g_stack[g_stack_pos] = 2 * voice;
 +        g_stack_pos = (g_stack_pos + 1) & 63;
 +    }
@@ -423,7 +434,7 @@
  }
  
  void scspdsp_state(State& s) {
-@@ -715,10 +506,28 @@
+@@ -715,10 +515,28 @@
      for (Slot& sl : g_slot) {
          s(sl.r), s(sl.active), s(sl.keyed), s(sl.backwards), s(sl.pos), s(sl.eg_state), s(sl.eg_vol);
          s(sl.ar), s(sl.d1r), s(sl.d2r), s(sl.rr), s(sl.dl);

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <charconv>
 #include <stdexcept>
 
 namespace setup {
@@ -53,14 +54,20 @@ void Wizard::load_choices() {
     for (int i = 0; i < 4; ++i)
         if (preferences.get("display", "rank_hud", "off") == rank_ids[i])
             rank = i;
-    try {
-        volume = std::clamp(std::stoi(preferences.get("audio", "volume", "85")), 0, 100);
-    } catch (const std::exception &) {
-    }
+    auto percent = [&](const char* key, int fallback) {
+        const auto value = preferences.get("audio", key, "");
+        int level;
+        const auto parsed = std::from_chars(value.data(), value.data() + value.size(), level);
+        return parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() &&
+               level >= 0 && level <= 100 ? level : fallback;
+    };
+    volume = percent("volume", 85);
+    for (int i = 0; i < terra_audio::Count; ++i)
+        channel_volume[i] = percent(terra_audio::controls[i].key, terra_audio::controls[i].initial);
 }
 
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
-    : window(setup_window), files(std::move(paths)), preferences(files.home / "settings.ini"),
+    : window(setup_window), files(std::move(paths)), update(files.home, files.font.parent_path()), preferences(files.home / "settings.ini"),
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
     refresh_games();
     const auto state = preferences.get("setup", "downloads", "");
@@ -121,7 +128,7 @@ void Wizard::use_controller(SDL_JoystickID id) {
 }
 
 void Wizard::show_page(Page next_page) {
-    if (next_page != page && (next_page == Page::LeaderboardSettings || next_page == Page::OnlineReplays))
+    if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
     page = next_page;
     feedback.clear();
@@ -131,6 +138,7 @@ void Wizard::show_page(Page next_page) {
         load_choices();
     }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
+    if (page == Page::Leaderboards) refresh_top_ten();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;
     binding_index = -1;
@@ -185,6 +193,8 @@ bool Wizard::save_options() {
         if (window_mode != terra_window::Windowed)
             preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
         preferences.set("audio", "volume", std::to_string(volume));
+        for (int i = 0; i < terra_audio::Count; ++i)
+            preferences.set("audio", terra_audio::controls[i].key, std::to_string(channel_volume[i]));
     }
     try {
         preferences.save();
@@ -215,7 +225,7 @@ bool Wizard::poll_running_game() {
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
     Page destination = active_replay.empty() ? (quick_install ? Page::Files : Page::Ready) : Page::Replays;
-    if (!active_replay.empty() && page == Page::OnlineReplays) destination = page;
+    if (!active_replay.empty() && (page == Page::OnlineReplays || page == Page::Leaderboards)) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {
         if (recording_replay) {

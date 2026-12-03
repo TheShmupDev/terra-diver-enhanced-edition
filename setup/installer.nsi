@@ -1,6 +1,8 @@
 Unicode true
 RequestExecutionLevel user
 !include MUI2.nsh
+!include FileFunc.nsh
+Var StageOnly
 !define APP_NAME "Terra Diver Enhanced Edition"
 Name "${APP_NAME}"
 OutFile "${OUTPUT}"
@@ -19,6 +21,13 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Function .onInit
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/STAGE" $1
+  ${IfNot} ${Errors}
+    StrCpy $StageOnly "1"
+    Return
+  ${EndIf}
   ; Keep the existing install location when upgrading.
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation"
   ${If} $0 != ""
@@ -30,6 +39,10 @@ FunctionEnd
 Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  ; The running launcher stages a complete installation before it closes.
+  ${If} $StageOnly == "1"
+    Goto copy_payload
+  ${EndIf}
   ; Earlier installers placed the PS1 runtime here. Imported discs and saves use the user's profile.
   IfFileExists "$INSTDIR\playstation\runtime-id.txt" 0 keep_existing_files
     RMDir /r "$INSTDIR\playstation\runtime"
@@ -43,11 +56,15 @@ Section "Install"
   Delete "$INSTDIR\oubu\oubu-web.bin"
   Delete "$INSTDIR\oubu\oubu-select.bin"
   RMDir "$INSTDIR\oubu"
+  copy_payload:
   File /r "${PAYLOAD}/*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ${If} $StageOnly == "1"
+    Return
+  ${EndIf}
   WriteRegStr HKCU "Software\Classes\terradiver" "" "URL:Terra Diver Replay"
   WriteRegStr HKCU "Software\Classes\terradiver" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\terradiver\shell\open\command" "" '"$INSTDIR\${APP_NAME}.exe" --watch-replay "%1"'
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
   Delete "$SMPROGRAMS\Terra Diver Playtest.lnk"
   ${If} ${FileExists} "$DESKTOP\Terra Diver Playtest.lnk"
     CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_NAME}.exe" "" "$INSTDIR\TerraDiver.ico"
@@ -75,6 +92,8 @@ Section "Uninstall"
   Delete "$INSTDIR\SDL3.dll"
   Delete "$INSTDIR\Inter-Regular.ttf"
   Delete "$INSTDIR\TerraDiver.ico"
+  Delete "$INSTDIR\VERSION"
+  Delete "$INSTDIR\upgrade.ps1"
   Delete "$INSTDIR\Start Here.txt"
   Delete "$INSTDIR\Game\TerraDiver.exe"
   Delete "$INSTDIR\Game\TerraDiverSTV.exe"

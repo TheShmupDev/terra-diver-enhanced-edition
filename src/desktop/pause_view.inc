@@ -1,4 +1,5 @@
 #include "menu_favicon.h"
+#include "pause_icons.inc"
 
 // Coordinates are shared with menu_tap so each visible control is also a touch target.
 static void menu_text(SDL_FRect box, const std::string& value, float size, SDL_FColor color,
@@ -127,17 +128,18 @@ static void draw_menu() {
         const bool launch = r.id == M_BEGIN_STAGE;
         fill(r.r, selected || launch ? focus : field);
         if (launch && !selected) fill({r.r.x, r.r.y, 3 * u, r.r.h}, ember);
-        if (selected) {
-            fill({r.r.x, r.r.y, 5 * u, r.r.h}, gold);
-            menu_text({r.r.x + 6 * u, r.r.y, 15 * u, r.r.h}, "›", 23 * u, gold);
-        }
+        if (selected) fill({r.r.x, r.r.y, 5 * u, r.r.h}, gold);
+        const bool empty_load = r.id == M_LOAD_POINT && !slot_filled;
+        const float icon_size = 17 * u;
+        pause_icons::draw(r.id, r.r.x + 14 * u, r.r.y + (r.r.h - icon_size) / 2, icon_size,
+                          selected ? gold : muted);
         auto a = control_area(l, r);
-        const float left = r.r.x + 25 * u;
+        const float left = r.r.x + 43 * u;
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
                                           (practise_options.boss ? " boss" : "") : menu_label(r.id);
         menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u,
-                  r.id == M_LOAD_POINT && !slot_filled ? muted : ink, true, UiAlign::Left);
+                  empty_load ? muted : ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
             const bool sub = r.id == M_VIDEO || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
@@ -153,7 +155,9 @@ static void draw_menu() {
             menu_text({a.x + 32 * u, a.y, a.w - 64 * u, a.h}, choice_name(r.id, choice_at(r.id)), 19 * u, ink);
         } else {
             const auto* field = practise_row(r.id);
-            const auto value = std::to_string(field ? practise_options.*field->value : current_slot());
+            const auto* volume = volume_control(r.id);
+            const auto value = volume ? std::to_string(g_settings.number("audio", volume->key)) + "%" :
+                std::to_string(field ? practise_options.*field->value : current_slot());
             const std::string labels[] = {"-10", "‹", value, "›", "+10"};
             const bool wide = large_range(r.id);
             const int count = wide ? 5 : 3;
@@ -170,7 +174,6 @@ static void draw_menu() {
     std::string keys = pad ? "D-pad / stick  ↑↓" : "↑↓ Move";
     if (row.control != Control::Action) keys += "     ←→ Change";
     else {
-        if (l.column_rows < n) keys += "     ←→ Column";
         keys += "     ";
         keys += pad ? controls::face_name(pad, SDL_GAMEPAD_BUTTON_SOUTH) : "Enter";
         keys += " Select";

@@ -1,5 +1,6 @@
 """Package Terra Diver Enhanced Edition from a native game, setup wizard and matching SDL3 library."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import plistlib
@@ -18,7 +19,7 @@ VENDOR = ROOT / 'vendor/saturn-recomp'
 FONTS = VENDOR / 'runtime/third_party/inter'
 TITLE = 'Terra Diver Enhanced Edition'
 ICONS = ROOT / 'src/desktop'
-VERSION = '0.4.3'
+VERSION = (ROOT / 'setup/VERSION').read_text().strip()
 DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg',
              'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
@@ -34,7 +35,7 @@ def guide(platform=None):
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
             f'2. Open {TITLE}\nChoose Download. You can play Enhanced Edition as soon as the ST-V Arcade files are ready while Sega Saturn finishes downloading. Tick Include PS1 fourth ship before downloading to add Ōbu.\n'
             'Choose Japanese, Raizing English, or Full English under Game settings. Experimental has online leaderboards and the optional fourth pilot, Ōbu.\n\n'
-            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Choose Create or link pilot to share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
+            '3. Play\nSelect Play Terra Diver Enhanced Edition to start. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
             'You can also select Play ST-V Arcade or Play Sega Saturn. Esc pauses.\n'
             'Install Ōbu on Experimental and enable it for the editions you play.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
@@ -57,6 +58,17 @@ def make_archive(output):
         with zipfile.ZipFile(bundle, 'w') as archive:
             for path in (guide_file, *(output / name for name in DOWNLOADS)):
                 archive.write(path, path.name)
+        manifest = work / 'terra-diver-updates.txt'
+        rows = [VERSION]
+        for name in DOWNLOADS:
+            package = output / name
+            digest = hashlib.sha256()
+            with package.open('rb') as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b''):
+                    digest.update(block)
+            rows.append(f'{name} {package.stat().st_size} {digest.hexdigest()}')
+        manifest.write_text('\n'.join(rows) + '\n', encoding='ascii')
+        os.replace(manifest, output / manifest.name)
         os.replace(guide_file, output / guide_file.name)
         os.replace(bundle, output / bundle.name)
 
@@ -95,9 +107,10 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     shutil.copy2(sdl, libs / 'libSDL3.0.dylib')
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
     shutil.copy2(ICONS / 'TerraDiver.icns', assets)
+    shutil.copyfile(ROOT / 'setup/VERSION', assets / 'VERSION')
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
-                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion='7',
+                CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion=VERSION,
                 CFBundleURLTypes=[dict(CFBundleURLName='Terra Diver replay', CFBundleURLSchemes=['terradiver'])],
                 CFBundleShortVersionString=VERSION, CFBundleIconFile='TerraDiver.icns', LSMinimumSystemVersion='13.0',
                 NSHighResolutionCapable=True)
@@ -120,7 +133,9 @@ def payload(work, platform, engine, arcade, wizard, sdl):
     shutil.copy2(engine, game / ('TerraDiver.exe' if windows else 'TerraDiver'))
     shutil.copy2(arcade, game / ('TerraDiverSTV.exe' if windows else 'TerraDiverSTV'))
     shutil.copy2(wizard, root / (TITLE + ('.exe' if windows else '')))
+    shutil.copyfile(ROOT / 'setup/VERSION', root / 'VERSION')
     if windows:
+        shutil.copyfile(ROOT / 'setup/upgrade.ps1', root / 'upgrade.ps1')
         for folder in (root, game):
             shutil.copy2(sdl, folder / 'SDL3.dll')
     else:
@@ -141,7 +156,13 @@ def linux_packages(work, output, root):
         return member
 
     with tarfile.open(tar, 'w:gz') as archive:
-        archive.add(root, arcname=TITLE, filter=public_owner)
+        # A stable entry point lets an upgrade replace the managed files as one directory.
+        archive.add(root, arcname=f'{TITLE}/app', filter=public_owner)
+        entry = tarfile.TarInfo(f'{TITLE}/{TITLE}')
+        entry.type = tarfile.SYMTYPE
+        entry.linkname = f'app/{TITLE}'
+        entry.mode = 0o755
+        archive.addfile(entry)
     deb = work / 'deb'
     app = deb / 'opt/terra-diver-enhanced-edition'
     app.parent.mkdir(parents=True)
@@ -151,7 +172,7 @@ def linux_packages(work, output, root):
     (meta / 'control').write_text(f'Package: terra-diver-enhanced-edition\nVersion: {VERSION}\nArchitecture: amd64\n'
                                    f'Maintainer: {TITLE}\nSection: games\nPriority: optional\n'
                                    'Provides: terra-diver-playtest\nReplaces: terra-diver-playtest\nConflicts: terra-diver-playtest\n'
-                                   'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1, curl\n'
+                                   'Depends: libc6 (>= 2.38), libstdc++6, libgcc-s1, curl, pkexec\n'
                                    f'Description: {TITLE} and first-time setup\n')
     launcher = deb / 'usr/share/applications/terra-diver-enhanced-edition.desktop'
     launcher.parent.mkdir(parents=True)

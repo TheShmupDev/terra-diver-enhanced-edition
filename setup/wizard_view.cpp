@@ -2,6 +2,7 @@
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
 #include <algorithm>
+#include "release_version.h"
 
 namespace setup {
 void body_text(const std::string &text, ImVec4 color) {
@@ -22,6 +23,33 @@ bool button(const char *text, bool primary, ImVec2 size) {
     return clicked;
 }
 
+void Wizard::update_controls(bool other_work) {
+    using State = LauncherUpdate::State;
+    if (update.busy()) {
+        if (update.state == State::Downloading) {
+            body_text("Downloading Terra Diver Enhanced Edition " + update.package->version);
+            ImGui::ProgressBar(update.fraction, {-1, 0});
+            if (button("Cancel download")) update.cancel_download();
+        } else body_text("Verifying and installing the update. The launcher will reopen.");
+        return;
+    }
+    if (update.state == State::Available || (update.state == State::Failed && update.package)) {
+        body_text("Version " + update.package->version + " is available. Installed version " + terra_version + ".");
+        if (update.state == State::Failed) body_text(update.message, error_color);
+        ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
+        if (button(update.state == State::Available ? "Upgrade" : "Retry update") &&
+            (page != Page::Picture || save_options())) update.upgrade();
+        ImGui::EndDisabled();
+    } else if (page == Page::Files && !choosing_path && update.state != State::Unpackaged) {
+        if (update.state == State::Checking) body_text("Checking for updates…", muted);
+        if (update.state == State::Current) body_text(std::string("Version ") + terra_version + " is up to date.", muted);
+        if (update.state == State::Failed) {
+            body_text(update.message, muted);
+            if (button("Check again")) update.check();
+        }
+    }
+}
+
 void Wizard::draw(SDL_Texture* logo) {
     const auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -33,7 +61,8 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::PopStyleVar();
 
     const bool playable = has_arcade || has_saturn;
-    const bool busy = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
+    const bool other_work = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
+    const bool busy = other_work || update.busy();
     const bool first_setup = page == Page::Files && (!playable || quick_install);
     const bool entry = choosing_path;
     const bool navigation = !busy && !capturing_control() && !back_owned &&
@@ -44,7 +73,7 @@ void Wizard::draw(SDL_Texture* logo) {
     if (back && entry) {
         close_picker();
     } else if (back && !first_setup) {
-        destination = (page == Page::OnlineReplays || page == Page::LeaderboardSettings) ? return_page :
+        destination = (page == Page::OnlineReplays || page == Page::Pilot) ? return_page :
                       playable ? Page::Ready : Page::Files;
     }
     const bool show_exit = !entry && !busy && !capturing_control() &&
@@ -52,19 +81,21 @@ void Wizard::draw(SDL_Texture* logo) {
     if (terra_launcher::banner(logo, enhanced_font, first_setup ? "Game setup" :
                                page == Page::Ready && !entry ? "Select edition" : "Launcher", show_exit))
         quit_requested = true;
+    update_controls(other_work || game_process || !pending_watch_id.empty());
+    ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
-    constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
+    constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Leaderboards, "Leaderboards"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
                             {Page::Picture, "Picture & sound"}, {Page::Experimental, "Experimental"},
                             {Page::Replays, "Replays"}, {Page::Files, "Files"}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
-        if (playable || tab.page == Page::Files || tab.page == Page::Experimental || tab.page == Page::Replays)
+        if (playable || tab.page == Page::Files || tab.page == Page::Experimental || tab.page == Page::Replays || tab.page == Page::Leaderboards)
             available.push_back(tab.page);
     if (navigation && !first_setup && !entry) {
         const int step = int(ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) -
                          int(ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false));
         if (step) {
-            const auto group = page == Page::OnlineReplays || page == Page::LeaderboardSettings ? return_page : page;
+            const auto group = page == Page::OnlineReplays || page == Page::Pilot ? return_page : page;
             const int at = int(std::find(available.begin(), available.end(), group) - available.begin());
             const int count = int(available.size());
             destination = available[(at + step + count) % count];
@@ -75,12 +106,12 @@ void Wizard::draw(SDL_Texture* logo) {
     bool first = true;
     for (const auto &tab : tabs) {
         if (first_setup || entry) break;
-        if (!playable && tab.page != Page::Files && tab.page != Page::Experimental && tab.page != Page::Replays) continue;
+        if (std::find(available.begin(), available.end(), tab.page) == available.end()) continue;
         const float button_width = ImGui::CalcTextSize(tab.label).x + 2 * ImGui::GetStyle().FramePadding.x;
         if (!first && ImGui::GetItemRectMax().x + 2 + button_width <= viewport->WorkPos.x + viewport->WorkSize.x - margin)
             ImGui::SameLine();
         first = false;
-        const bool selected = page == tab.page || (tab.page == return_page && (page == Page::OnlineReplays || page == Page::LeaderboardSettings));
+        const bool selected = page == tab.page || (tab.page == return_page && (page == Page::OnlineReplays || page == Page::Pilot));
         ImGui::BeginDisabled(busy && tab.page != page);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
@@ -112,17 +143,20 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::Picture: picture_page(); break;
     case Page::Ready: ready_page(); break;
     case Page::GameSettings: game_settings_page(); break;
-    case Page::LeaderboardSettings:
-        ImGui::SeparatorText("Leaderboard settings");
+    case Page::Pilot:
+        ImGui::SeparatorText("Pilot");
         score_setup();
+        if (button("Back")) show_page(return_page);
         if (!feedback.empty()) body_text(feedback, accent);
         break;
+    case Page::Leaderboards: leaderboards_page(); break;
     case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
     case Page::Experimental: experimental_page(); break;
     }
     if (!error_message.empty()) body_text(error_message, error_color);
     ImGui::EndChild();
+    ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::Separator();
     if (capturing_control())

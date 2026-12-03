@@ -152,6 +152,7 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
 }
 
 void Wizard::handle_event(const SDL_Event &e) {
+    if (update.busy() && e.type != SDL_EVENT_GAMEPAD_REMOVED && e.type != SDL_EVENT_GAMEPAD_ADDED) return;
     if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
         (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(int(e.gaxis.value)) > 16000)) {
         pad_mode = true;

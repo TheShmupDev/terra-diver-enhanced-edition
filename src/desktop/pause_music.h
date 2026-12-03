@@ -1,4 +1,5 @@
 #pragma once
+#include "audio_mix.h"
 #include <SDL3/SDL.h>
 #include <array>
 #include <filesystem>
@@ -10,7 +11,7 @@
 class PauseMusic {
     std::ifstream file;
     SDL_AudioStream* stream = nullptr;
-    int volume = 0;
+    float current_gain = -1.f;
     // Verified split-track Rev A manifest, CD track 03. Skip its INDEX 00 pregap.
     static constexpr int start = 149 * 2352, bytes = 15349152;
 
@@ -43,25 +44,29 @@ class PauseMusic {
     }
 
 public:
-    bool open(const std::string& medium, int gain) {
-        volume = gain;
+    bool open(const std::string& medium) {
         file.open(track(std::filesystem::u8path(medium)), std::ios::binary | std::ios::ate);
         return file && file.tellg() == bytes && file.seekg(start);
     }
     void stop() {
         if (stream) SDL_DestroyAudioStream(stream);
         stream = nullptr;
+        current_gain = -1.f;
     }
     ~PauseMusic() { stop(); }
-    void pump(bool enabled) {
-        if (!enabled || !volume) { stop(); return; }
+    void pump(bool enabled, float gain) {
+        if (!enabled) { stop(); return; }
         if (!file) return;
         if (!stream) {
             const SDL_AudioSpec spec{SDL_AUDIO_S16LE, 2, 44100};
             stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
             if (!stream) { file.close(); file.setstate(std::ios::failbit); return; }
-            SDL_SetAudioStreamGain(stream, volume * .0035f);
+            SDL_SetAudioStreamGain(stream, gain);
+            current_gain = gain;
             SDL_ResumeAudioStreamDevice(stream);
+        } else if (gain != current_gain) {
+            SDL_SetAudioStreamGain(stream, gain);
+            current_gain = gain;
         }
         // Keep around 100 ms ahead. File and SDL I/O stay on the paused host thread.
         std::array<char, 4 * 2352> block;
