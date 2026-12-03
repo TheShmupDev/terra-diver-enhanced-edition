@@ -392,8 +392,24 @@
     "exact_arcade": 47,
     "exact_enhanced_stock": 45,
     "enhanced_different_refreshes": [
-      71455,
-      71456
-    ]
+      {
+        "refresh": 71455,
+        "update": 10837,
+        "macos_vs_linux_pixels": 14,
+        "macos_vs_reference_pixels": 43,
+        "linux_vs_reference_pixels": 57
+      },
+      {
+        "refresh": 71456,
+        "update": 10838,
+        "macos_vs_linux_pixels": 2,
+        "macos_vs_reference_pixels": 54,
+        "linux_vs_reference_pixels": 56
+      }
+    ],
+    "linux_stage5_ship_interval_pixels": {
+      "arcade": 1090,
+      "enhanced_stock": 1106
+    }
   }
 }
