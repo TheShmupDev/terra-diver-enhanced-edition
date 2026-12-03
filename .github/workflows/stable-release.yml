@@ -1,0 +1,83 @@
+name: Publish stable release
+on:
+  push:
+    branches: [main]
+    paths: [.github/release.sha256, setup/VERSION, .github/workflows/stable-release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and publish the main release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(cat setup/VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            git merge-base --is-ancestor "$tag" HEAD
+            git diff --exit-code "$tag" HEAD -- cmake setup src vendor tools game.toml port.py seeds.json disc-rev-a.json
+          fi
+
+          sums="$GITHUB_WORKSPACE/.github/release.sha256"
+          cd "$(mktemp -d)"
+          base=https://shmupdev.com/downloads
+          archive=Terra-Diver-Enhanced-Edition.zip
+          manifest=terra-diver-updates.txt
+          curl -fsS --retry 3 "$base/$manifest" -o "$manifest"
+          [[ "$(head -1 "$manifest")" == "$version" ]]
+          packages=(Terra-Diver-Enhanced-Edition-{Windows-x64.exe,Mac-Apple-Silicon.dmg,Linux-x64.deb,Linux-x64.tar.gz})
+          for file in "${packages[@]}" "$archive"; do
+            curl -fsS --retry 3 "$base/$tag/$file" -o "$file"
+          done
+          assets=("${packages[@]}" "$archive" "$manifest")
+          diff <(printf '%s\n' "${assets[@]}" | sort) <(awk '{print $2}' "$sums" | sort)
+          sha256sum --check "$sums"
+          diff <(printf '%s\n' 'Start Here.txt' "${packages[@]}" | sort) <(unzip -Z1 "$archive" | sort)
+          for file in "${packages[@]}"; do
+            unzip -p "$archive" "$file" | cmp - "$file"
+          done
+
+          # A delayed run must never replace a newer promotion.
+          cd "$GITHUB_WORKSPACE"
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+            git push origin "$GITHUB_SHA:refs/tags/$tag"
+          fi
+          cd - >/dev/null
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' > tags
+          if ! grep -Fxq "$tag" tags; then
+            gh release create "$tag" --draft --verify-tag --target main --title "Terra Diver Enhanced Edition $version" \
+              --notes "Windows x64, Apple Silicon macOS and Linux x64. [Setup guide](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)."
+          fi
+          if [[ "$(gh release view "$tag" --json isDraft -q .isDraft)" == true ]]; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          fi
+          gh release view "$tag" --json assets --jq '.assets[] | [(.digest | sub("^sha256:";"")), .name] | join("  ")' | sort > uploaded
+          diff <(sort "$sums") uploaded
+          gh release edit "$tag" --target main --draft=false --prerelease=false --latest
+
+          # Keep prior stable versions recoverable as tags and private drafts.
+          gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' > published
+          while IFS= read -r old; do
+            [[ "$old" != "$tag" && "$old" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            [[ "$(printf '%s\n' "$old" "$tag" | sort -V | tail -1)" == "$tag" ]]
+            gh release edit "$old" --draft
+            [[ "$(gh release view "$old" --json isDraft -q .isDraft)" == true ]]
+          done < published
