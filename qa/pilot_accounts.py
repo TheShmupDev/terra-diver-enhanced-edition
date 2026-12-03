@@ -105,7 +105,9 @@ def exercise(browser, origin, root):
     page.locator("#create input").fill("LEGACY")
     page.locator("#create button").click()
     expect(page.locator("#status")).to_contain_text("reserved")
-    page.locator("#recover input").fill((root / "claim").read_text().strip())
+    page.goto(origin + "/pilot#claim=" + (root / "claim").read_text().strip())
+    expect(page.locator("#recover button")).to_have_text("Claim pilot with a passkey")
+    assert "#" not in page.url
     page.locator("#recover button").click()
     expect(page.locator("#pilot-name")).to_have_text("Legacy")
     with closing(service.connect()) as db, db:
