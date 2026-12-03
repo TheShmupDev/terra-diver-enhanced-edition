@@ -164,14 +164,23 @@
      if (a < 0x05B01000u) { sound_write(a, v, size); return; }
      if (a >= 0x05C00000u && a < 0x05C80000u) {
          extern void vdp1_before_cpu_write();
-@@ -213,6 +248,7 @@
+@@ -213,12 +248,13 @@
      }
      uint32_t off;
      if (uint8_t* p = area(a, off)) {
 +        if (a >= 0x05E00000u) before_display_write(p, off, v, size);
          if (p == g_vdp2_cram) {
-             const unsigned line = g_line_abs % kLines;
-             if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
+-            const unsigned line = g_line_abs % kLines;
+-            if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
++            const int finished = visible_rows_started(master_bus_time(), reg16(g_vdp2_regs, 0));
++            if (finished > 0 && (field_palettes.empty() || field_palettes.back().last_line < finished - 1)
+                     && mem_rd(p, off, size) != v) {
+                 auto& palette = field_palettes.emplace_back();
+-                palette.last_line = uint16_t(line);
++                palette.last_line = uint16_t(finished - 1);
+                 std::copy_n(p, palette.colours.size(), palette.colours.begin());
+             }
+         }
 @@ -227,12 +263,15 @@
      }
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }

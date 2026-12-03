@@ -46,7 +46,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 64636,
+        "differing": 64572,
         "worst_update": 1270,
         "worst_differing": 2896
       }
@@ -93,7 +93,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 33411,
+        "differing": 33349,
         "worst_update": 1224,
         "worst_differing": 2322
       }
@@ -140,7 +140,7 @@
       },
       "all_stage_pixels": {
         "compared": 141926400,
-        "differing": 56583,
+        "differing": 56519,
         "worst_update": 1234,
         "worst_differing": 2631
       }
