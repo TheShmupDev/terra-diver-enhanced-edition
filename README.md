@@ -4,7 +4,7 @@
 
 Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher includes Enhanced Edition, ST-V Arcade and Sega Saturn.
 
-[Download Terra Diver Enhanced Edition](https://shmupdev.com/downloads/Terra-Diver-Enhanced-Edition.zip) · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)
+[Official website](https://shmupdev.com/games/terra-diver-enhanced-edition) · [Download Terra Diver Enhanced Edition](https://shmupdev.com/downloads/Terra-Diver-Enhanced-Edition.zip) · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 

@@ -33,7 +33,8 @@ inline void radar(ImDrawList* draw, ImVec2 center, float radius) {
     }
 }
 
-inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, bool show_exit = false) {
+inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, bool show_exit = false,
+                   const char* website = nullptr) {
     const auto p = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
     const float height = ImGui::GetMainViewport()->WorkSize.y < 520 ? 66.f : 104.f;
@@ -58,7 +59,8 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     if (logo)
         draw->AddImage((ImTextureID)(intptr_t)logo, {p.x + 16, p.y + 7}, {label_x - 16, end.y - 7});
     const float fallback_height = logo ? 0.f : 16.f;
-    const float text_y = p.y + (height - fallback_height - font_size) / 2;
+    const float link_height = website ? ImGui::GetTextLineHeight() + 4.f : 0.f;
+    const float text_y = p.y + (height - fallback_height - font_size - link_height) / 2;
     if (!logo)
         draw->AddText(title_font, 13, {label_x, text_y}, IM_COL32(255, 195, 90, 255), edition);
     draw->AddText(title_font, font_size, {label_x, text_y + fallback_height}, ImGui::GetColorU32(ImGuiCol_Text), title);
@@ -67,8 +69,13 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     draw->PopClipRect();
 
     ImGui::Dummy({width, height});
-    if (!show_exit) return false;
     const auto next = ImGui::GetCursorScreenPos();
+    if (website) {
+        ImGui::SetCursorScreenPos({label_x, text_y + fallback_height + font_size + 4.f});
+        ImGui::TextLinkOpenURL("Official website", website);
+        ImGui::SetCursorScreenPos(next);
+    }
+    if (!show_exit) return false;
     ImGui::SetCursorScreenPos({end.x - 82, p.y + (height - 34) / 2});
     const bool exit = ImGui::Button("Exit", {68, 34});
     ImGui::SetCursorScreenPos(next);
