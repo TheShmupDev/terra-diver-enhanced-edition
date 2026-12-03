@@ -1,13 +1,14 @@
 """Check JUET credit outcomes and the first divergence in a score recording."""
 import io
+import json
 import unittest
 from argparse import Namespace
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from stv_player_score import Award, Credit, Pilot, Sample, StageClear, compare, credit_report, native_credit, update_report
+from stv_player_score import Award, Credit, Pilot, Sample, StageClear, cartridge_credit, compare, credit_report, native_credit, update_report
 
 
 def play_stages(count):
@@ -134,6 +135,42 @@ class CombinedScoreAndPictureTest(unittest.TestCase):
             with patch('stv_player_score.native_credit', return_value=native), \
                  patch('stv_player_score.cartridge_credit', return_value=original), redirect_stdout(io.StringIO()):
                 return compare(args)
+
+    def test_requested_picture_after_credit_keeps_its_own_score_sample(self):
+        from PIL import Image
+
+        # Choose the pilot, enter Stage 1, lose the credit, then show the ranking.
+        scenes = (0x0a00, 0x0602, 0x0700, 0x0b00)
+        cabinet = Mock(pads=[set(), set()])
+        cabinet.read.side_effect = [v.to_bytes(2, 'big') for scene in scenes for v in (scene, 0x0100)]
+        cabinet.read32.side_effect = lambda address: 40 if address == 0x060bda30 else 0
+
+        data = b'TDRP\x01\x01' + (4).to_bytes(4, 'little') + bytes(4)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            reference = Image.new('RGB', (4, 4))
+            desktop = reference.copy()
+            reference.putpixel((2, 3), (0, 0, 255))
+            desktop.save(folder / 'shot-4.png')
+            with patch('stv_player_score.original_cabinet', return_value=nullcontext(cabinet)), \
+                 patch('stv_player_score.cartridge_frame', return_value=reference):
+                original = cartridge_credit(None, None, None, data, 4, folder, picture_fields={4})
+            self.assertEqual(original.ending_refresh, 3)
+            self.assertEqual(original.picture_differences, {4: 1})
+            sample, bounds = original.first_picture_difference
+            self.assertEqual((sample.field, sample.scene, bounds), (4, 0x0b00, (2, 3, 3, 4)))
+            native = Credit(ship=1, awards=original.awards, picture_samples={4: sample._replace(tick=8)})
+            replay = folder / 'route.tdr'
+            replay.write_bytes(data)
+            args = Namespace(replay=replay, core=None, bios=None, rom=None, cartridge=None, binary=None,
+                             output=folder / 'result.json', picture_range=[(4, 4, 1)], require_exact_awards=1)
+            with patch('stv_player_score.native_credit', return_value=native), \
+                 patch('stv_player_score.cartridge_credit', return_value=original), redirect_stdout(io.StringIO()):
+                self.assertTrue(compare(args))
+            first = json.loads(args.output.read_text())['pictures']['first_difference']
+            self.assertEqual(first['bounds_inclusive'], dict(left=2, top=3, right=2, bottom=3))
+            self.assertEqual(first['original'], dict(scene=0x0b00, score=40, stage=None, update=0))
+            self.assertEqual(first['native']['update'], 8)
 
     def test_update_and_pixel_limits_apply_together(self):
         award = Award(21, 1, 2, 30)

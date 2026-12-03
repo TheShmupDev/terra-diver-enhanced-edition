@@ -180,14 +180,19 @@ def record(args):
     print(f'Recorded ship {args.ship}, Stage 1 entry at field {data["entry"]}.')
 
 
-def count_pixels(path, image):
+def pixel_difference(path, image):
     from PIL import Image, ImageChops
     with Image.open(path) as expected:
         if image.size != expected.size:
             raise ValueError(f'{path}: stored image {expected.size}, compared image {image.size}')
         red, green, blue = ImageChops.difference(image, expected.convert('RGB')).split()
-        return image.width * image.height - ImageChops.lighter(
-            red, ImageChops.lighter(green, blue)).histogram()[0]
+        return ImageChops.lighter(red, ImageChops.lighter(green, blue))
+
+
+def count_pixels(path, image):
+    difference = pixel_difference(path, image)
+    return image.width * image.height - difference.histogram()[0]
+
 
 
 def compare(args):
@@ -218,7 +223,7 @@ def compare(args):
     result = dict(ship=ref['ship'], native_entry=out['entry'], reference_entry=ref['entry'],
                   paired_updates=len(paired), unpaired_updates=sorted(rows.keys() ^ original.keys()),
                   differing_updates=diffs, differing_pixels=pixels)
-    if frames.is_dir():
+    if frames.is_dir() or diffs['picture'] == 0:
         result['all_stage_pixels'] = dict(compared=352 * 224 * len(paired), differing=sum(changed.values()),
                                           worst_update=max(changed, key=changed.get, default=None),
                                           worst_differing=max(changed.values(), default=0))
@@ -227,13 +232,15 @@ def compare(args):
         limits = json.loads(args.check_baseline.read_text())
         limit = limits['ships'][str(ref['ship'])]
         pixel_limit = limit['all_stage_pixels']
-        full = result.get('all_stage_pixels')
+        if 'all_stage_pixels' not in result:
+            raise ValueError('The RGB hashes differ. Record the reference with --all-frames to check the pixel limits.')
+        full = result['all_stage_pixels']
         return (out['entry'] != ref['entry'] or ref['entry'] != limit['entry_field']
                 or paired != list(range(1, limits['updates_per_ship'] + 1)) or bool(result['unpaired_updates'])
                 or any(count > limit['differing_updates'][key] for key, count in diffs.items())
                 or any(count > limit['differing_pixels'][key] for key, count in pixels.items())
-                or bool(full and (full['differing'] > pixel_limit['differing']
-                                  or full['worst_differing'] > pixel_limit['worst_differing'])))
+                or full['differing'] > pixel_limit['differing']
+                or full['worst_differing'] > pixel_limit['worst_differing'])
     return (out['entry'] != ref['entry'] or bool(result['unpaired_updates'])
             or any(diffs.values()) or any(pixels.values()))
 

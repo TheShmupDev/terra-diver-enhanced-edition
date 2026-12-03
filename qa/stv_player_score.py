@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 from behavior import BUTTONS
-from stv_accuracy import ORIGINAL_VIDEO, cartridge_frame, count_pixels, original_cabinet
+from stv_accuracy import ORIGINAL_VIDEO, cartridge_frame, original_cabinet, pixel_difference
 
 CABINET_BUTTONS = tuple((bit, 'COIN' if name == 'X' else name) for bit, name in BUTTONS
                         if name in ('A', 'B', 'C', 'START', 'X', 'RIGHT', 'LEFT', 'DOWN', 'UP'))
@@ -74,6 +74,8 @@ class Credit:
     inspect_stage: int | None = member(default=None, compare=False)
     updates: dict[int, Update] = member(default_factory=dict, compare=False)
     picture_differences: dict[int, int] = member(default_factory=dict, compare=False)
+    picture_samples: dict[int, Sample] = member(default_factory=dict, compare=False)
+    first_picture_difference: tuple[Sample, tuple[int, int, int, int]] | None = member(default=None, compare=False)
 
     def observe(self, sample):
         f, scene, score, index, tick, ships, pilot = sample
@@ -140,7 +142,10 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
                 raise ValueError(f'Invalid desktop field-end trace at refresh {sampled + 1}.')
             sampled += 1
             scene, score, stage, tick, ships, *pilot = (int(x, 16) for x in state)
-            credit.observe(Sample(sampled, scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None))
+            sample = Sample(sampled, scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None)
+            credit.observe(sample)
+            if sampled in picture_fields:
+                credit.picture_samples[sampled] = sample
     if sampled != fields:
         raise ValueError(f'Desktop field-end trace ended at refresh {sampled}, expected {fields}.')
     return credit
@@ -153,6 +158,7 @@ def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=Non
     buttons = (0, 0)
     rapid_start = [None, None]
     credit = Credit(inspect_stage=inspect_stage)
+    last_picture = max(picture_fields, default=0)
     with original_cabinet(core, bios, rom, folder) as game:
         for f in range(fields):
             # A change at native VBlank f drives cabinet input until f+1.
@@ -174,16 +180,20 @@ def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=Non
                 game.pads[port] = keys
             game.run()
             game.audio.clear()
-            if f + 1 in picture_fields:
-                credit.picture_differences[f + 1] = count_pixels(folder / f'shot-{f + 1}.png', cartridge_frame(game))
             stage = game.read32(0x0608db98)
             pilot = None
             if stage + 1 == inspect_stage:
                 pilot = Pilot(*(int.from_bytes(game.read(address, width), 'big') for address, width in PILOT_PROBES))
-            credit.observe(Sample(f + 1, int.from_bytes(game.read(0x0608da80, 2), 'big'), game.read32(0x060bda30),
-                                  stage, game.read32(0x060bd9a8), int.from_bytes(game.read(0x060bd9f6, 2), 'big'),
-                                  pilot))
-            if credit.ending_refresh is not None:
+            sample = Sample(f + 1, int.from_bytes(game.read(0x0608da80, 2), 'big'), game.read32(0x060bda30),
+                            stage, game.read32(0x060bd9a8), int.from_bytes(game.read(0x060bd9f6, 2), 'big'), pilot)
+            credit.observe(sample)
+            if sample.field in picture_fields:
+                diff = pixel_difference(folder / f'shot-{sample.field}.png', cartridge_frame(game))
+                count = diff.width * diff.height - diff.histogram()[0]
+                credit.picture_differences[sample.field] = count
+                if count and credit.first_picture_difference is None:
+                    credit.first_picture_difference = sample, diff.getbbox()
+            if credit.ending_refresh is not None and sample.field >= last_picture:
                 break
     return credit
 
@@ -317,6 +327,20 @@ def compare(args):
                                   exact=sum(n == 0 for n in diffs.values()), differing_pixels=sum(diffs.values()),
                                   differences={f: n for f, n in diffs.items() if n},
                                   missing_refreshes=sorted(picture_fields - diffs.keys()))
+        report['pictures']['first_difference'] = None
+        if original.first_picture_difference:
+            reference_sample, (left, top, right, bottom) = original.first_picture_difference
+            first = reference_sample.field
+
+            def scene_at(sample):
+                return dict(scene=sample.scene, stage=sample.stage + 1 if sample.scene == 0x0602 else None,
+                            update=sample.tick, score=sample.score)
+
+            report['pictures']['first_difference'] = dict(
+                refresh=first, differing_pixels=diffs[first],
+                bounds_inclusive=dict(left=left, top=top, right=right - 1, bottom=bottom - 1),
+                original=scene_at(reference_sample), native=scene_at(native.picture_samples[first]))
+
     if enhanced:
         report.update(edition='Enhanced', reference_rules='stock JUET', enhanced_rules=data[10])
     result = json.dumps(report, indent=2)

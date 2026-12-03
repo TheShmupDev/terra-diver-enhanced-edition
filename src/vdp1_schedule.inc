@@ -10,7 +10,12 @@ static uint64_t sprite_bus_busy_until;
 #endif
 
 static void draw(uint64_t now = sat_now()) {
+#ifdef TERRA_STATE_ARCADE
+    g_reg[EDSR] &= ~2u;
+    g_reg[COPR] = 0;
+#else
     g_reg[EDSR] = uint16_t((g_reg[EDSR] >> 1) & 1);
+#endif
     if ((g_reg[TVMR] & 3) == 3) sat_fatal("VDP1: unsupported TVMR %04X", g_reg[TVMR]);
     g_fb8 = g_reg[TVMR] & 1;
     g_target = g_fb[g_draw_fb];
@@ -73,7 +78,9 @@ static void advance_commands(uint64_t now) {
         if ((control & 0x8000) || commands_fetched >= 20000 || g_draw_steps >= kDrawSteps) {
             completed_list = (control & 0x8000) != 0;
             command_address = list_done;
+#ifndef TERRA_STATE_ARCADE
             g_reg[LOPR] = g_reg[COPR];
+#endif
             g_next_keys.clear();
         } else {
             const uint8_t* bytes = g_vdp1_vram + address;

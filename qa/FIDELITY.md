@@ -2,6 +2,32 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Sprite framebuffers and the first normal-lives Stage 4 picture difference, 3 December 2026
+
+On the moving S.O.Q.-010 tape, both editions enter Stage 4 on refresh 45,944 with 1,029,500 points. The first 184 displayed pictures agree. On refresh 46,128, gameplay update 184, JUET already shows seven text pixels on row 33 between x = 36 and x = 49. The ports show them one refresh later. Both score counters still read 1,029,500. Nine identical text tile entries reach background RAM on scanline 31 in JUET and scanline 33 in the port. The first store is at guest address `0x060359F0` and writes `0xED57` to `0x05E6E208`. The separate held-lives S.O.Q.-004 route also first differs on update 184, on refresh 47,093.
+
+Across all 1,057 refreshes through 47,000, 972 pictures matched JUET exactly and the other 85 differed by 9,041 pixels in total. Windows x64 reproduced the macOS desktop RGB on all 1,057 refreshes and matched all 83,302 field-end score trace rows in both editions. Enhanced used stock bomb rules for this comparison. The normal-lives verifier now reports the inclusive pixel bounds, scene, stage, update and score on the first differing sampled refresh. It also compares requested pictures after the credit ends. The short-replay pixel gate requires full reference images when the gameplay RGB hashes differ.
+
+```sh
+python3 qa/stv_player_score.py CORE BIOS_DIR JUET_ZIP BINARY CARTRIDGE qa/stock-score-replays/moving-010.tdr \
+  --picture-range 45944 47000 1 --require-exact-pictures 972 --max-differing-pixels 9041 \
+  --require-exact-awards 16803
+```
+
+The VDP1 draw framebuffer on refresh one previously differed from JUET at all 131,072 words. The port now initializes both sprite buffers with the reference fill value, `0xFFFF`. Both editions match the full 256 KiB draw buffer and both completed cabinet memory-test screens. On a manual framebuffer change, the final control write before the swap edge determines whether the chip swaps or erases. The previous-buffer draw status and command address now latch on the swap. A register-driven check covers both command orders, a saved pending request, and an interrupted draw.
+
+On the held-lives S.O.Q.-004 route, Stage 4 refresh 60,228 went from 695 differing pixels to an exact JUET picture. The following refresh went from 282 differing pixels to 110 in both editions. ST-V Arcade lost one previously exact Stage 6 picture at refresh 77,798, where the single differing pixel is at x = 123, y = 113.
+
+| Differing RGB pixels across the pictures changed on the held-lives route | ST-V Arcade before → after | Enhanced Edition with stock bombs before → after |
+| --- | ---: | ---: |
+| Stage 4, two changed pictures per edition | 977 → 110 | 977 → 110 |
+| Stage 6, nine changed ST-V pictures and five changed Enhanced pictures | 1,528 → 1,545 | 1,805 → 1,807 |
+| Total | 2,505 → 1,655 | 2,782 → 1,917 |
+
+All 115,237 sampled gameplay updates retained the previous scores, state and refresh timing. Both editions finished at 2,724,830 on refresh 118,915. Across the six stages, 112,612 whole pictures in ST-V Arcade and 112,613 in Enhanced Edition matched JUET on the same refresh. Stage 5 reproduced every previous gameplay picture. In Stage 6, the largest gain on ST-V Arcade was at refresh 80,657 (555 → 503 differing pixels) and the largest regression was at 101,004 (829 → 900). Every changed picture in the table was captured in a second power-on playback and checked against the RGB hash from the full campaign. The cartridge images were also checked against the original campaign hashes.
+
+The cold normal-lives score tests retain 5,743 consecutive exact awards for S.O.Q.-004, 16,803 for S.O.Q.-010 and 15,416 for S.O.Q.-025. Linux reproduced all three streaks in ST-V Arcade, Enhanced with stock bombs and Enhanced with its default bomb rules. Separate interrupt experiments showed why a timing change can help later pictures and still cost points earlier. On S.O.Q.-010 Stage 3, a 1,600-byte texture transfer from `0x02C15E08` to `0x05C7F9C0` started within 26 SH-2 clocks of JUET, but the experimental port entered its completion handler 2,123 clocks late. That moved the first 639,600-point award one refresh later. Servicing the transfer during the game's wait restored that update locally. Longer power-on replays still lost the original award streak.
+
 ## Score sampling and palette timing, 3 December 2026
 
 The normal-lives replay verifier now reads the port's gameplay state during NTSC top blanking, at the same point where the JUET reference returns each field. Screenshots still capture the displayed picture at VBlank-in. The verifier reads every refresh in one playback and checks for gaps through the final refresh, including stretches where the score and update counter stay constant.
