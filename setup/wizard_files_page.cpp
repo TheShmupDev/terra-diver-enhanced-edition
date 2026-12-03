@@ -95,6 +95,33 @@ void Wizard::path_entry() {
     ImGui::EndDisabled();
 }
 
+void Wizard::download_leaderboard_setup() {
+    const auto choice = preferences.get("online", "leaderboard_onboarding", "");
+    const bool offer = choice == "offer";
+    const bool needs_link = choice == "joined" &&
+                            !preferences.score_queue().empty() &&
+                            pilot_profile.get("pilot", "device", "").empty();
+    if (!offer && !needs_link) return;
+
+    ImGui::Spacing();
+    body_text("Join the leaderboard", accent);
+    if (offer) {
+        body_text("Share eligible scores and their replays publicly under your pilot name. This is optional.", muted);
+        if (button("Opt in to score and replay sharing")) {
+            const auto name = preferences.leaderboard_name();
+            save_score_choice(true, name.empty() ? suggest_pilot() : name);
+        }
+        ImGui::SameLine();
+        if (button("Skip for now")) {
+            save_preference("online", "leaderboard_onboarding", "skipped");
+        }
+    } else {
+        pilot_controls();
+    }
+    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
+    if (!error_message.empty()) body_text(error_message, error_color);
+}
+
 void Wizard::files_page() {
     if (!feedback.empty()) body_text(feedback, muted);
     if (import_job.valid()) {
@@ -104,7 +131,7 @@ void Wizard::files_page() {
             body_text("You can play while the download finishes.", muted);
         }
         transfer_progress();
-        if (ImGui::CollapsingHeader("Pilot")) score_setup();
+        download_leaderboard_setup();
         return;
     }
     ImGui::BeginDisabled(dialog_open());
@@ -121,6 +148,7 @@ void Wizard::files_page() {
         }
         ImGui::Spacing();
     }
+    if (!fresh) download_leaderboard_setup();
     const bool show_options = !fresh || ImGui::CollapsingHeader("More install options");
     auto file_row = [&](Game game, const char *label, bool installed) {
         ImGui::PushID(static_cast<int>(game));
