@@ -1,0 +1,291 @@
+{
+  "method": {
+    "reference": "JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
+    "rules": "Normal difficulty, two starting spares, stock bomb rules, one coin. Each edition replays the same controller changes from power-on.",
+    "pictures": "Same numbered native video refresh, matching dimensions and SHA-256 of every unfiltered RGB pixel. Gameplay counts only the playable scene. Ending counts from entry through its last original refresh. The full-credit count includes interstage scenes and the first refresh after the credits.",
+    "state_fields": "Scene, P1 score, stage, update counter, ships, pad, x, y, lives, bombs, rank, RNG, player flags, live players, difficulty. Compared on every refresh from first play to ending entry inclusive.",
+    "score_fields": "P1 balance compared from first play to the first original refresh after credits inclusive. Each individual award is compared by refresh, amount and running total.",
+    "linux_capture": "Two separate headless processes per route ran ST-V Arcade and Enhanced with the original-video preset. A screenshot writer recorded every rendered picture as dimensions and an RGB digest. The longer observation tails used the same controller switches and measured late exits in the previous build.",
+    "macos_crosscheck": "The regular macOS executable also ran each published recording from power-on in the edition indicated. All 15 field-end probes, every individual award and each selected lossless PNG were compared to the corresponding Linux run."
+  },
+  "builds": {
+    "previous_source": "9e32b45",
+    "linux_previous_capture_sha256": "c6c2da1ff05e3ed49fea767b95b8fa737138cff00fcca54d719e689101a5a9c7",
+    "linux_development_capture_sha256": "2f3e70fbd61e86f7e0c57fb49f3faff3ab7fb2fbdfeae20f2836224b188d0328",
+    "macos_regular_sha256": "22c8536ce63b3d30da13ac0255aa7917add03f115f48fd3d4ca5930cbefd1197",
+    "original_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+    "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+    "original_video_ini_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "codegen_sha256": "f114177bce6d96e39c258a7eb530fe790081fe8178c1a1c726ccb74b8b34710d"
+  },
+  "credits": {
+    "S.O.Q.-004": {
+      "recording": "clear-004-credits.tdr",
+      "recording_sha256": "5c37b14316eb0c8e9dbe9e845160cacb1851b31927826c5ff0cefa50844f8340",
+      "parent_recording": "clear-004.tdr",
+      "controller_changes": 48989,
+      "recorded_refreshes": 119439,
+      "original_fields": "clear-004-juet-fields.csv.gz",
+      "original_credits_extension": "clear-004-juet-credits.csv.gz",
+      "original_awards": "clear-004-juet-awards.csv.gz",
+      "editions": [
+        "ST-V Arcade",
+        "Terra Diver Enhanced Edition"
+      ],
+      "first_play": 2802,
+      "stage_exits": [
+        {
+          "stage": 1,
+          "refresh": 15196,
+          "score": 119640
+        },
+        {
+          "stage": 2,
+          "refresh": 29501,
+          "score": 331320
+        },
+        {
+          "stage": 3,
+          "refresh": 46429,
+          "score": 687410
+        },
+        {
+          "stage": 4,
+          "refresh": 60041,
+          "score": 920410
+        },
+        {
+          "stage": 5,
+          "refresh": 72978,
+          "score": 1304520
+        },
+        {
+          "stage": 6,
+          "refresh": 114051,
+          "score": 3011730
+        }
+      ],
+      "final_score": 3011730,
+      "ending_entry": 114052,
+      "credits_exit": {
+        "original": 119439,
+        "previous": 119454,
+        "development": 119438
+      },
+      "all_state_fields_exact": 111251,
+      "score_fields_exact": 116638,
+      "awards": {
+        "original": 39695,
+        "native": 39695,
+        "exact_at_same_ordinal": 39695,
+        "consecutive_exact": 39695,
+        "first_difference": null
+      },
+      "pictures": {
+        "from_first_play_to_credits_exit": {
+          "compared": 116638,
+          "previous_exact": 112423,
+          "development_exact": 114558,
+          "newly_exact": 2147,
+          "formerly_exact": 12
+        },
+        "gameplay": {
+          "compared": 110850,
+          "previous_exact": 109541,
+          "development_exact": 109541,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_1": {
+          "compared": 12394,
+          "previous_exact": 12223,
+          "development_exact": 12223,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_2": {
+          "compared": 14234,
+          "previous_exact": 14128,
+          "development_exact": 14128,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_3": {
+          "compared": 16842,
+          "previous_exact": 16659,
+          "development_exact": 16659,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_4": {
+          "compared": 13539,
+          "previous_exact": 13479,
+          "development_exact": 13479,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_5": {
+          "compared": 12854,
+          "previous_exact": 12701,
+          "development_exact": 12701,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_6": {
+          "compared": 40987,
+          "previous_exact": 40351,
+          "development_exact": 40351,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "ending": {
+          "compared": 5387,
+          "previous_exact": 2482,
+          "development_exact": 4617,
+          "newly_exact": 2147,
+          "formerly_exact": 12
+        }
+      },
+      "macos": {
+        "edition": "stv",
+        "screenshots_matching_linux": 165,
+        "trace_fields_matching_linux": 119439,
+        "awards_matching_original": 39695
+      }
+    },
+    "S.O.Q.-025": {
+      "recording": "clear-025-credits.tdr",
+      "recording_sha256": "78ebc49f2aa2d3cfcceb418886626d48f11a8ecbb2914675725244021ef68d23",
+      "parent_recording": "moving-025.tdr",
+      "controller_changes": 53402,
+      "recorded_refreshes": 113899,
+      "original_fields": "moving-025-juet-fields.csv.gz",
+      "original_credits_extension": "clear-025-juet-credits.csv.gz",
+      "original_awards": "moving-025-juet-awards.csv.gz",
+      "editions": [
+        "ST-V Arcade",
+        "Terra Diver Enhanced Edition"
+      ],
+      "first_play": 3082,
+      "stage_exits": [
+        {
+          "stage": 1,
+          "refresh": 15480,
+          "score": 173400
+        },
+        {
+          "stage": 2,
+          "refresh": 28403,
+          "score": 675710
+        },
+        {
+          "stage": 3,
+          "refresh": 44870,
+          "score": 1338920
+        },
+        {
+          "stage": 4,
+          "refresh": 58824,
+          "score": 1668950
+        },
+        {
+          "stage": 5,
+          "refresh": 71753,
+          "score": 2111690
+        },
+        {
+          "stage": 6,
+          "refresh": 108507,
+          "score": 4290670
+        }
+      ],
+      "final_score": 4290670,
+      "ending_entry": 108508,
+      "credits_exit": {
+        "original": 113899,
+        "previous": 113912,
+        "development": 113898
+      },
+      "all_state_fields_exact": 105427,
+      "score_fields_exact": 110818,
+      "awards": {
+        "original": 47147,
+        "native": 47147,
+        "exact_at_same_ordinal": 47147,
+        "consecutive_exact": 47147,
+        "first_difference": null
+      },
+      "pictures": {
+        "from_first_play_to_credits_exit": {
+          "compared": 110818,
+          "previous_exact": 106580,
+          "development_exact": 107399,
+          "newly_exact": 1116,
+          "formerly_exact": 297
+        },
+        "gameplay": {
+          "compared": 105028,
+          "previous_exact": 103277,
+          "development_exact": 103277,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_1": {
+          "compared": 12398,
+          "previous_exact": 12132,
+          "development_exact": 12132,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_2": {
+          "compared": 12852,
+          "previous_exact": 12722,
+          "development_exact": 12722,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_3": {
+          "compared": 16382,
+          "previous_exact": 16266,
+          "development_exact": 16266,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_4": {
+          "compared": 13881,
+          "previous_exact": 13680,
+          "development_exact": 13680,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_5": {
+          "compared": 12847,
+          "previous_exact": 12565,
+          "development_exact": 12565,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "stage_6": {
+          "compared": 36668,
+          "previous_exact": 35912,
+          "development_exact": 35912,
+          "newly_exact": 0,
+          "formerly_exact": 0
+        },
+        "ending": {
+          "compared": 5391,
+          "previous_exact": 2905,
+          "development_exact": 3724,
+          "newly_exact": 1116,
+          "formerly_exact": 297
+        }
+      },
+      "macos": {
+        "edition": "enhanced",
+        "screenshots_matching_linux": 164,
+        "trace_fields_matching_linux": 113899,
+        "awards_matching_original": 47147
+      }
+    }
+  }
+}

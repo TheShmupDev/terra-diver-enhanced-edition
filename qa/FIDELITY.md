@@ -26,7 +26,7 @@ JUET streams the artwork between credit pages through a ring-buffer decompressor
 | Pixel-identical ending pictures, previous build | 2,482 / 5,387 | 2,905 / 5,391 |
 | Pixel-identical ending pictures, development | 4,617 / 5,387 | 3,724 / 5,391 |
 
-Each picture comparison checks every unfiltered RGB pixel at the same numbered refresh. The ending includes every refresh from entry through the last original credit page. Across the two recordings the timing change restored 3,263 ending pictures and 309 previously matching pictures differed, a net gain of **2,954**. The stage-by-stage picture counts and executable hashes are in the [verification results](stock-score-replays/ending-fidelity-results.json).
+Each picture comparison checks every unfiltered RGB pixel at the same numbered refresh. The ending includes every refresh from entry through the last original credit page. Across the two recordings the timing change restored 3,263 ending pictures and 309 previously matching pictures differed, a net gain of **2,954**. Both Linux editions produced identical pictures. The regular macOS executable reproduced all individual awards, every recorded state sample and all 329 screenshots checked against Linux. [Stage-by-stage picture counts and executable hashes](stock-score-replays/ending-fidelity-results.json)
 
 To repeat the score and credits checks for S.O.Q.-004, the following command also compares 102 ending pictures at 53-refresh intervals. For S.O.Q.-025, use `clear-025-credits.tdr`, range `108508 113899 53` and a minimum of `68` matching pictures. Add `--enhanced` to run Enhanced with the same arcade rules.
 
