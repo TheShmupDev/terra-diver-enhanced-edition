@@ -14,7 +14,6 @@ void begin_slave_sort();
 void finish_slave_sort();
 void save_shared_bus(State& state);
 bool slave_ready();
-void track_dispatch_cache(SH2Context&, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
 bool retiring();
 uint32_t exception_address();
 

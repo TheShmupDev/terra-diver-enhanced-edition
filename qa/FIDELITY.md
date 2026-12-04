@@ -2,6 +2,50 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Six-stage gameplay pictures and ending scores, 4 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition each matched **214,284 of 215,878 gameplay pictures (99.262%)** against the Japanese JUET 960821 cartridge in Beetle Saturn. The same two one-credit clears previously had 3,060 differing pictures. They now have **1,594**, with 1,904 pictures recovered and 438 previously exact pictures now differing. Both editions rendered identical pictures across both complete recordings on macOS and Linux, including the ending and credits.
+
+| Stage | S.O.Q.-004 gameplay pictures | Differed before | Differ now | S.O.Q.-025 gameplay pictures | Differed before | Differ now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 12,394 | 171 | 72 | 12,398 | 266 | 136 |
+| 2 | 14,234 | 106 | 49 | 12,852 | 130 | 71 |
+| 3 | 16,842 | 183 | 109 | 16,382 | 116 | 69 |
+| 4 | 13,539 | 60 | 29 | 13,881 | 201 | 116 |
+| 5 | 12,854 | 153 | 82 | 12,847 | 282 | 126 |
+| 6 | 40,987 | 636 | 328 | 36,668 | 756 | 407 |
+| **Total** | 110,850 | 1,309 | 669 | 105,028 | 1,751 | 925 |
+
+Each gameplay picture was compared at its original refresh, at 352 × 224 with original sprite timing. Across 17,021,548,544 RGB pixel positions, differences went from 95,532 to **67,540**. Of the 1,594 pictures that still differ, 1,027 have ten or fewer differing pixels and 162 differ at one pixel. The largest remaining difference is 3,749 pixels. The ledger records every previously or currently differing refresh, its pixel count, bounds and both current RGB hashes. [Per-refresh pixel differences](stock-score-replays/six-stage-gameplay-pixel-differences.csv.gz) · [Per-stage counts and build hashes](stock-score-replays/gameplay-clear-results.json)
+
+One visible Stage 2 difference remains on S.O.Q.-004 refresh 27,677. The pale effect covers part of the boss on desktop. On the preceding draw, JUET fetched the effect command at `0x0360` fifth and desktop fetched it 118th. Both fetched the same 124 commands with the same positions, textures and colours. Three list links placed the effect at a different depth.
+
+The SH-2 now uses instruction timing throughout the gameplay scene dispatcher and handles controller-register accesses at their actual bus time. A work-RAM transfer into VDP1 sprite memory now costs drawing time at the device visits it overlaps. On one Stage 1 trace, all 93 sprite commands had the original cycle costs, but the old transfer handling moved a fetch by 566 clocks. At S.O.Q.-025 refresh 9,680, all 622 previously differing explosion pixels now match JUET.
+
+![Stage 1 explosion before and after, with the JUET reference and the 622 changed pixels in white](stock-score-replays/six-stage-sprite-comparison.png)
+
+### One-credit ending score checks
+
+The 7 recordings played from power-on with Normal difficulty, two starting spares and the original bomb rules. The arcade reference and both desktop editions agreed on all six stage-exit refreshes and scores, the ending refresh, and every individual award's refresh, value and running total. That is **303,601 matching awards per edition**. The five additional S.O.Q.-004 and S.O.Q.-025 recordings branch in Stage 6 and produce distinct final scores. Their original ledgers were checked against a second cold playback of the cartridge.
+
+| Recording | Ending refresh | Final score in all three | Matching awards per edition |
+| --- | ---: | ---: | ---: |
+| [S.O.Q.-004 original clear](stock-score-replays/clear-004-credits.tdr) | 114,052 | 3,011,730 | 39,695 |
+| [S.O.Q.-025 original clear](stock-score-replays/clear-025-credits.tdr) | 108,508 | 4,290,670 | 47,147 |
+| [S.O.Q.-004 alternate](stock-score-replays/clear-004-alternate.tdr) | 113,508 | 3,012,610 | 39,783 |
+| [S.O.Q.-004 shot release](stock-score-replays/clear-004-boss-release.tdr) | 114,045 | 3,011,520 | 39,674 |
+| [S.O.Q.-025 steering route](stock-score-replays/clear-025-steer.tdr) | 109,469 | 3,531,160 | 46,196 |
+| [S.O.Q.-025 bolt route](stock-score-replays/clear-025-bolt.tdr) | 110,745 | 4,272,990 | 44,931 |
+| [S.O.Q.-025 boss dodge](stock-score-replays/clear-025-boss-dodge.tdr) | 109,487 | 3,530,950 | 46,175 |
+
+On the two original clears, all 15 tracked gameplay values agreed on every refresh from first play through ending entry. The credits exited on refresh 119,438 for S.O.Q.-004 and 113,897 for S.O.Q.-025, compared with 119,439 and 113,899 on JUET. Of the 10,778 ending pictures, 7,610 matched the arcade reference. The previous build matched 8,341 ending pictures and exited one refresh early on each clear. On the S.O.Q.-025 bolt and steering variations, one refresh of the first credits scene transition differed on each route. Their scores stayed exact through the 60-refresh observation after ending entry. On S.O.Q.-025 the firmware started its first music-sample copy 96,727 SH-2 clocks earlier relative to the start of the ending routine than JUET. Both transferred the same 14 sample blocks. The desktop then reached the display wait one video refresh earlier.
+
+Run the score suite from the repository root with a prepared JUET cartridge and ST-V executable. Each run uses a temporary profile and verifies the replay and reference-ledger hashes. To select one case, add `--recording clear-025-boss-dodge.tdr --edition enhanced`.
+
+```sh
+python3 qa/stv_clear_scores.py "$STV_GAME" "$CARTRIDGE"
+```
+
 ## Two six-stage clears through the end of the credits, 4 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition each played both recordings from power-on using the stock arcade rules. Every individual scoring write matched JUET in amount, running total and video refresh, including multiple awards on one refresh. Every stage exit and the first refresh of the ending also matched. The extended recordings keep the original controller inputs and run until JUET leaves the credits. [S.O.Q.-004 replay](stock-score-replays/clear-004-credits.tdr) · [S.O.Q.-025 replay](stock-score-replays/clear-025-credits.tdr)

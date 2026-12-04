@@ -121,7 +121,8 @@ class Credit:
             self.score = score
 
 
-def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None, picture_fields=()):
+def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None,
+                  picture_fields=(), award_log=None):
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
     if inspect_stage:
         ranges.extend(f'{address:08X}:{width}' for address, width in PILOT_PROBES)
@@ -129,7 +130,7 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     requested = {fields, *picture_fields}
     shots = 'all' if len(requested) == fields and min(requested) == 1 else ','.join(map(str, sorted(requested)))
     settings = '-'
-    if picture_fields:
+    if picture_fields or award_log is not None:
         settings = folder / 'original-video.ini'
         settings.write_bytes(ORIGINAL_VIDEO.read_bytes())
 
@@ -137,7 +138,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     path.write_text('')
     marker.unlink(missing_ok=True)
     edition = ['--enhanced'] if enhanced else []
-    proc = subprocess.run([binary, *edition, '--headless', '--cartridge', cartridge, '--settings', settings,
+    watch = ['--save', '-', '--log', award_log, '--watch', '060bda30:060bda33'] if award_log is not None else []
+    proc = subprocess.run([binary, *edition, *watch, '--headless', '--cartridge', cartridge, '--settings', settings,
                            '--play-replay', replay, '--out', folder, '--shot', shots,
                            '--progress', path, '--progress-keep', ','.join(['field-end', *ranges])],
                           cwd=folder, capture_output=True, text=True)

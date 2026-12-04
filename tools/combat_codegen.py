@@ -76,7 +76,13 @@ def add_state_continuations(body, lines, arcade):
         at = instruction(scene)
     else:
         i = instruction(loop)
-        lines[i] = "    if (player_state::capture) player_state::capture(); " + lines[i].lstrip()
+        capture = "if (player_state::capture) player_state::capture(); "
+        if arcade:
+            # A loaded slot restores the saved combat clock at this boundary,
+            # before the dispatcher's first instruction or next scene selection.
+            capture = ("if (player_state::capture) { player_state::capture(); "
+                       "count_cycles = terra_timing::combat_active && !c.cpu; } ")
+        lines[i] = "    " + capture + lines[i].lstrip()
         code = f"if (player_state::resume_combat) {{ player_state::resume_combat = false; goto L_{loop:08X}; }}"
         at = instruction(combat)
     lines[at] = "    " + code + " " + lines[at].lstrip()

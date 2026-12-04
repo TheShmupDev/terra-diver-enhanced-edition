@@ -16,12 +16,13 @@ uint64_t sat_now() { return clocks; }
 uint64_t master_bus_time() { return clocks; }
 uint64_t stv_sprite_dma_write_time() { return dma_write_time; }
 extern void vdp1_before_cpu_write();
+extern void stv_hold_sprite_bus(uint64_t ns);
 uint64_t onchip_phi_ns(uint64_t cycles) { return cycles; }
 uint64_t onchip_phi_clocks(uint64_t ns) { return ns; }
 void scu_raise(int irq) { if (irq == IRQ_SPRITE_END) ++ends; }
 void scu_frame_event(int) {}
 void sat_trace(const char*, ...) {}
-void stv_hold_bus(uint64_t) { std::abort(); }
+void stv_hold_bus(uint64_t ns) { clocks += ns; }
 uint32_t sh2_crc32(const uint8_t*, size_t, uint32_t) { std::abort(); }
 [[noreturn]] void sat_fatal(const char*, ...) { std::abort(); }
 [[noreturn]] void state_fail(const char*) { std::abort(); }
@@ -136,4 +137,26 @@ int main() {
     clocks += 288;
     vdp1_before_cpu_write();
     check(vdp1_reg_read(0x14, 2) == 96, "CPU write changed a completed list");
+
+    // An upload that completes between visits leaves the next fetch on time.
+    auto start = clocks;
+    vdp1_reg_write(0x04, 1, 2);
+    clocks = start + 40;
+    stv_hold_sprite_bus(100);
+    clocks = start + 264;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 96, "upload between visits postponed a fetch");
+
+    // A transfer spanning the second visit forfeits its budget. Drawing
+    // resumes at the third visit even though the bus became free earlier.
+    start = clocks;
+    vdp1_reg_write(0x04, 1, 2);
+    clocks = start + 200;
+    stv_hold_sprite_bus(100);
+    clocks = start + 526;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 64, "VDP1 fetched a command during a blocked visit");
+    ++clocks;
+    vdp1_before_cpu_write();
+    check(vdp1_reg_read(0x14, 2) == 96, "VDP1 missed the first visit after the upload");
 }

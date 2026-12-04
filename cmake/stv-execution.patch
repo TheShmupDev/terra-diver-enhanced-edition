@@ -37,7 +37,17 @@
          if (bus == last_bus && (write ? last_read : ((last_address ^ physical) & 0x06000000) != 0))
              ++bus;
          const unsigned halves = fill ? 8 : size == 4 ? 2 : 1;
-@@ -72,7 +88,18 @@
+@@ -63,6 +79,9 @@
+             if (write) sdram = bus + 2;
+         } else if (physical < 0x00100000) {
+             bus += 8 * halves;
++        } else if (physical < 0x00180000) {
++            // The SMPC services registers at the current bus timestamp.
++            // Bus turnaround and instruction dependencies were charged above.
+         } else if (physical < 0x00200000) {
+             bus += 8;
+         } else if (physical < 0x00400000) {
+@@ -72,7 +91,18 @@
              bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
          } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
              unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
@@ -57,7 +67,7 @@
          } else if ((physical & 0xffff0000) == 0x05fe0000) {
              bus += write ? 4 : 8;
          } else {
-@@ -81,6 +108,8 @@
+@@ -81,6 +111,8 @@
          last_bus = bus;
          last_address = physical;
          last_read = !write;
@@ -66,7 +76,7 @@
      }
  
      void fetch(uint32_t pc, bool refill = false) {
-@@ -113,9 +142,12 @@
+@@ -113,9 +145,12 @@
              }
          } else if (region == 7) {
              if ((address & 0xffffffc0u) == 0xffffff00u) {
@@ -81,7 +91,7 @@
              } else {
                  ++memory;
              }
-@@ -124,7 +156,36 @@
+@@ -124,7 +159,36 @@
      }
  };
  
@@ -119,7 +129,7 @@
  static bool in_group, inhibit_after_group;
  static uint32_t exception_pc;
  
-@@ -154,6 +215,12 @@
+@@ -154,6 +218,12 @@
  void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
      // The fetch PC is two instructions ahead in a straight-line block.
      // For a delay slot the generator passes the fetch address at the branch target.
@@ -132,7 +142,7 @@
      if (!in_group) {
          const bool inhibited = master.inhibit_interrupt;
          master.inhibit_interrupt = false;
-@@ -171,6 +238,10 @@
+@@ -171,6 +241,10 @@
      // A change to SR defers interrupt recognition until the following instruction retires.
      inhibit_after_group |= (opcode & 0xf0ff) == 0x400e || (opcode & 0xf0ff) == 0x4007 || opcode == 0x002b;
      master.next_pc = pc - 2;
@@ -143,7 +153,7 @@
      if (opcode == 0x002b) {  // RTE reloads PC and SR from the exception stack.
          master.fetch(pc);
          master.access(cpu.r[15], 4, false, 16);
-@@ -179,7 +250,6 @@
+@@ -179,7 +253,6 @@
          master.fetch(target, true);
          return;
      }
@@ -151,7 +161,7 @@
      if ((opcode & 0xb00f) == 0x000f) {  // MAC.L / MAC.W read both post-increment operands.
          const unsigned width = opcode & 0x4000 ? 2 : 4;
          const unsigned m = (opcode >> 4) & 15, n = (opcode >> 8) & 15;
-@@ -189,12 +259,17 @@
+@@ -189,12 +262,17 @@
          ++master.clock;
          return;
      }
@@ -170,7 +180,7 @@
      };
  
      if (ins.op == Op::jump) {
-@@ -232,24 +307,117 @@
+@@ -232,24 +310,77 @@
      if (ins.width && ins.op != Op::control_memory) operand();
  }
  
@@ -204,46 +214,6 @@
      inhibit_after_group = false;
  }
  
-+// The enclosing translated scene dispatcher can turn on the issue model
-+// after entering. Its fallback blocks still touch the unified SH-2 cache.
-+void track_dispatch_cache(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
-+    const auto line = [&](uint32_t address, bool write) {
-+        if (address >> 29) return;
-+        if (master.cache_miss(address, write) && !write) {
-+            master.transfer(address, 4, false, true);
-+            master.clock = std::max(master.clock, master.bus);
-+        }
-+    };
-+    const auto fetch = [&](uint32_t address, bool refill) {
-+        if (refill || !(address & 2u)) line(address & ~3u, false);
-+    };
-+    const auto& ins = instructions[opcode];
-+    const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
-+    const auto operand = [&] {
-+        const uint32_t base = ins.literal ? (ins.width == 4 ? pc & ~3u : pc) : reg(ins.base) + reg(ins.index);
-+        line(base + ins.displacement, ins.write);
-+    };
-+    if (ins.op == Op::jump)
-+        fetch(target, true);
-+    else {
-+        if (ins.op == Op::control_memory) operand();
-+        fetch(pc, false);
-+        if (ins.op == Op::conditional || ins.op == Op::conditional_delay) {
-+            if (bool(cpu.t) == !(opcode & 0x0200)) {
-+                fetch(target, true);
-+                if (ins.op == Op::conditional) fetch(target + 2, false);
-+            }
-+        } else if (ins.width && ins.op != Op::control_memory)
-+            operand();
-+    }
-+    if (master.clock != master.committed) {
-+        const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
-+        master.committed = master.clock;
-+        master.fraction = unsigned(units % 42);
-+        advance_clocked_master(cpu, unsigned(units / 42));
-+    }
-+}
-+
  void reset() {
 +    peripheral_write_finish = 0;
 +    recording = false;
@@ -601,7 +571,7 @@
 +}
 --- a/vdp1_schedule.inc
 +++ b/vdp1_schedule.inc
-@@ -3,6 +3,8 @@
+@@ -3,8 +3,10 @@
  static constexpr uint32_t list_done = 0x80000;
  static uint32_t command_address = list_done, return_address, commands_fetched;
  static uint64_t draw_start;
@@ -610,9 +580,16 @@
  extern uint64_t master_bus_time();
  #ifdef TERRA_STATE_ARCADE
  // A framebuffer swap can start another list while an SCU transfer owns VRAM.
-@@ -38,6 +40,9 @@
-     draw_start = std::max(draw_start, sprite_bus_busy_until);
+-static uint64_t sprite_bus_busy_until;
++static uint64_t sprite_bus_begin, sprite_bus_busy_until;
  #endif
+@@ -34,10 +36,10 @@
+     g_dta = 0;
+ #endif
+     draw_start = now;
+-#ifdef TERRA_STATE_ARCADE
+-    draw_start = std::max(draw_start, sprite_bus_busy_until);
+-#endif
      g_draw_end = draw_start;
 +    service_clock = 0;
 +    consumed_at_visit = 0;
@@ -620,7 +597,7 @@
      completed_list = false;
      g_drawing = true;
      ++g_draws;
-@@ -65,7 +70,10 @@
+@@ -65,7 +67,10 @@
      while (command_address != list_done && now >= g_draw_end) {
  #ifdef TERRA_RASTER_ROWS
          if (pending_quad.remaining) {
@@ -632,7 +609,7 @@
              g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
              continue;
          }
-@@ -106,23 +114,31 @@
+@@ -106,23 +111,36 @@
      }
  }
  
@@ -641,6 +618,11 @@
 +    if (until < draw_start) return;
 +    const uint64_t elapsed = onchip_phi_clocks(until - draw_start);
 +    while (command_address != list_done && service_clock <= elapsed) {
++        // A work-RAM upload takes the bus only at device visits where VDP1
++        // could have drawn. A primitive that still owes cycles keeps its phase.
++        const uint64_t visit = draw_start + onchip_phi_ns(service_clock);
++        if (visit >= sprite_bus_begin && visit < sprite_bus_busy_until && service_credit > 0)
++            service_credit = 0;
 +        const auto limit = int64_t(consumed_at_visit) + service_credit;
 +        if (limit > int64_t(g_draw_cycles)) advance_commands(draw_start + onchip_phi_ns(uint64_t(limit - 1)));
 +        const int64_t balance = service_credit - int64_t(g_draw_cycles - consumed_at_visit);
@@ -672,12 +654,26 @@
  }
  
  #ifdef TERRA_STATE_ARCADE
-@@ -135,7 +151,7 @@
+@@ -132,17 +150,14 @@
+ void stv_hold_sprite_bus(uint64_t ns) {
+     extern void stv_hold_bus(uint64_t ns);
+     const uint64_t now = master_bus_time();
++    const uint64_t previous_begin = sprite_bus_begin;
      const uint64_t previous_end = sprite_bus_busy_until;
++    if (now && g_drawing) service_draw_visits(now - 1);
++    sprite_bus_begin = previous_end > now ? std::min(previous_begin, now) : now;
      sprite_bus_busy_until = std::max(previous_end, now + ns);
-     if (g_drawing && command_address != list_done) {
+-    if (g_drawing && command_address != list_done) {
 -        advance_commands(now);
-+        service_draw_visits(now);
-         if (command_address != list_done) {
-             const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
-             draw_start += pause;
+-        if (command_address != list_done) {
+-            const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
+-            draw_start += pause;
+-            g_draw_end += pause;
+-        }
+-    }
+     stv_hold_bus(ns);
++    if (ns && g_drawing) service_draw_visits(now + ns - 1);
++    sprite_bus_begin = previous_begin;
+     sprite_bus_busy_until = previous_end;
+ }
+ #endif

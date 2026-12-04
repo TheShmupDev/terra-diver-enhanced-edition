@@ -1,0 +1,842 @@
+{
+  "method": {
+    "reference": "Japanese JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
+    "rules": "Normal, two starting spares, one coin, original bomb rules, original sprite timing. Each verification starts at power-on and uses only the recorded cabinet switches.",
+    "score_check": "Each individual P1 award is checked by video refresh, amount and running total, with all six stage exit refreshes and scores plus entry into the ending.",
+    "picture_check": "Both desktop editions rendered every gameplay refresh on the two original clears at native resolution. Width, height and all RGB bytes were checked against JUET at the same refresh. Every remaining unequal picture was compared pixel by pixel with an independent cold original playback. Bounds are half-open in native image coordinates.",
+    "baseline_source": "87937d1",
+    "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+    "original_video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0"
+  },
+  "builds": {
+    "macos_regular_sha256": "0043d2dc1049e8343847a93c28c328972ff29bb7968fcbce80e63c8b0b88534d",
+    "macos_picture_capture_sha256": "ae901ac474f14184cabb65e517347740774b856052f45f98e4b2dc36a242831d",
+    "linux_picture_capture_sha256": "eaafcebf5a43d77217049bd37eac65b415695ada66711a22b2af7d145ed85a5d",
+    "macos_original_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+    "linux_original_core_sha256": "29d21b528e3dd222c5bb43e417ed1b379924e0ebfdddbaceb9fec7039a8777dd",
+    "macos_original_award_observer_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04"
+  },
+  "gameplay": {
+    "per_route": {
+      "clear-004-credits.tdr": {
+        "stages": {
+          "1": {
+            "frames": 12394,
+            "previous_exact": 12223,
+            "exact": 12322,
+            "recovered": 122,
+            "newly_different": 23,
+            "previous_differing_pixels": 5037,
+            "differing_pixels": 3648,
+            "remaining_at_most_10_pixels": 46,
+            "remaining_one_pixel": 3
+          },
+          "2": {
+            "frames": 14234,
+            "previous_exact": 14128,
+            "exact": 14185,
+            "recovered": 72,
+            "newly_different": 15,
+            "previous_differing_pixels": 8727,
+            "differing_pixels": 7593,
+            "remaining_at_most_10_pixels": 33,
+            "remaining_one_pixel": 2
+          },
+          "3": {
+            "frames": 16842,
+            "previous_exact": 16659,
+            "exact": 16733,
+            "recovered": 98,
+            "newly_different": 24,
+            "previous_differing_pixels": 24906,
+            "differing_pixels": 22261,
+            "remaining_at_most_10_pixels": 35,
+            "remaining_one_pixel": 3
+          },
+          "4": {
+            "frames": 13539,
+            "previous_exact": 13479,
+            "exact": 13510,
+            "recovered": 38,
+            "newly_different": 7,
+            "previous_differing_pixels": 11408,
+            "differing_pixels": 10716,
+            "remaining_at_most_10_pixels": 19,
+            "remaining_one_pixel": 4
+          },
+          "5": {
+            "frames": 12854,
+            "previous_exact": 12701,
+            "exact": 12772,
+            "recovered": 110,
+            "newly_different": 39,
+            "previous_differing_pixels": 1172,
+            "differing_pixels": 945,
+            "remaining_at_most_10_pixels": 63,
+            "remaining_one_pixel": 12
+          },
+          "6": {
+            "frames": 40987,
+            "previous_exact": 40351,
+            "exact": 40659,
+            "recovered": 406,
+            "newly_different": 98,
+            "previous_differing_pixels": 10021,
+            "differing_pixels": 5960,
+            "remaining_at_most_10_pixels": 245,
+            "remaining_one_pixel": 30
+          }
+        },
+        "total": {
+          "frames": 110850,
+          "previous_exact": 109541,
+          "exact": 110181,
+          "recovered": 846,
+          "newly_different": 206,
+          "previous_differing_pixels": 61271,
+          "differing_pixels": 51123,
+          "remaining_at_most_10_pixels": 441,
+          "remaining_one_pixel": 54
+        },
+        "largest_difference": [
+          3749,
+          27677,
+          2,
+          [
+            28,
+            0,
+            268,
+            66
+          ]
+        ],
+        "matching_game_state_refreshes": 111251,
+        "ending_pictures": {
+          "frames": 5387,
+          "previous_exact": 4617,
+          "exact": 4617,
+          "recovered": 0,
+          "newly_different": 0
+        },
+        "credits_exit": 119438
+      },
+      "clear-025-credits.tdr": {
+        "stages": {
+          "1": {
+            "frames": 12398,
+            "previous_exact": 12132,
+            "exact": 12262,
+            "recovered": 155,
+            "newly_different": 25,
+            "previous_differing_pixels": 8567,
+            "differing_pixels": 3375,
+            "remaining_at_most_10_pixels": 82,
+            "remaining_one_pixel": 10
+          },
+          "2": {
+            "frames": 12852,
+            "previous_exact": 12722,
+            "exact": 12781,
+            "recovered": 70,
+            "newly_different": 11,
+            "previous_differing_pixels": 2708,
+            "differing_pixels": 1233,
+            "remaining_at_most_10_pixels": 38,
+            "remaining_one_pixel": 6
+          },
+          "3": {
+            "frames": 16382,
+            "previous_exact": 16266,
+            "exact": 16313,
+            "recovered": 65,
+            "newly_different": 18,
+            "previous_differing_pixels": 1481,
+            "differing_pixels": 750,
+            "remaining_at_most_10_pixels": 49,
+            "remaining_one_pixel": 12
+          },
+          "4": {
+            "frames": 13881,
+            "previous_exact": 13680,
+            "exact": 13765,
+            "recovered": 118,
+            "newly_different": 33,
+            "previous_differing_pixels": 4770,
+            "differing_pixels": 2347,
+            "remaining_at_most_10_pixels": 63,
+            "remaining_one_pixel": 8
+          },
+          "5": {
+            "frames": 12847,
+            "previous_exact": 12565,
+            "exact": 12721,
+            "recovered": 197,
+            "newly_different": 41,
+            "previous_differing_pixels": 3173,
+            "differing_pixels": 1098,
+            "remaining_at_most_10_pixels": 96,
+            "remaining_one_pixel": 27
+          },
+          "6": {
+            "frames": 36668,
+            "previous_exact": 35912,
+            "exact": 36261,
+            "recovered": 453,
+            "newly_different": 104,
+            "previous_differing_pixels": 13562,
+            "differing_pixels": 7614,
+            "remaining_at_most_10_pixels": 258,
+            "remaining_one_pixel": 45
+          }
+        },
+        "total": {
+          "frames": 105028,
+          "previous_exact": 103277,
+          "exact": 104103,
+          "recovered": 1058,
+          "newly_different": 232,
+          "previous_differing_pixels": 34261,
+          "differing_pixels": 16417,
+          "remaining_at_most_10_pixels": 586,
+          "remaining_one_pixel": 108
+        },
+        "largest_difference": [
+          2041,
+          84869,
+          6,
+          [
+            24,
+            167,
+            320,
+            216
+          ]
+        ],
+        "matching_game_state_refreshes": 105427,
+        "ending_pictures": {
+          "frames": 5391,
+          "previous_exact": 3724,
+          "exact": 2993,
+          "recovered": 0,
+          "newly_different": 731
+        },
+        "credits_exit": 113897
+      }
+    },
+    "total": {
+      "frames": 215878,
+      "previous_exact": 212818,
+      "exact": 214284,
+      "recovered": 1904,
+      "newly_different": 438,
+      "previous_differing_pixels": 95532,
+      "differing_pixels": 67540,
+      "remaining_at_most_10_pixels": 1027,
+      "remaining_one_pixel": 162
+    },
+    "verified_draw_order_example": {
+      "recording": "clear-004-credits.tdr",
+      "stage": 2,
+      "refresh": 27677,
+      "differing_pixels": 3749,
+      "preceding_draw_refresh": 27676,
+      "command_address": "0x0360",
+      "active_commands": 124,
+      "juet_fetch_ordinal": 5,
+      "desktop_fetch_ordinal": 118,
+      "differing_link_words": 3,
+      "other_command_words_differing": 0
+    },
+    "width": 352,
+    "height": 224,
+    "compared_pixel_positions": 17021548544,
+    "pixel_ledger": "six-stage-gameplay-pixel-differences.csv.gz",
+    "pixel_ledger_sha256": "8cd2689a5d5bd152e33da9c938b7287340b580c24a15ca5aa78c18a167d2c608"
+  },
+  "score_runs": [
+    {
+      "ship": "S.O.Q.-004",
+      "recording": "clear-004-credits.tdr",
+      "recording_sha256": "5c37b14316eb0c8e9dbe9e845160cacb1851b31927826c5ff0cefa50844f8340",
+      "award_ledger": "clear-004-juet-awards.csv.gz",
+      "award_ledger_sha256": "55101567fbf4e2fa890556bb3f53c7e1ae47631022e9b55a2a158eb78e7fa8e4",
+      "awards": 39695,
+      "first_play": 2802,
+      "ending_score": 3011730,
+      "ending_refresh": 114052,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114051,
+          3011730
+        ]
+      ],
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "matching_awards": 39695,
+          "matching_score_refreshes": 116638,
+          "matching_picture_hashes_across_hosts": 119439,
+          "all_pictures_sha256": "325219cb4deaac576b64f1e3bed05a1bf0319fefc29a68e275add1cc0bcf42db",
+          "first_credits_state_difference": [
+            114099,
+            [
+              1280,
+              3011730,
+              6,
+              40983,
+              256
+            ],
+            [
+              1281,
+              3011730,
+              6,
+              40983,
+              256
+            ]
+          ]
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "matching_awards": 39695,
+          "matching_score_refreshes": 116638,
+          "matching_picture_hashes_across_hosts": 119439,
+          "all_pictures_sha256": "325219cb4deaac576b64f1e3bed05a1bf0319fefc29a68e275add1cc0bcf42db",
+          "first_credits_state_difference": [
+            114099,
+            [
+              1280,
+              3011730,
+              6,
+              40983,
+              256
+            ],
+            [
+              1281,
+              3011730,
+              6,
+              40983,
+              256
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-025",
+      "recording": "clear-025-credits.tdr",
+      "recording_sha256": "78ebc49f2aa2d3cfcceb418886626d48f11a8ecbb2914675725244021ef68d23",
+      "award_ledger": "moving-025-juet-awards.csv.gz",
+      "award_ledger_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+      "awards": 47147,
+      "first_play": 3082,
+      "ending_score": 4290670,
+      "ending_refresh": 108508,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "matching_awards": 47147,
+          "matching_score_refreshes": 110818,
+          "matching_picture_hashes_across_hosts": 113899,
+          "all_pictures_sha256": "6146ad32ca6243781ceee502d27ea42b65e5ed58d44c7aabe0bc9958cca89b47",
+          "first_credits_state_difference": [
+            108555,
+            [
+              1281,
+              4290670,
+              6,
+              36532,
+              768
+            ],
+            [
+              1280,
+              4290670,
+              6,
+              36532,
+              768
+            ]
+          ]
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "matching_awards": 47147,
+          "matching_score_refreshes": 110818,
+          "matching_picture_hashes_across_hosts": 113899,
+          "all_pictures_sha256": "6146ad32ca6243781ceee502d27ea42b65e5ed58d44c7aabe0bc9958cca89b47",
+          "first_credits_state_difference": [
+            108555,
+            [
+              1281,
+              4290670,
+              6,
+              36532,
+              768
+            ],
+            [
+              1280,
+              4290670,
+              6,
+              36532,
+              768
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-004",
+      "recording": "clear-004-alternate.tdr",
+      "recording_sha256": "bdf1930f0ef9f08a15f4a90aa17ae759438cb9b366c74731d0121a625647ca1b",
+      "award_ledger": "clear-004-alternate-juet-awards.csv.gz",
+      "award_ledger_sha256": "802d4395db19210ecdb75b17062d1d83fee08a4b31d680e482ebed2eb7dbd17c",
+      "awards": 39783,
+      "first_play": 2802,
+      "ending_score": 3012610,
+      "ending_refresh": 113508,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          113507,
+          3012610
+        ]
+      ],
+      "compared_input": "clear-004.tdr",
+      "first_changed_input_vblank": 106784,
+      "original_refreshes_cross_checked": 113568,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 110767,
+          "matching_awards": 39783,
+          "first_credits_state_difference": null
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 110767,
+          "matching_awards": 39783,
+          "first_credits_state_difference": null
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-004",
+      "recording": "clear-004-boss-release.tdr",
+      "recording_sha256": "b56b042b917e9f52641d6814563af3c4b9eb2aa59d9c0b2c0a82c82f60d1b022",
+      "award_ledger": "clear-004-boss-release-juet-awards.csv.gz",
+      "award_ledger_sha256": "a8a39d30ca28215c4023e50d71f039c124ffa9cb5b022787a9f8523e5bc8b620",
+      "awards": 39674,
+      "first_play": 2802,
+      "ending_score": 3011520,
+      "ending_refresh": 114045,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114044,
+          3011520
+        ]
+      ],
+      "compared_input": "clear-004.tdr",
+      "first_changed_input_vblank": 113416,
+      "original_refreshes_cross_checked": 114105,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "Linux",
+            "macOS"
+          ],
+          "matching_score_refreshes": 111304,
+          "matching_awards": 39674,
+          "first_credits_state_difference": null
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 111304,
+          "matching_awards": 39674,
+          "first_credits_state_difference": null
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-025",
+      "recording": "clear-025-steer.tdr",
+      "recording_sha256": "17fb95b47c354c36705354a32e0bace85ec511e0c62c8a687c238a60b38afc12",
+      "award_ledger": "clear-025-steer-juet-awards.csv.gz",
+      "award_ledger_sha256": "a1132da9cefa48e291854962cabdb18d01767fc933f30ec98883f753cc02c698",
+      "awards": 46196,
+      "first_play": 3082,
+      "ending_score": 3531160,
+      "ending_refresh": 109469,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          109468,
+          3531160
+        ]
+      ],
+      "compared_input": "moving-025.tdr",
+      "first_changed_input_vblank": 99810,
+      "original_refreshes_cross_checked": 109529,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 106448,
+          "matching_awards": 46196,
+          "first_credits_state_difference": [
+            109516,
+            [
+              1281,
+              3531160,
+              6,
+              37481,
+              768
+            ],
+            [
+              1280,
+              3531160,
+              6,
+              37481,
+              768
+            ]
+          ]
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux",
+            "macOS"
+          ],
+          "matching_score_refreshes": 106448,
+          "matching_awards": 46196,
+          "first_credits_state_difference": [
+            109516,
+            [
+              1281,
+              3531160,
+              6,
+              37481,
+              768
+            ],
+            [
+              1280,
+              3531160,
+              6,
+              37481,
+              768
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-025",
+      "recording": "clear-025-bolt.tdr",
+      "recording_sha256": "5f9ba14dc46e0721edcdbc6f6c0093f4ea9353826a73ff27b7c652da8fe72a43",
+      "award_ledger": "clear-025-bolt-juet-awards.csv.gz",
+      "award_ledger_sha256": "1e8c8f47f7c38427cc6758f6208ea4bd80ee1bbb2a6cf0564fc553280943fc35",
+      "awards": 44931,
+      "first_play": 3082,
+      "ending_score": 4272990,
+      "ending_refresh": 110745,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          110744,
+          4272990
+        ]
+      ],
+      "compared_input": "moving-025.tdr",
+      "first_changed_input_vblank": 95968,
+      "original_refreshes_cross_checked": 110805,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "Linux",
+            "macOS"
+          ],
+          "matching_score_refreshes": 107724,
+          "matching_awards": 44931,
+          "first_credits_state_difference": [
+            110792,
+            [
+              1280,
+              4272990,
+              6,
+              38745,
+              768
+            ],
+            [
+              1281,
+              4272990,
+              6,
+              38745,
+              768
+            ]
+          ]
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 107724,
+          "matching_awards": 44931,
+          "first_credits_state_difference": [
+            110792,
+            [
+              1280,
+              4272990,
+              6,
+              38745,
+              768
+            ],
+            [
+              1281,
+              4272990,
+              6,
+              38745,
+              768
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-025",
+      "recording": "clear-025-boss-dodge.tdr",
+      "recording_sha256": "be6a4685ac24d90e21484d71dfe450cf05ca21fe2573dd1c4aaba38512266fc4",
+      "award_ledger": "clear-025-boss-dodge-juet-awards.csv.gz",
+      "award_ledger_sha256": "e42b7e007ff808c7c8dc14b1cc0c381d43e156fe97aaf11413c5833c2221510a",
+      "awards": 46175,
+      "first_play": 3082,
+      "ending_score": 3530950,
+      "ending_refresh": 109487,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          109486,
+          3530950
+        ]
+      ],
+      "compared_input": "clear-025-steer.tdr",
+      "first_changed_input_vblank": 108743,
+      "original_refreshes_cross_checked": 109547,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_score_refreshes": 106466,
+          "matching_awards": 46175,
+          "first_credits_state_difference": null
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux",
+            "macOS"
+          ],
+          "matching_score_refreshes": 106466,
+          "matching_awards": 46175,
+          "first_credits_state_difference": null
+        }
+      }
+    }
+  ]
+}
