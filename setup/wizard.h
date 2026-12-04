@@ -91,14 +91,13 @@ struct Wizard {
     void online_run_controls(const OnlineRun& run);
     std::string shared_link;
     bool submit_score = false;
-    std::string score_settings_error;
+    std::string score_settings_error, score_upload_status;
     std::future<ReplayTransfer> score_upload;
-    Uint64 next_score_check = 0;
+    Uint64 next_score_check = 0, retry_upload_at = 0;
     std::deque<score_notice::Notice> score_notices;
     score_notice::Notice score_toast;
-    Uint64 toast_until = 0, next_placement_check = 0;
-    fs::path game_notice_file, placement_file;
-    std::future<score_notice::Notice> placement_request;
+    Uint64 toast_until = 0;
+    fs::path game_notice_file;
     void poll_score_notices();
     void score_setup();
     void download_leaderboard_setup();

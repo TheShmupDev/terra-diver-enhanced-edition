@@ -176,7 +176,7 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
 
 score_notice::Notice RankEstimate::record(uint32_t points, unsigned ship) {
     if (!ship || ship > 4)
-        return {score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(points).text};
+        return score_notice::result(points);
     const auto best = std::find_if(entries.begin(), entries.end(), [ship](const Entry& e) { return e.personal_ship == ship; });
     const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
     auto place = previous;
@@ -187,12 +187,6 @@ score_notice::Notice RankEstimate::record(uint32_t points, unsigned ship) {
         place = unsigned(next - entries.begin()) + 1;
         entries.insert(next, {points, ship});
     }
-    auto message = "Estimated at #" + std::to_string(place) + " · ";
-    if (!previous) message += "First entry for this ship";
-    else if (previous > place) {
-        const auto gain = previous - place;
-        message += "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") + " from #" + std::to_string(previous);
-    } else message += "0 places gained";
-    return {previous > place ? score_notice::Icon::Gain : score_notice::Icon::Place, std::move(message)};
+    return score_notice::result(points, place, previous);
 }
 }

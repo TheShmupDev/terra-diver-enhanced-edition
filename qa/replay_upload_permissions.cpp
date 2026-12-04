@@ -206,12 +206,12 @@ int main(int argc, char** argv) {
         observe_score(3, 0x0200, 0, 0, 0x0800);
         observe_score(4, 0x0200, 0, 0, 0);
         observe_score(5, 0x0a02, 0, 1, 0);
-        observe_score(6, 0x0602, 1234, 1, 0x0400);
+        observe_score(6, 0x0602, 1234, 1, 0x0400, 0, false, 6);
         observe_score(7, 0x0602, 1234, 1, 0, 0, true); // Last life, still in combat.
         observe_score(8, 0x0602, 999999, 1, 0x0400); // Continued score.
         if (best_score != 1234) throw std::runtime_error("Counted post-continue points");
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
-        if (new_local_score != 1234 || reported_score(pending) != 1234 || new_local_ship != 1 || reported_ship(pending) != 1 || recorded_version(pending) != "0.4.1")
+        if (new_local_difficulty != 7 || reported_difficulty(pending) != 7 || new_local_score != 1234 || reported_score(pending) != 1234 || new_local_ship != 1 || reported_ship(pending) != 1 || recorded_version(pending) != "0.4.1")
             throw std::runtime_error("Missing pre-upload score at the end of a credit");
         if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
@@ -234,15 +234,9 @@ int main(int argc, char** argv) {
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Reported-Score: 1234") == curl_args.end() ||
             std::find(curl_args.begin(), curl_args.end(), "X-Terra-Pilot: Pilot") == curl_args.end())
             throw std::runtime_error("Automatic retry did not submit once with the configured name");
-        const std::string id = "0123456789abcdef0123456789abcdef";
-        if (!fs::is_regular_file(dir / "score-receipts" / (id + ".pending")))
-            throw std::runtime_error("Upload did not retain its verification receipt");
+        if (fs::exists(dir / "score-receipts"))
+            throw std::runtime_error("Upload queued a second leaderboard notification");
         using score_notice::Icon;
-        for (std::string text : {score_notice::pending(1234).text, std::string("1,234 points · Verification pending.")}) {
-            const auto card = score_notice::present(Icon::Pending, text);
-            if (card.heading != "SCORE" || card.number != "1,234" || !card.details.empty())
-                throw std::runtime_error("Pending toast should show the score alone");
-        }
         mock_response = "TDS6\t0\n"
             "1\t2\t0\t11111111111111111111111111111111\tPILOT\t5,000\tShiden\n"
             "2\t1\t0\t22222222222222222222222222222222\tRival\t4,000\tToryu\n"
@@ -250,38 +244,31 @@ int main(int argc, char** argv) {
             "4\t2\t0\t44444444444444444444444444444444\tOther\t2,000\tShiden\n"
             "5\t1\t0\t55555555555555555555555555555555\tPilot\t1,500\tToryu\n200";
         auto estimate = setup::load_rank_estimate(dir, "stv", "pilot");
-        auto projected = estimate.record(4000, 1);
-        auto card = score_notice::present(projected.icon, projected.text);
-        if (card.heading != "EST. RANK" || card.number != "#3" || card.details != "Up 2 places from #5")
-            throw std::runtime_error("Projection lost earlier ties or movement");
-        if (estimate.record(3000, 1).text != "Estimated at #3 · 0 places gained" ||
-            estimate.record(6000, 1).text != "Estimated at #1 · Up 2 places from #3")
-            throw std::runtime_error("Lost previous projected place between runs");
-        if (estimate.record(4500, 3).text != "Estimated at #3 · First entry for this ship" ||
-            estimate.record(5500, 3).text != "Estimated at #2 · Up 1 place from #3" ||
-            estimate.record(5100, 2).text != "Estimated at #3 · 0 places gained")
-            throw std::runtime_error("Projection mixed personal bests across ships");
-        auto placement_card = score_notice::present(Icon::Gain, "Verified at #3 · Up 5 places from #8");
-        if (placement_card.heading != "RANK" || placement_card.number != "#3" || placement_card.details != "Up 5 places from #8")
-            throw std::runtime_error("Placement toast lost the rank or movement");
-        struct Verdict { const char *wire, *text; Icon icon; };
-        for (auto [wire, expected, icon] : std::initializer_list<Verdict>{
-                {"pending200", "", Icon::None},
-                {"ranked 3 8200", "Verified at #3 · Up 5 places from #8", Icon::Gain},
-                {"ranked 3 4200", "Verified at #3 · Up 1 place from #4", Icon::Gain},
-                {"ranked 9 2200", "Verified at #9 · Best #2 · 0 places gained", Icon::Place},
-                {"ranked 4 0200", "Verified at #4 · First entry for this ship", Icon::Place},
-                {"unranked200", "Replay verified. This run did not earn a leaderboard place.", Icon::Unranked},
-                {"failed200", "Replay verification failed. This run did not earn a leaderboard place.", Icon::Error}}) {
-            mock_response = wire;
-            auto notice = setup::fetch_score_placement(id);
-            if (notice.text != expected || notice.icon != icon) throw std::runtime_error("Wrong placement toast");
-        }
-        for (auto icon : {Icon::Pending, Icon::Upload, Icon::Place, Icon::Gain, Icon::Retry, Icon::Unranked, Icon::Error}) {
-            auto notice = score_notice::decode(score_notice::encode({icon, "Test"}));
-            if (notice.icon != icon || notice.text != "Test" || score_notice::glyph(icon).size() != 144)
-                throw std::runtime_error("Incorrect in-game toast icon");
-        }
+        auto check_card = [](score_notice::Notice notice, std::string_view score, std::string_view rank,
+                             std::string_view movement, Icon icon) {
+            const auto received = score_notice::decode(score_notice::encode(notice));
+            const auto card = score_notice::present(received.icon, received.text);
+            if (received.icon != icon || card.heading != "ONLINE LEADERBOARD" || card.number != score ||
+                card.rank != rank || card.details != movement)
+                throw std::runtime_error("Incorrect leaderboard result: " + received.text);
+        };
+        check_card(estimate.record(4000, 1), "4,000", "#3", "Up 2 places", Icon::Gain);
+        check_card(estimate.record(3000, 1), "3,000", "#3", "0 places gained", Icon::Place);
+        check_card(estimate.record(6000, 1), "6,000", "#1", "Up 2 places", Icon::Gain);
+        check_card(estimate.record(4500, 3), "4,500", "#3", "First entry for this ship", Icon::Place);
+        check_card(estimate.record(5500, 3), "5,500", "#2", "Up 1 place", Icon::Gain);
+        check_card(estimate.record(5100, 2), "5,100", "#3", "0 places gained", Icon::Place);
+        check_card(estimate.record(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+        auto check_subtitle = [](const score_notice::Notice& notice, std::string_view expected) {
+            const auto message = score_notice::decode(score_notice::encode(notice));
+            if (score_notice::present(message.icon, message.text).subtitle != expected)
+                throw std::runtime_error("Lost edition or difficulty from toast");
+        };
+        check_subtitle(score_notice::with_run_details(estimate.record(3500, 1), true, true, 7), "Enhanced Edition · Difficulty 7");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4), "ST-V Arcade · Difficulty 4");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 5), "Sega Saturn · Difficulty 5");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 0), "Sega Saturn");
+        check_subtitle(score_notice::result(3500), {});
         observe_score(10, 0x0702, 0, 0, 0x0800);
         observe_score(11, 0x0a02, 0, 1, 0);
         observe_score(12, 0x0602, 567, 1, 0x0400);

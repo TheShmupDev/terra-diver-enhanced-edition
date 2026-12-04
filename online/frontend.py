@@ -103,6 +103,7 @@ def board_edition(params):
     return "stv" if version == "all" else version
 
 
+DEFAULT_DIFFICULTY = {"enhanced": "4", "stv": "4", "saturn": "5"}
 DIFFICULTY_LEVELS = tuple(str(level) for level in range(1, 9))
 
 
@@ -242,7 +243,9 @@ def rankings(db, query, *, top_ten=False):
     verified_only = params.get("verification") == ["verified"]
     defaults = SCORING_FIXES if version == "enhanced" else ()
     settings = set(params.get("settings", defaults)) - {"all"}
-    difficulty = params.get("difficulty", ["all"])[0]
+    difficulty = params.get("difficulty", [DEFAULT_DIFFICULTY[version]])[0]
+    if difficulty not in ("all", *DIFFICULTY_LEVELS):
+        raise ValueError("Unknown difficulty.")
     page_value = params.get("page", ["1"])[0]
     page_no = max(1, int(page_value)) if not top_ten and re.fullmatch(r"[0-9]{1,8}", page_value) else 1
     route = "/games/terra-diver-enhanced-edition" if top_ten else "/leaderboard"
@@ -257,18 +260,22 @@ def rankings(db, query, *, top_ten=False):
                 active.difference_update(SCORING_FIXES)
         return active
 
-    def url(page=1, destination=route, target=version):
+    def board_choices(target):
         choices = {"edition": target}
         if verified_only:
             choices["verification"] = "verified"
         if ship != "all":
             choices["ship"] = ship
-        if difficulty != "all":
+        if target == version and difficulty != DEFAULT_DIFFICULTY[version]:
             choices["difficulty"] = difficulty
         active = tab_settings(target)
         target_defaults = set(SCORING_FIXES) if target == "enhanced" else set()
         if active != target_defaults:
             choices["settings"] = sorted(active) or ["all"]
+        return choices
+
+    def url(page=1, destination=route, target=version):
+        choices = board_choices(target)
         if page != 1:
             choices["page"] = str(page)
         return destination + "?" + html.escape(urlencode(choices, doseq=True)) + "#rankings"
@@ -277,22 +284,34 @@ def rankings(db, query, *, top_ten=False):
     counts = []
     for key, name in (("enhanced", "Enhanced Edition"), ("stv", "STV"), ("saturn", "Saturn")):
         current = ' aria-current="page"' if key == version else ""
-        query, values = score_query(key, ship, tab_settings(key), difficulty, not verified_only)
-        count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
+        if key == version:
+            query, values = score_query(key, ship, settings, "all", not verified_only)
+            level_counts = {str(level): count for level, count in db.execute(
+                f"SELECT difficulty, count(*) FROM ({query}) GROUP BY difficulty", values)}
+            level_counts["all"] = sum(level_counts.values())
+            count = level_counts.get(difficulty, 0)
+        else:
+            query, values = score_query(key, ship, tab_settings(key), DEFAULT_DIFFICULTY[key], not verified_only)
+            count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
         counts.append(count)
         tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
     tab_bar = '<nav class="edition-tabs" aria-label="Leaderboard edition">' + "".join(tabs) + '</nav>'
-    clear_url = f'{route}?edition={version}&amp;settings=all#rankings'
+    clear_url = f'{route}?edition={version}&amp;settings=all&amp;difficulty={difficulty}#rankings'
     levels = {"all": "All levels", **{n: difficulty_label(int(n), EDITION_FLAGS[version]) for n in DIFFICULTY_LEVELS}}
-    groups = [
-        ("ship", "Ship", {"all": "All ships", **{k: name for k, (_, name) in SHIPS.items()}}, ship),
-        ("difficulty", "Difficulty", levels, difficulty),
-    ]
-    fields = []
-    for key, label, choices, selected in groups:
-        options = "".join(f'<option value="{value}"{" selected" if value == selected else ""}>{name}</option>'
-                          for value, name in choices.items())
-        fields.append(f'<label>{label}<select name="{key}">{options}</select></label>')
+    level_options = "".join(
+        f'<option value="{n}"{" selected" if n == difficulty else ""}>{label} ({level_counts.get(n, 0):,})</option>'
+        for n, label in levels.items())
+    keep = board_choices(version)
+    keep.pop("difficulty", None)
+    hidden = "".join(f'<input type="hidden" name="{key}" value="{value}">'
+                     for key, values in keep.items() for value in (values if isinstance(values, list) else [values]))
+    level_control = (f'<form class="board-difficulty" action="{route}#rankings" method="get">{hidden}'
+                     f'<label>Difficulty <select name="difficulty">{level_options}</select></label>'
+                     '<button type="submit">Apply difficulty</button></form>')
+    ships = {"all": "All ships", **{k: name for k, (_, name) in SHIPS.items()}}
+    ship_options = "".join(f'<option value="{key}"{" selected" if key == ship else ""}>{name}</option>'
+                           for key, name in ships.items())
+    fields = [f'<label>Ship<select name="ship">{ship_options}</select></label>']
     checkboxes = []
     for key, label in SETTINGS.items():
         if key == "all" or (key in SCORING_FIXES and version != "enhanced") or (key == "original" and version == "enhanced"):
@@ -302,15 +321,17 @@ def rankings(db, query, *, top_ten=False):
     fields.append('<fieldset><legend>Settings</legend>' + "".join(checkboxes) + '</fieldset>')
     checked = " checked" if verified_only else ""
     fields.append(f'<label class="verification-filter"><input type="checkbox" name="verification" value="verified"{checked}> Verified scores only</label>')
-    count = int(verified_only) + len(settings) + sum(selected != "all" for _, _, _, selected in groups)
+    count = int(verified_only) + len(settings) + int(ship != "all")
     trigger = f"Filters ({count})" if count else "Filters"
-    controls = (f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>'
+    controls = ('<div class="board-toolbar">'
+                f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>'
                 f'<details id="filter-options"><summary>{trigger}</summary>'
                 f'<form class="board-filters" action="{route}#rankings" method="get">'
                 f'<input type="hidden" name="edition" value="{version}"><input type="hidden" name="settings" value="all">'
+                f'<input type="hidden" name="difficulty" value="{difficulty}">'
                 + "".join(fields)
                 + f'<div class="filter-actions"><button type="submit">Apply filters</button>'
-                f'<a href="{clear_url}">Clear filters</a></div></form></details>'
+                f'<a href="{clear_url}">Clear filters</a></div></form></details>{level_control}</div>'
                 '<dialog id="board-filter-dialog" aria-labelledby="filter-heading">'
                 '<header><h3 id="filter-heading">Leaderboard filters</h3>'
                 '<button type="button" aria-label="Close filters">Close</button></header></dialog>')
@@ -343,7 +364,7 @@ def rankings(db, query, *, top_ten=False):
                    + "".join(entries) + '</tbody></table></div>')
     elif verified_only or settings or ship != "all" or difficulty != "all":
         results = (f'<div class="empty"><h3>No scores match these filters</h3>'
-                   f'<a href="{clear_url}">Clear filters</a></div>')
+                   f'<a href="{route}?edition={version}&amp;settings=all&amp;difficulty=all#rankings">Show all entries</a></div>')
     else:
         results = ('<div class="empty"><h3>No scores yet</h3>'
                    '<p>Submit a run to put your pilot name on this board.</p>'
@@ -360,10 +381,10 @@ def rankings(db, query, *, top_ten=False):
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
     size = "compact" if max(counts) <= 1 else "regular"
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
-            '<link rel="stylesheet" href="/assets/leaderboard-options.css">' + tab_bar
+            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=2">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
             '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'
-            '<script src="/leaderboard.js" defer></script></div></section>')
+            '<script src="/leaderboard.js?v=2" defer></script></div></section>')
 
 
 def pilot_history(db, pilot, query):

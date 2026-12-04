@@ -1,6 +1,7 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
+#include "../src/desktop/leaderboard_card.h"
 #include <algorithm>
 #include "release_version.h"
 
@@ -205,59 +206,28 @@ void Wizard::draw(SDL_Texture* logo) {
                  ImGui::IsAnyItemActive() || capturing_control();
     ImGui::End();
     if (!score_toast.text.empty() && SDL_GetTicks() < toast_until) {
-        ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 14,
-                                 viewport->WorkPos.y + viewport->WorkSize.y - 14}, ImGuiCond_Always, {1, 1});
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {22, 18});
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, terra_menu::color(pause_theme::panel));
-        ImGui::Begin("##highscore-toast", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
-                     ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
-                     ImGuiWindowFlags_NoSavedSettings);
-        const auto p = ImGui::GetWindowPos();
-        auto* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(p, {p.x + ImGui::GetWindowWidth(), p.y + 3},
-                            ImGui::GetColorU32(terra_menu::color(pause_theme::ember)));
-        ImGui::PushFont(enhanced_font, 30);
-        const auto origin = ImGui::GetCursorScreenPos();
-        const float size = ImGui::GetTextLineHeight();
-        const auto gold = terra_menu::color(pause_theme::gold);
-        if (score_toast.icon != score_notice::Icon::None) {
-            score_notice::draw(score_toast.icon, origin.x, origin.y, size,
-                [&](float x, float y, float w, float h) {
-                    draw->AddRectFilled({x,y}, {x+w,y+h}, ImGui::GetColorU32(gold));
-                });
-            ImGui::Dummy({size, size});
-            ImGui::SameLine();
-        }
-        const auto notice = score_notice::present(score_toast.icon, score_toast.text);
-        ImGui::TextColored(gold, "%.*s", int(notice.heading.size()), notice.heading.data());
-        ImGui::PopFont();
-        const auto highlight = terra_menu::color(pause_theme::highlight);
-        const float width = std::min(460.f, viewport->WorkSize.x - 72);
-        if (!notice.number.empty()) {
-            const float natural = enhanced_font->CalcTextSizeA(52, FLT_MAX, 0, notice.number.data(),
-                                                               notice.number.data() + notice.number.size()).x;
-            ImGui::PushFont(enhanced_font, 52 * std::min(1.f, width / natural));
-            ImGui::TextColored(highlight, "%.*s", int(notice.number.size()), notice.number.data());
-            ImGui::PopFont();
-        }
-        ImGui::PushFont(enhanced_font, 28);
-        auto measure = [&](std::string_view run) {
-            return ImGui::CalcTextSize(run.data(), run.data() + run.size()).x;
-        };
-        for (const auto& line : score_notice::wrap_lines(notice.details, width, measure)) {
-            auto cursor = ImGui::GetCursorScreenPos();
-            const float start = cursor.x;
-            score_notice::colored_numbers(line, [&](std::string_view span, bool numeric) {
-                const auto color = numeric ? ImGui::GetColorU32(highlight) : ImGui::GetColorU32(ImGuiCol_Text);
-                draw->AddText(cursor, color, span.data(), span.data() + span.size());
-                cursor.x += measure(span);
+        const auto result = score_notice::present(score_toast.icon, score_toast.text);
+        const float scale = std::min({1.5f, viewport->WorkSize.x / 200, viewport->WorkSize.y / 160});
+        const float width = 170;
+        const float x = viewport->WorkPos.x + viewport->WorkSize.x - (width + 6) * scale;
+        const float y = viewport->WorkPos.y + viewport->WorkSize.y - (score_notice::card_height(result) + 6) * scale;
+        auto* draw = ImGui::GetForegroundDrawList();
+        score_notice::draw_card(result, score_toast.icon, width,
+            [&](float dx, float dy, float w, float h, SDL_FColor color) {
+                draw->AddRectFilled({x + dx * scale, y + dy * scale}, {x + (dx + w) * scale, y + (dy + h) * scale},
+                                    ImGui::GetColorU32(terra_menu::color(color)));
+            },
+            [&](float dx, float dy, float size, float space, std::string_view value, SDL_FColor color, bool bold, bool right) {
+                auto* font = bold ? enhanced_font : ImGui::GetFont();
+                const char* first = value.data();
+                const char* end = first + value.size();
+                float px = size * scale;
+                const float natural = font->CalcTextSizeA(px, FLT_MAX, 0, first, end).x;
+                const float fit = std::min(1.f, space * scale / std::max(1.f, natural));
+                px *= fit;
+                const ImVec2 pos{x + dx * scale - (right ? natural * fit : 0), y + dy * scale - px * .5f};
+                draw->AddText(font, px, pos, ImGui::GetColorU32(terra_menu::color(color)), first, end);
             });
-            ImGui::Dummy({cursor.x - start, ImGui::GetTextLineHeight()});
-        }
-        ImGui::PopFont();
-        ImGui::End();
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
     }
 }
 } // namespace setup

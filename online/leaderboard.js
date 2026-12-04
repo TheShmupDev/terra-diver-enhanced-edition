@@ -1,4 +1,10 @@
 function setupControls(content) {
+    const difficulty = content.querySelector('.board-difficulty');
+    if (difficulty) {
+        difficulty.querySelector('button').hidden = true;
+        difficulty.elements.difficulty.addEventListener('change', () => difficulty.requestSubmit());
+    }
+
     const filterDialog = content.querySelector('#board-filter-dialog');
     if (typeof filterDialog.showModal === 'function') {
         const details = content.querySelector('#filter-options');

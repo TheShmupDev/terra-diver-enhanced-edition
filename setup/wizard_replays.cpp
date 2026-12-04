@@ -215,7 +215,6 @@ void Wizard::share_replay_controls() {
     if (ranked && pilot_profile.get("pilot", "device", "").empty() && button("Link pilot")) show_page(Page::Pilot);
     ImGui::BeginDisabled(ranked && pilot_profile.get("pilot", "device", "").empty());
     if (button("Share & copy link", true)) {
-        if (ranked) score_notices.push_back({score_notice::Icon::Upload, "Uploading score…"});
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
                                      ranked ? name : std::string(), files.home / "settings.ini");
         shared_link.clear();

@@ -5,7 +5,6 @@
 #include "../src/replay.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
-#include <sstream>
 
 namespace setup {
 namespace {
@@ -94,15 +93,6 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
         args.insert(args.end(), {"--data-binary", "@" + path.u8string(), std::string(replay_server) + "/api/replays"});
         const auto id = transfer(std::move(args), 2048);
         if (!valid_id(id)) throw RetryTransfer("The server returned an invalid replay link.");
-        if (!pilot.empty()) {
-            const auto folder = settings_file.parent_path() / "score-receipts";
-            try {
-                fs::create_directories(folder);
-                write_settings_file(folder / (id + ".pending"), "");
-            } catch (const std::exception&) {
-                throw RetryTransfer("Cannot save the pending leaderboard result.");
-            }
-        }
         return {prefix + id, {}, {}};
     } catch (const RetryTransfer& e) { return {{}, e.what(), {}, {}, true}; }
     catch (const std::exception& e) { return {{}, e.what(), {}}; }
@@ -119,30 +109,6 @@ ReplayTransfer submit_pending_score(fs::path path, fs::path settings_file) {
         fs::remove(path.parent_path(), ignored);
     }
     return result;
-}
-
-score_notice::Notice fetch_score_placement(const std::string& id) {
-    using score_notice::Icon;
-    if (!valid_id(id)) throw std::runtime_error("Invalid highscore receipt.");
-    const auto body = transfer({std::string(replay_server) + "/api/replays/" + id + "/placement"}, 128);
-    if (body == "pending") return {};
-    if (body == "unranked") return {Icon::Unranked, "Replay verified. This run did not earn a leaderboard place."};
-    if (body == "failed") return {Icon::Error, "Replay verification failed. This run did not earn a leaderboard place."};
-    std::istringstream fields(body);
-    std::string status, extra;
-    int place, previous;
-    if (!(fields >> status >> place >> previous) || fields >> extra ||
-        status != "ranked" || place < 1 || previous < -1)
-        throw std::runtime_error("Invalid leaderboard placement.");
-    auto message = "Verified at #" + std::to_string(place);
-    if (previous == -1) return {Icon::Place, message};
-    if (!previous) return {Icon::Place, message + " · First entry for this ship"};
-    if (place < previous) {
-        const int gain = previous - place;
-        return {Icon::Gain, message + " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") +
-               " from #" + std::to_string(previous)};
-    }
-    return {Icon::Place, message + " · Best #" + std::to_string(previous) + " · 0 places gained"};
 }
 
 ReplayTransfer fetch_online(std::string link, fs::path home) {
