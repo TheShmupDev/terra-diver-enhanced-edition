@@ -190,7 +190,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     query = score_positions(all_editions=version == "all", include_pending=include_pending) + """
-        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,status,substr(tape,11,1) AS rules
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,substr(tape,11,1) AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
 
@@ -214,7 +214,7 @@ def launcher_rankings(db, query):
                       difficulty=params.get("difficulty", ["all"])[0], include_pending=pending)
     header = "TDS4" if params.get("format") == ["single-credit"] else "TDS3"
     if header == "TDS4" and params.get("levels") == ["1"]:
-        header = "TDS6" if pending else "TDS5"
+        header = ("TDS7" if params.get("stages") == ["1"] else "TDS6") if pending else "TDS5"
     lines = [f"{header}\t{int(len(rows) > 100)}\n"]
     for row in rows[:100]:
         details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
@@ -223,10 +223,12 @@ def launcher_rankings(db, query):
         if row["difficulty"]:
             details += f' · Difficulty {row["difficulty"]}'
         position = f'{row["place"]}\t' if header != "TDS3" else ""
-        if header in ("TDS5", "TDS6"):
+        if header in ("TDS5", "TDS6", "TDS7"):
             position += f'{row["ship"] or 0}\t'
         if pending:
             position += f'{int(row["status"] != "ranked")}\t'
+        if header == "TDS7":
+            position += f'{row["stage_reached"] or 0}\t'
         lines.append(f'{position}{row["id"]}\t{row["pilot"]}\t{row["score"]:,}\t{details}\n')
     return "".join(lines)
 
@@ -331,11 +333,13 @@ def rankings(db, query, *, top_ten=False):
             pending = row["status"] != "ranked"
             badge = ' <span class="unverified-badge">Unverified</span>' if pending else ""
             actions = "" if pending else replay_actions(row["id"], row["pilot"])
+            stage = row["stage_reached"]
+            stage_cell = str(stage) if stage else '<span aria-label="Stage not recorded">–</span>'
             entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
                            f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}</small></td>'
-                           f'<td class="points">{row["score"]:,}</td><td>{actions}</td></tr>')
+                           f'<td class="stage">{stage_cell}</td><td class="points">{row["score"]:,}</td><td>{actions}</td></tr>')
         results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
-                   '<th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
+                   '<th class="stage" scope="col">Stage</th><th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
     elif verified_only or settings or ship != "all" or difficulty != "all":
         results = (f'<div class="empty"><h3>No scores match these filters</h3>'

@@ -80,20 +80,25 @@ def check_single_credit():
                       ('0602', 100, 0x100, 0, 0x100, 1), ('0602', 100, 0x100, 8, 0, 1),
                       ('0602', 250, 0x100, 0, 0x100, 0), ('0602', 250, 0x100, 8, 0, 0),
                       ('0602', 1000, 0x100, 0, 0x100, 2)]
-            def measure(states):
-                trace.write_text(''.join(f'{f} 00 {scene} 0 {pts:x} 1 {slots:04x} 0 {state:x} {players:04x} {lives:x} 03\n'
+            def measure(states, stages=None):
+                stages = stages or [0] * len(states)
+                trace.write_text(''.join(f'{f} 00 {scene} {stages[f - 1]:x} {pts:x} 1 {slots:04x} 0 {state:x} {players:04x} {lives:x} 03\n'
                                          for f, (scene, pts, slots, state, players, lives) in enumerate(states, 1)))
                 with trace.open() as rows:
                     return worker.single_credit_score(data, rows, len(states), arcade)
-            assert measure(states) == (250, 1, 4)
+            assert measure(states) == (250, 1, 4, 1)
+            assert measure(states, [0, 0, 0, 0, 1, 1, 2]) == (250, 1, 4, 2)
+            assert measure(states, [0, 0, 0, 0, 5, 5, 6]) == (250, 1, 4, 6)
+            no_new_points = states[:5] + [("0602", 250, 0x100, 0, 0x100, 0)] + states[5:]
+            assert measure(no_new_points, [0, 0, 0, 0, 0, 1, 1, 2]) == (250, 1, 4, 2)
             joined = states[:3] + [('0602', 200, 0x101, 0, 0x101, 1)] + states[4:]
-            assert measure(joined) == (100, 1, 4)
+            assert measure(joined) == (100, 1, 4, 1)
             if arcade:
                 # A new game can start from rankings with the demo's P2 ship
                 # still selected. Only an active P2 ends solo eligibility.
                 later = [('0702', 0, 0x102, 0, 0, 0), (select, 0, 0x302, 0, 0, 0),
                          ('0602', 575, 0x302, 0, 0x100, 2), ('0602', 900, 0x302, 0, 0x101, 2)]
-                assert measure(later) == (575, 3, 4)
+                assert measure(later) == (575, 3, 4, 1)
 
 
 def check():
@@ -149,13 +154,16 @@ def check():
     assert call(complete, b'1200', auth=auth)[0] == 400
     assert call(complete, b'1200:5', auth=auth)[0] == 400
     assert call(complete, b'1200:2:9', auth=auth)[0] == 400
-    assert call(complete, b'1200:2', auth=auth)[0] == 204
+    assert call(complete, b'1200:2:0:7', auth=auth)[0] == 400
+    assert call(complete, b'1200:2:0:4', auth=auth)[0] == 204
     assert call(complete, b'9999', auth=auth)[0] == 409
     assert b'1,200' in call('/leaderboard', QUERY_STRING='edition=stv')[1] and ranked not in call('/leaderboard')[1]
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route, QUERY_STRING='edition=stv')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
         assert b'aria-current="page">STV (1)</a>' in board
+        assert b'>Stage</th><th class="points">Score</th>' in board
+        assert b'<td class="stage">4</td><td class="points">1,200</td>' in board
         assert b'terradiver://watch/' + ranked in board
         details = call(ranked_path)[1]
         assert b'terradiver://watch/' + ranked in details and ranked_path.encode() + b'.tdr' in details
@@ -177,6 +185,12 @@ def check():
         assert ranked not in call(route, QUERY_STRING='edition=stv&difficulty=5')[1]
     assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
         b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')
+    assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&pending=1&stages=1')[1] == (
+        b'TDC4\n1200\t2\t1\t1\t4\t0\t4\tCaptain Waffle\n')
+    assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&pending=1')[1] == (
+        b'TDC3\n1200\t2\t1\t1\t4\t0\tCaptain Waffle\n')
+    launcher = call('/leaderboard', QUERY_STRING='format=single-credit&levels=1&pending=1&stages=1')[1]
+    assert launcher.startswith(b'TDS7\t0\n1\t2\t0\t4\t' + ranked)
     assert call('/api/leaderboard', QUERY_STRING='difficulty=9')[0] == 400
     with closing(service.connect()) as db, db:
         db.execute("UPDATE runs SET difficulty=NULL WHERE id=?", (ranked.decode(),))
@@ -197,7 +211,8 @@ def check():
         assert overall.count(b' checked>') == 3
         assert overall.count(b'<option value="all" selected>') == 2
         assert b'<dialog id="board-filter-dialog"' in overall
-        assert sat.encode() in call(route, QUERY_STRING='ship=hoga&edition=saturn')[1]
+        legacy = call(route, QUERY_STRING='ship=hoga&edition=saturn')[1]
+        assert sat.encode() in legacy and b'aria-label="Stage not recorded"' in legacy
         assert sat.encode() not in call(route, QUERY_STRING='ship=hoga&edition=stv')[1]
         assert sat.encode() not in call(route, QUERY_STRING='edition=stv&ship=shiden')[1]
     for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
@@ -488,6 +503,41 @@ def check_pilot_history():
     print("Public pilot history, ship records, pagination, private versions and legacy uploads passed.")
 
 
+def check_stage_backfill():
+    auth = "Bearer example-test-secret"
+    stage_worker = {"HTTP_X_TERRA_STAGE_VERIFICATION": "1"}
+    data = tape()
+    first = b"a" * 32
+    second = b"b" * 32
+    with closing(service.connect()) as db, db:
+        for key, name, score in ((first, "Legacy One", 900), (second, "Legacy Two", 800)):
+            db.execute("INSERT INTO runs(id,tape,flags,fields,pilot,status,score,ship,difficulty,created) "
+                       "VALUES(?,?,25,6000,?,'ranked',?,2,4,0)", (key.decode(), data, name, score))
+            db.execute("INSERT INTO score_placements VALUES(?,?,?)", (key.decode(), 1 if key == first else 2, 0))
+    with patch.dict(os.environ, {"REPLAY_STAGE_BACKFILL": "0"}):
+        assert call("/worker/next", b"", auth=auth, **stage_worker)[0] == 204
+    with patch.dict(os.environ, {"REPLAY_STAGE_BACKFILL": "1"}):
+        assert call("/worker/next", b"", auth=auth)[0] == 204
+        for key, observed in ((first, b"900:2:4:3"), (second, b"801:2:4:4")):
+            status, raw = call("/worker/next", b"", auth=auth, **stage_worker)
+            job = json.loads(raw)
+            assert status == 200 and job["stage_backfill"] and job["id"].encode() == key
+            endpoint = f'/worker/{job["id"]}/{job["lease"]}'
+            public = f'/r/{job["id"]}.tdr'
+            assert call(endpoint + "/tape", b"", auth=auth) == (200, data)
+            assert call(public) == (200, data)
+            assert key in call("/leaderboard", QUERY_STRING="edition=stv")[1]
+            assert call(endpoint, observed, auth=auth)[0] == 204
+            assert call(public) == (200, data)
+        assert call("/worker/next", b"", auth=auth, **stage_worker)[0] == 204
+    with closing(service.connect()) as db:
+        assert [tuple(row) for row in db.execute("SELECT status,score,stage_reached,stage_backfill_done "
+                                                  "FROM runs ORDER BY id")] == [
+            ("ranked", 900, 3, 1), ("ranked", 800, None, 1)]
+        assert [row[0] for row in db.execute("SELECT place FROM score_placements ORDER BY run_id")] == [1, 2]
+    print("Stage backfill preserves old scores, replays and placement receipts.")
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         os.environ['REPLAY_WORKER_TOKEN'] = 'example-test-secret'
@@ -549,3 +599,8 @@ if __name__ == '__main__':
         check_placements()
         check_provisional_scores()
         check_pilot_history()
+
+    with tempfile.TemporaryDirectory() as folder:
+        service.DB = str(Path(folder) / "stage-backfill.sqlite")
+        service.initialize()
+        check_stage_backfill()
