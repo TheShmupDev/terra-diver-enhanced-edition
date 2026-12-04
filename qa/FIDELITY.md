@@ -2,6 +2,27 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Arcade credits page timing after 0.4.16, 4 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition each matched **10,765 of 10,778 ending and credits pictures (99.879%)** on the same refresh as JUET. All 7,137 pictures that matched in 0.4.16 still match. Both recordings now leave the credits on the original refresh.
+
+| One-credit clear | Final score in all three | Credits pictures matched in 0.4.16 | Credits pictures matched on development | Credits exit on development and JUET |
+| --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 3,011,730 | 3,553 / 5,387 | 5,379 / 5,387 | 119,439 |
+| S.O.Q.-025 | 4,290,670 | 3,584 / 5,391 | 5,386 / 5,391 | 113,899 |
+
+The first new backdrop on S.O.Q.-025 is a 96,000-byte upload from high work RAM to VDP2. The arcade can cross a vertical blank while the SH-2 is still assembling the page. On development the SH-2 runs on its instruction clock throughout page drawing and the display wait. The SCU transfers the backdrop in bursts so the renderer sees the portion that has arrived when each row is scanned.
+
+Every picture before the ending matched 0.4.16 in four cold replays, covering both ships and both editions. Gameplay therefore retains **214,552 of 215,878** pixel-identical pictures across all six stages. The 13 differing ending pictures contain **1,849 differing pixel positions** in total per edition. The per-refresh results include their bounds and the scores from the full replay suite. [Credits timing and score results](stock-score-replays/credits-page-timing-results.json)
+
+The score suite also checks the exact refresh that each extended recording leaves the credits. Run `python3 qa/stv_clear_scores.py "$STV_GAME" "$CARTRIDGE"` with the prepared cartridge and arcade executable. To repeat the S.O.Q.-004 picture comparison directly against the original, use the QA Python environment and the local reference media.
+
+```sh
+python3 qa/stv_player_score.py "$CORE" "$BIOS_DIR" "$ROM_ZIP" "$STV_GAME" "$CARTRIDGE" \
+  qa/stock-score-replays/clear-004-credits.tdr --max-credits-exit-drift 0 \
+  --picture-range 114052 119438 1 --require-exact-pictures 5379 --max-differing-pixels 850
+```
+
 ## Six-stage gameplay pictures and ending scores, 4 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition each matched **214,552 of 215,878 gameplay pictures (99.386%)** against the Japanese JUET 960821 cartridge in Beetle Saturn. The same two one-credit clears previously had 3,060 differing pictures. They now have **1,326**, with 2,024 pictures recovered and 290 previously exact pictures now differing. Both editions rendered identical pictures across both complete recordings on macOS and Linux, including the ending and credits.

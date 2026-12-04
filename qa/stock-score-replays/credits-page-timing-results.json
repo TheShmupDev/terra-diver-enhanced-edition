@@ -1,0 +1,667 @@
+{
+  "reference": "JUET 960821 cartridge in Beetle Saturn with Japanese epr-20091.ic8 BIOS",
+  "release": "v0.4.16",
+  "release_commit": "819fb5e6e4162b7b4ab018820eda72877b25046f",
+  "settings": "Original sprite timing, stock arcade rules, fixed cabinet input from power-on",
+  "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+  "original_video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+  "macos_reference_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+  "picture_check": "Each cold replay compared the complete native RGB image at the same video refresh. Differing-pixel bounds exclude the right and bottom edge.",
+  "macos_capture_sha256": "5c28fca7ec63587abf9b4d89d804fe0c6fe0a73610da92f8ad09a1c5c84b9466",
+  "macos_regular_sha256": "b2ad90b8e881fa0b03dfcc049c1d7445e0a9d01630c77028ddebcd2a47835bb3",
+  "linux_regular_sha256": "dbeb64c51de174668a067cf1c1a24828b1663f62072c0f01956708a363fa851c",
+  "credits": [
+    {
+      "route": "clear-004-credits.tdr",
+      "ending_score": 3011730,
+      "awards": 39695,
+      "ending_refresh": 114052,
+      "credits_exit": 119439,
+      "reference_exit": 119439,
+      "fields": 5387,
+      "release_exact": 3553,
+      "exact": 5379,
+      "recovered": 1826,
+      "new_differences": 0,
+      "unchanged_pre_ending_fields": 114051,
+      "score_differences_from_first_play": 0,
+      "preplay_score_ram_differences": [
+        1269,
+        1270
+      ],
+      "original_fields_sha256": "4bdd94a0fbf877354e549822fa82f4c9bc9bcaa332e8056735da8caa30f96883",
+      "original_credits_sha256": "78115df8658d728b775131b464800c5deaa5a3cc3b83c80a6d7856ab0402fe2e",
+      "rgb_all_recorded_fields_sha256": "c0e4883f7f16adbc9b531a4746d496452a6603063458a85651a9a1eaaff76f46",
+      "differing_pixels": 850,
+      "remaining_fields": [
+        {
+          "refresh": 116092,
+          "different_pixels": 2,
+          "bounds": [
+            195,
+            132,
+            197,
+            133
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 116288,
+          "different_pixels": 7,
+          "bounds": [
+            89,
+            131,
+            96,
+            132
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 116474,
+          "different_pixels": 4,
+          "bounds": [
+            52,
+            132,
+            56,
+            133
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 117225,
+          "different_pixels": 218,
+          "bounds": [
+            0,
+            10,
+            294,
+            11
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 117535,
+          "different_pixels": 185,
+          "bounds": [
+            0,
+            170,
+            352,
+            210
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 117846,
+          "different_pixels": 43,
+          "bounds": [
+            4,
+            4,
+            341,
+            8
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 118156,
+          "different_pixels": 40,
+          "bounds": [
+            21,
+            171,
+            287,
+            175
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 118716,
+          "different_pixels": 351,
+          "bounds": [
+            0,
+            207,
+            352,
+            208
+          ],
+          "nearby_reference": []
+        }
+      ]
+    },
+    {
+      "route": "clear-025-credits.tdr",
+      "ending_score": 4290670,
+      "awards": 47147,
+      "ending_refresh": 108508,
+      "credits_exit": 113899,
+      "reference_exit": 113899,
+      "fields": 5391,
+      "release_exact": 3584,
+      "exact": 5386,
+      "recovered": 1802,
+      "new_differences": 0,
+      "unchanged_pre_ending_fields": 108507,
+      "score_differences_from_first_play": 0,
+      "preplay_score_ram_differences": [
+        1269,
+        1270
+      ],
+      "original_fields_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+      "original_credits_sha256": "231748b15b8d41b88a0f44b3a5f31d0e68946040723cab158f096073899189ff",
+      "rgb_all_recorded_fields_sha256": "9ff78a194d119d49c8e9b82ad6e7d1c35286a9f4218ac68df4f2976d49d31d07",
+      "differing_pixels": 999,
+      "remaining_fields": [
+        {
+          "refresh": 111685,
+          "different_pixels": 218,
+          "bounds": [
+            0,
+            10,
+            294,
+            11
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 111995,
+          "different_pixels": 185,
+          "bounds": [
+            0,
+            170,
+            352,
+            210
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 112306,
+          "different_pixels": 43,
+          "bounds": [
+            4,
+            4,
+            341,
+            8
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 112616,
+          "different_pixels": 202,
+          "bounds": [
+            0,
+            128,
+            231,
+            174
+          ],
+          "nearby_reference": []
+        },
+        {
+          "refresh": 113176,
+          "different_pixels": 351,
+          "bounds": [
+            0,
+            207,
+            352,
+            208
+          ],
+          "nearby_reference": []
+        }
+      ]
+    }
+  ],
+  "score_runs": [
+    {
+      "recording": "clear-004-credits.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3011730,
+      "ending_refresh": 114052,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114051,
+          3011730
+        ]
+      ],
+      "exact_awards": {
+        "stv": 39695,
+        "enhanced": 39695
+      }
+    },
+    {
+      "recording": "clear-025-credits.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 4290670,
+      "ending_refresh": 108508,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "exact_awards": {
+        "stv": 47147,
+        "enhanced": 47147
+      }
+    },
+    {
+      "recording": "clear-004-alternate.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3012610,
+      "ending_refresh": 113508,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          113507,
+          3012610
+        ]
+      ],
+      "exact_awards": {
+        "stv": 39783,
+        "enhanced": 39783
+      }
+    },
+    {
+      "recording": "clear-004-boss-release.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3011520,
+      "ending_refresh": 114045,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114044,
+          3011520
+        ]
+      ],
+      "exact_awards": {
+        "stv": 39674,
+        "enhanced": 39674
+      }
+    },
+    {
+      "recording": "clear-025-steer.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3531160,
+      "ending_refresh": 109469,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          109468,
+          3531160
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46196,
+        "enhanced": 46196
+      }
+    },
+    {
+      "recording": "clear-025-bolt.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 4272990,
+      "ending_refresh": 110745,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          110744,
+          4272990
+        ]
+      ],
+      "exact_awards": {
+        "stv": 44931,
+        "enhanced": 44931
+      }
+    },
+    {
+      "recording": "clear-025-boss-dodge.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3530950,
+      "ending_refresh": 109487,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          109486,
+          3530950
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46175,
+        "enhanced": 46175
+      }
+    },
+    {
+      "recording": "clear-010-level.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46630,
+        "enhanced": 46630
+      }
+    },
+    {
+      "recording": "clear-010-dodge.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46630,
+        "enhanced": 46630
+      }
+    },
+    {
+      "recording": "clear-010-final-steer.tdr",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796660,
+      "ending_refresh": 108043,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108042,
+          3796660
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46617,
+        "enhanced": 46617
+      }
+    },
+    {
+      "recording": "game-over-010-shot-release.tdr",
+      "outcome": "credit ended",
+      "ending_score": 2772360,
+      "ending_refresh": 106674,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ]
+      ],
+      "exact_awards": {
+        "stv": 46185,
+        "enhanced": 46185
+      }
+    }
+  ]
+}

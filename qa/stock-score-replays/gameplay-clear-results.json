@@ -288,6 +288,7 @@
       "first_play": 2802,
       "ending_score": 3011730,
       "ending_refresh": 114052,
+      "reference_credits_exit_refresh": 119439,
       "stage_exits": [
         [
           1,
@@ -375,6 +376,7 @@
       "first_play": 3082,
       "ending_score": 4290670,
       "ending_refresh": 108508,
+      "reference_credits_exit_refresh": 113899,
       "stage_exits": [
         [
           1,

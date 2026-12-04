@@ -37,12 +37,15 @@ def check_credit(binary, cartridge, case, edition):
             comparison = compare_awards(original, list(awards(stores, trace)))
 
     exits = [list(stage) for stage in credit.stage_exits.values()]
+    expected_exit = case.get('reference_credits_exit_refresh')
     passed = (credit.outcome == case.get('expected_outcome', 'stage 6 cleared')
               and credit.ending_refresh == case['ending_refresh']
+              and (expected_exit is None or credit.credits_exit_refresh == expected_exit)
               and credit.score == case['ending_score'] and exits == case['stage_exits']
               and comparison['first_difference'] is None)
     return dict(recording=replay.name, edition=edition, passed=passed, outcome=credit.outcome, ending_score=credit.score,
-                ending_refresh=credit.ending_refresh, stage_exits=exits, awards=comparison)
+                ending_refresh=credit.ending_refresh, credits_exit_refresh=credit.credits_exit_refresh,
+                stage_exits=exits, awards=comparison)
 
 
 def main():

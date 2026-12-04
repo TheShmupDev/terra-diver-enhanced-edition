@@ -471,7 +471,10 @@
      for (int p = 0; p < kPads; ++p) {
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -105,10 +105,35 @@
+@@ -102,13 +102,38 @@
+     }
+ }
+
 -#include "combat_timing.h"
 +#include "sh2_issue.h"
  extern SH2Context* g_cpu;
@@ -506,10 +509,17 @@
 +    const unsigned penalties[] = {0, 0, 0, 0, 1, 1, 2, 3, 4};
 +    return penalties[occupied];
 +}
- 
+
  #include "stv/transfer_timing.h"
  #include "cd_dma.inc"
-@@ -139,12 +164,25 @@
+@@ -133,18 +158,47 @@
+         uint32_t cnt = d.c & (lvl ? 0xFFF : 0xFFFFF);
+         if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
+         uint32_t src = d.r, dst = d.w;
++        uint32_t copied_bytes = 0;
+         const bool cd_port = src == 0x05818000u || src == 0x05898000u;
+         const bool texture = dst >= 0x05c00000 && dst < 0x05c80000;
+         const bool cart = src >= 0x02000000 && src < 0x05000000;
          const bool combat = terra_timing::combat_active && !g_cpu->cpu;
          const bool background = dst >= 0x05e00000 && dst < 0x05fc0000;
          if (cart && (background || (texture && combat)) && (d.md & 7) == 7) {
@@ -526,16 +536,40 @@
 +            dst < 0x05f00000 && !(src & 3) && !(dst & 3) && !(cnt & 3) && radd == 4 && wadd == 2 &&
 +            (dst >> 17) == ((dst + cnt - 1) >> 17) && (d.md & 7) == 7) {
 +            const unsigned penalty = bank_write_clocks(dst);
-+            if (penalty) {
++            // The decoded credits backdrops occupy the bus even with a free VDP2 bank.
++            // JUET takes about 51,100 SH-2 clocks to upload the first 96,000 bytes.
++            const bool backdrop = stv_timing::credits_page();
++            if (penalty || backdrop) {
 +                const unsigned words = cnt / 4, write = 2 * (1 + penalty);
-+                const unsigned phase = sdram_phase + words;
-+                sdram_phase = phase % 31;
-+                const uint64_t clocks = uint64_t(words) * write + (phase / 31) * (write < 6 ? 6 - write : 0);
-+                stv_hold_bus(onchip_phi_ns(clocks));
++                const unsigned refresh = write < 6 ? 6 - write : 0;
++                // Commit each backdrop burst as the display scans it. Use cumulative
++                // clocks so splitting a transfer preserves its completion time.
++                const unsigned initial_phase = sdram_phase;
++                sdram_phase = (initial_phase + words) % 31;
++                uint64_t elapsed = 0;
++                for (unsigned done = 0; done < words;) {
++                    const unsigned burst = backdrop ? std::min(31u, words - done) : words;
++                    done += burst;
++                    const uint64_t clocks = uint64_t(done) * write + ((initial_phase + done) / 31) * refresh;
++                    const uint64_t finish = onchip_phi_ns(clocks);
++                    stv_hold_bus(finish - elapsed);
++                    if (backdrop) copy(src, dst, burst * 4, radd, wadd);
++                    elapsed = finish;
++                }
++                if (backdrop) copied_bytes = cnt;
 +            }
          }
          const bool loading_video = (texture || background) && stv_timing::stage_loading();
          if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
+@@ -165,7 +219,7 @@
+             cd_dma_active |= 0x10u << (4 * lvl);
+             return;
+         }
+-        copy(src, dst, cnt, radd, wadd);
++        copy(src, dst, cnt - copied_bytes, radd, wadd);
+         sat_trace("SCU DMA %d: %X bytes %08X -> %08X", lvl, cnt, d.r, d.w);
+         if (d.md >> 16 & 1) d.r = src;
+         if (d.md >> 8 & 1) d.w = dst;
 --- a/video.cpp
 +++ b/video.cpp
 @@ -108,5 +108,6 @@
