@@ -2,7 +2,7 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
-## Arcade credits page timing after 0.4.16, 4 December 2026
+## Arcade credits page timing in 0.4.17, 4 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition each matched **10,765 of 10,778 ending and credits pictures (99.879%)** on the same refresh as JUET. All 7,137 pictures that matched in 0.4.16 still match. Both recordings now leave the credits on the original refresh.
 
@@ -10,6 +10,8 @@ ST-V Arcade and Terra Diver Enhanced Edition each matched **10,765 of 10,778 end
 | --- | ---: | ---: | ---: | ---: |
 | S.O.Q.-004 | 3,011,730 | 3,553 / 5,387 | 5,379 / 5,387 | 119,439 |
 | S.O.Q.-025 | 4,290,670 | 3,584 / 5,391 | 5,386 / 5,391 | 113,899 |
+
+Ten full clears from the 0.4.17 packages passed. Windows x64, macOS on Apple Silicon and Linux x64 each ran the S.O.Q.-004 and S.O.Q.-025 recordings through the credits. Each matched the final score, all six stage exits and the credits exit on the original refresh. Sampled gameplay and credits screenshots also matched the verified build. Linux also ran two S.O.Q.-010 recordings, scoring 3,796,790 and 3,796,660 points, in both ST-V Arcade and Enhanced. Every recorded scoring award matched the reference on its original refresh in all ten packaged runs. [Release package checksums](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/87a5fbc5961fbc3ef5dcaaed6d7f89d6759ae00c/.github/release.sha256)
 
 The first new backdrop on S.O.Q.-025 is a 96,000-byte upload from high work RAM to VDP2. The arcade can cross a vertical blank while the SH-2 is still assembling the page. On development the SH-2 runs on its instruction clock throughout page drawing and the display wait. The SCU transfers the backdrop in bursts so the renderer sees the portion that has arrived when each row is scanned.
 
