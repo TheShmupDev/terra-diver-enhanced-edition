@@ -59,7 +59,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                 if (arg == "--headless" || arg == "--fullscreen" || arg == "--accurate-drive") continue;
                 if (arg == "--settings" || arg == "--save" || arg == "--cue" || arg == "--cartridge" ||
                     arg == "--out" || arg == "--peek" || arg == "--shot" || arg == "--scale" ||
-                    (mode == Mode::Play && (arg == "--progress" || arg == "--progress-keep" ||
+                    (mode == Mode::Play && (arg == "--log" || arg == "--progress" || arg == "--progress-keep" ||
                                             arg == "--watch" || arg == "--watch-vblanks")) ||
                     (arg == "--cheat" && !arcade && oubu) ||
                     (mode == Mode::Record && (arg == "--input" || arg == "--vblanks" || arg == "--virtual-input"))) {
