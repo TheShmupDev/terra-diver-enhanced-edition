@@ -68,6 +68,7 @@ def time_body(body, lines, *, saturn=False):
         "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
 
     launch_loop = not saturn and body.img.base == 0x06004000 and body.f.entry == 0x0604CCD0
+    credits_loop = not saturn and body.img.base == 0x06004000 and body.f.entry == 0x060513FC
     for pc, i, kind in body.locations:
         if kind != "insn":
             continue
@@ -93,6 +94,11 @@ def time_body(body, lines, *, saturn=False):
             active = "ld16(0x0608DA80u) == 0x0402" if pc == 0x0604CD5A else "false"
             clock = (f"flight.select(c, {active}); "
                      "count_cycles = terra_timing::combat_active && !c.cpu; " + clock)
+        if credits_loop and pc == 0x06051412:
+            # The same dispatcher loads the ending, draws successive pages and exits.
+            # A page can cross VBlank while it uploads a backdrop and builds the sprite list.
+            clock = ("credits.select(c, stv_timing::credits_page()); "
+                     "count_cycles = terra_timing::combat_active && !c.cpu; " + clock)
         lines[i] = "    " + clock + code
     setup = []
     if saturn:
@@ -106,8 +112,9 @@ def time_body(body, lines, *, saturn=False):
     else:
         if body.img.base == 0x06004000 and body.f.entry in (0x0605929C, 0x0605EFD0):
             setup.append("    const bool count_cycles = terra_timing::combat_active;")
-        elif launch_loop:
-            setup.append("    terra_timing::CombatLoop flight;")
+        elif launch_loop or credits_loop:
+            scope = "flight" if launch_loop else "credits"
+            setup.append(f"    terra_timing::CombatLoop {scope};")
             setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")
         elif body.img.base == 0x06004000 and body.f.entry in (0x06012206, 0x0605EE9A):
             setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")

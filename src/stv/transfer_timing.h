@@ -49,6 +49,10 @@ inline bool stage_loading() {
     return ld8(0x0608da80) == 6 && ld32(0x060bd9a8) == 0;
 }
 
+inline bool credits_page() {
+    return ld16(0x0608da80) == 0x0502;
+}
+
 // The Stage 4 and 5 overlays occupy adjacent odd-lane ranges in JUET.
 // Both ROM-to-high-RAM loops take 24 SH-2 clocks per output byte.
 // The branch already charges 400 ns of the 838 ns iteration at 352 dots.
