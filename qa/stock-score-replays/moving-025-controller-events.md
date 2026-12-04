@@ -7,9 +7,9 @@ A local candidate accounts for SH-2 cache fills when the scene dispatcher change
 | Normal-lives tape | Verified Windows editions | Exact timed awards | Final score and refresh | Exact / shared gameplay pictures | First differing picture |
 |---|---|---:|---:|---:|---:|
 | S.O.Q.-025 ending | ST-V Arcade and Enhanced | 47,147 | 4,290,670 at 108,508 | 103,284 / 105,028 | 3,082 |
-| S.O.Q.-004 original | ST-V Arcade | 32,893 | 1,619,490 at 84,306 | 80,292 / 81,101 | 2,802 |
+| S.O.Q.-004 original | ST-V Arcade and Enhanced | 32,893 | 1,619,490 at 84,306 | 80,292 / 81,101 | 2,802 |
 | S.O.Q.-010 original | ST-V Arcade and Enhanced | 35,279 | 1,976,800 at 83,242 | 79,035 / 80,037 | 2,927 |
-| S.O.Q.-004 ending | ST-V Arcade | 39,695 | 3,011,730 at 114,052 | 109,549 / 110,850 | 2,802 |
+| S.O.Q.-004 ending | ST-V Arcade and Enhanced | 39,695 | 3,011,730 at 114,052 | 109,549 / 110,850 | 2,802 |
 
 S.O.Q.-004 original and S.O.Q.-010 original both end on JUET through loss of the credit. The separate S.O.Q.-004 ending tape and the S.O.Q.-025 tape reach the ending without a continue or stage reset. Factory-rule tests use separate settings for ST-V Arcade and Enhanced. The JUET comparison uses identical rules and the same input bytes for both editions.
 
@@ -24,7 +24,7 @@ S.O.Q.-004 original and S.O.Q.-010 original both end on JUET through loss of the
 
 The candidate matches 103,284 gameplay pictures. The 1,744 differing pictures contain 32,978 differing RGB pixel positions. The first is the HUD at refresh 3,082, with 625 positions inside x = 33–207 and y = 7–15. Refresh 3,207 and the ending picture itself are exact. Of 61 pictures starting with the ending, 59 match, with differences at 108,557 and 108,558. Before the shipped build's movement split at 64,090, the candidate gains 772 exact pictures and loses 11 previously exact pictures on the same gameplay refreshes. [Every differing picture, RGB hashes, pixel counts and bounds](moving-025-dispatch-cache-pixel-differences.csv.gz)
 
-Windows capture build `3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194` and uninstrumented Mac build `568cfe896a9ed1a3ac0bdf9877e8b6793da020f0bf3855eb930a2606b1af9d52` produced identical normalized award, RAM and RGB ledgers in both editions. An independent normal CMake build `f1eb588339435e4f49ebeae701fd1b99ca2b0fc06e694770d29bdb0932ff5016` emitted the Enhanced PNG used for each comparison with the original lossless framebuffer. Local source commit `6ad089096e63e012b092fe49f512cc4505515db4` reproduces the candidate through the project's normal build. The S.O.Q.-025 input SHA-256 is `9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06`. JUET 960821 reference source is `7126d65b83b65b4316736434ecca2f5ff4f1a3dd` and the golden core is `15a3fb32ef31ce0a2096fa5f5aedbaaf9f09945916e8aaa1c1fc6c0e3c1b48f3`. [Build and settings identifiers, stage entries, award ledgers and first differences](moving-025-cache-fill-results.json)
+Windows capture build `3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194` and uninstrumented Mac build `568cfe896a9ed1a3ac0bdf9877e8b6793da020f0bf3855eb930a2606b1af9d52` produced identical normalized award, RAM and RGB ledgers in both editions. An independent normal CMake build `f1eb588339435e4f49ebeae701fd1b99ca2b0fc06e694770d29bdb0932ff5016` emitted the Enhanced PNG used for each comparison with the original lossless framebuffer. Local source integration `6ad089096e63e012b092fe49f512cc4505515db4` also matches all S.O.Q.-025 awards on Enhanced. It differs from the qualified capture on 71 of the 108,568 rendered pictures, with the first difference between builds at refresh 4,660. The integration matches 103,275 gameplay pictures. Its master wait routine omitted one secondary-completion check. The S.O.Q.-025 input SHA-256 is `9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06`. JUET 960821 reference source is `7126d65b83b65b4316736434ecca2f5ff4f1a3dd` and the golden core is `15a3fb32ef31ce0a2096fa5f5aedbaaf9f09945916e8aaa1c1fc6c0e3c1b48f3`. [Build and settings identifiers, stage entries, award ledgers and first differences](moving-025-cache-fill-results.json)
 
 The alternative that times the entire dispatcher and shortens controller-register access gives 104,093 exact S.O.Q.-025 pictures and matches its ending. On S.O.Q.-004 it loses award 24,435. In the original trace the sound CPU clears the busy flag at PC `1126` before the SH-2 reads `25A004E0` at refresh 65,260. On this trial it clears the flag after that read. The game queues an additional pair of sound commands, takes 817 extra clocks between matched calls, and posts its draw request too late. JUET makes 57,649 master bus transfers and zero secondary transfers in the 340,490 clocks before the draw. The score-matching cache-fill build restores the order of the acknowledgement and read.
 
@@ -32,25 +32,29 @@ Local development commit `b5beda5` fixes mirrored cache-control readback, second
 
 ### Manual VDP1 drawing and opening HUD
 
-A synthetic list of 24 skipped commands exposed a hardware difference outside the timed-award check. The JUET reference reports a command pointer of 0 at the PTMR write, 64 at clocks 1 through 263, and 96 at clock 264. The first candidate started both visits one clock early. Local commit `8259017` schedules the first manual visit at clock 1. Its framebuffer and sprite-DMA tests pass. A fresh ST-V Arcade credit on this revision matched all 47,147 S.O.Q.-025 awards and the complete preceding candidate's RGB stream. The original project-source candidate retains the earlier manual-trigger timing.
+A synthetic list of 24 skipped commands exposed a hardware difference outside the timed-award check. The JUET reference reports a command pointer of 0 at the PTMR write, 64 at clocks 1 through 263, and 96 at clock 264. The first candidate started both visits one clock early. Local commit `8259017` schedules the first manual visit at clock 1. Its framebuffer and sprite-DMA tests pass. A fresh ST-V Arcade credit on this revision matched all 47,147 S.O.Q.-025 awards and the complete preceding candidate's RGB stream. The Windows and Mac capture variants include the separate master wait routine. The first source integrations omitted its readiness check.
 
 The original candidate branches started before the secondary BIOS fix. Both pass the factory-rules tests. Testing against the new development suite exposes the missing cache-control readback. Local commit `7bf46f7` combines the scheduling change with the cache-control and BIOS fix. Its normal executable passes both editions' factory-rule, practice, save, cold load, repeated retry and damaged-slot checks. It also restores four legacy and current save samples. The framebuffer and sprite-DMA unit tests pass on this combined revision.
 
-On the combined build, the Enhanced comparison covers refreshes 1 through 46,429 of 108,568. It has 14,524 consecutive exact awards and 42,508 exact pictures among 43,119 comparable gameplay pictures.
+On the combined build, the Enhanced comparison covers refreshes 1 through 108,568 of 108,568. It has 47,147 consecutive exact awards and 103,275 exact pictures among 105,028 comparable gameplay pictures. The credit reached its terminal refresh at 108,508.
 
-On the combined build, the ST-V Arcade comparison covers refreshes 1 through 46,429 of 108,568. It has 14,524 consecutive exact awards and 42,508 exact pictures among 43,119 comparable gameplay pictures.
+On the combined build, the ST-V Arcade comparison covers refreshes 1 through 108,568 of 108,568. It has 47,147 consecutive exact awards and 103,275 exact pictures among 105,028 comparable gameplay pictures. The credit reached its terminal refresh at 108,508.
 
-A further trial issues the cartridge-to-sound-RAM copy one guest instruction at a time. It removes the 625-pixel opening HUD difference at 3,082 on S.O.Q.-025. On that tape the first remaining picture difference moves to 3,226 in both editions. A separate sound-CPU trial services the sound mailbox before SH-2 shared-RAM accesses. It preserves the original S.O.Q.-004 acknowledgement ordering past the previously lost award. The following counts include every gameplay picture and award through the listed refresh.
+Source commit `209e7afa3eadc6200ea99d0c7fa4da1b8e830eee` restores the missing check in guest routine `0605EEFE`. The generated instruction bodies in all four affected modules agree with the scoring capture after excluding an unused diagnostic counter. The normal executable is `ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96`. Its sprite and framebuffer tests pass. Its six sampled ST-V Arcade pictures through refresh 5,000 match the scoring capture, including the earlier source-only split at 4,660. The new executable still requires cold full-credit qualification across both editions and the other ships.
+
+A further trial issues the cartridge-to-sound-RAM copy one guest instruction at a time. It removes the 625-pixel opening HUD difference at 3,082 on S.O.Q.-025. On that tape the first remaining picture difference moves to 3,226 in both editions, with nine pixels on row 65 from x = 95 through 103. A separate sound-CPU trial services the sound mailbox before SH-2 shared-RAM accesses. It preserves the original S.O.Q.-004 acknowledgement ordering past the previously lost award. The following counts include every gameplay picture and award through the listed refresh.
 
 | Trial | Tape and edition | Last graded / input refreshes | Exact timed awards / awards so far | Identical / shared gameplay pictures | First differing picture |
 |---|---|---:|---:|---:|---:|
-| Guest sound copy | 004 ST-V Arcade | 67,421 / 84,366 | 25,378 / 25,378 | 63,687 / 64,307 | 2,927 |
-| Guest sound copy | 010 ST-V Arcade | 65,536 / 83,302 | 27,559 / 27,559 | 61,636 / 62,422 | 2,927 |
-| Guest sound copy | 025 Enhanced | 65,722 / 108,568 | 28,158 / 28,158 | 61,427 / 62,330 | 3,226 |
-| Guest sound copy | 025 ST-V Arcade | 67,165 / 108,568 | 29,066 / 29,066 | 62,867 / 63,773 | 3,226 |
-| Guest sound copy | 004 ending ST-V Arcade | 66,048 / 114,112 | 24,894 / 24,894 | 62,352 / 62,934 | 2,927 |
-| Manual VDP1 trigger | 010 ST-V Arcade | 26,554 / 83,302 | 6,898 / 6,898 | 23,352 / 23,682 | 2,927 |
-| Sound CPU service | 004 ST-V Arcade | 65,978 / 84,366 | 24,893 / 24,893 | 62,534 / 62,864 | 3,084 |
+| Guest sound copy | 004 ST-V Arcade | 84,366 / 84,366 | 32,893 / 32,893 | 80,307 / 81,101 | 2,927 |
+| Guest sound copy | 010 ST-V Arcade | 83,302 / 83,302 | 33,110 / 35,279 | 74,665 / 80,037 | 2,927 |
+| Guest sound copy | 025 Enhanced | 106,938 / 108,568 | 46,961 / 46,961 | 101,721 / 103,460 | 3,226 |
+| Guest sound copy | 025 ST-V Arcade | 108,568 / 108,568 | 47,147 / 47,147 | 103,289 / 105,028 | 3,226 |
+| Guest sound copy | 004 ending ST-V Arcade | 107,706 / 114,112 | 39,039 / 39,039 | 103,269 / 104,506 | 2,927 |
+| Manual VDP1 trigger | 010 ST-V Arcade | 65,536 / 83,302 | 27,559 / 27,559 | 61,634 / 62,422 | 2,927 |
+| Sound CPU service | 004 ST-V Arcade | 84,366 / 84,366 | 32,893 / 32,893 | 80,661 / 81,101 | 3,084 |
+
+The guest sound-copy trial is rejected for general use. S.O.Q.-010 award 33,111 arrives at 78,799 instead of 78,798, and the credit finishes 10 points below JUET. The separate sound-CPU service trial matches all 32,893 awards on the original S.O.Q.-004 credit and 80,661 of its 81,101 gameplay pictures. Its other ships still require qualification.
 
 WinBox used four disjoint native job allocations with an aggregate ceiling of 14 logical CPUs and 8.5 GiB committed memory after the remote Docker filesystem became read-only. The largest reported job allocation for the main scoring candidate was 464 MiB peak commit. The optional 10-versus-14-CPU build benchmark missed its start window while the replay jobs were active. [Checksums, capture limits and full comparisons](moving-025-cache-fill-results.json)
 

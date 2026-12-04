@@ -181,6 +181,235 @@
   },
   "launcher": "port.py play stv and port.py play enhanced, headless, power-on, no prior save",
   "qualified_windows": {
+    "004-enhanced": {
+      "replay": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+      "argv": [
+        "C:\\Users\\hidde\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "port.py",
+        "play",
+        "enhanced",
+        "--",
+        "--headless",
+        "--settings",
+        "D:\\tdp1204\\work\\qa\\original-video.ini",
+        "--save",
+        "-",
+        "--play-replay",
+        "D:\\tdp1204\\work\\qa\\stock-score-replays\\moving-004.tdr",
+        "--out",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\004-enhanced",
+        "--progress",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\004-enhanced\\credit.trace",
+        "--progress-keep",
+        "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+        "--watch",
+        "060bda30:060bda33",
+        "--shot",
+        "all",
+        "--log",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\004-enhanced\\process.log"
+      ],
+      "settings": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+      "audit": {
+        "binary_sha256": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
+        "award_reference_sha256": "f721dac6fbd3b8a83a2c4c071a5535a9d1a8fecde3b904d47e0faab09fa41c03",
+        "native_award_rows_sha256": "8f2f7c49b3511c204af26feb31ebf9810db751ba12d0d9c86a302daf5f99105c",
+        "native_ram_trace_sha256": "c639af5b8cc8ddc55e3f113eae71e36734ebd81e2b2f2cf603740ca37d6e7b89",
+        "awards": {
+          "original": 32893,
+          "native": 32893,
+          "exact_at_same_ordinal": 32893,
+          "consecutive_exact": 32893,
+          "first_difference": null
+        },
+        "field_reference_sha256": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+        "refreshes": 84366,
+        "reference": {
+          "outcome": "credit ended",
+          "score": 1619490,
+          "terminal": 84306,
+          "exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15267,
+              119640
+            ],
+            [
+              2,
+              29587,
+              331320
+            ],
+            [
+              3,
+              46502,
+              687410
+            ],
+            [
+              4,
+              60124,
+              920410
+            ],
+            [
+              5,
+              73064,
+              1304520
+            ]
+          ]
+        },
+        "native": {
+          "outcome": "credit ended",
+          "score": 1619490,
+          "terminal": 84306,
+          "exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15267,
+              119640
+            ],
+            [
+              2,
+              29587,
+              331320
+            ],
+            [
+              3,
+              46502,
+              687410
+            ],
+            [
+              4,
+              60124,
+              920410
+            ],
+            [
+              5,
+              73064,
+              1304520
+            ]
+          ]
+        },
+        "first_state_differences": {},
+        "pictures": {
+          "1": {
+            "original": 12394,
+            "native": 12394,
+            "shared": 12394,
+            "exact": 12224,
+            "different": 170,
+            "first_difference": 2802
+          },
+          "2": {
+            "original": 14234,
+            "native": 14234,
+            "shared": 14234,
+            "exact": 14128,
+            "different": 106,
+            "first_difference": 16473
+          },
+          "3": {
+            "original": 16842,
+            "native": 16842,
+            "shared": 16842,
+            "exact": 16658,
+            "different": 184,
+            "first_difference": 30716
+          },
+          "4": {
+            "original": 13539,
+            "native": 13539,
+            "shared": 13539,
+            "exact": 13480,
+            "different": 59,
+            "first_difference": 47096
+          },
+          "5": {
+            "original": 12854,
+            "native": 12854,
+            "shared": 12854,
+            "exact": 12700,
+            "different": 154,
+            "first_difference": 60124
+          },
+          "6": {
+            "original": 11238,
+            "native": 11238,
+            "shared": 11238,
+            "exact": 11102,
+            "different": 136,
+            "first_difference": 73064
+          }
+        },
+        "total_pictures": {
+          "original": 81101,
+          "native": 81101,
+          "shared": 81101,
+          "exact": 80292,
+          "different": 809
+        },
+        "first_picture_difference": {
+          "refresh": 2802,
+          "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+          "native": "dbfd0bb0207664b7ae639d8776ac6d5ff2694d48abaf29a59b047e36f0213976"
+        },
+        "picture_rows_sha256": "98df9e4b6442152c9451ec5d0a9f09b0dec7d5522706cfe328d10927b3fd3b60",
+        "reference_terminal_pictures": 61,
+        "exact_reference_terminal_pictures": 53
+      }
+    },
     "004-stv": {
       "replay": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
       "argv": [
@@ -1366,6 +1595,255 @@
         "exact_reference_terminal_pictures": 59
       }
     },
+    "clear004-enhanced": {
+      "replay": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
+      "argv": [
+        "C:\\Users\\hidde\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "port.py",
+        "play",
+        "enhanced",
+        "--",
+        "--headless",
+        "--settings",
+        "D:\\tdp1204\\work\\qa\\original-video.ini",
+        "--save",
+        "-",
+        "--play-replay",
+        "D:\\tdp1204\\work\\qa\\stock-score-replays\\clear-004.tdr",
+        "--out",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\clear004-enhanced",
+        "--progress",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\clear004-enhanced\\credit.trace",
+        "--progress-keep",
+        "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+        "--watch",
+        "060bda30:060bda33",
+        "--shot",
+        "all",
+        "--log",
+        "D:\\tdp1204\\factors\\dispatch-cache\\scores\\clear004-enhanced\\process.log"
+      ],
+      "settings": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+      "audit": {
+        "binary_sha256": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
+        "award_reference_sha256": "55101567fbf4e2fa890556bb3f53c7e1ae47631022e9b55a2a158eb78e7fa8e4",
+        "native_award_rows_sha256": "eb8065560d13798136a6516baa76e4a51214c12012468f8d1d8c6bca37aff91a",
+        "native_ram_trace_sha256": "7f58178cf744eeb8a61b2ea26175446ee940a86276c75dbdc8c9cdd9a7fb6bb7",
+        "awards": {
+          "original": 39695,
+          "native": 39695,
+          "exact_at_same_ordinal": 39695,
+          "consecutive_exact": 39695,
+          "first_difference": null
+        },
+        "field_reference_sha256": "4bdd94a0fbf877354e549822fa82f4c9bc9bcaa332e8056735da8caa30f96883",
+        "refreshes": 114112,
+        "reference": {
+          "outcome": "stage 6 cleared",
+          "score": 3011730,
+          "terminal": 114052,
+          "exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ],
+            [
+              6,
+              114051,
+              3011730
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15267,
+              119640
+            ],
+            [
+              2,
+              29587,
+              331320
+            ],
+            [
+              3,
+              46502,
+              687410
+            ],
+            [
+              4,
+              60124,
+              920410
+            ],
+            [
+              5,
+              73064,
+              1304520
+            ],
+            [
+              6,
+              114052,
+              3011730
+            ]
+          ]
+        },
+        "native": {
+          "outcome": "stage 6 cleared",
+          "score": 3011730,
+          "terminal": 114052,
+          "exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ],
+            [
+              6,
+              114051,
+              3011730
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15267,
+              119640
+            ],
+            [
+              2,
+              29587,
+              331320
+            ],
+            [
+              3,
+              46502,
+              687410
+            ],
+            [
+              4,
+              60124,
+              920410
+            ],
+            [
+              5,
+              73064,
+              1304520
+            ],
+            [
+              6,
+              114052,
+              3011730
+            ]
+          ]
+        },
+        "first_state_differences": {},
+        "pictures": {
+          "1": {
+            "original": 12394,
+            "native": 12394,
+            "shared": 12394,
+            "exact": 12224,
+            "different": 170,
+            "first_difference": 2802
+          },
+          "2": {
+            "original": 14234,
+            "native": 14234,
+            "shared": 14234,
+            "exact": 14128,
+            "different": 106,
+            "first_difference": 16473
+          },
+          "3": {
+            "original": 16842,
+            "native": 16842,
+            "shared": 16842,
+            "exact": 16658,
+            "different": 184,
+            "first_difference": 30716
+          },
+          "4": {
+            "original": 13539,
+            "native": 13539,
+            "shared": 13539,
+            "exact": 13480,
+            "different": 59,
+            "first_difference": 47096
+          },
+          "5": {
+            "original": 12854,
+            "native": 12854,
+            "shared": 12854,
+            "exact": 12700,
+            "different": 154,
+            "first_difference": 60124
+          },
+          "6": {
+            "original": 40987,
+            "native": 40987,
+            "shared": 40987,
+            "exact": 40359,
+            "different": 628,
+            "first_difference": 73064
+          }
+        },
+        "total_pictures": {
+          "original": 110850,
+          "native": 110850,
+          "shared": 110850,
+          "exact": 109549,
+          "different": 1301
+        },
+        "first_picture_difference": {
+          "refresh": 2802,
+          "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+          "native": "dbfd0bb0207664b7ae639d8776ac6d5ff2694d48abaf29a59b047e36f0213976"
+        },
+        "picture_rows_sha256": "85211181dcfce9bf77d7b89ac74502db8bbe0ac77129cb74d351b0a890f4e7bc",
+        "reference_terminal_pictures": 61,
+        "exact_reference_terminal_pictures": 59
+      }
+    },
     "clear004-stv": {
       "replay": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
       "argv": [
@@ -2242,6 +2720,354 @@
           59,
           61
         ]
+      },
+      "native-project/025-enhanced": {
+        "build": "28164a7235b4c857399901e5532f1fcd07b1607491692db52264971b2b14abeb",
+        "input": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+        "compared_fields": {
+          "native": true,
+          "reference": true,
+          "awards": true,
+          "refreshes": true,
+          "first_state_differences": true,
+          "total_pictures": false,
+          "pictures": false,
+          "first_picture_difference": true,
+          "reference_terminal_pictures": true,
+          "exact_reference_terminal_pictures": false
+        },
+        "matched_normalized_streams": {
+          "credit.trace": false,
+          "pictures.csv.gz": false,
+          "awards.csv.gz": true,
+          "picture-comparison.csv.gz": false
+        },
+        "normalized_stream_sha256": {
+          "credit.trace": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+          "pictures.csv.gz": "1ae294edb0fc1e3841fe163528323640708d86f283d9d65f83cf18b3b4199919",
+          "awards.csv.gz": "1d3f98a80304c867333f240396239474dc751adcfc6366ed5ce0eb4a47d12977",
+          "picture-comparison.csv.gz": "76ef712e5b90e82697a723f3924f255c71acdfed23df04e718840010e0d18fe7"
+        },
+        "rows": 108568,
+        "grade": {
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
+          "first_difference": null
+        },
+        "terminal": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "pictures": {
+          "original": 105028,
+          "native": 105028,
+          "shared": 105028,
+          "exact": 103275,
+          "different": 1753
+        },
+        "terminal_fields": [
+          60,
+          61
+        ]
+      },
+      "manual-project/025-enhanced": {
+        "build": "bf1176dfaf45ce753e0c8225c0464897453805a942e84f491a31b9679fdf677e",
+        "input": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+        "compared_fields": {
+          "native": true,
+          "reference": true,
+          "awards": true,
+          "refreshes": true,
+          "first_state_differences": true,
+          "total_pictures": false,
+          "pictures": false,
+          "first_picture_difference": true,
+          "reference_terminal_pictures": true,
+          "exact_reference_terminal_pictures": false
+        },
+        "matched_normalized_streams": {
+          "credit.trace": false,
+          "pictures.csv.gz": false,
+          "awards.csv.gz": true,
+          "picture-comparison.csv.gz": false
+        },
+        "normalized_stream_sha256": {
+          "credit.trace": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+          "pictures.csv.gz": "1ae294edb0fc1e3841fe163528323640708d86f283d9d65f83cf18b3b4199919",
+          "awards.csv.gz": "1d3f98a80304c867333f240396239474dc751adcfc6366ed5ce0eb4a47d12977",
+          "picture-comparison.csv.gz": "76ef712e5b90e82697a723f3924f255c71acdfed23df04e718840010e0d18fe7"
+        },
+        "rows": 108568,
+        "grade": {
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
+          "first_difference": null
+        },
+        "terminal": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "pictures": {
+          "original": 105028,
+          "native": 105028,
+          "shared": 105028,
+          "exact": 103275,
+          "different": 1753
+        },
+        "terminal_fields": [
+          60,
+          61
+        ]
+      },
+      "dispatch-cache-manual-hash-025-stv-full": {
+        "build": "5ed924e5e2b1ea8e12f225b535817e9f068c644b30db008171b5154f613f5ee6",
+        "input": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+        "compared_fields": {
+          "native": true,
+          "reference": true,
+          "awards": true,
+          "refreshes": true,
+          "first_state_differences": true,
+          "total_pictures": true,
+          "pictures": true,
+          "first_picture_difference": true,
+          "reference_terminal_pictures": true,
+          "exact_reference_terminal_pictures": true
+        },
+        "matched_normalized_streams": {
+          "credit.trace": true,
+          "pictures.csv.gz": true,
+          "awards.csv.gz": true,
+          "picture-comparison.csv.gz": true
+        },
+        "normalized_stream_sha256": {
+          "credit.trace": "b5a6387b1bb353b41c9d11fa8dede1b5531ba025d6ec74259ba72fdc0514ce72",
+          "pictures.csv.gz": "1e0acedccfa3c8812f264b7c95139c4149185c8d1bea177bbc8052ce5242846d",
+          "awards.csv.gz": "1d3f98a80304c867333f240396239474dc751adcfc6366ed5ce0eb4a47d12977",
+          "picture-comparison.csv.gz": "1efac7d773cd909669de20214c081941cd29f7baab9a773517c325e96d4fb4d9"
+        },
+        "rows": 108568,
+        "grade": {
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
+          "first_difference": null
+        },
+        "terminal": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "pictures": {
+          "original": 105028,
+          "native": 105028,
+          "shared": 105028,
+          "exact": 103284,
+          "different": 1744
+        },
+        "terminal_fields": [
+          59,
+          61
+        ]
       }
     },
     "reference_terminal_mismatches": [
@@ -2390,6 +3216,12 @@
         "job_commit_limit": 2684354560,
         "peak_job_committed_bytes": 441253888
       },
+      "cache-samples": {
+        "qualified_processes": 3,
+        "max_logical_cpus": 4,
+        "job_commit_limit": 2684354560,
+        "peak_job_committed_bytes": 488349696
+      },
       "ccr": {
         "qualified_processes": 4,
         "max_logical_cpus": 4,
@@ -2409,10 +3241,16 @@
         "peak_job_committed_bytes": 477782016
       },
       "dispatch-cache": {
-        "qualified_processes": 6,
+        "qualified_processes": 8,
         "max_logical_cpus": 4,
         "job_commit_limit": 2147483648,
         "peak_job_committed_bytes": 485822464
+      },
+      "onchip-access": {
+        "qualified_processes": 2,
+        "max_logical_cpus": 2,
+        "job_commit_limit": 1610612736,
+        "peak_job_committed_bytes": 440717312
       },
       "reg-precise": {
         "qualified_processes": 2,
@@ -2425,10 +3263,309 @@
         "max_logical_cpus": 4,
         "job_commit_limit": 2684354560,
         "peak_job_committed_bytes": 477966336
+      },
+      "sound-fraction": {
+        "qualified_processes": 1,
+        "max_logical_cpus": 4,
+        "job_commit_limit": 2684354560,
+        "peak_job_committed_bytes": 488349696
       }
     }
   },
   "normalized_score_and_pixels": {
+    "004-enhanced": {
+      "windows_build": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
+      "reference": {
+        "outcome": "credit ended",
+        "score": 1619490,
+        "terminal": 84306,
+        "exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ]
+        ],
+        "entries": [
+          [
+            1,
+            15267,
+            119640
+          ],
+          [
+            2,
+            29587,
+            331320
+          ],
+          [
+            3,
+            46502,
+            687410
+          ],
+          [
+            4,
+            60124,
+            920410
+          ],
+          [
+            5,
+            73064,
+            1304520
+          ]
+        ]
+      },
+      "desktop": {
+        "outcome": "credit ended",
+        "score": 1619490,
+        "terminal": 84306,
+        "exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ]
+        ],
+        "entries": [
+          [
+            1,
+            15267,
+            119640
+          ],
+          [
+            2,
+            29587,
+            331320
+          ],
+          [
+            3,
+            46502,
+            687410
+          ],
+          [
+            4,
+            60124,
+            920410
+          ],
+          [
+            5,
+            73064,
+            1304520
+          ]
+        ]
+      },
+      "first_states": {},
+      "awards": {
+        "original": 32893,
+        "native": 32893,
+        "exact_at_same_ordinal": 32893,
+        "consecutive_exact": 32893,
+        "first_difference": null
+      },
+      "pixels": {
+        "original": 81101,
+        "native": 81101,
+        "shared": 81101,
+        "exact": 80292,
+        "different": 809
+      },
+      "first_picture": {
+        "refresh": 2802,
+        "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+        "native": "dbfd0bb0207664b7ae639d8776ac6d5ff2694d48abaf29a59b047e36f0213976"
+      },
+      "by_stage": {
+        "1": {
+          "original": 12394,
+          "native": 12394,
+          "shared": 12394,
+          "exact": 12224,
+          "different": 170,
+          "first_difference": 2802
+        },
+        "2": {
+          "original": 14234,
+          "native": 14234,
+          "shared": 14234,
+          "exact": 14128,
+          "different": 106,
+          "first_difference": 16473
+        },
+        "3": {
+          "original": 16842,
+          "native": 16842,
+          "shared": 16842,
+          "exact": 16658,
+          "different": 184,
+          "first_difference": 30716
+        },
+        "4": {
+          "original": 13539,
+          "native": 13539,
+          "shared": 13539,
+          "exact": 13480,
+          "different": 59,
+          "first_difference": 47096
+        },
+        "5": {
+          "original": 12854,
+          "native": 12854,
+          "shared": 12854,
+          "exact": 12700,
+          "different": 154,
+          "first_difference": 60124
+        },
+        "6": {
+          "original": 11238,
+          "native": 11238,
+          "shared": 11238,
+          "exact": 11102,
+          "different": 136,
+          "first_difference": 73064
+        }
+      },
+      "ending_pictures": [
+        53,
+        61
+      ],
+      "before_refresh": 84306,
+      "shared_before_refresh": {
+        "shared": 81101,
+        "old_exact": 79142,
+        "new_exact": 80292,
+        "gained": 1209,
+        "lost": 59
+      },
+      "against_ordinary": {
+        "before": "stv",
+        "after": "004-enhanced",
+        "old_rows": "e997a7e47213bc95e6cf39bee637e9795abb718674c9f474084dc58fba4f23ac",
+        "new_rows": "0dea5337ed99389c7fcba525488c526d9f4a06dc5daae0daaf17164e125ec8eb",
+        "counts": {
+          "formerly_exact": 59,
+          "both_exact": 79083,
+          "both_differ": 750,
+          "newly_exact": 1209
+        },
+        "first": {
+          "formerly_exact": 2802,
+          "both_exact": 2803,
+          "both_differ": 2927,
+          "newly_exact": 2928
+        },
+        "per_stage": {
+          "1": {
+            "formerly_exact": 7,
+            "both_exact": 11976,
+            "both_differ": 163,
+            "newly_exact": 248
+          },
+          "2": {
+            "both_exact": 13976,
+            "both_differ": 105,
+            "newly_exact": 152,
+            "formerly_exact": 1
+          },
+          "3": {
+            "both_exact": 16468,
+            "newly_exact": 190,
+            "both_differ": 140,
+            "formerly_exact": 44
+          },
+          "4": {
+            "both_exact": 13420,
+            "newly_exact": 60,
+            "both_differ": 57,
+            "formerly_exact": 2
+          },
+          "5": {
+            "formerly_exact": 1,
+            "both_exact": 12296,
+            "newly_exact": 404,
+            "both_differ": 153
+          },
+          "6": {
+            "formerly_exact": 4,
+            "both_exact": 10947,
+            "newly_exact": 155,
+            "both_differ": 132
+          }
+        },
+        "gained_sample": [
+          2928,
+          2946,
+          2948,
+          2950,
+          2954,
+          2956,
+          2958,
+          2960,
+          2962,
+          2964,
+          3031,
+          3167
+        ],
+        "lost_sample": [
+          2802,
+          3084,
+          3087,
+          3461,
+          4497,
+          4603,
+          12526,
+          27579,
+          36037,
+          36091,
+          36099,
+          36111
+        ]
+      },
+      "paired_edition_stream_hashes": {
+        "frame_hashes.bin": "f8f5b39010b2dd395be55ee1f169eb2e8b9f707eb6c5208732450ddef8957760",
+        "credit.trace": "c639af5b8cc8ddc55e3f113eae71e36734ebd81e2b2f2cf603740ca37d6e7b89",
+        "awards.csv.gz": "8f2f7c49b3511c204af26feb31ebf9810db751ba12d0d9c86a302daf5f99105c",
+        "picture-comparison.csv.gz": "0dea5337ed99389c7fcba525488c526d9f4a06dc5daae0daaf17164e125ec8eb"
+      }
+    },
     "004-stv": {
       "windows_build": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
       "reference": {
@@ -2715,7 +3852,12 @@
           36111
         ]
       },
-      "paired_edition_stream_hashes": {}
+      "paired_edition_stream_hashes": {
+        "frame_hashes.bin": "f8f5b39010b2dd395be55ee1f169eb2e8b9f707eb6c5208732450ddef8957760",
+        "credit.trace": "c639af5b8cc8ddc55e3f113eae71e36734ebd81e2b2f2cf603740ca37d6e7b89",
+        "awards.csv.gz": "8f2f7c49b3511c204af26feb31ebf9810db751ba12d0d9c86a302daf5f99105c",
+        "picture-comparison.csv.gz": "0dea5337ed99389c7fcba525488c526d9f4a06dc5daae0daaf17164e125ec8eb"
+      }
     },
     "010-enhanced": {
       "windows_build": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
@@ -3921,6 +5063,319 @@
         "picture-comparison.csv.gz": "1b0ee3d3091498f960f020ddd0d06e60310ab1f37b66c7b9e218d9fffdd85c98"
       }
     },
+    "clear004-enhanced": {
+      "windows_build": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
+      "reference": {
+        "outcome": "stage 6 cleared",
+        "score": 3011730,
+        "terminal": 114052,
+        "exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ],
+          [
+            6,
+            114051,
+            3011730
+          ]
+        ],
+        "entries": [
+          [
+            1,
+            15267,
+            119640
+          ],
+          [
+            2,
+            29587,
+            331320
+          ],
+          [
+            3,
+            46502,
+            687410
+          ],
+          [
+            4,
+            60124,
+            920410
+          ],
+          [
+            5,
+            73064,
+            1304520
+          ],
+          [
+            6,
+            114052,
+            3011730
+          ]
+        ]
+      },
+      "desktop": {
+        "outcome": "stage 6 cleared",
+        "score": 3011730,
+        "terminal": 114052,
+        "exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ],
+          [
+            6,
+            114051,
+            3011730
+          ]
+        ],
+        "entries": [
+          [
+            1,
+            15267,
+            119640
+          ],
+          [
+            2,
+            29587,
+            331320
+          ],
+          [
+            3,
+            46502,
+            687410
+          ],
+          [
+            4,
+            60124,
+            920410
+          ],
+          [
+            5,
+            73064,
+            1304520
+          ],
+          [
+            6,
+            114052,
+            3011730
+          ]
+        ]
+      },
+      "first_states": {},
+      "awards": {
+        "original": 39695,
+        "native": 39695,
+        "exact_at_same_ordinal": 39695,
+        "consecutive_exact": 39695,
+        "first_difference": null
+      },
+      "pixels": {
+        "original": 110850,
+        "native": 110850,
+        "shared": 110850,
+        "exact": 109549,
+        "different": 1301
+      },
+      "first_picture": {
+        "refresh": 2802,
+        "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+        "native": "dbfd0bb0207664b7ae639d8776ac6d5ff2694d48abaf29a59b047e36f0213976"
+      },
+      "by_stage": {
+        "1": {
+          "original": 12394,
+          "native": 12394,
+          "shared": 12394,
+          "exact": 12224,
+          "different": 170,
+          "first_difference": 2802
+        },
+        "2": {
+          "original": 14234,
+          "native": 14234,
+          "shared": 14234,
+          "exact": 14128,
+          "different": 106,
+          "first_difference": 16473
+        },
+        "3": {
+          "original": 16842,
+          "native": 16842,
+          "shared": 16842,
+          "exact": 16658,
+          "different": 184,
+          "first_difference": 30716
+        },
+        "4": {
+          "original": 13539,
+          "native": 13539,
+          "shared": 13539,
+          "exact": 13480,
+          "different": 59,
+          "first_difference": 47096
+        },
+        "5": {
+          "original": 12854,
+          "native": 12854,
+          "shared": 12854,
+          "exact": 12700,
+          "different": 154,
+          "first_difference": 60124
+        },
+        "6": {
+          "original": 40987,
+          "native": 40987,
+          "shared": 40987,
+          "exact": 40359,
+          "different": 628,
+          "first_difference": 73064
+        }
+      },
+      "ending_pictures": [
+        59,
+        61
+      ],
+      "before_refresh": 114052,
+      "shared_before_refresh": {
+        "shared": 110850,
+        "old_exact": 107741,
+        "new_exact": 109549,
+        "gained": 1868,
+        "lost": 60
+      },
+      "against_ordinary": {
+        "before": "clear004-enhanced",
+        "after": "clear004-enhanced",
+        "old_rows": "298678dfc69891bb9e9f0ea64a9d317c755cf2b897e5fcba34f52c631e50190d",
+        "new_rows": "7269cd565c156aa9b520b5e7d6e36c1800ddb3b4264387e7f6d25a6d69a008fe",
+        "counts": {
+          "formerly_exact": 60,
+          "both_exact": 107681,
+          "both_differ": 1241,
+          "newly_exact": 1868
+        },
+        "first": {
+          "formerly_exact": 2802,
+          "both_exact": 2803,
+          "both_differ": 2927,
+          "newly_exact": 2928
+        },
+        "per_stage": {
+          "1": {
+            "formerly_exact": 7,
+            "both_exact": 11976,
+            "both_differ": 163,
+            "newly_exact": 248
+          },
+          "2": {
+            "both_exact": 13976,
+            "both_differ": 105,
+            "newly_exact": 152,
+            "formerly_exact": 1
+          },
+          "3": {
+            "both_exact": 16468,
+            "newly_exact": 190,
+            "both_differ": 140,
+            "formerly_exact": 44
+          },
+          "4": {
+            "both_exact": 13420,
+            "newly_exact": 60,
+            "both_differ": 57,
+            "formerly_exact": 2
+          },
+          "5": {
+            "formerly_exact": 1,
+            "both_exact": 12296,
+            "newly_exact": 404,
+            "both_differ": 153
+          },
+          "6": {
+            "formerly_exact": 5,
+            "both_exact": 39545,
+            "newly_exact": 814,
+            "both_differ": 623
+          }
+        },
+        "gained_sample": [
+          2928,
+          2946,
+          2948,
+          2950,
+          2954,
+          2956,
+          2958,
+          2960,
+          2962,
+          2964,
+          3031,
+          3167
+        ],
+        "lost_sample": [
+          2802,
+          3084,
+          3087,
+          3461,
+          4497,
+          4603,
+          12526,
+          27579,
+          36037,
+          36091,
+          36099,
+          36111
+        ]
+      },
+      "paired_edition_stream_hashes": {
+        "frame_hashes.bin": "6469b3420351e59df3b207351f564b1a4d7d4d0aab7b165af6c0858f6be9f5db",
+        "credit.trace": "7f58178cf744eeb8a61b2ea26175446ee940a86276c75dbdc8c9cdd9a7fb6bb7",
+        "awards.csv.gz": "eb8065560d13798136a6516baa76e4a51214c12012468f8d1d8c6bca37aff91a",
+        "picture-comparison.csv.gz": "7269cd565c156aa9b520b5e7d6e36c1800ddb3b4264387e7f6d25a6d69a008fe"
+      }
+    },
     "clear004-stv": {
       "windows_build": "3ef7678c336fdce5a67c93e4218907716ecf4d1c534aec9a5d9c60a4d69a0194",
       "reference": {
@@ -4227,7 +5682,12 @@
           36111
         ]
       },
-      "paired_edition_stream_hashes": {}
+      "paired_edition_stream_hashes": {
+        "frame_hashes.bin": "6469b3420351e59df3b207351f564b1a4d7d4d0aab7b165af6c0858f6be9f5db",
+        "credit.trace": "7f58178cf744eeb8a61b2ea26175446ee940a86276c75dbdc8c9cdd9a7fb6bb7",
+        "awards.csv.gz": "eb8065560d13798136a6516baa76e4a51214c12012468f8d1d8c6bca37aff91a",
+        "picture-comparison.csv.gz": "7269cd565c156aa9b520b5e7d6e36c1800ddb3b4264387e7f6d25a6d69a008fe"
+      }
     }
   },
   "pixel_positions": {
@@ -7714,21 +9174,21 @@
     ]
   },
   "supplemental_work": {
-    "utc": "2026-12-04T09:53:16+00:00",
+    "utc": "2026-12-04T10:00:15+00:00",
     "continuously_measured_windows": {
-      "utc": "2026-12-04T09:52:27.097528+00:00",
+      "utc": "2026-12-04T10:00:09.152587+00:00",
       "cases": {
         "cache-samples/004-stv": {
-          "through": 67421,
+          "through": 84366,
           "target": 84366,
           "last_score_JUET_desktop": [
-            1034130,
-            1034130
+            1619490,
+            1619490
           ],
-          "gameplay_JUET": 64307,
-          "shared": 64307,
-          "exact": 63687,
-          "different": 620,
+          "gameplay_JUET": 81101,
+          "shared": 81101,
+          "exact": 80307,
+          "different": 794,
           "first_rgb": {
             "refresh": 2927,
             "reference": "323b47f93c56acfdf1c9aa74bbf4b7ee67efccd3b6494da85522e13b32920cd0",
@@ -7736,15 +9196,15 @@
           },
           "first_states": {},
           "awards": {
-            "original": 25378,
-            "native": 25378,
-            "exact_at_same_ordinal": 25378,
-            "consecutive_exact": 25378,
+            "original": 32893,
+            "native": 32893,
+            "exact_at_same_ordinal": 32893,
+            "consecutive_exact": 32893,
             "first_difference": null
           },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "ddba3f5f7b88832d33d59a5111e884de538f21a79665a76677e209d879c7f99d",
+          "reference_terminal": 84306,
+          "desktop_terminal": 84306,
+          "full_prefix_frame_stream_sha256": "bdc0b9cee0ddd4846aaa918c3e63b63af49917de8c2a381c4734f8d72f5565eb",
           "reference_exits": [
             [
               1,
@@ -7765,6 +9225,11 @@
               4,
               60041,
               920410
+            ],
+            [
+              5,
+              72978,
+              1304520
             ]
           ],
           "native_exits": [
@@ -7787,11 +9252,376 @@
               4,
               60041,
               920410
+            ],
+            [
+              5,
+              72978,
+              1304520
             ]
           ],
           "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
         },
         "cache-samples/010-stv": {
+          "through": 83302,
+          "target": 83302,
+          "last_score_JUET_desktop": [
+            1976800,
+            1976790
+          ],
+          "gameplay_JUET": 80037,
+          "shared": 80037,
+          "exact": 74665,
+          "different": 5372,
+          "first_rgb": {
+            "refresh": 2927,
+            "reference": "a7f981d5bc43051db5c6b2f7530955b9ddc2353f5502f06683ac5accc979b353",
+            "desktop": "7a2466c3c17e47e82647de9d327694ae9aa1628fc2325151ee748554436855f6"
+          },
+          "first_states": {
+            "score": [
+              78798,
+              1876260,
+              1876250
+            ]
+          },
+          "awards": {
+            "original": 35279,
+            "native": 35278,
+            "exact_at_same_ordinal": 34015,
+            "consecutive_exact": 33110,
+            "first_difference": {
+              "award": 33111,
+              "original": [
+                78798,
+                10,
+                1876260
+              ],
+              "native": [
+                78799,
+                10,
+                1876260
+              ]
+            }
+          },
+          "reference_terminal": 83242,
+          "desktop_terminal": 83242,
+          "full_prefix_frame_stream_sha256": "5d9799d0f295c4f996271119f662e60aff1cd2cd378e2e018b8cc453bb011c61",
+          "reference_exits": [
+            [
+              1,
+              15201,
+              143100
+            ],
+            [
+              2,
+              29489,
+              509680
+            ],
+            [
+              3,
+              45871,
+              1029500
+            ],
+            [
+              4,
+              59521,
+              1255550
+            ],
+            [
+              5,
+              72466,
+              1761840
+            ]
+          ],
+          "native_exits": [
+            [
+              1,
+              15201,
+              143100
+            ],
+            [
+              2,
+              29489,
+              509680
+            ],
+            [
+              3,
+              45871,
+              1029500
+            ],
+            [
+              4,
+              59521,
+              1255550
+            ],
+            [
+              5,
+              72466,
+              1761840
+            ]
+          ],
+          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
+        },
+        "cache-samples/025-enhanced": {
+          "through": 106938,
+          "target": 108568,
+          "last_score_JUET_desktop": [
+            3271830,
+            3271830
+          ],
+          "gameplay_JUET": 103460,
+          "shared": 103460,
+          "exact": 101721,
+          "different": 1739,
+          "first_rgb": {
+            "refresh": 3226,
+            "reference": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
+            "desktop": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be"
+          },
+          "first_states": {},
+          "awards": {
+            "original": 46961,
+            "native": 46961,
+            "exact_at_same_ordinal": 46961,
+            "consecutive_exact": 46961,
+            "first_difference": null
+          },
+          "reference_terminal": null,
+          "desktop_terminal": null,
+          "full_prefix_frame_stream_sha256": "628662befeb1e2519849a3f020d2548a7a7822e7358924d2652d4de64f45befd",
+          "reference_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ]
+          ],
+          "native_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ]
+          ],
+          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
+        },
+        "cache-samples/025-stv": {
+          "through": 108568,
+          "target": 108568,
+          "last_score_JUET_desktop": [
+            4290670,
+            4290670
+          ],
+          "gameplay_JUET": 105028,
+          "shared": 105028,
+          "exact": 103289,
+          "different": 1739,
+          "first_rgb": {
+            "refresh": 3226,
+            "reference": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
+            "desktop": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be"
+          },
+          "first_states": {},
+          "awards": {
+            "original": 47147,
+            "native": 47147,
+            "exact_at_same_ordinal": 47147,
+            "consecutive_exact": 47147,
+            "first_difference": null
+          },
+          "reference_terminal": 108508,
+          "desktop_terminal": 108508,
+          "full_prefix_frame_stream_sha256": "7e2879bd19156356387f9fa4613ef15a859c3f2a8f7233dd4e3af7c586d2481c",
+          "reference_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "native_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
+        },
+        "cache-samples/clear004-stv": {
+          "through": 107706,
+          "target": 114112,
+          "last_score_JUET_desktop": [
+            2000190,
+            2000190
+          ],
+          "gameplay_JUET": 104506,
+          "shared": 104506,
+          "exact": 103269,
+          "different": 1237,
+          "first_rgb": {
+            "refresh": 2927,
+            "reference": "323b47f93c56acfdf1c9aa74bbf4b7ee67efccd3b6494da85522e13b32920cd0",
+            "desktop": "2a4db7562490477fce7c17b13a1ed78c44f367f7930fd426058d42342bf15246"
+          },
+          "first_states": {},
+          "awards": {
+            "original": 39039,
+            "native": 39039,
+            "exact_at_same_ordinal": 39039,
+            "consecutive_exact": 39039,
+            "first_difference": null
+          },
+          "reference_terminal": null,
+          "desktop_terminal": null,
+          "full_prefix_frame_stream_sha256": "51d723e4e8b48e05e5dae0d251e069f27e2fc067d9529ba351643b7487ab5f5e",
+          "reference_exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ]
+          ],
+          "native_exits": [
+            [
+              1,
+              15196,
+              119640
+            ],
+            [
+              2,
+              29501,
+              331320
+            ],
+            [
+              3,
+              46429,
+              687410
+            ],
+            [
+              4,
+              60041,
+              920410
+            ],
+            [
+              5,
+              72978,
+              1304520
+            ]
+          ],
+          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
+        },
+        "manual-trigger/010-stv": {
           "through": 65536,
           "target": 83302,
           "last_score_JUET_desktop": [
@@ -7800,8 +9630,8 @@
           ],
           "gameplay_JUET": 62422,
           "shared": 62422,
-          "exact": 61636,
-          "different": 786,
+          "exact": 61634,
+          "different": 788,
           "first_rgb": {
             "refresh": 2927,
             "reference": "a7f981d5bc43051db5c6b2f7530955b9ddc2353f5502f06683ac5accc979b353",
@@ -7817,7 +9647,7 @@
           },
           "reference_terminal": null,
           "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "cc2aadce83cff5c5c48b0d8e1ff26d010313ec8ef47509d329b7298b8de249a1",
+          "full_prefix_frame_stream_sha256": "7cb879a604300cca5abcb031c8fbaeb32ecee384ae928ccf4d2f873a8b6f5eea",
           "reference_exits": [
             [
               1,
@@ -7860,283 +9690,21 @@
               4,
               59521,
               1255550
-            ]
-          ],
-          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
-        },
-        "cache-samples/025-enhanced": {
-          "through": 65722,
-          "target": 108568,
-          "last_score_JUET_desktop": [
-            1848890,
-            1848890
-          ],
-          "gameplay_JUET": 62330,
-          "shared": 62330,
-          "exact": 61427,
-          "different": 903,
-          "first_rgb": {
-            "refresh": 3226,
-            "reference": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
-            "desktop": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be"
-          },
-          "first_states": {},
-          "awards": {
-            "original": 28158,
-            "native": 28158,
-            "exact_at_same_ordinal": 28158,
-            "consecutive_exact": 28158,
-            "first_difference": null
-          },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "76ddd0026b0a13bee57a2b972356d27e8d4a452d619bba99bdfc6baa0c76dbab",
-          "reference_exits": [
-            [
-              1,
-              15480,
-              173400
-            ],
-            [
-              2,
-              28403,
-              675710
-            ],
-            [
-              3,
-              44870,
-              1338920
-            ],
-            [
-              4,
-              58824,
-              1668950
-            ]
-          ],
-          "native_exits": [
-            [
-              1,
-              15480,
-              173400
-            ],
-            [
-              2,
-              28403,
-              675710
-            ],
-            [
-              3,
-              44870,
-              1338920
-            ],
-            [
-              4,
-              58824,
-              1668950
-            ]
-          ],
-          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
-        },
-        "cache-samples/025-stv": {
-          "through": 67165,
-          "target": 108568,
-          "last_score_JUET_desktop": [
-            1857970,
-            1857970
-          ],
-          "gameplay_JUET": 63773,
-          "shared": 63773,
-          "exact": 62867,
-          "different": 906,
-          "first_rgb": {
-            "refresh": 3226,
-            "reference": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
-            "desktop": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be"
-          },
-          "first_states": {},
-          "awards": {
-            "original": 29066,
-            "native": 29066,
-            "exact_at_same_ordinal": 29066,
-            "consecutive_exact": 29066,
-            "first_difference": null
-          },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "29a6c97b00f619e465f35c4da245471b1ac39de182d121f0704cdc1f103b8aad",
-          "reference_exits": [
-            [
-              1,
-              15480,
-              173400
-            ],
-            [
-              2,
-              28403,
-              675710
-            ],
-            [
-              3,
-              44870,
-              1338920
-            ],
-            [
-              4,
-              58824,
-              1668950
-            ]
-          ],
-          "native_exits": [
-            [
-              1,
-              15480,
-              173400
-            ],
-            [
-              2,
-              28403,
-              675710
-            ],
-            [
-              3,
-              44870,
-              1338920
-            ],
-            [
-              4,
-              58824,
-              1668950
-            ]
-          ],
-          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
-        },
-        "cache-samples/clear004-stv": {
-          "through": 66048,
-          "target": 114112,
-          "last_score_JUET_desktop": [
-            1024340,
-            1024340
-          ],
-          "gameplay_JUET": 62934,
-          "shared": 62934,
-          "exact": 62352,
-          "different": 582,
-          "first_rgb": {
-            "refresh": 2927,
-            "reference": "323b47f93c56acfdf1c9aa74bbf4b7ee67efccd3b6494da85522e13b32920cd0",
-            "desktop": "2a4db7562490477fce7c17b13a1ed78c44f367f7930fd426058d42342bf15246"
-          },
-          "first_states": {},
-          "awards": {
-            "original": 24894,
-            "native": 24894,
-            "exact_at_same_ordinal": 24894,
-            "consecutive_exact": 24894,
-            "first_difference": null
-          },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "8d889d02cb67aa5cf3ab8ba757a29e31cc61c3b08b4e54c417f9d946b96e7252",
-          "reference_exits": [
-            [
-              1,
-              15196,
-              119640
-            ],
-            [
-              2,
-              29501,
-              331320
-            ],
-            [
-              3,
-              46429,
-              687410
-            ],
-            [
-              4,
-              60041,
-              920410
-            ]
-          ],
-          "native_exits": [
-            [
-              1,
-              15196,
-              119640
-            ],
-            [
-              2,
-              29501,
-              331320
-            ],
-            [
-              3,
-              46429,
-              687410
-            ],
-            [
-              4,
-              60041,
-              920410
-            ]
-          ],
-          "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae"
-        },
-        "manual-trigger/010-stv": {
-          "through": 26554,
-          "target": 83302,
-          "last_score_JUET_desktop": [
-            443480,
-            443480
-          ],
-          "gameplay_JUET": 23682,
-          "shared": 23682,
-          "exact": 23352,
-          "different": 330,
-          "first_rgb": {
-            "refresh": 2927,
-            "reference": "a7f981d5bc43051db5c6b2f7530955b9ddc2353f5502f06683ac5accc979b353",
-            "desktop": "7a2466c3c17e47e82647de9d327694ae9aa1628fc2325151ee748554436855f6"
-          },
-          "first_states": {},
-          "awards": {
-            "original": 6898,
-            "native": 6898,
-            "exact_at_same_ordinal": 6898,
-            "consecutive_exact": 6898,
-            "first_difference": null
-          },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "d062395ba00806bb79fe325debea688be757558b82fb5c834080ce16ed8ffcd8",
-          "reference_exits": [
-            [
-              1,
-              15201,
-              143100
-            ]
-          ],
-          "native_exits": [
-            [
-              1,
-              15201,
-              143100
             ]
           ],
           "build": "e4200a46364824b1cb179fc629cd380eb584d5f0db5461236abf53689f2e1c8a"
         },
         "sound-fraction/004-stv": {
-          "through": 65978,
+          "through": 84366,
           "target": 84366,
           "last_score_JUET_desktop": [
-            1024330,
-            1024330
+            1619490,
+            1619490
           ],
-          "gameplay_JUET": 62864,
-          "shared": 62864,
-          "exact": 62534,
-          "different": 330,
+          "gameplay_JUET": 81101,
+          "shared": 81101,
+          "exact": 80661,
+          "different": 440,
           "first_rgb": {
             "refresh": 3084,
             "reference": "8b60ae65846cf0459aad8f2963b6197408210a0b4981d3a5bff8b66fd9be364c",
@@ -8144,15 +9712,15 @@
           },
           "first_states": {},
           "awards": {
-            "original": 24893,
-            "native": 24893,
-            "exact_at_same_ordinal": 24893,
-            "consecutive_exact": 24893,
+            "original": 32893,
+            "native": 32893,
+            "exact_at_same_ordinal": 32893,
+            "consecutive_exact": 32893,
             "first_difference": null
           },
-          "reference_terminal": null,
-          "desktop_terminal": null,
-          "full_prefix_frame_stream_sha256": "ad99e2f06913a180711b816bc2e72063f33aa32ea08752fe11f2f3437cefff88",
+          "reference_terminal": 84306,
+          "desktop_terminal": 84306,
+          "full_prefix_frame_stream_sha256": "c6991b1b895293fe5f379853afea51a48424db7eadadb3a77e6667dd96961740",
           "reference_exits": [
             [
               1,
@@ -8173,6 +9741,11 @@
               4,
               60041,
               920410
+            ],
+            [
+              5,
+              72978,
+              1304520
             ]
           ],
           "native_exits": [
@@ -8195,6 +9768,11 @@
               4,
               60041,
               920410
+            ],
+            [
+              5,
+              72978,
+              1304520
             ]
           ],
           "build": "83ee71e6c83d50cc28b3c2de5e04cfae55fa028618d831d11a7335a967a41595"
@@ -8203,16 +9781,16 @@
     },
     "continuously_measured_macos": {
       "native-project-stv": {
-        "through": 57390,
+        "through": 103376,
         "target": 108568,
         "last_score_JUET_desktop": [
-          1654690,
-          1654690
+          3265910,
+          3265910
         ],
-        "gameplay_JUET": 54080,
-        "shared": 54080,
-        "exact": 53371,
-        "different": 709,
+        "gameplay_JUET": 99898,
+        "shared": 99898,
+        "exact": 98170,
+        "different": 1728,
         "first_rgb": {
           "refresh": 3082,
           "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
@@ -8220,15 +9798,15 @@
         },
         "first_states": {},
         "awards": {
-          "original": 24800,
-          "native": 24800,
-          "exact_at_same_ordinal": 24800,
-          "consecutive_exact": 24800,
+          "original": 46369,
+          "native": 46369,
+          "exact_at_same_ordinal": 46369,
+          "consecutive_exact": 46369,
           "first_difference": null
         },
         "reference_terminal": null,
         "desktop_terminal": null,
-        "full_prefix_frame_stream_sha256": "ca0dff8f84051c9bfb457eb13120dda61535fe1b472d09327e25a96f4442ea1c",
+        "full_prefix_frame_stream_sha256": "30f8acf0512ea5b8d04df7322beb830e09ccbc2a4a20fece9fb0e0828ae2063a",
         "reference_exits": [
           [
             1,
@@ -8244,6 +9822,16 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
           ]
         ],
         "native_exits": [
@@ -8261,6 +9849,16 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
           ]
         ],
         "build": "28164a7235b4c857399901e5532f1fcd07b1607491692db52264971b2b14abeb",
@@ -8268,16 +9866,16 @@
         "audit_finished": false
       },
       "native-project-enhanced": {
-        "through": 98433,
+        "through": 108568,
         "target": 108568,
         "last_score_JUET_desktop": [
-          3230890,
-          3230890
+          4290670,
+          4290670
         ],
-        "gameplay_JUET": 94955,
-        "shared": 94955,
-        "exact": 93437,
-        "different": 1518,
+        "gameplay_JUET": 105028,
+        "shared": 105028,
+        "exact": 103275,
+        "different": 1753,
         "first_rgb": {
           "refresh": 3082,
           "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
@@ -8285,15 +9883,15 @@
         },
         "first_states": {},
         "awards": {
-          "original": 43366,
-          "native": 43366,
-          "exact_at_same_ordinal": 43366,
-          "consecutive_exact": 43366,
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
           "first_difference": null
         },
-        "reference_terminal": null,
-        "desktop_terminal": null,
-        "full_prefix_frame_stream_sha256": "52c22dfb7d66c454d415bb73ffd99bcab1d2f7dcf8f32630e9d73b2d21440d33",
+        "reference_terminal": 108508,
+        "desktop_terminal": 108508,
+        "full_prefix_frame_stream_sha256": "9ec4e58205df331fa964b8d9c53ef0c8e117854372798dd9b9572739baf77068",
         "reference_exits": [
           [
             1,
@@ -8319,6 +9917,11 @@
             5,
             71753,
             2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "native_exits": [
@@ -8346,23 +9949,28 @@
             5,
             71753,
             2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "build": "28164a7235b4c857399901e5532f1fcd07b1607491692db52264971b2b14abeb",
         "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
-        "audit_finished": false
+        "audit_finished": true
       },
       "manual-project-enhanced": {
-        "through": 66751,
+        "through": 108568,
         "target": 108568,
         "last_score_JUET_desktop": [
-          1856160,
-          1856160
+          4290670,
+          4290670
         ],
-        "gameplay_JUET": 63359,
-        "shared": 63359,
-        "exact": 62450,
-        "different": 909,
+        "gameplay_JUET": 105028,
+        "shared": 105028,
+        "exact": 103275,
+        "different": 1753,
         "first_rgb": {
           "refresh": 3082,
           "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
@@ -8370,15 +9978,15 @@
         },
         "first_states": {},
         "awards": {
-          "original": 28885,
-          "native": 28885,
-          "exact_at_same_ordinal": 28885,
-          "consecutive_exact": 28885,
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
           "first_difference": null
         },
-        "reference_terminal": null,
-        "desktop_terminal": null,
-        "full_prefix_frame_stream_sha256": "96788e2c8f3f5eb309afccd372af000328b87d12d406b06395f43913ed78f3f7",
+        "reference_terminal": 108508,
+        "desktop_terminal": 108508,
+        "full_prefix_frame_stream_sha256": "9ec4e58205df331fa964b8d9c53ef0c8e117854372798dd9b9572739baf77068",
         "reference_exits": [
           [
             1,
@@ -8399,6 +10007,16 @@
             4,
             58824,
             1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "native_exits": [
@@ -8421,23 +10039,33 @@
             4,
             58824,
             1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "build": "bf1176dfaf45ce753e0c8225c0464897453805a942e84f491a31b9679fdf677e",
         "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
-        "audit_finished": false
+        "audit_finished": true
       },
       "combined-project-clock-hash-025-stv-full": {
-        "through": 46429,
+        "through": 108568,
         "target": 108568,
         "last_score_JUET_desktop": [
-          1365960,
-          1365960
+          4290670,
+          4290670
         ],
-        "gameplay_JUET": 43119,
-        "shared": 43119,
-        "exact": 42508,
-        "different": 611,
+        "gameplay_JUET": 105028,
+        "shared": 105028,
+        "exact": 103275,
+        "different": 1753,
         "first_rgb": {
           "refresh": 3082,
           "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
@@ -8445,15 +10073,15 @@
         },
         "first_states": {},
         "awards": {
-          "original": 14524,
-          "native": 14524,
-          "exact_at_same_ordinal": 14524,
-          "consecutive_exact": 14524,
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
           "first_difference": null
         },
-        "reference_terminal": null,
-        "desktop_terminal": null,
-        "full_prefix_frame_stream_sha256": "1c203687ec436fa211f4ccf98ff34741c18613a847c4172be96469bf97e3dc02",
+        "reference_terminal": 108508,
+        "desktop_terminal": 108508,
+        "full_prefix_frame_stream_sha256": "9ec4e58205df331fa964b8d9c53ef0c8e117854372798dd9b9572739baf77068",
         "reference_exits": [
           [
             1,
@@ -8469,6 +10097,21 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "native_exits": [
@@ -8486,23 +10129,38 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "build": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
         "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
-        "audit_finished": false
+        "audit_finished": true
       },
       "combined-project-clock-hash-025-enhanced-full": {
-        "through": 46429,
+        "through": 108568,
         "target": 108568,
         "last_score_JUET_desktop": [
-          1365960,
-          1365960
+          4290670,
+          4290670
         ],
-        "gameplay_JUET": 43119,
-        "shared": 43119,
-        "exact": 42508,
-        "different": 611,
+        "gameplay_JUET": 105028,
+        "shared": 105028,
+        "exact": 103275,
+        "different": 1753,
         "first_rgb": {
           "refresh": 3082,
           "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
@@ -8510,15 +10168,15 @@
         },
         "first_states": {},
         "awards": {
-          "original": 14524,
-          "native": 14524,
-          "exact_at_same_ordinal": 14524,
-          "consecutive_exact": 14524,
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
           "first_difference": null
         },
-        "reference_terminal": null,
-        "desktop_terminal": null,
-        "full_prefix_frame_stream_sha256": "1c203687ec436fa211f4ccf98ff34741c18613a847c4172be96469bf97e3dc02",
+        "reference_terminal": 108508,
+        "desktop_terminal": 108508,
+        "full_prefix_frame_stream_sha256": "9ec4e58205df331fa964b8d9c53ef0c8e117854372798dd9b9572739baf77068",
         "reference_exits": [
           [
             1,
@@ -8534,6 +10192,21 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "native_exits": [
@@ -8551,11 +10224,26 @@
             3,
             44870,
             1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
           ]
         ],
         "build": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
         "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
-        "audit_finished": false
+        "audit_finished": true
       }
     },
     "manual_stv_025": {
@@ -8642,7 +10330,259 @@
         "native": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd"
       }
     },
-    "benchmark": "Compiler speed comparison did not begin before 09:50 UK because WinBox had active replay workers."
+    "benchmark": "Compiler speed comparison did not begin before 09:50 UK because WinBox had active replay workers.",
+    "resource_release": {
+      "utc": "2026-12-04T10:00:02.055976+00:00",
+      "windows": 5,
+      "local": 4,
+      "remaining_windows": [],
+      "remaining_local": {}
+    }
+  },
+  "first_remaining_opening_difference": {
+    "refresh": 3226,
+    "differing_pixel_positions": 9,
+    "bounds": [
+      95,
+      65,
+      104,
+      66
+    ],
+    "reference_sha256": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
+    "native_sha256": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be",
+    "native_png": "private/soq-controller-events-dec4/ending-diagnostic/first-opening-hud/shot-3226.png",
+    "rows": {
+      "65": 9
+    }
+  },
+  "prior_source_emission_mismatch": {
+    "p_stv_003.cpp": {},
+    "p_stv_017.cpp": {
+      "0605377C": {
+        "length": [
+          1749,
+          1743
+        ],
+        "first": 78,
+        "expected": "] & 0xfe000000u ) = = 0x22000000u ; SampleCopy scope ( sample ) ; const uint64_t period = sample ? onchip_phi_ns ( 24ull < < 16 ) : 0 ; if ( count_cycles ) { sh2_issue",
+        "source": "] & 0xfe000000u ) = = 0x22000000u ; const uint64_t period = sample ? onchip_phi_ns ( 24ull < < 16 ) : 0 ; if ( count_cycles ) { sh2_issue : : step ( c ,"
+      }
+    },
+    "p_stv_019.cpp": {},
+    "p_stv_020.cpp": {
+      "0605EEFE": {
+        "length": [
+          713,
+          677
+        ],
+        "first": 189,
+        "expected": "[ 5 ] ) ; if ( count_cycles & & ( c . r [ 2 ] & 0x80 ) & & ! sh2_issue : : slave_ready ( ) ) c . r [ 2 ]",
+        "source": "[ 5 ] ) ; if ( count_cycles ) { sh2_issue : : step ( c , 0x622C , 0x0605EF08u , 0 ) ; sh2_issue : : commit ( c ) ; } c . r"
+      }
+    }
+  },
+  "corrected_ordinary_build": {
+    "source": "209e7afa3eadc6200ea99d0c7fa4da1b8e830eee",
+    "executable": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+    "generated_bodies_checked_against_scoring_capture": {
+      "p_stv_003.cpp": "12820c8ea03e7da442f7ccb004cff39527e0249464187d8ef66a33440915ea6a",
+      "p_stv_017.cpp": "285fc9ad9837fb25d82c095ad882e4d017ceff9b709d71ef0f0c31edb35701c2",
+      "p_stv_019.cpp": "45a47242934fd9f11128c5f25918b7717b801311dc73fa099fb28f0e8b4a548c",
+      "p_stv_020.cpp": "4fd53394422e77167c399f48caf38b8c1f09b39801ba14afb4bb5a62ee26a313"
+    },
+    "framebuffer": "passed",
+    "sprite_dma": "passed",
+    "full_replay": "pending",
+    "cmd": [
+      "/Users/rob/Documents/ChatGPT/terradiver recomp/private/qa-env/bin/python",
+      "/private/tmp/terra-ready-qualification-1204/port.py",
+      "prepare-stv",
+      "--jobs",
+      "3",
+      "/Users/rob/Documents/ChatGPT/terradiver recomp/private/stv-work/sokyugrt.zip",
+      "/Users/rob/Documents/ChatGPT/terradiver recomp/private/stv-work/stvbios.zip"
+    ]
+  },
+  "corrected_source_opening_PNG_checks": {
+    "build": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+    "tape": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+    "sampled_stv_only": {
+      "3082": {
+        "measured": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd",
+        "expected_scoring_candidate": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd",
+        "equal_to_scoring_candidate": true,
+        "juet": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3"
+      },
+      "3207": {
+        "measured": "c34c6988390ecaf508c6df3e82472d85a171de57fa70a155900a9ac4a7416264",
+        "expected_scoring_candidate": "c34c6988390ecaf508c6df3e82472d85a171de57fa70a155900a9ac4a7416264",
+        "equal_to_scoring_candidate": true,
+        "juet": "c34c6988390ecaf508c6df3e82472d85a171de57fa70a155900a9ac4a7416264"
+      },
+      "4659": {
+        "measured": "2f7c832381444211118e5e59a20e4b7a386ab702e6a5d5e6cf266449e5b7bcb0",
+        "expected_scoring_candidate": "2f7c832381444211118e5e59a20e4b7a386ab702e6a5d5e6cf266449e5b7bcb0",
+        "equal_to_scoring_candidate": true,
+        "juet": "2f7c832381444211118e5e59a20e4b7a386ab702e6a5d5e6cf266449e5b7bcb0"
+      },
+      "4660": {
+        "measured": "a126fd73c936c545fa3250ced8c36b7a38032151184bae529b4ec0617dd200c0",
+        "expected_scoring_candidate": "a126fd73c936c545fa3250ced8c36b7a38032151184bae529b4ec0617dd200c0",
+        "equal_to_scoring_candidate": true,
+        "juet": "4ba110fb66ceff244725091668a000a4d78f34e1d86cacbef5709d19f27529dc"
+      },
+      "4661": {
+        "measured": "e7fab98ee74550410c4a6e7ef9a61be759300e45e7dd8941a42f637b53601059",
+        "expected_scoring_candidate": "e7fab98ee74550410c4a6e7ef9a61be759300e45e7dd8941a42f637b53601059",
+        "equal_to_scoring_candidate": true,
+        "juet": "e7fab98ee74550410c4a6e7ef9a61be759300e45e7dd8941a42f637b53601059"
+      },
+      "5000": {
+        "measured": "8f7e8edc950f4da8698782242f827d03a4696c6422b20d8c2e3bdd7ef8d75691",
+        "expected_scoring_candidate": "8f7e8edc950f4da8698782242f827d03a4696c6422b20d8c2e3bdd7ef8d75691",
+        "equal_to_scoring_candidate": true,
+        "juet": "8f7e8edc950f4da8698782242f827d03a4696c6422b20d8c2e3bdd7ef8d75691"
+      }
+    }
+  },
+  "corrected_source_player_checks": {
+    "binary": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+    "checks": {
+      "default-rules-stv": {
+        "passed": true
+      },
+      "default-rules-enhanced": {
+        "passed": true
+      },
+      "practice-slots-stv": {
+        "passed": true
+      },
+      "practice-slots-enhanced": {
+        "passed": true
+      }
+    }
+  },
+  "corrected_source_legacy_slots": {
+    "stv-legacy": {
+      "build": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+      "source": "edadefb893122b223d59033167b05de41ebb0c153002928489558a91cc990a5c",
+      "source_register_bytes": [
+        [
+          1,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "written": "036ad8ca8c159cbac9a3b5017fce5a20ed7b9a649a544c56f0ac049cfb001844",
+      "restored_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "state": {
+        "refresh": 3317,
+        "high_work_ram": "d1349d581a1ff30635229660492f11a79df7dbcb64cd17b3c565d0d1454d309b",
+        "rgb": "485891a5e42dadc2ed5d54a801bf1e4c4f1435b9e9157f7cfbd2958853d6b7f3"
+      }
+    },
+    "stv-current": {
+      "build": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+      "source": "b0bae662e56fdb735bb78d7d18adbe41ee29985ec17a0ae762af375d873c6cd0",
+      "source_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "written": "036ad8ca8c159cbac9a3b5017fce5a20ed7b9a649a544c56f0ac049cfb001844",
+      "restored_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "state": {
+        "refresh": 3317,
+        "high_work_ram": "d1349d581a1ff30635229660492f11a79df7dbcb64cd17b3c565d0d1454d309b",
+        "rgb": "485891a5e42dadc2ed5d54a801bf1e4c4f1435b9e9157f7cfbd2958853d6b7f3"
+      }
+    },
+    "enhanced-legacy": {
+      "build": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+      "source": "c79132c0842040bf90d32c573e68518e121f7cb480bf600763a0ef96559baf6f",
+      "source_register_bytes": [
+        [
+          1,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "written": "1f393efed0aece4faef65c5cc976af6b7ae0dc2bc2488ae4f4f0c9942b8e453a",
+      "restored_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "state": {
+        "refresh": 3317,
+        "high_work_ram": "4d243f76fb29cbae5824ed54f6dd152439435d19ce442ceb55bb5880954f8a5b",
+        "rgb": "485891a5e42dadc2ed5d54a801bf1e4c4f1435b9e9157f7cfbd2958853d6b7f3"
+      }
+    },
+    "enhanced-current": {
+      "build": "ef1df1ffce94bf2196607b4a978d94cd1e6d4578c48f14f6a62b885128d45f96",
+      "source": "d893463af1bfc6da5ec9107c0d85aecd7e89da5d3d27a41b60fbbafdef16d379",
+      "source_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "written": "1f393efed0aece4faef65c5cc976af6b7ae0dc2bc2488ae4f4f0c9942b8e453a",
+      "restored_register_bytes": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "state": {
+        "refresh": 3317,
+        "high_work_ram": "4d243f76fb29cbae5824ed54f6dd152439435d19ce442ceb55bb5880954f8a5b",
+        "rgb": "485891a5e42dadc2ed5d54a801bf1e4c4f1435b9e9157f7cfbd2958853d6b7f3"
+      }
+    }
   },
   "native-project": {
     "local-source": {
@@ -8694,7 +10634,262 @@
         }
       }
     },
-    "cold_complete_runs": {}
+    "cold_complete_runs": {
+      "025-enhanced": {
+        "command": {
+          "command": [
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/qa-env/bin/python",
+            "port.py",
+            "play",
+            "enhanced",
+            "--",
+            "--headless",
+            "--settings",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/original-video.ini",
+            "--save",
+            "-",
+            "--play-replay",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/stock-score-replays/moving-025.tdr",
+            "--out",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/ending-diagnostic/native-project/025-enhanced/png",
+            "--progress",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/ending-diagnostic/native-project/025-enhanced/credit.trace",
+            "--progress-keep",
+            "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+            "--watch",
+            "060bda30:060bda33",
+            "--shot",
+            "all"
+          ],
+          "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+          "source_patch_sha256": "ecc0f79f466cfee23a410afbc3119f0ed3a2c089ec9cf6ada9918cfca33b45bc",
+          "executable_sha256": "28164a7235b4c857399901e5532f1fcd07b1607491692db52264971b2b14abeb",
+          "launcher_source": "e35f86683ee1fe5c85850ae568346b78d8420d57",
+          "edition": "enhanced",
+          "clock": "1997-01-28T12:00:00",
+          "settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0"
+        },
+        "audit": {
+          "binary_sha256": "28164a7235b4c857399901e5532f1fcd07b1607491692db52264971b2b14abeb",
+          "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+          "native_award_rows_sha256": "02ca2f20ddb008f877dbef9775cd943157ddede3cbb2f4a5d7c36d60d66dcbed",
+          "native_ram_trace_sha256": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+          "awards": {
+            "original": 47147,
+            "native": 47147,
+            "exact_at_same_ordinal": 47147,
+            "consecutive_exact": 47147,
+            "first_difference": null
+          },
+          "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+          "refreshes": 108568,
+          "reference": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "first_state_differences": {},
+          "pictures": {
+            "1": {
+              "original": 12398,
+              "native": 12398,
+              "shared": 12398,
+              "exact": 12137,
+              "different": 261,
+              "first_difference": 3082
+            },
+            "2": {
+              "original": 12852,
+              "native": 12852,
+              "shared": 12852,
+              "exact": 12722,
+              "different": 130,
+              "first_difference": 16786
+            },
+            "3": {
+              "original": 16382,
+              "native": 16382,
+              "shared": 16382,
+              "exact": 16265,
+              "different": 117,
+              "first_difference": 29685
+            },
+            "4": {
+              "original": 13881,
+              "native": 13881,
+              "shared": 13881,
+              "exact": 13677,
+              "different": 204,
+              "first_difference": 45137
+            },
+            "5": {
+              "original": 12847,
+              "native": 12847,
+              "shared": 12847,
+              "exact": 12565,
+              "different": 282,
+              "first_difference": 58906
+            },
+            "6": {
+              "original": 36668,
+              "native": 36668,
+              "shared": 36668,
+              "exact": 35909,
+              "different": 759,
+              "first_difference": 72329
+            }
+          },
+          "total_pictures": {
+            "original": 105028,
+            "native": 105028,
+            "shared": 105028,
+            "exact": 103275,
+            "different": 1753
+          },
+          "first_picture_difference": {
+            "refresh": 3082,
+            "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+            "native": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd"
+          },
+          "picture_rows_sha256": "98c9436eb7b8d886adfa020bce397f991488ba17adc239225e97e0b2a318659c",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 60
+        }
+      }
+    }
   },
   "manual-project": {
     "local-source": {
@@ -8748,7 +10943,262 @@
         }
       }
     },
-    "cold_complete_runs": {}
+    "cold_complete_runs": {
+      "025-enhanced": {
+        "command": {
+          "command": [
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/qa-env/bin/python",
+            "port.py",
+            "play",
+            "enhanced",
+            "--",
+            "--headless",
+            "--settings",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/original-video.ini",
+            "--save",
+            "-",
+            "--play-replay",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/stock-score-replays/moving-025.tdr",
+            "--out",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/ending-diagnostic/manual-project/025-enhanced/png",
+            "--progress",
+            "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/ending-diagnostic/manual-project/025-enhanced/credit.trace",
+            "--progress-keep",
+            "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+            "--watch",
+            "060bda30:060bda33",
+            "--shot",
+            "all"
+          ],
+          "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+          "source_patch_sha256": "d3bc6df88a9f660a5f7c893148184935c7f29d5cab40947b3f9f05102d379127",
+          "executable_sha256": "bf1176dfaf45ce753e0c8225c0464897453805a942e84f491a31b9679fdf677e",
+          "launcher_source": "e35f86683ee1fe5c85850ae568346b78d8420d57",
+          "edition": "enhanced",
+          "clock": "1997-01-28T12:00:00",
+          "settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0"
+        },
+        "audit": {
+          "binary_sha256": "bf1176dfaf45ce753e0c8225c0464897453805a942e84f491a31b9679fdf677e",
+          "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+          "native_award_rows_sha256": "02ca2f20ddb008f877dbef9775cd943157ddede3cbb2f4a5d7c36d60d66dcbed",
+          "native_ram_trace_sha256": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+          "awards": {
+            "original": 47147,
+            "native": 47147,
+            "exact_at_same_ordinal": 47147,
+            "consecutive_exact": 47147,
+            "first_difference": null
+          },
+          "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+          "refreshes": 108568,
+          "reference": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "first_state_differences": {},
+          "pictures": {
+            "1": {
+              "original": 12398,
+              "native": 12398,
+              "shared": 12398,
+              "exact": 12137,
+              "different": 261,
+              "first_difference": 3082
+            },
+            "2": {
+              "original": 12852,
+              "native": 12852,
+              "shared": 12852,
+              "exact": 12722,
+              "different": 130,
+              "first_difference": 16786
+            },
+            "3": {
+              "original": 16382,
+              "native": 16382,
+              "shared": 16382,
+              "exact": 16265,
+              "different": 117,
+              "first_difference": 29685
+            },
+            "4": {
+              "original": 13881,
+              "native": 13881,
+              "shared": 13881,
+              "exact": 13677,
+              "different": 204,
+              "first_difference": 45137
+            },
+            "5": {
+              "original": 12847,
+              "native": 12847,
+              "shared": 12847,
+              "exact": 12565,
+              "different": 282,
+              "first_difference": 58906
+            },
+            "6": {
+              "original": 36668,
+              "native": 36668,
+              "shared": 36668,
+              "exact": 35909,
+              "different": 759,
+              "first_difference": 72329
+            }
+          },
+          "total_pictures": {
+            "original": 105028,
+            "native": 105028,
+            "shared": 105028,
+            "exact": 103275,
+            "different": 1753
+          },
+          "first_picture_difference": {
+            "refresh": 3082,
+            "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+            "native": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd"
+          },
+          "picture_rows_sha256": "98c9436eb7b8d886adfa020bce397f991488ba17adc239225e97e0b2a318659c",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 60
+        }
+      }
+    }
   },
   "combined-project": {
     "capture": {
@@ -11745,9 +14195,1362 @@
           "exact_reference_terminal_pictures": 59
         }
       }
+    },
+    "manual-trigger": {},
+    "cache-samples": {
+      "004-stv": {
+        "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+        "tape": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+        "audit": {
+          "binary_sha256": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+          "award_reference_sha256": "f721dac6fbd3b8a83a2c4c071a5535a9d1a8fecde3b904d47e0faab09fa41c03",
+          "native_award_rows_sha256": "8f2f7c49b3511c204af26feb31ebf9810db751ba12d0d9c86a302daf5f99105c",
+          "native_ram_trace_sha256": "c639af5b8cc8ddc55e3f113eae71e36734ebd81e2b2f2cf603740ca37d6e7b89",
+          "awards": {
+            "original": 32893,
+            "native": 32893,
+            "exact_at_same_ordinal": 32893,
+            "consecutive_exact": 32893,
+            "first_difference": null
+          },
+          "field_reference_sha256": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+          "refreshes": 84366,
+          "reference": {
+            "outcome": "credit ended",
+            "score": 1619490,
+            "terminal": 84306,
+            "exits": [
+              [
+                1,
+                15196,
+                119640
+              ],
+              [
+                2,
+                29501,
+                331320
+              ],
+              [
+                3,
+                46429,
+                687410
+              ],
+              [
+                4,
+                60041,
+                920410
+              ],
+              [
+                5,
+                72978,
+                1304520
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15267,
+                119640
+              ],
+              [
+                2,
+                29587,
+                331320
+              ],
+              [
+                3,
+                46502,
+                687410
+              ],
+              [
+                4,
+                60124,
+                920410
+              ],
+              [
+                5,
+                73064,
+                1304520
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "credit ended",
+            "score": 1619490,
+            "terminal": 84306,
+            "exits": [
+              [
+                1,
+                15196,
+                119640
+              ],
+              [
+                2,
+                29501,
+                331320
+              ],
+              [
+                3,
+                46429,
+                687410
+              ],
+              [
+                4,
+                60041,
+                920410
+              ],
+              [
+                5,
+                72978,
+                1304520
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15267,
+                119640
+              ],
+              [
+                2,
+                29587,
+                331320
+              ],
+              [
+                3,
+                46502,
+                687410
+              ],
+              [
+                4,
+                60124,
+                920410
+              ],
+              [
+                5,
+                73064,
+                1304520
+              ]
+            ]
+          },
+          "first_state_differences": {},
+          "pictures": {
+            "1": {
+              "original": 12394,
+              "native": 12394,
+              "shared": 12394,
+              "exact": 12228,
+              "different": 166,
+              "first_difference": 2927
+            },
+            "2": {
+              "original": 14234,
+              "native": 14234,
+              "shared": 14234,
+              "exact": 14131,
+              "different": 103,
+              "first_difference": 16473
+            },
+            "3": {
+              "original": 16842,
+              "native": 16842,
+              "shared": 16842,
+              "exact": 16662,
+              "different": 180,
+              "first_difference": 30716
+            },
+            "4": {
+              "original": 13539,
+              "native": 13539,
+              "shared": 13539,
+              "exact": 13481,
+              "different": 58,
+              "first_difference": 47096
+            },
+            "5": {
+              "original": 12854,
+              "native": 12854,
+              "shared": 12854,
+              "exact": 12701,
+              "different": 153,
+              "first_difference": 60314
+            },
+            "6": {
+              "original": 11238,
+              "native": 11238,
+              "shared": 11238,
+              "exact": 11104,
+              "different": 134,
+              "first_difference": 73554
+            }
+          },
+          "total_pictures": {
+            "original": 81101,
+            "native": 81101,
+            "shared": 81101,
+            "exact": 80307,
+            "different": 794
+          },
+          "first_picture_difference": {
+            "refresh": 2927,
+            "reference": "323b47f93c56acfdf1c9aa74bbf4b7ee67efccd3b6494da85522e13b32920cd0",
+            "native": "2a4db7562490477fce7c17b13a1ed78c44f367f7930fd426058d42342bf15246"
+          },
+          "picture_rows_sha256": "948a7adf28991609beb944078134ff04746722b5ecd250c5cf728e4d9034c910",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 53
+        }
+      },
+      "010-stv": {
+        "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+        "tape": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+        "audit": {
+          "binary_sha256": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+          "award_reference_sha256": "545b596aad99f96504896ebae9e2448cbf78edf32da5ebdde3f1f87fbfb0b130",
+          "native_award_rows_sha256": "b5c88c5c55efafcf5fcd203ea8dc7f76703daf2a5c38cc822a7ed20620cbb3ef",
+          "native_ram_trace_sha256": "55722cd0a39b2da5869974f3cdcdb341dd9b0fe99a7ed4d484c84e63ec05c7e2",
+          "awards": {
+            "original": 35279,
+            "native": 35278,
+            "exact_at_same_ordinal": 34015,
+            "consecutive_exact": 33110,
+            "first_difference": {
+              "award": 33111,
+              "original": [
+                78798,
+                10,
+                1876260
+              ],
+              "native": [
+                78799,
+                10,
+                1876260
+              ]
+            }
+          },
+          "field_reference_sha256": "dc15e976cb0009bc8d7333563983d67717b29d739ac2313d7637ae368fbe7c68",
+          "refreshes": 83302,
+          "reference": {
+            "outcome": "credit ended",
+            "score": 1976800,
+            "terminal": 83242,
+            "exits": [
+              [
+                1,
+                15201,
+                143100
+              ],
+              [
+                2,
+                29489,
+                509680
+              ],
+              [
+                3,
+                45871,
+                1029500
+              ],
+              [
+                4,
+                59521,
+                1255550
+              ],
+              [
+                5,
+                72466,
+                1761840
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15272,
+                143100
+              ],
+              [
+                2,
+                29575,
+                509680
+              ],
+              [
+                3,
+                45944,
+                1029500
+              ],
+              [
+                4,
+                59604,
+                1255550
+              ],
+              [
+                5,
+                72552,
+                1761840
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "credit ended",
+            "score": 1976790,
+            "terminal": 83242,
+            "exits": [
+              [
+                1,
+                15201,
+                143100
+              ],
+              [
+                2,
+                29489,
+                509680
+              ],
+              [
+                3,
+                45871,
+                1029500
+              ],
+              [
+                4,
+                59521,
+                1255550
+              ],
+              [
+                5,
+                72466,
+                1761840
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15272,
+                143100
+              ],
+              [
+                2,
+                29575,
+                509680
+              ],
+              [
+                3,
+                45944,
+                1029500
+              ],
+              [
+                4,
+                59604,
+                1255550
+              ],
+              [
+                5,
+                72552,
+                1761840
+              ]
+            ]
+          },
+          "first_state_differences": {
+            "score": [
+              78798,
+              1876260,
+              1876250
+            ]
+          },
+          "pictures": {
+            "1": {
+              "original": 12399,
+              "native": 12399,
+              "shared": 12399,
+              "exact": 12255,
+              "different": 144,
+              "first_difference": 2927
+            },
+            "2": {
+              "original": 14217,
+              "native": 14217,
+              "shared": 14217,
+              "exact": 14030,
+              "different": 187,
+              "first_difference": 16420
+            },
+            "3": {
+              "original": 16296,
+              "native": 16296,
+              "shared": 16296,
+              "exact": 16147,
+              "different": 149,
+              "first_difference": 30767
+            },
+            "4": {
+              "original": 13577,
+              "native": 13577,
+              "shared": 13577,
+              "exact": 13414,
+              "different": 163,
+              "first_difference": 46380
+            },
+            "5": {
+              "original": 12862,
+              "native": 12862,
+              "shared": 12862,
+              "exact": 12669,
+              "different": 193,
+              "first_difference": 59680
+            },
+            "6": {
+              "original": 10686,
+              "native": 10686,
+              "shared": 10686,
+              "exact": 6150,
+              "different": 4536,
+              "first_difference": 73517
+            }
+          },
+          "total_pictures": {
+            "original": 80037,
+            "native": 80037,
+            "shared": 80037,
+            "exact": 74665,
+            "different": 5372
+          },
+          "first_picture_difference": {
+            "refresh": 2927,
+            "reference": "a7f981d5bc43051db5c6b2f7530955b9ddc2353f5502f06683ac5accc979b353",
+            "native": "7a2466c3c17e47e82647de9d327694ae9aa1628fc2325151ee748554436855f6"
+          },
+          "picture_rows_sha256": "31a278b138f9cf8629a20fe271193a6550194558916a4390b13504a79a9d7c9c",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 52
+        }
+      },
+      "025-stv": {
+        "build": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+        "tape": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+        "audit": {
+          "binary_sha256": "a33315008ea36ee39475628bc31037ec7fb7f8bc43166e9559d180fca9cc66ae",
+          "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+          "native_award_rows_sha256": "02ca2f20ddb008f877dbef9775cd943157ddede3cbb2f4a5d7c36d60d66dcbed",
+          "native_ram_trace_sha256": "6cff4b78f885fe4f247ac1b1a80c6dd10ecd4ee99c4e657624e3cc6e56976781",
+          "awards": {
+            "original": 47147,
+            "native": 47147,
+            "exact_at_same_ordinal": 47147,
+            "consecutive_exact": 47147,
+            "first_difference": null
+          },
+          "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+          "refreshes": 108568,
+          "reference": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "stage 6 cleared",
+            "score": 4290670,
+            "terminal": 108508,
+            "exits": [
+              [
+                1,
+                15480,
+                173400
+              ],
+              [
+                2,
+                28403,
+                675710
+              ],
+              [
+                3,
+                44870,
+                1338920
+              ],
+              [
+                4,
+                58824,
+                1668950
+              ],
+              [
+                5,
+                71753,
+                2111690
+              ],
+              [
+                6,
+                108507,
+                4290670
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15551,
+                173400
+              ],
+              [
+                2,
+                28488,
+                675710
+              ],
+              [
+                3,
+                44943,
+                1338920
+              ],
+              [
+                4,
+                58906,
+                1668950
+              ],
+              [
+                5,
+                71839,
+                2111690
+              ],
+              [
+                6,
+                108508,
+                4290670
+              ]
+            ]
+          },
+          "first_state_differences": {},
+          "pictures": {
+            "1": {
+              "original": 12398,
+              "native": 12398,
+              "shared": 12398,
+              "exact": 12138,
+              "different": 260,
+              "first_difference": 3226
+            },
+            "2": {
+              "original": 12852,
+              "native": 12852,
+              "shared": 12852,
+              "exact": 12725,
+              "different": 127,
+              "first_difference": 16786
+            },
+            "3": {
+              "original": 16382,
+              "native": 16382,
+              "shared": 16382,
+              "exact": 16260,
+              "different": 122,
+              "first_difference": 28488
+            },
+            "4": {
+              "original": 13881,
+              "native": 13881,
+              "shared": 13881,
+              "exact": 13674,
+              "different": 207,
+              "first_difference": 45137
+            },
+            "5": {
+              "original": 12847,
+              "native": 12847,
+              "shared": 12847,
+              "exact": 12575,
+              "different": 272,
+              "first_difference": 58906
+            },
+            "6": {
+              "original": 36668,
+              "native": 36668,
+              "shared": 36668,
+              "exact": 35917,
+              "different": 751,
+              "first_difference": 72329
+            }
+          },
+          "total_pictures": {
+            "original": 105028,
+            "native": 105028,
+            "shared": 105028,
+            "exact": 103289,
+            "different": 1739
+          },
+          "first_picture_difference": {
+            "refresh": 3226,
+            "reference": "7cbab15a424047a54a8b4f41d707a6317ede12a0ce18d508058aea8f163cb680",
+            "native": "1d9977d62aa0c9e080cc7298a56f536a0adf1086493d23986ff4404ecab5a7be"
+          },
+          "picture_rows_sha256": "b9407c71c43511ae603b9fc2871a25ce8cf28a50aadc8f9b051ec4be4c185ff0",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 59
+        }
+      }
+    },
+    "sound-fraction": {
+      "004-stv": {
+        "build": "83ee71e6c83d50cc28b3c2de5e04cfae55fa028618d831d11a7335a967a41595",
+        "tape": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+        "audit": {
+          "binary_sha256": "83ee71e6c83d50cc28b3c2de5e04cfae55fa028618d831d11a7335a967a41595",
+          "award_reference_sha256": "f721dac6fbd3b8a83a2c4c071a5535a9d1a8fecde3b904d47e0faab09fa41c03",
+          "native_award_rows_sha256": "8f2f7c49b3511c204af26feb31ebf9810db751ba12d0d9c86a302daf5f99105c",
+          "native_ram_trace_sha256": "c639af5b8cc8ddc55e3f113eae71e36734ebd81e2b2f2cf603740ca37d6e7b89",
+          "awards": {
+            "original": 32893,
+            "native": 32893,
+            "exact_at_same_ordinal": 32893,
+            "consecutive_exact": 32893,
+            "first_difference": null
+          },
+          "field_reference_sha256": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+          "refreshes": 84366,
+          "reference": {
+            "outcome": "credit ended",
+            "score": 1619490,
+            "terminal": 84306,
+            "exits": [
+              [
+                1,
+                15196,
+                119640
+              ],
+              [
+                2,
+                29501,
+                331320
+              ],
+              [
+                3,
+                46429,
+                687410
+              ],
+              [
+                4,
+                60041,
+                920410
+              ],
+              [
+                5,
+                72978,
+                1304520
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15267,
+                119640
+              ],
+              [
+                2,
+                29587,
+                331320
+              ],
+              [
+                3,
+                46502,
+                687410
+              ],
+              [
+                4,
+                60124,
+                920410
+              ],
+              [
+                5,
+                73064,
+                1304520
+              ]
+            ]
+          },
+          "native": {
+            "outcome": "credit ended",
+            "score": 1619490,
+            "terminal": 84306,
+            "exits": [
+              [
+                1,
+                15196,
+                119640
+              ],
+              [
+                2,
+                29501,
+                331320
+              ],
+              [
+                3,
+                46429,
+                687410
+              ],
+              [
+                4,
+                60041,
+                920410
+              ],
+              [
+                5,
+                72978,
+                1304520
+              ]
+            ],
+            "entries": [
+              [
+                1,
+                15267,
+                119640
+              ],
+              [
+                2,
+                29587,
+                331320
+              ],
+              [
+                3,
+                46502,
+                687410
+              ],
+              [
+                4,
+                60124,
+                920410
+              ],
+              [
+                5,
+                73064,
+                1304520
+              ]
+            ]
+          },
+          "first_state_differences": {},
+          "pictures": {
+            "1": {
+              "original": 12394,
+              "native": 12394,
+              "shared": 12394,
+              "exact": 12302,
+              "different": 92,
+              "first_difference": 3084
+            },
+            "2": {
+              "original": 14234,
+              "native": 14234,
+              "shared": 14234,
+              "exact": 14184,
+              "different": 50,
+              "first_difference": 16475
+            },
+            "3": {
+              "original": 16842,
+              "native": 16842,
+              "shared": 16842,
+              "exact": 16729,
+              "different": 113,
+              "first_difference": 29587
+            },
+            "4": {
+              "original": 13539,
+              "native": 13539,
+              "shared": 13539,
+              "exact": 13507,
+              "different": 32,
+              "first_difference": 46986
+            },
+            "5": {
+              "original": 12854,
+              "native": 12854,
+              "shared": 12854,
+              "exact": 12773,
+              "different": 81,
+              "first_difference": 60314
+            },
+            "6": {
+              "original": 11238,
+              "native": 11238,
+              "shared": 11238,
+              "exact": 11166,
+              "different": 72,
+              "first_difference": 73064
+            }
+          },
+          "total_pictures": {
+            "original": 81101,
+            "native": 81101,
+            "shared": 81101,
+            "exact": 80661,
+            "different": 440
+          },
+          "first_picture_difference": {
+            "refresh": 3084,
+            "reference": "8b60ae65846cf0459aad8f2963b6197408210a0b4981d3a5bff8b66fd9be364c",
+            "native": "a7dcd0ac742c050770f1eb007ee44c4f058d0cf57c27703544140428e187698b"
+          },
+          "picture_rows_sha256": "20d1a44d2f1707423b2141d24421a3b762fb5856a91f87ea80cbb0419295f2e2",
+          "reference_terminal_pictures": 61,
+          "exact_reference_terminal_pictures": 53
+        }
+      }
     }
   },
   "later_complete_macos": {
+    "combined-project-clock-hash-025-enhanced-full": {
+      "command": {
+        "command": [
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/qa-env/bin/python",
+          "port.py",
+          "play",
+          "enhanced",
+          "--",
+          "--headless",
+          "--settings",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/original-video.ini",
+          "--save",
+          "-",
+          "--play-replay",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/stock-score-replays/moving-025.tdr",
+          "--out",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/mac/runs/combined-project-clock-hash-025-enhanced-full",
+          "--progress",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/mac/runs/combined-project-clock-hash-025-enhanced-full/credit.trace",
+          "--progress-keep",
+          "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+          "--watch",
+          "060bda30:060bda33",
+          "--shot",
+          "all"
+        ],
+        "executable_sha256": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
+        "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06"
+      },
+      "audit": {
+        "binary_sha256": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
+        "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+        "native_award_rows_sha256": "02ca2f20ddb008f877dbef9775cd943157ddede3cbb2f4a5d7c36d60d66dcbed",
+        "native_ram_trace_sha256": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+        "awards": {
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
+          "first_difference": null
+        },
+        "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+        "refreshes": 108568,
+        "reference": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "native": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "first_state_differences": {},
+        "pictures": {
+          "1": {
+            "original": 12398,
+            "native": 12398,
+            "shared": 12398,
+            "exact": 12137,
+            "different": 261,
+            "first_difference": 3082
+          },
+          "2": {
+            "original": 12852,
+            "native": 12852,
+            "shared": 12852,
+            "exact": 12722,
+            "different": 130,
+            "first_difference": 16786
+          },
+          "3": {
+            "original": 16382,
+            "native": 16382,
+            "shared": 16382,
+            "exact": 16265,
+            "different": 117,
+            "first_difference": 29685
+          },
+          "4": {
+            "original": 13881,
+            "native": 13881,
+            "shared": 13881,
+            "exact": 13677,
+            "different": 204,
+            "first_difference": 45137
+          },
+          "5": {
+            "original": 12847,
+            "native": 12847,
+            "shared": 12847,
+            "exact": 12565,
+            "different": 282,
+            "first_difference": 58906
+          },
+          "6": {
+            "original": 36668,
+            "native": 36668,
+            "shared": 36668,
+            "exact": 35909,
+            "different": 759,
+            "first_difference": 72329
+          }
+        },
+        "total_pictures": {
+          "original": 105028,
+          "native": 105028,
+          "shared": 105028,
+          "exact": 103275,
+          "different": 1753
+        },
+        "first_picture_difference": {
+          "refresh": 3082,
+          "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+          "native": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd"
+        },
+        "picture_rows_sha256": "98c9436eb7b8d886adfa020bce397f991488ba17adc239225e97e0b2a318659c",
+        "reference_terminal_pictures": 61,
+        "exact_reference_terminal_pictures": 60
+      }
+    },
+    "combined-project-clock-hash-025-stv-full": {
+      "command": {
+        "command": [
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/qa-env/bin/python",
+          "port.py",
+          "play",
+          "stv",
+          "--",
+          "--headless",
+          "--settings",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/original-video.ini",
+          "--save",
+          "-",
+          "--play-replay",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/qa/stock-score-replays/moving-025.tdr",
+          "--out",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/mac/runs/combined-project-clock-hash-025-stv-full",
+          "--progress",
+          "/Users/rob/Documents/ChatGPT/terradiver recomp/private/soq-controller-events-dec4/mac/runs/combined-project-clock-hash-025-stv-full/credit.trace",
+          "--progress-keep",
+          "field-end,0608DA80:2,060BDA30:4,0608DB98:4,060BD9A8:4,060BD9F6:2,060BDA1C:2,060BD9CC:4,060BD9D0:4,060BDA28:1,060BDA2A:1,0608DBA4:4,06078834:4,060BD9A1:1,060BD9C0:2,0608DBB8:4",
+          "--watch",
+          "060bda30:060bda33",
+          "--shot",
+          "all"
+        ],
+        "executable_sha256": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
+        "input_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06"
+      },
+      "audit": {
+        "binary_sha256": "e20ef837a03ea1182f1087937e2d594a55fe0d857572d4571e4c4f6520298516",
+        "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+        "native_award_rows_sha256": "02ca2f20ddb008f877dbef9775cd943157ddede3cbb2f4a5d7c36d60d66dcbed",
+        "native_ram_trace_sha256": "41983fdc301260d28420e7941e491842e158c5a0ccf34e403f08121b80ec0da5",
+        "awards": {
+          "original": 47147,
+          "native": 47147,
+          "exact_at_same_ordinal": 47147,
+          "consecutive_exact": 47147,
+          "first_difference": null
+        },
+        "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+        "refreshes": 108568,
+        "reference": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "native": {
+          "outcome": "stage 6 cleared",
+          "score": 4290670,
+          "terminal": 108508,
+          "exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ],
+            [
+              5,
+              71753,
+              2111690
+            ],
+            [
+              6,
+              108507,
+              4290670
+            ]
+          ],
+          "entries": [
+            [
+              1,
+              15551,
+              173400
+            ],
+            [
+              2,
+              28488,
+              675710
+            ],
+            [
+              3,
+              44943,
+              1338920
+            ],
+            [
+              4,
+              58906,
+              1668950
+            ],
+            [
+              5,
+              71839,
+              2111690
+            ],
+            [
+              6,
+              108508,
+              4290670
+            ]
+          ]
+        },
+        "first_state_differences": {},
+        "pictures": {
+          "1": {
+            "original": 12398,
+            "native": 12398,
+            "shared": 12398,
+            "exact": 12137,
+            "different": 261,
+            "first_difference": 3082
+          },
+          "2": {
+            "original": 12852,
+            "native": 12852,
+            "shared": 12852,
+            "exact": 12722,
+            "different": 130,
+            "first_difference": 16786
+          },
+          "3": {
+            "original": 16382,
+            "native": 16382,
+            "shared": 16382,
+            "exact": 16265,
+            "different": 117,
+            "first_difference": 29685
+          },
+          "4": {
+            "original": 13881,
+            "native": 13881,
+            "shared": 13881,
+            "exact": 13677,
+            "different": 204,
+            "first_difference": 45137
+          },
+          "5": {
+            "original": 12847,
+            "native": 12847,
+            "shared": 12847,
+            "exact": 12565,
+            "different": 282,
+            "first_difference": 58906
+          },
+          "6": {
+            "original": 36668,
+            "native": 36668,
+            "shared": 36668,
+            "exact": 35909,
+            "different": 759,
+            "first_difference": 72329
+          }
+        },
+        "total_pictures": {
+          "original": 105028,
+          "native": 105028,
+          "shared": 105028,
+          "exact": 103275,
+          "different": 1753
+        },
+        "first_picture_difference": {
+          "refresh": 3082,
+          "reference": "7c20c1e5f60371166527c3fd157138f01c6c499b3bd0e52f727d6b420055bda3",
+          "native": "fcb30fae1a6129ee3a144e39dbd94632415b072062efad52bc464d675fc75dcd"
+        },
+        "picture_rows_sha256": "98c9436eb7b8d886adfa020bce397f991488ba17adc239225e97e0b2a318659c",
+        "reference_terminal_pictures": 61,
+        "exact_reference_terminal_pictures": 60
+      }
+    },
     "dispatch-cache-manual-hash-025-stv-full": {
       "command": {
         "command": [
