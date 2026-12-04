@@ -1,0 +1,292 @@
+{
+  "reference": "Soukyugurentai JUET 960821 cartridge in Beetle Saturn, Japanese BIOS",
+  "desktop_version": "0.4.12",
+  "game_source": "f05d1e54366f000d576108fd2659f78a7042ff9f",
+  "sampling": "Original game slowdown. Each credit runs from power-on through the ending. Score and gameplay state are sampled at field end. Individual score writes are observed separately.",
+  "reference_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+  "juet_zip_sha256": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+  "bios_zip_sha256": "39bc59c7daebbb11affd1cd88ec6cc2d7911cee0e3a0ec0d2a26adfba9fa301a",
+  "native_cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+  "video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+  "clock": "1997-01-28T12:00:00",
+  "pilot": "S.O.Q.-004",
+  "difficulty": "Normal",
+  "starting_spares": 2,
+  "continues": 0,
+  "recordings": {
+    "clear-004.tdr": {
+      "sha256": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
+      "input_sha256": "7159fc21528e1627127a71536fb4294391bb8b0e9263afbbf290fdcdd847875f",
+      "controller_changes": 48989,
+      "fields": 114112,
+      "coin_input_offsets": [
+        1950
+      ],
+      "start_input_offsets": [
+        2050
+      ],
+      "reference_stage_exits": [
+        {
+          "stage": 1,
+          "refresh": 15196,
+          "score": 119640
+        },
+        {
+          "stage": 2,
+          "refresh": 29501,
+          "score": 331320
+        },
+        {
+          "stage": 3,
+          "refresh": 46429,
+          "score": 687410
+        },
+        {
+          "stage": 4,
+          "refresh": 60041,
+          "score": 920410
+        },
+        {
+          "stage": 5,
+          "refresh": 72978,
+          "score": 1304520
+        },
+        {
+          "stage": 6,
+          "refresh": 114051,
+          "score": 3011730
+        }
+      ],
+      "reference_ending_refresh": 114052,
+      "reference_ending_score": 3011730,
+      "reference_score_changing_refreshes": 22776,
+      "editions": {
+        "macOS ST-V Arcade": {
+          "binary_sha256": "995c321398eb580a4a5725b47ddecc2972b58c008aff3561ca8db0a0eca3a8a7",
+          "replay_sha256": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
+          "outcome": "stage 6 cleared",
+          "stage_exit_scores_matched": 6,
+          "all_stage_exit_refreshes_matched": true,
+          "ending_refresh": 114052,
+          "ending_score": 3011730,
+          "score_changing_refreshes": 22776,
+          "consecutive_score_changes_on_the_arcade_refresh": 22776,
+          "gameplay_fields_through_ending": 111251,
+          "differing_field_counts": {
+            "scene": 0,
+            "score": 0,
+            "stage": 0,
+            "update": 0,
+            "ship": 0,
+            "lives": 0,
+            "bombs": 0,
+            "pad": 0,
+            "rng": 0,
+            "x": 0,
+            "y": 0
+          },
+          "differing_RGB_pixels_by_refresh": {
+            "103550": 0,
+            "110452": 0,
+            "112252": 0,
+            "113452": 0,
+            "113752": 0,
+            "113872": 0,
+            "114051": 0,
+            "114052": 0,
+            "114102": 4785,
+            "114112": 0,
+            "87550": 0,
+            "91550": 0,
+            "99550": 0
+          }
+        },
+        "macOS Enhanced, stock rules": {
+          "binary_sha256": "995c321398eb580a4a5725b47ddecc2972b58c008aff3561ca8db0a0eca3a8a7",
+          "replay_sha256": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
+          "outcome": "stage 6 cleared",
+          "stage_exit_scores_matched": 6,
+          "all_stage_exit_refreshes_matched": true,
+          "ending_refresh": 114052,
+          "ending_score": 3011730,
+          "score_changing_refreshes": 22776,
+          "consecutive_score_changes_on_the_arcade_refresh": 22776,
+          "gameplay_fields_through_ending": 111251,
+          "differing_field_counts": {
+            "scene": 0,
+            "score": 0,
+            "stage": 0,
+            "update": 0,
+            "ship": 0,
+            "lives": 0,
+            "bombs": 0,
+            "pad": 0,
+            "rng": 0,
+            "x": 0,
+            "y": 0
+          },
+          "differing_RGB_pixels_by_refresh": {
+            "103550": 0,
+            "110452": 0,
+            "112252": 0,
+            "113452": 0,
+            "113752": 0,
+            "113872": 0,
+            "114051": 0,
+            "114052": 0,
+            "114102": 4785,
+            "114112": 0,
+            "87550": 0,
+            "91550": 0,
+            "99550": 0
+          }
+        },
+        "Linux Enhanced, default bomb rules": {
+          "binary_sha256": "0d2297529a57eb54ea9c8c81d7e36deb7893cf04f24138261c8ece84f5f9eae2",
+          "replay_sha256": "c0321da337f24aed2c8a0d352a84ae29d517a08c09294bf597067d38571927ef",
+          "outcome": "stage 6 cleared",
+          "stage_exit_scores_matched": 6,
+          "all_stage_exit_refreshes_matched": true,
+          "ending_refresh": 114052,
+          "ending_score": 3011730,
+          "score_changing_refreshes": 22776,
+          "consecutive_score_changes_on_the_arcade_refresh": 22776,
+          "gameplay_fields_through_ending": 111251,
+          "differing_field_counts": {
+            "scene": 0,
+            "score": 0,
+            "stage": 0,
+            "update": 0,
+            "ship": 0,
+            "lives": 0,
+            "bombs": 0,
+            "pad": 0,
+            "rng": 0,
+            "x": 0,
+            "y": 0
+          },
+          "differing_RGB_pixels_by_refresh": {
+            "103550": 0,
+            "110452": 0,
+            "112252": 0,
+            "113452": 0,
+            "113752": 0,
+            "113872": 0,
+            "114051": 0,
+            "114052": 0,
+            "114102": 4785,
+            "114112": 0,
+            "87550": 0,
+            "91550": 0,
+            "99550": 0
+          }
+        }
+      },
+      "individual_awards": {
+        "reference_file": "clear-004-juet-awards.csv.gz",
+        "reference_sha256": "55101567fbf4e2fa890556bb3f53c7e1ae47631022e9b55a2a158eb78e7fa8e4",
+        "score_observer_core_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+        "field_end_samples_verified_against_pristine_core": 114112,
+        "stock_rules_on_packaged_Linux": {
+          "stv": {
+            "original": 39695,
+            "native": 39695,
+            "exact_at_same_ordinal": 39695,
+            "consecutive_exact": 39695,
+            "first_difference": null
+          },
+          "enhanced": {
+            "original": 39695,
+            "native": 39695,
+            "exact_at_same_ordinal": 39695,
+            "consecutive_exact": 39695,
+            "first_difference": null
+          }
+        }
+      },
+      "STV_ending_picture_sequence": {
+        "start": 114040,
+        "end": 114112,
+        "exact": 70,
+        "differing_pixels": {
+          "114100": 4785,
+          "114101": 4785,
+          "114102": 4785
+        },
+        "mask_differences": {
+          "114100": 4785,
+          "114101": 4785
+        }
+      }
+    },
+    "clear-004-alternate.tdr": {
+      "sha256": "bdf1930f0ef9f08a15f4a90aa17ae759438cb9b366c74731d0121a625647ca1b",
+      "input_sha256": "fb1c01f1859997630ffcd11284b9681f9dc62ccc168873652a347a1ef2a7671c",
+      "controller_changes": 48889,
+      "fields": 113568,
+      "coin_input_offsets": [
+        1950
+      ],
+      "start_input_offsets": [
+        2050
+      ],
+      "reference_stage_exits": [
+        {
+          "stage": 1,
+          "refresh": 15196,
+          "score": 119640
+        },
+        {
+          "stage": 2,
+          "refresh": 29501,
+          "score": 331320
+        },
+        {
+          "stage": 3,
+          "refresh": 46429,
+          "score": 687410
+        },
+        {
+          "stage": 4,
+          "refresh": 60041,
+          "score": 920410
+        },
+        {
+          "stage": 5,
+          "refresh": 72978,
+          "score": 1304520
+        },
+        {
+          "stage": 6,
+          "refresh": 113507,
+          "score": 3012610
+        }
+      ],
+      "reference_ending_refresh": 113508,
+      "reference_ending_score": 3012610,
+      "reference_score_changing_refreshes": 22926,
+      "editions": {
+        "macOS ST-V Arcade": {
+          "binary_sha256": "995c321398eb580a4a5725b47ddecc2972b58c008aff3561ca8db0a0eca3a8a7",
+          "outcome": "stage 6 cleared",
+          "ending_refresh": 113508,
+          "ending_score": 3012610,
+          "stage_exit_scores_matched": 6,
+          "all_stage_exit_refreshes_matched": true,
+          "score_changing_refreshes": 22926,
+          "consecutive_score_changes_on_the_arcade_refresh": 22926
+        },
+        "macOS Enhanced, stock rules": {
+          "binary_sha256": "995c321398eb580a4a5725b47ddecc2972b58c008aff3561ca8db0a0eca3a8a7",
+          "outcome": "stage 6 cleared",
+          "ending_refresh": 113508,
+          "ending_score": 3012610,
+          "stage_exit_scores_matched": 6,
+          "all_stage_exit_refreshes_matched": true,
+          "score_changing_refreshes": 22926,
+          "consecutive_score_changes_on_the_arcade_refresh": 22926
+        }
+      }
+    }
+  }
+}

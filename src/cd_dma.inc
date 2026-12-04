@@ -129,25 +129,15 @@ static void poll_sprite_completion() {
     if (sprite_read_add[level] != 4 || transfer.write_add != 2 ||
         transfer.dest < 0x05c00000u || transfer.dest >= 0x05c80000u) return;
 
-    // The moving cursors retain the same end addresses after a partial copy
-    // or a state restore, even for older states without the initial DMA size.
-    const uint32_t source_end = transfer.source + transfer.remaining;
-    const uint32_t size = sprite_dma_size[level];
-    const bool ship_frame = size <= 0x640 && source_end == 0x02c05dc8u + 0x640;
-    // These effect tiles share a slot across pilots. JUET's measured pair
-    // runs with the S.O.Q.-004 animation table in the P1 sprite object.
-    const bool effect_tile = size <= 0x400 &&
-        (source_end == 0x02c49998u + 0x400 || source_end == 0x02c49d98u + 0x400) &&
-        transfer.dest + transfer.remaining == 0x05c7ed40u + 0x400 &&
-        (ld32(0x0607c440u + 0x84) & 0x1fffffffu) == 0x02be5cc8u;
-    if (!ship_frame && !effect_tile) return;
-
+    if (transfer.source < 0x02000000u || transfer.source >= 0x05000000u) return;
     const uint64_t words = (transfer.remaining + 3u) / 4u;
     const uint64_t now = master_bus_time();
     if (now >= cd_dma_time + onchip_phi_ns(16 * words)) cd_dma_tick_until(now);
 }
 
+extern void controller_events_due();
 void stv_check_interrupt(SH2Context& cpu) {
+    controller_events_due();
     poll_sprite_completion();
     if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
 }

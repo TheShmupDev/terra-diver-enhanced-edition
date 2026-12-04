@@ -47,13 +47,30 @@ terra_patch_runtime(stv-bus "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-st
     "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/machine.cpp"
     "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-arcade-scanout/video.cpp"
     "saturn_machine|${stv_dir}/smpc.cpp")
+set(stv_vdp1_source "${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/vdp1.cpp")
+if(SATURN_VDP1_GPL)
+    set(stv_vdp1_source "${CMAKE_CURRENT_BINARY_DIR}/terra-raster/vdp1.cpp")
+    configure_file("${CMAKE_CURRENT_BINARY_DIR}/terra-raster/vdp1_raster_gpl.inc"
+                   "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-execution/vdp1_raster_gpl.inc" COPYONLY)
+endif()
+configure_file("${CMAKE_CURRENT_LIST_DIR}/../src/vdp1_schedule.inc"
+               "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-execution/vdp1_schedule.inc" COPYONLY)
+terra_patch_runtime(stv-execution
+    "recomp|${CMAKE_CURRENT_LIST_DIR}/../src/sh2_issue.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/smpc.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/scu.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/video.cpp"
+    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-stv-timing/onchip.cpp"
+    "saturn_machine|${stv_vdp1_source}"
+)
+target_include_directories(recomp PRIVATE "${SATURN_RUNTIME}/src/machine")
 set(state_machine "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/machine.cpp")
 target_compile_definitions(saturn_machine PRIVATE TERRA_STATE_ARCADE)
 include("${CMAKE_CURRENT_LIST_DIR}/player-states.cmake")
 
 add_executable(terra_check_stv_sprite_dma EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/stv_sprite_dma.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-bus/scu.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-stv-execution/scu.cpp")
 target_compile_definitions(terra_check_stv_sprite_dma PRIVATE TERRA_STATE_ARCADE)
 target_include_directories(terra_check_stv_sprite_dma PRIVATE
     "$<TARGET_PROPERTY:saturn_machine,INCLUDE_DIRECTORIES>")

@@ -9,6 +9,9 @@
 SaturnConfig g_cfg;
 uint8_t g_wram_l[1 << 20], g_wram_h[1 << 20];
 uint32_t g_sh2_watch_lo, g_sh2_watch_len;
+uint8_t g_vdp2_regs[0x200];
+void controller_events_due() {}
+bool stv_external_vblank() { return false; }
 static SH2Context cpu;
 SH2Context* g_cpu = &cpu;
 static uint64_t clocks;
@@ -62,7 +65,7 @@ static void start_transfer() {
     scu_write(0x10, 0x101, 4);
 }
 
-static void check_completion(uint32_t source, uint32_t destination, unsigned size, bool precise = true) {
+static void check_completion(uint32_t source, uint32_t destination, unsigned size) {
     cartridge = source;
     texture = destination;
     bytes = size;
@@ -76,10 +79,6 @@ static void check_completion(uint32_t source, uint32_t destination, unsigned siz
     check(!(scu_read(0xa4, 4) & (1u << IRQ_DMA0)), "completion raised before the last sprite word");
     clocks = end;
     stv_check_interrupt(cpu);
-    if (!precise) {
-        check(!(scu_read(0xa4, 4) & (1u << IRQ_DMA0)), "different sprite upload took the paired effect path");
-        scu_line(4);
-    }
     check((scu_read(0xa4, 4) & (1u << IRQ_DMA0)) && write_times.size() == bytes / 2,
           "sprite transfer missed its completion interrupt");
 }
@@ -117,9 +116,9 @@ int main() {
           write_times[saved_writes + 17] == 191, "legacy transfer failed to resume");
 
     check_completion(0x02c05dc8, 0x05c7f9c0, 0x640);
-    check_completion(0x02c49598, 0x05c7ed40, 0x400, false);
+    check_completion(0x02c49598, 0x05c7ed40, 0x400);
     st32(0x0607c440 + 0x84, 0x22c05748);
-    check_completion(0x02c49998, 0x05c7ed40, 0x400, false);
+    check_completion(0x02c49998, 0x05c7ed40, 0x400);
     st32(0x0607c440 + 0x84, 0x22be5cc8);
     check_completion(0x02c49998, 0x05c7ed40, 0x400);
     check_completion(0x02c49d98, 0x05c7ed40, 0x400);

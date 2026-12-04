@@ -26,9 +26,10 @@ COMBAT_INPUT = {196: 'RIGHT+A', 256: 'A', 446: 'LEFT+A', 486: '', 996: 'A',
 LAST_TICK = 1800
 
 
-def menu(ship):
-    events = {1950: 'COIN', 1960: '', 2050: 'START', 2060: '', 2300: 'A', 2310: '',
-              2700: 'A', 2800: ''}
+def menu(ship, *, skip_launch=True):
+    events = {1950: 'COIN', 1960: '', 2050: 'START', 2060: '', 2300: 'A', 2310: ''}
+    if skip_launch:
+        events.update({2700: 'A', 2800: ''})
     for field in (2180, 2210)[:ship - 1]:
         events.update({field: 'RIGHT', field + 10: ''})
     return events
@@ -193,6 +194,40 @@ def count_pixels(path, image):
     difference = pixel_difference(path, image)
     return image.width * image.height - difference.histogram()[0]
 
+
+def launch_digest(io, initial_field, ship, first, stage_load, *, skip):
+    step, read, pad, frame = io
+    inputs = menu(ship, skip_launch=skip)
+    sequence = hashlib.sha256()
+    for field in range(initial_field, stage_load + 1):
+        if first - 1 <= field <= stage_load:
+            scene = read(0x0608DA80, 2)
+            if (scene[0] == 4) != (first <= field < stage_load):
+                raise ValueError(f'Unexpected launch scene {scene.hex()} on refresh {field}')
+            if field == stage_load and scene != b'\x06\x00':
+                raise ValueError(f'Stage 1 did not start loading on refresh {field}')
+        if first <= field < stage_load:
+            image = frame()
+            if image.size != (352, 224):
+                raise ValueError(f'Unexpected launch picture size at refresh {field}: {image.size}')
+            sequence.update(hashlib.sha256(image.tobytes()).digest())
+        if field in inputs:
+            pad(inputs[field])
+        if field < stage_load:
+            step()
+    return sequence.hexdigest()
+
+
+def launch(args):
+    expected = json.loads(Path(__file__).with_name('stv-short-replay.json').read_text())['launch']
+    route = expected['skipped' if args.skip else 'uninterrupted']
+    first, stage_load = expected['first_refresh'], route['stage_load_refresh']
+    with tempfile.TemporaryDirectory() as tmp, native(args.binary, args.cartridge, Path(tmp),
+                                                     enhanced=args.enhanced) as io:
+        digest = launch_digest(io, 1, args.ship, first, stage_load, skip=args.skip)
+    if digest != route['rgb_sequence_sha256'][str(args.ship)]:
+        raise ValueError(f'Ship {args.ship} launch differs from JUET on refreshes {first}–{stage_load - 1}: {digest}')
+    print(f'Ship {args.ship} matched all {stage_load - first} JUET pictures and began loading Stage 1 on refresh {stage_load}.')
 
 
 def compare(args):
@@ -449,9 +484,10 @@ if __name__ == '__main__':
                         ('compare', ('binary', 'cartridge', 'directory')),
                         ('record-campaign', ('core', 'bios', 'rom', 'output')),
                         ('campaign', ('binary', 'cartridge')),
-                        ('briefing', ('binary', 'cartridge'))]:
+                        ('briefing', ('binary', 'cartridge')),
+                        ('launch', ('binary', 'cartridge'))]:
         p = cmd.add_parser(mode)
-        if mode in ('record-campaign', 'campaign'):
+        if mode in ('record-campaign', 'campaign', 'launch'):
             p.add_argument('--ship', type=int, choices=(1, 2, 3), default=1)
         for name in paths:
             p.add_argument(name, type=lambda s: Path(s).resolve())
@@ -463,6 +499,9 @@ if __name__ == '__main__':
                                help='Save every gameplay image for exact per-pixel totals.')
             else:
                 p.add_argument('--cartridge', type=Path, default=ROOT / 'private/variants/stv/cartridge.bin')
+        elif mode == 'launch':
+            p.add_argument('--enhanced', action='store_true', help='check Enhanced Edition with arcade sprite timing')
+            p.add_argument('--skip', action='store_true', help='press the shot button during the launch animation')
         elif mode == 'briefing':
             p.add_argument('--reference', type=Path, default=Path(__file__).with_name('stv_accuracy_results.json'))
         elif mode == 'campaign':
@@ -485,6 +524,8 @@ if __name__ == '__main__':
         record_campaign(args)
     elif args.mode == 'briefing':
         briefing(args)
+    elif args.mode == 'launch':
+        launch(args)
     elif args.mode == 'campaign':
         campaign(args)
     elif compare(args) and not args.report_only:

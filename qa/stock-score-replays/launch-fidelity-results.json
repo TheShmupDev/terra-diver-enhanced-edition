@@ -1,0 +1,501 @@
+{
+  "reference": {
+    "cartridge": "JUET 960821",
+    "bios": "epr-20091.ic8",
+    "software": "Beetle Saturn 7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+    "bios_sha256": "9163bd0f1727b390c9859dc033454f1ffd56528578d89f27381a3b9421bd8fd1",
+    "cabinet_sha256": "6a2048c88b9b27422c49adac776479d15341fc998013a37c7acb5c9a2581e6e9",
+    "original_video_ini_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "launch_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8"
+  },
+  "builds": {
+    "macos_before": "bc109e1922b86d2d99787092a62b10cc0f5bdbdfb76473c882d2f36b63f94add",
+    "macos_development": "d3a46095ce6c8e91525de8770669fd63dfd3f69ecb119e25bc18849763fc4724",
+    "macos_single_unit_build": "44956afcbc74c8b7fba7caed440cbfb2a64cc0c07d6938c9c49f59eaada237b9",
+    "windows_enhanced": "365ed8f0d5c2441fc8748798826bea5830f183d9e76b22533e566dd3d51677a9"
+  },
+  "launch": {
+    "004": {
+      "uninterrupted": {
+        "compared": 953,
+        "before_exact": 81,
+        "after_exact": 953,
+        "before_stage_load": 3314,
+        "after_stage_load": 3315,
+        "reference_stage_load": 3315
+      },
+      "skipped": {
+        "compared": 357,
+        "before_exact": 93,
+        "after_exact": 357,
+        "before_stage_load": 2719,
+        "after_stage_load": 2719,
+        "reference_stage_load": 2719
+      }
+    },
+    "010": {
+      "uninterrupted": {
+        "compared": 953,
+        "before_exact": 81,
+        "after_exact": 953,
+        "before_stage_load": 3314,
+        "after_stage_load": 3315,
+        "reference_stage_load": 3315
+      },
+      "skipped": {
+        "compared": 357,
+        "before_exact": 93,
+        "after_exact": 357,
+        "before_stage_load": 2719,
+        "after_stage_load": 2719,
+        "reference_stage_load": 2719
+      }
+    },
+    "025": {
+      "uninterrupted": {
+        "compared": 953,
+        "before_exact": 81,
+        "after_exact": 953,
+        "before_stage_load": 3314,
+        "after_stage_load": 3315,
+        "reference_stage_load": 3315
+      },
+      "skipped": {
+        "compared": 357,
+        "before_exact": 93,
+        "after_exact": 357,
+        "before_stage_load": 2719,
+        "after_stage_load": 2719,
+        "reference_stage_load": 2719
+      }
+    }
+  },
+  "opening_gameplay": {
+    "004": {
+      "compared": 1800,
+      "before": {
+        "exact": 1735,
+        "differing_pixels": 25158,
+        "worst_frame_differing_pixels": 4138
+      },
+      "after": {
+        "exact": 1738,
+        "differing_pixels": 20288,
+        "worst_frame_differing_pixels": 3084
+      },
+      "first_update_refresh": 2805
+    },
+    "010": {
+      "compared": 1800,
+      "before": {
+        "exact": 1752,
+        "differing_pixels": 18723,
+        "worst_frame_differing_pixels": 4102
+      },
+      "after": {
+        "exact": 1749,
+        "differing_pixels": 24473,
+        "worst_frame_differing_pixels": 4267
+      },
+      "first_update_refresh": 2805
+    },
+    "025": {
+      "compared": 1800,
+      "before": {
+        "exact": 1741,
+        "differing_pixels": 23525,
+        "worst_frame_differing_pixels": 4074
+      },
+      "after": {
+        "exact": 1744,
+        "differing_pixels": 19401,
+        "worst_frame_differing_pixels": 1475
+      },
+      "first_update_refresh": 2805
+    }
+  },
+  "credits": {
+    "moving-004": {
+      "tape_sha256": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+      "juet_fields_sha256": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+      "juet_awards_sha256": "f721dac6fbd3b8a83a2c4c071a5535a9d1a8fecde3b904d47e0faab09fa41c03",
+      "refreshes_compared": 84366,
+      "exact_timed_awards": 32893,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ]
+      ],
+      "outcome": "credit ended",
+      "terminal_score": 1619490,
+      "terminal_refresh": 84306
+    },
+    "moving-010": {
+      "tape_sha256": "f1820e66a7d2eacfadbe19a0041213c03ab78c705fcbaf344fd270ae65c6118d",
+      "juet_fields_sha256": "dc15e976cb0009bc8d7333563983d67717b29d739ac2313d7637ae368fbe7c68",
+      "juet_awards_sha256": "545b596aad99f96504896ebae9e2448cbf78edf32da5ebdde3f1f87fbfb0b130",
+      "refreshes_compared": 83302,
+      "exact_timed_awards": 35279,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ]
+      ],
+      "outcome": "credit ended",
+      "terminal_score": 1976800,
+      "terminal_refresh": 83242,
+      "macos_before": {
+        "first_different_award": {
+          "award": 33111,
+          "original": [
+            78798,
+            10,
+            1876260
+          ],
+          "native": [
+            78799,
+            10,
+            1876260
+          ]
+        },
+        "exact_award_prefix": 33110,
+        "terminal_score": 1976790
+      },
+      "macos_enhanced_launcher_sampled_pictures": {
+        "exact": 33,
+        "total": 36,
+        "differing": [
+          2802,
+          2927,
+          83302
+        ]
+      }
+    },
+    "moving-025": {
+      "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+      "juet_fields_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+      "juet_awards_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+      "refreshes_compared": 108568,
+      "exact_timed_awards": 47147,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "outcome": "stage 6 cleared",
+      "terminal_score": 4290670,
+      "terminal_refresh": 108508
+    },
+    "clear-004": {
+      "tape_sha256": "e3fa0fb4738125eee4acdabc9412424a35925a2d62f63abe339f34658817315f",
+      "juet_fields_sha256": "4bdd94a0fbf877354e549822fa82f4c9bc9bcaa332e8056735da8caa30f96883",
+      "juet_awards_sha256": "55101567fbf4e2fa890556bb3f53c7e1ae47631022e9b55a2a158eb78e7fa8e4",
+      "refreshes_compared": 114112,
+      "exact_timed_awards": 39695,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114051,
+          3011730
+        ]
+      ],
+      "outcome": "stage 6 cleared",
+      "terminal_score": 3011730,
+      "terminal_refresh": 114052,
+      "macos_enhanced_launcher_sampled_pictures": {
+        "exact": 45,
+        "total": 47,
+        "differing": [
+          2802,
+          2927
+        ]
+      }
+    }
+  },
+  "full_gameplay_pictures": {
+    "clear-004": {
+      "runner": "macOS ST-V Arcade",
+      "totals": {
+        "compared": 110850,
+        "before": 109557,
+        "after": 109541,
+        "gained": 31,
+        "lost": 47
+      },
+      "stages": {
+        "1": {
+          "compared": 12394,
+          "before": 12228,
+          "after": 12223,
+          "gained": 5,
+          "lost": 10
+        },
+        "2": {
+          "compared": 14234,
+          "before": 14132,
+          "after": 14128,
+          "gained": 1,
+          "lost": 5
+        },
+        "3": {
+          "compared": 16842,
+          "before": 16660,
+          "after": 16659,
+          "gained": 7,
+          "lost": 8
+        },
+        "4": {
+          "compared": 13539,
+          "before": 13482,
+          "after": 13479,
+          "gained": 0,
+          "lost": 3
+        },
+        "5": {
+          "compared": 12854,
+          "before": 12700,
+          "after": 12701,
+          "gained": 3,
+          "lost": 2
+        },
+        "6": {
+          "compared": 40987,
+          "before": 40355,
+          "after": 40351,
+          "gained": 15,
+          "lost": 19
+        }
+      },
+      "ordinary_png_cross_checks": 47
+    },
+    "moving-010": {
+      "runner": "Windows Enhanced",
+      "totals": {
+        "compared": 80037,
+        "before": 74657,
+        "after": 79051,
+        "gained": 4428,
+        "lost": 34
+      },
+      "stages": {
+        "1": {
+          "compared": 12399,
+          "before": 12249,
+          "after": 12249,
+          "gained": 7,
+          "lost": 7,
+          "first_after_difference": 2802
+        },
+        "2": {
+          "compared": 14217,
+          "before": 14030,
+          "after": 14039,
+          "gained": 15,
+          "lost": 6,
+          "first_after_difference": 16420
+        },
+        "3": {
+          "compared": 16296,
+          "before": 16149,
+          "after": 16151,
+          "gained": 10,
+          "lost": 8,
+          "first_after_difference": 30767
+        },
+        "4": {
+          "compared": 13577,
+          "before": 13417,
+          "after": 13416,
+          "gained": 4,
+          "lost": 5,
+          "first_after_difference": 46380
+        },
+        "5": {
+          "compared": 12862,
+          "before": 12666,
+          "after": 12666,
+          "gained": 4,
+          "lost": 4,
+          "first_after_difference": 59604
+        },
+        "6": {
+          "compared": 10686,
+          "before": 6146,
+          "after": 10530,
+          "gained": 4388,
+          "lost": 4,
+          "first_after_difference": 72552
+        }
+      },
+      "ordinary_png_cross_checks": 12
+    },
+    "moving-025": {
+      "runner": "Windows Enhanced",
+      "totals": {
+        "compared": 105028,
+        "before": 103274,
+        "after": 103277,
+        "gained": 53,
+        "lost": 50
+      },
+      "stages": {
+        "1": {
+          "compared": 12398,
+          "before": 12134,
+          "after": 12132,
+          "gained": 6,
+          "lost": 8,
+          "first_after_difference": 3082
+        },
+        "2": {
+          "compared": 12852,
+          "before": 12724,
+          "after": 12722,
+          "gained": 2,
+          "lost": 4,
+          "first_after_difference": 16786
+        },
+        "3": {
+          "compared": 16382,
+          "before": 16263,
+          "after": 16266,
+          "gained": 7,
+          "lost": 4,
+          "first_after_difference": 29685
+        },
+        "4": {
+          "compared": 13881,
+          "before": 13678,
+          "after": 13680,
+          "gained": 4,
+          "lost": 2,
+          "first_after_difference": 45137
+        },
+        "5": {
+          "compared": 12847,
+          "before": 12565,
+          "after": 12565,
+          "gained": 13,
+          "lost": 13,
+          "first_after_difference": 58906
+        },
+        "6": {
+          "compared": 36668,
+          "before": 35910,
+          "after": 35912,
+          "gained": 21,
+          "lost": 19,
+          "first_after_difference": 72329
+        }
+      },
+      "ordinary_png_cross_checks": 14
+    }
+  },
+  "gameplay_picture_totals": {
+    "compared": 295915,
+    "before": 287488,
+    "after": 291869,
+    "gained": 4512,
+    "lost": 131
+  },
+  "credit_check": "All four recordings ran with stock arcade rules in macOS ST-V Arcade and Windows Enhanced. Each score award was compared by refresh, amount and running total. Stage exits, the credit outcome and the recorded player and machine state were checked independently.",
+  "launch_picture_check": "A frame matches when all 352 × 224 RGB pixels match on the same refresh. Each fixture hashes the ordered sequence of per-frame RGB SHA-256 digests.",
+  "full_gameplay_picture_check": "Compared each original gameplay refresh, from power-on on stock single-credit recordings. The PNG capture adapter hashed output pixels. The regular game binary independently verified game state, awards and stage exits."
+}

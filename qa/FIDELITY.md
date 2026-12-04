@@ -2,6 +2,68 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Ship launch and Stage 1 entry, 4 December 2026
+
+On local development, ST-V Arcade and Terra Diver Enhanced Edition matched every 352 × 224 RGB picture from the start of the ship launch to Stage 1 loading. Each of the three Sega pilots ran from power-on with **Reduce sprite lag (Arcade)** off, which selects original sprite timing. JUET's launch loop now uses SH-2 instruction and bus timing while preparing the animated picture, then returns to its usual display wait.
+
+| Input during launch | Refreshes compared | Exact pictures before, per pilot | Exact pictures after, per pilot | Stage 1 starts loading, before → after | JUET |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Let the sequence play | 2,362–3,314 | 81 / 953 | 953 / 953 | 3,314 → 3,315 | 3,315 |
+| Press shot on refresh 2,700 | 2,362–2,718 | 93 / 357 | 357 / 357 | 2,719 → 2,719 | 2,719 |
+
+At refresh 2,700 on S.O.Q.-010, 10,610 pixels changed to the correct values, including the countdown and exhaust. On the skipped route, the first HUD picture at refresh 2,802 differs by 625 pixels on S.O.Q.-010 and 766 pixels on S.O.Q.-004 and -025. This picture previously matched on -004 and -010. Across 1,800 opening gameplay updates per pilot, all 5,400 timings and recorded gameplay states still matched. Whole-picture matches went from 1,735 to 1,738 on S.O.Q.-004, 1,752 to 1,749 on S.O.Q.-010 and 1,741 to 1,744 on S.O.Q.-025. The older worst-frame pixel limits still fail for S.O.Q.-004 and S.O.Q.-010.
+
+The S.O.Q.-010 full-credit recording also reproduced a Stage 6 scoring difference in the previous local build. JUET awarded a 10-point hit on refresh 78,798 and the previous build awarded it one refresh later. That build ended on 1,976,790 points. With the launch timing change, all 35,279 awards arrived on JUET's refreshes and game over appeared on refresh 83,242 at 1,976,800.
+
+Across four stock one-credit recordings, macOS ST-V Arcade and Windows Enhanced each reproduced all 155,014 score awards on the original refresh, with the same amount and running total. The replays covered 390,348 refreshes, two game overs and two clears. All recorded stage exits, player state, random state and final scores matched. On the S.O.Q.-010 route, Stage 6 improved from 6,146 to 10,530 pixel-exact pictures out of 10,686.
+
+For three of those recordings, every gameplay picture was compared at its original refresh. A match requires the same picture dimensions and identical RGB values at every pixel. The capture used for this count also matched all 73 screenshots taken independently by the regular executables. [Per-stage results, recording hashes and build hashes](stock-score-replays/launch-fidelity-results.json)
+
+| Recorded credit | Gameplay pictures | Exact before | Exact after | Net change |
+| --- | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 clear, macOS ST-V Arcade | 110,850 | 109,557 | 109,541 | −16 |
+| S.O.Q.-010 game over, Windows Enhanced | 80,037 | 74,657 | 79,051 | +4,394 |
+| S.O.Q.-025 clear, Windows Enhanced | 105,028 | 103,274 | 103,277 | +3 |
+| **Total** | **295,915** | **287,488 (97.15%)** | **291,869 (98.63%)** | **+4,381** |
+
+Run the launch regression with `python3 qa/stv_accuracy.py launch BINARY CARTRIDGE --ship 1`. Ships 1, 2 and 3 select S.O.Q.-004, -010 and -025. Add `--skip` for the shot input or `--enhanced` for Enhanced Edition. The test checks the launch and stage-loading boundaries and hashes every RGB picture in order.
+
+## One-credit Stage 6 score comparison, 3 December 2026
+
+The two S.O.Q.-004 controller recordings use Normal difficulty, two starting spares and one coin. They extend the earlier moving credit with normal shot and movement inputs through the final boss. A controller search tried different dodges on the cartridge. To verify each route, the finished recording plays continuously from power-on through the ending. The two recordings first differ at controller offset 106,784 in Stage 6. [First recording](stock-score-replays/clear-004.tdr) · [Second recording](stock-score-replays/clear-004-alternate.tdr)
+
+| Stage exit | First recording score | Second recording score |
+| --- | ---: | ---: |
+| 1 | 119,640 | 119,640 |
+| 2 | 331,320 | 331,320 |
+| 3 | 687,410 | 687,410 |
+| 4 | 920,410 | 920,410 |
+| 5 | 1,304,520 | 1,304,520 |
+| 6 | 3,011,730 | 3,012,610 |
+
+On the first recording, packaged v0.4.12 ST-V Arcade and Terra Diver Enhanced Edition on macOS matched the cartridge's score on every one of the 111,251 refreshes from the first playable frame to the ending at 114,052. All six stage exits occurred on the same refresh. Position, controller state, lives, bombs, random state and the gameplay update counter also matched throughout. A separate cold run of packaged Enhanced on Linux reproduced the result with all three default bomb rules enabled.
+
+The first credit contains 39,695 individual awards over 22,776 scoring refreshes. The packaged Linux versions of ST-V Arcade and Enhanced with stock rules matched each award in amount, running total and refresh. The arcade score observer agreed with a second run on the unmodified reference core on all 114,112 field-end samples. [Individual JUET score awards](stock-score-replays/clear-004-juet-awards.csv.gz)
+
+On the second recording, the packaged macOS versions of ST-V Arcade and Enhanced each reproduced all 22,926 field-end score changes and all six stage exits on the same refreshes as JUET. All three reached the ending on refresh 113,508 with 3,012,610 points. [Results, executable hashes and recording hashes](stock-score-replays/clear-004-score-results.json)
+
+In the 352 × 224 picture comparison, all three desktop runs matched 12 of 13 sampled Stage 6 and ending pictures, including the final score screen. The difference was in the text fade after the ending began. A frame-by-frame ST-V check from refresh 114,040 through 114,112 matched 70 of 73 pictures. The same 4,785 text pixels differed on refreshes 114,100–114,102. The text became visible two refreshes later on desktop and matched at full brightness on 114,103.
+
+The following check boots both the JUET cartridge and a desktop edition. It requires the same pilot, equal scores at all six stage exits and an equal score at the Stage 6 ending. The report also gives the refresh of each exit and the first differing score change. Add `--enhanced` to check Terra Diver Enhanced Edition with the tape's arcade rules.
+
+```sh
+python3 qa/stv_player_score.py "$BEETLE_CORE" "$BIOS_DIR" "$JUET_ZIP" "$STV_GAME" "$CARTRIDGE" \
+  qa/stock-score-replays/clear-004.tdr --require-stage-scores
+```
+
+## S.O.Q.-025 Stage 6 scoring experiment, 3 December 2026
+
+On the S.O.Q.-025 controller recording, JUET clears Stage 6 with 4,290,670 points on refresh 108,508. The regular desktop game loses its credit in Stage 5 at 1,844,100. Four display waits in Stage 5 are sufficient to account for the difference in the ending on this recording. [Controller recording](stock-score-replays/moving-025.tdr)
+
+In two independent runs from power-on, a diagnostic build gave the master SH-2 extra time on entry to the JUET display-wait routine at `0605D9CA`. It added 1,400 clocks on Stage 5 updates 5,170 and 5,171, and 5,000 clocks on updates 5,888 and 5,892. Each wait then crossed the same VBlank-out interrupt as the arcade reference. These four artificial delays isolate the timing error. A general correction has to reproduce the deadlines from the underlying hardware activity. Nearby updates 5,156 and 5,194 already reach the wait on the correct side of the interrupt.
+
+With the original one-credit controller recording and stock rules, ST-V Arcade and Enhanced each matched all 47,147 individual score changes in amount, running balance and video refresh. Stage 5 ended on refresh 71,753 at 2,111,690 points. The final stage exit was on 108,507 and the ending appeared one refresh later. Both diagnostic runs used the ordinary guest score, random state and life counter. [Individual JUET awards](stock-score-replays/moving-025-juet-awards.csv.gz)
+
 ## Arcade pilot selection, sprites and stock scoring, 3 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition now use the cartridge's blocking artwork transfer costs during pilot selection. All 361 pictures from refresh 2,040 through 2,400 matched JUET pixel for pixel for each pilot in both editions, up from 93 of 361. The selection animation starts at refresh 2,095. The S.O.Q.-010 picture at refresh 2,200 went from 5,081 differing pixels to zero.

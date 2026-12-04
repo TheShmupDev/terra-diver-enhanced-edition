@@ -1,0 +1,1275 @@
+{
+  "route": "Normal-lives S.O.Q.-025, Japanese JUET 960821, one P1 credit",
+  "input": {
+    "control_changes": 53402,
+    "coin_down_tape_indices": [
+      1950
+    ],
+    "start_down_tape_indices": [
+      2050
+    ],
+    "controller_payload_sha256": "9b82f4f76e71303840a49371b9d4b26b138b08df2a08c7f84e8029f21b7ff430",
+    "tape_refreshes": 108568,
+    "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+    "settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "initial_spares": 2,
+    "continues": 0,
+    "clock": "1997-01-28T12:00:00"
+  },
+  "sources": {
+    "native_binary_sha256": "9d3d1063f0f81358bd262e1114adf88a40fad6559d6ca2511c535e66d0b893b9",
+    "tooling_commit": "b5f04b684fe78d81f323efb3723bc580861d02cf",
+    "vendor_commit": "a7dfd0329533ad20d6918a51d0ea52b1cca812e5",
+    "base_source_commit": "bbcb331662938f32f9c8f4c1ae4840730bf4075c",
+    "native_candidate_translation_units": {
+      "scu.cpp": "55b7a2a86c984f0be247df955a626be05fcb6a82ab7b85b756c89fc5bb10dedf",
+      "p_stv_000.cpp": "075e8c99fd22bd1b3547bb8c8217cb847357d02469bac6044dc433718661683c",
+      "vdp1.cpp": "7bc7b82c8fb612de6b968967fec6738d3f128e0f99a719450f9af75f7446c1a8"
+    },
+    "media": {
+      "cartridge.bin": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+      "firmware.bin": "9163bd0f1727b390c9859dc033454f1ffd56528578d89f27381a3b9421bd8fd1",
+      "cabinet.bin": "6a2048c88b9b27422c49adac776479d15341fc998013a37c7acb5c9a2581e6e9"
+    }
+  },
+  "fresh_reference": {
+    "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+    "core_binary": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+    "core_commit": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "JUET_zip": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+    "bios_zip": "39bc59c7daebbb11affd1cd88ec6cc2d7911cee0e3a0ec0d2a26adfba9fa301a",
+    "bios_entry": "ac778ec04aaa4df296d30743536da3de31281f8ae5c94d7be433dcc84e25d85b",
+    "reference_csv_gz": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+    "all_ram_refreshes": 108568,
+    "all_rgb_refreshes": 106069,
+    "first_rgb": 2500,
+    "last_rgb": 108568,
+    "score": 4290670,
+    "ending": 108508,
+    "stage_exits": [
+      [
+        1,
+        15480,
+        173400
+      ],
+      [
+        2,
+        28403,
+        675710
+      ],
+      [
+        3,
+        44870,
+        1338920
+      ],
+      [
+        4,
+        58824,
+        1668950
+      ],
+      [
+        5,
+        71753,
+        2111690
+      ],
+      [
+        6,
+        108507,
+        4290670
+      ]
+    ],
+    "elapsed_seconds": 798.98,
+    "awards": {
+      "score_observer_binary_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+      "raw_output_sha256": "f4df1e1bd799fb72ff246bf9339e092fd93ba17f26e0292f7f8395f50a973a2a",
+      "scoring_fields_confirmed": 108568,
+      "first_gameplay_refresh": 3082,
+      "individual_awards_observed": 47147,
+      "identical_reference_awards": 47147,
+      "ending_refresh": 108508,
+      "ending_score": 4290670
+    }
+  },
+  "native_editions": {
+    "stv": {
+      "captured_refreshes": 108568,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ]
+      ],
+      "following_stage_entries": [
+        {
+          "stage": 1,
+          "refresh": 15551,
+          "score": 173400
+        },
+        {
+          "stage": 2,
+          "refresh": 28488,
+          "score": 675710
+        },
+        {
+          "stage": 3,
+          "refresh": 44943,
+          "score": 1338920
+        },
+        {
+          "stage": 4,
+          "refresh": 58906,
+          "score": 1668950
+        }
+      ],
+      "outcome": "credit ended",
+      "terminal_refresh": 65254,
+      "terminal_score": 1844100,
+      "awards": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "first_gameplay_picture_difference": 3207,
+      "first_state_differences": {
+        "tick": {
+          "refresh": 21400,
+          "JUET": 5763,
+          "native": 5762
+        },
+        "pad": {
+          "refresh": 64090,
+          "JUET": 160,
+          "native": 161
+        },
+        "x": {
+          "refresh": 64090,
+          "JUET": 4282970368,
+          "native": 4282738688
+        },
+        "y": {
+          "refresh": 64090,
+          "JUET": 6425344,
+          "native": 6193664
+        },
+        "score": {
+          "refresh": 64091,
+          "JUET": 1831530,
+          "native": 1831550
+        },
+        "rng": {
+          "refresh": 64091,
+          "JUET": 1313577989,
+          "native": 2272936332
+        },
+        "player_flags": {
+          "refresh": 64254,
+          "JUET": 0,
+          "native": 8
+        },
+        "lives": {
+          "refresh": 64255,
+          "JUET": 2,
+          "native": 1
+        },
+        "bombs": {
+          "refresh": 64255,
+          "JUET": 0,
+          "native": 3
+        },
+        "live_players": {
+          "refresh": 64255,
+          "JUET": 512,
+          "native": 256
+        },
+        "rank": {
+          "refresh": 64281,
+          "JUET": 159,
+          "native": 151
+        },
+        "scene": {
+          "refresh": 65250,
+          "JUET": 1538,
+          "native": 1542
+        }
+      },
+      "stages": {
+        "1": {
+          "juet": 12398,
+          "native": 12398,
+          "shared": 12398,
+          "exact": 11979,
+          "different": 419,
+          "first_difference": 3207
+        },
+        "2": {
+          "juet": 12852,
+          "native": 12852,
+          "shared": 12852,
+          "exact": 12649,
+          "different": 203,
+          "first_difference": 16786
+        },
+        "3": {
+          "juet": 16382,
+          "native": 16382,
+          "shared": 16382,
+          "exact": 16099,
+          "different": 283,
+          "first_difference": 28488
+        },
+        "4": {
+          "juet": 13881,
+          "native": 13881,
+          "shared": 13881,
+          "exact": 13577,
+          "different": 304,
+          "first_difference": 45137
+        },
+        "5": {
+          "juet": 12847,
+          "native": 6344,
+          "shared": 6344,
+          "exact": 4756,
+          "different": 1588,
+          "first_difference": 58906
+        },
+        "6": {
+          "juet": 36668,
+          "native": 0,
+          "shared": 0,
+          "exact": 0,
+          "different": 0,
+          "first_difference": null
+        }
+      },
+      "shared_gameplay": 61857,
+      "exact_gameplay_pictures": 59060,
+      "ending_refreshes_compared": 61,
+      "ending_pictures_exact": 0,
+      "per_refresh_ram_sha256": "b4c9205401526d26a43b2d26c94447c72e459111ff93a1eb884c2be938324c1b",
+      "death_flag_onsets": [
+        64254,
+        64725,
+        64988
+      ],
+      "exact_award_prefix_by_stage": {
+        "1": {
+          "original_awards_through_clear": 3101,
+          "consecutive_exact_through_clear": 3101
+        },
+        "2": {
+          "original_awards_through_clear": 7748,
+          "consecutive_exact_through_clear": 7748
+        },
+        "3": {
+          "original_awards_through_clear": 13479,
+          "consecutive_exact_through_clear": 13479
+        },
+        "4": {
+          "original_awards_through_clear": 26226,
+          "consecutive_exact_through_clear": 26226
+        },
+        "5": {
+          "original_awards_through_clear": 30944,
+          "consecutive_exact_through_clear": 27515
+        },
+        "6": {
+          "original_awards_through_clear": 47147,
+          "consecutive_exact_through_clear": 27515
+        }
+      },
+      "reference_only_gameplay": 43171,
+      "native_only_gameplay": 0,
+      "different_shared_gameplay": 2797,
+      "field_picture_rows_sha256": "9118e77a96ae3721f49596ccc7c16fd0909daca687ca6bc7832fb45423360b00",
+      "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+    },
+    "enhanced": {
+      "captured_refreshes": 108568,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ]
+      ],
+      "following_stage_entries": [
+        {
+          "stage": 1,
+          "refresh": 15551,
+          "score": 173400
+        },
+        {
+          "stage": 2,
+          "refresh": 28488,
+          "score": 675710
+        },
+        {
+          "stage": 3,
+          "refresh": 44943,
+          "score": 1338920
+        },
+        {
+          "stage": 4,
+          "refresh": 58906,
+          "score": 1668950
+        }
+      ],
+      "outcome": "credit ended",
+      "terminal_refresh": 65254,
+      "terminal_score": 1844100,
+      "awards": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "first_gameplay_picture_difference": 3207,
+      "first_state_differences": {
+        "tick": {
+          "refresh": 21400,
+          "JUET": 5763,
+          "native": 5762
+        },
+        "pad": {
+          "refresh": 64090,
+          "JUET": 160,
+          "native": 161
+        },
+        "x": {
+          "refresh": 64090,
+          "JUET": 4282970368,
+          "native": 4282738688
+        },
+        "y": {
+          "refresh": 64090,
+          "JUET": 6425344,
+          "native": 6193664
+        },
+        "score": {
+          "refresh": 64091,
+          "JUET": 1831530,
+          "native": 1831550
+        },
+        "rng": {
+          "refresh": 64091,
+          "JUET": 1313577989,
+          "native": 2272936332
+        },
+        "player_flags": {
+          "refresh": 64254,
+          "JUET": 0,
+          "native": 8
+        },
+        "lives": {
+          "refresh": 64255,
+          "JUET": 2,
+          "native": 1
+        },
+        "bombs": {
+          "refresh": 64255,
+          "JUET": 0,
+          "native": 3
+        },
+        "live_players": {
+          "refresh": 64255,
+          "JUET": 512,
+          "native": 256
+        },
+        "rank": {
+          "refresh": 64281,
+          "JUET": 159,
+          "native": 151
+        },
+        "scene": {
+          "refresh": 65250,
+          "JUET": 1538,
+          "native": 1542
+        }
+      },
+      "stages": {
+        "1": {
+          "juet": 12398,
+          "native": 12398,
+          "shared": 12398,
+          "exact": 11979,
+          "different": 419,
+          "first_difference": 3207
+        },
+        "2": {
+          "juet": 12852,
+          "native": 12852,
+          "shared": 12852,
+          "exact": 12649,
+          "different": 203,
+          "first_difference": 16786
+        },
+        "3": {
+          "juet": 16382,
+          "native": 16382,
+          "shared": 16382,
+          "exact": 16099,
+          "different": 283,
+          "first_difference": 28488
+        },
+        "4": {
+          "juet": 13881,
+          "native": 13881,
+          "shared": 13881,
+          "exact": 13577,
+          "different": 304,
+          "first_difference": 45137
+        },
+        "5": {
+          "juet": 12847,
+          "native": 6344,
+          "shared": 6344,
+          "exact": 4756,
+          "different": 1588,
+          "first_difference": 58906
+        },
+        "6": {
+          "juet": 36668,
+          "native": 0,
+          "shared": 0,
+          "exact": 0,
+          "different": 0,
+          "first_difference": null
+        }
+      },
+      "shared_gameplay": 61857,
+      "exact_gameplay_pictures": 59060,
+      "ending_refreshes_compared": 61,
+      "ending_pictures_exact": 0,
+      "per_refresh_ram_sha256": "b4c9205401526d26a43b2d26c94447c72e459111ff93a1eb884c2be938324c1b",
+      "death_flag_onsets": [
+        64254,
+        64725,
+        64988
+      ],
+      "exact_award_prefix_by_stage": {
+        "1": {
+          "original_awards_through_clear": 3101,
+          "consecutive_exact_through_clear": 3101
+        },
+        "2": {
+          "original_awards_through_clear": 7748,
+          "consecutive_exact_through_clear": 7748
+        },
+        "3": {
+          "original_awards_through_clear": 13479,
+          "consecutive_exact_through_clear": 13479
+        },
+        "4": {
+          "original_awards_through_clear": 26226,
+          "consecutive_exact_through_clear": 26226
+        },
+        "5": {
+          "original_awards_through_clear": 30944,
+          "consecutive_exact_through_clear": 27515
+        },
+        "6": {
+          "original_awards_through_clear": 47147,
+          "consecutive_exact_through_clear": 27515
+        }
+      },
+      "reference_only_gameplay": 43171,
+      "native_only_gameplay": 0,
+      "different_shared_gameplay": 2797,
+      "field_picture_rows_sha256": "9118e77a96ae3721f49596ccc7c16fd0909daca687ca6bc7832fb45423360b00",
+      "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+    }
+  },
+  "both_editions_identical": {
+    "per_refresh_ram_sha256": true,
+    "field_picture_rows_sha256": true,
+    "award_rows_sha256": true
+  },
+  "every_shared_gameplay_picture": {
+    "stv": {
+      "frames": 2797,
+      "pixels": 81400335,
+      "first": {
+        "refresh": 3207,
+        "different_pixels": 134,
+        "box": [
+          18,
+          41,
+          268,
+          48
+        ]
+      },
+      "by_stage": {
+        "1": {
+          "frames": 419,
+          "pixels": 77353
+        },
+        "2": {
+          "frames": 203,
+          "pixels": 38289
+        },
+        "3": {
+          "frames": 283,
+          "pixels": 32599
+        },
+        "4": {
+          "frames": 304,
+          "pixels": 50400
+        },
+        "5": {
+          "frames": 1588,
+          "pixels": 81201694
+        }
+      }
+    },
+    "enhanced": {
+      "frames": 2797,
+      "pixels": 81400335,
+      "first": {
+        "refresh": 3207,
+        "different_pixels": 134,
+        "box": [
+          18,
+          41,
+          268,
+          48
+        ]
+      },
+      "by_stage": {
+        "1": {
+          "frames": 419,
+          "pixels": 77353
+        },
+        "2": {
+          "frames": 203,
+          "pixels": 38289
+        },
+        "3": {
+          "frames": 283,
+          "pixels": 32599
+        },
+        "4": {
+          "frames": 304,
+          "pixels": 50400
+        },
+        "5": {
+          "frames": 1588,
+          "pixels": 81201694
+        }
+      }
+    }
+  },
+  "previous_verified_build": {
+    "source": "4e29a90c8a9b4efde504f1385b0a4e6125228aa7",
+    "baseline_sha256": "f8fbb1816ee538edeb2a3faad8ba53f19a98a6312da2c821d2fd91767fa63d33",
+    "editions": {
+      "stv": {
+        "all_common_fields": {
+          "only_old_shared": 0,
+          "only_new_shared": 0,
+          "compared": 61857,
+          "fewer_differing_pixels": 865,
+          "more_differing_pixels": 10,
+          "became_exact": 35,
+          "lost_exact_match": 1,
+          "same_count_different_image": 1,
+          "net_reduction_in_differing_pixels": 14977
+        },
+        "per_stage": {
+          "1": {
+            "compared": 12398,
+            "fewer_differing_pixels": 262,
+            "more_differing_pixels": 1,
+            "became_exact": 9,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 4005
+          },
+          "2": {
+            "compared": 12852,
+            "fewer_differing_pixels": 103,
+            "more_differing_pixels": 1,
+            "became_exact": 3,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 3425
+          },
+          "3": {
+            "compared": 16382,
+            "fewer_differing_pixels": 141,
+            "more_differing_pixels": 2,
+            "became_exact": 9,
+            "lost_exact_match": 1,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 1506
+          },
+          "4": {
+            "compared": 13881,
+            "fewer_differing_pixels": 150,
+            "more_differing_pixels": 1,
+            "became_exact": 7,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 2893
+          },
+          "5": {
+            "compared": 6344,
+            "fewer_differing_pixels": 209,
+            "more_differing_pixels": 5,
+            "became_exact": 7,
+            "lost_exact_match": 0,
+            "same_count_different_image": 1,
+            "net_reduction_in_differing_pixels": 3148
+          }
+        },
+        "largest_reductions": [
+          [
+            535,
+            20429,
+            826,
+            291
+          ],
+          [
+            401,
+            20431,
+            744,
+            343
+          ],
+          [
+            251,
+            20419,
+            473,
+            222
+          ],
+          [
+            231,
+            47567,
+            1061,
+            830
+          ],
+          [
+            161,
+            65231,
+            71366,
+            71205
+          ],
+          [
+            150,
+            19112,
+            234,
+            84
+          ],
+          [
+            140,
+            20421,
+            704,
+            564
+          ],
+          [
+            138,
+            9668,
+            619,
+            481
+          ],
+          [
+            129,
+            17030,
+            577,
+            448
+          ],
+          [
+            124,
+            20188,
+            423,
+            299
+          ]
+        ],
+        "largest_increases": [
+          [
+            737,
+            39353,
+            98,
+            835
+          ],
+          [
+            376,
+            9678,
+            493,
+            869
+          ],
+          [
+            100,
+            65071,
+            71984,
+            72084
+          ],
+          [
+            92,
+            65007,
+            72626,
+            72718
+          ],
+          [
+            64,
+            65135,
+            71728,
+            71792
+          ],
+          [
+            47,
+            65199,
+            72313,
+            72360
+          ],
+          [
+            20,
+            45705,
+            131,
+            151
+          ],
+          [
+            7,
+            60831,
+            95,
+            102
+          ],
+          [
+            6,
+            39399,
+            0,
+            6
+          ],
+          [
+            3,
+            20187,
+            286,
+            289
+          ]
+        ]
+      },
+      "enhanced": {
+        "all_common_fields": {
+          "only_old_shared": 0,
+          "only_new_shared": 0,
+          "compared": 61857,
+          "fewer_differing_pixels": 865,
+          "more_differing_pixels": 10,
+          "became_exact": 35,
+          "lost_exact_match": 1,
+          "same_count_different_image": 1,
+          "net_reduction_in_differing_pixels": 14977
+        },
+        "per_stage": {
+          "1": {
+            "compared": 12398,
+            "fewer_differing_pixels": 262,
+            "more_differing_pixels": 1,
+            "became_exact": 9,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 4005
+          },
+          "2": {
+            "compared": 12852,
+            "fewer_differing_pixels": 103,
+            "more_differing_pixels": 1,
+            "became_exact": 3,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 3425
+          },
+          "3": {
+            "compared": 16382,
+            "fewer_differing_pixels": 141,
+            "more_differing_pixels": 2,
+            "became_exact": 9,
+            "lost_exact_match": 1,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 1506
+          },
+          "4": {
+            "compared": 13881,
+            "fewer_differing_pixels": 150,
+            "more_differing_pixels": 1,
+            "became_exact": 7,
+            "lost_exact_match": 0,
+            "same_count_different_image": 0,
+            "net_reduction_in_differing_pixels": 2893
+          },
+          "5": {
+            "compared": 6344,
+            "fewer_differing_pixels": 209,
+            "more_differing_pixels": 5,
+            "became_exact": 7,
+            "lost_exact_match": 0,
+            "same_count_different_image": 1,
+            "net_reduction_in_differing_pixels": 3148
+          }
+        },
+        "largest_reductions": [
+          [
+            535,
+            20429,
+            826,
+            291
+          ],
+          [
+            401,
+            20431,
+            744,
+            343
+          ],
+          [
+            251,
+            20419,
+            473,
+            222
+          ],
+          [
+            231,
+            47567,
+            1061,
+            830
+          ],
+          [
+            161,
+            65231,
+            71366,
+            71205
+          ],
+          [
+            150,
+            19112,
+            234,
+            84
+          ],
+          [
+            140,
+            20421,
+            704,
+            564
+          ],
+          [
+            138,
+            9668,
+            619,
+            481
+          ],
+          [
+            129,
+            17030,
+            577,
+            448
+          ],
+          [
+            124,
+            20188,
+            423,
+            299
+          ]
+        ],
+        "largest_increases": [
+          [
+            737,
+            39353,
+            98,
+            835
+          ],
+          [
+            376,
+            9678,
+            493,
+            869
+          ],
+          [
+            100,
+            65071,
+            71984,
+            72084
+          ],
+          [
+            92,
+            65007,
+            72626,
+            72718
+          ],
+          [
+            64,
+            65135,
+            71728,
+            71792
+          ],
+          [
+            47,
+            65199,
+            72313,
+            72360
+          ],
+          [
+            20,
+            45705,
+            131,
+            151
+          ],
+          [
+            7,
+            60831,
+            95,
+            102
+          ],
+          [
+            6,
+            39399,
+            0,
+            6
+          ],
+          [
+            3,
+            20187,
+            286,
+            289
+          ]
+        ]
+      }
+    }
+  },
+  "stage5_bus_probe": {
+    "scope": "S.O.Q.-025 stage 5 update 5170, original-side checkpoint at 64040. All 55 reference RGB hashes and P1 score balances from 64041\u201364095 independently reproduced. Before and after are global external-bus timestamps on either side of synchronization with the slave SH-2 inside the master data-cache miss; direct extensions exclude bus time before the master request. Native stall intervals come from the previously recorded instruction trace.",
+    "probe_source_sha256": "e4ba0683472fbddbbef96f9b57eae6334f3ff63c523740e85db799135c22ef87",
+    "probe_binary_sha256": "b00a780429e322cb4dd89e0d6ee3a6fdf99c4039f2cc40b1959eb32863d1012f",
+    "original_trace_sha256": "18ae0f0b82ce82815442013b941f4c86a7d9df9606dcedb14364bbcdaa446adf",
+    "checkpoint_sha256": "26659a258a20110c771866aa131b504ccd89e538025e2e49b19f872a08df688f",
+    "reads": {
+      "0x605f01a": {
+        "reads": 256,
+        "reference_minus_native": 131,
+        "cache_misses": 53,
+        "misses_with_bus_held_past_request": 22,
+        "bus_held_past_master_request_clocks": 102,
+        "positive_bus_extensions_during_slave_catchup": 3,
+        "extra_wait_directly_observed_during_slave_catchup_clocks": 20,
+        "residual_vs_measured_bus_occupancy": 29,
+        "cache_hits": 203,
+        "hit_delta": 0
+      },
+      "0x605f03c": {
+        "reads": 169,
+        "reference_minus_native": 326,
+        "cache_misses": 169,
+        "misses_with_bus_held_past_request": 61,
+        "bus_held_past_master_request_clocks": 319,
+        "positive_bus_extensions_during_slave_catchup": 25,
+        "extra_wait_directly_observed_during_slave_catchup_clocks": 235,
+        "residual_vs_measured_bus_occupancy": 7
+      }
+    }
+  },
+  "stage5_wait": {
+    "scope": "Cold original and instrumented native traces, Stage 5 update 5170. Clocks are relative to each machine entering the VBlank-out interrupt at this update, not the host present and not the previous field. A negative number precedes entry.",
+    "JUET": {
+      "6059156": -20274,
+      "605915c": -8580,
+      "605ed3a": -210,
+      "605ed68": -162,
+      "last_DMA_IRQ": -424,
+      "VBlank_OUT_handler": 0,
+      "VBlank_OUT_dispatch_to_exit": 524,
+      "display_wait_entry": 664,
+      "previous_VBlank_OUT_handler": -478681
+    },
+    "native": {
+      "6059156": -20733,
+      "605915c": -9645,
+      "605ed3a": -1420,
+      "605ed68": -1363,
+      "last_DMA_IRQ": -1627,
+      "VBlank_OUT_handler": 0,
+      "VBlank_OUT_dispatch_to_exit": 515,
+      "display_wait_entry": -1260,
+      "previous_VBlank_OUT_handler": -478663
+    }
+  },
+  "stage5_one_response_experiment": {
+    "scope": "One-field diagnostic from power-on, with only the second SMPC interrupt in the preceding update postponed to the JUET phase. The tape was unchanged. This intervention is excluded from the normal edition fidelity figures.",
+    "engine_sha256": "817eb25199493fd11f27d2538c4ebbab552f2932405ed3e8942441ca3c69fcc4",
+    "delivered": [
+      "PHASE 1 1071312591600",
+      "PHASE 2 1071325596400"
+    ],
+    "score": 1844100,
+    "terminal": 65254,
+    "stages": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "awards": {
+      "original": 47147,
+      "native": 27776,
+      "exact_at_same_ordinal": 27515,
+      "consecutive_exact": 27515,
+      "first_difference": {
+        "award": 27516,
+        "original": [
+          64093,
+          10,
+          1831540
+        ],
+        "native": [
+          64091,
+          10,
+          1831540
+        ]
+      }
+    },
+    "first_state": {
+      "tick": {
+        "refresh": 21400,
+        "JUET": 5763,
+        "native": 5762
+      },
+      "pad": {
+        "refresh": 64090,
+        "JUET": 160,
+        "native": 161
+      },
+      "x": {
+        "refresh": 64090,
+        "JUET": 4282970368,
+        "native": 4282738688
+      },
+      "y": {
+        "refresh": 64090,
+        "JUET": 6425344,
+        "native": 6193664
+      },
+      "score": {
+        "refresh": 64091,
+        "JUET": 1831530,
+        "native": 1831550
+      },
+      "scene": {
+        "refresh": 65250,
+        "JUET": 1538,
+        "native": 1542
+      },
+      "stage": {
+        "refresh": 66883,
+        "JUET": 4,
+        "native": 0
+      },
+      "ships": {
+        "refresh": 66883,
+        "JUET": 768,
+        "native": 258
+      }
+    },
+    "selected_picture_matches": {
+      "3207": false,
+      "58906": false,
+      "64088": true,
+      "64089": true,
+      "64090": true,
+      "64091": false,
+      "64092": false,
+      "64093": false,
+      "64094": false,
+      "64095": false,
+      "64254": false,
+      "64725": false,
+      "64988": false,
+      "65254": false,
+      "108507": false,
+      "108508": false
+    },
+    "candidate_crosscheck": {
+      "scope": "Eight field-end values from gameplay entry through refresh 64088; native Linux candidate compared with the Mac one-field diagnostic.",
+      "checked": 61007,
+      "differing": 0,
+      "first_before": null,
+      "first_diagnostic_vs_candidate_after_intervention": null
+    }
+  },
+  "stage1_text": {
+    "field": 3207,
+    "original_irq_history_before_first_write": [
+      {
+        "vector": "104",
+        "interrupt_return": "6012a4c",
+        "clocks_from_VBlank_OUT": 0,
+        "service_to_exit": 489
+      },
+      {
+        "vector": "11c",
+        "interrupt_return": "602181c",
+        "clocks_from_VBlank_OUT": 8908,
+        "service_to_exit": 581
+      }
+    ],
+    "native_irq_history_before_first_write": [
+      {
+        "vector": "104",
+        "interrupt_return": "6012a4c",
+        "clocks_from_VBlank_OUT": 0,
+        "service_to_exit": 481
+      },
+      {
+        "vector": "11c",
+        "interrupt_return": "6012a7c",
+        "clocks_from_VBlank_OUT": 1821,
+        "service_to_exit": 619
+      },
+      {
+        "vector": "11c",
+        "interrupt_return": "604b8c8",
+        "clocks_from_VBlank_OUT": 4765,
+        "service_to_exit": 2669
+      }
+    ],
+    "first_store_cycle_difference": 2481,
+    "beam_relative_write_comparison": {
+      "writes": 1057,
+      "first_address": "5e719c0",
+      "first_native_minus_JUET_SH2_clocks": 2480.33,
+      "last_native_minus_JUET_SH2_clocks": 2002.06,
+      "minmax_delay_clocks": [
+        1999.15,
+        2482.14
+      ],
+      "latched_rows_late": {
+        "1": 928,
+        "2": 129
+      },
+      "write_pc": {
+        "60244b0": {
+          "count": 64,
+          "first_clock_offset": 2480.33,
+          "last_clock_offset": 2454.71,
+          "median_offset": 2466.24
+        },
+        "6034776": {
+          "count": 968,
+          "first_clock_offset": 2046.96,
+          "last_clock_offset": 2002.6,
+          "median_offset": 2027.33
+        },
+        "60359f2": {
+          "count": 9,
+          "first_clock_offset": 2009.87,
+          "last_clock_offset": 2002.06,
+          "median_offset": 2005.15
+        },
+        "60599ee": {
+          "count": 16,
+          "first_clock_offset": 2236.06,
+          "last_clock_offset": 2231.15,
+          "median_offset": 2234.15
+        }
+      }
+    },
+    "single_field_intervention": {
+      "kind": "postpone only the peripheral-data interrupt on the affected refresh; standard input tape unchanged",
+      "before": 134,
+      "after": 0,
+      "other_pictures_unchanged": 36,
+      "nearby_refreshes_compared": 37,
+      "observed_gameplay_state_mismatch_fields": [],
+      "diagnostic_binary_sha256": "30d6ba320355c7c1e093987bcda852950dcfabfa0b2d0d2a2f1e4313cca98049"
+    }
+  },
+  "cross_ship_candidate_award_guards": [
+    {
+      "ship": "010",
+      "edition": "stv",
+      "score": 1479910,
+      "over": 65218,
+      "awards": 27203,
+      "award_hash": "a1dfa94c724b6511fe64ea36d27b8cc20d316eb068dce5e192c97fa53cfa02db"
+    },
+    {
+      "ship": "010",
+      "edition": "enhanced",
+      "score": 1479910,
+      "over": 65218,
+      "awards": 27203,
+      "award_hash": "a1dfa94c724b6511fe64ea36d27b8cc20d316eb068dce5e192c97fa53cfa02db"
+    },
+    {
+      "ship": "004",
+      "edition": "stv",
+      "score": 1619490,
+      "over": 84306,
+      "awards": 32893,
+      "award_hash": "b80c0b2df1e36cf32791c3e482b3923e35388fef1945fb3eeddd901039248678"
+    },
+    {
+      "ship": "004",
+      "edition": "enhanced",
+      "score": 1619490,
+      "over": 84306,
+      "awards": 32893,
+      "award_hash": "b80c0b2df1e36cf32791c3e482b3923e35388fef1945fb3eeddd901039248678"
+    }
+  ],
+  "scope": "The two complete launch-entry runs used the unmodified identified Linux binary. All 108,568 refreshes were consumed on every system. The first native credit ended in Stage 5, leaving Stage 5 clear, Stage 6 and ending parity unverified. Read-only traces and the two one-field intervention experiments are independently identified diagnostics."
+}

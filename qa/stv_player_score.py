@@ -234,18 +234,28 @@ def credit_report(data, original, native):
         matched_totals += 1
 
     exact_through_stage = 0
+    matched_exits = 0
     if original.ship == native.ship:
         for a, b in zip(original.clears, native.clears):
             if (a != b or original.stage_exits.get(a.stage) != native.stage_exits.get(a.stage)
                     or (first_different_refresh is not None and first_different_refresh <= a.refresh)):
                 break
             exact_through_stage = a.stage
+        for stage in range(1, 7):
+            original_exit = original.stage_exits.get(stage)
+            native_exit = native.stage_exits.get(stage)
+            if original_exit is None or native_exit is None or original_exit.score != native_exit.score:
+                break
+            matched_exits = stage
 
     def summary(credit):
         return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
                     stage_exits=[s._asdict() for s in credit.stage_exits.values()],
                     score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
                     ending_refresh=credit.ending_refresh)
+
+    six_stage_scores_match = (matched_exits == 6 and original.outcome == native.outcome == 'stage 6 cleared'
+                              and original.score == native.score)
 
     return dict(replay_sha256=sha256(data).hexdigest(), recorded_refreshes=int.from_bytes(data[6:10], 'little'),
                 scripted_input=bool(data[5] & 128), original=summary(original), native=summary(native),
@@ -255,6 +265,7 @@ def credit_report(data, original, native):
                 matching_award_totals_before_first_difference=matched_totals,
                 first_different_award_total=first_different_total,
                 score_exact_through_stage=exact_through_stage,
+                stage_exit_scores_matched_through=matched_exits, six_stage_scores_matched=six_stage_scores_match,
                 final_score_matched=original.score == native.score, exact=original == native)
 
 
@@ -370,6 +381,8 @@ def compare(args):
         return original.ship == native.ship and report['matching_awards_on_original_refresh'] >= required_awards
     if getattr(args, 'require_through_refresh', None) is not None:
         return matches_through_refresh(original, native, args.require_through_refresh, fields)
+    if getattr(args, 'require_stage_scores', False):
+        return report['six_stage_scores_matched']
     if args.require_through_stage:
         return report['score_exact_through_stage'] >= args.require_through_stage
     return report['exact'] and (not args.require_clear or original.outcome == 'stage 6 cleared')
@@ -383,6 +396,8 @@ if __name__ == '__main__':
                      help='play a stock arcade tape in Enhanced with its recorded rules')
     gate = cli.add_mutually_exclusive_group()
     gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
+    gate.add_argument('--require-stage-scores', action='store_true',
+                      help='require matching scores at all six stage exits and the ending, allowing timing differences')
     gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',
                       help='require both credits to clear stage N with matching scores and award timing up to its clear')
     gate.add_argument('--require-through-refresh', type=int, metavar='N',

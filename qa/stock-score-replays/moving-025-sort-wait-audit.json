@@ -1,0 +1,2985 @@
+{
+  "route": "S.O.Q.-025, normal lives, single credit, stock video and fixed controller inputs from power-on.",
+  "development_source": "b5f04b684fe78d81f323efb3723bc580861d02cf",
+  "vendor": "a7dfd0329533ad20d6918a51d0ea52b1cca812e5",
+  "development_patch": "ad8dc6812aee59ed7036e0d8346f2c9ec3c08f04e6f2b211f45d9b79704eb202",
+  "development_linux": "8c4fee19b92287c36c9a59aeb857f1b335845ec52962dc6a37a356d37053fb9e",
+  "development_macos": "e172498369efd4ad6d0e9a68925f82815925eb6a85fb77c8d692128bf6232da7",
+  "linux_object_identifiers": {
+    "scu.cpp": "c3470f7fe38a48de5b2d796728152cf1e25c6df455fc5bcbfd6e015a287e0fa7",
+    "scu.o": "c9ef770580e70cc0064df626f3f404d757a7773b97bdac138e1a0baf4ada09ac",
+    "p_stv_000.o": "cba63e8a8243f5c7d45837dcc6fa16f520f087e15411b44475a410b292b29ff0",
+    "p_stv_000.cpp": "7c263485c00eccba5f24a1c6dbed89110fe506b72ab83bde0b7ddc1f56986c41",
+    "vdp1.o": "e695f34f0e13edba5685263076f3a3ccfa7ab9da5b07d1f9ca4052a9fc6ab562",
+    "game": "8c4fee19b92287c36c9a59aeb857f1b335845ec52962dc6a37a356d37053fb9e",
+    "vdp1.cpp": "7bc7b82c8fb612de6b968967fec6738d3f128e0f99a719450f9af75f7446c1a8"
+  },
+  "reference": {
+    "JUET": "960821",
+    "core": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+    "core_binary": "151d4ed16d6ee42e7c5925196dc157c8eff334f8b0a9b362c385fa195469a328",
+    "JUET_zip": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+    "japanese_bios": "ac778ec04aaa4df296d30743536da3de31281f8ae5c94d7be433dcc84e25d85b",
+    "field_reference_sha256": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+    "award_reference_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+    "stage_exits": [
+      [
+        1,
+        15480,
+        173400
+      ],
+      [
+        2,
+        28403,
+        675710
+      ],
+      [
+        3,
+        44870,
+        1338920
+      ],
+      [
+        4,
+        58824,
+        1668950
+      ],
+      [
+        5,
+        71753,
+        2111690
+      ],
+      [
+        6,
+        108507,
+        4290670
+      ]
+    ],
+    "following_stage_entries": [
+      {
+        "stage": 1,
+        "refresh": 15551,
+        "score": 173400
+      },
+      {
+        "stage": 2,
+        "refresh": 28488,
+        "score": 675710
+      },
+      {
+        "stage": 3,
+        "refresh": 44943,
+        "score": 1338920
+      },
+      {
+        "stage": 4,
+        "refresh": 58906,
+        "score": 1668950
+      },
+      {
+        "stage": 5,
+        "refresh": 71839,
+        "score": 2111690
+      },
+      {
+        "stage": 6,
+        "refresh": 108508,
+        "score": 4290670
+      }
+    ],
+    "ending_refresh": 108508,
+    "ending_score": 4290670,
+    "individual_awards": 47147
+  },
+  "reference_identification": "The pinned field reference and its independent pristine-core recheck use the same JUET cartridge and core commit. Their executable SHA-256 values identify the separate reference builds.",
+  "reference_recheck": {
+    "pictures_and_state": {
+      "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+      "core_binary": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+      "core_commit": "7126d65b83b65b4316736434ecca2f5ff4f1a3dd",
+      "JUET_zip": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+      "bios_zip": "39bc59c7daebbb11affd1cd88ec6cc2d7911cee0e3a0ec0d2a26adfba9fa301a",
+      "bios_entry": "ac778ec04aaa4df296d30743536da3de31281f8ae5c94d7be433dcc84e25d85b",
+      "reference_csv_gz": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+      "all_ram_refreshes": 108568,
+      "all_rgb_refreshes": 106069,
+      "first_rgb": 2500,
+      "last_rgb": 108568,
+      "score": 4290670,
+      "ending": 108508,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "elapsed_seconds": 798.98
+    },
+    "awards": {
+      "score_observer_binary_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+      "raw_output_sha256": "f4df1e1bd799fb72ff246bf9339e092fd93ba17f26e0292f7f8395f50a973a2a",
+      "scoring_fields_confirmed": 108568,
+      "first_gameplay_refresh": 3082,
+      "individual_awards_observed": 47147,
+      "identical_reference_awards": 47147,
+      "ending_refresh": 108508,
+      "ending_score": 4290670
+    }
+  },
+  "development": {
+    "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+    "settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "normal_lives": true,
+    "initial_spares": 2,
+    "one_credit": true,
+    "input": {
+      "control_changes": 53402,
+      "coin_down_tape_indices": [
+        1950
+      ],
+      "start_down_tape_indices": [
+        2050
+      ],
+      "controller_payload_sha256": "9b82f4f76e71303840a49371b9d4b26b138b08df2a08c7f84e8029f21b7ff430",
+      "tape_refreshes": 108568
+    },
+    "both_editions_identical": {
+      "per_refresh_ram_sha256": true,
+      "field_picture_rows_sha256": true,
+      "award_rows_sha256": true
+    },
+    "editions": {
+      "stv": {
+        "captured_refreshes": 108568,
+        "stage_exits": [
+          [
+            1,
+            15480,
+            173400
+          ],
+          [
+            2,
+            28403,
+            675710
+          ],
+          [
+            3,
+            44870,
+            1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ]
+        ],
+        "following_stage_entries": [
+          {
+            "stage": 1,
+            "refresh": 15551,
+            "score": 173400
+          },
+          {
+            "stage": 2,
+            "refresh": 28488,
+            "score": 675710
+          },
+          {
+            "stage": 3,
+            "refresh": 44943,
+            "score": 1338920
+          },
+          {
+            "stage": 4,
+            "refresh": 58907,
+            "score": 1668950
+          }
+        ],
+        "outcome": "credit ended",
+        "terminal_refresh": 65254,
+        "terminal_score": 1844100,
+        "awards": {
+          "original": 47147,
+          "native": 27776,
+          "exact_at_same_ordinal": 27515,
+          "consecutive_exact": 27515,
+          "first_difference": {
+            "award": 27516,
+            "original": [
+              64093,
+              10,
+              1831540
+            ],
+            "native": [
+              64091,
+              10,
+              1831540
+            ]
+          }
+        },
+        "first_gameplay_picture_difference": 3207,
+        "first_state_differences": {
+          "tick": {
+            "refresh": 21400,
+            "JUET": 5763,
+            "native": 5762
+          },
+          "scene": {
+            "refresh": 58906,
+            "JUET": 1538,
+            "native": 1537
+          },
+          "rng": {
+            "refresh": 58906,
+            "JUET": 59037,
+            "native": 2056080570
+          },
+          "pad": {
+            "refresh": 64090,
+            "JUET": 160,
+            "native": 161
+          },
+          "x": {
+            "refresh": 64090,
+            "JUET": 4282970368,
+            "native": 4282738688
+          },
+          "y": {
+            "refresh": 64090,
+            "JUET": 6425344,
+            "native": 6193664
+          },
+          "score": {
+            "refresh": 64091,
+            "JUET": 1831530,
+            "native": 1831550
+          },
+          "player_flags": {
+            "refresh": 64254,
+            "JUET": 0,
+            "native": 8
+          },
+          "lives": {
+            "refresh": 64255,
+            "JUET": 2,
+            "native": 1
+          },
+          "bombs": {
+            "refresh": 64255,
+            "JUET": 0,
+            "native": 3
+          },
+          "live_players": {
+            "refresh": 64255,
+            "JUET": 512,
+            "native": 256
+          },
+          "rank": {
+            "refresh": 64281,
+            "JUET": 159,
+            "native": 151
+          }
+        },
+        "stages": {
+          "1": {
+            "juet": 12398,
+            "native": 12398,
+            "shared": 12398,
+            "exact": 11977,
+            "different": 421,
+            "first_difference": 3207
+          },
+          "2": {
+            "juet": 12852,
+            "native": 12852,
+            "shared": 12852,
+            "exact": 12648,
+            "different": 204,
+            "first_difference": 16786
+          },
+          "3": {
+            "juet": 16382,
+            "native": 16382,
+            "shared": 16382,
+            "exact": 16098,
+            "different": 284,
+            "first_difference": 28488
+          },
+          "4": {
+            "juet": 13881,
+            "native": 13881,
+            "shared": 13881,
+            "exact": 13575,
+            "different": 306,
+            "first_difference": 45137
+          },
+          "5": {
+            "juet": 12847,
+            "native": 6343,
+            "shared": 6343,
+            "exact": 4756,
+            "different": 1587,
+            "first_difference": 58910
+          },
+          "6": {
+            "juet": 36668,
+            "native": 0,
+            "shared": 0,
+            "exact": 0,
+            "different": 0,
+            "first_difference": null
+          }
+        },
+        "shared_gameplay": 61856,
+        "exact_gameplay_pictures": 59054,
+        "ending_refreshes_compared": 61,
+        "ending_pictures_exact": 0,
+        "per_refresh_ram_sha256": "1985827ecc8cc32a15a3fb621c0187234139fd2c214dc31eb2751d2c00cee5b9",
+        "death_flag_onsets": [
+          64254,
+          64725,
+          64988
+        ],
+        "exact_award_prefix_by_stage": {
+          "1": {
+            "original_awards_through_clear": 3101,
+            "consecutive_exact_through_clear": 3101
+          },
+          "2": {
+            "original_awards_through_clear": 7748,
+            "consecutive_exact_through_clear": 7748
+          },
+          "3": {
+            "original_awards_through_clear": 13479,
+            "consecutive_exact_through_clear": 13479
+          },
+          "4": {
+            "original_awards_through_clear": 26226,
+            "consecutive_exact_through_clear": 26226
+          },
+          "5": {
+            "original_awards_through_clear": 30944,
+            "consecutive_exact_through_clear": 27515
+          },
+          "6": {
+            "original_awards_through_clear": 47147,
+            "consecutive_exact_through_clear": 27515
+          }
+        },
+        "reference_only_gameplay": 43172,
+        "native_only_gameplay": 0,
+        "different_shared_gameplay": 2802,
+        "field_picture_rows_sha256": "ede98f12ec047f1c33a83aae2bd54a57351a4de347a388c2904688ce6d86adfc",
+        "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+      },
+      "enhanced": {
+        "captured_refreshes": 108568,
+        "stage_exits": [
+          [
+            1,
+            15480,
+            173400
+          ],
+          [
+            2,
+            28403,
+            675710
+          ],
+          [
+            3,
+            44870,
+            1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ]
+        ],
+        "following_stage_entries": [
+          {
+            "stage": 1,
+            "refresh": 15551,
+            "score": 173400
+          },
+          {
+            "stage": 2,
+            "refresh": 28488,
+            "score": 675710
+          },
+          {
+            "stage": 3,
+            "refresh": 44943,
+            "score": 1338920
+          },
+          {
+            "stage": 4,
+            "refresh": 58907,
+            "score": 1668950
+          }
+        ],
+        "outcome": "credit ended",
+        "terminal_refresh": 65254,
+        "terminal_score": 1844100,
+        "awards": {
+          "original": 47147,
+          "native": 27776,
+          "exact_at_same_ordinal": 27515,
+          "consecutive_exact": 27515,
+          "first_difference": {
+            "award": 27516,
+            "original": [
+              64093,
+              10,
+              1831540
+            ],
+            "native": [
+              64091,
+              10,
+              1831540
+            ]
+          }
+        },
+        "first_gameplay_picture_difference": 3207,
+        "first_state_differences": {
+          "tick": {
+            "refresh": 21400,
+            "JUET": 5763,
+            "native": 5762
+          },
+          "scene": {
+            "refresh": 58906,
+            "JUET": 1538,
+            "native": 1537
+          },
+          "rng": {
+            "refresh": 58906,
+            "JUET": 59037,
+            "native": 2056080570
+          },
+          "pad": {
+            "refresh": 64090,
+            "JUET": 160,
+            "native": 161
+          },
+          "x": {
+            "refresh": 64090,
+            "JUET": 4282970368,
+            "native": 4282738688
+          },
+          "y": {
+            "refresh": 64090,
+            "JUET": 6425344,
+            "native": 6193664
+          },
+          "score": {
+            "refresh": 64091,
+            "JUET": 1831530,
+            "native": 1831550
+          },
+          "player_flags": {
+            "refresh": 64254,
+            "JUET": 0,
+            "native": 8
+          },
+          "lives": {
+            "refresh": 64255,
+            "JUET": 2,
+            "native": 1
+          },
+          "bombs": {
+            "refresh": 64255,
+            "JUET": 0,
+            "native": 3
+          },
+          "live_players": {
+            "refresh": 64255,
+            "JUET": 512,
+            "native": 256
+          },
+          "rank": {
+            "refresh": 64281,
+            "JUET": 159,
+            "native": 151
+          }
+        },
+        "stages": {
+          "1": {
+            "juet": 12398,
+            "native": 12398,
+            "shared": 12398,
+            "exact": 11977,
+            "different": 421,
+            "first_difference": 3207
+          },
+          "2": {
+            "juet": 12852,
+            "native": 12852,
+            "shared": 12852,
+            "exact": 12648,
+            "different": 204,
+            "first_difference": 16786
+          },
+          "3": {
+            "juet": 16382,
+            "native": 16382,
+            "shared": 16382,
+            "exact": 16098,
+            "different": 284,
+            "first_difference": 28488
+          },
+          "4": {
+            "juet": 13881,
+            "native": 13881,
+            "shared": 13881,
+            "exact": 13575,
+            "different": 306,
+            "first_difference": 45137
+          },
+          "5": {
+            "juet": 12847,
+            "native": 6343,
+            "shared": 6343,
+            "exact": 4756,
+            "different": 1587,
+            "first_difference": 58910
+          },
+          "6": {
+            "juet": 36668,
+            "native": 0,
+            "shared": 0,
+            "exact": 0,
+            "different": 0,
+            "first_difference": null
+          }
+        },
+        "shared_gameplay": 61856,
+        "exact_gameplay_pictures": 59054,
+        "ending_refreshes_compared": 61,
+        "ending_pictures_exact": 0,
+        "per_refresh_ram_sha256": "1985827ecc8cc32a15a3fb621c0187234139fd2c214dc31eb2751d2c00cee5b9",
+        "death_flag_onsets": [
+          64254,
+          64725,
+          64988
+        ],
+        "exact_award_prefix_by_stage": {
+          "1": {
+            "original_awards_through_clear": 3101,
+            "consecutive_exact_through_clear": 3101
+          },
+          "2": {
+            "original_awards_through_clear": 7748,
+            "consecutive_exact_through_clear": 7748
+          },
+          "3": {
+            "original_awards_through_clear": 13479,
+            "consecutive_exact_through_clear": 13479
+          },
+          "4": {
+            "original_awards_through_clear": 26226,
+            "consecutive_exact_through_clear": 26226
+          },
+          "5": {
+            "original_awards_through_clear": 30944,
+            "consecutive_exact_through_clear": 27515
+          },
+          "6": {
+            "original_awards_through_clear": 47147,
+            "consecutive_exact_through_clear": 27515
+          }
+        },
+        "reference_only_gameplay": 43172,
+        "native_only_gameplay": 0,
+        "different_shared_gameplay": 2802,
+        "field_picture_rows_sha256": "ede98f12ec047f1c33a83aae2bd54a57351a4de347a388c2904688ce6d86adfc",
+        "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+      }
+    },
+    "exact_pixel_differences": {
+      "stv": {
+        "frames": 2802,
+        "pixels": 81397827,
+        "first": {
+          "refresh": 3207,
+          "different_pixels": 134,
+          "box": [
+            18,
+            41,
+            268,
+            48
+          ]
+        },
+        "by_stage": {
+          "1": {
+            "frames": 421,
+            "pixels": 75429
+          },
+          "2": {
+            "frames": 204,
+            "pixels": 38516
+          },
+          "3": {
+            "frames": 284,
+            "pixels": 31861
+          },
+          "4": {
+            "frames": 306,
+            "pixels": 50566
+          },
+          "5": {
+            "frames": 1587,
+            "pixels": 81201455
+          }
+        }
+      },
+      "enhanced": {
+        "frames": 2802,
+        "pixels": 81397827,
+        "first": {
+          "refresh": 3207,
+          "different_pixels": 134,
+          "box": [
+            18,
+            41,
+            268,
+            48
+          ]
+        },
+        "by_stage": {
+          "1": {
+            "frames": 421,
+            "pixels": 75429
+          },
+          "2": {
+            "frames": 204,
+            "pixels": 38516
+          },
+          "3": {
+            "frames": 284,
+            "pixels": 31861
+          },
+          "4": {
+            "frames": 306,
+            "pixels": 50566
+          },
+          "5": {
+            "frames": 1587,
+            "pixels": 81201455
+          }
+        }
+      }
+    }
+  },
+  "macos_matches_linux": {
+    "stv": {
+      "captured_refreshes": true,
+      "stage_exits": true,
+      "following_stage_entries": true,
+      "terminal_refresh": true,
+      "terminal_score": true,
+      "awards": true,
+      "per_refresh_ram_sha256": true,
+      "field_picture_rows_sha256": true,
+      "award_rows_sha256": true,
+      "stages": true,
+      "first_state_differences": true,
+      "death_flag_onsets": true
+    },
+    "enhanced": {
+      "captured_refreshes": true,
+      "stage_exits": true,
+      "following_stage_entries": true,
+      "terminal_refresh": true,
+      "terminal_score": true,
+      "awards": true,
+      "per_refresh_ram_sha256": true,
+      "field_picture_rows_sha256": true,
+      "award_rows_sha256": true,
+      "stages": true,
+      "first_state_differences": true,
+      "death_flag_onsets": true
+    },
+    "pixel_counts": true
+  },
+  "disposition": "Retain the verified development engine. Both worker variants introduced a picture error on a previously exact S.O.Q.-025 Stage 4 refresh. The bounded worker also increased total S.O.Q.-025 RGB pixel differences. No route-dependent intervention was applied to the game.",
+  "normal_credit_guards": {
+    "004-stv": {
+      "comparison": {
+        "original": 32893,
+        "native": 32893,
+        "exact_at_same_ordinal": 32893,
+        "consecutive_exact": 32893,
+        "first_difference": null
+      },
+      "score": 1619490,
+      "terminal": 84306,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "awards_digest": "b80c0b2df1e36cf32791c3e482b3923e35388fef1945fb3eeddd901039248678"
+    },
+    "004-enhanced": {
+      "comparison": {
+        "original": 32893,
+        "native": 32893,
+        "exact_at_same_ordinal": 32893,
+        "consecutive_exact": 32893,
+        "first_difference": null
+      },
+      "score": 1619490,
+      "terminal": 84306,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "awards_digest": "b80c0b2df1e36cf32791c3e482b3923e35388fef1945fb3eeddd901039248678"
+    },
+    "010-stv": {
+      "comparison": {
+        "original": 35279,
+        "native": 27203,
+        "exact_at_same_ordinal": 27119,
+        "consecutive_exact": 27115,
+        "first_difference": {
+          "award": 27116,
+          "original": [
+            64721,
+            10,
+            1479040
+          ],
+          "native": [
+            64720,
+            10,
+            1479040
+          ]
+        }
+      },
+      "score": 1479910,
+      "terminal": 65218,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "awards_digest": "a1dfa94c724b6511fe64ea36d27b8cc20d316eb068dce5e192c97fa53cfa02db"
+    },
+    "010-enhanced": {
+      "comparison": {
+        "original": 35279,
+        "native": 27203,
+        "exact_at_same_ordinal": 27119,
+        "consecutive_exact": 27115,
+        "first_difference": {
+          "award": 27116,
+          "original": [
+            64721,
+            10,
+            1479040
+          ],
+          "native": [
+            64720,
+            10,
+            1479040
+          ]
+        }
+      },
+      "score": 1479910,
+      "terminal": 65218,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "awards_digest": "a1dfa94c724b6511fe64ea36d27b8cc20d316eb068dce5e192c97fa53cfa02db"
+    },
+    "025-stv": {
+      "comparison": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "score": 1844100,
+      "terminal": 65254,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "awards_digest": "542d09052e78ad124e3dc3a3c670fb435291db88d3bfb1355bb9e208ea6dce7c"
+    },
+    "025-enhanced": {
+      "comparison": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "score": 1844100,
+      "terminal": 65254,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "awards_digest": "542d09052e78ad124e3dc3a3c670fb435291db88d3bfb1355bb9e208ea6dce7c"
+    }
+  },
+  "worker_candidate": {
+    "linux": "6b06c375bbbdd58db577e81e8f0afbf7d174110113e2e895c3ce43450c0fa567",
+    "macos": "cd77d790c7e31e81c73fc5ae757f2d7c587396b00b93a55e780e4e88dc3668bb",
+    "source_inputs": {
+      "shadow.py": "f03daf29eb5afa4c2c87787290085cb804816e8b8a4039e41884e38ada038b4f",
+      "handshake.py": "4ef2fd4e0dbb726b5e24b6c56cf49db0a339e5f389601e5ed5568252f036f049",
+      "bounded.py": "5da5196dbda1342f1ab9da5a79cbf03a97e514bf0438edbe1667e3e1e7dc4702",
+      "probe.py": "d7c2d2ad12e099f43cd8c0396fde995886e917058ef92d8f8814e9fda877d1b0"
+    },
+    "normal_credit_guards": {
+      "004": {
+        "binary": "cd77d790c7e31e81c73fc5ae757f2d7c587396b00b93a55e780e4e88dc3668bb",
+        "refreshes": 84366,
+        "awards": {
+          "original": 32893,
+          "native": 32893,
+          "exact_at_same_ordinal": 32893,
+          "consecutive_exact": 32893,
+          "first_difference": null
+        },
+        "end": 84306,
+        "score": 1619490,
+        "outcome": "credit ended",
+        "stage5_first": {}
+      },
+      "010": {
+        "binary": "cd77d790c7e31e81c73fc5ae757f2d7c587396b00b93a55e780e4e88dc3668bb",
+        "refreshes": 83302,
+        "awards": {
+          "original": 35279,
+          "native": 27202,
+          "exact_at_same_ordinal": 27123,
+          "consecutive_exact": 27118,
+          "first_difference": {
+            "award": 27119,
+            "original": [
+              64733,
+              10,
+              1479070
+            ],
+            "native": [
+              64734,
+              10,
+              1479070
+            ]
+          }
+        },
+        "end": 65222,
+        "score": 1479900,
+        "outcome": "credit ended",
+        "stage5_first": {
+          "tick": [
+            64731,
+            5115,
+            5114
+          ],
+          "pad": [
+            64731,
+            129,
+            128
+          ],
+          "x": [
+            64731,
+            4277459456,
+            4277852672
+          ],
+          "score": [
+            64733,
+            1479070,
+            1479060
+          ],
+          "y": [
+            64801,
+            9159168,
+            9437184
+          ],
+          "scene": [
+            65218,
+            1538,
+            1542
+          ],
+          "stage": [
+            66851,
+            4,
+            0
+          ],
+          "ships": [
+            66851,
+            512,
+            258
+          ]
+        }
+      },
+      "025": {
+        "binary": "cd77d790c7e31e81c73fc5ae757f2d7c587396b00b93a55e780e4e88dc3668bb",
+        "refreshes": 108568,
+        "awards": {
+          "original": 47147,
+          "native": 27776,
+          "exact_at_same_ordinal": 27515,
+          "consecutive_exact": 27515,
+          "first_difference": {
+            "award": 27516,
+            "original": [
+              64093,
+              10,
+              1831540
+            ],
+            "native": [
+              64091,
+              10,
+              1831540
+            ]
+          }
+        },
+        "end": 65254,
+        "score": 1844100,
+        "outcome": "credit ended",
+        "stage5_first": {
+          "tick": [
+            64090,
+            5170,
+            5171
+          ],
+          "pad": [
+            64090,
+            160,
+            161
+          ],
+          "x": [
+            64090,
+            4282970368,
+            4282738688
+          ],
+          "y": [
+            64090,
+            6425344,
+            6193664
+          ],
+          "score": [
+            64091,
+            1831530,
+            1831550
+          ],
+          "scene": [
+            65250,
+            1538,
+            1542
+          ],
+          "stage": [
+            66883,
+            4,
+            0
+          ],
+          "ships": [
+            66883,
+            768,
+            258
+          ]
+        }
+      }
+    },
+    "moving_025": {
+      "tape_sha256": "9e9b6bbd023171f9f671f985b6c21d5c247de5ddd9448fa004139a4bcca2ef06",
+      "settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+      "normal_lives": true,
+      "initial_spares": 2,
+      "one_credit": true,
+      "input": {
+        "control_changes": 53402,
+        "coin_down_tape_indices": [
+          1950
+        ],
+        "start_down_tape_indices": [
+          2050
+        ],
+        "controller_payload_sha256": "9b82f4f76e71303840a49371b9d4b26b138b08df2a08c7f84e8029f21b7ff430",
+        "tape_refreshes": 108568
+      },
+      "both_editions_identical": {
+        "per_refresh_ram_sha256": true,
+        "field_picture_rows_sha256": true,
+        "award_rows_sha256": true
+      },
+      "editions": {
+        "stv": {
+          "captured_refreshes": 108568,
+          "stage_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ]
+          ],
+          "following_stage_entries": [
+            {
+              "stage": 1,
+              "refresh": 15551,
+              "score": 173400
+            },
+            {
+              "stage": 2,
+              "refresh": 28488,
+              "score": 675710
+            },
+            {
+              "stage": 3,
+              "refresh": 44943,
+              "score": 1338920
+            },
+            {
+              "stage": 4,
+              "refresh": 58907,
+              "score": 1668950
+            }
+          ],
+          "outcome": "credit ended",
+          "terminal_refresh": 65254,
+          "terminal_score": 1844100,
+          "awards": {
+            "original": 47147,
+            "native": 27776,
+            "exact_at_same_ordinal": 27515,
+            "consecutive_exact": 27515,
+            "first_difference": {
+              "award": 27516,
+              "original": [
+                64093,
+                10,
+                1831540
+              ],
+              "native": [
+                64091,
+                10,
+                1831540
+              ]
+            }
+          },
+          "first_gameplay_picture_difference": 3207,
+          "first_state_differences": {
+            "tick": {
+              "refresh": 21400,
+              "JUET": 5763,
+              "native": 5762
+            },
+            "scene": {
+              "refresh": 58906,
+              "JUET": 1538,
+              "native": 1537
+            },
+            "pad": {
+              "refresh": 64090,
+              "JUET": 160,
+              "native": 161
+            },
+            "x": {
+              "refresh": 64090,
+              "JUET": 4282970368,
+              "native": 4282738688
+            },
+            "y": {
+              "refresh": 64090,
+              "JUET": 6425344,
+              "native": 6193664
+            },
+            "score": {
+              "refresh": 64091,
+              "JUET": 1831530,
+              "native": 1831550
+            },
+            "rng": {
+              "refresh": 64091,
+              "JUET": 1313577989,
+              "native": 2272936332
+            },
+            "player_flags": {
+              "refresh": 64254,
+              "JUET": 0,
+              "native": 8
+            },
+            "lives": {
+              "refresh": 64255,
+              "JUET": 2,
+              "native": 1
+            },
+            "bombs": {
+              "refresh": 64255,
+              "JUET": 0,
+              "native": 3
+            },
+            "live_players": {
+              "refresh": 64255,
+              "JUET": 512,
+              "native": 256
+            },
+            "rank": {
+              "refresh": 64281,
+              "JUET": 159,
+              "native": 151
+            }
+          },
+          "stages": {
+            "1": {
+              "juet": 12398,
+              "native": 12398,
+              "shared": 12398,
+              "exact": 11978,
+              "different": 420,
+              "first_difference": 3207
+            },
+            "2": {
+              "juet": 12852,
+              "native": 12852,
+              "shared": 12852,
+              "exact": 12649,
+              "different": 203,
+              "first_difference": 16786
+            },
+            "3": {
+              "juet": 16382,
+              "native": 16382,
+              "shared": 16382,
+              "exact": 16098,
+              "different": 284,
+              "first_difference": 28488
+            },
+            "4": {
+              "juet": 13881,
+              "native": 13881,
+              "shared": 13881,
+              "exact": 13576,
+              "different": 305,
+              "first_difference": 45137
+            },
+            "5": {
+              "juet": 12847,
+              "native": 6343,
+              "shared": 6343,
+              "exact": 4756,
+              "different": 1587,
+              "first_difference": 58910
+            },
+            "6": {
+              "juet": 36668,
+              "native": 0,
+              "shared": 0,
+              "exact": 0,
+              "different": 0,
+              "first_difference": null
+            }
+          },
+          "shared_gameplay": 61856,
+          "exact_gameplay_pictures": 59057,
+          "ending_refreshes_compared": 61,
+          "ending_pictures_exact": 0,
+          "per_refresh_ram_sha256": "21dc0e7dc9fef6841ccfcb5739dffe96fd7275c1e2d09a14720075cbc0b21cc3",
+          "death_flag_onsets": [
+            64254,
+            64725,
+            64988
+          ],
+          "exact_award_prefix_by_stage": {
+            "1": {
+              "original_awards_through_clear": 3101,
+              "consecutive_exact_through_clear": 3101
+            },
+            "2": {
+              "original_awards_through_clear": 7748,
+              "consecutive_exact_through_clear": 7748
+            },
+            "3": {
+              "original_awards_through_clear": 13479,
+              "consecutive_exact_through_clear": 13479
+            },
+            "4": {
+              "original_awards_through_clear": 26226,
+              "consecutive_exact_through_clear": 26226
+            },
+            "5": {
+              "original_awards_through_clear": 30944,
+              "consecutive_exact_through_clear": 27515
+            },
+            "6": {
+              "original_awards_through_clear": 47147,
+              "consecutive_exact_through_clear": 27515
+            }
+          },
+          "reference_only_gameplay": 43172,
+          "native_only_gameplay": 0,
+          "different_shared_gameplay": 2799,
+          "field_picture_rows_sha256": "b143b48c2a21b39051965403baaa63297cb94f2093d54c4dcff0cd1645d64e0d",
+          "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+        },
+        "enhanced": {
+          "captured_refreshes": 108568,
+          "stage_exits": [
+            [
+              1,
+              15480,
+              173400
+            ],
+            [
+              2,
+              28403,
+              675710
+            ],
+            [
+              3,
+              44870,
+              1338920
+            ],
+            [
+              4,
+              58824,
+              1668950
+            ]
+          ],
+          "following_stage_entries": [
+            {
+              "stage": 1,
+              "refresh": 15551,
+              "score": 173400
+            },
+            {
+              "stage": 2,
+              "refresh": 28488,
+              "score": 675710
+            },
+            {
+              "stage": 3,
+              "refresh": 44943,
+              "score": 1338920
+            },
+            {
+              "stage": 4,
+              "refresh": 58907,
+              "score": 1668950
+            }
+          ],
+          "outcome": "credit ended",
+          "terminal_refresh": 65254,
+          "terminal_score": 1844100,
+          "awards": {
+            "original": 47147,
+            "native": 27776,
+            "exact_at_same_ordinal": 27515,
+            "consecutive_exact": 27515,
+            "first_difference": {
+              "award": 27516,
+              "original": [
+                64093,
+                10,
+                1831540
+              ],
+              "native": [
+                64091,
+                10,
+                1831540
+              ]
+            }
+          },
+          "first_gameplay_picture_difference": 3207,
+          "first_state_differences": {
+            "tick": {
+              "refresh": 21400,
+              "JUET": 5763,
+              "native": 5762
+            },
+            "scene": {
+              "refresh": 58906,
+              "JUET": 1538,
+              "native": 1537
+            },
+            "pad": {
+              "refresh": 64090,
+              "JUET": 160,
+              "native": 161
+            },
+            "x": {
+              "refresh": 64090,
+              "JUET": 4282970368,
+              "native": 4282738688
+            },
+            "y": {
+              "refresh": 64090,
+              "JUET": 6425344,
+              "native": 6193664
+            },
+            "score": {
+              "refresh": 64091,
+              "JUET": 1831530,
+              "native": 1831550
+            },
+            "rng": {
+              "refresh": 64091,
+              "JUET": 1313577989,
+              "native": 2272936332
+            },
+            "player_flags": {
+              "refresh": 64254,
+              "JUET": 0,
+              "native": 8
+            },
+            "lives": {
+              "refresh": 64255,
+              "JUET": 2,
+              "native": 1
+            },
+            "bombs": {
+              "refresh": 64255,
+              "JUET": 0,
+              "native": 3
+            },
+            "live_players": {
+              "refresh": 64255,
+              "JUET": 512,
+              "native": 256
+            },
+            "rank": {
+              "refresh": 64281,
+              "JUET": 159,
+              "native": 151
+            }
+          },
+          "stages": {
+            "1": {
+              "juet": 12398,
+              "native": 12398,
+              "shared": 12398,
+              "exact": 11978,
+              "different": 420,
+              "first_difference": 3207
+            },
+            "2": {
+              "juet": 12852,
+              "native": 12852,
+              "shared": 12852,
+              "exact": 12649,
+              "different": 203,
+              "first_difference": 16786
+            },
+            "3": {
+              "juet": 16382,
+              "native": 16382,
+              "shared": 16382,
+              "exact": 16098,
+              "different": 284,
+              "first_difference": 28488
+            },
+            "4": {
+              "juet": 13881,
+              "native": 13881,
+              "shared": 13881,
+              "exact": 13576,
+              "different": 305,
+              "first_difference": 45137
+            },
+            "5": {
+              "juet": 12847,
+              "native": 6343,
+              "shared": 6343,
+              "exact": 4756,
+              "different": 1587,
+              "first_difference": 58910
+            },
+            "6": {
+              "juet": 36668,
+              "native": 0,
+              "shared": 0,
+              "exact": 0,
+              "different": 0,
+              "first_difference": null
+            }
+          },
+          "shared_gameplay": 61856,
+          "exact_gameplay_pictures": 59057,
+          "ending_refreshes_compared": 61,
+          "ending_pictures_exact": 0,
+          "per_refresh_ram_sha256": "21dc0e7dc9fef6841ccfcb5739dffe96fd7275c1e2d09a14720075cbc0b21cc3",
+          "death_flag_onsets": [
+            64254,
+            64725,
+            64988
+          ],
+          "exact_award_prefix_by_stage": {
+            "1": {
+              "original_awards_through_clear": 3101,
+              "consecutive_exact_through_clear": 3101
+            },
+            "2": {
+              "original_awards_through_clear": 7748,
+              "consecutive_exact_through_clear": 7748
+            },
+            "3": {
+              "original_awards_through_clear": 13479,
+              "consecutive_exact_through_clear": 13479
+            },
+            "4": {
+              "original_awards_through_clear": 26226,
+              "consecutive_exact_through_clear": 26226
+            },
+            "5": {
+              "original_awards_through_clear": 30944,
+              "consecutive_exact_through_clear": 27515
+            },
+            "6": {
+              "original_awards_through_clear": 47147,
+              "consecutive_exact_through_clear": 27515
+            }
+          },
+          "reference_only_gameplay": 43172,
+          "native_only_gameplay": 0,
+          "different_shared_gameplay": 2799,
+          "field_picture_rows_sha256": "b143b48c2a21b39051965403baaa63297cb94f2093d54c4dcff0cd1645d64e0d",
+          "award_rows_sha256": "3c27f3994505596626bbe1a69262099a596f4dac25f4c36db8b3512f83e5ccd0"
+        }
+      },
+      "exact_pixel_differences": {
+        "stv": {
+          "frames": 2799,
+          "pixels": 81398930,
+          "first": {
+            "refresh": 3207,
+            "different_pixels": 134,
+            "box": [
+              18,
+              41,
+              268,
+              48
+            ]
+          },
+          "by_stage": {
+            "1": {
+              "frames": 420,
+              "pixels": 77058
+            },
+            "2": {
+              "frames": 203,
+              "pixels": 38390
+            },
+            "3": {
+              "frames": 284,
+              "pixels": 32628
+            },
+            "4": {
+              "frames": 305,
+              "pixels": 50541
+            },
+            "5": {
+              "frames": 1587,
+              "pixels": 81200313
+            }
+          }
+        },
+        "enhanced": {
+          "frames": 2799,
+          "pixels": 81398930,
+          "first": {
+            "refresh": 3207,
+            "different_pixels": 134,
+            "box": [
+              18,
+              41,
+              268,
+              48
+            ]
+          },
+          "by_stage": {
+            "1": {
+              "frames": 420,
+              "pixels": 77058
+            },
+            "2": {
+              "frames": 203,
+              "pixels": 38390
+            },
+            "3": {
+              "frames": 284,
+              "pixels": 32628
+            },
+            "4": {
+              "frames": 305,
+              "pixels": 50541
+            },
+            "5": {
+              "frames": 1587,
+              "pixels": 81200313
+            }
+          }
+        }
+      }
+    },
+    "moving_025_changes": {
+      "newly_exact": [
+        10910,
+        20142,
+        46390,
+        46587
+      ],
+      "previously_exact_lost": [
+        46571
+      ],
+      "shared_pictures_changed": 101
+    },
+    "other_ship_picture_guards": {
+      "004": {
+        "refreshes": 84366,
+        "reference_sha256": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+        "by_stage": {
+          "1": {
+            "reference": 12394,
+            "development_shared": 12394,
+            "development_exact": 11983,
+            "worker_shared": 12394,
+            "worker_exact": 11983,
+            "preexisting_exact_lost": 1,
+            "new_exact": 1,
+            "image_changes_during_shared": 16
+          },
+          "2": {
+            "reference": 14234,
+            "development_shared": 14234,
+            "development_exact": 13977,
+            "worker_shared": 14234,
+            "worker_exact": 13977,
+            "preexisting_exact_lost": 1,
+            "new_exact": 1,
+            "image_changes_during_shared": 11
+          },
+          "3": {
+            "reference": 16842,
+            "development_shared": 16842,
+            "development_exact": 16512,
+            "worker_shared": 16842,
+            "worker_exact": 16515,
+            "preexisting_exact_lost": 5,
+            "new_exact": 8,
+            "image_changes_during_shared": 37
+          },
+          "4": {
+            "reference": 13539,
+            "development_shared": 13539,
+            "development_exact": 13422,
+            "worker_shared": 13539,
+            "worker_exact": 13422,
+            "preexisting_exact_lost": 1,
+            "new_exact": 1,
+            "image_changes_during_shared": 11
+          },
+          "5": {
+            "reference": 12854,
+            "development_shared": 12854,
+            "development_exact": 12297,
+            "worker_shared": 12854,
+            "worker_exact": 12296,
+            "preexisting_exact_lost": 1,
+            "new_exact": 0,
+            "image_changes_during_shared": 14
+          },
+          "6": {
+            "reference": 11238,
+            "development_shared": 11238,
+            "development_exact": 10951,
+            "worker_shared": 11238,
+            "worker_exact": 10952,
+            "preexisting_exact_lost": 0,
+            "new_exact": 1,
+            "image_changes_during_shared": 14
+          }
+        },
+        "first_restored": [
+          13389
+        ],
+        "first_newly_wrong": [
+          12717
+        ],
+        "restored": 12,
+        "newly_wrong": 9,
+        "comparison_rows_sha256": "c4ba852231738b148099385618563a8e447363f01bd19742effb7efff12631c0"
+      },
+      "010": {
+        "refreshes": 83302,
+        "reference_sha256": "dc15e976cb0009bc8d7333563983d67717b29d739ac2313d7637ae368fbe7c68",
+        "by_stage": {
+          "1": {
+            "reference": 12399,
+            "development_shared": 12399,
+            "development_exact": 12085,
+            "worker_shared": 12399,
+            "worker_exact": 12085,
+            "preexisting_exact_lost": 0,
+            "new_exact": 0,
+            "image_changes_during_shared": 13
+          },
+          "2": {
+            "reference": 14217,
+            "development_shared": 14217,
+            "development_exact": 13856,
+            "worker_shared": 14217,
+            "worker_exact": 13855,
+            "preexisting_exact_lost": 1,
+            "new_exact": 0,
+            "image_changes_during_shared": 31
+          },
+          "3": {
+            "reference": 16296,
+            "development_shared": 16296,
+            "development_exact": 16000,
+            "worker_shared": 16296,
+            "worker_exact": 16002,
+            "preexisting_exact_lost": 2,
+            "new_exact": 4,
+            "image_changes_during_shared": 19
+          },
+          "4": {
+            "reference": 13577,
+            "development_shared": 13577,
+            "development_exact": 13259,
+            "worker_shared": 13577,
+            "worker_exact": 13260,
+            "preexisting_exact_lost": 0,
+            "new_exact": 1,
+            "image_changes_during_shared": 16
+          },
+          "5": {
+            "reference": 12862,
+            "development_shared": 5610,
+            "development_exact": 4797,
+            "worker_shared": 5614,
+            "worker_exact": 4815,
+            "preexisting_exact_lost": 1,
+            "new_exact": 19,
+            "image_changes_during_shared": 508
+          },
+          "6": {
+            "reference": 10686,
+            "development_shared": 0,
+            "development_exact": 0,
+            "worker_shared": 0,
+            "worker_exact": 0,
+            "preexisting_exact_lost": 0,
+            "new_exact": 0,
+            "image_changes_during_shared": 0
+          }
+        },
+        "first_restored": [
+          34965
+        ],
+        "first_newly_wrong": [
+          18580
+        ],
+        "restored": 24,
+        "newly_wrong": 4,
+        "comparison_rows_sha256": "ad8ecf80407d99a73e1d40e35d6f7ce72a42e44ce5353359af7cf54cd91b1c28"
+      }
+    }
+  },
+  "sorter_only_trial": {
+    "linux": "3623a54dff8a42c81eafb71adf52733c8e69513adeb41f257b40e9e2ebbbf1b8",
+    "award_results": {
+      "004": {
+        "binary": "3623a54dff8a42c81eafb71adf52733c8e69513adeb41f257b40e9e2ebbbf1b8",
+        "awards": {
+          "original": 32893,
+          "native": 32893,
+          "exact_at_same_ordinal": 32893,
+          "consecutive_exact": 32893,
+          "first_difference": null
+        },
+        "score": 1619490,
+        "outcome": "credit ended",
+        "end": 84306,
+        "stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "010": {
+        "binary": "3623a54dff8a42c81eafb71adf52733c8e69513adeb41f257b40e9e2ebbbf1b8",
+        "awards": {
+          "original": 35279,
+          "native": 27202,
+          "exact_at_same_ordinal": 27123,
+          "consecutive_exact": 27118,
+          "first_difference": {
+            "award": 27119,
+            "original": [
+              64733,
+              10,
+              1479070
+            ],
+            "native": [
+              64734,
+              10,
+              1479070
+            ]
+          }
+        },
+        "diagnostic": [],
+        "tested": "010",
+        "clocks": 0,
+        "score": 1479900,
+        "outcome": "credit ended",
+        "end": 65222,
+        "stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "refreshes": 83302,
+        "stage5_first": {
+          "tick": [
+            64731,
+            5115,
+            5114
+          ],
+          "pad": [
+            64731,
+            129,
+            128
+          ],
+          "x": [
+            64731,
+            4277459456,
+            4277852672
+          ],
+          "score": [
+            64733,
+            1479070,
+            1479060
+          ],
+          "y": [
+            64801,
+            9159168,
+            9437184
+          ],
+          "scene": [
+            65218,
+            1538,
+            1542
+          ],
+          "stage": [
+            66851,
+            4,
+            0
+          ],
+          "ships": [
+            66851,
+            512,
+            258
+          ]
+        }
+      },
+      "025": {
+        "binary": "3623a54dff8a42c81eafb71adf52733c8e69513adeb41f257b40e9e2ebbbf1b8",
+        "awards": {
+          "original": 47147,
+          "native": 27776,
+          "exact_at_same_ordinal": 27515,
+          "consecutive_exact": 27515,
+          "first_difference": {
+            "award": 27516,
+            "original": [
+              64093,
+              10,
+              1831540
+            ],
+            "native": [
+              64091,
+              10,
+              1831540
+            ]
+          }
+        },
+        "diagnostic": [],
+        "tested": "025",
+        "clocks": 0,
+        "score": 1844100,
+        "outcome": "credit ended",
+        "end": 65254,
+        "stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "refreshes": 108568,
+        "stage5_first": {
+          "tick": [
+            64090,
+            5170,
+            5171
+          ],
+          "pad": [
+            64090,
+            160,
+            161
+          ],
+          "x": [
+            64090,
+            4282970368,
+            4282738688
+          ],
+          "y": [
+            64090,
+            6425344,
+            6193664
+          ],
+          "score": [
+            64091,
+            1831530,
+            1831550
+          ],
+          "scene": [
+            65250,
+            1538,
+            1542
+          ],
+          "stage": [
+            66883,
+            4,
+            0
+          ],
+          "ships": [
+            66883,
+            768,
+            258
+          ]
+        }
+      }
+    },
+    "sampled_pictures": {
+      "3207": false,
+      "10910": true,
+      "20142": true,
+      "46390": false,
+      "46571": false,
+      "46587": true,
+      "58824": true,
+      "64090": true,
+      "64091": false
+    },
+    "first_known_regression": 46571
+  },
+  "original_display_wait_observations": {
+    "JUET": {
+      "5167": {
+        "post_slave_sort": -7682,
+        "master_sort": -7558,
+        "master_sort_return": 5071,
+        "master_completion_read": 5098,
+        "guest_display_wait": 13933,
+        "master_sort_duration": 12629,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5168": {
+        "post_slave_sort": 6315,
+        "master_sort": 6445,
+        "master_sort_return": 18352,
+        "master_completion_read": 18379,
+        "guest_display_wait": 27190,
+        "master_sort_duration": 11907,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5169": {
+        "post_slave_sort": 4393,
+        "master_sort": 4517,
+        "master_sort_return": 16440,
+        "master_completion_read": 16467,
+        "guest_display_wait": 25279,
+        "master_sort_duration": 11923,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5170": {
+        "post_slave_sort": -20398,
+        "master_sort": -20274,
+        "master_sort_return": -8580,
+        "master_completion_read": -8553,
+        "guest_display_wait": 664,
+        "master_sort_duration": 11694,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5171": {
+        "post_slave_sort": -20772,
+        "master_sort": -20641,
+        "master_sort_return": -8823,
+        "master_completion_read": -8796,
+        "guest_display_wait": 609,
+        "master_sort_duration": 11818,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5172": {
+        "post_slave_sort": -24829,
+        "master_sort": -24699,
+        "master_sort_return": -13072,
+        "master_completion_read": -13045,
+        "guest_display_wait": -4477,
+        "master_sort_duration": 11627,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5173": {
+        "post_slave_sort": -1317,
+        "master_sort": -1193,
+        "master_sort_return": 11756,
+        "master_completion_read": 11783,
+        "guest_display_wait": 20619,
+        "master_sort_duration": 12949,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5174": {
+        "post_slave_sort": -16695,
+        "master_sort": -16563,
+        "master_sort_return": -4942,
+        "master_completion_read": -4915,
+        "guest_display_wait": 4334,
+        "master_sort_duration": 11621,
+        "secondary_pc_at_master_completion_read": "605eec0"
+      },
+      "5175": {
+        "post_slave_sort": -16813,
+        "master_sort": -16683,
+        "master_sort_return": -4997,
+        "master_completion_read": -4970,
+        "guest_display_wait": 4364,
+        "master_sort_duration": 11686,
+        "secondary_pc_at_master_completion_read": "605eec0"
+      },
+      "5176": {
+        "post_slave_sort": -27856,
+        "master_sort": -27732,
+        "master_sort_return": -16217,
+        "master_completion_read": -16190,
+        "guest_display_wait": -7766,
+        "master_sort_duration": 11515,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5177": {
+        "post_slave_sort": 3956,
+        "master_sort": 4080,
+        "master_sort_return": 15944,
+        "master_completion_read": 15971,
+        "guest_display_wait": 24783,
+        "master_sort_duration": 11864,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5178": {
+        "post_slave_sort": 6819,
+        "master_sort": 6952,
+        "master_sort_return": 18610,
+        "master_completion_read": 18637,
+        "guest_display_wait": 27149,
+        "master_sort_duration": 11658,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5179": {
+        "post_slave_sort": 862,
+        "master_sort": 986,
+        "master_sort_return": 12732,
+        "master_completion_read": 12759,
+        "guest_display_wait": 21454,
+        "master_sort_duration": 11746,
+        "secondary_pc_at_master_completion_read": "605eec2"
+      },
+      "5180": {
+        "post_slave_sort": -9093,
+        "master_sort": -8969,
+        "master_sort_return": 3408,
+        "master_completion_read": 3435,
+        "guest_display_wait": 12050,
+        "master_sort_duration": 12377,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5181": {
+        "post_slave_sort": 10672,
+        "master_sort": 10802,
+        "master_sort_return": 22745,
+        "master_completion_read": 22772,
+        "guest_display_wait": 31639,
+        "master_sort_duration": 11943,
+        "secondary_pc_at_master_completion_read": "605eec4"
+      },
+      "5182": {
+        "post_slave_sort": -16359,
+        "master_sort": -16227,
+        "master_sort_return": -4758,
+        "master_completion_read": -4731,
+        "guest_display_wait": 4331,
+        "master_sort_duration": 11469,
+        "secondary_pc_at_master_completion_read": "605eec2"
+      }
+    },
+    "development": {
+      "5167": {
+        "post_slave_sort": -6884,
+        "master_sort": -6758,
+        "master_sort_return": 5177,
+        "master_completion_read": 5212,
+        "guest_display_wait": 13757,
+        "master_sort_duration": 11936
+      },
+      "5168": {
+        "post_slave_sort": 5315,
+        "master_sort": 5441,
+        "master_sort_return": 16735,
+        "master_completion_read": 16769,
+        "guest_display_wait": 25337,
+        "master_sort_duration": 11294
+      },
+      "5169": {
+        "post_slave_sort": 5407,
+        "master_sort": 5533,
+        "master_sort_return": 16827,
+        "master_completion_read": 16861,
+        "guest_display_wait": 25418,
+        "master_sort_duration": 11294
+      },
+      "5170": {
+        "post_slave_sort": -20847,
+        "master_sort": -20733,
+        "master_sort_return": -9645,
+        "master_completion_read": -9610,
+        "guest_display_wait": -1260,
+        "master_sort_duration": 11088
+      },
+      "5171": {
+        "post_slave_sort": -20469,
+        "master_sort": -20355,
+        "master_sort_return": -9095,
+        "master_completion_read": -9072,
+        "guest_display_wait": -504,
+        "master_sort_duration": 11260
+      },
+      "5172": {
+        "post_slave_sort": -25521,
+        "master_sort": -25406,
+        "master_sort_return": -14341,
+        "master_completion_read": -14318,
+        "guest_display_wait": -5991,
+        "master_sort_duration": 11065
+      },
+      "5173": {
+        "post_slave_sort": 916,
+        "master_sort": 1031,
+        "master_sort_return": 12359,
+        "master_completion_read": 12394,
+        "guest_display_wait": 20996,
+        "master_sort_duration": 11329
+      },
+      "5174": {
+        "post_slave_sort": -18614,
+        "master_sort": -18488,
+        "master_sort_return": -7423,
+        "master_completion_read": -7388,
+        "guest_display_wait": 1649,
+        "master_sort_duration": 11065
+      },
+      "5175": {
+        "post_slave_sort": -19003,
+        "master_sort": -18889,
+        "master_sort_return": -7743,
+        "master_completion_read": -7720,
+        "guest_display_wait": 1420,
+        "master_sort_duration": 11145
+      },
+      "5176": {
+        "post_slave_sort": -28499,
+        "master_sort": -28373,
+        "master_sort_return": -17434,
+        "master_completion_read": -17411,
+        "guest_display_wait": -9221,
+        "master_sort_duration": 10939
+      },
+      "5177": {
+        "post_slave_sort": -8007,
+        "master_sort": -7881,
+        "master_sort_return": 4032,
+        "master_completion_read": 4055,
+        "guest_display_wait": 12485,
+        "master_sort_duration": 11913
+      },
+      "5178": {
+        "post_slave_sort": 3471,
+        "master_sort": 3597,
+        "master_sort_return": 14639,
+        "master_completion_read": 14673,
+        "guest_display_wait": 22943,
+        "master_sort_duration": 11042
+      },
+      "5179": {
+        "post_slave_sort": -1764,
+        "master_sort": -1649,
+        "master_sort_return": 10263,
+        "master_completion_read": 10286,
+        "guest_display_wait": 18717,
+        "master_sort_duration": 11913
+      },
+      "5180": {
+        "post_slave_sort": -10756,
+        "master_sort": -10641,
+        "master_sort_return": 1191,
+        "master_completion_read": 1214,
+        "guest_display_wait": 9507,
+        "master_sort_duration": 11833
+      },
+      "5181": {
+        "post_slave_sort": -1157,
+        "master_sort": -1031,
+        "master_sort_return": 10928,
+        "master_completion_read": 10951,
+        "guest_display_wait": 19450,
+        "master_sort_duration": 11959
+      },
+      "5182": {
+        "post_slave_sort": -21523,
+        "master_sort": -21409,
+        "master_sort_return": -10504,
+        "master_completion_read": -10481,
+        "guest_display_wait": -2302,
+        "master_sort_duration": 10905
+      }
+    },
+    "worker": {
+      "5167": {
+        "post_slave_sort": -6884,
+        "master_sort": -6747,
+        "master_sort_return": 5395,
+        "master_completion_read": 5429,
+        "guest_display_wait": 13975,
+        "master_sort_duration": 12142
+      },
+      "5168": {
+        "post_slave_sort": 5315,
+        "master_sort": 5441,
+        "master_sort_return": 16953,
+        "master_completion_read": 16976,
+        "guest_display_wait": 25555,
+        "master_sort_duration": 11512
+      },
+      "5169": {
+        "post_slave_sort": 5407,
+        "master_sort": 5533,
+        "master_sort_return": 17044,
+        "master_completion_read": 17067,
+        "guest_display_wait": 25647,
+        "master_sort_duration": 11512
+      },
+      "5170": {
+        "post_slave_sort": -20847,
+        "master_sort": -20721,
+        "master_sort_return": -9427,
+        "master_completion_read": -9404,
+        "guest_display_wait": -1042,
+        "master_sort_duration": 11294
+      },
+      "5171": {
+        "post_slave_sort": -20469,
+        "master_sort": -20343,
+        "master_sort_return": -8889,
+        "master_completion_read": -8866,
+        "guest_display_wait": -298,
+        "master_sort_duration": 11455
+      },
+      "5172": {
+        "post_slave_sort": -25521,
+        "master_sort": -25395,
+        "master_sort_return": -14158,
+        "master_completion_read": -14123,
+        "guest_display_wait": -5807,
+        "master_sort_duration": 11237
+      },
+      "5173": {
+        "post_slave_sort": 916,
+        "master_sort": 1054,
+        "master_sort_return": 12577,
+        "master_completion_read": 12600,
+        "guest_display_wait": 21202,
+        "master_sort_duration": 11523
+      },
+      "5174": {
+        "post_slave_sort": -18820,
+        "master_sort": -18682,
+        "master_sort_return": -7434,
+        "master_completion_read": -7411,
+        "guest_display_wait": 1638,
+        "master_sort_duration": 11248
+      },
+      "5175": {
+        "post_slave_sort": -19015,
+        "master_sort": -18889,
+        "master_sort_return": -7549,
+        "master_completion_read": -7526,
+        "guest_display_wait": 1615,
+        "master_sort_duration": 11340
+      },
+      "5176": {
+        "post_slave_sort": -28499,
+        "master_sort": -28361,
+        "master_sort_return": -17239,
+        "master_completion_read": -17205,
+        "guest_display_wait": -9015,
+        "master_sort_duration": 11122
+      },
+      "5177": {
+        "post_slave_sort": -8007,
+        "master_sort": -7881,
+        "master_sort_return": 4215,
+        "master_completion_read": 4238,
+        "guest_display_wait": 12669,
+        "master_sort_duration": 12096
+      },
+      "5178": {
+        "post_slave_sort": 3482,
+        "master_sort": 3608,
+        "master_sort_return": 14857,
+        "master_completion_read": 14879,
+        "guest_display_wait": 23161,
+        "master_sort_duration": 11248
+      },
+      "5179": {
+        "post_slave_sort": -1844,
+        "master_sort": -1718,
+        "master_sort_return": 10641,
+        "master_completion_read": 10676,
+        "guest_display_wait": 19118,
+        "master_sort_duration": 12359
+      },
+      "5180": {
+        "post_slave_sort": -10767,
+        "master_sort": -10653,
+        "master_sort_return": 1386,
+        "master_completion_read": 1409,
+        "guest_display_wait": 9702,
+        "master_sort_duration": 12039
+      },
+      "5181": {
+        "post_slave_sort": -1237,
+        "master_sort": -1111,
+        "master_sort_return": 11329,
+        "master_completion_read": 11363,
+        "guest_display_wait": 19862,
+        "master_sort_duration": 12440
+      },
+      "5182": {
+        "post_slave_sort": -21523,
+        "master_sort": -21397,
+        "master_sort_return": -10321,
+        "master_completion_read": -10298,
+        "guest_display_wait": -2119,
+        "master_sort_duration": 11077
+      }
+    }
+  },
+  "original_and_native_interrupt_budget": {
+    "scope": "One guest update from the previous VBlank-out dispatch. The observer removes only intervals between 0600202c vector dispatch and its corresponding 06002052 return. Exception entry and exit still count toward the unclassified time.",
+    "original": [
+      {
+        "vector": "104",
+        "start": 0,
+        "duration": 482
+      },
+      {
+        "vector": "11c",
+        "start": 8925,
+        "duration": 607
+      },
+      {
+        "vector": "12c",
+        "start": 33300,
+        "duration": 284
+      },
+      {
+        "vector": "11c",
+        "start": 373764,
+        "duration": 2801
+      },
+      {
+        "vector": "100",
+        "start": 409544,
+        "duration": 6170
+      },
+      {
+        "vector": "12c",
+        "start": 474963,
+        "duration": 284
+      },
+      {
+        "vector": "12c",
+        "start": 478257,
+        "duration": 166
+      },
+      {
+        "vector": "104",
+        "start": 478681,
+        "duration": 524
+      }
+    ],
+    "port": [
+      {
+        "vector": "104",
+        "start": 0,
+        "duration": 481
+      },
+      {
+        "vector": "11c",
+        "start": 1821,
+        "duration": 607
+      },
+      {
+        "vector": "11c",
+        "start": 4742,
+        "duration": 2726
+      },
+      {
+        "vector": "12c",
+        "start": 37101,
+        "duration": 286
+      },
+      {
+        "vector": "100",
+        "start": 409489,
+        "duration": 6105
+      },
+      {
+        "vector": "12c",
+        "start": 473783,
+        "duration": 275
+      },
+      {
+        "vector": "12c",
+        "start": 477036,
+        "duration": 160
+      }
+    ],
+    "anchors": {
+      "master_sort_call": {
+        "guest_pc": "6059156",
+        "JUET_total": 458407,
+        "port_total": 457930,
+        "JUET_outside_irq": 448063,
+        "port_outside_irq": 447724,
+        "port_minus_JUET_outside_irq": -339
+      },
+      "master_sort_done": {
+        "guest_pc": "605915c",
+        "JUET_total": 470101,
+        "port_total": 469018,
+        "JUET_outside_irq": 459757,
+        "port_outside_irq": 458812,
+        "port_minus_JUET_outside_irq": -945
+      },
+      "last_dma_routine": {
+        "guest_pc": "605ed3a",
+        "JUET_total": 478471,
+        "port_total": 477242,
+        "JUET_outside_irq": 467677,
+        "port_outside_irq": 466601,
+        "port_minus_JUET_outside_irq": -1076
+      },
+      "wait": {
+        "guest_pc": "605d9ca",
+        "JUET_total": 479345,
+        "port_total": 477403,
+        "JUET_outside_irq": 468027,
+        "port_outside_irq": 466761,
+        "port_minus_JUET_outside_irq": -1266
+      }
+    },
+    "largest_interval_changes": [
+      [
+        1089,
+        "60155e4",
+        "605ed3a"
+      ],
+      [
+        -606,
+        "6059156",
+        "605915c"
+      ],
+      [
+        -239,
+        "6058dd4",
+        "6010480"
+      ],
+      [
+        -199,
+        "605ed68",
+        "605d9ca"
+      ],
+      [
+        193,
+        "6058dd4",
+        "6010480"
+      ],
+      [
+        -165,
+        "600c0c0",
+        "6058dd4"
+      ],
+      [
+        -162,
+        "6010480",
+        "600c1fc"
+      ],
+      [
+        156,
+        "6010480",
+        "600c0c0"
+      ],
+      [
+        -151,
+        "604b8c4",
+        "6005fe4"
+      ],
+      [
+        -145,
+        "60155e4",
+        "605ed3a"
+      ],
+      [
+        140,
+        "605ed3a",
+        "60155e4"
+      ],
+      [
+        -121,
+        "6058dd4",
+        "6010480"
+      ]
+    ],
+    "matched_calls": 3333
+  },
+  "single_display_wait_diagnostics": {
+    "0": {
+      "binary": "6c8d6e3739ca027a58fa9edbc9f7455056015515e49e8a4ec753c35c9209bab5",
+      "awards": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "diagnostic": [
+        "WAIT_DIAGNOSTIC 0 29150505902 29150505902"
+      ],
+      "tested": "025",
+      "clocks": 0,
+      "score": 1844100,
+      "outcome": "credit ended",
+      "end": 65254,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "refreshes": 108568,
+      "stage5_first": {
+        "tick": [
+          64090,
+          5170,
+          5171
+        ],
+        "pad": [
+          64090,
+          160,
+          161
+        ],
+        "x": [
+          64090,
+          4282970368,
+          4282738688
+        ],
+        "y": [
+          64090,
+          6425344,
+          6193664
+        ],
+        "score": [
+          64091,
+          1831530,
+          1831550
+        ],
+        "scene": [
+          65250,
+          1538,
+          1542
+        ],
+        "stage": [
+          66883,
+          4,
+          0
+        ],
+        "ships": [
+          66883,
+          768,
+          258
+        ]
+      }
+    },
+    "606": {
+      "binary": "6c8d6e3739ca027a58fa9edbc9f7455056015515e49e8a4ec753c35c9209bab5",
+      "awards": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "diagnostic": [
+        "WAIT_DIAGNOSTIC 606 29150505902 29150506508"
+      ],
+      "tested": "025",
+      "clocks": 606,
+      "score": 1844100,
+      "outcome": "credit ended",
+      "end": 65254,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "refreshes": 108568,
+      "stage5_first": {
+        "tick": [
+          64090,
+          5170,
+          5171
+        ],
+        "pad": [
+          64090,
+          160,
+          161
+        ],
+        "x": [
+          64090,
+          4282970368,
+          4282738688
+        ],
+        "y": [
+          64090,
+          6425344,
+          6193664
+        ],
+        "score": [
+          64091,
+          1831530,
+          1831550
+        ],
+        "scene": [
+          65250,
+          1538,
+          1542
+        ],
+        "stage": [
+          66883,
+          4,
+          0
+        ],
+        "ships": [
+          66883,
+          768,
+          258
+        ]
+      }
+    },
+    "1065": {
+      "binary": "6c8d6e3739ca027a58fa9edbc9f7455056015515e49e8a4ec753c35c9209bab5",
+      "awards": {
+        "original": 47147,
+        "native": 27776,
+        "exact_at_same_ordinal": 27515,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64091,
+            10,
+            1831540
+          ]
+        }
+      },
+      "diagnostic": [
+        "WAIT_DIAGNOSTIC 1065 29150505902 29150506967"
+      ],
+      "tested": "025",
+      "clocks": 1065,
+      "score": 1844100,
+      "outcome": "credit ended",
+      "end": 65254,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "refreshes": 108568,
+      "stage5_first": {
+        "tick": [
+          64090,
+          5170,
+          5171
+        ],
+        "pad": [
+          64090,
+          160,
+          161
+        ],
+        "x": [
+          64090,
+          4282970368,
+          4282738688
+        ],
+        "y": [
+          64090,
+          6425344,
+          6193664
+        ],
+        "score": [
+          64091,
+          1831530,
+          1831550
+        ],
+        "scene": [
+          65250,
+          1538,
+          1542
+        ],
+        "stage": [
+          66883,
+          4,
+          0
+        ],
+        "ships": [
+          66883,
+          768,
+          258
+        ]
+      }
+    },
+    "1400": {
+      "binary": "6c8d6e3739ca027a58fa9edbc9f7455056015515e49e8a4ec753c35c9209bab5",
+      "awards": {
+        "original": 47147,
+        "native": 27724,
+        "exact_at_same_ordinal": 27516,
+        "consecutive_exact": 27515,
+        "first_difference": {
+          "award": 27516,
+          "original": [
+            64093,
+            10,
+            1831540
+          ],
+          "native": [
+            64092,
+            10,
+            1831540
+          ]
+        }
+      },
+      "diagnostic": [
+        "WAIT_DIAGNOSTIC 1400 29150505902 29150507921"
+      ],
+      "tested": "025",
+      "clocks": 1400,
+      "score": 1845580,
+      "outcome": "credit ended",
+      "end": 65134,
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "refreshes": 108568,
+      "stage5_first": {
+        "score": [
+          64092,
+          1831530,
+          1831550
+        ],
+        "tick": [
+          64092,
+          5171,
+          5172
+        ],
+        "pad": [
+          64092,
+          161,
+          160
+        ],
+        "x": [
+          64092,
+          4282738688,
+          4282507008
+        ],
+        "y": [
+          64092,
+          6193664,
+          5961984
+        ],
+        "scene": [
+          65130,
+          1538,
+          1542
+        ],
+        "stage": [
+          66763,
+          4,
+          0
+        ],
+        "ships": [
+          66763,
+          768,
+          258
+        ]
+      }
+    }
+  },
+  "two_display_wait_diagnostic": {
+    "binary": "df2e986ab837e57237b29306e5a50d00dc8f6c4841d7ea80b2bffca584b8db1f",
+    "refreshes": 108568,
+    "awards": {
+      "original": 47147,
+      "native": 28740,
+      "exact_at_same_ordinal": 28074,
+      "consecutive_exact": 28070,
+      "first_difference": {
+        "award": 28071,
+        "original": [
+          64841,
+          10,
+          1843070
+        ],
+        "native": [
+          64838,
+          10,
+          1843070
+        ]
+      }
+    },
+    "end": 67402,
+    "score": 1852730,
+    "outcome": "credit ended",
+    "stage5_first": {
+      "tick": [
+        64831,
+        5888,
+        5889
+      ],
+      "x": [
+        64831,
+        4285515008,
+        4285187328
+      ],
+      "pad": [
+        64832,
+        129,
+        128
+      ],
+      "score": [
+        64838,
+        1843060,
+        1843070
+      ],
+      "y": [
+        65005,
+        9437184,
+        10616832
+      ],
+      "scene": [
+        67398,
+        1538,
+        1542
+      ],
+      "stage": [
+        69031,
+        4,
+        0
+      ],
+      "ships": [
+        69031,
+        768,
+        258
+      ]
+    }
+  },
+  "third_wait_after_recovery": {
+    "scope": "Third disagreement after the two isolated Stage 5 wait interventions. Times are signed SH-2 clocks relative to the nearest VBlank-out interrupt. The reference probe reproduced all 806 surrounding RGB images and field-end scores. A checkpoint probe of the two-intervention build reproduced the same first split at 64,831 as its independent power-on replay.",
+    "update": 5888,
+    "refresh": 64831,
+    "JUET": {
+      "sort_start": -14687,
+      "sort_end": -5139,
+      "wait_entry": 1769
+    },
+    "pair_diagnostic": {
+      "sort_start": -16540,
+      "sort_end": -7468,
+      "wait_entry": -1489
+    }
+  },
+  "cold_diagnostic_scope": "Only the diagnostic builds changed master timing on the designated update(s). They never supply the gameplay or ending parity counts.",
+  "first_text_difference": "The controller intervention at refresh 3,207 is still diagnostic. The ordinary builds use the default controller schedule.",
+  "new_004_picture_reference": {
+    "reference": "JUET 960821",
+    "core": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+    "rom": "96e3369f56c433d7099f8367f3cc4caa3a162d9deb4c4f88f65fc420a74d2520",
+    "bios": "ac778ec04aaa4df296d30743536da3de31281f8ae5c94d7be433dcc84e25d85b",
+    "tape": "983a25ea25c480f76ecb6cf89f3f8a3a003907aaa1c8c5aa5e55826593c8db10",
+    "settings": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+    "previous_ram_reference": "a00c429c985f9f3932adaf084d601129116d3c3ef1417e1ba640997b882050f6",
+    "fields": "b8b9428e3dfdb665bd0e970f326719d7812bc746dbd019405210071a215c70aa",
+    "refreshes": 84366,
+    "matching_ram_rows": 84366,
+    "gameplay": 81101,
+    "rgb_rows": 81867,
+    "first_rgb": 2500,
+    "score": 1619490,
+    "terminal": 84306
+  },
+  "resources": {
+    "cpu_quota": 14,
+    "memory_limit_bytes": 9663676416,
+    "reported_cgroup_lifetime_peak_bytes": 8952950784,
+    "oom_kills_at_recovery": 0,
+    "host_vm_swap_at_recovery_mib": [
+      4095,
+      4096
+    ],
+    "incident": "An experimental worker queue grew between callbacks when its entry filter used the sorter address instead of the posted wrapper address. Three experimental processes were stopped through the guest console. Docker recovered with the same container and quota. The corrected trials had a separate worker queue per posted job and a 1 GiB process address-space limit for the Linux captures. Host-wide swap pressure was observed; the measurements do not establish its sole cause."
+  }
+}

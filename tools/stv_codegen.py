@@ -81,11 +81,45 @@ class FirmwareBody(ShipBody):
             # four loads so the translated SH-2 can take the interrupt mid-copy.
             loop = next(i for pc, i, kind in self.locations if pc == 0x060534AA and kind == "insn")
             lines[loop] = "    if (count_cycles) stv_timing::poll_copy_dma(); " + lines[loop].lstrip()
-        if self.img.base == 0x06004000 and self.f.entry in (0x06004790, 0x0600D9BC):
-            # The ring decoder and SGL texture catalog execute before the stage counter starts.
+        if self.img.base == 0x06004000 and self.f.entry in (0x0600472C, 0x06004790, 0x0600D9BC):
+            # Pilot selection blocks on both artwork decoders. Their cache and bus
+            # traffic determines which refresh presents the first animated picture.
+            precise_load = {
+                0x0600472C: "ld16(0x0608da80u) == 0x0a00",
+                0x06004790: "ld16(0x0608da80u) == 0x0a00 || stv_timing::stage_loading()",
+                0x0600D9BC: "stv_timing::stage_loading()",
+            }[self.f.entry]
             lines[1:1] = ["    terra_timing::CombatLoop loading;",
-                          "    if (!terra_timing::combat_active && stv_timing::stage_loading()) loading.select(c, true);"]
+                          f"    if (!terra_timing::combat_active && ({precise_load})) loading.select(c, true);"]
             self.locations = [(address, line + 2, kind) for address, line, kind in self.locations]
+        if self.img.base == 0x06004000 and self.f.entry == 0x0605EE9A:
+            for pc, i, kind in self.locations:
+                if kind != "insn":
+                    continue
+                if pc == 0x0605EEC0:
+                    lines[i] = "    if (c.cpu) { sh2_issue::finish_slave_sort(); count_cycles = false; } " + lines[i].lstrip()
+                elif pc == 0x0605EECA:
+                    lines[i] = ("    if (c.cpu && terra_timing::combat_active && ld32(0x260788dcu) == 0x0605929cu) "
+                                "{ count_cycles = true; sh2_issue::begin_slave_sort(); } " + lines[i].lstrip())
+        if self.img.base == 0x06004000 and self.f.entry == 0x0605EEFE:
+            # The master waits in a separate translated function from the worker.
+            # Its status read can complete only after the secondary retires the sort.
+            i = next(i for pc, i, kind in self.locations if pc == 0x0605EF04 and kind == "insn")
+            lines[i] = ("    if (count_cycles && (c.r[2] & 0x80) && !sh2_issue::slave_ready()) "
+                        "c.r[2] &= ~0x80u; " + lines[i].lstrip())
+        if self.img.base == 0x06004000 and self.f.entry == 0x0605377C:
+            for pc, i, kind in self.locations:
+                if kind != "insn":
+                    continue
+                if pc == 0x0605377C:
+                    lines[i] = ("    const bool sample = !count_cycles && !c.cpu && !terra_timing::fast_combat && "
+                                "stv_timing::sound_ram(c.r[4]) && (c.r[5] & 0xfe000000u) == 0x22000000u; "
+                                "const uint64_t period = sample ? onchip_phi_ns(24ull << 16) : 0; " + lines[i].lstrip())
+                elif pc in (0x06053790, 0x060537B0):
+                    lines[i] = lines[i].replace("if (stv_timing::cartridge_to_sound_ram(c))",
+                                                "if (sample) retire_sample(c,period); else if (stv_timing::cartridge_to_sound_ram(c))")
+                elif pc in (0x06053798, 0x060537B6):
+                    lines[i] = lines[i].replace("terra_timing::branch_poll(c);", "if (!sample) terra_timing::branch_poll(c);")
         add_state_continuations(self, lines, True)
         return lines
 

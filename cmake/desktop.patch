@@ -425,7 +425,7 @@
          if (target < 0) state_fail("VDP1 was drawing a frame in between");
          g_target = g_fb[target];
          g_hi_target = hi_target < 0 ? nullptr : g_hi[hi_target];
-@@ -714,4 +691,12 @@
+@@ -714,4 +691,15 @@
      s(g_dil), s(g_draw_fb), s(g_reg), s(g_change_pending), s(g_erase_pending), s(g_erase_field), s(g_drawing);
      s(g_draw_end), s(g_frame_changes), s(g_draws);
      s(g_sys_x), s(g_sys_y), s(g_ux0), s(g_uy0), s(g_ux1), s(g_uy1), s(g_local_x), s(g_local_y), s(g_fb8);
@@ -438,6 +438,9 @@
 +        // Earlier versions completed all commands before saving the pending end interrupt.
 +        command_address = list_done;
 +    }
++#ifdef TERRA_RASTER_ROWS
++    quad_state(s);
++#endif
 +}
 --- a/host.cpp
 +++ b/host.cpp
