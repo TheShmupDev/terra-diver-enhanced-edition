@@ -1,6 +1,5 @@
 #pragma once
 #include "replay_board.h"
-#include "../src/desktop/score_notice.h"
 #include <filesystem>
 #include <string>
 
@@ -19,7 +18,6 @@ struct PilotLink {
 };
 PilotLink begin_pilot_link(std::filesystem::path home);
 PilotLink check_pilot_link(std::filesystem::path home, std::string code);
-score_notice::Notice fetch_score_placement(const std::string& id);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);
 ReplayTransfer submit_pending_score(std::filesystem::path path, std::filesystem::path settings_file);
 std::filesystem::path online_replay_path(const OnlineRun& run, const std::filesystem::path& home);

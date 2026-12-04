@@ -18,17 +18,21 @@ struct Notice {
     std::string text;
 };
 
-inline Notice pending(uint32_t points) {
+// The first line carries this credit's total, even if the pilot's previous best stays on the board.
+inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
     std::string score = std::to_string(points);
     for (int i = int(score.size()) - 3; i > 0; i -= 3) score.insert(size_t(i), ",");
-    return {Icon::Pending, score + " points"};
+    if (!place) return {Icon::Place, score + " points\nRank unavailable"};
+    const unsigned gain = previous > place ? previous - place : 0;
+    const std::string movement = !previous ? "First entry for this ship" : !gain ? "0 places gained" :
+        "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places");
+    return {gain ? Icon::Gain : Icon::Place, score + " points\n#" + std::to_string(place) + " · " + movement};
 }
 
-inline std::string_view pending_points(std::string_view text) {
-    // Earlier launchers appended a verification sentence after the points.
-    const auto end = text.find(" points");
-    if (end == text.npos || !end || text.substr(0, end).find_first_not_of("0123456789,") != text.npos) return {};
-    return text.substr(0, end);
+inline Notice with_run_details(Notice notice, bool enhanced, bool arcade, unsigned difficulty) {
+    notice.text += enhanced ? "\nEnhanced Edition" : arcade ? "\nST-V Arcade" : "\nSega Saturn";
+    if (difficulty >= 1 && difficulty <= 8) notice.text += " · Difficulty " + std::to_string(difficulty);
+    return notice;
 }
 
 // Keep the unit and its punctuation with each highlighted number.
@@ -45,31 +49,24 @@ template<class Draw> inline void colored_numbers(std::string_view text, Draw dra
         text.remove_prefix(end);
     }
 }
-// A verified placement starts with "Verified at #3" and may have additional
-// clauses. Older launchers also use this wording in their plain-text notices.
-inline std::string_view take_rank(std::string_view& details, std::string_view prefix) {
-    constexpr std::string_view separator = " · ";
-    if (details.substr(0, prefix.size()) != prefix) return {};
-    const auto end = details.find_first_not_of("0123456789", prefix.size());
-    const auto rank = details.substr(prefix.size() - 1, end - (prefix.size() - 1));
-    if (rank.size() < 2 || rank.size() > 11 ||
-        (end != details.npos && details.substr(end, separator.size()) != separator)) return {};
-    details = end == details.npos ? std::string_view{} : details.substr(end + separator.size());
-    return rank;
-}
-
 struct Presentation {
     std::string_view heading, number, details;
+    std::string_view rank{}, subtitle{};
 };
 
 inline Presentation present(Icon icon, std::string_view text) {
-    if (auto rank = take_rank(text, "Estimated at #"); !rank.empty()) return {"EST. RANK", rank, text};
-    if (auto rank = take_rank(text, "Verified at #"); !rank.empty()) return {"RANK", rank, text};
-    if (icon == Icon::Pending) return {"SCORE", pending_points(text), {}};
-    if (icon == Icon::Upload) return {"HI-SCORE", {}, "Uploading score…"};
-    if (icon == Icon::Unranked) return {"HI-SCORE", {}, "No leaderboard place for this run."};
-    if (icon == Icon::Error && text == "Replay verification failed. This run did not earn a leaderboard place.")
-        return {"HI-SCORE", {}, "This score could not be ranked."};
+    constexpr std::string_view split = " points\n", separator = " · ";
+    const auto end = text.find(split);
+    if ((icon == Icon::Place || icon == Icon::Gain) && end != text.npos) {
+        const auto score = text.substr(0, end);
+        const auto body = text.substr(end + split.size());
+        const auto newline = body.find('\n');
+        const auto placement = body.substr(0, newline);
+        const auto subtitle = newline == body.npos ? std::string_view{} : body.substr(newline + 1);
+        const auto divider = placement.find(separator);
+        if (divider == placement.npos) return {"ONLINE LEADERBOARD", score, {}, "Unavailable", subtitle};
+        return {"ONLINE LEADERBOARD", score, placement.substr(divider + separator.size()), placement.substr(0, divider), subtitle};
+    }
     return {"HI-SCORE", {}, text};
 }
 
@@ -134,31 +131,19 @@ inline std::string_view glyph(Icon icon) {
         ".##......##."
         ".##########."
         "............";
+    case Icon::Gain:
     case Icon::Place: return
-        "..########.."
-        "############"
-        "##.######.##"
-        "##.######.##"
-        ".##.####.##."
+        "...######..."
+        ".##########."
+        ".#.######.#."
+        ".#..####..#."
         "..########.."
         "....####...."
         ".....##....."
         ".....##....."
+        ".....##....."
         "....####...."
-        "..########.."
-        "............";
-    case Icon::Gain: return
-        "............"
-        "......######"
-        "......######"
-        ".........###"
-        "........####"
-        "...##..##.##"
-        "..######..##"
-        ".###.##....."
-        "###........."
-        "##.........."
-        "............"
+        "...######..."
         "............";
     case Icon::Retry: return
         "....#####..."

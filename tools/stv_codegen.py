@@ -82,11 +82,11 @@ class FirmwareBody(ShipBody):
             loop = next(i for pc, i, kind in self.locations if pc == 0x060534AA and kind == "insn")
             lines[loop] = "    if (count_cycles) stv_timing::poll_copy_dma(); " + lines[loop].lstrip()
         if self.img.base == 0x06004000 and self.f.entry in (0x0600472C, 0x06004790, 0x0600D9BC):
-            # Pilot selection blocks on both artwork decoders. Their cache and bus
-            # traffic determines which refresh presents the first animated picture.
+            # Pilot selection blocks on both decoders. The ending also streams
+            # backdrops through the ring decoder between displayed credit pages.
             precise_load = {
                 0x0600472C: "ld16(0x0608da80u) == 0x0a00",
-                0x06004790: "ld16(0x0608da80u) == 0x0a00 || stv_timing::stage_loading()",
+                0x06004790: "ld8(0x0608da80u) == 5 || ld16(0x0608da80u) == 0x0a00 || stv_timing::stage_loading()",
                 0x0600D9BC: "stv_timing::stage_loading()",
             }[self.f.entry]
             lines[1:1] = ["    terra_timing::CombatLoop loading;",

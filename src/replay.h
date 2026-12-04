@@ -155,6 +155,7 @@ inline uint16_t last_score_scene = 0xffff;
 inline uint32_t best_score = 0, queued_score = 0;
 inline uint32_t new_local_score = 0;
 inline uint8_t best_ship = 0, new_local_ship = 0;
+inline uint8_t best_difficulty = 0, new_local_difficulty = 0;
 
 // Only automatic queue directories carry a local estimate. Legacy queues and
 // imported replay files can still be submitted for playback without one.
@@ -177,6 +178,14 @@ inline unsigned reported_ship(const fs::path& replay) {
     if (name.compare(0, 6, "score-") != 0 || end == name.npos || name.compare(end, 5, "-ship") != 0 ||
         end + 6 >= name.size() || name[end + 6] != '-' || name[end + 5] < '1' || name[end + 5] > '4') return 0;
     return unsigned(name[end + 5] - '0');
+}
+
+inline unsigned reported_difficulty(const fs::path& replay) {
+    const auto name = replay.parent_path().filename().string();
+    const auto tag = name.find("-level");
+    if (tag == name.npos || name.size() <= tag + 7 || name[tag + 7] != '-') return 0;
+    const auto digit = name[tag + 6];
+    return digit >= '1' && digit <= '8' ? unsigned(digit - '0') : 0;
 }
 
 inline bool valid_game_version(const std::string& value) {
@@ -205,10 +214,11 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
     tape.fields = field;
     const char* version = std::getenv("TERRA_GAME_VERSION");
     const auto version_tag = version && valid_game_version(version) ? std::string("-v") + version : "";
+    const auto level_tag = best_difficulty ? "-level" + std::to_string(best_difficulty) : "";
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     try {
         for (unsigned i = 0;; ++i) {
-            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-ship" + std::to_string(best_ship) + version_tag + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
+            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-ship" + std::to_string(best_ship) + level_tag + version_tag + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
             if (!fs::create_directory(folder)) continue;
             try {
                 write(folder / "run.tdr", tape);
@@ -218,6 +228,7 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
                 throw;
             }
             new_local_ship = best_ship;
+            new_local_difficulty = best_difficulty;
             new_local_score = queued_score = best_score;
             break;
         }
@@ -227,7 +238,7 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
 }
 
 inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8_t ship, uint16_t pad,
-                          uint32_t stage = 0, bool credit_ended = false) {
+                          uint32_t stage = 0, bool credit_ended = false, uint32_t difficulty_setting = UINT32_MAX) {
     const auto screen = scene >> 8;
     const bool start_screen = screen == 2 || (tape.arcade && (screen == 7 || screen == 12 || screen == 14 || screen == 15));
     if (start_screen && (last_score_scene >> 8) != screen) score_started = false;
@@ -255,6 +266,7 @@ inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8
             if (score_played && points > best_score) {
                 best_score = points;
                 best_ship = ship;
+                best_difficulty = difficulty_setting < 8 ? uint8_t(difficulty_setting + 1) : 0;
             }
         }
     }

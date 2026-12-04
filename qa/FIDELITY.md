@@ -2,6 +2,40 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Two six-stage clears through the end of the credits, 4 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition each played both recordings from power-on using the stock arcade rules. Every individual scoring write matched JUET in amount, running total and video refresh, including multiple awards on one refresh. Every stage exit and the first refresh of the ending also matched. The extended recordings keep the original controller inputs and run until JUET leaves the credits. [S.O.Q.-004 replay](stock-score-replays/clear-004-credits.tdr) · [S.O.Q.-025 replay](stock-score-replays/clear-025-credits.tdr)
+
+| Stage exit | S.O.Q.-004 refresh | Score in all three | S.O.Q.-025 refresh | Score in all three |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 15,196 | 119,640 | 15,480 | 173,400 |
+| 2 | 29,501 | 331,320 | 28,403 | 675,710 |
+| 3 | 46,429 | 687,410 | 44,870 | 1,338,920 |
+| 4 | 60,041 | 920,410 | 58,824 | 1,668,950 |
+| 5 | 72,978 | 1,304,520 | 71,753 | 2,111,690 |
+| 6 | 114,051 | **3,011,730** | 108,507 | **4,290,670** |
+
+JUET streams the artwork between credit pages through a ring-buffer decompressor. The desktop editions now use the SH-2 instruction and memory-bus timing for that work. On S.O.Q.-004 the credits previously finished 15 refreshes late, and on S.O.Q.-025 they finished 13 late. They now finish one refresh early on both routes.
+
+| Per edition, with original sprite timing | S.O.Q.-004 | S.O.Q.-025 |
+| --- | ---: | ---: |
+| Individual awards matching JUET | 39,695 / 39,695 | 47,147 / 47,147 |
+| Ending starts, all three | 114,052 | 108,508 |
+| Credits exit, JUET / desktop | 119,439 / 119,438 | 113,899 / 113,898 |
+| Pixel-identical gameplay pictures | 109,541 / 110,850 | 103,277 / 105,028 |
+| Pixel-identical ending pictures, previous build | 2,482 / 5,387 | 2,905 / 5,391 |
+| Pixel-identical ending pictures, development | 4,617 / 5,387 | 3,724 / 5,391 |
+
+Each picture comparison checks every unfiltered RGB pixel at the same numbered refresh. The ending includes every refresh from entry through the last original credit page. Across the two recordings the timing change restored 3,263 ending pictures and 309 previously matching pictures differed, a net gain of **2,954**. The stage-by-stage picture counts and executable hashes are in the [verification results](stock-score-replays/ending-fidelity-results.json).
+
+To repeat the score and credits checks for S.O.Q.-004, the following command also compares 102 ending pictures at 53-refresh intervals. For S.O.Q.-025, use `clear-025-credits.tdr`, range `108508 113899 53` and a minimum of `68` matching pictures. Add `--enhanced` to run Enhanced with the same arcade rules.
+
+```sh
+python3 qa/stv_player_score.py "$BEETLE_CORE" "$BIOS_DIR" "$JUET_ZIP" "$STV_GAME" "$CARTRIDGE" \
+  qa/stock-score-replays/clear-004-credits.tdr --max-credits-exit-drift 1 \
+  --picture-range 114052 119439 53 --require-exact-pictures 87
+```
+
 ## Ship launch and Stage 1 entry, 4 December 2026
 
 On local development, ST-V Arcade and Terra Diver Enhanced Edition matched every 352 × 224 RGB picture from the start of the ship launch to Stage 1 loading. Each of the three Sega pilots ran from power-on with **Reduce sprite lag (Arcade)** off, which selects original sprite timing. JUET's launch loop now uses SH-2 instruction and bus timing while preparing the animated picture, then returns to its usual display wait.

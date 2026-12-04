@@ -77,10 +77,13 @@ class Credit:
     picture_samples: dict[int, Sample] = member(default_factory=dict, compare=False)
     first_picture_difference: tuple[Sample, tuple[int, int, int, int]] | None = member(default=None, compare=False)
     stage_exits: dict[int, StageClear] = member(default_factory=dict)
+    credits_exit_refresh: int | None = member(default=None, compare=False)
 
     def observe(self, sample):
         f, scene, score, index, tick, ships, pilot = sample
         if self.ending_refresh is not None:
+            if self.outcome == 'stage 6 cleared' and self.credits_exit_refresh is None and scene >> 8 != 5:
+                self.credits_exit_refresh = f
             return
         if not self.ship:
             if scene >> 8 == 10:
@@ -158,7 +161,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
     return credit
 
 
-def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=None, picture_fields=()):
+def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=None, picture_fields=(),
+                     through_credits=False):
     header = 11 if data[4] == 2 else 10
     changes = iter(struct.iter_unpack('<IHHB', memoryview(data)[header:-4]))
     change = next(changes, None)
@@ -200,7 +204,8 @@ def cartridge_credit(core, bios, rom, data, fields, folder, *, inspect_stage=Non
                 credit.picture_differences[sample.field] = count
                 if count and credit.first_picture_difference is None:
                     credit.first_picture_difference = sample, diff.getbbox()
-            if credit.ending_refresh is not None and sample.field >= last_picture:
+            waiting_for_exit = through_credits and credit.outcome == 'stage 6 cleared' and credit.credits_exit_refresh is None
+            if credit.ending_refresh is not None and sample.field >= last_picture and not waiting_for_exit:
                 break
     return credit
 
@@ -252,7 +257,7 @@ def credit_report(data, original, native):
         return dict(ship=credit.ship, stages=credit.stages, stage_clears=[s._asdict() for s in credit.clears],
                     stage_exits=[s._asdict() for s in credit.stage_exits.values()],
                     score=credit.score, awards=len(credit.awards), outcome=credit.outcome,
-                    ending_refresh=credit.ending_refresh)
+                    ending_refresh=credit.ending_refresh, credits_exit_refresh=credit.credits_exit_refresh)
 
     six_stage_scores_match = (matched_exits == 6 and original.outcome == native.outcome == 'stage 6 cleared'
                               and original.score == native.score)
@@ -306,6 +311,9 @@ def matches_through_refresh(original, native, refresh, fields):
 
 
 def compare(args):
+    exit_limit = getattr(args, 'max_credits_exit_drift', None)
+    if exit_limit is not None and exit_limit < 0:
+        raise ValueError('Choose a nonnegative credits exit tolerance in video refreshes.')
     required_awards = getattr(args, 'require_awards_on_refresh', None)
     exact_awards = getattr(args, 'require_exact_awards', None)
     if any(n is not None and n < 1 for n in (required_awards, exact_awards)):
@@ -338,7 +346,7 @@ def compare(args):
         native = native_credit(args.binary, args.cartridge, args.replay, fields, folder,
                                enhanced=enhanced, inspect_stage=stage, picture_fields=picture_fields)
         original = cartridge_credit(args.core, args.bios, args.rom, data, fields, folder, inspect_stage=stage,
-                                    picture_fields=picture_fields)
+                                    picture_fields=picture_fields, through_credits=exit_limit is not None)
     report = credit_report(data, original, native)
     report['score_sample_phase'] = 'field-end'
     if stage:
@@ -375,6 +383,10 @@ def compare(args):
             return False
         if pixel_limit is not None and pictures['differing_pixels'] > pixel_limit:
             return False
+    if exit_limit is not None:
+        return (report['exact'] and report['six_stage_scores_matched']
+                and original.credits_exit_refresh is not None and native.credits_exit_refresh is not None
+                and abs(native.credits_exit_refresh - original.credits_exit_refresh) <= exit_limit)
     if exact_awards is not None:
         return original.ship == native.ship and report['matching_awards_before_first_difference'] >= exact_awards
     if required_awards is not None:
@@ -396,6 +408,8 @@ if __name__ == '__main__':
                      help='play a stock arcade tape in Enhanced with its recorded rules')
     gate = cli.add_mutually_exclusive_group()
     gate.add_argument('--require-clear', action='store_true', help='also require reaching the Stage 6 ending')
+    gate.add_argument('--max-credits-exit-drift', type=int, metavar='REFRESHES',
+                      help='require an exact six-stage credit and both versions to leave the credits within this many refreshes of each other')
     gate.add_argument('--require-stage-scores', action='store_true',
                       help='require matching scores at all six stage exits and the ending, allowing timing differences')
     gate.add_argument('--require-through-stage', type=int, choices=range(1, 7), metavar='N',

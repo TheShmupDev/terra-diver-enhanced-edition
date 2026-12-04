@@ -162,7 +162,7 @@ static bool handle(const SDL_Event& event) {
     return true;
 }
 
-// The launcher owns uploads and verification polling while the game is running.
+// Older launchers also send upload and verification updates. Only display a credit result.
 static void poll_score_toast() {
     static const char* file = SDL_getenv("TERRA_SCORE_TOAST");
     static Uint64 next_check = 0;
@@ -180,7 +180,10 @@ static void poll_score_toast() {
     input.read(message, sizeof(message));
     const auto length = input.gcount();
     input.close();
-    if (length > 0 && length < sizeof(message)) notify_highscore(score_notice::decode({message, static_cast<size_t>(length)}));
+    if (length > 0 && length < sizeof(message)) {
+        const auto notice = score_notice::decode({message, static_cast<size_t>(length)});
+        if (!score_notice::present(notice.icon, notice.text).rank.empty()) notify_highscore(notice);
+    }
     std::remove(file);
 }
 
@@ -209,8 +212,8 @@ static void poll_rank_estimate() {
                              g_settings.get("online", "board_name"), cached_only);
     }
     if (new_local_score) {
-        notify_highscore(board ? board->record(new_local_score, new_local_ship) :
-            score_notice::Notice{score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(new_local_score).text}, true);
+        auto notice = board ? board->record(new_local_score, new_local_ship) : score_notice::result(new_local_score);
+        notify_highscore(score_notice::with_run_details(std::move(notice), tape.enhanced, tape.arcade, new_local_difficulty), true);
         new_local_score = 0;
     }
 }

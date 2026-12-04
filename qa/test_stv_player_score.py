@@ -44,6 +44,43 @@ class NativeFieldTraceTest(unittest.TestCase):
 
 
 class CreditEndingTest(unittest.TestCase):
+    def test_credits_exit_gate_requires_both_completed_rolls_and_an_exact_credit(self):
+        scenes = [0x0a00]
+        stages = [0]
+        for stage in range(6):
+            scenes.extend((0x0602, 0x0604 if stage == 5 else 0x0601))
+            stages.extend((stage, stage + 1))
+        scenes.extend((0x0500, 0x0501, 0x0502, 0x0b00))
+        stages.extend((6, 6, 6, 6))
+        scores = [stage * 100 for stage in stages]
+        cabinet = Mock(pads=[set(), set()])
+        cabinet.read.side_effect = [v.to_bytes(2, 'big') for scene in scenes for v in (scene, 0x0100)]
+        cabinet.read32.side_effect = [v for stage, score in zip(stages, scores) for v in (stage, score, 0)]
+        tape_length = len(scenes) + 1
+        data = b'TDRP\x01\x01' + tape_length.to_bytes(4, 'little') + bytes(4)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with patch('stv_player_score.original_cabinet', return_value=nullcontext(cabinet)):
+                original = cartridge_credit(None, None, None, data, tape_length, folder, through_credits=True)
+            self.assertEqual((original.ending_refresh, original.credits_exit_refresh), (14, 17))
+            native = Credit()
+            for field, (scene, stage, score) in enumerate(zip(scenes[:-1], stages, scores), 1):
+                native.observe(Sample(field, scene, score, stage, 0, 0x0100))
+            tape = folder / 'credit.tdr'
+            tape.write_bytes(data)
+            args = Namespace(replay=tape, binary=None, cartridge=None, core=None, bios=None, rom=None,
+                             output=None, max_credits_exit_drift=1)
+            with patch('stv_player_score.native_credit', return_value=native), \
+                 patch('stv_player_score.cartridge_credit', return_value=original), redirect_stdout(io.StringIO()):
+                self.assertFalse(compare(args))
+                native.observe(Sample(18, 0x0b00, 0, 6, 0, 0))
+                self.assertTrue(compare(args))
+                args.max_credits_exit_drift = 0
+                self.assertFalse(compare(args))
+                native.credits_exit_refresh = original.credits_exit_refresh
+                native.score -= 10
+                self.assertFalse(compare(args))
+
     def test_all_six_exit_scores_and_the_ending_are_required(self):
         def play(delay):
             credit = Credit()

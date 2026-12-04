@@ -2,7 +2,6 @@
 #include "../src/replay.h"
 #include "wizard_widgets.h"
 #include <chrono>
-#include <algorithm>
 
 namespace setup {
 bool Wizard::save_score_choice(bool enabled, const std::string& name) {
@@ -10,7 +9,7 @@ bool Wizard::save_score_choice(bool enabled, const std::string& name) {
         preferences.save_leaderboard_profile(enabled, name);
         submit_score = preferences.online_enabled("score_uploads");
         score_settings_error.clear();
-        next_score_check = 0;
+        next_score_check = retry_upload_at = 0;
         return true;
     } catch (const std::exception& e) {
         score_settings_error = e.what();
@@ -40,6 +39,7 @@ void Wizard::score_setup() {
         ImGui::EndDisabled();
     }
     if (preferences.online_enabled("score_uploads") || !pilot_profile.get("pilot", "device", "").empty()) pilot_controls();
+    if (!score_upload_status.empty()) body_text(score_upload_status, muted);
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
 
@@ -101,7 +101,7 @@ void Wizard::poll_pilot() {
                     pilot_profile.set("pilot", "id", link.id);
                     pilot_profile.set("pilot", "pending", "");
                     pilot_profile.save();
-                    next_score_check = 0;
+                    next_score_check = retry_upload_at = 0;
                 }
                 if (preferences.leaderboard_name() != link.name) {
                     auto next = preferences;
@@ -109,7 +109,7 @@ void Wizard::poll_pilot() {
                     next.set("replays", "pilot", link.name);
                     next.save();
                     preferences = std::move(next);
-                    next_score_check = 0;
+                    next_score_check = retry_upload_at = 0;
                 }
                 pairing_code.clear();
                 score_settings_error.clear();
@@ -130,48 +130,59 @@ void Wizard::poll_scores() {
     poll_pilot();
     poll_score_notices();
     const auto now = SDL_GetTicks();
-    if (score_upload.valid()) {
-        if (score_upload.wait_for(0ms) != std::future_status::ready) return;
+    if (score_upload.valid() && score_upload.wait_for(0ms) == std::future_status::ready) {
         auto result = score_upload.get();
+        score_upload_status = result.error;
         if (result.retry) {
-            score_notices.push_back({score_notice::Icon::Retry, "Score saved. Upload will retry when online."});
-            next_score_check = now + 60000;
-        } else if (!result.error.empty()) {
-            score_notices.push_back({score_notice::Icon::Error, result.error});
+            score_upload_status = "Score saved. Upload will retry when online.";
+            retry_upload_at = now + 60000;
         }
     }
     if (now < next_score_check) return;
     next_score_check = now + 2000;
     const auto queue = preferences.score_queue();
-    if (queue.empty() || pilot_profile.get("pilot", "device", "").empty()) return;
+    if (queue.empty()) return;
+    const bool can_upload = !score_upload.valid() && now >= retry_upload_at &&
+                            !pilot_profile.get("pilot", "device", "").empty();
+    fs::path upload;
     std::error_code error;
     for (fs::directory_iterator it(queue, error), end; !error && it != end; it.increment(error)) {
-        const auto file = it->path() / "run.tdr";
+        auto file = it->path() / "run.tdr";
         if (!fs::is_regular_file(file, error)) { error.clear(); continue; }
         const auto points = terra_replay::reported_score(file);
         const auto name = it->path().filename().string();
         const bool on_exit = name.size() >= 5 && name.compare(name.size() - 5, 5, "-exit") == 0;
-        if (points && (!game_process || on_exit)) {
+        if (points && on_exit) {
+            // The engine presents credits completed during play. The launcher owns credits saved on exit.
+            // Claim the latter once, even across offline retries or a launcher restart.
+            const auto claimed = queue / (name + "-shown");
+            fs::rename(file.parent_path(), claimed, error);
+            if (error) { error.clear(); continue; }
+            file = claimed / file.filename();
             char header[6];
             std::ifstream replay(file, std::ios::binary);
             if (replay.read(header, sizeof header)) {
-                const auto edition = header[5] & terra_replay::Enhanced ? "enhanced" :
-                                     header[5] & terra_replay::Arcade ? "stv" : "saturn";
+                const bool enhanced = header[5] & terra_replay::Enhanced;
+                const bool arcade = header[5] & terra_replay::Arcade;
+                const auto edition = enhanced ? "enhanced" : arcade ? "stv" : "saturn";
+                score_notice::Notice notice;
                 try {
                     auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true);
-                    score_notices.push_back(board.record(points, terra_replay::reported_ship(file)));
+                    notice = board.record(points, terra_replay::reported_ship(file));
                 } catch (const std::exception&) {
-                    score_notices.push_back({score_notice::Icon::Place, "Estimated rank unavailable · " + score_notice::pending(points).text});
+                    notice = score_notice::result(points);
                 }
+                score_notices.push_back(score_notice::with_run_details(std::move(notice), enhanced, arcade,
+                                                                     terra_replay::reported_difficulty(file)));
             }
         }
-        score_upload = std::async(std::launch::async, submit_pending_score, file, files.home / "settings.ini");
-        break;
+        if (can_upload && upload.empty()) upload = file;
     }
+    if (!upload.empty())
+        score_upload = std::async(std::launch::async, submit_pending_score, upload, files.home / "settings.ini");
 }
 
 void Wizard::poll_score_notices() {
-    using namespace std::chrono_literals;
     const auto now = SDL_GetTicks();
     std::error_code error;
     auto display = [&](const score_notice::Notice& message) {
@@ -189,31 +200,5 @@ void Wizard::poll_score_notices() {
     };
     if (now >= toast_until && !score_notices.empty() && display(score_notices.front()))
         score_notices.pop_front();
-    if (placement_request.valid()) {
-        if (now < toast_until || !score_notices.empty() ||
-            placement_request.wait_for(0ms) != std::future_status::ready) return;
-        try {
-            const auto message = placement_request.get();
-            if (!message.text.empty() && display(message))
-                fs::remove(placement_file, error);
-        } catch (const std::exception&) {
-            next_placement_check = now + 60000;
-        }
-    }
-    if (now < next_placement_check) return;
-    next_placement_check = now + 5000;
-    const auto dir = files.home / "score-receipts";
-    std::vector<fs::path> pending;
-    for (fs::directory_iterator it(dir, error), end; !error && it != end; it.increment(error)) {
-        const auto path = it->path();
-        const auto id = path.stem().string();
-        if (path.extension() == ".pending" && id.size() == 32 &&
-            id.find_first_not_of("0123456789abcdef") == id.npos) pending.push_back(path);
-    }
-    if (pending.empty()) return;
-    std::sort(pending.begin(), pending.end());
-    auto next = std::upper_bound(pending.begin(), pending.end(), placement_file);
-    placement_file = next == pending.end() ? pending.front() : *next;
-    placement_request = std::async(std::launch::async, fetch_score_placement, placement_file.stem().string());
 }
 }
