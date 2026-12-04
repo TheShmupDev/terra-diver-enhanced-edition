@@ -539,6 +539,25 @@ def check_stage_backfill():
 
 
 if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
+        installed = Path(folder) / "releases" / "0.4.14"
+        installed.mkdir(parents=True)
+        for arcade, enhanced, old, current in ((False, False, "TerraDiver", "TerraDiver"),
+                                                (True, False, "TerraDiverSTV", "TerraDiverSTV"),
+                                                (True, True, "TerraDiverEnhanced", "TerraDiverSTV")):
+            assert worker.replay_engine(arcade, enhanced, "0.4.14") == installed / current
+            for version in (None, "0.4.13"):
+                assert worker.replay_engine(arcade, enhanced, version) == Path(folder) / old
+        service.DB = str(Path(folder) / "versions.sqlite")
+        service.initialize()
+        with patch.dict(os.environ, REPLAY_WORKER_TOKEN="release-test"):
+            status, key = call("/api/replays", tape(flags=1), "Test pilot", HTTP_X_TERRA_GAME_VERSION="0.4.14",
+                               HTTP_X_TERRA_UPLOAD_VERSION="0.4.15")
+            assert status == 200
+            status, payload = call("/worker/next", b"", auth="Bearer release-test")
+            assert status == 200
+            job = json.loads(payload)
+            assert job["id"] == key.decode() and job["game_version"] == "0.4.14"
     with tempfile.TemporaryDirectory() as folder:
         os.environ['REPLAY_WORKER_TOKEN'] = 'example-test-secret'
         service.DB = str(Path(folder) / 'test.sqlite')

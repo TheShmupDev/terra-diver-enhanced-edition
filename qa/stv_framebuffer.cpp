@@ -120,14 +120,20 @@ int main() {
     for (unsigned i = 0; i < 24; ++i) g_vdp1_vram[i * 32] = 0x40;
     g_vdp1_vram[24 * 32] = 0x80;
     vdp1_reg_write(0x04, 1, 2);
-    dma_write_time = clocks + 262;
-    vdp1_before_cpu_write();
-    check(vdp1_reg_read(0x14, 2) == 0, "texture write advanced drawing past its service");
-    ++dma_write_time;
-    vdp1_before_cpu_write();
-    check(vdp1_reg_read(0x14, 2) == 64, "texture write missed the next drawing service");
+    // The original PTMR write schedules a visit at +1, then another at +264.
+    // The 263-clock visit budget covers sixteen complete skipped commands.
+    const auto cursor = [&](unsigned elapsed, unsigned expected) {
+        dma_write_time = clocks + elapsed;
+        vdp1_before_cpu_write();
+        check(vdp1_reg_read(0x14, 2) == expected, "manual VDP1 fetch cursor differed from JUET");
+    };
+    cursor(0, 0);
+    cursor(1, 64);
+    cursor(262, 64);
+    cursor(263, 64);
+    cursor(264, 96);
     dma_write_time = UINT64_MAX;
     clocks += 288;
     vdp1_before_cpu_write();
-    check(vdp1_reg_read(0x14, 2) == 72, "CPU write lost its own bus timing");
+    check(vdp1_reg_read(0x14, 2) == 96, "CPU write changed a completed list");
 }

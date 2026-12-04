@@ -44,6 +44,39 @@ class NativeFieldTraceTest(unittest.TestCase):
 
 
 class CreditEndingTest(unittest.TestCase):
+    def test_all_six_exit_scores_and_the_ending_are_required(self):
+        def play(delay):
+            credit = Credit()
+            credit.observe(Sample(1, 0x0a00, 0, 0, 0, 0))
+            for stage in range(6):
+                credit.observe(Sample(2 + stage * 10 + delay, 0x0602, stage * 100, stage, 1, 0x0100))
+                credit.observe(Sample(9 + stage * 10 + delay, 0x0604 if stage == 5 else 0x0601,
+                                      (stage + 1) * 100, stage + 1, 9, 0x0100))
+            return credit
+
+        original, native = play(0), play(3)
+        original.observe(Sample(60, 0x0500, 650, 6, 0, 0x0100))
+
+        def result():
+            return credit_report(AwardComparisonTest.tape_header, original, native)
+
+        self.assertFalse(result()['six_stage_scores_matched'])
+        lost = play(3)
+        lost.observe(Sample(63, 0x0b00, 650, 6, 0, 0x0100))
+        self.assertFalse(credit_report(AwardComparisonTest.tape_header, original, lost)['six_stage_scores_matched'])
+        native.observe(Sample(63, 0x0500, 650, 6, 0, 0x0100))
+        self.assertTrue(result()['six_stage_scores_matched'])
+        self.assertFalse(result()['exact'])
+        native.ship = 2
+        self.assertFalse(result()['six_stage_scores_matched'])
+        native.ship = original.ship
+        native.score -= 10
+        self.assertFalse(result()['six_stage_scores_matched'])
+        native.score = original.score
+        native.stage_exits[3] = native.stage_exits[3]._replace(score=280)
+        self.assertEqual(result()['stage_exit_scores_matched_through'], 2)
+        self.assertFalse(result()['six_stage_scores_matched'])
+
     def test_ending_after_stage_index_advances(self):
         credit = play_stages(6)
         credit.observe(Sample(108507, 0x0604, 4290670, 6, 0, 0x0300))

@@ -2,12 +2,19 @@
 
 #include "combat_timing.h"
 
+struct State;
+
 namespace sh2_issue {
 
 // A delayed branch and its slot retire together before the next device poll.
 void step(SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
 void commit(SH2Context& cpu);
 void reset();
+void begin_slave_sort();
+void finish_slave_sort();
+void save_shared_bus(State& state);
+bool slave_ready();
+void track_dispatch_cache(SH2Context&, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
 bool retiring();
 uint32_t exception_address();
 

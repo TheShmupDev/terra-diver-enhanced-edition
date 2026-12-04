@@ -36,6 +36,15 @@ def post(path, data=b"", limit=1024):
         return response.read(limit)
 
 
+def replay_engine(arcade, enhanced, version):
+    engine = "TerraDiverSTV" if arcade else "TerraDiver"
+    if version and re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version):
+        release = BIN / "releases" / version
+        if release.is_dir():
+            return release / engine
+    return BIN / ("TerraDiverEnhanced" if enhanced else engine)
+
+
 def verify(job, data, work):
     digest = hashlib.sha256(b"ranked\0" if job["ranked"] else b"")
     digest.update(data)
@@ -49,12 +58,10 @@ def verify(job, data, work):
     tape = work / "run.tdr"
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
-    command = [BIN / ("TerraDiverSTV" if arcade else "TerraDiver"), "--cartridge" if arcade else "--cue", media]
+    command = [replay_engine(arcade, enhanced, job.get("game_version")), "--cartridge" if arcade else "--cue", media]
     if not media.is_file():
         raise FileNotFoundError("Verifier game media unavailable")
     if enhanced:
-        # Keep the original verifier binaries for recordings made by the public v1 builds.
-        command[0] = BIN / "TerraDiverEnhanced"
         command.append("--enhanced")
         if data[10] & 16:
             cue = MEDIA / "disc/game.cue"

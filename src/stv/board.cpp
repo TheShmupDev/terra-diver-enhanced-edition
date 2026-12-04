@@ -1,5 +1,6 @@
 #include "board.h"
 #include "enhanced.h"
+#include "sample_clock.h"
 #include "sh2_issue.h"
 #include "state.h"
 #include "../player_state.h"
@@ -136,6 +137,7 @@ void stv_boot(SH2Context& cpu) {
     stv_timing::remainder_ns[0] = stv_timing::remainder_ns[1] = 0;
     stv_timing::bus_remainder_ns = 0;
     sh2_issue::reset();
+    stv_sample_copy_fraction = 0;
     stv_reset_io();
     sound_pins = 0x18;
     sh2_activate(sh2_module("FIRMWARE"));
@@ -232,6 +234,7 @@ void stv_board_state(State& state) {
     stv_io_state(state);
     if (state.loading && state.pos == state.data.size()) {
         sh2_issue::reset();
+        stv_sample_copy_fraction = 0;
         stv_timing::bus_remainder_ns = 0;
         return;
     }
@@ -241,4 +244,8 @@ void stv_board_state(State& state) {
     if (!state.loading || state.pos < state.data.size()) state(p.inhibit_interrupt);
     else p.inhibit_interrupt = false;
     if (enhanced::active) state(enhanced::reserve);
+    sh2_issue::save_shared_bus(state);
+    if (!state.loading || state.pos < state.data.size()) state(stv_sample_copy_fraction);
+    else stv_sample_copy_fraction = 0;
+    if (stv_sample_copy_fraction >= stv_sample_slot) state_fail("invalid sound sample transfer phase");
 }

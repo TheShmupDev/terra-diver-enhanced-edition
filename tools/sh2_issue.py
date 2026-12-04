@@ -67,6 +67,7 @@ def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
     charges = ("terra_timing::advance(c,", "terra_timing::byte_copy_wait(c,") if saturn else (
         "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
 
+    launch_loop = not saturn and body.img.base == 0x06004000 and body.f.entry == 0x0604CCD0
     for pc, i, kind in body.locations:
         if kind != "insn":
             continue
@@ -86,7 +87,19 @@ def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
         # Outside combat the existing boot, menu and transfer timings apply.
         for charge in charges:
             code = code.replace(charge, f"if (!{enabled}) " + charge)
-        lines[i] = f"    if ({enabled}) {{ " + " ".join(calls) + " sh2_issue::commit(c); } " + code
+        clock = f"if ({enabled}) {{ " + " ".join(calls) + " sh2_issue::commit(c); } "
+        if not saturn and body.img.base == 0x06004000 and body.f.entry == 0x06012206 and enabled == "count_cycles":
+            # The scene dispatcher survives the transition into live gameplay. Its
+            # coarse path still performs the original instruction and data line fills.
+            cache = " ".join(call.replace("sh2_issue::step", "sh2_issue::track_dispatch_cache") for call in calls)
+            clock += "else if (terra_timing::combat_active && !c.cpu) { " + cache + " } "
+        if launch_loop and pc in (0x0604CD5A, 0x0604D8BC):
+            # The JUET launch loop prepares a picture, then calls the display wait.
+            # Its animation phase can change between passes through this same function.
+            active = "ld16(0x0608DA80u) == 0x0402" if pc == 0x0604CD5A else "false"
+            clock = (f"flight.select(c, {active}); "
+                     "count_cycles = terra_timing::combat_active && !c.cpu; " + clock)
+        lines[i] = "    " + clock + code
     setup = []
     if saturn:
         if body.img.base == 0x06004000:
@@ -97,6 +110,14 @@ def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
                 setup.append(f"    terra_timing::SaturnCombatWork work(c, {active});")
         setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
     else:
-        setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")
+        if body.img.base == 0x06004000 and body.f.entry in (0x0605929C, 0x0605EFD0):
+            setup.append("    const bool count_cycles = terra_timing::combat_active;")
+        elif launch_loop:
+            setup.append("    terra_timing::CombatLoop flight;")
+            setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")
+        elif body.img.base == 0x06004000 and body.f.entry == 0x0605EE9A:
+            setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")
+        else:
+            setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")
     lines[1:1] = setup
     body.locations = [(pc, i + len(setup), kind) for pc, i, kind in body.locations]

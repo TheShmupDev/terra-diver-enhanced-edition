@@ -3,6 +3,25 @@
   "cartridge": "JUET 960821",
   "bios": "epr-20091.ic8",
   "updates_per_ship": 1800,
+  "launch": {
+    "first_refresh": 2362,
+    "uninterrupted": {
+      "stage_load_refresh": 3315,
+      "rgb_sequence_sha256": {
+        "1": "602d2e90806832965243e263374d8c48853e80638e8f61b9a862c987f6bd3409",
+        "2": "4e909132abc3fceb209fd3528eac9aaa20b01603cdbac535e60fad9989892335",
+        "3": "deb3c0b951fcee3bbd49e6ed6a5480c85650100df84227948fbc2e36026e22d3"
+      }
+    },
+    "skipped": {
+      "stage_load_refresh": 2719,
+      "rgb_sequence_sha256": {
+        "1": "8e04855ac94f0ea743173bddbb282b9c94d10749f4410c169d2b1cd39606eb19",
+        "2": "7faa0a6c66ee5cca64642f9dcf8725adb1a798b423d9d83c022fc03a2f080c40",
+        "3": "989a995fb5b3acb4a2c662ddad43f1571e97329fb70cfc5b725360a0b578269a"
+      }
+    }
+  },
   "ships": {
     "1": {
       "entry_field": 2805,
@@ -26,7 +45,7 @@
         "field-2200": 0,
         "field-2250": 0,
         "field-2400": 0,
-        "field-2700": 10610,
+        "field-2700": 0,
         "update-1": 0,
         "update-120": 0,
         "update-240": 0,
@@ -73,7 +92,7 @@
         "field-2200": 0,
         "field-2250": 0,
         "field-2400": 0,
-        "field-2700": 10610,
+        "field-2700": 0,
         "update-1": 0,
         "update-120": 0,
         "update-240": 0,
@@ -120,7 +139,7 @@
         "field-2200": 0,
         "field-2250": 0,
         "field-2400": 0,
-        "field-2700": 10610,
+        "field-2700": 0,
         "update-1": 0,
         "update-120": 0,
         "update-240": 0,

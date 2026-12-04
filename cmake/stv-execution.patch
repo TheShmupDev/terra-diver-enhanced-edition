@@ -1,0 +1,683 @@
+--- a/sh2_issue.cpp
++++ b/sh2_issue.cpp
+@@ -1,3 +1,7 @@
++#include "state.h"
++#include "saturn.h"
++#include <vector>
++#include <cstdint>
+ #include "sh2_issue.h"
+ 
+ #include <algorithm>
+@@ -31,7 +35,12 @@
+ 
+ // Times are master SH-2 clocks. Fetch, write completion, the multiplier and
+ // register writeback overlap. Each access waits only on the resource it uses.
++static uint64_t external_bus;
++static void catch_up_slave(uint64_t deadline);
++static uint64_t peripheral_write_finish;
+ struct Pipeline : TimingState {
++    bool secondary{};
++
+     bool cache_miss(uint32_t address, bool write) {
+         auto& ways = tags[(address >> 4) & 63];
+         const uint32_t tag = (address >> 10) + 1;
+@@ -54,7 +63,14 @@
+ 
+     void transfer(uint32_t address, unsigned size, bool write, bool fill) {
+         const uint32_t physical = address & 0x07ffffff;
+-        bus = std::max(bus, clock);
++        if (!secondary) catch_up_slave(clock);
++        bus = std::max({bus, clock, external_bus});
++        if (secondary) {
++            if (write)
++                ++bus;
++            else
++                bus += last_bus == UINT64_MAX || bus > last_bus + 1 ? 2 : 1;
++        }
+         if (bus == last_bus && (write ? last_read : ((last_address ^ physical) & 0x06000000) != 0))
+             ++bus;
+         const unsigned halves = fill ? 8 : size == 4 ? 2 : 1;
+@@ -72,7 +88,18 @@
+             bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
+         } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
+             unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
+-            bus += write ? (size == 4 ? 4 : 2) : (fill ? 8 : 2) * read_clocks;
++            bus = std::max(bus, peripheral_write_finish);
++            if (write) {
++                // The bridge acknowledges a posted write after two CPU clocks.
++                // The target holds the 16-bit bus until both halves have cleared.
++                const bool sound = physical < 0x05c00000;
++                const bool sprite = !sound && physical < 0x05d80000;
++                const unsigned first = sound ? 17 : sprite ? 9 : 3;
++                const unsigned second = sound ? 13 : sprite && (physical & 0x100000) ? 0 : 1;
++                bus += 2;
++                peripheral_write_finish = bus + first + (size == 4 ? second : 0);
++            } else
++                bus += (fill ? 8 : 2) * read_clocks;
+         } else if ((physical & 0xffff0000) == 0x05fe0000) {
+             bus += write ? 4 : 8;
+         } else {
+@@ -81,6 +108,8 @@
+         last_bus = bus;
+         last_address = physical;
+         last_read = !write;
++        if (secondary) bus = write ? std::max(bus, sdram) + 1 : bus + 1;
++        external_bus = bus;
+     }
+ 
+     void fetch(uint32_t pc, bool refill = false) {
+@@ -113,9 +142,12 @@
+             }
+         } else if (region == 7) {
+             if ((address & 0xffffffc0u) == 0xffffff00u) {
+-                memory = std::max(memory, divide);
++                // Reads wait for the current division. A register write can start a
++                // new operation while the preceding result is still pending.
++                if (!write) memory = std::max(memory + 1, divide);
+                 const unsigned offset = address & 0x1f;
+-                if (write && (offset == 4 || offset == 0x14)) divide = memory + 40;
++                if (write && offset == 4) divide = memory + 40;
++                if (write && offset == 0x14) divide = clock + 39;
+             } else {
+                 ++memory;
+             }
+@@ -124,7 +156,36 @@
+     }
+ };
+ 
+-static Pipeline master;
++static Pipeline master, slave;
++struct SlaveInstruction {
++    SH2Context registers;
++    uint16_t opcode;
++    uint32_t fetch_pc, target;
++};
++// The translated worker runs in a separate slice. Retire its bus accesses as the master catches up.
++static std::vector<SlaveInstruction> slave_work;
++static size_t cursor;
++static bool recording;
++void finish_slave_sort() { recording = false; }
++static void execute(Pipeline&, const SH2Context&, uint16_t, uint32_t, uint32_t);
++static void catch_up_slave(uint64_t deadline) {
++    while (cursor < slave_work.size() && slave.clock < deadline) {
++        const auto& ins = slave_work[cursor++];
++        execute(slave, ins.registers, ins.opcode, ins.fetch_pc, ins.target);
++    }
++}
++bool slave_ready() {
++    catch_up_slave(master.clock);
++    return cursor == slave_work.size() && slave.clock <= master.clock;
++}
++void begin_slave_sort() {
++    recording = true;
++    catch_up_slave(master.clock);
++    slave_work.clear();
++    cursor = 0;
++    slave.secondary = true;
++    slave.clock = std::max(master.clock, slave.clock);
++}
+ static bool in_group, inhibit_after_group;
+ static uint32_t exception_pc;
+ 
+@@ -154,6 +215,12 @@
+ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
+     // The fetch PC is two instructions ahead in a straight-line block.
+     // For a delay slot the generator passes the fetch address at the branch target.
++    if (cpu.cpu) {
++        if (!recording) return;
++        if (slave_work.size() >= 65536) sat_fatal("secondary SH-2 sort exceeded its instruction buffer");
++        slave_work.push_back({cpu, opcode, pc, target});
++        return;
++    }
+     if (!in_group) {
+         const bool inhibited = master.inhibit_interrupt;
+         master.inhibit_interrupt = false;
+@@ -171,6 +238,10 @@
+     // A change to SR defers interrupt recognition until the following instruction retires.
+     inhibit_after_group |= (opcode & 0xf0ff) == 0x400e || (opcode & 0xf0ff) == 0x4007 || opcode == 0x002b;
+     master.next_pc = pc - 2;
++    execute(master, cpu, opcode, pc, target);
++    if (cursor < slave_work.size()) catch_up_slave(master.clock);
++}
++static void execute(Pipeline& master, const SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
+     if (opcode == 0x002b) {  // RTE reloads PC and SR from the exception stack.
+         master.fetch(pc);
+         master.access(cpu.r[15], 4, false, 16);
+@@ -179,7 +250,6 @@
+         master.fetch(target, true);
+         return;
+     }
+-#ifdef TERRA_SATURN_COMBAT
+     if ((opcode & 0xb00f) == 0x000f) {  // MAC.L / MAC.W read both post-increment operands.
+         const unsigned width = opcode & 0x4000 ? 2 : 4;
+         const unsigned m = (opcode >> 4) & 15, n = (opcode >> 8) & 15;
+@@ -189,12 +259,17 @@
+         ++master.clock;
+         return;
+     }
+-#endif
+     const Instruction& ins = instructions[opcode];
+     const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
+     const auto operand = [&] {
+         const uint32_t base = ins.literal ? (ins.width == 4 ? pc & ~3u : pc) : reg(ins.base) + reg(ins.index);
+         master.access(base + ins.displacement, ins.width, ins.write, ins.destination);
++        if ((opcode & 0xf00f) == 0x2001 && base + ins.displacement == 0xfffffe92u &&
++            (cpu.r[(opcode >> 4) & 15] & 0x10)) {
++            for (auto& ways : master.tags)
++                std::fill_n(ways, 4, 0u);
++        }
++
+     };
+ 
+     if (ins.op == Op::jump) {
+@@ -232,24 +307,117 @@
+     if (ins.width && ins.op != Op::control_memory) operand();
+ }
+ 
++// The scheduler advances a slice by its declared number of 400 ns slots.
++static void advance_clocked_master(SH2Context& cpu, unsigned units) {
++    const unsigned total = terra_timing::pending_issue_units + units;
++    terra_timing::pending_issue_units = total % terra_timing::units_per_slot;
++    unsigned slots = total / terra_timing::units_per_slot;
++    while (slots) {
++        const unsigned available = unsigned(std::max(cpu.budget, 0));
++        if (slots < available) {
++            cpu.budget -= int(slots);
++            return;
++        }
++        slots -= available;
++        cpu.budget = -1;
++        sh2_poll(cpu);
++    }
++}
+ void commit(SH2Context& cpu) {
++    if (cpu.cpu) return;
+     // Both games use 352-dot NTSC video during combat. At 315/11 MHz one SH-2
+     // clock is 55/42 of the scheduler’s 15 issue units per 400 ns.
+     const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
+     master.committed = master.clock;
+     master.fraction = unsigned(units % 42);
+-    terra_timing::advance(cpu, unsigned(units / 42));
++    advance_clocked_master(cpu, unsigned(units / 42));
+     in_group = false;
+     master.inhibit_interrupt = inhibit_after_group;
+     inhibit_after_group = false;
+ }
+ 
++// The enclosing translated scene dispatcher can turn on the issue model
++// after entering. Its fallback blocks still touch the unified SH-2 cache.
++void track_dispatch_cache(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
++    const auto line = [&](uint32_t address, bool write) {
++        if (address >> 29) return;
++        if (master.cache_miss(address, write) && !write) {
++            master.transfer(address, 4, false, true);
++            master.clock = std::max(master.clock, master.bus);
++        }
++    };
++    const auto fetch = [&](uint32_t address, bool refill) {
++        if (refill || !(address & 2u)) line(address & ~3u, false);
++    };
++    const auto& ins = instructions[opcode];
++    const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
++    const auto operand = [&] {
++        const uint32_t base = ins.literal ? (ins.width == 4 ? pc & ~3u : pc) : reg(ins.base) + reg(ins.index);
++        line(base + ins.displacement, ins.write);
++    };
++    if (ins.op == Op::jump)
++        fetch(target, true);
++    else {
++        if (ins.op == Op::control_memory) operand();
++        fetch(pc, false);
++        if (ins.op == Op::conditional || ins.op == Op::conditional_delay) {
++            if (bool(cpu.t) == !(opcode & 0x0200)) {
++                fetch(target, true);
++                if (ins.op == Op::conditional) fetch(target + 2, false);
++            }
++        } else if (ins.width && ins.op != Op::control_memory)
++            operand();
++    }
++    if (master.clock != master.committed) {
++        const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
++        master.committed = master.clock;
++        master.fraction = unsigned(units % 42);
++        advance_clocked_master(cpu, unsigned(units / 42));
++    }
++}
++
+ void reset() {
++    peripheral_write_finish = 0;
++    recording = false;
++    slave_work.clear();
++    cursor = 0;
++    slave = {};
++    external_bus = 0;
+     master = {};
+     in_group = inhibit_after_group = false;
+     exception_pc = 0;
+ }
+ 
++void save_shared_bus(State& state) {
++    if (state.loading && state.pos == state.data.size()) {
++        slave = {};
++        slave.secondary = true;
++        slave.clock = master.clock;
++        slave_work.clear();
++        cursor = 0;
++        recording = false;
++        external_bus = master.bus;
++        peripheral_write_finish = 0;
++        return;
++    }
++    slave.serialize_pipeline(state);
++    state(slave.inhibit_interrupt);
++    state(external_bus), state(peripheral_write_finish), state(recording);
++    uint32_t count = static_cast<uint32_t>(slave_work.size() - cursor);
++    state(count);
++    if (count > 65536) state_fail("invalid pending secondary SH-2 instruction count");
++    if (state.loading) {
++        cursor = 0;
++        slave_work.resize(count);
++        slave.secondary = true;
++        in_group = inhibit_after_group = false;
++        exception_pc = 0;
++    }
++    for (size_t n = cursor; n < slave_work.size(); ++n) {
++        auto& op = slave_work[n];
++        state(op.registers), state(op.opcode), state(op.fetch_pc), state(op.target);
++    }
++}
+ TimingState& timing_state() { return master; }
+ 
+ } // namespace sh2_issue
+--- a/smpc.cpp
++++ b/smpc.cpp
+@@ -342,9 +342,63 @@
+     g_peri_pending = more;
+ }
+ 
+-uint64_t stv_peripheral_scan_end(uint64_t now, uint8_t options);
+ uint64_t master_bus_time();
+ static uint64_t command_ready;
++
++void stv_scan_window(uint64_t now, uint64_t& open, uint64_t& blank);
++// INTBACK returns status first, then scans the requested ports on the 4 MHz SMPC clock.
++enum class ScanState { Idle, Status, Continue, Scan, Finish };
++static ScanState scan_state;
++static uint64_t event_due = UINT64_MAX, prior_read, scan_start, abort_at, ready_to_read;
++
++static void start_read(uint64_t now) {
++    uint64_t active, blank;
++    stv_scan_window(now, active, blank);
++    const unsigned enabled = unsigned(!(g_ireg[1] & 0x20)) + unsigned(!(g_ireg[1] & 0x80));
++    const auto duration = (120 + 2 * 380 + enabled * 126) * 250ull;
++    scan_start = std::max({now, active, ready_to_read});
++    if (!(g_ireg[1] & 2) && prior_read && blank >= 1250000 + prior_read)
++        scan_start = std::max(scan_start, blank - 1250000 - prior_read);
++    prior_read = 0;
++    abort_at = blank;
++    event_due = std::min<uint64_t>(blank, scan_start + duration);
++    command_ready = event_due + 87 * 250;
++    scan_state = ScanState::Scan;
++}
++void controller_events_due() {
++    if (event_due == UINT64_MAX) return;
++    const auto now = master_bus_time();
++    if (now < event_due) return;
++    const auto due = event_due;
++    if (scan_state == ScanState::Status) {
++        intback_status();
++        g_oreg_peri = false;
++        g_oreg[31] = 0x10;
++        const bool peri = (g_ireg[1] & 8) != 0;
++        g_sr = (g_sr & 0x40) | (peri ? 0x20 : 0) | 0xf;
++        g_peri_pending = peri;
++        scan_state = peri ? ScanState::Continue : ScanState::Finish;
++        event_due = peri ? abort_at : due + 87 * 250;
++        scu_raise(IRQ_SMPC);
++    } else if (scan_state == ScanState::Scan && due < abort_at) {
++        collect_peripheral();
++        send_peripheral(true);
++        if (!(g_ireg[1] & 2)) prior_read = due - scan_start;
++        scan_state = ScanState::Finish;
++        event_due = due + 87 * 250;
++        scu_raise(IRQ_SMPC);
++    } else if (scan_state == ScanState::Finish) {
++        scan_state = ScanState::Idle;
++        event_due = UINT64_MAX;
++        g_sf = 0;
++        command_ready = due;
++    } else {
++        scan_state = ScanState::Finish;
++        g_peri_pending = false;
++        event_due = due + 87 * 250;
++        command_ready = event_due;
++    }
++}
+ 
+ static void command(uint8_t cmd) {
+     switch (cmd) {
+@@ -366,19 +420,27 @@
+     case 0x10: {                             // INTBACK
+         bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
+         const uint64_t now = master_bus_time();
+-        command_ready = peri ? stv_peripheral_scan_end(now, g_ireg[1])
+-                             : now + (status ? 261000 : 23000);
++        if (status || peri) {
++            uint64_t active, blank;
++            stv_scan_window(now, active, blank);
++            abort_at = blank;
++            g_peri.clear();
++            g_peri_pos = 0;
++            g_irq = false;
++            g_sf = 1;
++            g_peri_pending = false;
++            ready_to_read = now + 92 * 250;
++            if (status) {
++                scan_state = ScanState::Status;
++                event_due = ready_to_read + 952 * 250;
++                command_ready = event_due;
++            } else
++                start_read(ready_to_read);
++            return;
++        }
++        command_ready = now + 23000;
+         g_peri.clear();
+         g_peri_pos = 0;
+-        if (status) {
+-            intback_status();
+-            g_oreg_peri = false;
+-            g_sr = (g_sr & 0x40) | (peri ? 0x20 : 0) | 0x0f;
+-            g_peri_pending = peri;
+-        } else if (peri) {
+-            collect_peripheral();
+-            send_peripheral(true);
+-        }
+         g_irq = true;
+         break;
+     }
+@@ -393,6 +455,7 @@
+ }
+ 
+ uint32_t smpc_read(uint32_t off) {
++    controller_events_due();
+     if (off >= 0x21 && off <= 0x5F) return g_oreg[(off - 0x21) / 2];
+     if (off >= 0x01 && off <= 0x0D) return g_ireg[(off - 1) / 2];
+     switch (off) {
+@@ -406,9 +469,23 @@
+ }
+ 
+ void smpc_write(uint32_t off, uint32_t v) {
++    controller_events_due();
+     if (off >= 0x01 && off <= 0x0D) {
+         bool toggled = off == 0x01 && ((g_ireg[0] ^ v) & 0x80);
+         g_ireg[(off - 1) / 2] = (uint8_t)v;
++        if (off == 0x01 && scan_state == ScanState::Continue && ((v & 0x80) || (v & 0x40))) {
++            const auto now = master_bus_time();
++            if (v & 0x80) {
++                start_read(now);
++            } else {
++                scan_state = ScanState::Finish;
++                event_due = now + 87 * 250;
++                command_ready = event_due;
++                g_peri_pending = false;
++                g_sr &= ~0x20;
++            }
++            return;
++        }
+         if (off == 0x01 && g_peri_pending && toggled && !(v & 0x40)) {   // continue (bit 7 inverted): the peripheral data, or more of it
+             bool first = g_peri.empty();
+             if (first) collect_peripheral();
+@@ -437,6 +514,7 @@
+ bool stv_external_vblank();
+ 
+ void smpc_tick() {
++    controller_events_due();
+     // The reset firmware checks OREG31, issues SYSRES and waits for a reset.
+     // Restart it at the next field boundary with the completed command code.
+     if (reset_field && sat_vblanks() >= reset_field && !stv_external_vblank()) {
+@@ -444,6 +522,9 @@
+         std::memset(g_ireg, 0, sizeof g_ireg);
+         std::memset(g_oreg, 0, sizeof g_oreg);
+         std::memset(g_port, 0, sizeof g_port);
++        scan_state = ScanState::Idle;
++        prior_read = 0;
++        event_due = UINT64_MAX;
+         command_ready = 0;
+         g_sr = g_sf = 0;
+         g_irq = g_peri_pending = g_oreg_peri = false;
+@@ -469,6 +550,14 @@
+     else reset_field = 0;
+     if (!s.loading || s.pos < s.data.size()) s(command_ready);
+     else command_ready = 0;
++    if (!s.loading || s.pos < s.data.size()) {
++        s(scan_state), s(event_due), s(prior_read), s(scan_start), s(abort_at), s(ready_to_read);
++        if (scan_state < ScanState::Idle || scan_state > ScanState::Finish) state_fail("invalid SMPC scan phase");
++    } else {
++        scan_state = ScanState::Idle;
++        event_due = UINT64_MAX;
++        prior_read = scan_start = abort_at = ready_to_read = 0;
++    }
+     if (!s.loading) return;
+     g_host_vblank = ~0ull;
+     for (int p = 0; p < kPads; ++p) {
+--- a/scu.cpp
++++ b/scu.cpp
+@@ -109,6 +109,32 @@
+ extern void stv_hold_sprite_bus(uint64_t ns);
+ static unsigned sdram_phase;
+ static uint32_t sprite_read_add[3]{};
++extern uint8_t g_vdp2_regs[0x200];
++extern bool stv_external_vblank();
++
++static unsigned bank_write_clocks(uint32_t dest) {
++    const auto reg = [](unsigned at) { return unsigned(g_vdp2_regs[at]) * 256 + g_vdp2_regs[at + 1]; };
++    const unsigned mode = reg(0);
++    if (!(mode & 0x8000) || stv_external_vblank()) return 0;
++    const unsigned bg = reg(0x20), ram = reg(0xe), bank = (dest >> 17) & 3;
++    const unsigned shared_bank = bank & (2 | ((ram >> (8 + bank / 2)) & 1));
++    const unsigned rotation = (ram >> (shared_bank * 2)) & 3;
++    unsigned occupied = 0;
++    if (bg & 0x20) {
++        if (bank >= 2 || ((bg & 0x10) && rotation)) occupied = 8;
++    } else if ((bg & 0x10) && rotation)
++        occupied = 8;
++    else {
++        for (unsigned slot = 0; slot < 8; ++slot) {
++            const unsigned index = (mode & 6) ? slot % 4 : slot;
++            const unsigned cycle = reg(0x10 + shared_bank * 4 + (index / 4) * 2);
++            const unsigned fetch = cycle >> (12 - (index % 4) * 4) & 15;
++            if ((fetch < 8 || fetch == 12 || fetch == 13) && (bg & (1u << (fetch & 3)))) ++occupied;
++        }
++    }
++    const unsigned penalties[] = {0, 0, 0, 0, 1, 1, 2, 3, 4};
++    return penalties[occupied];
++}
+ 
+ #include "stv/transfer_timing.h"
+ #include "cd_dma.inc"
+@@ -146,6 +172,19 @@
+             cd_dma_active |= 0x10u << (4 * lvl);
+             return;
+         }
++        // A sequential upload shares the bank with the display fetches selected by its cycle pattern.
++        if (combat && !stv_timing::stage_loading() && src >= 0x06000000 && src < 0x06100000 && dst >= 0x05e00000 &&
++            dst < 0x05f00000 && !(src & 3) && !(dst & 3) && !(cnt & 3) && radd == 4 && wadd == 2 &&
++            (dst >> 17) == ((dst + cnt - 1) >> 17) && (d.md & 7) == 7) {
++            const unsigned penalty = bank_write_clocks(dst);
++            if (penalty) {
++                const unsigned words = cnt / 4, write = 2 * (1 + penalty);
++                const unsigned phase = sdram_phase + words;
++                sdram_phase = phase % 31;
++                const uint64_t clocks = uint64_t(words) * write + (phase / 31) * (write < 6 ? 6 - write : 0);
++                stv_hold_bus(onchip_phi_ns(clocks));
++            }
++        }
+         const bool loading_video = (texture || background) && stv_timing::stage_loading();
+         if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
+             // The SCU owns high work RAM during a C-bus to VDP1 transfer.
+--- a/video.cpp
++++ b/video.cpp
+@@ -172,21 +172,12 @@
+     if (!again) host_pace(now);
+ }
+ 
+-uint64_t stv_peripheral_scan_end(uint64_t now, uint8_t options) {
+-    const uint64_t line = raster.line_number(now);
+-    const uint64_t field = line - line % kLines;
+-    uint64_t blank = raster.line_time(field + 1 + display_lines());
+-    const uint64_t blank_out = raster.line_time(field + kLines);
+-    if (now >= blank) {
+-        now = std::max(now, blank_out);
+-        blank = raster.line_time(field + kLines + 1 + display_lines());
+-    }
+-    // The 4 MHz SMPC spends 120 clocks starting a scan and 380 visiting
+-    // each port. An enabled cabinet port takes two 50-clock probes and 26
+-    // clocks to finish. Both enabled together take 283 microseconds.
+-    const unsigned enabled = unsigned(!(options & 0x20)) + unsigned(!(options & 0x80));
+-    const uint64_t end = now + (120 + 2 * 380 + enabled * 126) * 250;
+-    return !(options & 2) ? std::max(end, blank - 1250000) : end;
++void stv_scan_window(uint64_t now, uint64_t& open, uint64_t& blank) {
++    const auto line = raster.line_number(now);
++    auto origin = line - line % kLines;
++    if (now >= raster.line_time(origin + 1 + display_lines())) origin += kLines;
++    open = raster.line_time(origin);
++    blank = raster.line_time(origin + 1 + display_lines());
+ }
+ 
+ uint64_t video_next_blanking_line(uint64_t now) {
+--- a/onchip.cpp
++++ b/onchip.cpp
+@@ -1,3 +1,4 @@
++#include "sh2_issue.h"
+ // saturn-recomp runtime — the SH7604's on-chip registers, one set per CPU
+ // (0xFFFFFE00-0xFFFFFFFF): the division unit, the free-running timer, the
+ // DMA controller, the watchdog's interval timer; the rest (serial port, bus
+@@ -188,6 +189,8 @@
+     if (&o == &g_oc[0] && terra_timing::combat_active) {
+         const unsigned clocks = wide ? (result.overflow ? 6 : 39) : (result.overflow ? 8 : 40);
+         master_divider_ready = master_bus_time() + onchip_phi_ns(clocks);
++        auto& timing = sh2_issue::timing_state();
++        timing.divide = (wide ? timing.clock : timing.memory) + clocks;
+     }
+     if (result.overflow) wr(o, 0x108, rd(o, 0x108, 4) | 1, 4);
+     wr(o, 0x104, result.quotient, 4);
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -555,7 +555,7 @@
+ 
+ void vdp1_tick(uint64_t now) {
+     if (!g_drawing || now < g_draw_end) return;
+-    advance_commands(now);
++    service_draw_visits(now);
+     if (command_address == list_done && now >= g_draw_end) {
+         g_drawing = false;
+         g_reg[EDSR] |= 2;                        // CEF
+@@ -664,7 +664,11 @@
+         if ((v & 3) == 2) g_erase_pending = true;
+         break;
+     case PTMR:
+-        if ((v & 3) == 1) draw();
++        if ((v & 3) == 1) {
++            draw();
++            // A manual PTMR write schedules the first VDP1 visit one clock later.
++            service_clock = 1;
++        }
+         break;
+     }
+ }
+@@ -726,4 +730,12 @@
+ #ifdef TERRA_RASTER_ROWS
+     quad_state(s);
+ #endif
+-}
++    if (!s.loading || s.pos < s.data.size()) {
++        s(service_clock), s(consumed_at_visit), s(service_credit);
++        if (consumed_at_visit > g_draw_cycles || service_credit < 0 || service_credit > 263)
++            state_fail("invalid VDP1 service state");
++    } else {
++        service_clock = consumed_at_visit = g_draw_cycles;
++        service_credit = 263;
++    }
++}
+--- a/vdp1_schedule.inc
++++ b/vdp1_schedule.inc
+@@ -3,6 +3,8 @@
+ static constexpr uint32_t list_done = 0x80000;
+ static uint32_t command_address = list_done, return_address, commands_fetched;
+ static uint64_t draw_start;
++static uint64_t service_clock, consumed_at_visit;
++static int64_t service_credit;
+ extern uint64_t master_bus_time();
+ #ifdef TERRA_STATE_ARCADE
+ // A framebuffer swap can start another list while an SCU transfer owns VRAM.
+@@ -38,6 +40,9 @@
+     draw_start = std::max(draw_start, sprite_bus_busy_until);
+ #endif
+     g_draw_end = draw_start;
++    service_clock = 0;
++    consumed_at_visit = 0;
++    service_credit = 263;
+     completed_list = false;
+     g_drawing = true;
+     ++g_draws;
+@@ -65,7 +70,10 @@
+     while (command_address != list_done && now >= g_draw_end) {
+ #ifdef TERRA_RASTER_ROWS
+         if (pending_quad.remaining) {
+-            pending_quad.draw_row();
++            const uint64_t before = g_draw_cycles;
++            do {
++                pending_quad.draw_row();
++            } while (pending_quad.remaining && g_draw_cycles - before < 1000);
+             g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
+             continue;
+         }
+@@ -106,23 +114,31 @@
+     }
+ }
+ 
++// GPU command/primitive phases run while the device has positive credit.
++static void service_draw_visits(uint64_t until) {
++    if (until < draw_start) return;
++    const uint64_t elapsed = onchip_phi_clocks(until - draw_start);
++    while (command_address != list_done && service_clock <= elapsed) {
++        const auto limit = int64_t(consumed_at_visit) + service_credit;
++        if (limit > int64_t(g_draw_cycles)) advance_commands(draw_start + onchip_phi_ns(uint64_t(limit - 1)));
++        const int64_t balance = service_credit - int64_t(g_draw_cycles - consumed_at_visit);
++        const uint64_t interval = uint64_t(std::max<int64_t>(263, -balance));
++        service_credit = std::min<int64_t>(263, balance + int64_t(interval));
++        consumed_at_visit = g_draw_cycles;
++        service_clock += interval;
++    }
++}
+ void vdp1_before_cpu_write() {
+     if (!g_drawing || command_address == list_done) return;
+ #ifdef TERRA_STATE_ARCADE
+     extern uint64_t stv_sprite_dma_write_time();
+     const uint64_t write_time = stv_sprite_dma_write_time();
+     if (write_time != UINT64_MAX) {
+-        if (write_time < g_draw_end) return;
+-        // JUET's reference VDP1 services drawing in 263-clock intervals.
+-        // A texture DMA halfword may arrive between visits. Finish the
+-        // work due at the last visit before exposing the new texels.
+-        constexpr unsigned service_clocks = 263;
+-        const uint64_t elapsed = onchip_phi_clocks(write_time - draw_start);
+-        advance_commands(draw_start + onchip_phi_ns(elapsed - elapsed % service_clocks));
++        service_draw_visits(write_time);
+         return;
+     }
+ #endif
+-    advance_commands(master_bus_time());
++    service_draw_visits(master_bus_time());
+ }
+ 
+ #ifdef TERRA_STATE_ARCADE
+@@ -135,7 +151,7 @@
+     const uint64_t previous_end = sprite_bus_busy_until;
+     sprite_bus_busy_until = std::max(previous_end, now + ns);
+     if (g_drawing && command_address != list_done) {
+-        advance_commands(now);
++        service_draw_visits(now);
+         if (command_address != list_done) {
+             const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
+             draw_start += pause;

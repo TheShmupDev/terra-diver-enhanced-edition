@@ -173,12 +173,12 @@ def worker(env, start, path):
         if path == "/worker/next":
             if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
-            job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
+            job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
                              "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
                              (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
             backfill = False
             if not job and os.environ.get("REPLAY_STAGE_BACKFILL") == "1" and env.get("HTTP_X_TERRA_STAGE_VERIFICATION") == "1":
-                job = db.execute("""SELECT id,flags,fields,pilot FROM runs
+                job = db.execute("""SELECT id,flags,fields,pilot,game_version FROM runs
                     WHERE status='ranked' AND pilot!='' AND stage_reached IS NULL AND stage_backfill_done=0
                       AND ((flags & 64)=0 OR ?) AND (expires IS NULL OR expires<=?)
                     ORDER BY created,id LIMIT 1""", (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
@@ -189,7 +189,7 @@ def worker(env, start, path):
             db.execute("UPDATE runs SET status=?,lease=?,expires=? WHERE id=?",
                        ("ranked" if backfill else "checking", lease, now + 7 * 3600, job["id"]))
             return reply(start, "200 OK", json.dumps({"id": job["id"], "flags": job["flags"], "fields": job["fields"],
-                                                    "ranked": bool(job["pilot"]), "lease": lease,
+                                                    "ranked": bool(job["pilot"]), "lease": lease, "game_version": job["game_version"],
                                                     **({"stage_backfill": True} if backfill else {})}), "application/json")
         match = re.fullmatch(r"/worker/(" + ID + ")/(" + ID + ")(/tape)?", path)
         if not match:
