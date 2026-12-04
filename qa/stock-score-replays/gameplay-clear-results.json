@@ -2,19 +2,21 @@
   "method": {
     "reference": "Japanese JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
     "rules": "Normal, two starting spares, one coin, original bomb rules, original sprite timing. Each verification starts at power-on and uses only the recorded cabinet switches.",
-    "score_check": "Each individual P1 award is checked by video refresh, amount and running total, with all six stage exit refreshes and scores plus entry into the ending.",
+    "score_check": "Each individual P1 award is checked by video refresh, amount and running total. Every recording must match the reference stage exits, ending score, outcome and ending refresh. Each full clear has six stage exits.",
     "picture_check": "Both desktop editions rendered every gameplay refresh on the two original clears at native resolution. Width, height and all RGB bytes were checked against JUET at the same refresh. Every remaining unequal picture was compared pixel by pixel with an independent cold original playback. Bounds are half-open in native image coordinates.",
     "baseline_source": "87937d1",
     "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
     "original_video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0"
   },
   "builds": {
-    "macos_regular_sha256": "0043d2dc1049e8343847a93c28c328972ff29bb7968fcbce80e63c8b0b88534d",
-    "macos_picture_capture_sha256": "ae901ac474f14184cabb65e517347740774b856052f45f98e4b2dc36a242831d",
-    "linux_picture_capture_sha256": "eaafcebf5a43d77217049bd37eac65b415695ada66711a22b2af7d145ed85a5d",
+    "macos_regular_sha256": "8fe6b51f82063aeac08b65e3aa4edf7bb5198cd2b98bd0cc084814c575979d9e",
+    "macos_picture_capture_sha256": "711adfd977e1afb99db4ef231fb7f38d2f1ac22b562db709f58a09105df92d42",
+    "linux_picture_capture_sha256": "ff3506edd0ce27f282768a6f3f29654ef8d4c70b184a36ae8a15faa8e8d5fc2a",
     "macos_original_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
     "linux_original_core_sha256": "29d21b528e3dd222c5bb43e417ed1b379924e0ebfdddbaceb9fec7039a8777dd",
-    "macos_original_award_observer_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04"
+    "macos_original_award_observer_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+    "linux_regular_sha256": "2cbd7215edae69ace928d7174c63def626c101317df3f5b3cba1e6c836033be6",
+    "linux_clean_regular_sha256": "0a9d8b6b2909d1db1a62bca1f34a85e26b266bfd8e0e17255c6c4a78cfe606ea"
   },
   "gameplay": {
     "per_route": {
@@ -23,200 +25,200 @@
           "1": {
             "frames": 12394,
             "previous_exact": 12223,
-            "exact": 12322,
-            "recovered": 122,
-            "newly_different": 23,
+            "exact": 12318,
+            "recovered": 113,
+            "newly_different": 18,
             "previous_differing_pixels": 5037,
-            "differing_pixels": 3648,
+            "differing_pixels": 3632,
             "remaining_at_most_10_pixels": 46,
-            "remaining_one_pixel": 3
+            "remaining_one_pixel": 5
           },
           "2": {
             "frames": 14234,
             "previous_exact": 14128,
-            "exact": 14185,
-            "recovered": 72,
-            "newly_different": 15,
+            "exact": 14196,
+            "recovered": 78,
+            "newly_different": 10,
             "previous_differing_pixels": 8727,
-            "differing_pixels": 7593,
-            "remaining_at_most_10_pixels": 33,
-            "remaining_one_pixel": 2
+            "differing_pixels": 444,
+            "remaining_at_most_10_pixels": 28,
+            "remaining_one_pixel": 4
           },
           "3": {
             "frames": 16842,
             "previous_exact": 16659,
-            "exact": 16733,
-            "recovered": 98,
-            "newly_different": 24,
+            "exact": 16801,
+            "recovered": 154,
+            "newly_different": 12,
             "previous_differing_pixels": 24906,
-            "differing_pixels": 22261,
-            "remaining_at_most_10_pixels": 35,
-            "remaining_one_pixel": 3
+            "differing_pixels": 375,
+            "remaining_at_most_10_pixels": 29,
+            "remaining_one_pixel": 2
           },
           "4": {
             "frames": 13539,
             "previous_exact": 13479,
-            "exact": 13510,
-            "recovered": 38,
-            "newly_different": 7,
+            "exact": 13521,
+            "recovered": 46,
+            "newly_different": 4,
             "previous_differing_pixels": 11408,
-            "differing_pixels": 10716,
-            "remaining_at_most_10_pixels": 19,
-            "remaining_one_pixel": 4
+            "differing_pixels": 125,
+            "remaining_at_most_10_pixels": 15,
+            "remaining_one_pixel": 2
           },
           "5": {
             "frames": 12854,
             "previous_exact": 12701,
-            "exact": 12772,
-            "recovered": 110,
-            "newly_different": 39,
+            "exact": 12784,
+            "recovered": 111,
+            "newly_different": 28,
             "previous_differing_pixels": 1172,
-            "differing_pixels": 945,
-            "remaining_at_most_10_pixels": 63,
-            "remaining_one_pixel": 12
+            "differing_pixels": 859,
+            "remaining_at_most_10_pixels": 57,
+            "remaining_one_pixel": 14
           },
           "6": {
             "frames": 40987,
             "previous_exact": 40351,
-            "exact": 40659,
-            "recovered": 406,
-            "newly_different": 98,
+            "exact": 40701,
+            "recovered": 413,
+            "newly_different": 63,
             "previous_differing_pixels": 10021,
-            "differing_pixels": 5960,
-            "remaining_at_most_10_pixels": 245,
-            "remaining_one_pixel": 30
+            "differing_pixels": 4189,
+            "remaining_at_most_10_pixels": 227,
+            "remaining_one_pixel": 34
           }
         },
         "total": {
           "frames": 110850,
           "previous_exact": 109541,
-          "exact": 110181,
-          "recovered": 846,
-          "newly_different": 206,
+          "exact": 110321,
+          "recovered": 915,
+          "newly_different": 135,
           "previous_differing_pixels": 61271,
-          "differing_pixels": 51123,
-          "remaining_at_most_10_pixels": 441,
-          "remaining_one_pixel": 54
+          "differing_pixels": 9624,
+          "remaining_at_most_10_pixels": 402,
+          "remaining_one_pixel": 61
         },
         "largest_difference": [
-          3749,
-          27677,
-          2,
+          1588,
+          4796,
+          1,
           [
-            28,
-            0,
-            268,
-            66
+            27,
+            151,
+            77,
+            215
           ]
         ],
         "matching_game_state_refreshes": 111251,
         "ending_pictures": {
           "frames": 5387,
           "previous_exact": 4617,
-          "exact": 4617,
-          "recovered": 0,
-          "newly_different": 0
+          "exact": 3553,
+          "recovered": 314,
+          "newly_different": 1378
         },
-        "credits_exit": 119438
+        "credits_exit": 119437
       },
       "clear-025-credits.tdr": {
         "stages": {
           "1": {
             "frames": 12398,
             "previous_exact": 12132,
-            "exact": 12262,
-            "recovered": 155,
-            "newly_different": 25,
+            "exact": 12276,
+            "recovered": 164,
+            "newly_different": 20,
             "previous_differing_pixels": 8567,
-            "differing_pixels": 3375,
-            "remaining_at_most_10_pixels": 82,
-            "remaining_one_pixel": 10
+            "differing_pixels": 5369,
+            "remaining_at_most_10_pixels": 72,
+            "remaining_one_pixel": 9
           },
           "2": {
             "frames": 12852,
             "previous_exact": 12722,
-            "exact": 12781,
-            "recovered": 70,
+            "exact": 12788,
+            "recovered": 77,
             "newly_different": 11,
             "previous_differing_pixels": 2708,
-            "differing_pixels": 1233,
-            "remaining_at_most_10_pixels": 38,
-            "remaining_one_pixel": 6
+            "differing_pixels": 1239,
+            "remaining_at_most_10_pixels": 37,
+            "remaining_one_pixel": 7
           },
           "3": {
             "frames": 16382,
             "previous_exact": 16266,
-            "exact": 16313,
-            "recovered": 65,
-            "newly_different": 18,
+            "exact": 16325,
+            "recovered": 70,
+            "newly_different": 11,
             "previous_differing_pixels": 1481,
-            "differing_pixels": 750,
-            "remaining_at_most_10_pixels": 49,
-            "remaining_one_pixel": 12
+            "differing_pixels": 429,
+            "remaining_at_most_10_pixels": 45,
+            "remaining_one_pixel": 10
           },
           "4": {
             "frames": 13881,
             "previous_exact": 13680,
-            "exact": 13765,
-            "recovered": 118,
-            "newly_different": 33,
+            "exact": 13789,
+            "recovered": 125,
+            "newly_different": 16,
             "previous_differing_pixels": 4770,
-            "differing_pixels": 2347,
-            "remaining_at_most_10_pixels": 63,
-            "remaining_one_pixel": 8
+            "differing_pixels": 1875,
+            "remaining_at_most_10_pixels": 57,
+            "remaining_one_pixel": 9
           },
           "5": {
             "frames": 12847,
             "previous_exact": 12565,
-            "exact": 12721,
-            "recovered": 197,
-            "newly_different": 41,
+            "exact": 12739,
+            "recovered": 201,
+            "newly_different": 27,
             "previous_differing_pixels": 3173,
-            "differing_pixels": 1098,
-            "remaining_at_most_10_pixels": 96,
-            "remaining_one_pixel": 27
+            "differing_pixels": 920,
+            "remaining_at_most_10_pixels": 84,
+            "remaining_one_pixel": 23
           },
           "6": {
             "frames": 36668,
             "previous_exact": 35912,
-            "exact": 36261,
-            "recovered": 453,
-            "newly_different": 104,
+            "exact": 36314,
+            "recovered": 472,
+            "newly_different": 70,
             "previous_differing_pixels": 13562,
-            "differing_pixels": 7614,
-            "remaining_at_most_10_pixels": 258,
-            "remaining_one_pixel": 45
+            "differing_pixels": 4368,
+            "remaining_at_most_10_pixels": 251,
+            "remaining_one_pixel": 50
           }
         },
         "total": {
           "frames": 105028,
           "previous_exact": 103277,
-          "exact": 104103,
-          "recovered": 1058,
-          "newly_different": 232,
+          "exact": 104231,
+          "recovered": 1109,
+          "newly_different": 155,
           "previous_differing_pixels": 34261,
-          "differing_pixels": 16417,
-          "remaining_at_most_10_pixels": 586,
+          "differing_pixels": 14200,
+          "remaining_at_most_10_pixels": 546,
           "remaining_one_pixel": 108
         },
         "largest_difference": [
-          2041,
-          84869,
-          6,
+          585,
+          9652,
+          1,
           [
-            24,
-            167,
-            320,
-            216
+            208,
+            124,
+            272,
+            178
           ]
         ],
         "matching_game_state_refreshes": 105427,
         "ending_pictures": {
           "frames": 5391,
           "previous_exact": 3724,
-          "exact": 2993,
+          "exact": 3584,
           "recovered": 0,
-          "newly_different": 731
+          "newly_different": 140
         },
         "credits_exit": 113897
       }
@@ -224,32 +226,56 @@
     "total": {
       "frames": 215878,
       "previous_exact": 212818,
-      "exact": 214284,
-      "recovered": 1904,
-      "newly_different": 438,
+      "exact": 214552,
+      "recovered": 2024,
+      "newly_different": 290,
       "previous_differing_pixels": 95532,
-      "differing_pixels": 67540,
-      "remaining_at_most_10_pixels": 1027,
-      "remaining_one_pixel": 162
+      "differing_pixels": 23824,
+      "remaining_at_most_10_pixels": 948,
+      "remaining_one_pixel": 169
     },
-    "verified_draw_order_example": {
+    "resolved_draw_order_example": {
       "recording": "clear-004-credits.tdr",
       "stage": 2,
       "refresh": 27677,
-      "differing_pixels": 3749,
+      "previous_differing_pixels": 3749,
+      "differing_pixels": 0,
       "preceding_draw_refresh": 27676,
       "command_address": "0x0360",
       "active_commands": 124,
       "juet_fetch_ordinal": 5,
-      "desktop_fetch_ordinal": 118,
-      "differing_link_words": 3,
+      "previous_desktop_fetch_ordinal": 118,
+      "previous_differing_link_words": 3,
       "other_command_words_differing": 0
     },
     "width": 352,
     "height": 224,
     "compared_pixel_positions": 17021548544,
     "pixel_ledger": "six-stage-gameplay-pixel-differences.csv.gz",
-    "pixel_ledger_sha256": "8cd2689a5d5bd152e33da9c938b7287340b580c24a15ca5aa78c18a167d2c608"
+    "pixel_ledger_sha256": "fa12d48977f380c22bd12d6e4ffa3fcf7da9c6c6e8bc3992ed41eeb1cd13a520",
+    "resolved_scroll_example": {
+      "recording": "clear-025-credits.tdr",
+      "stage": 6,
+      "refresh": 84869,
+      "scroll_register": "SCYN3",
+      "first_row_after_reload": 166,
+      "previous_differing_pixels": 2041,
+      "differing_pixels": 0,
+      "juet_sha256": "6be41d8e9806116109ef5ebad7ddb103dcb440bdc2cfbc9cfb92b5f17498d8b7",
+      "second_route": {
+        "recording": "clear-004-credits.tdr",
+        "stage": 6,
+        "refresh": 88964,
+        "previous_differing_pixels": 1967,
+        "differing_pixels": 67,
+        "bounds": [
+          74,
+          218,
+          170,
+          219
+        ]
+      }
+    }
   },
   "score_runs": [
     {
@@ -301,26 +327,20 @@
             "Linux"
           ],
           "matching_awards": 39695,
-          "matching_score_refreshes": 116638,
           "matching_picture_hashes_across_hosts": 119439,
-          "all_pictures_sha256": "325219cb4deaac576b64f1e3bed05a1bf0319fefc29a68e275add1cc0bcf42db",
-          "first_credits_state_difference": [
-            114099,
-            [
-              1280,
-              3011730,
-              6,
-              40983,
-              256
+          "all_pictures_sha256": "bccad206e581f5b728cfc210f455e5ac8d6513fc20ae024d24b2209ed48cbc68",
+          "first_credits_state_difference": {
+            "refresh": 119375,
+            "desktop": [
+              1283,
+              3011730
             ],
-            [
-              1281,
-              3011730,
-              6,
-              40983,
-              256
+            "original": [
+              1282,
+              3011730
             ]
-          ]
+          },
+          "matching_score_refreshes": 116638
         },
         "enhanced": {
           "hosts": [
@@ -328,26 +348,20 @@
             "Linux"
           ],
           "matching_awards": 39695,
-          "matching_score_refreshes": 116638,
           "matching_picture_hashes_across_hosts": 119439,
-          "all_pictures_sha256": "325219cb4deaac576b64f1e3bed05a1bf0319fefc29a68e275add1cc0bcf42db",
-          "first_credits_state_difference": [
-            114099,
-            [
-              1280,
-              3011730,
-              6,
-              40983,
-              256
+          "all_pictures_sha256": "bccad206e581f5b728cfc210f455e5ac8d6513fc20ae024d24b2209ed48cbc68",
+          "first_credits_state_difference": {
+            "refresh": 119375,
+            "desktop": [
+              1283,
+              3011730
             ],
-            [
-              1281,
-              3011730,
-              6,
-              40983,
-              256
+            "original": [
+              1282,
+              3011730
             ]
-          ]
+          },
+          "matching_score_refreshes": 116638
         }
       }
     },
@@ -400,26 +414,20 @@
             "Linux"
           ],
           "matching_awards": 47147,
-          "matching_score_refreshes": 110818,
           "matching_picture_hashes_across_hosts": 113899,
-          "all_pictures_sha256": "6146ad32ca6243781ceee502d27ea42b65e5ed58d44c7aabe0bc9958cca89b47",
-          "first_credits_state_difference": [
-            108555,
-            [
-              1281,
-              4290670,
-              6,
-              36532,
-              768
+          "all_pictures_sha256": "b6a417572ceb19bebcc5f99604169672a61e522c1275b4b2c38e9c2d8569f399",
+          "first_credits_state_difference": {
+            "refresh": 113835,
+            "desktop": [
+              1283,
+              4290670
             ],
-            [
-              1280,
-              4290670,
-              6,
-              36532,
-              768
+            "original": [
+              1282,
+              4290670
             ]
-          ]
+          },
+          "matching_score_refreshes": 110818
         },
         "enhanced": {
           "hosts": [
@@ -427,26 +435,20 @@
             "Linux"
           ],
           "matching_awards": 47147,
-          "matching_score_refreshes": 110818,
           "matching_picture_hashes_across_hosts": 113899,
-          "all_pictures_sha256": "6146ad32ca6243781ceee502d27ea42b65e5ed58d44c7aabe0bc9958cca89b47",
-          "first_credits_state_difference": [
-            108555,
-            [
-              1281,
-              4290670,
-              6,
-              36532,
-              768
+          "all_pictures_sha256": "b6a417572ceb19bebcc5f99604169672a61e522c1275b4b2c38e9c2d8569f399",
+          "first_credits_state_difference": {
+            "refresh": 113835,
+            "desktop": [
+              1283,
+              4290670
             ],
-            [
-              1280,
-              4290670,
-              6,
-              36532,
-              768
+            "original": [
+              1282,
+              4290670
             ]
-          ]
+          },
+          "matching_score_refreshes": 110818
         }
       }
     },
@@ -500,17 +502,13 @@
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 110767,
-          "matching_awards": 39783,
-          "first_credits_state_difference": null
+          "matching_awards": 39783
         },
         "enhanced": {
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 110767,
-          "matching_awards": 39783,
-          "first_credits_state_difference": null
+          "matching_awards": 39783
         }
       }
     },
@@ -562,20 +560,15 @@
       "desktop": {
         "stv": {
           "hosts": [
-            "Linux",
-            "macOS"
+            "Linux"
           ],
-          "matching_score_refreshes": 111304,
-          "matching_awards": 39674,
-          "first_credits_state_difference": null
+          "matching_awards": 39674
         },
         "enhanced": {
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 111304,
-          "matching_awards": 39674,
-          "first_credits_state_difference": null
+          "matching_awards": 39674
         }
       }
     },
@@ -629,50 +622,13 @@
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 106448,
-          "matching_awards": 46196,
-          "first_credits_state_difference": [
-            109516,
-            [
-              1281,
-              3531160,
-              6,
-              37481,
-              768
-            ],
-            [
-              1280,
-              3531160,
-              6,
-              37481,
-              768
-            ]
-          ]
+          "matching_awards": 46196
         },
         "enhanced": {
           "hosts": [
-            "Linux",
-            "macOS"
+            "Linux"
           ],
-          "matching_score_refreshes": 106448,
-          "matching_awards": 46196,
-          "first_credits_state_difference": [
-            109516,
-            [
-              1281,
-              3531160,
-              6,
-              37481,
-              768
-            ],
-            [
-              1280,
-              3531160,
-              6,
-              37481,
-              768
-            ]
-          ]
+          "matching_awards": 46196
         }
       }
     },
@@ -724,52 +680,15 @@
       "desktop": {
         "stv": {
           "hosts": [
-            "Linux",
-            "macOS"
+            "Linux"
           ],
-          "matching_score_refreshes": 107724,
-          "matching_awards": 44931,
-          "first_credits_state_difference": [
-            110792,
-            [
-              1280,
-              4272990,
-              6,
-              38745,
-              768
-            ],
-            [
-              1281,
-              4272990,
-              6,
-              38745,
-              768
-            ]
-          ]
+          "matching_awards": 44931
         },
         "enhanced": {
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 107724,
-          "matching_awards": 44931,
-          "first_credits_state_difference": [
-            110792,
-            [
-              1280,
-              4272990,
-              6,
-              38745,
-              768
-            ],
-            [
-              1281,
-              4272990,
-              6,
-              38745,
-              768
-            ]
-          ]
+          "matching_awards": 44931
         }
       }
     },
@@ -823,20 +742,365 @@
           "hosts": [
             "Linux"
           ],
-          "matching_score_refreshes": 106466,
-          "matching_awards": 46175,
-          "first_credits_state_difference": null
+          "matching_awards": 46175
         },
         "enhanced": {
           "hosts": [
-            "Linux",
-            "macOS"
+            "Linux"
           ],
-          "matching_score_refreshes": 106466,
-          "matching_awards": 46175,
-          "first_credits_state_difference": null
+          "matching_awards": 46175
         }
       }
+    },
+    {
+      "ship": "S.O.Q.-010",
+      "recording": "clear-010-level.tdr",
+      "recording_sha256": "44f06c13ddb58baeaecc1ff457cf0a1b74f1f687bcde490d83931ad9f772d8a1",
+      "award_ledger": "clear-010-level-juet-awards.csv.gz",
+      "award_ledger_sha256": "d13da0ebcaa75c06b75c0b74a9cbf5a4ac92ccfabc23c00c3e7c0e05eb138232",
+      "awards": 46630,
+      "first_play": 2802,
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "compared_input": "clear-010-dodge.tdr",
+      "first_changed_input_vblank": 91686,
+      "original_refreshes_cross_checked": 108100,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796790,
+          "ending_refresh": 108040,
+          "award_comparison": {
+            "original": 46630,
+            "native": 46630,
+            "exact_at_same_ordinal": 46630,
+            "consecutive_exact": 46630,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105299,
+          "original_score_refreshes": 105299
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796790,
+          "ending_refresh": 108040,
+          "award_comparison": {
+            "original": 46630,
+            "native": 46630,
+            "exact_at_same_ordinal": 46630,
+            "consecutive_exact": 46630,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105299,
+          "original_score_refreshes": 105299
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-010",
+      "recording": "clear-010-dodge.tdr",
+      "recording_sha256": "32da032c4db2eba7608a954c9d671148a2a189d19f72c2f121c76be482ab5860",
+      "award_ledger": "clear-010-dodge-juet-awards.csv.gz",
+      "award_ledger_sha256": "743fe3641926e2069bc5868f53876a98e12451180b649eb8b44f9f035e2f9031",
+      "awards": 46630,
+      "first_play": 2802,
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "compared_input": "moving-010.tdr",
+      "first_changed_input_vblank": 82544,
+      "original_refreshes_cross_checked": 108100,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796790,
+          "ending_refresh": 108040,
+          "award_comparison": {
+            "original": 46630,
+            "native": 46630,
+            "exact_at_same_ordinal": 46630,
+            "consecutive_exact": 46630,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105299,
+          "original_score_refreshes": 105299
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796790,
+          "ending_refresh": 108040,
+          "award_comparison": {
+            "original": 46630,
+            "native": 46630,
+            "exact_at_same_ordinal": 46630,
+            "consecutive_exact": 46630,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105299,
+          "original_score_refreshes": 105299
+        }
+      }
+    },
+    {
+      "ship": "S.O.Q.-010",
+      "recording": "clear-010-final-steer.tdr",
+      "recording_sha256": "3c40387cbd531cb61736381028a7a5d2207c6325c58f1fc445cbdd9547428639",
+      "award_ledger": "clear-010-final-steer-juet-awards.csv.gz",
+      "award_ledger_sha256": "6270588e9d3ac12c52f53468fefd9f8cec5edf79c4d2d65309a32586aa26fa05",
+      "awards": 46617,
+      "first_play": 2802,
+      "ending_score": 3796660,
+      "ending_refresh": 108043,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108042,
+          3796660
+        ]
+      ],
+      "compared_input": "clear-010-level.tdr",
+      "first_changed_input_vblank": 107220,
+      "original_refreshes_cross_checked": 108103,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796660,
+          "ending_refresh": 108043,
+          "award_comparison": {
+            "original": 46617,
+            "native": 46617,
+            "exact_at_same_ordinal": 46617,
+            "consecutive_exact": 46617,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105302,
+          "original_score_refreshes": 105302
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "stage 6 cleared",
+          "ending_score": 3796660,
+          "ending_refresh": 108043,
+          "award_comparison": {
+            "original": 46617,
+            "native": 46617,
+            "exact_at_same_ordinal": 46617,
+            "consecutive_exact": 46617,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 105302,
+          "original_score_refreshes": 105302
+        }
+      }
+    }
+  ],
+  "game_over_controls": [
+    {
+      "ship": "S.O.Q.-010",
+      "recording": "game-over-010-shot-release.tdr",
+      "recording_sha256": "5125f58dc2a807989b979f0e55477a313803e33f73c454f9de10f36b64d4e6f2",
+      "award_ledger": "game-over-010-shot-release-juet-awards.csv.gz",
+      "award_ledger_sha256": "2f4c08c9e01f55ad60eaec5fb43274d3ff6ae981c76485e9617a177565a7fba4",
+      "awards": 46185,
+      "first_play": 2802,
+      "ending_score": 2772360,
+      "ending_refresh": 106674,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ]
+      ],
+      "compared_input": "clear-010-level.tdr",
+      "first_changed_input_vblank": 105504,
+      "original_refreshes_cross_checked": 106734,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "credit ended",
+          "ending_score": 2772360,
+          "ending_refresh": 106674,
+          "award_comparison": {
+            "original": 46185,
+            "native": 46185,
+            "exact_at_same_ordinal": 46185,
+            "consecutive_exact": 46185,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 103933,
+          "original_score_refreshes": 103933
+        },
+        "enhanced": {
+          "hosts": [
+            "macOS",
+            "Linux"
+          ],
+          "passed": true,
+          "outcome": "credit ended",
+          "ending_score": 2772360,
+          "ending_refresh": 106674,
+          "award_comparison": {
+            "original": 46185,
+            "native": 46185,
+            "exact_at_same_ordinal": 46185,
+            "consecutive_exact": 46185,
+            "first_difference": null
+          },
+          "first_state_difference": null,
+          "matching_score_refreshes": 103933,
+          "original_score_refreshes": 103933
+        }
+      },
+      "expected_outcome": "credit ended"
     }
   ]
 }

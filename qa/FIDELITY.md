@@ -4,29 +4,37 @@ These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V ca
 
 ## Six-stage gameplay pictures and ending scores, 4 December 2026
 
-ST-V Arcade and Terra Diver Enhanced Edition each matched **214,284 of 215,878 gameplay pictures (99.262%)** against the Japanese JUET 960821 cartridge in Beetle Saturn. The same two one-credit clears previously had 3,060 differing pictures. They now have **1,594**, with 1,904 pictures recovered and 438 previously exact pictures now differing. Both editions rendered identical pictures across both complete recordings on macOS and Linux, including the ending and credits.
+ST-V Arcade and Terra Diver Enhanced Edition each matched **214,552 of 215,878 gameplay pictures (99.386%)** against the Japanese JUET 960821 cartridge in Beetle Saturn. The same two one-credit clears previously had 3,060 differing pictures. They now have **1,326**, with 2,024 pictures recovered and 290 previously exact pictures now differing. Both editions rendered identical pictures across both complete recordings on macOS and Linux, including the ending and credits.
 
 | Stage | S.O.Q.-004 gameplay pictures | Differed before | Differ now | S.O.Q.-025 gameplay pictures | Differed before | Differ now |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 12,394 | 171 | 72 | 12,398 | 266 | 136 |
-| 2 | 14,234 | 106 | 49 | 12,852 | 130 | 71 |
-| 3 | 16,842 | 183 | 109 | 16,382 | 116 | 69 |
-| 4 | 13,539 | 60 | 29 | 13,881 | 201 | 116 |
-| 5 | 12,854 | 153 | 82 | 12,847 | 282 | 126 |
-| 6 | 40,987 | 636 | 328 | 36,668 | 756 | 407 |
-| **Total** | 110,850 | 1,309 | 669 | 105,028 | 1,751 | 925 |
+| 1 | 12,394 | 171 | 76 | 12,398 | 266 | 122 |
+| 2 | 14,234 | 106 | 38 | 12,852 | 130 | 64 |
+| 3 | 16,842 | 183 | 41 | 16,382 | 116 | 57 |
+| 4 | 13,539 | 60 | 18 | 13,881 | 201 | 92 |
+| 5 | 12,854 | 153 | 70 | 12,847 | 282 | 108 |
+| 6 | 40,987 | 636 | 286 | 36,668 | 756 | 354 |
+| **Total** | 110,850 | 1,309 | 529 | 105,028 | 1,751 | 797 |
 
-Each gameplay picture was compared at its original refresh, at 352 × 224 with original sprite timing. Across 17,021,548,544 RGB pixel positions, differences went from 95,532 to **67,540**. Of the 1,594 pictures that still differ, 1,027 have ten or fewer differing pixels and 162 differ at one pixel. The largest remaining difference is 3,749 pixels. The ledger records every previously or currently differing refresh, its pixel count, bounds and both current RGB hashes. [Per-refresh pixel differences](stock-score-replays/six-stage-gameplay-pixel-differences.csv.gz) · [Per-stage counts and build hashes](stock-score-replays/gameplay-clear-results.json)
+Each gameplay picture was compared at its original refresh, at 352 × 224 with original sprite timing. Across 17,021,548,544 RGB pixel positions, differences went from 95,532 to **23,824**. Of the 1,326 pictures that still differ, 948 have ten or fewer differing pixels and 169 differ at one pixel. The largest remaining difference is 1,588 pixels. The ledger records every previously or currently differing refresh, its pixel count, bounds and both current RGB hashes. [Per-refresh pixel differences](stock-score-replays/six-stage-gameplay-pixel-differences.csv.gz) · [Per-stage counts and build hashes](stock-score-replays/gameplay-clear-results.json)
 
-One visible Stage 2 difference remains on S.O.Q.-004 refresh 27,677. The pale effect covers part of the boss on desktop. On the preceding draw, JUET fetched the effect command at `0x0360` fifth and desktop fetched it 118th. Both fetched the same 124 commands with the same positions, textures and colours. Three list links placed the effect at a different depth.
+At S.O.Q.-004 refresh 27,677, all 3,749 previously incorrect pixels in the Stage 2 boss effect match. The game reads its sprite priority from stack data left behind by a cartridge-to-sprite-memory transfer interrupt. JUET completes the start-register write four SH-2 bus clocks after issue, giving the guest time to push a return address. Using that completion time restores the original draw order. The desktop also uses the fractional SH-2 clock when checking and scheduling controller events.
 
-The SH-2 now uses instruction timing throughout the gameplay scene dispatcher and handles controller-register accesses at their actual bus time. A work-RAM transfer into VDP1 sprite memory now costs drawing time at the device visits it overlaps. On one Stage 1 trace, all 93 sprite commands had the original cycle costs, but the old transfer handling moved a fetch by 566 clocks. At S.O.Q.-025 refresh 9,680, all 622 previously differing explosion pixels now match JUET.
+![Stage 2 boss effect before and after, with the JUET reference and the changed pixels in white](stock-score-replays/six-stage-boss-draw-order.png)
 
-![Stage 1 explosion before and after, with the JUET reference and the 622 changed pixels in white](stock-score-replays/six-stage-sprite-comparison.png)
+At S.O.Q.-025 refresh 84,869, rewriting the NBG3 vertical scroll register halfway through the picture restarts the HUD at row 166. The previous compositor kept counting down the screen. Matching the VDP2 counter restores all 2,041 differing pixels. Disabling just NBG3 on both machines removed the difference in the earlier build. The corrected renderer tracks scroll-register reloads for both NBG2 and NBG3, including writes that repeat the current register value. On the corresponding S.O.Q.-004 refresh 88,964, the difference fell from 1,967 pixels to 67.
+
+One remaining Stage 1 mismatch is a sprite texture on S.O.Q.-004 refresh 4,796. JUET starts uploading the texture about 2,440 SH-2 clocks earlier. In a separate experimental build, handling the preceding VDP2 background-transfer interrupt immediately reduced the difference from 1,588 to 52 pixels. That build lost the last ship on the S.O.Q.-010 dodge recording at 2,303,880. The verified build preserves the arcade clear on that recording.
+
+The SH-2 now uses instruction timing throughout the gameplay scene dispatcher and handles controller-register accesses at their actual bus time. A work-RAM transfer into VDP1 sprite memory now costs drawing time at the device visits it overlaps. On one Stage 1 trace, all 93 sprite commands had the original cycle costs, but the old transfer handling moved a fetch by 566 clocks. At S.O.Q.-025 refresh 9,680, the explosion has 494 differing pixels, down from 622 in the original comparison.
+
+![Stage 1 explosion before and after, with the JUET reference and the 494 remaining differing pixels in white](stock-score-replays/six-stage-sprite-comparison.png)
+
+The sound CPU now advances between the 44.1 kHz samples when the main CPU reads or writes sound memory. The previous scheduler could acknowledge a sound command one refresh early on the S.O.Q.-010 Stage 6 dodge. The cartridge checks that acknowledgement before advancing gameplay.
 
 ### One-credit ending score checks
 
-The 7 recordings played from power-on with Normal difficulty, two starting spares and the original bomb rules. The arcade reference and both desktop editions agreed on all six stage-exit refreshes and scores, the ending refresh, and every individual award's refresh, value and running total. That is **303,601 matching awards per edition**. The five additional S.O.Q.-004 and S.O.Q.-025 recordings branch in Stage 6 and produce distinct final scores. Their original ledgers were checked against a second cold playback of the cartridge.
+The 10 recordings played from power-on with Normal difficulty, two starting spares and the original bomb rules. The arcade reference and both desktop editions agreed on all six stage-exit refreshes and scores, the ending refresh, and every individual award's refresh, value and running total. That is **443,478 matching awards per edition**. The five additional S.O.Q.-004 and S.O.Q.-025 recordings branch in Stage 6. The S.O.Q.-010 recordings cover a third ship. Its level and dodge routes differ on two controller refreshes in Stage 6 and have the same final score with different award sequences. Each additional reference ledger was cross-checked against a second power-on playback of the cartridge. Both desktop editions ran all ten score recordings on Linux. The two original clears and all three S.O.Q.-010 clear recordings also ran in both editions on macOS.
 
 | Recording | Ending refresh | Final score in all three | Matching awards per edition |
 | --- | ---: | ---: | ---: |
@@ -37,10 +45,15 @@ The 7 recordings played from power-on with Normal difficulty, two starting spare
 | [S.O.Q.-025 steering route](stock-score-replays/clear-025-steer.tdr) | 109,469 | 3,531,160 | 46,196 |
 | [S.O.Q.-025 bolt route](stock-score-replays/clear-025-bolt.tdr) | 110,745 | 4,272,990 | 44,931 |
 | [S.O.Q.-025 boss dodge](stock-score-replays/clear-025-boss-dodge.tdr) | 109,487 | 3,530,950 | 46,175 |
+| [S.O.Q.-010 level route](stock-score-replays/clear-010-level.tdr) | 108,040 | 3,796,790 | 46,630 |
+| [S.O.Q.-010 dodge route](stock-score-replays/clear-010-dodge.tdr) | 108,040 | 3,796,790 | 46,630 |
+| [S.O.Q.-010 final boss steering route](stock-score-replays/clear-010-final-steer.tdr) | 108,043 | 3,796,660 | 46,617 |
 
-On the two original clears, all 15 tracked gameplay values agreed on every refresh from first play through ending entry. The credits exited on refresh 119,438 for S.O.Q.-004 and 113,897 for S.O.Q.-025, compared with 119,439 and 113,899 on JUET. Of the 10,778 ending pictures, 7,610 matched the arcade reference. The previous build matched 8,341 ending pictures and exited one refresh early on each clear. On the S.O.Q.-025 bolt and steering variations, one refresh of the first credits scene transition differed on each route. Their scores stayed exact through the 60-refresh observation after ending entry. On S.O.Q.-025 the firmware started its first music-sample copy 96,727 SH-2 clocks earlier relative to the start of the ending routine than JUET. Both transferred the same 14 sample blocks. The desktop then reached the display wait one video refresh earlier.
+On the two original clears, all 15 tracked gameplay values agreed on every refresh from first play through ending entry. The credits exited on refresh 119,437 for S.O.Q.-004 and 113,897 for S.O.Q.-025, compared with 119,439 and 113,899 on JUET. Of the 10,778 ending pictures, 7,137 matched the arcade reference. The build with 3,060 differing gameplay pictures matched 8,341 ending pictures and exited one refresh early on each clear.
 
-Run the score suite from the repository root with a prepared JUET cartridge and ST-V executable. Each run uses a temporary profile and verifies the replay and reference-ledger hashes. To select one case, add `--recording clear-025-boss-dodge.tdr --edition enhanced`.
+The S.O.Q.-010 shot-release control also reached the same game-over on all three at refresh 106,674 with 2,772,360. All 46,185 individual awards and the five completed stage exits matched. [Game-over recording](stock-score-replays/game-over-010-shot-release.tdr)
+
+Run the score suite from the repository root using the QA Python environment with Pillow installed, a prepared JUET cartridge and the ST-V executable. Each run uses a temporary profile and checks the controller and reference-ledger hashes. The suite exits with a failure when any recording differs. To select one case, add `--recording clear-010-final-steer.tdr --edition enhanced`.
 
 ```sh
 python3 qa/stv_clear_scores.py "$STV_GAME" "$CARTRIDGE"

@@ -1,5 +1,5 @@
 // Exercise the JUET cartridge-to-VDP1 transfer using the game's SCU registers.
-#include "combat_timing.h"
+#include "sh2_issue.h"
 #include "saturn.h"
 #include "state.h"
 #include <cstdio>
@@ -14,7 +14,7 @@ void controller_events_due() {}
 bool stv_external_vblank() { return false; }
 static SH2Context cpu;
 SH2Context* g_cpu = &cpu;
-static uint64_t clocks;
+static uint64_t clocks, register_write_latency;
 static std::vector<uint64_t> write_times;
 static uint32_t cartridge = 0x02000000, texture = 0x05c518c0;
 static unsigned bytes = 80;
@@ -29,7 +29,7 @@ static void check(bool ok, const char* message) {
 }
 
 uint64_t sat_now() { return clocks; }
-uint64_t master_bus_time() { return clocks; }
+uint64_t sh2_issue::peripheral_time(bool bus_write) { return clocks + (bus_write ? register_write_latency : 0); }
 uint64_t onchip_phi_ns(uint64_t phi) { return phi; }
 uint64_t onchip_phi_clocks(uint64_t time) { return time; }
 uint32_t sh2_io_read(uint32_t address, int size) {
@@ -69,7 +69,7 @@ static void check_completion(uint32_t source, uint32_t destination, unsigned siz
     cartridge = source;
     texture = destination;
     bytes = size;
-    const uint64_t end = clocks + 4 * size;
+    const uint64_t end = clocks + register_write_latency + 4 * size;
     scu_write(0xa4, 0, 4);
     start_transfer();
     clocks += 128;
@@ -115,6 +115,8 @@ int main() {
     check(write_times.size() == bytes / 2 && write_times[saved_writes] == 64 &&
           write_times[saved_writes + 17] == 191, "legacy transfer failed to resume");
 
+    // The CPU has issued the start, but the SCU sees it four bus clocks later.
+    register_write_latency = 4;
     check_completion(0x02c05dc8, 0x05c7f9c0, 0x640);
     check_completion(0x02c49598, 0x05c7ed40, 0x400);
     st32(0x0607c440 + 0x84, 0x22c05748);

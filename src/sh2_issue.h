@@ -13,6 +13,8 @@ void reset();
 void begin_slave_sort();
 void finish_slave_sort();
 void save_shared_bus(State& state);
+// Arcade peripheral time in nanoseconds. An SCU register write completes on the bus.
+uint64_t peripheral_time(bool bus_write = false);
 bool slave_ready();
 bool retiring();
 uint32_t exception_address();

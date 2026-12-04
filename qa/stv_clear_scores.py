@@ -1,4 +1,4 @@
-"""Replay the recorded six-stage credits and check their scores against the JUET award ledgers."""
+"""Replay the recorded credits and compare their stage exits, endings and individual awards with JUET."""
 import argparse
 import csv
 import gzip
@@ -37,15 +37,17 @@ def check_credit(binary, cartridge, case, edition):
             comparison = compare_awards(original, list(awards(stores, trace)))
 
     exits = [list(stage) for stage in credit.stage_exits.values()]
-    passed = (credit.outcome == 'stage 6 cleared' and credit.ending_refresh == case['ending_refresh']
+    passed = (credit.outcome == case.get('expected_outcome', 'stage 6 cleared')
+              and credit.ending_refresh == case['ending_refresh']
               and credit.score == case['ending_score'] and exits == case['stage_exits']
               and comparison['first_difference'] is None)
-    return dict(recording=replay.name, edition=edition, passed=passed, ending_score=credit.score,
+    return dict(recording=replay.name, edition=edition, passed=passed, outcome=credit.outcome, ending_score=credit.score,
                 ending_refresh=credit.ending_refresh, stage_exits=exits, awards=comparison)
 
 
 def main():
-    cases = json.loads((FIXTURES / 'gameplay-clear-results.json').read_text())['score_runs']
+    manifest = json.loads((FIXTURES / 'gameplay-clear-results.json').read_text())
+    cases = manifest['score_runs'] + manifest.get('game_over_controls', [])
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('binary', type=lambda path: Path(path).resolve(strict=True))
     cli.add_argument('cartridge', type=lambda path: Path(path).resolve(strict=True))
