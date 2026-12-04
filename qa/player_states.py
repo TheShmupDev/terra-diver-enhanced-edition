@@ -75,6 +75,8 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         # The Sega firmware publishes the slave-ready word before the first sprite job.
         ready = b'D2RD' if arcade else b'2RDS'
         assert game.read(0x06000244, 4) == ready, 'Missing slave firmware handshake'
+        if arcade:
+            assert game.read(0xFFFFFE92, 14) == bytes([1]) * 14, 'Unexpected cache control register readback'
         stack = int.from_bytes(game.read(0x060002AC, 4), 'big')
         assert stack == (0x060FF000 if arcade else 0), 'Unexpected firmware stack selection'
         sprite_return = 0x0605EEEA if arcade else 0x0606432A

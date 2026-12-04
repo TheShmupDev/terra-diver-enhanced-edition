@@ -10,7 +10,7 @@
  static int g_slave_polls;
 +static uint32_t slave_entry_stack;
 
-@@ -384,7 +386,23 @@
+@@ -384,7 +386,25 @@
              s.vbr = 0x06000400u;
              s.imask = 15;
 -            s.r[15] = 0x06001000u;
@@ -26,6 +26,8 @@
              uint32_t entry = ld32(0x06000250u);
 +            if (!player_state::restoring) {
 +#ifdef TERRA_STATE_ARCADE
++                // The preceding firmware reset code enables the secondary cache before this entry.
++                onchip_write(s, 0xfffffe92u, 1, 1);
 +                // JUET initialises the slave's on-chip registers and jumps through vector 0x94.
 +                entry = 0x000031a0u;
 +#else
