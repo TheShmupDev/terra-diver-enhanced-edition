@@ -39,13 +39,14 @@ ReplayBoard published_table(const std::string& body) {
 }
 
 ReplayBoard parse_replay_board(const std::string& body) {
-    if (body.compare(0, 5, "TDS3\t") != 0 && body.compare(0, 5, "TDS4\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && body.compare(0, 5, "TDS6\t") != 0) return published_table(body);
+    if (body.compare(0, 5, "TDS3\t") != 0 && body.compare(0, 5, "TDS4\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS7\t") != 0) return published_table(body);
     ReplayBoard board;
     std::istringstream lines(body);
     std::string line;
     std::getline(lines, line);
-    if (line != "TDS3\t0" && line != "TDS3\t1" && line != "TDS4\t0" && line != "TDS4\t1" && line != "TDS5\t0" && line != "TDS5\t1" && line != "TDS6\t0" && line != "TDS6\t1") throw invalid_board;
-    const bool with_status = line.compare(0, 4, "TDS6") == 0;
+    if (line != "TDS3\t0" && line != "TDS3\t1" && line != "TDS4\t0" && line != "TDS4\t1" && line != "TDS5\t0" && line != "TDS5\t1" && line != "TDS6\t0" && line != "TDS6\t1" && line != "TDS7\t0" && line != "TDS7\t1") throw invalid_board;
+    const bool with_stage = line.compare(0, 4, "TDS7") == 0;
+    const bool with_status = with_stage || line.compare(0, 4, "TDS6") == 0;
     const bool icons = with_status || line.compare(0, 4, "TDS5") == 0;
     const bool ranked = icons || line.compare(0, 4, "TDS4") == 0;
     board.more = line.back() == '1';
@@ -70,13 +71,19 @@ ReplayBoard parse_replay_board(const std::string& body) {
             pending = line[0] == '1';
             line.erase(0, 2);
         }
+        unsigned stage = 0;
+        if (with_stage) {
+            if (line.size() < 2 || line[1] != '\t' || line[0] < '0' || line[0] > '6') throw invalid_board;
+            stage = unsigned(line[0] - '0');
+            line.erase(0, 2);
+        }
         std::smatch match;
         if (board.runs.size() == 100 || !std::regex_match(line, match, row)) throw invalid_board;
-        board.runs.push_back({match[1], match[2], match[3], match[4], place, ship, pending});
+        board.runs.push_back({match[1], match[2], match[3], match[4], place, ship, pending, stage});
     }
     return board;
 }
-static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
+static ReplayBoard read_score_file(const fs::path& cache, int difficulty) {
     constexpr size_t limit = 128 * 1024;
     std::ifstream file(cache, std::ios::binary | std::ios::ate);
     auto size = file.tellg();
@@ -84,10 +91,19 @@ static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
     std::string body(static_cast<size_t>(size), '\0');
     file.seekg(0);
     if (!file.read(body.data(), size)) throw invalid_board;
-    if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+    if (body.compare(0, 5, "TDS7\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
     auto board = parse_replay_board(body);
     board.from_cache = true;
     return board;
+}
+
+static fs::path stage_cache_path(fs::path cache) {
+    cache += ".stages";
+    return cache;
+}
+static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
+    try { return read_score_file(stage_cache_path(cache), difficulty); }
+    catch (const std::exception&) { return read_score_file(cache, difficulty); }
 }
 
 static ReplayBoard fetch_board_page(unsigned page, const fs::path& home, const std::string& edition,
@@ -95,14 +111,14 @@ static ReplayBoard fetch_board_page(unsigned page, const fs::path& home, const s
     constexpr size_t limit = 128 * 1024;
     const auto level = difficulty ? std::to_string(difficulty) : "all";
     auto cache = home / "single-credit-boards" / edition / cache_key / level / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&edition=" + edition + settings_query + "&difficulty=" + level + "&page=" + std::to_string(page);
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=" + edition + settings_query + "&difficulty=" + level + "&page=" + std::to_string(page);
     try {
         auto body = transfer({url}, limit);
-        if (body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
+        if (body.compare(0, 5, "TDS7\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
         auto board = parse_replay_board(body);
         try {
             fs::create_directories(cache.parent_path());
-            write_settings_file(cache, body);
+            write_settings_file(stage_cache_path(cache), body);
         } catch (const std::exception&) {
             board.notice = "Scores loaded. Could not save this page for offline viewing.";
         }

@@ -65,9 +65,10 @@ void Wizard::leaderboards_page() {
         const auto& scores = *board.scores;
         if (!scores.notice.empty()) body_text(scores.notice, muted);
         if (scores.runs.empty()) body_text("No scores yet.", muted);
-        else if (ImGui::BeginTable("top-ten", 4, ImGuiTableFlags_BordersInnerH)) {
+        else if (ImGui::BeginTable("top-ten", 5, ImGuiTableFlags_BordersInnerH)) {
             ImGui::TableSetupColumn("Rank", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("Pilot", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("##replay", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Unverified").x);
             ImGui::TableHeadersRow();
@@ -80,8 +81,13 @@ void Wizard::leaderboards_page() {
                 ship_marker(run.ship);
                 ImGui::TextUnformatted(run.pilot.c_str());
                 ImGui::TableSetColumnIndex(2);
-                ImGui::TextUnformatted(run.score.c_str());
+                ImGui::TextUnformatted(run.stage ? std::to_string(run.stage).c_str() : "-");
                 ImGui::TableSetColumnIndex(3);
+                const float score_width = ImGui::CalcTextSize(run.score.c_str()).x;
+                const float score_pad = ImGui::GetContentRegionAvail().x - score_width;
+                if (score_pad > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + score_pad);
+                ImGui::TextUnformatted(run.score.c_str());
+                ImGui::TableSetColumnIndex(4);
                 if (run.unverified) ImGui::TextColored(accent, "Unverified");
                 else {
                     ImGui::PushID(run.id.c_str());
@@ -181,7 +187,8 @@ void Wizard::online_replays_page() {
         if (online_board->runs.empty()) body_text("No scores on this page yet.", muted);
         else if (table("rankings")) {
             for (const auto& run : online_board->runs)
-                row(run, run.place + ". " + run.pilot + "   " + run.score + " pts");
+                row(run, run.place + ". " + run.pilot + "   Stage " +
+                    (run.stage ? std::to_string(run.stage) : "-") + "   " + run.score + " pts");
             ImGui::EndTable();
         }
     }

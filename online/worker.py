@@ -30,7 +30,8 @@ def post(path, data=b"", limit=1024):
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
-        "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1", "Content-Type": "application/octet-stream"})
+        "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
+        "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
         return response.read(limit)
 
@@ -86,7 +87,7 @@ def verify(job, data, work):
     if not played:
         raise ValueError("No player-controlled gameplay observed")
     if not job["ranked"] or not windows:
-        return 0, None, None
+        return 0, None, None, None
 
     # Watch the free-running SH-2 counter to capture every field, including
     # a continue that stays in the same combat scene and resets the score.
@@ -118,16 +119,20 @@ def once():
     data = post(result_path + "/tape", limit=MAX_BYTES + 1)
     try:
         with tempfile.TemporaryDirectory() as folder:
-            score, ship, difficulty = verify(job, data, Path(folder))
+            score, ship, difficulty, stage_reached = verify(job, data, Path(folder))
         result = b"played"
         if score:
             result = f"{score}:{ship}".encode()
-            if difficulty is not None:
+            if stage_reached is not None:
+                result += f":{difficulty or 0}:{stage_reached}".encode()
+            elif difficulty is not None:
                 result += f":{difficulty}".encode()
     except (ValueError, subprocess.CalledProcessError) as exc:
         print("Verification failed", job["id"], type(exc).__name__, flush=True)
         result = b"failed"
     post(result_path, result)
+    if job.get("stage_backfill"):
+        print("Stage backfill replay", job["id"], "processed", flush=True)
     return True
 
 

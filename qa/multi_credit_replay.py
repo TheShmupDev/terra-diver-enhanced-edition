@@ -50,7 +50,7 @@ def check(engine, cartridge):
         trace = (root / "play/credit.trace").read_text().splitlines()
         for ship, (end, points) in enumerate(zip(ENDS, (6000, 7000, 4000)), 1):
             observed = single_credit_score(data, (row for row in trace if int(row.split()[0]) <= end), end, True)
-            assert observed == (points, ship, 4), (end, observed)
+            assert observed == (points, ship, 4, 1), (end, observed)
             print(f"Ship {ship}: {points:,} points, exact playback pictures, difficulty 4.", flush=True)
 
 

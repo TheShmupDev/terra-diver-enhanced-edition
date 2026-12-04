@@ -64,6 +64,11 @@ int main(int argc, char** argv) {
         const auto pending_board = setup::parse_replay_board("TDS6\t0\n1\t0\t1\t0123456789abcdef0123456789abcdef\tPilot\t1,234\tST-V Arcade\n");
         if (pending_board.runs.size() != 1 || !pending_board.runs.front().unverified)
             throw std::runtime_error("Provisional score lost its unverified label");
+        const auto stage_board = setup::parse_replay_board(
+            "TDS7\t0\n1\t2\t0\t6\t0123456789abcdef0123456789abcdef\tPilot\t1,234\tST-V Arcade\n");
+        if (stage_board.runs.size() != 1 || stage_board.runs.front().stage != 6 ||
+            pending_board.runs.front().stage != 0 || stage_board.runs.front().score != "1,234")
+            throw std::runtime_error("Stage-aware and older leaderboard formats must both work");
         std::string scores = "TDS6\t0\n";
         for (int rank = 1; rank <= 12; ++rank)
             scores += std::to_string(rank) + "\t1\t0\t0123456789abcdef0123456789abcdef\tPilot " +
@@ -74,7 +79,7 @@ int main(int argc, char** argv) {
             mock_response = scores.c_str();
             const auto board = setup::fetch_top_ten(dir, edition);
             const auto filters = edition == "enhanced" ? "&settings=bonus-step&settings=bonus-cap&settings=bomb-stock" : "&settings=all";
-            if (curl_args.back().find("&pending=1&edition=" + edition + filters + "&difficulty=all&page=1") == std::string::npos ||
+            if (curl_args.back().find("&pending=1&stages=1&edition=" + edition + filters + "&difficulty=all&page=1") == std::string::npos ||
                 board.from_cache || board.runs.size() != 10 || board.runs.back().place != "10")
                 throw std::runtime_error("Top ten did not match the website's edition defaults or row limit");
             mock_response = nullptr;

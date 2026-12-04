@@ -47,6 +47,10 @@ def initialize():
         if "reported_score" not in {col["name"] for col in db.execute("PRAGMA table_info(runs)")}:
             db.execute("ALTER TABLE runs ADD COLUMN reported_score INTEGER CHECK(reported_score BETWEEN 1 AND 4294967295)")
         columns = {col["name"] for col in db.execute("PRAGMA table_info(runs)")}
+        if "stage_reached" not in columns:
+            db.execute("ALTER TABLE runs ADD COLUMN stage_reached INTEGER CHECK(stage_reached BETWEEN 1 AND 6)")
+        if "stage_backfill_done" not in columns:
+            db.execute("ALTER TABLE runs ADD COLUMN stage_backfill_done INTEGER NOT NULL DEFAULT 0")
         for column in ("game_version", "upload_version"):
             if column not in columns:
                 db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
@@ -172,18 +176,26 @@ def worker(env, start, path):
             job = db.execute("SELECT id,flags,fields,pilot FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
                              "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
                              (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
+            backfill = False
+            if not job and os.environ.get("REPLAY_STAGE_BACKFILL") == "1" and env.get("HTTP_X_TERRA_STAGE_VERIFICATION") == "1":
+                job = db.execute("""SELECT id,flags,fields,pilot FROM runs
+                    WHERE status='ranked' AND pilot!='' AND stage_reached IS NULL AND stage_backfill_done=0
+                      AND ((flags & 64)=0 OR ?) AND (expires IS NULL OR expires<=?)
+                    ORDER BY created,id LIMIT 1""", (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
+                backfill = job is not None
             if not job:
                 return reply(start, "204 No Content")
             lease = secrets.token_hex(16)
-            db.execute("UPDATE runs SET status='checking',lease=?,expires=? WHERE id=?",
-                       (lease, now + 7 * 3600, job["id"]))
+            db.execute("UPDATE runs SET status=?,lease=?,expires=? WHERE id=?",
+                       ("ranked" if backfill else "checking", lease, now + 7 * 3600, job["id"]))
             return reply(start, "200 OK", json.dumps({"id": job["id"], "flags": job["flags"], "fields": job["fields"],
-                                                    "ranked": bool(job["pilot"]), "lease": lease}), "application/json")
+                                                    "ranked": bool(job["pilot"]), "lease": lease,
+                                                    **({"stage_backfill": True} if backfill else {})}), "application/json")
         match = re.fullmatch(r"/worker/(" + ID + ")/(" + ID + ")(/tape)?", path)
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition FROM runs WHERE id=? AND lease=? AND status='checking' AND expires>?",
+        row = db.execute("SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition,status,score,ship,difficulty FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -194,22 +206,31 @@ def worker(env, start, path):
         if not 1 <= size <= 32:
             raise ValueError("Invalid verification result.")
         result = env["wsgi.input"].read(size)
-        ship = difficulty = None
+        ship = difficulty = stage_reached = None
         if result == b"failed":
             score, status = None, "failed"
         elif result == b"played":
             score, status = (0, "unranked") if row["pilot"] else (None, "shared")
         else:
-            ranked = re.fullmatch(rb"([1-9][0-9]{0,9}):([1-4])(?::([1-8]))?", result)
+            ranked = re.fullmatch(rb"([1-9][0-9]{0,9}):([1-4])(?::([1-8])|:([0-8]):([1-6]))?", result)
             if not ranked or not row["pilot"] or int(ranked[1]) > 0xffffffff:
                 raise ValueError("Invalid score or ship.")
-            difficulty = int(ranked[3]) if ranked[3] else None
+            difficulty = int(ranked[3] or ranked[4] or b"0") or None
+            stage_reached = int(ranked[5]) if ranked[5] else None
             score, ship, status = int(ranked[1]), int(ranked[2]), "ranked"
+        if row["status"] == "ranked":
+            # Old scores stay ranked and replay links stay public during playback.
+            # Do not associate a stage with a different scoring result.
+            agree = (score == row["score"] and ship == row["ship"]
+                     and (row["difficulty"] is None or difficulty == row["difficulty"]))
+            db.execute("UPDATE runs SET stage_reached=?,stage_backfill_done=1,lease=NULL,expires=NULL WHERE id=? AND lease=?",
+                       (stage_reached if agree else None, key, lease))
+            return reply(start, "204 No Content")
         if status == "ranked":
             slot = (row["edition"], row["owner"], ship)
             previous = ship_placement(db, *slot)
-        changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
-                             (score, ship, difficulty, status, key, lease)).rowcount
+        changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,stage_reached=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
+                             (score, ship, difficulty, stage_reached, status, key, lease)).rowcount
         if changed and status == "ranked":
             current = ship_placement(db, *slot)
             place = current["place"] if current["id"] == key else 0
@@ -335,10 +356,11 @@ def app(env, start):
                                            difficulty=filters.get("difficulty", ["all"])[0], include_pending=pending)
                 if filters.get("format") == ["single-credit"]:
                     levels = filters.get("levels") == ["1"]
+                    stages = pending and filters.get("stages") == ["1"]
                     lines = [f'{r["score"]}\t{r["ship"] or 0}\t{int(not (r["flags"] & 32))}\t{r["place"]}\t'
                              + (f'{r["difficulty"] or 0}\t' if levels else "") + (f'{int(r["status"] != "ranked")}\t' if pending else "")
-                             + r["pilot"] + "\n" for r in rows]
-                    return reply(start, "200 OK", ("TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
+                             + (f'{r["stage_reached"] or 0}\t' if stages else "") + r["pilot"] + "\n" for r in rows]
+                    return reply(start, "200 OK", ("TDC4\n" if stages else "TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
                 lines = [f'{r["score"]}\t{2 if r["flags"] & 64 else r["flags"] & 1}\t{r["ship"] or 0}\t{r["pilot"]}\n'
                          for r in rows]
                 return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines))

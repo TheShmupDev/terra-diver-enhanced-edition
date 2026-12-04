@@ -73,7 +73,7 @@ def single_credit_score(data, rows, fields, arcade):
     change = next(inputs, None)
     pad = 0
     started = selected = active = controlled = False
-    best, ship, difficulty = 0, None, None
+    best, ship, difficulty, stage_reached = 0, None, None, None
     previous_scene = previous_field = 0
     for line in rows:
         field, _, scene, stage, score, tick, slots, locks, state, players, lives, base = line.split()
@@ -104,7 +104,7 @@ def single_credit_score(data, rows, fields, arcade):
             if selected and stage == 0 and 1 <= p1 <= 4:
                 active, controlled = True, False
                 selected = started = False
-                best, ship, difficulty = 0, None, None
+                best, ship, difficulty, stage_reached = 0, None, None, None
             # Both originals set bit 3 when the ship dies. With no
             # spare and P1 inactive this is the final death, including
             # the countdown before a continue can respawn the ship.
@@ -114,6 +114,10 @@ def single_credit_score(data, rows, fields, arcade):
                 active = False
             if active and 1 <= p1 <= 4 and tick:
                 controlled |= bool(pad & controls_mask(arcade))
+                # Record progress even when no more points are earned, but not
+                # on continue, co-op, or the post-clear stage index.
+                if controlled and 0 <= stage < 6:
+                    stage_reached = max(stage_reached or 0, stage + 1)
                 if controlled and points > best:
                     best = points
                     level = int(base, 16)
@@ -121,4 +125,4 @@ def single_credit_score(data, rows, fields, arcade):
                     ship = 4 if p1 == 2 and (data[5] & 2 or (data[5] & 16 and locks == 9)) else p1
     if previous_field != fields:
         raise ValueError("Incomplete single-credit playback trace")
-    return best, ship, difficulty
+    return best, ship, difficulty, stage_reached

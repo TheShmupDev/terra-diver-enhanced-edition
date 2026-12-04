@@ -103,6 +103,7 @@ table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: .9375r
 th, td { border: 1px solid var(--line); padding: 8px 10px; }
 th { background: var(--band); } tbody tr:nth-child(even) { background: var(--stripe); }
 td small { display: block; } td:nth-child(2) { overflow-wrap: anywhere; } .points { text-align: right; font-variant-numeric: tabular-nums; }
+.stage { text-align: center; font-variant-numeric: tabular-nums; }
 .specs { margin: 0; padding: 0; }
 .specs div { display: grid; grid-template-columns: 155px 1fr; border-top: 1px solid var(--line); }
 .specs div:first-child { border-top: 0; }
