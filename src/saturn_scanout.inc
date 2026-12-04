@@ -39,6 +39,21 @@ void compose_rows(Frame& frame, int first, int end) {
 }
 
 #ifdef TERRA_ARCADE_VIDEO
+// Writing SCYN2 or SCYN3 reloads the running vertical counter, including
+// writes of the same value. Keep the origin of each physical scanline for
+// both live and deferred composition. Double-density rows advance twice.
+std::array<std::array<uint8_t, 256>, 2> scroll_reset_rows{};
+void reload_scroll_counter(uint32_t offset, int size) {
+    if (offset >= 0x98 || offset + size <= 0x92) return;
+    const int row = visible_rows_started(master_bus_time(), g_vdp2_regs[1]);
+    if (row <= 0 || row >= display_lines()) return;
+    for (unsigned screen = 0; screen < 2; ++screen) {
+        const unsigned address = 0x92 + screen * 4;
+        if (offset < address + 2 && offset + size > address)
+            std::fill(scroll_reset_rows[screen].begin() + row, scroll_reset_rows[screen].end(), uint8_t(row));
+    }
+}
+
 #include "stv/preview_scanout.inc"
 #endif
 
@@ -104,6 +119,12 @@ void scanout_state(State& state) {
     state.raw(scanned_picture.px.data(), pixels * sizeof(uint32_t));
 }
 } // namespace
+
+#ifdef TERRA_ARCADE_VIDEO
+int stv_scroll_reset_row(unsigned screen, int line) {
+    return scroll_reset_rows[screen][line];
+}
+#endif
 
 void vdp2_compose(Frame& picture) {
 #ifdef TERRA_ARCADE_VIDEO

@@ -63,7 +63,7 @@ def target(ins):
     return "c.pr" if ins.op == "rts" else "0"
 
 
-def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
+def time_body(body, lines, *, saturn=False):
     charges = ("terra_timing::advance(c,", "terra_timing::byte_copy_wait(c,") if saturn else (
         "terra_timing::advance(c,", "stv_timing::advance(c,", "SH2_POLL(c);")
 
@@ -82,17 +82,11 @@ def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
                 taken = f"({test} ? {taken} : 0x{pc + 6:08X}u)"
             slot = body.img.insn(pc + 2)
             calls.append(f"sh2_issue::step(c, 0x{slot.word:04X}, {taken}, 0);")
-        enabled = "(terra_timing::combat_active && !c.cpu)" if pc in live_issue_pcs else "count_cycles"
         code = lines[i].lstrip()
         # Outside combat the existing boot, menu and transfer timings apply.
         for charge in charges:
-            code = code.replace(charge, f"if (!{enabled}) " + charge)
-        clock = f"if ({enabled}) {{ " + " ".join(calls) + " sh2_issue::commit(c); } "
-        if not saturn and body.img.base == 0x06004000 and body.f.entry == 0x06012206 and enabled == "count_cycles":
-            # The scene dispatcher survives the transition into live gameplay. Its
-            # coarse path still performs the original instruction and data line fills.
-            cache = " ".join(call.replace("sh2_issue::step", "sh2_issue::track_dispatch_cache") for call in calls)
-            clock += "else if (terra_timing::combat_active && !c.cpu) { " + cache + " } "
+            code = code.replace(charge, "if (!count_cycles) " + charge)
+        clock = "if (count_cycles) { " + " ".join(calls) + " sh2_issue::commit(c); } "
         if launch_loop and pc in (0x0604CD5A, 0x0604D8BC):
             # The JUET launch loop prepares a picture, then calls the display wait.
             # Its animation phase can change between passes through this same function.
@@ -115,7 +109,7 @@ def time_body(body, lines, *, saturn=False, live_issue_pcs=()):
         elif launch_loop:
             setup.append("    terra_timing::CombatLoop flight;")
             setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")
-        elif body.img.base == 0x06004000 and body.f.entry == 0x0605EE9A:
+        elif body.img.base == 0x06004000 and body.f.entry in (0x06012206, 0x0605EE9A):
             setup.append("    bool count_cycles = terra_timing::combat_active && !c.cpu;")
         else:
             setup.append("    const bool count_cycles = terra_timing::combat_active && !c.cpu;")

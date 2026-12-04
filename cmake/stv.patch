@@ -374,7 +374,33 @@
 +}
 --- a/sound.cpp
 +++ b/sound.cpp
-@@ -51,5 +51,18 @@
+@@ -9,11 +9,9 @@
+ // 0x000000-0x0FFFFF (512 KB, mirrored), the SCSP's registers at 0x100000.
+ // Its interrupts are the SCSP's, autovectored, at the level SCILV gives.
+ //
+-// Time is the machine's (virtual unless --realtime): at each of the master's
+-// polls, sound_tick makes the samples due since the last one, and between
+-// two samples the 68000 runs 256 cycles. The SH-2 and the 68000 meet at
+-// the poll's grain (about 100 us), which is how a driver's handshake sees
+-// it on the Saturn too: through sound RAM, at no fixed moment.
++// The SCSP generates one sample per 256 sound CPU clocks. The cabinet also
++// advances the 68000 when the SH-2 accesses sound RAM or the SCSP between
++// samples. A game can read a sound command before the 68000 acknowledges it.
+ //
+ // The CD block's audio (cdblock.cpp) comes in at the SCSP's external input,
+ // EXTS 0-1, a sample for a sample.
+@@ -36,6 +34,8 @@
+ void m68k_state_set(const void* in);
+ }
+
++uint64_t master_bus_time();
++
+ static bool g_on;                                // SNDON: the 68000 runs
+ static bool g_audio;                             // a host device takes the samples
+ static uint64_t g_samples;                       // made since power-on
+@@ -49,7 +49,20 @@
+ static uint64_t g_peak_frames;                   // samples not silent: the stop report
+
  // ---- the 68000's bus -----------------------------------------------------------------------------
 +// A sound RAM or SCSP access takes six 68000 clocks per 16-bit bus
 +// transaction. Musashi includes four in the instruction timing. Only
@@ -400,27 +426,92 @@
 +    if (a < 0x800000) return size == 1 ? 0xffu : size == 2 ? 0xffffu : 0xffffffffu; // Open bus.
      return 0;
  }
- 
+
  static void bus_write(uint32_t a, uint32_t v, int size) {
 +    sound_bus_wait(a, size);
      a &= 0xFFFFFF;
      if (a < 0x100000) {
          a &= 0x7FFFF;
-@@ -139,7 +154,13 @@
+@@ -134,13 +149,30 @@
+     g_wav_frames += n / 2;
+ }
+
+-void sound_tick() {
+-    uint64_t due = sat_now() * 441 / 10000000;   // samples at 44 100 Hz
++static unsigned partial_sample_clocks;
++
++static void run_sound_clocks(unsigned cycles) {
++    if (!g_on) return;
++    g_debt += static_cast<int>(cycles);
++    if (g_debt <= 0) return;
++    bus_wait_clocks = 0;
++    const int instruction_clocks = m68k_execute(g_debt);
++    // Musashi adjusts its remaining timeslice when a bus access adds wait states.
++    g_debt -= instruction_clocks + bus_wait_clocks;
++    bus_wait_clocks = -1;
++}
++
++static void advance_sound(uint64_t ns) {
++    // A service event in the original SCSP scheduler is due every 128 SH-2 clocks.
++    const uint64_t clocks = onchip_phi_clocks(ns);
++    const uint64_t serviced = onchip_phi_ns(clocks - clocks % 128);
++    const uint64_t cycle = sat_mul_div(serviced, 11289600, 1000000000);
++    // The first SCSP sample is due at sound clock zero.
++    const uint64_t due = cycle / 256 + 1;
++    if (due < g_samples) return;
      while (g_samples < due) {
-         if (g_on) {
-             g_debt += 256;
+-        if (g_on) {
+-            g_debt += 256;
 -            if (g_debt > 0) g_debt -= m68k_execute(g_debt);
-+            if (g_debt > 0) {
-+                bus_wait_clocks = 0;
-+                const int instruction_clocks = m68k_execute(g_debt);
-+                // modify_timeslice also changes the cycle count returned by Musashi.
-+                g_debt -= instruction_clocks + bus_wait_clocks;
-+                bus_wait_clocks = -1;
-+            }
-         }
+-        }
++        if (g_samples) run_sound_clocks(256 - partial_sample_clocks);
++        partial_sample_clocks = 0;
          int16_t cd[2], s[2];
          cd_audio_sample(cd);
+         scsp_sample(cd[0], cd[1], s);
+@@ -149,11 +181,18 @@
+         g_out.push_back(s[1]);
+         ++g_samples;
+     }
++    const unsigned phase = unsigned(cycle % 256);
++    if (phase > partial_sample_clocks) {
++        run_sound_clocks(phase - partial_sample_clocks);
++        partial_sample_clocks = phase;
++    }
+     if (g_out.empty()) return;
+     if (g_holding) g_held.insert(g_held.end(), g_out.begin(), g_out.end());
+     else play(g_out.data(), g_out.size());
+     g_out.clear();
+ }
++
++void sound_tick() { advance_sound(sat_now()); }
+
+ uint64_t sound_samples() { return g_samples; }
+
+@@ -186,11 +225,13 @@
+
+ // ---- the SH-2's side: sound RAM at 0x05A00000, the registers at 0x05B00000 ------------------------
+ uint32_t sound_read(uint32_t a, int size) {
++    if (g_on) advance_sound(master_bus_time());
+     if (a < 0x05B00000u) return mem_rd(g_sound_ram, a & 0x7FFFF, size);
+     return scsp_read(a & 0xFFF, size);
+ }
+
+ void sound_write(uint32_t a, uint32_t v, int size) {
++    if (g_on) advance_sound(master_bus_time());
+     if (a < 0x05B00000u) { mem_wr(g_sound_ram, a & 0x7FFFF, v, size); return; }
+     scsp_write(a & 0xFFF, v, size);
+ }
+@@ -201,6 +242,9 @@
+     std::vector<uint8_t> cpu(m68k_state_size());
+     m68k_state_get(cpu.data());
+     s.vec(cpu);
++    if (!s.loading || s.pos < s.data.size()) s(partial_sample_clocks);
++    else partial_sample_clocks = 0;
++    if (partial_sample_clocks >= 256) state_fail("invalid sound CPU clock phase");
+     if (!s.loading) return;
+     if (cpu.size() != m68k_state_size()) state_fail("the 68000's registers are another size");
+     m68k_state_set(cpu.data());
 --- a/runtime_main.cpp
 +++ b/runtime_main.cpp
 @@ -1,7 +1,7 @@
@@ -461,12 +552,13 @@
          std::vector<char*> extra{argv[0]};
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -72,15 +72,19 @@
+@@ -72,15 +72,20 @@
  static int cram_mode() { return reg(0x0E) >> 12 & 3; }
  
  // A colour RAM entry as 0x00RRGGBB, and its MSB (the colour calculation bit).
 +// Each scanline worker reads an immutable palette for the whole output row.
 +extern const uint8_t* stv_palette_at_line(int line);
++extern int stv_scroll_reset_row(unsigned screen, int line);
 +static thread_local const uint8_t* scanline_colours = g_vdp2_cram;
 +
  static uint32_t cram(uint32_t i, bool* msb) {
@@ -483,11 +575,13 @@
      if (msb) *msb = v >> 15;
      return (uint32_t)((v & 0x1F) << 3) << 16 | ((v >> 5 & 0x1F) << 3) << 8 | ((v >> 10 & 0x1F) << 3);
  }
-@@ -457,6 +461,7 @@
+@@ -457,6 +462,9 @@
        std::array<uint32_t, 704> blur; // largest field width
        for (int y = from; y < to; ++y) {
          int line = dd ? y >> 1 : y;
 +        scanline_colours = stv_palette_at_line(line);
++        for (unsigned n = 2; n < 4; ++n)
++            nbg[n].sy = screens[n].sy - stv_scroll_reset_row(n - 2, line) * (dd ? 512 : 256);
          set_line_scroll(nbg[0], screens[0], 0, y, scrctl);
          set_line_scroll(nbg[1], screens[1], 1, y, scrctl >> 8);
          RotationLine rotated = rotation_line(rotation, line);

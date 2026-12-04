@@ -62,19 +62,16 @@ class FirmwareBody(ShipBody):
         direct_decoder = self.img.base == 0x06004000 and self.f.entry == 0x0600472c
         charge_combat_blocks(self, lines, (0x0600475c, 0x0600476a) if direct_decoder else (),
                              display_waits=(0x0605D9DE, 0x0605D9E6))
-        live_issue_pcs = ()
         if self.img.base == 0x06004000 and self.f.entry == 0x06012206:
-            # JUET uses the same dispatcher for the introduction and live play.
-            # The stage counter becomes nonzero when the first update finishes.
+            # This dispatcher stays on the stack from the introduction into play.
+            # Refresh its instruction clock whenever the loop selects the scene.
             index = next(line for address, line, kind in self.locations if address == 0x06012270 and kind == "insn")
             lines[index] = ("    combat.select_gameplay(c, c.r[0] == 2 && ld8(0x0608DA80) == 6"
-                            " && ld32(0x060BD9A8) != 0); " + lines[index].lstrip())
+                            " && ld32(0x060BD9A8) != 0); count_cycles = terra_timing::combat_active && !c.cpu; "
+                            + lines[index].lstrip())
             lines.insert(1, "    terra_timing::CombatLoop combat;")
             self.locations = [(address, line + 1, kind) for address, line, kind in self.locations]
-            # The dispatcher entered before combat. Sample the live SH-2 clock
-            # for its scene-number bounds check and its per-frame scene flags.
-            live_issue_pcs = {*range(0x06012272, 0x0601227A, 2), *range(0x06012544, 0x0601257E, 2)}
-        time_body(self, lines, live_issue_pcs=live_issue_pcs)
+        time_body(self, lines)
         if self.img.base == 0x06004000 and self.f.entry == 0x0605349C:
             # This general byte-copy loop runs from work RAM while the SCU streams
             # cartridge data to video RAM. Retire due DMA before its next group of
@@ -82,11 +79,11 @@ class FirmwareBody(ShipBody):
             loop = next(i for pc, i, kind in self.locations if pc == 0x060534AA and kind == "insn")
             lines[loop] = "    if (count_cycles) stv_timing::poll_copy_dma(); " + lines[loop].lstrip()
         if self.img.base == 0x06004000 and self.f.entry in (0x0600472C, 0x06004790, 0x0600D9BC):
-            # Pilot selection blocks on both artwork decoders. Their cache and bus
-            # traffic determines which refresh presents the first animated picture.
+            # Pilot selection blocks on both decoders. The ending also streams
+            # backdrops through the ring decoder between displayed credit pages.
             precise_load = {
                 0x0600472C: "ld16(0x0608da80u) == 0x0a00",
-                0x06004790: "ld16(0x0608da80u) == 0x0a00 || stv_timing::stage_loading()",
+                0x06004790: "ld8(0x0608da80u) == 5 || ld16(0x0608da80u) == 0x0a00 || stv_timing::stage_loading()",
                 0x0600D9BC: "stv_timing::stage_loading()",
             }[self.f.entry]
             lines[1:1] = ["    terra_timing::CombatLoop loading;",

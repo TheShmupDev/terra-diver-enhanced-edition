@@ -27,7 +27,7 @@ static constexpr unsigned sprite_service_clocks = 127;
 static void copy_arcade_dma(int level, CdDma& transfer, uint32_t bytes, unsigned read_add) {
     copying_dma = true;
     if (transfer.dest >= 0x05c00000 && transfer.dest < 0x05c80000) {
-        const uint64_t now = master_bus_time();
+        const uint64_t now = sh2_issue::peripheral_time();
         const bool cartridge = transfer.source >= 0x02000000u && transfer.source < 0x05000000u;
         const uint64_t elapsed = (sprite_dma_size[level] - transfer.remaining) / 4u * 16u;
         const uint64_t origin = cd_dma_time - std::min(cd_dma_time, onchip_phi_ns(elapsed));
@@ -111,7 +111,7 @@ static void cd_dma_tick_until(uint64_t now) {
 
 static void cd_dma_tick() {
 #ifdef TERRA_STATE_ARCADE
-    cd_dma_tick_until(master_bus_time());
+    cd_dma_tick_until(sh2_issue::peripheral_time());
 #else
     cd_dma_tick_until(sat_now());
 #endif
@@ -131,7 +131,7 @@ static void poll_sprite_completion() {
 
     if (transfer.source < 0x02000000u || transfer.source >= 0x05000000u) return;
     const uint64_t words = (transfer.remaining + 3u) / 4u;
-    const uint64_t now = master_bus_time();
+    const uint64_t now = sh2_issue::peripheral_time();
     if (now >= cd_dma_time + onchip_phi_ns(16 * words)) cd_dma_tick_until(now);
 }
 

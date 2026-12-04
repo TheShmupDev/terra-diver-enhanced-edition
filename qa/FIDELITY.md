@@ -2,6 +2,10 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Six-stage arcade comparison in 0.4.16
+
+With original sprite timing, ST-V Arcade and Enhanced each matched 214,552 of 215,878 gameplay frames across two one-credit clears against the Japanese JUET 960821 cartridge in Beetle Saturn. Both editions also matched every stage exit and each of the 443,478 individual scoring awards across ten recorded six-stage clears using stock rules. The credits finished two refreshes early on the two original recordings. [Recordings and per-stage measurements](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/2677666/qa/FIDELITY.md)
+
 ## Arcade pilot selection, sprites and stock scoring, 3 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition now use the cartridge's blocking artwork transfer costs during pilot selection. All 361 pictures from refresh 2,040 through 2,400 matched JUET pixel for pixel for each pilot in both editions, up from 93 of 361. The selection animation starts at refresh 2,095. The S.O.Q.-010 picture at refresh 2,200 went from 5,081 differing pixels to zero.

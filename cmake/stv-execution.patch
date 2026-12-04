@@ -1,14 +1,16 @@
 --- a/sh2_issue.cpp
 +++ b/sh2_issue.cpp
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,9 @@
 +#include "state.h"
 +#include "saturn.h"
 +#include <vector>
 +#include <cstdint>
  #include "sh2_issue.h"
  
++extern uint64_t master_bus_time();
++
  #include <algorithm>
-@@ -31,7 +35,12 @@
+@@ -31,7 +37,12 @@
  
  // Times are master SH-2 clocks. Fetch, write completion, the multiplier and
  // register writeback overlap. Each access waits only on the resource it uses.
@@ -21,7 +23,7 @@
      bool cache_miss(uint32_t address, bool write) {
          auto& ways = tags[(address >> 4) & 63];
          const uint32_t tag = (address >> 10) + 1;
-@@ -54,7 +63,14 @@
+@@ -54,7 +65,14 @@
  
      void transfer(uint32_t address, unsigned size, bool write, bool fill) {
          const uint32_t physical = address & 0x07ffffff;
@@ -37,7 +39,17 @@
          if (bus == last_bus && (write ? last_read : ((last_address ^ physical) & 0x06000000) != 0))
              ++bus;
          const unsigned halves = fill ? 8 : size == 4 ? 2 : 1;
-@@ -72,7 +88,18 @@
+@@ -63,6 +81,9 @@
+             if (write) sdram = bus + 2;
+         } else if (physical < 0x00100000) {
+             bus += 8 * halves;
++        } else if (physical < 0x00180000) {
++            // The SMPC services registers at the current bus timestamp.
++            // Bus turnaround and instruction dependencies were charged above.
+         } else if (physical < 0x00200000) {
+             bus += 8;
+         } else if (physical < 0x00400000) {
+@@ -72,7 +93,18 @@
              bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
          } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
              unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
@@ -57,7 +69,7 @@
          } else if ((physical & 0xffff0000) == 0x05fe0000) {
              bus += write ? 4 : 8;
          } else {
-@@ -81,6 +108,8 @@
+@@ -81,6 +113,8 @@
          last_bus = bus;
          last_address = physical;
          last_read = !write;
@@ -66,7 +78,7 @@
      }
  
      void fetch(uint32_t pc, bool refill = false) {
-@@ -113,9 +142,12 @@
+@@ -113,9 +147,12 @@
              }
          } else if (region == 7) {
              if ((address & 0xffffffc0u) == 0xffffff00u) {
@@ -81,12 +93,27 @@
              } else {
                  ++memory;
              }
-@@ -124,7 +156,36 @@
+@@ -124,7 +161,51 @@
      }
  };
  
 -static Pipeline master;
 +static Pipeline master, slave;
++
++uint64_t peripheral_time(bool bus_write) {
++    const uint64_t now = master_bus_time();
++    if (!terra_timing::combat_active) return now;
++
++    // A 400 ns scheduler slot contains 15 weighted issue units. The SH-2
++    // commits 55/42 units per clock and can finish an SCU write after issue.
++    // Combine the two remainders before rounding to nanoseconds.
++    constexpr unsigned fractions_per_unit = 42;
++    constexpr unsigned fractions_per_slot = terra_timing::units_per_slot * fractions_per_unit;
++    const uint64_t fraction = terra_timing::pending_issue_units * fractions_per_unit + master.fraction;
++    const uint64_t bus_clocks = bus_write && master.bus > master.clock ? master.bus - master.clock : 0;
++    return now + (fraction + bus_clocks * 55) * 400 / fractions_per_slot;
++}
++
 +struct SlaveInstruction {
 +    SH2Context registers;
 +    uint16_t opcode;
@@ -119,7 +146,7 @@
  static bool in_group, inhibit_after_group;
  static uint32_t exception_pc;
  
-@@ -154,6 +215,12 @@
+@@ -154,6 +235,12 @@
  void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
      // The fetch PC is two instructions ahead in a straight-line block.
      // For a delay slot the generator passes the fetch address at the branch target.
@@ -132,7 +159,7 @@
      if (!in_group) {
          const bool inhibited = master.inhibit_interrupt;
          master.inhibit_interrupt = false;
-@@ -171,6 +238,10 @@
+@@ -171,6 +258,10 @@
      // A change to SR defers interrupt recognition until the following instruction retires.
      inhibit_after_group |= (opcode & 0xf0ff) == 0x400e || (opcode & 0xf0ff) == 0x4007 || opcode == 0x002b;
      master.next_pc = pc - 2;
@@ -143,7 +170,7 @@
      if (opcode == 0x002b) {  // RTE reloads PC and SR from the exception stack.
          master.fetch(pc);
          master.access(cpu.r[15], 4, false, 16);
-@@ -179,7 +250,6 @@
+@@ -179,7 +270,6 @@
          master.fetch(target, true);
          return;
      }
@@ -151,7 +178,7 @@
      if ((opcode & 0xb00f) == 0x000f) {  // MAC.L / MAC.W read both post-increment operands.
          const unsigned width = opcode & 0x4000 ? 2 : 4;
          const unsigned m = (opcode >> 4) & 15, n = (opcode >> 8) & 15;
-@@ -189,12 +259,17 @@
+@@ -189,12 +279,17 @@
          ++master.clock;
          return;
      }
@@ -170,7 +197,7 @@
      };
  
      if (ins.op == Op::jump) {
-@@ -232,24 +307,117 @@
+@@ -232,24 +327,77 @@
      if (ins.width && ins.op != Op::control_memory) operand();
  }
  
@@ -204,46 +231,6 @@
      inhibit_after_group = false;
  }
  
-+// The enclosing translated scene dispatcher can turn on the issue model
-+// after entering. Its fallback blocks still touch the unified SH-2 cache.
-+void track_dispatch_cache(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
-+    const auto line = [&](uint32_t address, bool write) {
-+        if (address >> 29) return;
-+        if (master.cache_miss(address, write) && !write) {
-+            master.transfer(address, 4, false, true);
-+            master.clock = std::max(master.clock, master.bus);
-+        }
-+    };
-+    const auto fetch = [&](uint32_t address, bool refill) {
-+        if (refill || !(address & 2u)) line(address & ~3u, false);
-+    };
-+    const auto& ins = instructions[opcode];
-+    const auto reg = [&](unsigned index) { return index < 16 ? cpu.r[index] : index == 17 ? cpu.gbr : 0u; };
-+    const auto operand = [&] {
-+        const uint32_t base = ins.literal ? (ins.width == 4 ? pc & ~3u : pc) : reg(ins.base) + reg(ins.index);
-+        line(base + ins.displacement, ins.write);
-+    };
-+    if (ins.op == Op::jump)
-+        fetch(target, true);
-+    else {
-+        if (ins.op == Op::control_memory) operand();
-+        fetch(pc, false);
-+        if (ins.op == Op::conditional || ins.op == Op::conditional_delay) {
-+            if (bool(cpu.t) == !(opcode & 0x0200)) {
-+                fetch(target, true);
-+                if (ins.op == Op::conditional) fetch(target + 2, false);
-+            }
-+        } else if (ins.width && ins.op != Op::control_memory)
-+            operand();
-+    }
-+    if (master.clock != master.committed) {
-+        const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
-+        master.committed = master.clock;
-+        master.fraction = unsigned(units % 42);
-+        advance_clocked_master(cpu, unsigned(units / 42));
-+    }
-+}
-+
  void reset() {
 +    peripheral_write_finish = 0;
 +    recording = false;
@@ -291,12 +278,17 @@
  } // namespace sh2_issue
 --- a/smpc.cpp
 +++ b/smpc.cpp
-@@ -342,9 +342,63 @@
+@@ -1,3 +1,4 @@
++#include "sh2_issue.h"
+ #include "board.h"
+ // saturn-recomp runtime — the SMPC: its commands, INTBACK and the pads.
+ //
+@@ -342,9 +343,62 @@
      g_peri_pending = more;
  }
  
 -uint64_t stv_peripheral_scan_end(uint64_t now, uint8_t options);
- uint64_t master_bus_time();
+-uint64_t master_bus_time();
  static uint64_t command_ready;
 +
 +void stv_scan_window(uint64_t now, uint64_t& open, uint64_t& blank);
@@ -321,7 +313,7 @@
 +}
 +void controller_events_due() {
 +    if (event_due == UINT64_MAX) return;
-+    const auto now = master_bus_time();
++    const auto now = sh2_issue::peripheral_time();
 +    if (now < event_due) return;
 +    const auto due = event_due;
 +    if (scan_state == ScanState::Status) {
@@ -356,12 +348,14 @@
  
  static void command(uint8_t cmd) {
      switch (cmd) {
-@@ -366,19 +420,27 @@
+@@ -365,20 +419,28 @@
+         break;
      case 0x10: {                             // INTBACK
          bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
-         const uint64_t now = master_bus_time();
+-        const uint64_t now = master_bus_time();
 -        command_ready = peri ? stv_peripheral_scan_end(now, g_ireg[1])
 -                             : now + (status ? 261000 : 23000);
++        const uint64_t now = sh2_issue::peripheral_time();
 +        if (status || peri) {
 +            uint64_t active, blank;
 +            stv_scan_window(now, active, blank);
@@ -395,7 +389,7 @@
          g_irq = true;
          break;
      }
-@@ -393,6 +455,7 @@
+@@ -393,11 +455,12 @@
  }
  
  uint32_t smpc_read(uint32_t off) {
@@ -403,6 +397,12 @@
      if (off >= 0x21 && off <= 0x5F) return g_oreg[(off - 0x21) / 2];
      if (off >= 0x01 && off <= 0x0D) return g_ireg[(off - 1) / 2];
      switch (off) {
+     case 0x61: return g_sr;
+-    case 0x63: return g_sf || master_bus_time() < command_ready;
++    case 0x63: return g_sf || sh2_issue::peripheral_time() < command_ready;
+     case 0x75: return stv_pins(0, g_port[5], g_port[9]);   // PDR1: direct mode when IOSEL1 is set
+     case 0x77: return stv_pins(1, g_port[7], g_port[11]);                  // PDR2: nothing pulled low
+     }
 @@ -406,9 +469,23 @@
  }
  
@@ -412,7 +412,7 @@
          bool toggled = off == 0x01 && ((g_ireg[0] ^ v) & 0x80);
          g_ireg[(off - 1) / 2] = (uint8_t)v;
 +        if (off == 0x01 && scan_state == ScanState::Continue && ((v & 0x80) || (v & 0x40))) {
-+            const auto now = master_bus_time();
++            const auto now = sh2_issue::peripheral_time();
 +            if (v & 0x80) {
 +                start_read(now);
 +            } else {
@@ -427,6 +427,15 @@
          if (off == 0x01 && g_peri_pending && toggled && !(v & 0x40)) {   // continue (bit 7 inverted): the peripheral data, or more of it
              bool first = g_peri.empty();
              if (first) collect_peripheral();
+@@ -423,7 +500,7 @@
+     switch (off) {
+     case 0x1F:
+         command((uint8_t)v);
+-        if (v == 2 || v == 3) command_ready = std::max(command_ready, master_bus_time()) + 23000;
++        if (v == 2 || v == 3) command_ready = std::max(command_ready, sh2_issue::peripheral_time()) + 23000;
+         return;
+     case 0x63: g_sf = 1; return;
+     }
 @@ -437,6 +514,7 @@
  bool stv_external_vblank();
  
@@ -462,7 +471,12 @@
      for (int p = 0; p < kPads; ++p) {
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -109,6 +109,32 @@
+@@ -105,10 +105,35 @@
+-#include "combat_timing.h"
++#include "sh2_issue.h"
+ extern SH2Context* g_cpu;
+-extern uint64_t master_bus_time();
+ extern void stv_hold_bus(uint64_t ns);
  extern void stv_hold_sprite_bus(uint64_t ns);
  static unsigned sdram_phase;
  static uint32_t sprite_read_add[3]{};
@@ -495,10 +509,18 @@
  
  #include "stv/transfer_timing.h"
  #include "cd_dma.inc"
-@@ -146,6 +172,19 @@
+@@ -139,12 +164,25 @@
+         const bool combat = terra_timing::combat_active && !g_cpu->cpu;
+         const bool background = dst >= 0x05e00000 && dst < 0x05fc0000;
+         if (cart && (background || (texture && combat)) && (d.md & 7) == 7) {
+-            if (!cd_dma_active) cd_dma_time = master_bus_time();
++            if (!cd_dma_active) cd_dma_time = sh2_issue::peripheral_time(true);
+             cd_dma[lvl] = {src, dst, cnt, wadd, d.md};
+             sprite_read_add[lvl] = radd;
+             sprite_dma_size[lvl] = cnt;
              cd_dma_active |= 0x10u << (4 * lvl);
              return;
-         }
++        }
 +        // A sequential upload shares the bank with the display fetches selected by its cycle pattern.
 +        if (combat && !stv_timing::stage_loading() && src >= 0x06000000 && src < 0x06100000 && dst >= 0x05e00000 &&
 +            dst < 0x05f00000 && !(src & 3) && !(dst & 3) && !(cnt & 3) && radd == 4 && wadd == 2 &&
@@ -511,13 +533,19 @@
 +                const uint64_t clocks = uint64_t(words) * write + (phase / 31) * (write < 6 ? 6 - write : 0);
 +                stv_hold_bus(onchip_phi_ns(clocks));
 +            }
-+        }
+         }
          const bool loading_video = (texture || background) && stv_timing::stage_loading();
          if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
-             // The SCU owns high work RAM during a C-bus to VDP1 transfer.
 --- a/video.cpp
 +++ b/video.cpp
-@@ -172,21 +172,12 @@
+@@ -108,5 +108,6 @@
+ static void reset_field_scanout() {
+     scanned_lines = 0;
+     field_palettes.clear();
++    scroll_reset_rows = {};
+     background_writes.clear();
+ }
+@@ -172,21 +173,12 @@
      if (!again) host_pace(now);
  }
  
@@ -545,6 +573,21 @@
  }
  
  uint64_t video_next_blanking_line(uint64_t now) {
+@@ -301,6 +293,7 @@
+     if (a < 0x05D00020u) { vdp1_reg_write(a & 0x1F, v, size); return; }
+     off = a & 0x1FF;
+     if (off < 2 || off >= 0x20) before_display_write(g_vdp2_regs, off, v, size);
++    reload_scroll_counter(off, size);
+     const uint8_t previous_geometry = g_vdp2_regs[1];
+     const bool was_enabled = (g_vdp2_regs[0] & 0x80) != 0;
+     mem_wr(g_vdp2_regs, off, v, size);
+@@ -338,4 +331,5 @@
+     if (!s.loading || s.pos < s.data.size()) s(frame_change_due);
+     if (!s.loading || s.pos < s.data.size()) s(display_latched);
+     preview_scanout_state(s);
+-}
++    if (!s.loading || s.pos < s.data.size()) s(scroll_reset_rows);
++}
 --- a/onchip.cpp
 +++ b/onchip.cpp
 @@ -1,3 +1,4 @@
@@ -601,7 +644,7 @@
 +}
 --- a/vdp1_schedule.inc
 +++ b/vdp1_schedule.inc
-@@ -3,6 +3,8 @@
+@@ -3,8 +3,10 @@
  static constexpr uint32_t list_done = 0x80000;
  static uint32_t command_address = list_done, return_address, commands_fetched;
  static uint64_t draw_start;
@@ -610,9 +653,16 @@
  extern uint64_t master_bus_time();
  #ifdef TERRA_STATE_ARCADE
  // A framebuffer swap can start another list while an SCU transfer owns VRAM.
-@@ -38,6 +40,9 @@
-     draw_start = std::max(draw_start, sprite_bus_busy_until);
+-static uint64_t sprite_bus_busy_until;
++static uint64_t sprite_bus_begin, sprite_bus_busy_until;
  #endif
+@@ -34,10 +36,10 @@
+     g_dta = 0;
+ #endif
+     draw_start = now;
+-#ifdef TERRA_STATE_ARCADE
+-    draw_start = std::max(draw_start, sprite_bus_busy_until);
+-#endif
      g_draw_end = draw_start;
 +    service_clock = 0;
 +    consumed_at_visit = 0;
@@ -620,7 +670,7 @@
      completed_list = false;
      g_drawing = true;
      ++g_draws;
-@@ -65,7 +70,10 @@
+@@ -65,7 +67,10 @@
      while (command_address != list_done && now >= g_draw_end) {
  #ifdef TERRA_RASTER_ROWS
          if (pending_quad.remaining) {
@@ -632,7 +682,7 @@
              g_draw_end = draw_start + onchip_phi_ns(g_draw_cycles);
              continue;
          }
-@@ -106,23 +114,31 @@
+@@ -106,23 +111,36 @@
      }
  }
  
@@ -641,6 +691,11 @@
 +    if (until < draw_start) return;
 +    const uint64_t elapsed = onchip_phi_clocks(until - draw_start);
 +    while (command_address != list_done && service_clock <= elapsed) {
++        // A work-RAM upload takes the bus only at device visits where VDP1
++        // could have drawn. A primitive that still owes cycles keeps its phase.
++        const uint64_t visit = draw_start + onchip_phi_ns(service_clock);
++        if (visit >= sprite_bus_begin && visit < sprite_bus_busy_until && service_credit > 0)
++            service_credit = 0;
 +        const auto limit = int64_t(consumed_at_visit) + service_credit;
 +        if (limit > int64_t(g_draw_cycles)) advance_commands(draw_start + onchip_phi_ns(uint64_t(limit - 1)));
 +        const int64_t balance = service_credit - int64_t(g_draw_cycles - consumed_at_visit);
@@ -672,12 +727,26 @@
  }
  
  #ifdef TERRA_STATE_ARCADE
-@@ -135,7 +151,7 @@
+@@ -132,17 +150,14 @@
+ void stv_hold_sprite_bus(uint64_t ns) {
+     extern void stv_hold_bus(uint64_t ns);
+     const uint64_t now = master_bus_time();
++    const uint64_t previous_begin = sprite_bus_begin;
      const uint64_t previous_end = sprite_bus_busy_until;
++    if (now && g_drawing) service_draw_visits(now - 1);
++    sprite_bus_begin = previous_end > now ? std::min(previous_begin, now) : now;
      sprite_bus_busy_until = std::max(previous_end, now + ns);
-     if (g_drawing && command_address != list_done) {
+-    if (g_drawing && command_address != list_done) {
 -        advance_commands(now);
-+        service_draw_visits(now);
-         if (command_address != list_done) {
-             const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
-             draw_start += pause;
+-        if (command_address != list_done) {
+-            const uint64_t pause = sprite_bus_busy_until - std::max(previous_end, now);
+-            draw_start += pause;
+-            g_draw_end += pause;
+-        }
+-    }
+     stv_hold_bus(ns);
++    if (ns && g_drawing) service_draw_visits(now + ns - 1);
++    sprite_bus_begin = previous_begin;
+     sprite_bus_busy_until = previous_end;
+ }
+ #endif
