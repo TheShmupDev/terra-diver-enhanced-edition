@@ -1,0 +1,125 @@
+# Controller interrupts and sprite transfers on the JUET cabinet replay
+
+Both ordinary editions reproduced the same S.O.Q.-025 result from power-on. JUET clears all six stages on the unchanged single credit with 4,290,670 points at refresh 108,508. ST-V Arcade and Enhanced both lose the credit in Stage 5 with 1,844,100 at 65,254. They clear Stage 4 on the cartridge refresh, 58,824, with 1,668,950. Stage 5 begins at 58,906 on JUET and 58,907 on desktop. The first movement split is at 64,090. Desktop awards the next 10 points at 64,091, two refreshes before JUET.
+
+| Normal-lives tape | Power-on refreshes per edition | Exact consecutive awards / JUET awards | Pixel-identical / shared gameplay pictures | First picture difference | Desktop terminal score and refresh |
+|---|---:|---:|---:|---:|---:|
+| S.O.Q.-004 | 84,366 | 32,893 / 32,893 | 79,142 / 81,101 | 2,927 | 1,619,490 at 84,306 |
+| S.O.Q.-010 | 83,302 | 27,115 / 35,279 | 59,997 / 62,099 | 2,927 | 1,479,910 at 65,218 |
+| S.O.Q.-025 | 108,568 | 27,515 / 47,147 | 59,054 / 61,856 | 3,207 | 1,844,100 at 65,254 |
+
+The comparison used separate ST-V Arcade and Enhanced processes through the normal launcher, player 1 alone, the original video settings and no saved game. Each tape finished even if the credit had already ended. JUET has 43,172 additional gameplay pictures on S.O.Q.-025 and 17,938 on S.O.Q.-010. The two desktop editions produced identical per-refresh RAM, RGB and award streams on each tape. The reference is the emulated JUET 960821 cartridge. A fresh reference build independently reproduced every recorded state row, every available RGB hash and every individual scoring write.
+
+## What the controller actually does
+
+Across the S.O.Q.-025 credit the game made 104,753 controller requests in 105,028 gameplay refreshes. The SMPC raised the status interrupt exactly 7,476 SH-2 clocks after each request. Each successful peripheral scan took 1,132 or 1,133 SMPC clocks. Every peripheral interrupt landed between 35,790 and 35,804 SH-2 clocks before the next VBlank-in service. The instrumentation observed no aborted scans during gameplay on any of the three tapes.
+
+At refresh 3,207 the status interrupt was raised at field timestamp 23,410 and the peripheral interrupt at 388,253. Scheduling the two packets from command acceptance, the guest continuation, the previous scan duration and the raster restored all 134 text pixels on that picture. The same controller-only build reached just 8,836 consecutive awards on S.O.Q.-010. The effect on that ship is traceable to a different subsystem.
+
+## Where the S.O.Q.-010 regression starts
+
+On Stage 3 update 4,070, the controller-only build starts a 1,600-byte cartridge-to-sprite-RAM transfer within 241 clocks of JUET. Its completion interrupt reaches the guest 8,877 clocks after the measured request instruction. JUET takes 6,557. A second, 2,048-byte transfer takes 10,000 clocks through interrupt dispatch on desktop and 8,368 on JUET. The differences accumulate while the game polls its DMA result, before the master posts the sprite-sort job. A complete guest-instruction trace pairs 3,747 call and interrupt sites on this update.
+
+Relative to the preceding VBlank-out handler, the master reaches the draw routine after 338,432 clocks on JUET and 341,907 in the controller-only build. Relative to the following VBlank-out handler, the display wait arrives 1,641 clocks before it on JUET and 963 clocks after it on desktop. The two observations use different interrupt anchors. A scheduler that publishes every eligible cartridge-to-sprite-RAM completion at its calculated transfer deadline recovers this S.O.Q.-010 boundary. Applied with the controller change alone, it moves S.O.Q.-025 award 4,345 one refresh early at 20,359.
+
+The secondary CPU has a smaller, independently measurable discrepancy. On S.O.Q.-010 update 4,070 the real guest posts the FRT signal, the worker finishes its polling loop 14 clocks later and the return signal arrives after 7,343 clocks. A diagnostic that yields between individual secondary bus requests and timestamps the FRT writes returns the signal after 7,354 clocks. Its master sort takes 11,042 clocks against JUET’s 11,089. The ordinary build takes 10,539. Correcting the worker alone still loses the S.O.Q.-010 scoring sequence at award 8,837.
+
+The audit records separate stage exits, entries, terminal scores, first state differences, frame counts and digests for each full capture. [Machine-readable comparison](moving-025-controller-events-audit.json)
+
+## Full-picture test with the controller running at device speed
+
+The controller model used the same scheduling code for every request. Both editions ran each tape from power-on and produced identical RGB and award streams. The first differing picture moved from 3,207 to 3,228 on S.O.Q.-025, from 2,927 to 2,928 on -004, and from 2,927 to 2,940 on -010.
+
+| Ship | Consecutive matching awards | Exact / shared gameplay pictures | Exact pictures gained / lost on shared gameplay | Desktop game over |
+|---|---:|---:|---:|---|
+| S.O.Q.-004 | 24,433 | 61,198 / 62,579 | 578 / 603 | 1,020,080 at 65,698 |
+| S.O.Q.-010 | 8,836 | 30,131 / 33,687 | 252 / 2,949 | 720,180 at 36,650 |
+| S.O.Q.-025 | 27,495 | 59,363 / 61,736 | 499 / 190 | 1,842,840 at 65,134 |
+
+A gain counts a picture that was different on the ordinary build and matched JUET on the controller trial. A loss counts the reverse. The comparison requires the same refresh to be in gameplay on all three runs. The first lost previously exact picture was 3,640 on S.O.Q.-025, 3,084 on -004 and 2,940 on -010.
+
+## The second S.O.Q.-010 timing boundary
+
+Servicing the sprite DMA at its deadline and timing the secondary worker kept S.O.Q.-010 aligned through the earlier Stage 3 split. At update 11,186 the master reached the draw routine 1,779 clocks early. Across 190 matched guest call intervals that use the multiply-accumulate instructions, 569 such instructions accounted for 647 clocks of missing time in those intervals. Their immediate instruction steps consumed 1,168 clocks on JUET and 569 in the instrumented desktop build. The ST-V timing decoder omitted both post-increment operand loads. Including them moved wait entry from 1,913 to 1,375 clocks before VBlank-out. JUET entered 664 clocks after it.
+
+The last 32-byte sound-command copy before drawing provides a separate measurement. The game copied from high work RAM to the SCSP mailbox at 25A00700. Between the same two guest calls, JUET spent 786 clocks and the desktop took 424. The reference SCU acknowledges a posted write, then holds the peripheral bus while the target completes it. The stage update also exposed a scheduler discrepancy. Between VBlank-out and drawing, the desktop retired 316,215 master clocks, while its device clock advanced by only 315,115. Its instruction budget spends 257 slots on a normal 256-slot slice. This loses one 400 ns slot at each such boundary.
+
+## Sound bus, CPU clock and cabinet counter
+
+Timing the 16-bit peripheral bus and the multiply-accumulate instructions, alongside the corrected controller packets and sprite DMA service, preserved the S.O.Q.-025 award prefix of 27,515. It also removed the ordinary build’s transient update difference at refresh 21,400. The first differing random-number state was at the Stage 5 entry, refresh 58,906. The Stage 5 movement and first score differences persisted.
+
+| First missed display boundary on this build | Update | JUET wait entry relative to VBlank-out | Desktop wait entry relative to VBlank-out | Consecutive exact awards |
+|---|---:|---:|---:|---:|
+| S.O.Q.-025, refresh 64,090 | 5,170 | +664 clocks | −630 clocks | 27,515 |
+| S.O.Q.-010, refresh 40,768 | 11,186 | +664 clocks | −916 clocks | 11,340 |
+| S.O.Q.-004, refresh 65,247 | 5,121 | +588 clocks | −446 clocks | 24,433 |
+
+The three misses occur on different guest work. On S.O.Q.-004 the master reached the draw routine just four clocks after JUET when measured from the preceding VBlank-out handler. It posted the sort 326 clocks early and returned 268 clocks early. On S.O.Q.-010 it reached draw 782 clocks early and posted the sort 1,012 clocks early. On S.O.Q.-025 it reached draw 405 clocks early and posted the sort 639 clocks early.
+
+Retiring each 400 ns CPU slot against the device clock changed an earlier S.O.Q.-010 random seed. The BIOS returned the same four-byte battery-backed counter that JUET uses. JUET supplied 15,279 to the seed routine and then incremented the counter to 15,282 at refresh 15,272. Both native builds wrote 15,282 at the same device time. The ordinary build read the old value 3,430,400 ns before that write. The trial read the new value 768,000 ns afterwards. Both entered Stage 2 on the correct displayed refresh. The resulting seed difference first changed the ship position at 15,713 and score at 16,151.
+
+The display-only trial assigned VDP2 writes their sub-slot execution and bus-completion times. Both S.O.Q.-025 editions still matched all ordinary awards and exactly 59,054 gameplay pictures. Two already-different pictures changed. Across the shared credit, differing pixel positions rose from 81,397,827 to 81,397,841. The 134-pixel text discrepancy at 3,207 persisted.
+
+## Independent capture and the Stage 2 sound upload
+
+The ordinary macOS executable reproduced the Linux S.O.Q.-025 score trace. A headless capture that hashes the compositor’s RGB output matched all 108,568 Linux PNGs at their original refreshes. Its RGB sequence SHA-256 was `48710c63da447de974887a5b24805b6c933fd6de7fd40261a511bbcd878bf371`. The unmodified macOS executable also reproduced all 14 independently saved PNGs, including the early text difference, Stage 5 entry and first score split.
+
+Before the first S.O.Q.-025 movement split at 64,090, 1,643 ordinary gameplay pictures differ by 945,561 pixel positions. Stage 5 accounts for 428 of those pictures and 749,189 positions. Comparing each differing desktop picture with the preceding and following JUET pictures found only one exact neighbor, at 58,910.
+
+On the S.O.Q.-010 Stage 2 load, all 292 observed guest calls could be paired with JUET. The game uploads the same 396,734 sample bytes in 19 transfers. In the reference, 132 uninterrupted chunks of 2,048 bytes take exactly 49,152 SH-2 clocks. The ordinary desktop median is 50,010 clocks per chunk. Including interrupts, all 19 copies together take 9,593,602 clocks on JUET, 9,698,233 on ordinary desktop and 9,698,794 on the controller, worker and precise-slot trial. The complete sound-loading call finishes 96,163 clocks too slowly on ordinary desktop and 111,374 too slowly on the trial. Earlier differences in the ordinary loader compensate before it reads the cabinet counter.
+
+The remote Docker filesystem reported I/O errors and remounted read-only during the subsequent experiments. The complete ordinary and controller-only captures for all three ships and both editions had already been copied. Further testing used the native macOS headless launcher. The audit identifies the binary and input for each completed run.
+
+The 24-clock cartridge-to-SCSP loop also needs to account for interrupts during the upload. On S.O.Q.-010, correcting the copy alone brought the median 2,048-byte interval to 49,152 clocks, but the 19 transfers together finished 60,512 clocks early. Timing the interrupt handlers while the master copied samples brought the total to 9,592,802 clocks, 800 short of JUET. Both transfer trials restored the Stage 2 seed and matched 27,136 consecutive S.O.Q.-010 awards. The next award of 10 points came at 64,823, one field after JUET. With the global controller, worker and CPU-clock changes, both trials still lost S.O.Q.-025 award 4,354 in Stage 2.
+
+Instruction tracing exposed a separate omission in the shared scene dispatcher. For each of the three critical updates, JUET retired 97 dispatcher-address instructions between the preceding VBlank-out and the draw call. The controller and worker trial timed ten. The translated dispatcher had sampled the timing mode when it entered, before it switched that mode on. Among the missing accesses were the literal loads at `06012A4C` and `06012A50`. Rechecking the existing timing flag at the switch restored the ordinary S.O.Q.-025 Stage 5 entry and random seed on refresh 58,906. The movement divergence at 64,090 persisted.
+
+## Full S.O.Q.-004 ending credit
+
+A second normal-lives input tape, `clear-004.tdr`, reaches the ending in both ordinary desktop editions. JUET, ST-V Arcade and Enhanced matched all 39,695 individual scoring writes, including their order and refresh, and every monitored gameplay RAM value. Stage 6 cleared with 3,011,730 at refresh 114,051. The ending began at 114,052 on all three. [Full score and picture comparison](clear-004-picture-results.json)
+
+Of 110,850 shared gameplay pictures, 107,741 matched exactly. The 3,109 differing pictures contained 357,466 differing pixel positions in total. The first difference was 222 pixels at refresh 2,927. The ending picture matched. Of 61 ending and post-ending pictures, three differed, at 114,100 through 114,102. Each had 4,785 differing pixels in the text area. The background text appeared two refreshes later on desktop. The displayed sprite graphics in that area agreed. [JUET refresh ledger](clear-004-juet-fields.csv.gz) · [Pixel counts and bounds](clear-004-pixel-differences.csv.gz)
+
+## S.O.Q.-025 sprite textures and later movement
+
+On four Stage 1 pictures the complete RGB difference matched the preceding refresh’s VDP1 draw-buffer difference at exactly the same pixel positions. The counts were 1,586 at 9,652, 970 at 9,662, 1,277 at 9,674 and 1,273 at 9,680. Every command word and local coordinate in the four contributing command lists agreed. On the draw before 9,652, three commands saw different contents at texture address `05C7BB60`. Before 9,662 the texture hashes agreed at every command fetch, placing that discrepancy later in rendering.
+
+A second probe observed each 16-bit transfer after the word actually reached sprite VRAM and recorded the texture seen by each sprite row. All 24,706 row reads paired by command, geometry and source address across refreshes 9,645–9,680. Every one of the 377 ordinary mismatches received exactly the same sequence of writes and intermediate row contents. The native renderer saw an older texture on 368 reads and a newer one on nine. On the four contributing updates, the median native DMA word arrived between 3,050 and 4,172 SH-2 clocks later than JUET.
+
+The occupied-bank timing trial reduced those 377 texture-read discrepancies to 63. All 63 observed a newer texture. The median DMA arrival on those four updates differed from JUET by between −100 and +88 clocks. Three of the four formerly differing pictures became pixel-identical.
+
+Giving the SH-2 divider its observed result latency removed nearly all the issue-time error from the matched instructions in two Stage 2 updates. Across 148,843 paired instructions on update 4,746 the net difference fell from about 1,900 clocks to 11. On update 4,754 it was 12 clocks across 148,239 instructions. The resulting whole-credit timing trial used the same controller, worker, DMA and CPU scheduling rules at every eligible operation. With ordinary input, it passed the movement boundary at 64,090 and matched 28,070 consecutive awards. Movement first differed at 64,831. The first differing award, number 28,071, was 10 points to 1,843,070 at 64,839 on desktop and 64,841 on JUET. The trial lost the credit in Stage 5 with 1,847,680 at 66,298.
+
+On the same trial, honoring VDP2’s occupied VRAM bank during a high-work-RAM upload carried the credit through Stage 6. On update 5,170 the master entered drawing 56 clocks before JUET and entered the display wait 573 clocks after VBlank-out. JUET entered it 664 clocks after. On update 5,888 the corresponding wait entries were +1,661 and +1,769 clocks. The master was 60 clocks early at the draw call on this update. Neither result uses an injected wait, a ship selector or a refresh selector in the timing rule.
+
+From power-on, ST-V Arcade matched all 47,147 individual score writes, all 15 monitored gameplay fields, every stage exit and entry, and the ending at 108,508. The Stage 4 clear was 1,668,950 at 58,824, Stage 5 cleared with 2,111,690 at 71,753, and Stage 6 cleared with 4,290,670 at 108,507. The instrumented macOS executable SHA-256 was `ea6942f5afebabb42faa1f0e599bc0d65082354d5cda9824c1405bc2aedad308`. This capture recorded timed awards, gameplay RAM and selected screenshots. Full-picture and additional-ship results are recorded separately.
+
+## Separating the controller reply from sprite-worker timing
+
+Reconstructing the SMPC's 4 MHz clock from each guest command, continuation and raster edge predicted the status interrupt, start of scan and peripheral interrupt at the exact JUET SH-2 clock on all 104,753 S.O.Q.-025 gameplay requests. The same calculation matched all 79,933 requests on S.O.Q.-010 and all 80,974 on S.O.Q.-004. After initialization, the calculation carried its own preceding scan duration. The controller waits an integer number of SMPC ticks and measures the previous scan by subtracting two integer counter readings. Fixing the reply at 1,250 microseconds before VBlank matched just 15,292 of the 104,753 S.O.Q.-025 replies. These comparisons use the reference guest's actual command and continuation times. The desktop guest and its interrupt delivery are independent measurements.
+
+The secondary SH-2 cache trace identifies a fill by its four longword reads within a single 16-byte line. After the guest's cache purge, every line address and its fill count agreed between posting the worker and receiving its return. There were 95 fills on S.O.Q.-025 update 5,170, 105 and 103 in the two Stage 2 samples, 97 on S.O.Q.-010 update 11,186 and 95 on S.O.Q.-004 update 5,121. The secondary issued zero cache fills between the preceding VBlank-out and the draw call in all five samples. The master still had missing and additional fills before the sort.
+
+## Ungated S.O.Q.-025 ending in both editions
+
+Separate ST-V Arcade and Enhanced processes each replayed the unchanged normal-lives tape from power-on. Both matched all 47,147 scoring writes, all 15 monitored gameplay fields at matching refreshes, all six stage clear scores and the ending. The two runs produced identical score, RAM and RGB streams over 108,568 refreshes. JUET, ST-V Arcade and Enhanced cleared Stage 6 with 4,290,670 at 108,507 and entered the ending at 108,508.
+
+| Stage | Clear refresh | Score | Identical gameplay pictures | Compared gameplay pictures | First differing refresh (pixels) |
+|---|---:|---:|---:|---:|---:|
+| 1 | 15,480 | 173,400 | 12,099 | 12,398 | 3,082 (625) |
+| 2 | 28,403 | 675,710 | 12,685 | 12,852 | 16,786 (72) |
+| 3 | 44,870 | 1,338,920 | 16,194 | 16,382 | 29,685 (130) |
+| 4 | 58,824 | 1,668,950 | 13,601 | 13,881 | 45,426 (7) |
+| 5 | 71,753 | 2,111,690 | 12,362 | 12,847 | 58,906 (142) |
+| 6 | 108,507 | 4,290,670 | 35,626 | 36,668 | 72,329 (7) |
+| All six stages | | | 102,567 | 105,028 | |
+
+The 2,461 differing gameplay pictures contain 186,151 differing pixel positions in total. Before the ordinary movement split at 64,090, the count drops from 945,561 pixel positions across 1,643 pictures to 100,191 across 1,205. [Every differing gameplay refresh, both RGB hashes, pixel counts and bounds](moving-025-bank-pixel-differences.csv.gz)
+
+The first remaining difference appears on the first gameplay picture, refresh 3,082. There are 625 differing pixel positions across HUD rows 7 through 15. Both machines write the same 58 text-map words on that refresh. Those stores reach VDP2 between 55 and 59 scanlines earlier on the trial. The 134 previously differing pixels at 3,207 now match. The ending picture and 59 subsequent pictures match. The sole differing post-ending picture is at 108,557.
+
+The private RGB-capture executable SHA-256 is `b37c98579e3193c31e2cf4115fd50b8eb99db3ef06efe88a795085a5b555a6ec`. The uncompressed per-refresh comparison ledger has SHA-256 `74ddabfaecffc87b08473cbb7acd8c82384dcec6264fe615fbf7db18b2e88b49` in both editions. [Build, tape, reference and capture identifiers](moving-025-controller-events-audit.json)
+
+On the S.O.Q.-010 ST-V Arcade regression, all five stage clears before Stage 6 matched JUET. The trial matched 33,110 consecutive awards and 74,118 of 76,549 shared gameplay pictures. Its first differing picture was 3,084. At 78,777 the two machines started from the same RNG state and advanced it ten times on JUET and twelve times on desktop. Award 33,111 brought the total to 1,876,260 at 78,798 on JUET and 78,799 on the trial. The trial credit ended with 1,916,930 at 79,754. JUET ended with 1,976,800 at 83,242.
+
+A separate run exercised the unmodified macOS v0.4.13 executable from the shipped installer. On S.O.Q.-025, every one of its 108,568 ST-V Arcade picture-comparison rows matched the ordinary development capture. Its credit ended in Stage 5 at 65,254.
