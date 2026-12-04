@@ -252,7 +252,7 @@ static void draw() {
     label(16,63,11,std::string("< > Slowdown: ") + timing_labels[timing],accent,true);
     label(228,63,11,std::string("F5 / Y: Difficulty ") + (difficulty ? std::to_string(difficulty) : "All"),accent,true);
     label(16,85,10,"RANK",muted); label(58,85,10,"PILOT",muted);
-    label(232,85,10,"SHIP / SLOWDOWN / LEVEL",muted);
+    label(232,85,10,"SHIP / SETUP",muted);
     label(346,85,10,"STAGE",muted,false,UiAlign::Centre);
     label(432,85,10,"SCORE",muted,false,UiAlign::Right);
     if (board.rows.empty()) {
