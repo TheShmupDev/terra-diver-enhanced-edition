@@ -18,15 +18,23 @@ struct Notice {
     std::string text;
 };
 
-// The first line carries this credit's total, even if the pilot's previous best stays on the board.
-inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
+// The first line carries this credit's total, even if it doesn't place.
+inline std::string points_line(uint32_t points) {
     std::string score = std::to_string(points);
     for (int i = int(score.size()) - 3; i > 0; i -= 3) score.insert(size_t(i), ",");
-    if (!place) return {Icon::Place, score + " points\nRank unavailable"};
+    return score + " points\n";
+}
+
+inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
+    auto text = points_line(points);
+    if (!place) return {Icon::Place, text + "Rank unavailable"};
     const unsigned gain = previous > place ? previous - place : 0;
-    const std::string movement = !previous ? "First entry for this ship" : !gain ? "0 places gained" :
-        "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places");
-    return {gain ? Icon::Gain : Icon::Place, score + " points\n#" + std::to_string(place) + " · " + movement};
+    const std::string movement = gain ? " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") : "";
+    return {gain ? Icon::Gain : Icon::Place, text + "#" + std::to_string(place) + " · Projected if verified" + movement};
+}
+
+inline Notice not_personal_best(uint32_t points) {
+    return {Icon::Place, points_line(points) + "No new rank · Personal best stays ranked"};
 }
 
 inline Notice with_run_details(Notice notice, bool enhanced, bool arcade, unsigned difficulty) {

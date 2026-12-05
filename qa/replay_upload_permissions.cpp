@@ -102,11 +102,21 @@ int main(int argc, char** argv) {
                 setup::fetch_top_ten(dir, edition, "on").runs.front().score != "800")
                 throw std::runtime_error("Fixed and stock cached scores were mixed");
         }
-        mock_response = fixed;
-        const auto partial = setup::load_rank_estimate(dir, "arcade", "pilot", false, 3);
-        if (partial.entries.size() != 1 || partial.entries.front().points != 800 ||
-            curl_args.back().find("&scoring_fixes=on&scoring_mask=3") == std::string::npos)
-            throw std::runtime_error("Arcade rank estimation did not request the exact active scoring mask");
+        // Every credit checks the complete canonical verified category, not
+        // the visible page, a ship/difficulty filter or an exact legacy mask.
+        for (const std::string edition : {"arcade", "saturn"}) {
+            for (const int mask : {0, 3, 7}) {
+                mock_response = "TDS5\t0\n1\t2\t0123456789abcdef0123456789abcdef\tPilot\t800\tShiden\n200";
+                const auto estimate = setup::load_rank_estimate(edition, "pilot", mask);
+                const auto path = curl_args.back();
+                if (estimate.entries.size() != 1 || estimate.entries.front().points != 800 ||
+                    path.find("&edition=" + edition + "&settings=all&scoring_fixes=" +
+                              (mask ? "on" : "off") + "&difficulty=all&verification=verified&page=1") == std::string::npos ||
+                    path.find("scoring_mask=") != std::string::npos || path.find("pending=1") != std::string::npos ||
+                    std::find(curl_args.begin(), curl_args.end(), "Cache-Control: no-cache") == curl_args.end())
+                    throw std::runtime_error("Projection did not load the complete live verified scoring category");
+            }
+        }
         mock_response = nullptr;
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
@@ -258,13 +268,12 @@ int main(int argc, char** argv) {
         if (fs::exists(dir / "score-receipts"))
             throw std::runtime_error("Upload queued a second leaderboard notification");
         using score_notice::Icon;
-        mock_response = "TDS6\t0\n"
-            "1\t2\t0\t11111111111111111111111111111111\tPILOT\t5,000\tShiden\n"
-            "2\t1\t0\t22222222222222222222222222222222\tRival\t4,000\tToryu\n"
-            "3\t1\t0\t33333333333333333333333333333333\tOther\t3,000\tToryu\n"
-            "4\t2\t0\t44444444444444444444444444444444\tOther\t2,000\tShiden\n"
-            "5\t1\t0\t55555555555555555555555555555555\tPilot\t1,500\tToryu\n200";
-        auto estimate = setup::load_rank_estimate(dir, "stv", "pilot");
+        mock_response = "TDS5\t0\n"
+            "1\t2\t11111111111111111111111111111111\tRival\t5,000\tShiden\n"
+            "2\t1\t22222222222222222222222222222222\tOther\t4,000\tToryu\n"
+            "3\t1\t33333333333333333333333333333333\tPILOT\t3,000\tToryu\n"
+            "4\t2\t44444444444444444444444444444444\tFourth\t2,000\tShiden\n200";
+        const auto estimate = setup::load_rank_estimate("arcade", "pilot");
         auto check_card = [](score_notice::Notice notice, std::string_view score, std::string_view rank,
                              std::string_view movement, Icon icon) {
             const auto received = score_notice::decode(score_notice::encode(notice));
@@ -273,19 +282,36 @@ int main(int argc, char** argv) {
                 card.rank != rank || card.details != movement)
                 throw std::runtime_error("Incorrect leaderboard result: " + received.text);
         };
-        check_card(estimate.record(4000, 1), "4,000", "#3", "Up 2 places", Icon::Gain);
-        check_card(estimate.record(3000, 1), "3,000", "#3", "0 places gained", Icon::Place);
-        check_card(estimate.record(6000, 1), "6,000", "#1", "Up 2 places", Icon::Gain);
-        check_card(estimate.record(4500, 3), "4,500", "#3", "First entry for this ship", Icon::Place);
-        check_card(estimate.record(5500, 3), "5,500", "#2", "Up 1 place", Icon::Gain);
-        check_card(estimate.record(5100, 2), "5,100", "#3", "0 places gained", Icon::Place);
-        check_card(estimate.record(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+        // A tied rival stays ahead, and lower/equal scores flown by any ship
+        // do not inherit this player's existing place.
+        check_card(estimate.project(4000, 1), "4,000", "#3", "Projected if verified", Icon::Place);
+        check_card(estimate.project(3000, 2), "3,000", "No new rank", "Personal best stays ranked", Icon::Place);
+        check_card(estimate.project(1000, 3), "1,000", "No new rank", "Personal best stays ranked", Icon::Place);
+        check_card(estimate.project(6000, 4), "6,000", "#1", "Projected if verified · Up 2 places", Icon::Gain);
+        check_card(estimate.project(4500, 3), "4,500", "#2", "Projected if verified · Up 1 place", Icon::Gain);
+        check_card(estimate.project(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+
+        check_card(setup::live_rank_notice(3500, 2, "new pilot", false, true, 4, 0),
+                   "3,500", "#3", "Projected if verified", Icon::Place);
+        mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tPILOT\t5,000\tToryu\n200";
+        check_card(setup::live_rank_notice(3500, 4, "pilot", false, true, 4, 0),
+                   "3,500", "No new rank", "Personal best stays ranked", Icon::Place);
+        mock_response = "TDS5\t0\n200"; // Truly empty, not unreachable.
+        check_card(setup::live_rank_notice(3500, 1, "pilot", false, false, 4, 0),
+                   "3,500", "#1", "Projected if verified", Icon::Place);
+        // Old viewer cache exists above; failures cannot fabricate a rank.
+        for (const char* response : {static_cast<const char*>(nullptr), "TDS7\t0\n200", "TDS5\t1\n200",
+                                     "TDS5\t0\n2\t1\t11111111111111111111111111111111\tRival\t500\tToryu\n200"}) {
+            mock_response = response;
+            check_card(setup::live_rank_notice(3500, 1, "pilot", false, true, 4, 0),
+                       "3,500", "Unavailable", "", Icon::Place);
+        }
         auto check_subtitle = [](const score_notice::Notice& notice, std::string_view expected) {
             const auto message = score_notice::decode(score_notice::encode(notice));
             if (score_notice::present(message.icon, message.text).subtitle != expected)
                 throw std::runtime_error("Lost edition or difficulty from toast");
         };
-        check_subtitle(score_notice::with_run_details(estimate.record(3500, 1), true, true, 7), "Enhanced Edition · Difficulty 7");
+        check_subtitle(score_notice::with_run_details(estimate.project(3500, 1), true, true, 7), "Enhanced Edition · Difficulty 7");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4), "ST-V Arcade · Difficulty 4");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 5), "Sega Saturn · Difficulty 5");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 0), "Sega Saturn");

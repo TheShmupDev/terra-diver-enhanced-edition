@@ -128,6 +128,8 @@ void Wizard::poll_pilot() {
 void Wizard::poll_scores() {
     using namespace std::chrono_literals;
     poll_pilot();
+    if (score_rank.valid() && score_rank.wait_for(0ms) == std::future_status::ready)
+        score_notices.push_back(score_rank.get());
     poll_score_notices();
     const auto now = SDL_GetTicks();
     if (score_upload.valid() && score_upload.wait_for(0ms) == std::future_status::ready) {
@@ -153,6 +155,7 @@ void Wizard::poll_scores() {
         const auto name = it->path().filename().string();
         const bool on_exit = name.size() >= 5 && name.compare(name.size() - 5, 5, "-exit") == 0;
         if (points && on_exit) {
+            if (score_rank.valid()) continue;
             // The engine presents credits completed during play. The launcher owns credits saved on exit.
             // Claim the latter once, even across offline retries or a launcher restart.
             const auto claimed = queue / (name + "-shown");
@@ -164,19 +167,13 @@ void Wizard::poll_scores() {
             if (replay.read(header, sizeof header)) {
                 const bool enhanced = header[5] & terra_replay::Enhanced;
                 const bool arcade = header[5] & terra_replay::Arcade;
-                const auto edition = arcade ? "arcade" : "saturn";
-                score_notice::Notice notice;
-                try {
-                    const auto version = uint8_t(header[4]);
-                    const int scoring_mask = arcade && enhanced && version == 2 ? uint8_t(header[10]) & 7
-                                           : !arcade && version == 4 ? 7 : 0;
-                    auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true, scoring_mask);
-                    notice = board.record(points, terra_replay::reported_ship(file));
-                } catch (const std::exception&) {
-                    notice = score_notice::result(points);
-                }
-                score_notices.push_back(score_notice::with_run_details(std::move(notice), enhanced, arcade,
-                                                                     terra_replay::reported_difficulty(file)));
+                const auto version = uint8_t(header[4]);
+                const int scoring_mask = arcade && enhanced && version == 2 ? uint8_t(header[10]) & 7
+                                       : !arcade && version == 4 ? 7 : 0;
+                score_rank = std::async(std::launch::async, live_rank_notice, points, terra_replay::reported_ship(file),
+                                        preferences.leaderboard_name(), enhanced, arcade,
+                                        terra_replay::reported_difficulty(file), scoring_mask);
+                continue;
             }
         }
         if (can_upload && upload.empty()) upload = file;

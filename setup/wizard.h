@@ -94,6 +94,7 @@ struct Wizard {
     bool submit_score = false;
     std::string score_settings_error, score_upload_status;
     std::future<ReplayTransfer> score_upload;
+    std::future<score_notice::Notice> score_rank;
     Uint64 next_score_check = 0, retry_upload_at = 0;
     std::deque<score_notice::Notice> score_notices;
     score_notice::Notice score_toast;

@@ -27,11 +27,11 @@ struct RankEstimate {
         bool personal;
     };
     std::vector<Entry> entries; // Category order across all ships.
-    bool from_cache = false;
-    score_notice::Notice record(uint32_t points, unsigned ship);
+    score_notice::Notice project(uint32_t points, unsigned ship) const;
 };
-RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,
-                                const std::string& pilot, bool cached_only = false, int scoring_mask = 0);
+RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, int scoring_mask = 0);
+score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::string pilot, bool enhanced,
+                                     bool arcade, unsigned difficulty, int scoring_mask);
 
 ReplayBoard fetch_top_ten(std::filesystem::path home, std::string edition, std::string scoring_fixes = {});
 ReplayBoard parse_replay_board(const std::string& body);

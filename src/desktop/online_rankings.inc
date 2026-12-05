@@ -203,38 +203,18 @@ static void poll_score_toast() {
     std::remove(file);
 }
 
-// Fetch the whole edition before the credit ends. The overlay's top ten may
-// be filtered, or may never have been opened during this session.
+// Fetch the verified live board only when a credit finishes. Do not consult a
+// stale viewer cache, and never wait on the network from the rendering thread.
 static void poll_rank_estimate() {
     using namespace terra_replay;
-    static std::optional<setup::RankEstimate> board;
-    static std::future<setup::RankEstimate> request;
-    static bool cached_only = true;
-    static Uint64 refresh_at = 0;
-    if (score_queue.empty() || tape.assisted_input) return;
-    const auto now = SDL_GetTicks();
-    if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        try {
-            auto latest = request.get();
-            if (!latest.from_cache || !board) board = std::move(latest);
-            refresh_at = now + 60000;
-        } catch (const std::exception&) { refresh_at = now + 15000; }
-        if (cached_only) { cached_only = false; refresh_at = now; }
-    }
-    if (!request.valid() && now >= refresh_at) {
-        const auto home = score_queue.parent_path().parent_path();
-        const std::string key = roster::arcade ? "arcade" : "saturn";
-        const int mask = roster::arcade
-            ? (int(enhanced::single_step) | int(enhanced::cap_bonus) << 1 | int(enhanced::extend_stock) << 2)
-            : enhanced::extend_stock ? 7 : 0;
-        request = std::async(std::launch::async, setup::load_rank_estimate, home, key,
-                             g_settings.get("online", "board_name"), cached_only, mask);
-    }
-    if (new_local_score) {
-        auto notice = board ? board->record(new_local_score, new_local_ship) : score_notice::result(new_local_score);
-        notify_highscore(score_notice::with_run_details(std::move(notice), tape.enhanced, tape.arcade, new_local_difficulty), true);
-        new_local_score = 0;
-    }
+    static std::future<score_notice::Notice> request;
+    if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        notify_highscore(request.get(), true);
+    if (request.valid() || !new_local_score) return;
+    const auto mask = tape.rules & (BonusStep | BonusCap | BombStock);
+    request = std::async(std::launch::async, setup::live_rank_notice, new_local_score, new_local_ship,
+                         g_settings.get("online", "board_name"), tape.enhanced, tape.arcade, new_local_difficulty, mask);
+    new_local_score = 0;
 }
 
 static void draw() {
