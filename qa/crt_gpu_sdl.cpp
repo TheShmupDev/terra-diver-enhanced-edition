@@ -69,9 +69,10 @@ static bool run_mode(SDL_Renderer* renderer, ID3D11Device* device, crt::Mode mod
         ok = image && bridge.draw(renderer, image, w, h, rect);
         if (ok && n) {
             cpu.render(mode, source.data(), sw, sh, reference.data(), w, h, w);
-            // Royale's floating-point path may be validated against its
-            // reference tolerance independently before this test is relaxed.
-            ok = compare(SDL_RenderReadPixels(renderer, nullptr), reference, w, h, 0);
+            // The full-resolution FP32 Royale path was qualified to a one
+            // 8-bit code delta per channel. Lottes must remain bit exact.
+            const int tolerance = mode == crt::Mode::Royale ? 1 : 0;
+            ok = compare(SDL_RenderReadPixels(renderer, nullptr), reference, w, h, tolerance);
         }
         ok = SDL_RenderPresent(renderer) && ok;
     }
