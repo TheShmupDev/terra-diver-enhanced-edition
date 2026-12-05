@@ -19,7 +19,7 @@ struct CrtGpuPreview {
     std::unique_ptr<crt::LottesD3D11> lottes;
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
-    std::unique_ptr<crt::RoyaleD3D11> royale;
+    std::unique_ptr<crt::D3D11Royale> royale;
 #endif
 
     void clear() {
@@ -63,7 +63,7 @@ struct CrtGpuPreview {
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
                 if (effect == 2) {
-                    if (!royale) royale = std::make_unique<crt::RoyaleD3D11>(device);
+                    if (!royale) royale = std::make_unique<crt::D3D11Royale>(device);
                     output = royale->render(source, sw, sh, w, h, x, y);
                 }
 #endif
