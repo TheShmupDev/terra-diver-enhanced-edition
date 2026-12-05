@@ -137,10 +137,6 @@ def store(data, pilot, reported_score=None, env=None, reported_ship=None):
     return key
 
 
-def scoring_mask_sql():
-    return f"(CASE WHEN {frontend.SATURN_FIX_SQL} THEN 7 ELSE {frontend.ARCADE_MASK_SQL} END)"
-
-
 def ship_placement(db, edition, owner, ship, scoring_mask=0):
     board = "saturn" if edition == 0 else "arcade"
     query = frontend.score_positions(board=board, scoring_fixes="on" if scoring_mask else "off",
@@ -151,7 +147,7 @@ def ship_placement(db, edition, owner, ship, scoring_mask=0):
 
 def placement_receipt(db, key):
     row = db.execute(f"""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best,
-        {scoring_mask_sql()} AS scoring_mask FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
+        {frontend.SCORING_MASK_SQL} AS scoring_mask FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
         return None
@@ -216,7 +212,7 @@ def worker(env, start, path):
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
         row = db.execute(f"SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition,status,score,ship,difficulty,"
-                         f"{scoring_mask_sql()} AS scoring_mask FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
+                         f"{frontend.SCORING_MASK_SQL} AS scoring_mask FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -397,7 +393,7 @@ def app(env, start):
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04') THEN substr(tape,11,1) END AS rules, {scoring_mask_sql()} AS scoring_mask"
+                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04') THEN substr(tape,11,1) END AS rules, {frontend.SCORING_MASK_SQL} AS scoring_mask"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):

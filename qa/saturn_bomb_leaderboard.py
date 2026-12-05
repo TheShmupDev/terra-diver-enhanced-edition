@@ -108,4 +108,3 @@ def check_arcade_merge():
 if __name__ == "__main__":
     check()
     check_arcade_merge()
-
