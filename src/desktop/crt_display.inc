@@ -1,6 +1,9 @@
 // Included by the SDL host. Filtering finishes inside the existing presentation.
 #include "crt_filters.h"
 #include <memory>
+#if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
+#include "crt_gpu_preview.inc"
+#endif
 static const char* const crt_values[] = {"off", "lottes-fast", "royale"};
 static const char* const crt_names[] = {"Off", "Lottes", "Royale"};
 static int active_crt;
@@ -10,6 +13,10 @@ static int crt_width, crt_height, crt_x, crt_y;
 static std::unique_ptr<crt::Filter> crt_filter;
 
 static void set_crt(int index) {
+#if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
+    crt_gpu_preview.clear();
+    crt_was_drawing_gpu = false;
+#endif
     active_crt = index;
     crt_dirty = true;
     crt_unavailable = false;
@@ -26,6 +33,19 @@ static void set_crt(int index) {
 static bool draw_crt(const SDL_FRect& dest) {
     if (!active_crt || !g_last || g_tex_w != g_last->w || g_tex_h != g_last->h || dest.w < 1 || dest.h < 1)
         return false;
+#if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
+    if (crt_gpu_preview.draw(g_ren, active_crt, g_last->px.data(), g_last->w, g_last->h, dest, crt_dirty)) {
+        if (!crt_was_drawing_gpu) sat_note("CRT: full-quality %s on Direct3D 11 GPU", crt_names[active_crt]);
+        crt_was_drawing_gpu = true;
+        crt_dirty = false;
+        return true;
+    }
+    if (crt_was_drawing_gpu) {
+        crt_was_drawing_gpu = false;
+        crt_dirty = true; // The reference texture does not contain the last GPU frame.
+        sat_note("CRT: returning to full-quality %s on CPU", crt_names[active_crt]);
+    }
+#endif
     const int w = int(dest.w), h = int(dest.h);
     if (w != crt_width || h != crt_height)
         crt_unavailable = false;

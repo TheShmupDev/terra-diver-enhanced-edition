@@ -126,6 +126,17 @@ if(SDL3_FOUND)
     target_sources(saturn_host PRIVATE ${crt_sources}
         "${board_src}/replay_board.cpp" "${board_src}/replay_transport.cpp"
         "${board_src}/system_curl.cpp" "${board_src}/preferences.cpp")
+    option(TERRA_EXPERIMENTAL_D3D11_CRT "Build the unreleased full-quality D3D11 CRT prototypes" OFF)
+    if(WIN32 AND TERRA_EXPERIMENTAL_D3D11_CRT)
+        foreach(filter lottes royale)
+            set(source "${terra_desktop}/crt_${filter}_d3d11.cpp")
+            if(EXISTS "${source}")
+                string(TOUPPER "${filter}" upper_filter)
+                target_sources(saturn_host PRIVATE "${source}")
+                target_compile_definitions(saturn_host PRIVATE "TERRA_HAVE_${upper_filter}_D3D11")
+            endif()
+        endforeach()
+    endif()
     target_include_directories(saturn_host PRIVATE "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")
     add_executable(terra_check_crt EXCLUDE_FROM_ALL
         "${CMAKE_CURRENT_LIST_DIR}/../qa/crt_filters.cpp" ${crt_sources})
