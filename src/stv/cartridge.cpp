@@ -65,7 +65,7 @@ std::filesystem::path enhanced_data_track;
 
 bool stv_load_roms(const fs::path& cartridge_path, std::string& error) {
     auto folder = cartridge_path.parent_path();
-    if (enhanced::active && enhanced_data_track.empty()) enhanced_data_track = imported_bullet_track(folder);
+    if (enhanced_data_track.empty()) enhanced_data_track = imported_bullet_track(folder);
     if (!read_verified_image(cartridge_path, 0x1200000, 0x2b73a5dau, cartridge) ||
         !read_verified_image(folder / "firmware.bin", 0x80000, 0xd71bebaau, firmware)) {
         error = "Import sokyugrt.zip and stvbios.zip with port.py prepare-stv.";

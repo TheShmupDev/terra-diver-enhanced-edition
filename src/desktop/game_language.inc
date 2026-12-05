@@ -1,3 +1,5 @@
+#include "stv/enhanced_options.h"
+
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
 #include <cstring>
@@ -185,10 +187,11 @@ static void load_game_language(const Settings& settings) {
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
-    stv_enhanced_media(rule(SaturnMusic, "enhanced_saturn_music"), rule(SaturnBullets, "enhanced_saturn_bullets"));
+    stv_media(rule(SaturnMusic, enhanced::setting_key(enhanced::soundtrack, enhanced::active)),
+              rule(SaturnBullets, enhanced::setting_key(enhanced::options[4], enhanced::active)));
     if (mode == Mode::Play && (tape.rules & SaturnBullets) && !enhanced::saturn_bullets)
         throw std::runtime_error("This Enhanced replay needs the imported Saturn data track.");
-    if (mode == Mode::Record && tape.enhanced) {
+    if (mode == Mode::Record) {
         tape.rules = (enhanced::single_step ? BonusStep : 0) | (enhanced::cap_bonus ? BonusCap : 0) |
                      (enhanced::extend_stock ? BombStock : 0) | (enhanced::saturn_music ? SaturnMusic : 0) |
                      (enhanced::saturn_bullets ? SaturnBullets : 0);

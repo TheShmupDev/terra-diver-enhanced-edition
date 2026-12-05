@@ -171,17 +171,25 @@ def worker(env, start, path):
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if path == "/worker/next":
+            media_versions = env.get("HTTP_X_TERRA_STV_MEDIA_VERSIONS", "")[:1024].split(",")
+            media_versions = [v for v in media_versions if re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", v)]
+            media_eligible = "substr(tape,5,1)!=X'03'"
+            if media_versions:
+                placeholders = ",".join("?" for _ in media_versions)
+                media_eligible += f" OR game_version IS NULL OR game_version IN ({placeholders})"
+            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", *media_versions, now)
             if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
-            job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) AND (status='queued' OR "
+            job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) "
+                             f"AND ({media_eligible}) AND (status='queued' OR "
                              "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
-                             (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
+                             lease_args).fetchone()
             backfill = False
             if not job and os.environ.get("REPLAY_STAGE_BACKFILL") == "1" and env.get("HTTP_X_TERRA_STAGE_VERIFICATION") == "1":
-                job = db.execute("""SELECT id,flags,fields,pilot,game_version FROM runs
+                job = db.execute(f"""SELECT id,flags,fields,pilot,game_version FROM runs
                     WHERE status='ranked' AND pilot!='' AND stage_reached IS NULL AND stage_backfill_done=0
-                      AND ((flags & 64)=0 OR ?) AND (expires IS NULL OR expires<=?)
-                    ORDER BY created,id LIMIT 1""", (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", now)).fetchone()
+                      AND ((flags & 64)=0 OR ?) AND ({media_eligible}) AND (expires IS NULL OR expires<=?)
+                    ORDER BY created,id LIMIT 1""", lease_args).fetchone()
                 backfill = job is not None
             if not job:
                 return reply(start, "204 No Content")
@@ -367,7 +375,7 @@ def app(env, start):
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,substr(tape,11,1) AS rules"
+                columns = "status,tape" if download else "flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):

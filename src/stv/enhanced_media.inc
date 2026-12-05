@@ -24,8 +24,7 @@ static constexpr uint8_t saturn_music_levels[] = {
     119,119,115,116,116,113,119,113,110,120,114,111,110,111,115,118,117,116,113,112
 };
 
-void stv_enhanced_media(bool music, bool bullets) {
-    if (!enhanced::active) return;
+void stv_media(bool music, bool bullets) {
     enhanced::saturn_music = music;
     if (music) {
         for (unsigned i = 0; i < std::size(saturn_music_levels); ++i) {

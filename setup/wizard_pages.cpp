@@ -54,10 +54,12 @@ void Wizard::sound_page() {
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
     if (has_arcade) {
-        const auto& track = enhanced::soundtrack;
-        int mix = preferences.get("game", track.key, track.initial ? "true" : "false") == "true";
-        if (terra_menu::option_row(track.label, mix, enhanced::music_mixes))
-            save_preference("game", track.key, mix ? "true" : "false");
+        for (const auto* track : {&enhanced::soundtrack, &enhanced::arcade_soundtrack}) {
+            int mix = preferences.get("game", track->key, track->initial ? "true" : "false") == "true";
+            const auto* label = track == &enhanced::soundtrack ? "Soundtrack mix (Enhanced)" : track->label;
+            if (terra_menu::option_row(label, mix, enhanced::music_mixes))
+                save_preference("game", track->key, mix ? "true" : "false");
+        }
     }
     if (!feedback.empty())
         body_text(feedback, muted);
@@ -120,6 +122,11 @@ void Wizard::game_settings_page() {
     }
 
     if (has_arcade) {
+        ImGui::SeparatorText("ST-V Arcade");
+        if (has_saturn)
+            option(enhanced::arcade_bullets.label, enhanced::arcade_bullets.key, enhanced::arcade_bullets.initial);
+        else
+            body_text("Import the Saturn disc to select its bullet graphics.", muted);
         ImGui::SeparatorText(terra_game_title);
         for (const auto& item : enhanced::options) {
             if (item.section != enhanced::Section::Enhancements) continue;

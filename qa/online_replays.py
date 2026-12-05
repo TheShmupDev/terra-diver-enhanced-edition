@@ -49,6 +49,40 @@ def call(path, data=None, pilot='', auth='', **headers):
     return int(status[0]), body
 
 
+def check_stv_media_format():
+    from replay_format import changes, validate_replay
+    with tempfile.TemporaryDirectory() as work, patch.object(service, "DB", str(Path(work) / "runs.sqlite3")), \
+         patch.dict(os.environ, {"REPLAY_WORKER_TOKEN": "media-test"}):
+        service.initialize()
+        for rules in (8, 16, 24):
+            data = tape(version=3, flags=1, rules=bytes([rules]))
+            assert validate_replay(data) == (1, 6000)
+            assert len(list(changes(data))) == 2
+        for flags, rules in ((0, 8), (65, 8), (1, 0), (1, 1), (1, 9)):
+            try:
+                validate_replay(tape(version=3, flags=flags, rules=bytes([rules])))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Accepted invalid ST-V media flags/rules")
+        data = tape(version=3, flags=1, rules=b"\x18")
+        code, replay = call("/api/replays", data, pilot="Media Pilot", HTTP_X_TERRA_GAME_VERSION="0.4.19")
+        assert code == 200, (code, replay)
+        auth = "Bearer media-test"
+        assert call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2")[0] == 204
+        assert call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2",
+                    HTTP_X_TERRA_STV_MEDIA_VERSIONS="0.4.18")[0] == 204
+        code, body = call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2",
+                          HTTP_X_TERRA_STV_MEDIA_VERSIONS="0.4.19")
+        assert code == 200
+        job = json.loads(body)
+        assert job["flags"] == 1 and job["id"].encode() == replay
+        assert call("/worker/" + job["id"] + "/" + job["lease"], b"50000:1:4:1", auth=auth)[0] == 204
+        assert b"Media Pilot" in call("/api/leaderboard", QUERY_STRING="edition=stv")[1]
+        assert b"Media Pilot" not in call("/api/leaderboard", QUERY_STRING="edition=enhanced")[1]
+        assert b"Saturn music, Saturn bullets" in call("/r/" + job["id"])[1]
+
+
 def check_gameplay():
     # Independent guest scene traces, with one held input spanning several scenes.
     for arcade, select in ((True, '0A01'), (False, '0B01')):
@@ -544,6 +578,7 @@ def check_stage_backfill():
 
 
 if __name__ == '__main__':
+    check_stv_media_format()
     with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
         installed = Path(folder) / "releases" / "0.4.14"
         installed.mkdir(parents=True)

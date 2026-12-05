@@ -6,11 +6,15 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False):
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None):
     tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
+    if stv_media:
+        tape = work / f"arcade-media-{stv_media}.tdr"
     command = [engine, '--cartridge' if arcade else '--cue', media, '--headless']
     if enhanced:
         command.append('--enhanced')
+    if stv_media & 16:
+        command.extend(['--saturn-data', track])
     if oubu:
         command.append('--oubu')
         if not arcade:
@@ -41,6 +45,10 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
         if action == 'enhanced-play':
             args.append('--enhanced')
         if action == 'record':
+            if stv_media:
+                text = settings.read_text()
+                settings.write_text(text.replace('[display]', f'arcade_saturn_music = {str(bool(stv_media & 8)).lower()}\n'
+                               f'arcade_saturn_bullets = {str(bool(stv_media & 16)).lower()}\n[display]'))
             args.extend(['--vblanks', '5400', '--input', pads + ',2750:2.A,3950:2.'])
         result = subprocess.run(args, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=150)
         log = result.stdout
@@ -61,28 +69,37 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False)
     assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
     assert data[5] & 128, "Scripted recordings must stay local"
-    assert data[4] == (2 if enhanced else 1) and bool(data[5] & 64) == enhanced
+    assert data[4] == (2 if enhanced else 3 if stv_media else 1) and bool(data[5] & 64) == enhanced
+    if stv_media:
+        assert data[10] == stv_media
     if enhanced:
         assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'
-    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced else 10, len(data) - 4, 9)), 'P2 was not recorded'
+    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced or stv_media else 10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'
     assert not list(work.glob('personal-save.*'))
     damaged = work / 'damaged.tdr'
     damaged.write_bytes(data[:-1])
     refused = subprocess.run([*command, '--play-replay', damaged], cwd=work, capture_output=True)
     assert refused.returncode == 2 and b'replay' in refused.stderr.lower()
-    print(f'{engine.name}: both ports, exact frame and score RAM, isolated save, damaged file rejected.')
+    print(f'{engine.name} (ST-V media flags {stv_media}): both ports, exact frame and score RAM, isolated save, damaged file rejected.')
+    return results[0][0]
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('saturn', 'cue', 'stv', 'cartridge'):
         parser.add_argument(name, type=lambda s: Path(s).resolve(strict=True))
+    parser.add_argument('--saturn-data-track', type=lambda s: Path(s).resolve(strict=True),
+                        help='Also test the three optional ST-V media combinations')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         verify(args.saturn, args.cue, False, root)
-        verify(args.stv, args.cartridge, True, root)
+        stv_score = verify(args.stv, args.cartridge, True, root)
+        if args.saturn_data_track:
+            for rules in (8, 16, 24):
+                assert verify(args.stv, args.cartridge, True, root, stv_media=rules,
+                              track=args.saturn_data_track) == stv_score
         verify(args.stv, args.cartridge, True, root, enhanced=True)
         wrong = subprocess.run([args.saturn, '--cue', args.cue, '--headless', '--play-replay', root / 'arcade.tdr'],
                                cwd=root, capture_output=True)

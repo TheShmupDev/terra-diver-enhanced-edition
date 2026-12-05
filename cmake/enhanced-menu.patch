@@ -140,7 +140,7 @@
 
 +static void save_enhancement(MenuId id, bool enabled) {
 +    const auto index = id - M_BONUS_STEP;
-+    const auto key = enhanced::options[index].key;
++    const auto key = enhanced::setting_key(enhanced::options[index], enhanced::active);
 +    if (g_settings.flag("game", key) == enabled) return;
 +    const auto old = g_settings.get("game", key);
 +    g_settings.set("game", key, enabled ? "true" : "false");
@@ -176,7 +176,7 @@
          menu_quit(false);
          break;
 +    case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
-+        save_enhancement(id, !g_settings.flag("game", enhanced::options[id - M_BONUS_STEP].key));
++        save_enhancement(id, !g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active)));
 +        break;
      case M_NO_SLOWDOWN: set_no_slowdown(!terra_timing::no_slowdown); break;
      case M_QUIT: menu_quit(false); break;

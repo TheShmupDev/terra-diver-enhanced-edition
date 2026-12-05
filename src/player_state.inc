@@ -85,7 +85,7 @@ static std::string signature() {
 #ifdef TERRA_STATE_ARCADE
     // A snapshot can contain projectile pointers into the mounted disc data,
     // the resident soundtrack table and stock beyond the cabinet's limit.
-    if (enhanced::active) {
+    if (enhanced::active || enhanced::saturn_music || enhanced::saturn_bullets) {
         for (bool flag : {enhanced::single_step, enhanced::cap_bonus, enhanced::extend_stock,
                           enhanced::saturn_music, enhanced::saturn_bullets})
             profile += flag ? '1' : '0';

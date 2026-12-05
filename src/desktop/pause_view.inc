@@ -16,7 +16,7 @@ static std::string menu_help(MenuId id) {
     case M_STAGE: return "Choose one of the six campaign stages.";
     case M_SECTION: return "Begin at the stage entrance or go directly to its boss.";
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
-    case M_SATURN_MUSIC: return "Choose the in-game music mix for Enhanced Edition. Restart to apply changes.";
+    case M_SATURN_MUSIC: return "Choose the in-game music mix for this edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
@@ -46,7 +46,7 @@ static std::string menu_help(MenuId id) {
 
 static bool menu_switch_on(MenuId id) {
     if (id >= M_BONUS_STEP && id <= M_SATURN_BULLETS)
-        return g_settings.flag("game", enhanced::options[id - M_BONUS_STEP].key);
+        return g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active));
     switch (id) {
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;

@@ -191,7 +191,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False):
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     query = score_positions(all_editions=version == "all", include_pending=include_pending) + """
-        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,substr(tape,11,1) AS rules
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status, CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
 
@@ -219,7 +219,7 @@ def launcher_rankings(db, query):
     lines = [f"{header}\t{int(len(rows) > 100)}\n"]
     for row in rows[:100]:
         details = f'{ship_name(row["ship"])} · {edition(row["flags"])}'
-        if row["flags"] & 64:
+        if row["rules"]:
             details += " · " + rule_summary(row)
         if row["difficulty"]:
             details += f' · Difficulty {row["difficulty"]}'
@@ -346,7 +346,7 @@ def rankings(db, query, *, top_ten=False):
             path = "/pilots/" + row["pilot_id"] if row["pilot_id"] else "/r/" + row["id"]
             tip_id = "options-" + row["id"]
             tip = timing_label(row["flags"])
-            if row["flags"] & 64:
+            if row["rules"]:
                 tip += " · " + rule_summary(row)
             options = (f' <details class="run-options" name="run-options">'
                        f'<summary aria-label="Run settings for {pilot}" aria-describedby="{tip_id}">ⓘ</summary>'
@@ -443,7 +443,7 @@ def homepage(db, voter):
 def replay_details(replay_id, row):
     seconds = round(row["fields"] / 60)
     text = f'<p>{edition(row["flags"])} · {seconds // 60}m {seconds % 60}s</p>'
-    if row["flags"] & 64:
+    if row["rules"]:
         text += f'<p>{rule_summary(row)}</p>'
     status = row["status"]
     pilot = html.escape(row["pilot"])

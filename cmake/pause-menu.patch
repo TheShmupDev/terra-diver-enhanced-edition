@@ -99,7 +99,7 @@
 
  static int choice_at(MenuId id) {
      if (id == M_SHIP) return practise_options.ship - 1;
-+    if (id == M_SATURN_MUSIC) return g_settings.flag("game", enhanced::soundtrack.key);
++    if (id == M_SATURN_MUSIC) return g_settings.flag("game", enhanced::setting_key(enhanced::soundtrack, enhanced::active));
      if (id == M_SECTION) return practise_options.boss;
      if (id == M_AFTER_SECTION) return !practise::repeat_section;
      if (id == M_WINDOW_MODE) return terra_window::current();
@@ -208,15 +208,17 @@
 +    } else if (settings_page == M_GAME_OPTIONS) {
 +        items = {{M_LANGUAGE, Control::Choice}};
 +        if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
-         if (enhanced::active) {
+-        if (enhanced::active) {
 -            const auto section = *options_page == M_BUG_FIXES ? enhanced::Section::BugFixes : enhanced::Section::Enhancements;
 -            for (int id = M_BONUS_STEP; id <= M_SATURN_BULLETS; ++id) {
 -                if (enhanced::options[id - M_BONUS_STEP].section == section)
 -                    items.push_back({MenuId(id), Control::Switch});
 -            }
-+            for (MenuId id : {M_SATURN_BULLETS, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK})
-+                items.push_back({id, Control::Switch});
-         }
+-        }
++        if (roster::arcade) items.push_back({M_SATURN_BULLETS, Control::Switch});
++        if (enhanced::active) for (MenuId id : {M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK}) {
++            items.push_back({id, Control::Switch});
++        }
 -        if (*options_page == M_EXPERIMENTAL) {
 -            if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
 -            items.push_back({M_ONLINE_RANKINGS, Control::Switch});
@@ -243,7 +245,7 @@
 +            items.push_back({M_MENU_VOLUME, Control::Number});
 +            items.push_back({M_MENU_MUSIC, Control::Switch});
 +        }
-+        if (enhanced::active) items.push_back({M_SATURN_MUSIC, Control::Choice});
++        if (roster::arcade) items.push_back({M_SATURN_MUSIC, Control::Choice});
 +        if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
      } else {
 -        items = {{M_RESUME, Control::Action}, {M_VIDEO, Control::Action},
@@ -361,7 +363,7 @@
 -
  static void save_enhancement(MenuId id, bool enabled) {
      const auto index = id - M_BONUS_STEP;
-     const auto key = enhanced::options[index].key;
+     const auto key = enhanced::setting_key(enhanced::options[index], enhanced::active);
 @@ -946,15 +965,32 @@
      // Only successful changes flip the bit. A second change restores the boot setting.
      pending_enhancements.flip(index);

@@ -16,6 +16,8 @@ from replay_format import MAX_BYTES, validate_replay
 BASE = os.environ.get("REPLAY_SERVER", "https://shmupdev.com")
 MEDIA = Path(os.environ.get("REPLAY_MEDIA", "/media/game"))
 BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
+# Set this to the first installed release supporting ST-V media tapes.
+STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
 
 
 class NoWorkerRedirect(HTTPRedirectHandler):
@@ -30,6 +32,7 @@ def post(path, data=b"", limit=1024):
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
+        "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
@@ -43,6 +46,29 @@ def replay_engine(arcade, enhanced, version):
         if release.is_dir():
             return release / engine
     return BIN / ("TerraDiverEnhanced" if enhanced else engine)
+
+
+def stv_media_engine(version):
+    if not STV_MEDIA_VERSION or not version or not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version):
+        return None
+    if not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", STV_MEDIA_VERSION):
+        return None
+    if tuple(map(int, version.split("."))) < tuple(map(int, STV_MEDIA_VERSION.split("."))):
+        return None
+    binary = BIN / "releases" / version / "TerraDiverSTV"
+    return binary if binary.is_file() else None
+
+
+def stv_media_versions():
+    release_root = BIN / "releases"
+    if not stv_media_engine(STV_MEDIA_VERSION):
+        return ""
+    # An unversioned manual upload uses the installed baseline. Versioned
+    # uploads are leased only to a worker with an exact engine available.
+    versions = sorted((p.name for p in release_root.iterdir()
+                       if p.name != STV_MEDIA_VERSION and stv_media_engine(p.name)),
+                      key=lambda v: tuple(map(int, v.split("."))))
+    return ",".join((STV_MEDIA_VERSION, *versions[-31:]))
 
 
 SHIP_LIBRARY_FILES = ("oubu.bin", "oubu-web.bin", "oubu-select.bin")
@@ -70,17 +96,23 @@ def verify(job, data, work):
     tape = work / "run.tdr"
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
-    command = [replay_engine(arcade, enhanced, job.get("game_version")), "--cartridge" if arcade else "--cue", media]
+    if data[4] == 3:
+        binary = stv_media_engine(job.get("game_version") or STV_MEDIA_VERSION)
+        if binary is None:
+            raise FileNotFoundError("Matching ST-V media verifier engine is not installed")
+    else:
+        binary = replay_engine(arcade, enhanced, job.get("game_version"))
+    command = [binary, "--cartridge" if arcade else "--cue", media]
     if not media.is_file():
         raise FileNotFoundError("Verifier game media unavailable")
     if enhanced:
         command.append("--enhanced")
-        if data[10] & 16:
-            cue = MEDIA / "disc/game.cue"
-            track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
-            if not track:
-                raise ValueError("Saturn data track missing from verifier media")
-            command.extend(["--saturn-data", cue.parent / track[1]])
+    if data[4] in (2, 3) and data[10] & 16:
+        cue = MEDIA / "disc/game.cue"
+        track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
+        if not track:
+            raise FileNotFoundError("Saturn data track missing from verifier media")
+        command.extend(["--saturn-data", cue.parent / track[1]])
     if oubu or job["flags"] & 16:
         command.extend(["--ship-library", ship_library(MEDIA, enhanced)])
     if oubu:
