@@ -18,7 +18,7 @@ static std::string menu_help(MenuId id) {
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
     case M_SATURN_MUSIC: return "Choose the in-game music mix for this edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
-    case M_SCORING_FIXES: return "Apply optional bomb scoring and stock fixes to Arcade and Sega Saturn. Restart to apply.";
+    case M_SCORING_FIXES: return std::string(terra_scoring::help) + " Restart to apply.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
     case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";

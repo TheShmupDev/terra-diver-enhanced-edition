@@ -87,6 +87,8 @@ void Wizard::ready_page() {
     bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
     if (ImGui::Checkbox(terra_scoring::label, &fixes))
         save_preference("game", terra_scoring::key, fixes ? "true" : "false");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+        ImGui::SetTooltip("%s", terra_scoring::help);
     body_text("Applies to both Arcade and Sega Saturn.", muted);
 }
 
