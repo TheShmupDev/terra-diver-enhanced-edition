@@ -95,7 +95,14 @@ static void cd_dma_tick_until(uint64_t now) {
 #endif
         transfer.remaining -= bytes;
         words -= units;
+#ifdef TERRA_STATE_ARCADE
+        // Convert both positions on the same transfer clock. Rounding each
+        // service interval separately makes later sprite writes appear early.
+        const uint64_t completed_words = (sprite_dma_size[level] - transfer.remaining + 3u) / 4u;
+        cd_dma_time += onchip_phi_ns(completed_words * 16) - onchip_phi_ns((completed_words - units) * 16);
+#else
         cd_dma_time += onchip_phi_ns(uint64_t(units) * 16);
+#endif
         if (!transfer.remaining) {
             if (read_add && (transfer.mode & (1u << 16))) g_dma[level].r = transfer.source;
             if (g_dma[level].md & (1u << 8)) g_dma[level].w = transfer.dest;

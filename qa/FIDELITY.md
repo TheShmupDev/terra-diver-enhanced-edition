@@ -2,6 +2,38 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Three ships from power-on through the credits, 5 December 2026
+
+The ST-V and Enhanced replay paths use the same stock arcade rules in this comparison. Each ship takes one credit through all six stages. Each edition matches JUET on all **133,472 individual awards**, including multiple awards on the same refresh. Every stage exit, the ending and the return from the credits occur on the cartridge refresh.
+
+| Ship | Final score in all three | Matching awards per edition | Ending refresh | Credits exit refresh | Pixel-exact gameplay pictures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 3,011,730 | 39,695 | 114,052 | 119,439 | 110,326 / 110,850 |
+| S.O.Q.-010 | 3,796,790 | 46,630 | 108,040 | 113,426 | 104,258 / 104,838 |
+| S.O.Q.-025 | 4,290,670 | 47,147 | 108,508 | 113,899 | 104,231 / 105,028 |
+
+Ten additional recordings also matched their outcomes, stage exits and all 449,016 awards in one desktop edition each. These include the shorter S.O.Q.-010 dodge recording and a control recording in which the last ship is lost.
+
+The SCU now measures successive sprite-transfer services from the start of the transfer. Converting each service interval to whole nanoseconds separately let rounding accumulate and could make a texture appear early. The change restored complete gameplay pictures at refreshes 4,605 and 7,708 on S.O.Q.-004 and 3,464 on S.O.Q.-010. Every previously exact picture on all three recordings stayed exact, including the credits. Across the three recordings, 318,815 of 320,716 gameplay pictures and 16,148 of 16,164 ending and credits pictures match JUET at every RGB pixel on the same refresh.
+
+Six gameplay pictures changed relative to development commit `084d896`. The other three changes were on S.O.Q.-010 refresh 19,125 (eight differing pixel positions down to one) and S.O.Q.-025 refreshes 5,092 (136 up to 147) and 73,538 (20 down to 12). Across all six pictures, differing pixel positions fell from 185 to 160. Across all gameplay the count fell from 50,048 to 50,023 out of 25,287,815,168 pixel positions. [Stage scores and picture counts](stock-score-replays/three-ship-clear-results.json) · [Every differing gameplay and credits picture](stock-score-replays/three-ship-gameplay-and-credits-pixels.csv.gz)
+
+![Magnified gameplay crops with the previous build, current build, cartridge reference and individual differing pixels.](stock-score-replays/three-ship-transfer-comparison.png)
+
+The new S.O.Q.-010 recording holds the final controller state of the existing dodge recording through the credits exit. Two independent cartridge playbacks agreed on the complete picture and state ledger. On desktop, the random-number generator reaches its next value one refresh early at 88,922. The displayed picture, score and game update counter agree there. The replay check reports the exact state difference and fails on any additional drift. [S.O.Q.-010 reference ledger](stock-score-replays/clear-010-dodge-juet-fields.csv.gz)
+
+The largest remaining picture difference is on S.O.Q.-010 in Stage 6. JUET repeats its picture from refresh 91,575 on 91,576. The desktop displays the picture JUET shows on 91,577 one refresh early, changing 16,938 pixel positions. Both display the same picture again at 91,577. A separate change to startup timing reproduced this laser pattern on the correct refresh. It also brought the credits exit one refresh forward on S.O.Q.-010 and S.O.Q.-025, so that change was discarded.
+
+![S.O.Q.-010 Stage 6 laser pattern on the original refresh, with the desktop picture and difference mask.](stock-score-replays/three-ship-stage6-timing.png)
+
+Run the award, refresh and picture checkpoint checks in both editions with the prepared executable and cartridge.
+
+```sh
+python3 qa/stv_clear_scores.py "$STV_GAME" "$CARTRIDGE" \
+  --recording clear-004-credits.tdr --recording clear-010-dodge-credits.tdr \
+  --recording clear-025-credits.tdr
+```
+
 ## Six-stage replay checks after the 0.4.23 release
 
 The live Windows, macOS and Linux packages each reproduced the S.O.Q.-004 and S.O.Q.-025 clears, including all 86,842 score awards on the original refresh. Their ending scores were 3,011,730 and 4,290,670. The credits exited on refreshes 119,439 and 113,899. The Linux package also reproduced all 46,630 awards on the S.O.Q.-010 dodge clear at 3,796,790. [0.4.23 release and downloads](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v0.4.23)

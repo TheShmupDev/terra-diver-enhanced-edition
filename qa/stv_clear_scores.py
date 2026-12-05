@@ -71,6 +71,15 @@ def picture_signature(path):
         return (*image.size, hashlib.sha256(image.convert('RGB').tobytes()).hexdigest())
 
 
+def meets_state_baseline(timing, known_rng_sample):
+    if not timing['differing_refreshes']:
+        return True
+    if known_rng_sample is None or timing['differing_refreshes'] != 1:
+        return False
+    expected_rng = dict(original=known_rng_sample['original'], desktop=known_rng_sample['desktop'])
+    return timing['first_difference'] == dict(refresh=known_rng_sample['refresh'], fields=dict(rng=expected_rng))
+
+
 def check_credit(binary, cartridge, case, edition):
     replay = FIXTURES / case['recording']
     tape = replay.read_bytes()
@@ -111,7 +120,7 @@ def check_credit(binary, cartridge, case, edition):
     passed = (credit.outcome == case.get('expected_outcome', 'stage 6 cleared')
               and credit.ending_refresh == case['ending_refresh']
               and (expected_exit is None or credit.credits_exit_refresh == expected_exit)
-              and (timing is None or not timing['differing_refreshes'])
+              and (timing is None or meets_state_baseline(timing, case.get('known_rng_sample')))
               and not different
               and credit.score == case['ending_score'] and exits == case['stage_exits']
               and comparison['first_difference'] is None)

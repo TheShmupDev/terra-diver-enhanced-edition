@@ -1,0 +1,538 @@
+{
+  "date": "2026-12-05",
+  "baseline_commit": "084d8969e082d04855eda2966aa90d243a004ded",
+  "reference": "Japanese JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
+  "rules": "Normal, two starting spares, one coin, original bomb rules, original sprite timing. Each verification starts at power-on and uses only the recorded cabinet switches.",
+  "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+  "picture_comparison": "Width, height and unfiltered RGB at the same refresh. Fresh native power-on playbacks in both Linux editions matched byte for byte. Remaining gameplay and credits differences were counted by RGB pixel position against a cold cartridge playback.",
+  "state_comparison": "Scene and score from first play through credits exit. Stage, update counter, ships, buttons, position, lives, bombs, rank, RNG, player flags, active players and difficulty through the ending. Individual score writes were compared by refresh, amount and running total.",
+  "linux_reference_core_sha256": "29d21b528e3dd222c5bb43e417ed1b379924e0ebfdddbaceb9fec7039a8777dd",
+  "macos_score_observer_core_sha256": "c503cc29b4361ac5d77140003c95cecc481c947c2ff8e16024615dc15a160c04",
+  "s010_independent_reference": {
+    "refreshes": 113426,
+    "awards": 46630,
+    "uncompressed_csv_sha256": "0b920a3a5d696fe29b76e381a12eeeb3aff62bf7fb2a8eca113dca7133c1d44a"
+  },
+  "macos_workspace_binary_sha256": "7960022272f6f605717320208318b4d3d043b077545027a927fd6c3bdcae9fb9",
+  "source_sha256": "c78928ee1bf242fd7fa2a9321ce0c60a8583c71ef98810aa2d89485a1c081811",
+  "original_video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+  "stage_exit_columns": [
+    "stage",
+    "refresh",
+    "score"
+  ],
+  "picture_ledger_encoding": "Little-endian 32-bit refresh, width and height followed by the SHA-256 digest of the RGB888 picture.",
+  "runs": [
+    {
+      "recording": "clear-004-credits.tdr",
+      "editions": [
+        "stv",
+        "enhanced"
+      ],
+      "ending_score": 3011730,
+      "identical_score_awards": 39695,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114051,
+          3011730
+        ]
+      ],
+      "ending_refresh": 114052,
+      "credits_exit_refresh": 119439,
+      "scene_and_score_refreshes": 116638,
+      "state_refreshes_through_ending": 111251,
+      "state_difference": null,
+      "picture_counts": {
+        "power_on_through_credits_exit": {
+          "refreshes": 119439,
+          "previous_exact": 118687,
+          "exact": 118689
+        },
+        "gameplay": {
+          "refreshes": 110850,
+          "previous_exact": 110324,
+          "exact": 110326,
+          "differing_pixels": 9596,
+          "previous_differing_pixels": 9609
+        },
+        "ending_and_credits": {
+          "refreshes": 5387,
+          "previous_exact": 5381,
+          "exact": 5381,
+          "previous_differing_pixels": 731,
+          "differing_pixels": 731
+        },
+        "gameplay_by_stage": {
+          "stage 1": {
+            "refreshes": 12394,
+            "previous_exact": 12319,
+            "exact": 12321,
+            "previous_differing_pixels": 3629,
+            "differing_pixels": 3616
+          },
+          "stage 2": {
+            "refreshes": 14234,
+            "previous_exact": 14196,
+            "exact": 14196,
+            "previous_differing_pixels": 444,
+            "differing_pixels": 444
+          },
+          "stage 3": {
+            "refreshes": 16842,
+            "previous_exact": 16801,
+            "exact": 16801,
+            "previous_differing_pixels": 375,
+            "differing_pixels": 375
+          },
+          "stage 4": {
+            "refreshes": 13539,
+            "previous_exact": 13522,
+            "exact": 13522,
+            "previous_differing_pixels": 121,
+            "differing_pixels": 121
+          },
+          "stage 5": {
+            "refreshes": 12854,
+            "previous_exact": 12784,
+            "exact": 12784,
+            "previous_differing_pixels": 859,
+            "differing_pixels": 859
+          },
+          "stage 6": {
+            "refreshes": 40987,
+            "previous_exact": 40702,
+            "exact": 40702,
+            "previous_differing_pixels": 4181,
+            "differing_pixels": 4181
+          }
+        }
+      },
+      "picture_ledger_sha256": "dc477d39918228163ead1fbcdb9b38969927918f204054102810c5cace16a200",
+      "previous_picture_ledger_sha256": "175210dccac1e98c0a553cdf4d3ae5fbf35397f44ae62b2623fd9060512f38de",
+      "recovered_refreshes": [
+        4605,
+        7708
+      ],
+      "previously_exact_now_different": [],
+      "changed_but_still_different": [],
+      "changed_gameplay_pixels": [
+        {
+          "refresh": 4605,
+          "previous_differing_pixels": 8,
+          "differing_pixels": 0
+        },
+        {
+          "refresh": 7708,
+          "previous_differing_pixels": 5,
+          "differing_pixels": 0
+        }
+      ],
+      "recording_sha256": "5c37b14316eb0c8e9dbe9e845160cacb1851b31927826c5ff0cefa50844f8340",
+      "award_ledger_sha256": "55101567fbf4e2fa890556bb3f53c7e1ae47631022e9b55a2a158eb78e7fa8e4",
+      "original_picture_ledgers": {
+        "clear-004-juet-fields.csv.gz": "4bdd94a0fbf877354e549822fa82f4c9bc9bcaa332e8056735da8caa30f96883",
+        "clear-004-juet-credits.csv.gz": "78115df8658d728b775131b464800c5deaa5a3cc3b83c80a6d7856ab0402fe2e"
+      }
+    },
+    {
+      "recording": "clear-010-dodge-credits.tdr",
+      "editions": [
+        "stv",
+        "enhanced"
+      ],
+      "ending_score": 3796790,
+      "identical_score_awards": 46630,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "ending_refresh": 108040,
+      "credits_exit_refresh": 113426,
+      "scene_and_score_refreshes": 110625,
+      "state_refreshes_through_ending": 105239,
+      "state_difference": {
+        "refresh": 88922,
+        "fields": {
+          "rng": {
+            "cartridge": 439073206,
+            "desktop": 2195379713
+          }
+        }
+      },
+      "picture_counts": {
+        "power_on_through_credits_exit": {
+          "refreshes": 113426,
+          "previous_exact": 112620,
+          "exact": 112621
+        },
+        "gameplay": {
+          "refreshes": 104838,
+          "previous_exact": 104257,
+          "exact": 104258,
+          "differing_pixels": 26224,
+          "previous_differing_pixels": 26239
+        },
+        "ending_and_credits": {
+          "refreshes": 5386,
+          "previous_exact": 5381,
+          "exact": 5381,
+          "previous_differing_pixels": 789,
+          "differing_pixels": 789
+        },
+        "gameplay_by_stage": {
+          "stage 1": {
+            "refreshes": 12399,
+            "previous_exact": 12339,
+            "exact": 12340,
+            "previous_differing_pixels": 1374,
+            "differing_pixels": 1366
+          },
+          "stage 2": {
+            "refreshes": 14217,
+            "previous_exact": 14147,
+            "exact": 14147,
+            "previous_differing_pixels": 650,
+            "differing_pixels": 643
+          },
+          "stage 3": {
+            "refreshes": 16296,
+            "previous_exact": 16251,
+            "exact": 16251,
+            "previous_differing_pixels": 547,
+            "differing_pixels": 547
+          },
+          "stage 4": {
+            "refreshes": 13577,
+            "previous_exact": 13514,
+            "exact": 13514,
+            "previous_differing_pixels": 388,
+            "differing_pixels": 388
+          },
+          "stage 5": {
+            "refreshes": 12862,
+            "previous_exact": 12791,
+            "exact": 12791,
+            "previous_differing_pixels": 543,
+            "differing_pixels": 543
+          },
+          "stage 6": {
+            "refreshes": 35487,
+            "previous_exact": 35215,
+            "exact": 35215,
+            "previous_differing_pixels": 22737,
+            "differing_pixels": 22737
+          }
+        }
+      },
+      "picture_ledger_sha256": "b75f47bd0cce5c0b9eff8d52110c46c577e46e70c68fbdf1afe916bc3d8480be",
+      "previous_picture_ledger_sha256": "f91b2be987b58b470b5024f4f37c9ae2abc97bc4c498971a878b3b9d901ba26a",
+      "recovered_refreshes": [
+        3464
+      ],
+      "previously_exact_now_different": [],
+      "changed_but_still_different": [
+        19125
+      ],
+      "changed_gameplay_pixels": [
+        {
+          "refresh": 3464,
+          "previous_differing_pixels": 8,
+          "differing_pixels": 0
+        },
+        {
+          "refresh": 19125,
+          "previous_differing_pixels": 8,
+          "differing_pixels": 1
+        }
+      ],
+      "recording_sha256": "857d5966fb45c4c270be9caaf153108cb8a23e1a22ce6c469cf01b58a6aa8d50",
+      "award_ledger_sha256": "743fe3641926e2069bc5868f53876a98e12451180b649eb8b44f9f035e2f9031",
+      "original_picture_ledgers": {
+        "clear-010-dodge-juet-fields.csv.gz": "2267df3b57befb76957ba170903553c11623ee7919342215191a14ab37a5ca98"
+      }
+    },
+    {
+      "recording": "clear-025-credits.tdr",
+      "editions": [
+        "stv",
+        "enhanced"
+      ],
+      "ending_score": 4290670,
+      "identical_score_awards": 47147,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "ending_refresh": 108508,
+      "credits_exit_refresh": 113899,
+      "scene_and_score_refreshes": 110818,
+      "state_refreshes_through_ending": 105427,
+      "state_difference": null,
+      "picture_counts": {
+        "power_on_through_credits_exit": {
+          "refreshes": 113899,
+          "previous_exact": 112877,
+          "exact": 112877
+        },
+        "gameplay": {
+          "refreshes": 105028,
+          "previous_exact": 104231,
+          "exact": 104231,
+          "differing_pixels": 14203,
+          "previous_differing_pixels": 14200
+        },
+        "ending_and_credits": {
+          "refreshes": 5391,
+          "previous_exact": 5386,
+          "exact": 5386,
+          "previous_differing_pixels": 781,
+          "differing_pixels": 781
+        },
+        "gameplay_by_stage": {
+          "stage 1": {
+            "refreshes": 12398,
+            "previous_exact": 12276,
+            "exact": 12276,
+            "previous_differing_pixels": 5369,
+            "differing_pixels": 5380
+          },
+          "stage 2": {
+            "refreshes": 12852,
+            "previous_exact": 12788,
+            "exact": 12788,
+            "previous_differing_pixels": 1239,
+            "differing_pixels": 1239
+          },
+          "stage 3": {
+            "refreshes": 16382,
+            "previous_exact": 16325,
+            "exact": 16325,
+            "previous_differing_pixels": 429,
+            "differing_pixels": 429
+          },
+          "stage 4": {
+            "refreshes": 13881,
+            "previous_exact": 13789,
+            "exact": 13789,
+            "previous_differing_pixels": 1875,
+            "differing_pixels": 1875
+          },
+          "stage 5": {
+            "refreshes": 12847,
+            "previous_exact": 12739,
+            "exact": 12739,
+            "previous_differing_pixels": 920,
+            "differing_pixels": 920
+          },
+          "stage 6": {
+            "refreshes": 36668,
+            "previous_exact": 36314,
+            "exact": 36314,
+            "previous_differing_pixels": 4368,
+            "differing_pixels": 4360
+          }
+        }
+      },
+      "picture_ledger_sha256": "51257af5d7137169b2f282d25f5e312808ce7702839bcf377a1613de54abc90e",
+      "previous_picture_ledger_sha256": "1a3cf20583bfa332ed7f9d801d97abdf7aad65ea737d7df0f05a7f0284e385dc",
+      "recovered_refreshes": [],
+      "previously_exact_now_different": [],
+      "changed_but_still_different": [
+        5092,
+        73538
+      ],
+      "changed_gameplay_pixels": [
+        {
+          "refresh": 5092,
+          "previous_differing_pixels": 136,
+          "differing_pixels": 147
+        },
+        {
+          "refresh": 73538,
+          "previous_differing_pixels": 20,
+          "differing_pixels": 12
+        }
+      ],
+      "recording_sha256": "78ebc49f2aa2d3cfcceb418886626d48f11a8ecbb2914675725244021ef68d23",
+      "award_ledger_sha256": "edf57f36007c727e511d87bc61a156b68b9e8d64649d79a1627d5d4143115e19",
+      "original_picture_ledgers": {
+        "moving-025-juet-fields.csv.gz": "88b39ad65a18e3d7a64be807a81f9b286f999a49796ac3a72c2208c7169ec2dc",
+        "clear-025-juet-credits.csv.gz": "231748b15b8d41b88a0f44b3a5f31d0e68946040723cab158f096073899189ff"
+      }
+    }
+  ],
+  "additional_recordings": [
+    {
+      "recording": "clear-004-alternate.tdr",
+      "platform": "macOS",
+      "edition": "enhanced",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3012610,
+      "ending_refresh": 113508,
+      "exact_awards": 39783
+    },
+    {
+      "recording": "clear-004-boss-release.tdr",
+      "platform": "macOS",
+      "edition": "stv",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3011520,
+      "ending_refresh": 114045,
+      "exact_awards": 39674
+    },
+    {
+      "recording": "clear-025-steer.tdr",
+      "platform": "Linux",
+      "edition": "enhanced",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3531160,
+      "ending_refresh": 109469,
+      "exact_awards": 46196
+    },
+    {
+      "recording": "clear-025-bolt.tdr",
+      "platform": "Linux",
+      "edition": "stv",
+      "outcome": "stage 6 cleared",
+      "ending_score": 4272990,
+      "ending_refresh": 110745,
+      "exact_awards": 44931
+    },
+    {
+      "recording": "clear-025-boss-dodge.tdr",
+      "platform": "Linux",
+      "edition": "enhanced",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3530950,
+      "ending_refresh": 109487,
+      "exact_awards": 46175
+    },
+    {
+      "recording": "clear-010-level.tdr",
+      "platform": "Linux",
+      "edition": "stv",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "exact_awards": 46630
+    },
+    {
+      "recording": "clear-010-dodge.tdr",
+      "platform": "Linux",
+      "edition": "enhanced",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "exact_awards": 46630
+    },
+    {
+      "recording": "clear-010-final-steer.tdr",
+      "platform": "Linux",
+      "edition": "stv",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3796660,
+      "ending_refresh": 108043,
+      "exact_awards": 46617
+    },
+    {
+      "recording": "clear-025-boss-burst.tdr",
+      "platform": "Linux",
+      "edition": "enhanced",
+      "outcome": "stage 6 cleared",
+      "ending_score": 3281160,
+      "ending_refresh": 109482,
+      "exact_awards": 46195
+    },
+    {
+      "recording": "game-over-010-shot-release.tdr",
+      "platform": "macOS",
+      "edition": "stv",
+      "outcome": "credit ended",
+      "ending_score": 2772360,
+      "ending_refresh": 106674,
+      "exact_awards": 46185
+    }
+  ]
+}

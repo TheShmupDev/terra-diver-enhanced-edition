@@ -62,3 +62,19 @@ class RefreshTimingTests(unittest.TestCase):
                       self.trace + '5 0000 0000 0000 0000 0000\n'):
             with self.subTest(trace=trace), self.assertRaises(ValueError):
                 stv_clear_scores.compare_refreshes(StringIO(trace), self.case)
+
+    def test_known_rng_sample_only_accepts_the_recorded_difference_or_a_fix(self):
+        sample = dict(refresh=2, original=7, desktop=15)
+        rng = dict(original=7, desktop=15)
+
+        def compare(count, refresh, fields, baseline=sample):
+            return stv_clear_scores.meets_state_baseline(
+                dict(differing_refreshes=count, first_difference=dict(refresh=refresh, fields=fields)), baseline)
+
+        self.assertTrue(compare(0, None, {}))
+        self.assertTrue(compare(1, 2, dict(rng=rng)))
+        self.assertFalse(compare(1, 2, dict(rng=rng), None))
+        self.assertFalse(compare(2, 2, dict(rng=rng)))
+        self.assertFalse(compare(1, 3, dict(rng=rng)))
+        self.assertFalse(compare(1, 2, dict(rng=dict(original=7, desktop=8))))
+        self.assertFalse(compare(1, 2, dict(rng=rng, tick=dict(original=49, desktop=50))))

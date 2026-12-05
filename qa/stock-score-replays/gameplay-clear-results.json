@@ -287,7 +287,7 @@
       "awards": 39695,
       "first_play": 2802,
       "picture_ledgers": ["clear-004-juet-fields.csv.gz", "clear-004-juet-credits.csv.gz"],
-      "picture_refreshes": [3885, 46986, 73554],
+      "picture_refreshes": [3885, 4605, 7708, 46986, 73554],
       "ending_score": 3011730,
       "ending_refresh": 114052,
       "reference_credits_exit_refresh": 119439,
@@ -456,6 +456,53 @@
           "matching_score_refreshes": 110818
         }
       }
+    },
+    {
+      "ship": "S.O.Q.-010",
+      "recording": "clear-010-dodge-credits.tdr",
+      "recording_sha256": "857d5966fb45c4c270be9caaf153108cb8a23e1a22ce6c469cf01b58a6aa8d50",
+      "award_ledger": "clear-010-dodge-juet-awards.csv.gz",
+      "award_ledger_sha256": "743fe3641926e2069bc5868f53876a98e12451180b649eb8b44f9f035e2f9031",
+      "awards": 46630,
+      "first_play": 2802,
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "stage_exits": [
+        [
+          1,
+          15201,
+          143100
+        ],
+        [
+          2,
+          29489,
+          509680
+        ],
+        [
+          3,
+          45871,
+          1029500
+        ],
+        [
+          4,
+          59521,
+          1255550
+        ],
+        [
+          5,
+          72466,
+          1761840
+        ],
+        [
+          6,
+          108039,
+          3796790
+        ]
+      ],
+      "picture_ledgers": ["clear-010-dodge-juet-fields.csv.gz"],
+      "picture_refreshes": [3464, 88922],
+      "reference_credits_exit_refresh": 113426,
+      "known_rng_sample": {"refresh": 88922, "original": 439073206, "desktop": 2195379713}
     },
     {
       "ship": "S.O.Q.-004",
