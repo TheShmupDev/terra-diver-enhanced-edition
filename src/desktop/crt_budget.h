@@ -20,6 +20,12 @@ inline std::pair<int, int> reduced_size(int w, int h, int dots, int lines, int d
     return {std::max(1, (w * reduced_h + h / 2) / h), reduced_h};
 }
 
+// SDL's software backend performs texture copies during presentation. On GPU
+// backends present can block on the display or driver, not the CPU filter.
+inline constexpr bool account_present(bool software, bool synchronized) {
+    return software && !synchronized;
+}
+
 // Software CRT effects must leave time for simulation, input and audio. An
 // isolated stall or the first lookup-table build does not change the effect.
 class FrameBudget {

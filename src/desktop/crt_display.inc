@@ -2,6 +2,7 @@
 #include "crt_filters.h"
 #include "crt_budget.h"
 #include <memory>
+#include <optional>
 static const char* const crt_values[] = {"off", "lottes-fast", "royale"};
 static const char* const crt_names[] = {"Off", "Lottes", "Royale"};
 static int active_crt;
@@ -24,6 +25,37 @@ static void set_crt(int index) {
         SDL_UpdateTexture(g_tex, nullptr, g_last->px.data(), g_last->w * 4);
     g_settings.set("display", "crt_filter", crt_values[index]);
     host_settings_save();
+}
+
+struct CrtBudgetSample {
+    terra_crt::Quality quality;
+    Uint64 started, filtered;
+    int width, height;
+};
+static std::optional<CrtBudgetSample> crt_budget_sample;
+
+static void crt_after_present(bool shown) {
+    if (!crt_budget_sample) return;
+    const auto sample = *crt_budget_sample;
+    crt_budget_sample.reset();
+    if (!shown) return;
+    const bool software = [] {
+        const char* name = SDL_GetRendererName(g_ren);
+        return name && std::string_view(name) == "software";
+    }();
+    const bool include_present = terra_crt::account_present(software, active_vsync != 0);
+    const Uint64 elapsed = include_present ? SDL_GetTicksNS() - sample.started : sample.filtered;
+    const auto next = crt_budget.record(elapsed, video_frame_ns());
+    const auto effective = sample.quality;
+    if (next == effective) return;
+    sat_note("CRT: %s too slow at %dx%d; using %s%s at the same picture size",
+             crt_names[effective.mode], sample.width, sample.height, crt_names[next.mode],
+             next.divisor > 1 ? " at reduced effect resolution" : "");
+    if (next.mode == effective.mode)
+        host_notify("CRT quality reduced for smooth play", "The same CRT filter and picture size are retained.");
+    else
+        host_notify("CRT filter reduced for smooth play", next.mode
+            ? "Using Lottes at this picture size." : "CRT paused at this picture size.");
 }
 
 static bool draw_crt(const SDL_FRect& dest, bool playing) {
@@ -69,19 +101,8 @@ static bool draw_crt(const SDL_FRect& dest, bool playing) {
                 crt_x = int(dest.x);
                 crt_y = int(dest.y);
                 crt_dirty = false;
-                if (playing && !sat_resuming()) {
-                    const auto next = crt_budget.record(SDL_GetTicksNS() - started, video_frame_ns());
-                    if (next != effective) {
-                        sat_note("CRT: %s too slow at %dx%d; using %s%s at the same picture size",
-                                 crt_names[effective.mode], w, h, crt_names[next.mode],
-                                 next.divisor > 1 ? " at reduced effect resolution" : "");
-                        if (next.mode == effective.mode)
-                            host_notify("CRT quality reduced for smooth play", "The same CRT filter and picture size are retained.");
-                        else
-                            host_notify("CRT filter reduced for smooth play", next.mode
-                                ? "Using Lottes at this picture size." : "CRT paused at this picture size.");
-                    }
-                }
+                if (playing && !sat_resuming())
+                    crt_budget_sample = CrtBudgetSample{effective, started, SDL_GetTicksNS() - started, w, h};
             } catch (const std::bad_alloc&) {
                 SDL_SetError("Not enough memory for the CRT picture");
             }
@@ -90,6 +111,7 @@ static bool draw_crt(const SDL_FRect& dest, bool playing) {
     }
     if (!crt_dirty && SDL_RenderTexture(g_ren, crt_texture, nullptr, &dest))
         return true;
+    crt_budget_sample.reset();
     sat_note("CRT filter unavailable at %dx%d: %s", w, h, SDL_GetError());
     crt_unavailable = true;
     crt_filter.reset();

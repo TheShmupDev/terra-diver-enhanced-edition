@@ -94,6 +94,10 @@ static bool check_screen_grid(crt::Filter& filter, crt::Mode mode) {
 
 static bool check_playback_budget() {
     using terra_crt::Quality;
+    static_assert(terra_crt::account_present(true, false));
+    static_assert(!terra_crt::account_present(true, true));
+    static_assert(!terra_crt::account_present(false, false));
+    static_assert(!terra_crt::account_present(false, true));
     terra_crt::FrameBudget budget;
     constexpr uint64_t period = 16683000, slow = 50000000, fast = 7500000;
     constexpr Quality full{2, 1}, reduced{2, 2}, lighter{2, 3}, lottes{1, 3}, off{0, 1};
