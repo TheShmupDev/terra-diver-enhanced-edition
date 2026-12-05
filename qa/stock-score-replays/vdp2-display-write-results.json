@@ -1,0 +1,275 @@
+{
+  "reference": "Japanese JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
+  "cartridge_sha256": "871b96add16b1860bcafe75eda34214f4c8d95a32177c846af6357ddfb6123a8",
+  "original_video_settings_sha256": "2b370919f150bd741b4215611d8ded57e36b19eb63336c8987e543fbb6cf67a0",
+  "date": "2026-12-05",
+  "baseline": "5b7f8f5",
+  "macos_reference_core_sha256": "ba3065efa97043395be7a3cadcce7158c709c9219704eab589d8edb89ea288a8",
+  "picture_check": "Unfiltered native RGB and dimensions on the same refresh. Each Mac picture sequence matched its Linux counterpart from power-on through credits exit. Gameplay and credits include a fresh cold reference playback and a pixel-by-pixel count of unequal pictures.",
+  "settings": "Normal, two starting spares, one coin, original bomb rules, original sprite timing. Each verification starts at power-on and uses only the recorded cabinet switches.",
+  "macos_regular_sha256": "5adbd68f627707198ec38ab8cd36f90b9e7edb3ff35e59a7c456ef2adae07839",
+  "runs": [
+    {
+      "recording": "clear-004-credits.tdr",
+      "first_gameplay_refresh": 2802,
+      "macos_edition": "enhanced",
+      "linux_edition": "stv",
+      "score_and_timing": {
+        "ending_score": 3011730,
+        "ending_refresh": 114052,
+        "credits_exit": 119439,
+        "stage_exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ],
+          [
+            6,
+            114051,
+            3011730
+          ]
+        ],
+        "matched_awards": 39695,
+        "matched_score_and_scene_refreshes": 116638
+      },
+      "pictures": {
+        "power_on_through_credits_exit": {
+          "frames": 119439,
+          "exact": 118687,
+          "previous_exact": 118682
+        },
+        "gameplay": {
+          "frames": 110850,
+          "exact": 110324,
+          "previous_exact": 110321,
+          "recovered": 3,
+          "newly_different": 0,
+          "differing_pixels": 9609
+        },
+        "ending_and_credits": {
+          "frames": 5387,
+          "exact": 5381,
+          "previous_exact": 5379,
+          "recovered": 2,
+          "newly_different": 0,
+          "differing_pixels": 771
+        },
+        "full_desktop_picture_ledger_sha256": "6d9d45360348a538e9325d1c7c906c0282b177f5e338160710fda03860cc1383",
+        "fresh_boot_reference_refreshes": 32,
+        "fresh_boot_reference_ledger_sha256": "7355796550992812275de00d2c1730996bd95c3e6dd3b7827c30a8b84e7988bf",
+        "changed_from_first_gameplay_through_credits_exit": [
+          {
+            "refresh": 3885,
+            "phase": "stage 1",
+            "previous_differing_pixels": 3,
+            "differing_pixels": 0,
+            "juet_rgb_sha256": "51a9133aa91d4bb0934bd18a2327fcb34e185327053006893a3139353381d0dd",
+            "desktop_rgb_sha256": "51a9133aa91d4bb0934bd18a2327fcb34e185327053006893a3139353381d0dd"
+          },
+          {
+            "refresh": 46986,
+            "phase": "stage 4",
+            "previous_differing_pixels": 4,
+            "differing_pixels": 0,
+            "juet_rgb_sha256": "48b8efcd18e95ed6cf1bbec10f5fc62634bb0bdf42b094292ab314a58871222c",
+            "desktop_rgb_sha256": "48b8efcd18e95ed6cf1bbec10f5fc62634bb0bdf42b094292ab314a58871222c"
+          },
+          {
+            "refresh": 73554,
+            "phase": "stage 6",
+            "previous_differing_pixels": 8,
+            "differing_pixels": 0,
+            "juet_rgb_sha256": "ffd5b6dacdc63aaab6558c18e1d9a44563f48b313e22ca770bc9565beaa61fc5",
+            "desktop_rgb_sha256": "ffd5b6dacdc63aaab6558c18e1d9a44563f48b313e22ca770bc9565beaa61fc5"
+          },
+          {
+            "refresh": 116288,
+            "phase": "credits",
+            "previous_differing_pixels": 7,
+            "differing_pixels": 0,
+            "juet_rgb_sha256": "23d34ebde2679c0e7b89bfff92c8598bbfdc513b55ad5ea5cfa2b4bbf4e0c898",
+            "desktop_rgb_sha256": "23d34ebde2679c0e7b89bfff92c8598bbfdc513b55ad5ea5cfa2b4bbf4e0c898"
+          },
+          {
+            "refresh": 116474,
+            "phase": "credits",
+            "previous_differing_pixels": 4,
+            "differing_pixels": 0,
+            "juet_rgb_sha256": "cd38113e50d04995af207c62da0f1c17a91531e394f24f4cc3843358f16c79f7",
+            "desktop_rgb_sha256": "cd38113e50d04995af207c62da0f1c17a91531e394f24f4cc3843358f16c79f7"
+          },
+          {
+            "refresh": 118716,
+            "phase": "credits",
+            "previous_differing_pixels": 351,
+            "differing_pixels": 283,
+            "juet_rgb_sha256": "c69cc3c46257a062faaabef94dd98db1ae7d0b51d8e7056990a75482f662e580",
+            "desktop_rgb_sha256": "39c9a7ab6584fa19ddbd02f542ec9783ad81a228f11475915a00c34521539117"
+          }
+        ]
+      }
+    },
+    {
+      "recording": "clear-025-credits.tdr",
+      "first_gameplay_refresh": 3082,
+      "macos_edition": "stv",
+      "linux_edition": "enhanced",
+      "score_and_timing": {
+        "ending_score": 4290670,
+        "ending_refresh": 108508,
+        "credits_exit": 113899,
+        "stage_exits": [
+          [
+            1,
+            15480,
+            173400
+          ],
+          [
+            2,
+            28403,
+            675710
+          ],
+          [
+            3,
+            44870,
+            1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
+          ]
+        ],
+        "matched_awards": 47147,
+        "matched_score_and_scene_refreshes": 110818
+      },
+      "pictures": {
+        "power_on_through_credits_exit": {
+          "frames": 113899,
+          "exact": 112877,
+          "previous_exact": 112877
+        },
+        "gameplay": {
+          "frames": 105028,
+          "exact": 104231,
+          "previous_exact": 104231,
+          "recovered": 0,
+          "newly_different": 0,
+          "differing_pixels": 14200
+        },
+        "ending_and_credits": {
+          "frames": 5391,
+          "exact": 5386,
+          "previous_exact": 5386,
+          "recovered": 0,
+          "newly_different": 0,
+          "differing_pixels": 931
+        },
+        "full_desktop_picture_ledger_sha256": "d8ee60d05156eeea96122c99de0d624e4a1f104c9a33c4e6c2d82858e6527ff0",
+        "fresh_boot_reference_refreshes": 2510,
+        "fresh_boot_reference_ledger_sha256": "d26827bafde27d4269135b68d2f5f84234283567d7d06764dd5e3fafc3a0d707",
+        "changed_from_first_gameplay_through_credits_exit": [
+          {
+            "refresh": 113176,
+            "phase": "credits",
+            "previous_differing_pixels": 351,
+            "differing_pixels": 283,
+            "juet_rgb_sha256": "c69cc3c46257a062faaabef94dd98db1ae7d0b51d8e7056990a75482f662e580",
+            "desktop_rgb_sha256": "39c9a7ab6584fa19ddbd02f542ec9783ad81a228f11475915a00c34521539117"
+          }
+        ]
+      }
+    }
+  ],
+  "regular_executable_checks": [
+    {
+      "platform": "macOS",
+      "edition": "stv",
+      "recording": "clear-004-credits.tdr",
+      "ending_score": 3011730,
+      "ending_refresh": 114052,
+      "credits_exit_refresh": 119439,
+      "exact_awards": 39695,
+      "exact_pictures": 11
+    },
+    {
+      "platform": "macOS",
+      "edition": "enhanced",
+      "recording": "clear-025-credits.tdr",
+      "ending_score": 4290670,
+      "ending_refresh": 108508,
+      "credits_exit_refresh": 113899,
+      "exact_awards": 47147,
+      "exact_pictures": 8
+    },
+    {
+      "platform": "Linux",
+      "edition": "enhanced",
+      "recording": "clear-004-credits.tdr",
+      "ending_score": 3011730,
+      "ending_refresh": 114052,
+      "credits_exit_refresh": 119439,
+      "exact_awards": 39695,
+      "exact_pictures": 11
+    },
+    {
+      "platform": "Linux",
+      "edition": "stv",
+      "recording": "clear-025-credits.tdr",
+      "ending_score": 4290670,
+      "ending_refresh": 108508,
+      "credits_exit_refresh": 113899,
+      "exact_awards": 47147,
+      "exact_pictures": 8
+    },
+    {
+      "platform": "Linux",
+      "edition": "enhanced",
+      "recording": "clear-010-dodge.tdr",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "credits_exit_refresh": null,
+      "exact_awards": 46630
+    },
+    {
+      "platform": "Linux",
+      "edition": "stv",
+      "recording": "clear-010-dodge.tdr",
+      "ending_score": 3796790,
+      "ending_refresh": 108040,
+      "credits_exit_refresh": null,
+      "exact_awards": 46630
+    }
+  ]
+}

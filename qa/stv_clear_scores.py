@@ -1,9 +1,10 @@
-"""Replay the recorded credits and compare their stage exits, endings and individual awards with JUET."""
+"""Compare recorded credits with JUET at each score award, stage exit and selected picture."""
 import argparse
 import csv
 import gzip
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,6 +13,28 @@ from stv_player_score import native_credit
 
 
 FIXTURES = Path(__file__).resolve().parent / 'stock-score-replays'
+
+
+@lru_cache(maxsize=None)
+def reference_pictures(ledgers, refreshes):
+    wanted = set(refreshes)
+    pictures = {}
+    for name in ledgers:
+        with gzip.open(FIXTURES / name, 'rt', newline='') as stream:
+            for row in csv.DictReader(stream):
+                refresh = int(row['refresh'])
+                if refresh in wanted:
+                    pictures[refresh] = (int(row['width']), int(row['height']), row['sha256'])
+    if pictures.keys() != wanted:
+        raise ValueError(f'Missing JUET pictures at refreshes {sorted(wanted - pictures.keys())}.')
+    return pictures
+
+
+def picture_signature(path):
+    from PIL import Image
+
+    with Image.open(path) as image:
+        return (*image.size, hashlib.sha256(image.convert('RGB').tobytes()).hexdigest())
 
 
 def check_credit(binary, cartridge, case, edition):
@@ -31,8 +54,16 @@ def check_credit(binary, cartridge, case, edition):
         folder = Path(tmp)
         log = folder / 'score.log'
         fields = int.from_bytes(tape[6:10], 'little')
+        pictures = {}
+        if case.get('picture_ledgers'):
+            refreshes = [stage[1] for stage in case['stage_exits']]
+            refreshes.extend((case['ending_refresh'], case['reference_credits_exit_refresh']))
+            refreshes.extend(case.get('picture_refreshes', ()))
+            pictures = reference_pictures(tuple(case['picture_ledgers']), tuple(refreshes))
         credit = native_credit(binary, cartridge, replay, fields, folder,
-                               enhanced=edition == 'enhanced', award_log=log)
+                               enhanced=edition == 'enhanced', award_log=log, picture_fields=pictures)
+        different = [refresh for refresh, expected in pictures.items()
+                     if picture_signature(folder / f'shot-{refresh}.png') != expected]
         with log.open() as stores, (folder / 'credit.trace').open() as trace:
             comparison = compare_awards(original, list(awards(stores, trace)))
 
@@ -41,11 +72,15 @@ def check_credit(binary, cartridge, case, edition):
     passed = (credit.outcome == case.get('expected_outcome', 'stage 6 cleared')
               and credit.ending_refresh == case['ending_refresh']
               and (expected_exit is None or credit.credits_exit_refresh == expected_exit)
+              and not different
               and credit.score == case['ending_score'] and exits == case['stage_exits']
               and comparison['first_difference'] is None)
-    return dict(recording=replay.name, edition=edition, passed=passed, outcome=credit.outcome, ending_score=credit.score,
-                ending_refresh=credit.ending_refresh, credits_exit_refresh=credit.credits_exit_refresh,
-                stage_exits=exits, awards=comparison)
+    result = dict(recording=replay.name, edition=edition, passed=passed, outcome=credit.outcome,
+                  ending_score=credit.score, ending_refresh=credit.ending_refresh,
+                  credits_exit_refresh=credit.credits_exit_refresh, stage_exits=exits, awards=comparison)
+    if pictures:
+        result['pictures'] = dict(compared=len(pictures), differing_refreshes=different)
+    return result
 
 
 def main():

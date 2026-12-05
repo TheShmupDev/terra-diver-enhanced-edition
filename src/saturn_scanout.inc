@@ -3,6 +3,9 @@
 extern bool terra_early_sprites;
 void vdp2_compose_lines(Frame& frame, int first_line, int end_line, bool display_enabled);
 
+#ifdef TERRA_ARCADE_VIDEO
+#include "sh2_issue.h"
+#endif
 extern uint64_t master_bus_time();
 
 namespace {
@@ -12,7 +15,14 @@ uint16_t scanned_mode;
 
 // An active row latches its colours and tile data after the horizontal back
 // porch. CPU writes can cross this boundary between scheduler polls.
-int visible_rows_started(uint64_t now, uint16_t geometry) {
+int visible_rows_started(uint16_t geometry) {
+#ifdef TERRA_ARCADE_VIDEO
+    // The SH-2 write can reach VDP2 after the beam crosses into active display
+    // within the same scheduler slot. The scanned row keeps its old contents.
+    const uint64_t now = sh2_issue::peripheral_time(true);
+#else
+    const uint64_t now = master_bus_time();
+#endif
     uint64_t elapsed_ns;
     const uint64_t beam = scanout_line_at(now, elapsed_ns);
     const uint64_t field_start = g_line_abs - g_line_abs % kLines;
@@ -45,7 +55,7 @@ void compose_rows(Frame& frame, int first, int end) {
 std::array<std::array<uint8_t, 256>, 2> scroll_reset_rows{};
 void reload_scroll_counter(uint32_t offset, int size) {
     if (offset >= 0x98 || offset + size <= 0x92) return;
-    const int row = visible_rows_started(master_bus_time(), g_vdp2_regs[1]);
+    const int row = visible_rows_started(g_vdp2_regs[1]);
     if (row <= 0 || row >= display_lines()) return;
     for (unsigned screen = 0; screen < 2; ++screen) {
         const unsigned address = 0x92 + screen * 4;
@@ -65,7 +75,7 @@ void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value
     const uint16_t tv_mode = reg16(g_vdp2_regs, 0);
     const uint16_t geometry = tv_mode & 0xFF;
     if (scanned_mode != geometry) scanned_lines = 0;
-    const int finished = visible_rows_started(master_bus_time(), geometry);
+    const int finished = visible_rows_started(geometry);
     if (!finished || (!terra_early_sprites && finished <= scanned_lines)) return;
     const bool changing_display = memory == g_vdp2_regs && offset < 2;
     if (!(tv_mode & 0x8000) && !changing_display) {

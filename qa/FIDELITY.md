@@ -2,6 +2,28 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Six-stage arcade comparison, 5 December 2026
+
+ST-V Arcade and Terra Diver Enhanced Edition matched the JUET cartridge's score at every refresh from first play through the credits exit on two one-credit clears. Every scoring award had the original value, running total and refresh. The stage, update counter and remaining ships also matched on every refresh through the ending. Both editions ran both routes from power-on with original sprite timing and stock rules.
+
+| Ship | Ending score in all three | Matching awards per edition | Ending refresh | Credits exit refresh | Exact gameplay pictures | Exact ending and credits pictures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 3,011,730 | 39,695 | 114,052 | 119,439 | 110,324 / 110,850 | 5,381 / 5,387 |
+| S.O.Q.-025 | 4,290,670 | 47,147 | 108,508 | 113,899 | 104,231 / 105,028 | 5,386 / 5,391 |
+
+Across the two recordings, **214,555 of 215,878 gameplay pictures** and **10,767 of 10,778 ending and credits pictures** matched the arcade at every RGB pixel on the same refresh. Counting every picture from power-on, including boot, menus and transitions, gives **231,564 of 233,338**. The two desktop editions produced the same full picture sequence on each recording. The complete score and timing comparisons, picture counts and changed refreshes are in the [display timing results](stock-score-replays/vdp2-display-write-results.json).
+
+VDP2 now latches display writes at their fractional SH-2 bus completion time. A write can land after the first visible dot of a row even when it began in the same scheduler slot. In the S.O.Q.-004 recording this restored three entire gameplay pictures, at refreshes 3,885, 46,986 and 73,554, and two credits pictures, at 116,288 and 116,474. All previously exact gameplay and credits pictures stayed exact. The remaining gameplay differences cover 23,809 pixel positions, down from 23,824. In the ending and credits, two partially matched backdrops each recovered another 68 pixels. The total there fell from 1,849 differing pixel positions to 1,702.
+
+The S.O.Q.-010 dodge recording scored **3,796,790** on refresh **108,040**, with all **46,630** awards on the cartridge refresh. A separate sound-bank timing experiment corrected the opening HUD on S.O.Q.-004 and S.O.Q.-025 but lost the last S.O.Q.-010 ship in Stage 6. Another version cleared the dodge recording on time with a ten-point score shortfall. Development retains the verified sound timing.
+
+The full-clear score test now compares original RGB pictures at all six stage exits, the ending and the credits exit on both extended recordings. It also checks the three corrected gameplay pictures on S.O.Q.-004. Run both editions in the QA Python environment with Pillow, the prepared arcade executable and cartridge.
+
+```sh
+python3 qa/stv_clear_scores.py "$STV_GAME" "$CARTRIDGE" \
+  --recording clear-004-credits.tdr --recording clear-025-credits.tdr
+```
+
 ## Arcade credits page timing in 0.4.17, 4 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition each matched **10,765 of 10,778 ending and credits pictures (99.879%)** on the same refresh as JUET. All 7,137 pictures that matched in 0.4.16 still match. Both recordings now leave the credits on the original refresh.
