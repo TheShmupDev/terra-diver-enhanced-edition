@@ -161,7 +161,7 @@ def check():
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route, QUERY_STRING='edition=stv&difficulty=all')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
-        assert b'aria-current="page">STV (1)</a>' in board
+        assert b'aria-current="page">STV (Arcade) (1)</a>' in board
         assert b'>Stage</th><th class="points">Score</th>' in board
         assert b'<td class="stage">4</td><td class="points">1,200</td>' in board
         assert b'terradiver://watch/' + ranked in board

@@ -282,7 +282,7 @@ def rankings(db, query, *, top_ten=False):
 
     tabs = []
     counts = []
-    for key, name in (("enhanced", "Enhanced Edition"), ("stv", "STV"), ("saturn", "Saturn")):
+    for key, name in (("enhanced", "Enhanced Edition"), ("stv", "STV (Arcade)"), ("saturn", "Saturn")):
         current = ' aria-current="page"' if key == version else ""
         if key == version:
             query, values = score_query(key, ship, settings, "all", not verified_only)
