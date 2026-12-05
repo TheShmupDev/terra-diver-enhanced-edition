@@ -12,6 +12,8 @@ The ST-V and Enhanced replay paths use the same stock arcade rules in this compa
 | S.O.Q.-010 | 3,796,790 | 46,630 | 108,040 | 113,426 | 104,258 / 104,838 |
 | S.O.Q.-025 | 4,290,670 | 47,147 | 108,508 | 113,899 | 104,231 / 105,028 |
 
+The 0.4.24 Windows x64, Apple Silicon macOS and Linux x64 packages each replayed these three recordings in both editions. All 18 runs reproduced the stage scores, stage exit refreshes, ending and credits exit shown in the reference ledgers. Each edition matched all 133,472 individual awards and all 31 sampled pictures on each platform, including the three newly exact gameplay frames. [0.4.24 release and downloads](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v0.4.24)
+
 Ten additional recordings also matched their outcomes, stage exits and all 449,016 awards in one desktop edition each. These include the shorter S.O.Q.-010 dodge recording and a control recording in which the last ship is lost.
 
 The SCU now measures successive sprite-transfer services from the start of the transfer. Converting each service interval to whole nanoseconds separately let rounding accumulate and could make a texture appear early. The change restored complete gameplay pictures at refreshes 4,605 and 7,708 on S.O.Q.-004 and 3,464 on S.O.Q.-010. Every previously exact picture on all three recordings stayed exact, including the credits. Across the three recordings, 318,815 of 320,716 gameplay pictures and 16,148 of 16,164 ending and credits pictures match JUET at every RGB pixel on the same refresh.
