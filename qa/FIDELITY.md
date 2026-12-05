@@ -2,6 +2,19 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Credits backdrop transfers on development after 0.4.22
+
+The two six-stage clears retain all **214,555 pixel-exact gameplay pictures**, every scoring award and both credits exit refreshes from 0.4.22. On development, the 11 remaining unequal ending and credits pictures contain **1,522 differing pixel positions**, down from **1,702**. The exact-picture count stays at **10,767 / 10,778**. The reference and both desktop builds use original sprite timing and stock scoring.
+
+| One-credit clear | Final score | Matching awards | Pictures unchanged before the ending, from power-on | Differing ending and credits pixels in 0.4.22 | On development |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | 3,011,730 | 39,695 | 114,051 | 771 | 735 |
+| S.O.Q.-025 | 4,290,670 | 47,147 | 108,507 | 931 | 787 |
+
+The SCU exposes a backdrop upload to the display at its 127-clock DMA service intervals. The transfer still finishes on the original cumulative clock. Three pictures improved by 268 pixel positions in total. Two became less accurate by 88 pixels in total. Linux cold replays compared every picture from power-on through the credits exit. Mac replays from just before the ending produced the same complete credits sequence, and the unequal pictures were compared directly with the cartridge images. S.O.Q.-010's dodge route also cleared on refresh 108,040 with 3,796,790 points and all 46,630 awards intact. [Changed pictures and replay results](stock-score-replays/credits-dma-service-results.json)
+
+The regular score suite on development now checks the scene and score on every refresh from first play through the credits exit on S.O.Q.-004 and S.O.Q.-025. Through the ending refresh it also checks the stage number, update counter and ship state. A one-refresh deviation fails the check even when both recorded stage exits and the ending score still agree.
+
 ## Six-stage arcade comparison, 5 December 2026
 
 ST-V Arcade and Terra Diver Enhanced Edition matched the JUET cartridge's score at every refresh from first play through the credits exit on two one-credit clears. Every scoring award had the original value, running total and refresh. The stage, update counter and remaining ships also matched on every refresh through the ending. Both editions ran both routes from power-on with original sprite timing and stock rules.
@@ -16,6 +29,8 @@ Across the two recordings, **214,555 of 215,878 gameplay pictures** and **10,767
 VDP2 now latches display writes at their fractional SH-2 bus completion time. A write can land after the first visible dot of a row even when it began in the same scheduler slot. In the S.O.Q.-004 recording this restored three entire gameplay pictures, at refreshes 3,885, 46,986 and 73,554, and two credits pictures, at 116,288 and 116,474. All previously exact gameplay and credits pictures stayed exact. The remaining gameplay differences cover 23,809 pixel positions, down from 23,824. In the ending and credits, two partially matched backdrops each recovered another 68 pixels. The total there fell from 1,849 differing pixel positions to 1,702.
 
 The S.O.Q.-010 dodge recording scored **3,796,790** on refresh **108,040**, with all **46,630** awards on the cartridge refresh. A separate sound-bank timing experiment corrected the opening HUD on S.O.Q.-004 and S.O.Q.-025 but lost the last S.O.Q.-010 ship in Stage 6. Another version cleared the dodge recording on time with a ten-point score shortfall. Development retains the verified sound timing.
+
+The 0.4.22 launcher calls this version Arcade (ST-V). The published Windows, macOS and Linux packages each completed both recordings, exercising the stock ST-V and legacy Enhanced replay paths. They matched all 86,842 awards per platform and the original stage and credits timings. Linux also passed the 46,630-award S.O.Q.-010 dodge recording. [Production release and packages](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v0.4.22)
 
 The full-clear score test now compares original RGB pictures at all six stage exits, the ending and the credits exit on both extended recordings. It also checks the three corrected gameplay pictures on S.O.Q.-004. Run both editions in the QA Python environment with Pillow, the prepared arcade executable and cartridge.
 

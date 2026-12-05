@@ -1,0 +1,262 @@
+{
+  "reference": "Japanese JUET 960821 cartridge in Beetle Saturn, stock input replays, unfiltered RGB at original sprite timing.",
+  "baseline": "v0.4.22",
+  "runs": [
+    {
+      "recording": "clear-004-credits.tdr",
+      "score": {
+        "ending_score": 3011730,
+        "ending_refresh": 114052,
+        "credits_exit": 119439,
+        "stage_exits": [
+          [
+            1,
+            15196,
+            119640
+          ],
+          [
+            2,
+            29501,
+            331320
+          ],
+          [
+            3,
+            46429,
+            687410
+          ],
+          [
+            4,
+            60041,
+            920410
+          ],
+          [
+            5,
+            72978,
+            1304520
+          ],
+          [
+            6,
+            114051,
+            3011730
+          ]
+        ],
+        "matched_awards": 39695,
+        "matched_score_and_scene_refreshes": 116638
+      },
+      "field_timing": {
+        "compared": 116638,
+        "differing_refreshes": 0,
+        "first_difference": null
+      },
+      "identical_pictures_before_ending": 114051,
+      "ending_and_credits_pictures": 5387,
+      "exact_ending_and_credits_pictures": 5381,
+      "previous_differing_credit_pixels": 771,
+      "differing_credit_pixels": 735,
+      "changed_credits_pictures": [
+        {
+          "refresh": 117535,
+          "previous_differing_pixels": 185,
+          "differing_pixels": 233
+        },
+        {
+          "refresh": 118716,
+          "previous_differing_pixels": 283,
+          "differing_pixels": 199
+        }
+      ]
+    },
+    {
+      "recording": "clear-025-credits.tdr",
+      "score": {
+        "ending_score": 4290670,
+        "ending_refresh": 108508,
+        "credits_exit": 113899,
+        "stage_exits": [
+          [
+            1,
+            15480,
+            173400
+          ],
+          [
+            2,
+            28403,
+            675710
+          ],
+          [
+            3,
+            44870,
+            1338920
+          ],
+          [
+            4,
+            58824,
+            1668950
+          ],
+          [
+            5,
+            71753,
+            2111690
+          ],
+          [
+            6,
+            108507,
+            4290670
+          ]
+        ],
+        "matched_awards": 47147,
+        "matched_score_and_scene_refreshes": 110818
+      },
+      "field_timing": {
+        "compared": 110818,
+        "differing_refreshes": 0,
+        "first_difference": null
+      },
+      "identical_pictures_before_ending": 108507,
+      "ending_and_credits_pictures": 5391,
+      "exact_ending_and_credits_pictures": 5386,
+      "previous_differing_credit_pixels": 931,
+      "differing_credit_pixels": 787,
+      "changed_credits_pictures": [
+        {
+          "refresh": 111995,
+          "previous_differing_pixels": 185,
+          "differing_pixels": 225
+        },
+        {
+          "refresh": 112616,
+          "previous_differing_pixels": 202,
+          "differing_pixels": 102
+        },
+        {
+          "refresh": 113176,
+          "previous_differing_pixels": 283,
+          "differing_pixels": 199
+        }
+      ]
+    }
+  ],
+  "score_control": {
+    "recording": "clear-010-dodge.tdr",
+    "ending_score": 3796790,
+    "ending_refresh": 108040,
+    "matched_awards": 46630
+  },
+  "v0.4.22_packaged_replays": {
+    "windows": {
+      "004": {
+        "ending_score": 3011730,
+        "matched_awards": 39695,
+        "ending_refresh": 114052,
+        "credits_exit": 119439,
+        "matching_sampled_pictures": 14,
+        "matched_score_and_scene_refreshes": 116638
+      },
+      "025": {
+        "ending_score": 4290670,
+        "matched_awards": 47147,
+        "ending_refresh": 108508,
+        "credits_exit": 113899,
+        "matching_sampled_pictures": 9,
+        "matched_score_and_scene_refreshes": 110818
+      }
+    },
+    "mac": {
+      "004": {
+        "ending_score": 3011730,
+        "matched_awards": 39695,
+        "ending_refresh": 114052,
+        "credits_exit": 119439,
+        "matching_sampled_pictures": 14,
+        "matched_score_and_scene_refreshes": 116638
+      },
+      "025": {
+        "ending_score": 4290670,
+        "matched_awards": 47147,
+        "ending_refresh": 108508,
+        "credits_exit": 113899,
+        "matching_sampled_pictures": 9,
+        "matched_score_and_scene_refreshes": 110818
+      }
+    },
+    "linux": {
+      "004": {
+        "ending_score": 3011730,
+        "matched_awards": 39695,
+        "ending_refresh": 114052,
+        "credits_exit": 119439,
+        "matching_sampled_pictures": 14,
+        "matched_score_and_scene_refreshes": 116638
+      },
+      "025": {
+        "ending_score": 4290670,
+        "matched_awards": 47147,
+        "ending_refresh": 108508,
+        "credits_exit": 113899,
+        "matching_sampled_pictures": 9,
+        "matched_score_and_scene_refreshes": 110818
+      },
+      "010": {
+        "ending_score": 3796790,
+        "matched_awards": 46630
+      }
+    }
+  },
+  "development_macos_score_check": {
+    "recording": "clear-025-credits.tdr",
+    "edition": "enhanced",
+    "passed": true,
+    "outcome": "stage 6 cleared",
+    "ending_score": 4290670,
+    "ending_refresh": 108508,
+    "credits_exit_refresh": 113899,
+    "stage_exits": [
+      [
+        1,
+        15480,
+        173400
+      ],
+      [
+        2,
+        28403,
+        675710
+      ],
+      [
+        3,
+        44870,
+        1338920
+      ],
+      [
+        4,
+        58824,
+        1668950
+      ],
+      [
+        5,
+        71753,
+        2111690
+      ],
+      [
+        6,
+        108507,
+        4290670
+      ]
+    ],
+    "awards": {
+      "original": 47147,
+      "native": 47147,
+      "exact_at_same_ordinal": 47147,
+      "consecutive_exact": 47147,
+      "first_difference": null
+    },
+    "refresh_timing": {
+      "compared": 110818,
+      "differing_refreshes": 0,
+      "first_difference": null
+    },
+    "pictures": {
+      "compared": 8,
+      "differing_refreshes": []
+    }
+  }
+}
