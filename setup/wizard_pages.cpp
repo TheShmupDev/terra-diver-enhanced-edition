@@ -65,7 +65,7 @@ void Wizard::sound_page() {
 
 void Wizard::play_arcade_button() {
     ImGui::PushFont(enhanced_font, 20);
-    const bool selected = terra_launcher::action("Play Arcade", true, 52);
+    const bool selected = terra_launcher::action("Play Arcade (ST-V)", true, 52);
     ImGui::PopFont();
     if (selected) launch(Game::Arcade, false);
 }

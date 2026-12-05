@@ -115,7 +115,7 @@
      if (id == M_SHIP) { practise_options.ship = i + 1; return; }
      if (id == M_SECTION) { practise_options.boss = i != 0; return; }
      if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
-@@ -759,124 +779,142 @@
+@@ -759,124 +779,143 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
      case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
@@ -280,7 +280,9 @@
 -        items.push_back({M_NO_SLOWDOWN, Control::Switch});
 +        items.push_back({M_SCORE_BOARD, Control::Action});
          items.push_back({M_RESTART, Control::Action});
-         if (terra_session::other_installed) items.push_back({M_SWITCH_EDITION, Control::Action});
+-        if (terra_session::other_installed) items.push_back({M_SWITCH_EDITION, Control::Action});
++        if (terra_session::other_installed && terra_replay::mode != terra_replay::Mode::Play)
++            items.push_back({M_SWITCH_EDITION, Control::Action});
 -        if (roster::arcade || terra_session::other_installed) items.push_back({M_ARCADE_VARIANT, Control::Action});
          items.push_back({M_QUIT, Control::Action});
      }
