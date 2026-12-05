@@ -14,6 +14,9 @@ struct RoyaleColumn {
     float mask, border;
     Sample low;
 };
+struct RoyaleSpan {
+    int end, left, mid, right;
+};
 struct BloomRows {
     std::vector<RGB> raw, blurred, residual, sum, low_row;
 };
@@ -36,6 +39,9 @@ struct Filter::State {
     Image lottes_grid, lottes_horz3, lottes_horz5;
     std::array<std::array<float, 3 * 255 + 1>, beam_phases / 2 + 1> beam_lut{};
     std::vector<RoyaleColumn> columns;
+    std::vector<RoyaleSpan> royale_spans;
+    std::vector<float> royale_border_factors;
+    std::vector<int> royale_border_rows;
     Image beams;
     std::vector<std::array<uint16_t, 3>> royale_preblur;
     Image bloom_approximation, diffuse, intermediate;
