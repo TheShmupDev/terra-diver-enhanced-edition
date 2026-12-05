@@ -15,6 +15,7 @@ bool stv_external_vblank() { return false; }
 static SH2Context cpu;
 SH2Context* g_cpu = &cpu;
 static uint64_t clocks, register_write_latency;
+static bool fractional_clock;
 static std::vector<uint64_t> write_times;
 static uint32_t transfer_source = 0x02000000, transfer_dest = 0x05c518c0;
 static unsigned bytes = 80;
@@ -30,8 +31,8 @@ static void check(bool ok, const char* message) {
 
 uint64_t sat_now() { return clocks; }
 uint64_t sh2_issue::peripheral_time(bool bus_write) { return clocks + (bus_write ? register_write_latency : 0); }
-uint64_t onchip_phi_ns(uint64_t phi) { return phi; }
-uint64_t onchip_phi_clocks(uint64_t time) { return time; }
+uint64_t onchip_phi_ns(uint64_t phi) { return fractional_clock ? phi * 7 / 3 : phi; }
+uint64_t onchip_phi_clocks(uint64_t time) { return fractional_clock ? time * 3 / 7 : time; }
 uint32_t sh2_io_read(uint32_t address, int size) {
     check(size == 4 && address >= transfer_source && address < transfer_source + bytes, "unexpected cartridge read");
     return address ^ 0x12345678;
@@ -83,6 +84,24 @@ static void check_completion(uint32_t source, uint32_t destination, unsigned siz
           "sprite transfer missed its completion interrupt");
 }
 
+static void check_fractional_service_clock() {
+    fractional_clock = true;
+    register_write_latency = 0;
+    transfer_source = 0x02000000;
+    transfer_dest = 0x05c518c0;
+    bytes = 80;
+    const uint64_t start = clocks;
+    start_transfer();
+    for (unsigned word = 1; word <= bytes / 4; ++word) {
+        clocks = start + onchip_phi_ns(word * 16) + 1;
+        scu_line(1);
+    }
+    check(write_times.size() == bytes / 2, "fractional-clock transfer did not finish");
+    check(write_times[17] == start + onchip_phi_ns(127) && write_times[33] == start + onchip_phi_ns(254),
+          "partial DMA services drifted from the original transfer clock");
+    fractional_clock = false;
+}
+
 static void check_credits_backdrop() {
     transfer_source = 0x06094998;
     transfer_dest = 0x05e40000;
@@ -96,7 +115,7 @@ static void check_credits_backdrop() {
     start_transfer();
     // The first SCU visit ends at clock 127. Two SDRAM refreshes add
     // eight clocks to the complete 126-halfword transfer.
-    std::vector<uint64_t> expected(124, start + 127);
+    std::vector<uint64_t> expected(123, start + 127);
     expected.resize(bytes / 2, start + 134);
     check(write_times == expected, "credits backdrop lost its partial writes or completion time");
     check(scu_read(0xa4, 4) & (1u << IRQ_DMA0), "credits backdrop missed its completion interrupt");
@@ -144,4 +163,5 @@ int main() {
     check_completion(0x02c49998, 0x05c7ed40, 0x400);
     check_completion(0x02c49d98, 0x05c7ed40, 0x400);
     check_credits_backdrop();
+    check_fractional_service_clock();
 }

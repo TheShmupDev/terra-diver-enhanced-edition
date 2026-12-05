@@ -512,7 +512,7 @@
 
  #include "stv/transfer_timing.h"
  #include "cd_dma.inc"
-@@ -133,18 +158,54 @@
+@@ -133,18 +158,65 @@
          uint32_t cnt = d.c & (lvl ? 0xFFF : 0xFFFFF);
          if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
          uint32_t src = d.r, dst = d.w;
@@ -540,26 +540,37 @@
 +            // JUET takes about 51,100 SH-2 clocks to upload the first 96,000 bytes.
 +            const bool backdrop = stv_timing::credits_page();
 +            if (penalty || backdrop) {
-+                const unsigned words = cnt / 4, write = 2 * (1 + penalty);
-+                const unsigned refresh = write < 6 ? 6 - write : 0;
-+                // The SCU services DMA every 127 SH-2 clocks. Publish the words
-+                // issued on each visit together, preserving the final transfer time.
++                const unsigned halves = cnt / 2;
++                const unsigned write = 1 + penalty;
++                const unsigned refresh = write < 3 ? 6 - 2 * write : 0;
 +                const unsigned initial_phase = sdram_phase;
-+                sdram_phase = (initial_phase + words) % 31;
++                sdram_phase = (initial_phase + halves / 2) % 31;
 +                const auto clocks_at = [&](unsigned end) {
-+                    return uint64_t(end) * write + ((initial_phase + end) / 31) * refresh;
++                    return uint64_t(end) * write + ((initial_phase + end / 2) / 31) * refresh;
 +                };
++                // A 127-clock service visit can split the two B-bus writes from
++                // one C-bus read. Keep its low half latched across that boundary.
 +                uint64_t elapsed = 0;
++                uint32_t word = 0;
 +                unsigned done = 0;
-+                for (uint64_t visit = dma_service_clocks; done < words; visit += dma_service_clocks) {
-+                    unsigned end = words;
++                for (uint64_t visit = dma_service_clocks; done < halves; visit += dma_service_clocks) {
++                    unsigned end = halves;
 +                    if (backdrop) {
 +                        end = done + 1;
-+                        while (end < words && clocks_at(end) < visit) ++end;
++                        while (end < halves && clocks_at(end) < visit) ++end;
 +                    }
-+                    const uint64_t finish = onchip_phi_ns(end < words ? visit : clocks_at(end));
++                    const uint64_t finish = onchip_phi_ns(end < halves ? visit : clocks_at(end));
 +                    stv_hold_bus(finish - elapsed);
-+                    if (backdrop) copy(src, dst, (end - done) * 4, radd, wadd);
++                    if (backdrop) {
++                        for (unsigned i = done; i < end; ++i) {
++                            if (!(i & 1)) {
++                                word = ld32(src);
++                                src += radd;
++                            }
++                            st16(dst, (i & 1) ? uint16_t(word) : uint16_t(word >> 16));
++                            dst += wadd;
++                        }
++                    }
 +                    elapsed = finish;
 +                    done = end;
 +                }
@@ -568,7 +579,7 @@
          }
          const bool loading_video = (texture || background) && stv_timing::stage_loading();
          if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
-@@ -165,7 +226,7 @@
+@@ -165,7 +237,7 @@
              cd_dma_active |= 0x10u << (4 * lvl);
              return;
          }
