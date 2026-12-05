@@ -88,6 +88,12 @@ def main():
         page = frontend.rankings(db, "edition=enhanced", top_ten=compact)
         assert "legacy-zero" not in page and "legacy-partial" in page and "Scoring fixes on (partial): bonus step fix" in page
         assert "Some older Arcade runs" in page
+        for edition, arcade, saturn in (("arcade", 5, 4), ("saturn", 5, 4)):
+            for mode in ("off", "on"):
+                for filters in ("", "&ship=oubu&verification=verified&difficulty=7"):
+                    board = frontend.rankings(db, f"edition={edition}&scoring_fixes={mode}{filters}", top_ten=compact)
+                    assert f">Arcade ({arcade})</a>" in board
+                    assert f">Saturn ({saturn})</a>" in board
     history = frontend.pilot_history(db, {"id":"Pilot A","name":"Pilot A"}, "")
     assert "Scoring fixes on" in history and "Scoring fixes off" in history and "1,000" in history
     print("Merged Arcade and Saturn groups, exact-mask positions, old launcher compatibility and new board filters passed.")

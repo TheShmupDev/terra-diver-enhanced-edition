@@ -338,21 +338,19 @@ def rankings(db, query, *, top_ten=False):
             choices["page"] = str(page)
         return destination + "?" + html.escape(urlencode(choices, doseq=True)) + "#rankings"
 
+    # The tab labels count both scoring modes. Only the difficulty control
+    # and the scores below it use the active mode and filters.
+    totals = dict(db.execute(score_positions(include_pending=True)
+                             + " SELECT edition, count(*) FROM attempts WHERE personal_place=1 GROUP BY edition"))
+    query, values = score_query(version, ship, settings, "all", not verified_only, scoring_fixes=scoring_fixes)
+    level_counts = {str(level): count for level, count in db.execute(
+        f"SELECT difficulty, count(*) FROM ({query}) GROUP BY difficulty", values)}
+    level_counts["all"] = sum(level_counts.values())
     tabs = []
-    counts = []
     for key, name in (("arcade", "Arcade"), ("saturn", "Saturn")):
         current = ' aria-current="page"' if key == version else ""
-        if key == version:
-            query, values = score_query(key, ship, settings, "all", not verified_only, scoring_fixes=scoring_fixes)
-            level_counts = {str(level): count for level, count in db.execute(
-                f"SELECT difficulty, count(*) FROM ({query}) GROUP BY difficulty", values)}
-            level_counts["all"] = sum(level_counts.values())
-            count = level_counts.get(difficulty, 0)
-        else:
-            query, values = score_query(key, ship, tab_settings(key, tab_mode(key)), "all", not verified_only, scoring_fixes=tab_mode(key))
-            count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
-        counts.append(count)
-        tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
+        total = totals.get(EDITION_FLAGS[key], 0)
+        tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({total:,})</a>')
     tab_bar = '<nav class="edition-tabs" aria-label="Leaderboard edition">' + "".join(tabs) + '</nav>'
     fixes_query = f"&amp;scoring_fixes={scoring_fixes}"
     clear_url = f'{route}?edition={version}&amp;settings=all&amp;difficulty={difficulty}{fixes_query}#rankings'
@@ -449,7 +447,7 @@ def rankings(db, query, *, top_ten=False):
     if pages:
         results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
-    size = "compact" if max(counts) <= 1 else "regular"
+    size = "compact" if max(totals.values(), default=0) <= 1 else "regular"
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
             '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=4">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
