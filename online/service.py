@@ -137,15 +137,15 @@ def store(data, pilot, reported_score=None, env=None, reported_ship=None):
     return key
 
 
-def ship_placement(db, edition, owner, ship):
-    query = frontend.score_positions()
+def ship_placement(db, edition, owner, ship, saturn_fixed=False):
+    query = frontend.score_positions(saturn_fixes="on" if saturn_fixed else "off")
     return db.execute(query + " SELECT id,place FROM positions WHERE owner=? AND ship IS ?",
                       (edition, owner, ship)).fetchone()
 
 
 def placement_receipt(db, key):
-    row = db.execute("""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best
-        FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
+    row = db.execute(f"""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best,
+        {frontend.SATURN_FIX_SQL} AS saturn_fixed FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
         return None
@@ -154,7 +154,7 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        best = ship_placement(db, row["edition"], row["owner"], row["ship"])
+        best = ship_placement(db, row["edition"], row["owner"], row["ship"], row["saturn_fixed"])
         if not best or best["id"] != key:
             return "unranked"
         return f'ranked {best["place"]} -1'
@@ -171,24 +171,30 @@ def worker(env, start, path):
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if path == "/worker/next":
-            media_versions = env.get("HTTP_X_TERRA_STV_MEDIA_VERSIONS", "")[:1024].split(",")
-            media_versions = [v for v in media_versions if re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", v)]
-            media_eligible = "substr(tape,5,1)!=X'03'"
-            if media_versions:
-                placeholders = ",".join("?" for _ in media_versions)
-                media_eligible += f" OR game_version IS NULL OR game_version IN ({placeholders})"
-            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", *media_versions, now)
+            def capability(header, format_byte):
+                versions = env.get(header, "")[:1024].split(",")
+                versions = [v for v in versions if re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", v)]
+                predicate = f"substr(tape,5,1)!=X'{format_byte:02X}'"
+                if versions:
+                    placeholders = ",".join("?" for _ in versions)
+                    predicate += f" OR game_version IS NULL OR game_version IN ({placeholders})"
+                return predicate, versions
+
+            media_eligible, media_versions = capability("HTTP_X_TERRA_STV_MEDIA_VERSIONS", 3)
+            fixes_eligible, fixes_versions = capability("HTTP_X_TERRA_SATURN_FIXES_VERSIONS", 4)
+            formats_eligible = f"({media_eligible}) AND ({fixes_eligible})"
+            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", *media_versions, *fixes_versions, now)
             if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
             job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) "
-                             f"AND ({media_eligible}) AND (status='queued' OR "
+                             f"AND {formats_eligible} AND (status='queued' OR "
                              "(status='checking' AND expires<=?)) ORDER BY created,id LIMIT 1",
                              lease_args).fetchone()
             backfill = False
             if not job and os.environ.get("REPLAY_STAGE_BACKFILL") == "1" and env.get("HTTP_X_TERRA_STAGE_VERIFICATION") == "1":
                 job = db.execute(f"""SELECT id,flags,fields,pilot,game_version FROM runs
                     WHERE status='ranked' AND pilot!='' AND stage_reached IS NULL AND stage_backfill_done=0
-                      AND ((flags & 64)=0 OR ?) AND ({media_eligible}) AND (expires IS NULL OR expires<=?)
+                      AND ((flags & 64)=0 OR ?) AND {formats_eligible} AND (expires IS NULL OR expires<=?)
                     ORDER BY created,id LIMIT 1""", lease_args).fetchone()
                 backfill = job is not None
             if not job:
@@ -203,7 +209,8 @@ def worker(env, start, path):
         if not match:
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
-        row = db.execute("SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition,status,score,ship,difficulty FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
+        row = db.execute(f"SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition,status,score,ship,difficulty,"
+                         f"{frontend.SATURN_FIX_SQL} AS saturn_fixed FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -235,7 +242,7 @@ def worker(env, start, path):
                        (stage_reached if agree else None, key, lease))
             return reply(start, "204 No Content")
         if status == "ranked":
-            slot = (row["edition"], row["owner"], ship)
+            slot = (row["edition"], row["owner"], ship, row["saturn_fixed"])
             previous = ship_placement(db, *slot)
         changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,stage_reached=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, difficulty, stage_reached, status, key, lease)).rowcount
@@ -331,7 +338,7 @@ def app(env, start):
                     return reply(start, "404 Not Found", "Pilot not found.")
                 return reply(start, "200 OK", frontend.pilot_history(db, pilot, query), "text/html; charset=utf-8")
             if path in ("/", "/games/terra-diver-enhanced-edition"):
-                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "page")}
+                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "saturn_fixes", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver-enhanced-edition"
                     location = route + "?" + urlencode(filters, doseq=True) + "#rankings"
@@ -361,21 +368,24 @@ def app(env, start):
                 extended = filters.get("format") == ["2"] or version == "enhanced"
                 pending = filters.get("format") == ["single-credit"] and filters.get("levels") == ["1"] and filters.get("pending") == ["1"]
                 rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", []),
-                                           difficulty=filters.get("difficulty", ["all"])[0], include_pending=pending)
+                                           difficulty=filters.get("difficulty", ["all"])[0], include_pending=pending,
+                                           saturn_fixes=filters.get("saturn_fixes", ["off"])[0] if version == "saturn" else "all")
                 if filters.get("format") == ["single-credit"]:
                     levels = filters.get("levels") == ["1"]
                     stages = pending and filters.get("stages") == ["1"]
+                    saturn_modes = stages and version == "saturn" and filters.get("saturn_modes") == ["1"]
                     lines = [f'{r["score"]}\t{r["ship"] or 0}\t{int(not (r["flags"] & 32))}\t{r["place"]}\t'
                              + (f'{r["difficulty"] or 0}\t' if levels else "") + (f'{int(r["status"] != "ranked")}\t' if pending else "")
-                             + (f'{r["stage_reached"] or 0}\t' if stages else "") + r["pilot"] + "\n" for r in rows]
-                    return reply(start, "200 OK", ("TDC4\n" if stages else "TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
+                             + (f'{r["stage_reached"] or 0}\t' if stages else "")
+                             + (f'{r["saturn_fixed"]}\t' if saturn_modes else "") + r["pilot"] + "\n" for r in rows]
+                    return reply(start, "200 OK", ("TDC5\n" if saturn_modes else "TDC4\n" if stages else "TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
                 lines = [f'{r["score"]}\t{2 if r["flags"] & 64 else r["flags"] & 1}\t{r["ship"] or 0}\t{r["pilot"]}\n'
                          for r in rows]
                 return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines))
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else "flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules"
+                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04') THEN substr(tape,11,1) END AS rules, {frontend.SATURN_FIX_SQL} AS saturn_fixed"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):

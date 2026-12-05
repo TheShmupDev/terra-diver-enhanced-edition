@@ -18,6 +18,8 @@ MEDIA = Path(os.environ.get("REPLAY_MEDIA", "/media/game"))
 BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 # Set this to the first installed release supporting ST-V media tapes.
 STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
+SATURN_FIXES_VERSION = os.environ.get("REPLAY_SATURN_FIXES_VERSION", "")
+VERSION = r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}"
 
 
 class NoWorkerRedirect(HTTPRedirectHandler):
@@ -33,6 +35,7 @@ def post(path, data=b"", limit=1024):
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
         "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
+        "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
@@ -48,27 +51,35 @@ def replay_engine(arcade, enhanced, version):
     return BIN / ("TerraDiverEnhanced" if enhanced else engine)
 
 
-def stv_media_engine(version):
-    if not STV_MEDIA_VERSION or not version or not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version):
+def version_key(version):
+    return tuple(map(int, version.split(".")))
+
+
+def capable_engine(version, minimum, name):
+    if not re.fullmatch(VERSION, version or "") or not re.fullmatch(VERSION, minimum or ""):
         return None
-    if not re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", STV_MEDIA_VERSION):
+    if version_key(version) < version_key(minimum):
         return None
-    if tuple(map(int, version.split("."))) < tuple(map(int, STV_MEDIA_VERSION.split("."))):
-        return None
-    binary = BIN / "releases" / version / "TerraDiverSTV"
+    binary = BIN / "releases" / version / name
     return binary if binary.is_file() else None
 
 
-def stv_media_versions():
-    release_root = BIN / "releases"
-    if not stv_media_engine(STV_MEDIA_VERSION):
+def capable_versions(minimum, name):
+    if not capable_engine(minimum, minimum, name):
         return ""
-    # An unversioned manual upload uses the installed baseline. Versioned
+    # Unversioned manual uploads use the installed baseline. Versioned
     # uploads are leased only to a worker with an exact engine available.
-    versions = sorted((p.name for p in release_root.iterdir()
-                       if p.name != STV_MEDIA_VERSION and stv_media_engine(p.name)),
-                      key=lambda v: tuple(map(int, v.split("."))))
-    return ",".join((STV_MEDIA_VERSION, *versions[-31:]))
+    versions = sorted((p.name for p in (BIN / "releases").iterdir()
+                       if p.name != minimum and capable_engine(p.name, minimum, name)), key=version_key)
+    return ",".join((minimum, *versions[-31:]))
+
+
+def stv_media_engine(version):
+    return capable_engine(version, STV_MEDIA_VERSION, "TerraDiverSTV")
+
+
+def stv_media_versions():
+    return capable_versions(STV_MEDIA_VERSION, "TerraDiverSTV")
 
 
 SHIP_LIBRARY_FILES = ("oubu.bin", "oubu-web.bin", "oubu-select.bin")
@@ -100,6 +111,10 @@ def verify(job, data, work):
         binary = stv_media_engine(job.get("game_version") or STV_MEDIA_VERSION)
         if binary is None:
             raise FileNotFoundError("Matching ST-V media verifier engine is not installed")
+    elif data[4] == 4:
+        binary = capable_engine(job.get("game_version") or SATURN_FIXES_VERSION, SATURN_FIXES_VERSION, "TerraDiver")
+        if binary is None:
+            raise FileNotFoundError("Matching Saturn fixes verifier engine is not installed")
     else:
         binary = replay_engine(arcade, enhanced, job.get("game_version"))
     command = [binary, "--cartridge" if arcade else "--cue", media]

@@ -1,4 +1,4 @@
-"""Validate the original and Enhanced desktop replay formats before queueing playback."""
+"""Validate desktop replay formats and their recorded rule profiles before queueing playback."""
 import struct
 
 ARCADE = 0x01
@@ -26,7 +26,7 @@ MAX_BYTES = 15 + 9 * (MAX_FIELDS + 1)
 
 
 def validate_replay(data):
-    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3):
+    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4):
         raise ValueError("Choose a supported Terra Diver replay.")
     version = data[4]
     header_size = 10 if version == 1 else 11
@@ -40,6 +40,8 @@ def validate_replay(data):
         valid_options = (flags & edition_mask) == (ARCADE | ENHANCED) and data[10] <= 31
     elif version == 3:
         valid_options = (flags & (ARCADE | ENHANCED)) == ARCADE and data[10] in (8, 16, 24)
+    elif version == 4:
+        valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] == 7
     else:
         valid_options = not (flags & ENHANCED)
     if not valid_options or not 1 <= fields <= MAX_FIELDS:
