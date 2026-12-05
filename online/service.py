@@ -137,15 +137,21 @@ def store(data, pilot, reported_score=None, env=None, reported_ship=None):
     return key
 
 
-def ship_placement(db, edition, owner, ship, saturn_fixed=False):
-    query = frontend.score_positions(saturn_fixes="on" if saturn_fixed else "off")
+def scoring_mask_sql():
+    return f"(CASE WHEN {frontend.SATURN_FIX_SQL} THEN 7 ELSE {frontend.ARCADE_MASK_SQL} END)"
+
+
+def ship_placement(db, edition, owner, ship, scoring_mask=0):
+    board = "saturn" if edition == 0 else "arcade"
+    query = frontend.score_positions(board=board, scoring_fixes="on" if scoring_mask else "off",
+                                    arcade_mask=scoring_mask if board == "arcade" else None)
     return db.execute(query + " SELECT id,place FROM positions WHERE owner=? AND ship IS ?",
-                      (edition, owner, ship)).fetchone()
+                      (owner, ship)).fetchone()
 
 
 def placement_receipt(db, key):
     row = db.execute(f"""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best,
-        {frontend.SATURN_FIX_SQL} AS saturn_fixed FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
+        {scoring_mask_sql()} AS scoring_mask FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
         return None
@@ -154,7 +160,7 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        best = ship_placement(db, row["edition"], row["owner"], row["ship"], row["saturn_fixed"])
+        best = ship_placement(db, row["edition"], row["owner"], row["ship"], row["scoring_mask"])
         if not best or best["id"] != key:
             return "unranked"
         return f'ranked {best["place"]} -1'
@@ -210,7 +216,7 @@ def worker(env, start, path):
             return reply(start, "404 Not Found")
         key, lease, download = match.groups()
         row = db.execute(f"SELECT pilot,coalesce(pilot_id,lower(pilot)) AS owner,(flags & 65) AS edition,status,score,ship,difficulty,"
-                         f"{frontend.SATURN_FIX_SQL} AS saturn_fixed FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
+                         f"{scoring_mask_sql()} AS scoring_mask FROM runs WHERE id=? AND lease=? AND status IN ('checking','ranked') AND expires>?",
                          (key, lease, now)).fetchone()
         if not row:
             return reply(start, "409 Conflict")
@@ -242,7 +248,7 @@ def worker(env, start, path):
                        (stage_reached if agree else None, key, lease))
             return reply(start, "204 No Content")
         if status == "ranked":
-            slot = (row["edition"], row["owner"], ship, row["saturn_fixed"])
+            slot = (row["edition"], row["owner"], ship, row["scoring_mask"])
             previous = ship_placement(db, *slot)
         changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,stage_reached=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, difficulty, stage_reached, status, key, lease)).rowcount
@@ -338,7 +344,7 @@ def app(env, start):
                     return reply(start, "404 Not Found", "Pilot not found.")
                 return reply(start, "200 OK", frontend.pilot_history(db, pilot, query), "text/html; charset=utf-8")
             if path in ("/", "/games/terra-diver-enhanced-edition"):
-                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "saturn_fixes", "page")}
+                filters = {k: v for k, v in parse_qs(query).items() if k in ("edition", "ship", "settings", "difficulty", "verification", "scoring_fixes", "saturn_fixes", "page")}
                 if (path == "/" and filters) or "page" in filters:
                     route = "/leaderboard" if "page" in filters else "/games/terra-diver-enhanced-edition"
                     location = route + "?" + urlencode(filters, doseq=True) + "#rankings"
@@ -367,25 +373,31 @@ def app(env, start):
                 # Pilot names are printable ASCII and cannot contain tabs or newlines.
                 extended = filters.get("format") == ["2"] or version == "enhanced"
                 pending = filters.get("format") == ["single-credit"] and filters.get("levels") == ["1"] and filters.get("pending") == ["1"]
+                unified = version in ("arcade", "saturn")
+                profile = filters.get("scoring_fixes", filters.get("saturn_fixes", ["off"]))[0] if unified else "all"
+                mask = filters.get("scoring_mask", [""])[0] if version == "arcade" else ""
+                if mask and not re.fullmatch(r"[0-7]", mask):
+                    raise ValueError("Unknown Arcade scoring rules.")
                 rows = frontend.score_rows(db, version, ship, 10, settings=filters.get("settings", []),
                                            difficulty=filters.get("difficulty", ["all"])[0], include_pending=pending,
-                                           saturn_fixes=filters.get("saturn_fixes", ["off"])[0] if version == "saturn" else "all")
+                                           scoring_fixes=profile, arcade_mask=int(mask) if mask else None)
                 if filters.get("format") == ["single-credit"]:
                     levels = filters.get("levels") == ["1"]
                     stages = pending and filters.get("stages") == ["1"]
-                    saturn_modes = stages and version == "saturn" and filters.get("saturn_modes") == ["1"]
+                    scoring_modes = stages and unified and (filters.get("scoring_modes") == ["1"]
+                                   or (version == "saturn" and filters.get("saturn_modes") == ["1"]))
                     lines = [f'{r["score"]}\t{r["ship"] or 0}\t{int(not (r["flags"] & 32))}\t{r["place"]}\t'
                              + (f'{r["difficulty"] or 0}\t' if levels else "") + (f'{int(r["status"] != "ranked")}\t' if pending else "")
                              + (f'{r["stage_reached"] or 0}\t' if stages else "")
-                             + (f'{r["saturn_fixed"]}\t' if saturn_modes else "") + r["pilot"] + "\n" for r in rows]
-                    return reply(start, "200 OK", ("TDC5\n" if saturn_modes else "TDC4\n" if stages else "TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
+                             + (f'{r["scoring_mask"]}\t' if scoring_modes else "") + r["pilot"] + "\n" for r in rows]
+                    return reply(start, "200 OK", ("TDC5\n" if scoring_modes else "TDC4\n" if stages else "TDC3\n" if pending else "TDC2\n" if levels else "TDC1\n") + "".join(lines))
                 lines = [f'{r["score"]}\t{2 if r["flags"] & 64 else r["flags"] & 1}\t{r["ship"] or 0}\t{r["pilot"]}\n'
                          for r in rows]
                 return reply(start, "200 OK", ("TDS2\n" if extended else "TDS1\n") + "".join(lines))
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04') THEN substr(tape,11,1) END AS rules, {frontend.SATURN_FIX_SQL} AS saturn_fixed"
+                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04') THEN substr(tape,11,1) END AS rules, {scoring_mask_sql()} AS scoring_mask"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):
