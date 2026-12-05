@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None):
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False):
     tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
+    if saturn_fixes:
+        tape = work / 'saturn-fixes.tdr'
     if stv_media:
         tape = work / f"arcade-media-{stv_media}.tdr"
     command = [engine, '--cartridge' if arcade else '--cue', media, '--headless']
@@ -39,6 +41,11 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action != 'record':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
+        if not arcade:
+            # Prove playback takes its scoring rules from the tape in both directions.
+            setting = saturn_fixes == (action == 'record')
+            settings.write_text(settings.read_text().replace('[display]',
+                                f'saturn_bomb_fixes = {str(setting).lower()}\n[display]'))
         args = [*command, '--settings', settings, '--out', folder, '--shot', '5400',
                 '--peek', f'{score}:4,{difficulty_word}',
                 '--record-replay' if action == 'record' else '--play-replay', tape]
@@ -69,12 +76,24 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
     assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
     assert data[5] & 128, "Scripted recordings must stay local"
-    assert data[4] == (2 if enhanced else 3 if stv_media else 1) and bool(data[5] & 64) == enhanced
+    assert data[4] == (2 if enhanced else 3 if stv_media else 4 if saturn_fixes else 1) and bool(data[5] & 64) == enhanced
     if stv_media:
         assert data[10] == stv_media
+    if saturn_fixes:
+        assert data[10] == 7 and not data[5] & (1 | 64)
+        for flags, rules in ((data[5], 0), (data[5], 3), (data[5], 15), (data[5] | 1, 7), (data[5] | 64, 7)):
+            malformed = bytearray(data[:-4])
+            malformed[5], malformed[10] = flags, rules
+            checksum = 2166136261
+            for byte in malformed:
+                checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+            invalid = work / 'invalid-v4.tdr'
+            invalid.write_bytes(malformed + checksum.to_bytes(4, 'little'))
+            rejected = subprocess.run([*command, '--play-replay', invalid], cwd=work, capture_output=True)
+            assert rejected.returncode == 2 and b'Invalid replay options' in rejected.stderr
     if enhanced:
         assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'
-    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced or stv_media else 10, len(data) - 4, 9)), 'P2 was not recorded'
+    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced or stv_media or saturn_fixes else 10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'
     assert not list(work.glob('personal-save.*'))
     damaged = work / 'damaged.tdr'
@@ -91,10 +110,15 @@ if __name__ == '__main__':
         parser.add_argument(name, type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument('--saturn-data-track', type=lambda s: Path(s).resolve(strict=True),
                         help='Also test the three optional ST-V media combinations')
+    parser.add_argument('--saturn-only', action='store_true',
+                        help='Test stock and bomb-fixed Saturn without running ST-V scenarios')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         verify(args.saturn, args.cue, False, root)
+        verify(args.saturn, args.cue, False, root, saturn_fixes=True)
+        if args.saturn_only:
+            raise SystemExit(0)
         stv_score = verify(args.stv, args.cartridge, True, root)
         if args.saturn_data_track:
             for rules in (8, 16, 24):

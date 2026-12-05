@@ -134,11 +134,41 @@ def compare(layout, ship, core_path, bios, original, binary, media):
           flush=True)
 
 
+def verify_saturn_fixes(ship, binary, media):
+    with TemporaryDirectory() as folder:
+        options = Path(folder) / 'fixed.ini'
+        args = native_replay_args(media, ship)
+        settings = args.index('--settings') + 1
+        stock = Path(args[settings]).read_text()
+        # Same reference settings, with this one Saturn-only feature opted in.
+        options.write_text(stock.replace('[game]', '[game]\nsaturn_bomb_fixes = true', 1)
+                           if '[game]' in stock else stock + '\n[game]\nsaturn_bomb_fixes = true\n')
+        args[settings] = str(options)
+        with agent.start(str(binary), args, folder) as game:
+            game.step(2600 - game.vblank)
+            actual = capture(SATURN, ship, game, game.step, game.pad)
+
+    previous = 0
+    for sample, value in enumerate(actual[1:77], 1):
+        award = 0 if sample == 1 else (1000 << min(sample - 2, 5))
+        assert value.points - previous == award, (ship, sample, value, award)
+        assert value.tier == min(5, max(0, sample - 1)), (ship, sample, value)
+        assert value.bombs == min(9, sample + 6), (ship, sample, value)
+        previous = value.points
+    # With the stock display already at nine, firing a real bomb must consume
+    # reserve while subsequent awards stay at the capped amount.
+    assert actual[77].bombs == 9 and actual[77].points == previous, (ship, actual[77])
+    assert actual[-1].points - previous == 7 * 32000, (ship, actual[-1])
+    print(f'Saturn fixes ship {ship}: bonus ladder 1,000 to 32,000; extra stock survives firing.',
+          flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'saturn_bios', 'cue', 'saturn_binary', 'stv_bios', 'stv_rom', 'cartridge', 'stv_binary'):
         parser.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
     parser.add_argument('--ship', type=int, choices=(1, 2, 3))
+    parser.add_argument('--saturn-only', action='store_true')
     args = parser.parse_args()
     for pilot in ([args.ship] if args.ship else (1, 2, 3)):
         compare(SATURN, pilot, args.core, args.saturn_bios, args.cue, args.saturn_binary, args.cue)

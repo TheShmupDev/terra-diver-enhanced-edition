@@ -90,6 +90,8 @@ static std::string signature() {
                           enhanced::saturn_music, enhanced::saturn_bullets})
             profile += flag ? '1' : '0';
     }
+#else
+    if (enhanced::extend_stock) profile += "-bomb-fixes";
 #endif
     return std::string("TDSTATE/1/") + profile + "/" + std::to_string(sizeof(size_t)) +
            "/" + std::to_string(sizeof(long)) + "\n";

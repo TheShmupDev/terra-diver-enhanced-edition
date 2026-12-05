@@ -1,5 +1,6 @@
 #include "stv/enhanced_options.h"
 #include "oubu_setting.h"
+#include "saturn_bomb_fixes.h"
 
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
@@ -206,6 +207,9 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
     if (terra_language::uses_export_script()) sh2_hook_set(0x06005870, 2, 1);
 #else
+    const bool fixes = mode == Mode::Play ? tape.rules == saturn_fix_rules : settings.flag("game", saturn_bombs::key);
+    enhanced::single_step = enhanced::cap_bonus = enhanced::extend_stock = fixes;
+    if (mode == Mode::Record) tape.rules = fixes ? saturn_fix_rules : 0;
     saturn_loading::enabled = settings.flag("game", "saturn_fast_loading");
     if (!terra_language::uses_export_script()) return;
     sh2_hook_set(0x06007834, 3, 1);

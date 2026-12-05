@@ -1,6 +1,7 @@
 #include "wizard.h"
 #include "../src/game_language.h"
 #include "../src/gameplay_speed.h"
+#include "../src/saturn_bomb_fixes.h"
 #include "../src/oubu_setting.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
@@ -103,7 +104,10 @@ void Wizard::game_settings_page() {
         if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
     };
 
-    if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
+    if (has_saturn) {
+        option("Fast Saturn loading", "saturn_fast_loading", false);
+        option(saturn_bombs::label, saturn_bombs::key, false);
+    }
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
 
     if (has_saturn || has_arcade) {

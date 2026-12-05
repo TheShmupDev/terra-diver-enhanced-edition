@@ -59,7 +59,7 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_EXPERIMENTAL, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_ONLINE_RANKINGS, M_RESTART, M_SWITCH_EDITION, M_NO_SLOWDOWN, M_ARCADE_VARIANT, M_BUG_FIXES, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS };
-+enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SATURN_BOMB_FIXES };
  #include "stv/enhanced_options.h"
  #include <bitset>
  #include <optional>
@@ -115,7 +115,7 @@
      if (id == M_SHIP) { practise_options.ship = i + 1; return; }
      if (id == M_SECTION) { practise_options.boss = i != 0; return; }
      if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
-@@ -759,124 +779,134 @@
+@@ -759,124 +779,139 @@
  static const char* menu_label(MenuId id) {
      switch (id) {
      case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES: return practise_row(id)->label;
@@ -130,6 +130,7 @@
 +    case M_SCORE_BOARD: return "Online leaderboard";
 +    case M_MASTER_VOLUME: case M_MUSIC_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return volume_control(id)->label;
 +    case M_FAST_SATURN_LOADING: return "Fast Saturn loading";
++    case M_SATURN_BOMB_FIXES: return saturn_bombs::label;
 +    case M_MENU_MUSIC: return "Music while paused";
      case M_SHIP: return "Ship";
 -    case M_PRACTISE_SETUP: return "Practise";
@@ -181,9 +182,10 @@
      return "";
  }
 
++static bool pending_saturn_bomb_fixes;
 +static bool show_restart_to_apply() {
 +    return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO &&
-+           (pending_enhancements.any() || terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
++           (pending_enhancements.any() || pending_saturn_bomb_fixes || terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
 +}
 +
  static MenuLayout menu_layout() {
@@ -207,7 +209,10 @@
 -    } else if (options_page) {
 +    } else if (settings_page == M_GAME_OPTIONS) {
 +        items = {{M_LANGUAGE, Control::Choice}};
-+        if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
++        if (!roster::arcade) {
++            items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
++            items.push_back({M_SATURN_BOMB_FIXES, Control::Switch});
++        }
 -        if (enhanced::active) {
 -            const auto section = *options_page == M_BUG_FIXES ? enhanced::Section::BugFixes : enhanced::Section::Enhancements;
 -            for (int id = M_BONUS_STEP; id <= M_SATURN_BULLETS; ++id) {
@@ -364,10 +369,21 @@
  static void save_enhancement(MenuId id, bool enabled) {
      const auto index = id - M_BONUS_STEP;
      const auto key = enhanced::setting_key(enhanced::options[index], enhanced::active);
-@@ -946,15 +965,32 @@
+@@ -946,15 +965,44 @@
      // Only successful changes flip the bit. A second change restores the boot setting.
      pending_enhancements.flip(index);
  }
++static void set_saturn_bomb_fixes(bool enabled) {
++    const auto old = g_settings.get("game", saturn_bombs::key);
++    if ((old == "true") == enabled) return;
++    g_settings.set("game", saturn_bombs::key, enabled ? "true" : "false");
++    if (!host_settings_save()) {
++        g_settings.set("game", saturn_bombs::key, old);
++        host_notify("Could not save Saturn bomb fixes", "Check write access to the settings file.");
++        return;
++    }
++    pending_saturn_bomb_fixes = !pending_saturn_bomb_fixes;
++}
 +static void set_menu_music(bool enabled) {
 +    const auto old = g_settings.get("audio", "menu_music");
 +    g_settings.set("audio", "menu_music", enabled ? "true" : "false");
@@ -389,6 +405,7 @@
 +        break;
 +    case M_SCORE_BOARD: pause_board_open = true; break;
 +    case M_FAST_SATURN_LOADING: set_fast_saturn_loading(!saturn_loading::enabled); break;
++    case M_SATURN_BOMB_FIXES: set_saturn_bomb_fixes(!g_settings.flag("game", saturn_bombs::key)); break;
 +    case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
      case M_PRACTISE_SETUP: open_practise(); break;
      case M_BEGIN_STAGE:
@@ -463,7 +480,7 @@
          } else menu_activate(r.id);
          return;
      }
-@@ -1066,15 +1087,16 @@
+@@ -1066,15 +1087,17 @@
  static void on_menu_key(int dy, bool activate, bool back, int dx) {
      MenuLayout l = menu_layout();
      int n = (int)l.rows.size();
@@ -478,6 +495,7 @@
      else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
      else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
 +    else if (dx && r.id == M_FAST_SATURN_LOADING) set_fast_saturn_loading(dx > 0);
++    else if (dx && r.id == M_SATURN_BOMB_FIXES) set_saturn_bomb_fixes(dx > 0);
 +    else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
 -    else if (dx && r.id == M_NO_SLOWDOWN) set_no_slowdown(dx > 0);
 -    else if (dx && r.id == M_ONLINE_RANKINGS) set_online_rankings(dx > 0);

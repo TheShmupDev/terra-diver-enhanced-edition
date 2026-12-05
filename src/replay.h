@@ -1,5 +1,5 @@
 // Portable replays store power-on options and digital pad changes by video field.
-// Integers are little endian. Enhanced (v2) and ST-V media (v3) add a rule byte.
+// Integers are little endian. Enhanced (v2), ST-V media (v3), and Saturn fixes (v4) add a rule byte.
 #pragma once
 #include <chrono>
 #include <cstdlib>
@@ -23,6 +23,7 @@ struct Pads {
 };
 struct Change { uint32_t field; Pads pads; };
 enum Rule : uint8_t { BonusStep = 1, BonusCap = 2, BombStock = 4, SaturnMusic = 8, SaturnBullets = 16 };
+inline constexpr uint8_t saturn_fix_rules = BonusStep | BonusCap | BombStock;
 enum ReplayFlag : uint8_t {
     Arcade = 1, LegacyOubu = 2, English = 4, EarlySprites = 8,
     FourShips = 16, NoSlowdown = 32, Enhanced = 64, AssistedInput = 128
@@ -62,8 +63,8 @@ inline Tape read(const fs::path& path) {
     if (bytes[0] != 'T' || bytes[1] != 'D' || bytes[2] != 'R' || bytes[3] != 'P')
         throw std::runtime_error("Choose a replay file (.tdr).");
     const auto version = bytes[4];
-    if (version < 1 || version > 3) throw std::runtime_error("Unsupported replay file version.");
-    const bool enhanced = version == 2, stv_media = version == 3;
+    if (version < 1 || version > 4) throw std::runtime_error("Unsupported replay file version.");
+    const bool enhanced = version == 2, stv_media = version == 3, saturn_fixes = version == 4;
     auto read_little_endian = [&](size_t offset, unsigned width) {
         uint32_t value = 0;
         for (unsigned i = 0; i < width; ++i) value |= uint32_t(bytes[offset + i]) << (8 * i);
@@ -91,6 +92,7 @@ inline Tape read(const fs::path& path) {
     if (bool(flags & Enhanced) != enhanced ||
         (enhanced && (!result.arcade || result.oubu || result.rules > 31)) ||
         (stv_media && (!result.arcade || !result.rules || (result.rules & ~(SaturnMusic | SaturnBullets)))) ||
+        (saturn_fixes && (result.arcade || result.rules != saturn_fix_rules)) ||
         !result.fields || result.fields > max_fields)
         throw std::runtime_error("Invalid replay options or duration.");
     for (size_t at = header_size; at < checksum_offset; at += change_size) {
@@ -112,7 +114,7 @@ inline void write(const fs::path& path, const Tape& run) {
                                (run.english ? English : 0) | (run.early ? EarlySprites : 0) |
                                (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
                                (run.enhanced ? Enhanced : 0) | (run.assisted_input ? AssistedInput : 0));
-    const auto version = uint8_t(run.enhanced ? 2 : run.arcade && run.rules ? 3 : 1);
+    const auto version = uint8_t(run.enhanced ? 2 : run.rules ? (run.arcade ? 3 : 4) : 1);
     std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', version, flags};
     bytes.reserve(15 + 9 * run.changes.size());
     append_little_endian(bytes, run.fields, 4);

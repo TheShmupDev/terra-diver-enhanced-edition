@@ -33,7 +33,32 @@ class TerraBody(ShipBody):
             assert ins.text == "mov.w @(2,r0),r0"
             return ("{ extern uint16_t read_pad_packet(uint32_t, unsigned); "
                     "c.r[0] = (uint32_t)(int16_t)read_pad_packet(c.r[0], c.r[14] >> 3); }")
-        return super()._stmt(ins)
+        original = super()._stmt(ins)
+        if self.img.base == 0x06004000:
+            # Rev A's extra-bomb pickup has separate normal and Special modes.
+            # Keep the original task, SFX, award and HUD paths in both modes.
+            if ins.pc == 0x06017C92:
+                assert ins.text == "extu.b r5,r5"
+                return original + " c.r[5] = enhanced::bonus_index(c.r[5]);"
+            if ins.pc == 0x06017D0A:
+                assert ins.text == "mov #6,r4"
+                return "c.r[4] = enhanced::cap_bonus ? 5 : 6;"
+            if ins.pc in (0x06017CB8, 0x06017D1C):
+                assert ins.text == "add #1,r1"
+                return "if (!enhanced::single_step) { " + original + " }"
+            if ins.pc == 0x06017C6A:
+                assert ins.text == "mov.l @(60,r14),r4"
+                # The original full-pickup branch still gives its score
+                # award. Give it a real bomb before that path clobbers r0.
+                return ("if (enhanced::extend_stock) { auto address = saturn_bombs::stock_address + (ld32(c.r[13]) & 1); "
+                        "uint32_t stock = ld8(address) + 1u; saturn_bombs::collect_surplus(address, stock); "
+                        "st8(address, stock); } " + original)
+            if ins.pc in (0x0601AC8A, 0x0601AE30):
+                assert ins.text == "add #-1,r3"
+                return "if (!saturn_bombs::spend_reserve(c.r[1])) { " + original + " }"
+            if ins.pc in (0x0601AF22, 0x0601AF28):
+                return "saturn_bombs::reset_reserve(c.r[4]); " + original
+        return original
 
     def emit(self):
         lines = self._graphics_body()
@@ -186,4 +211,4 @@ def generate_native(game, destination):
             if header.name == "p_soq_funcs.h":
                 contents = '#include "oubu_homing.h"\n#include "player_state.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
-                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"\n#include "saturn_combat.h"', 1))
+                                               '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"\n#include "saturn_combat.h"\n#include "saturn_bomb_fixes.h"', 1))

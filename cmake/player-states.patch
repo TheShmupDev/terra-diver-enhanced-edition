@@ -1,10 +1,11 @@
 --- a/state.cpp
 +++ b/state.cpp
-@@ -17,4 +17,19 @@
+@@ -17,4 +17,22 @@
  #include "saturn.h"
  #include "state.h"
 +#include "player_state.h"
 +#include "combat_timing.h"
++#include "stv/enhanced.h"
 +bool player_slave_parked();
 +void restore_parked_slave_stack();
 +#ifdef TERRA_STATE_ARCADE
@@ -15,6 +16,8 @@
 +    if (s.loading && player_state::restoring) restore_parked_slave_stack();
 +#ifdef TERRA_STATE_ARCADE
 +    stv_board_state(s);
++#else
++    if (enhanced::extend_stock) s(enhanced::reserve);
 +#endif
 +}
 +namespace player_state { static void poll(); static void training_state(State&); }
