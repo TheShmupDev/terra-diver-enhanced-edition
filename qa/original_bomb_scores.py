@@ -193,12 +193,12 @@ def verify_saturn_reserve(binary, media):
             game.step(30)
             saved = game.vblank
 
-            def spend_four():
+            def spend_bombs(count):
                 # Use normal presses and follow the guest's actual spent-bombs
                 # counter. Clear only collision as this is a stock test.
                 used = 0x060c55b0
                 stock = []
-                for _ in range(4):
+                for _ in range(count):
                     before = game.read(used, 1)
                     for _ in range(200):
                         game.write(layout.player + 0x9a, b'\x02')
@@ -213,14 +213,31 @@ def verify_saturn_reserve(binary, media):
                         raise AssertionError('no actual bomb activated')
                 return stock
 
-            first = spend_four()
+            first = spend_bombs(4)
             assert first == [9, 9, 8, 7], first
             assert game._ask('player-state load 3') == 'ok'
             assert game.step() < saved
             game.step(saved - game.vblank)
-            restored = spend_four()
+            restored = spend_bombs(4)
             assert restored == first, restored
-    print('Saturn fixes reserve: 11 bombs spent down to seven, exact after save and load.', flush=True)
+
+            # Restore the two reserve bombs again, then let the live game
+            # take a life. A new ship must not inherit the previous reserve.
+            assert game._ask('player-state load 3') == 'ok'
+            assert game.step() < saved
+            game.step(saved - game.vblank)
+            spares = game.read(layout.stock - 2, 1)[0]
+            for _ in range(900):
+                game.step(12)
+                if (game.read(layout.stock - 2, 1)[0] < spares and
+                        game.read(layout.stock, 1)[0] <= 7 and
+                        game.read32(callback) == layout.callback):
+                    break
+            else:
+                raise AssertionError('No natural death and respawn during the stock test')
+            game.write(layout.stock, bytes([9]))
+            assert spend_bombs(1) == [8], 'Old reserve carried across death'
+    print('Saturn fixes reserve: 11 bombs spent down to seven, exact after save/load; death resets reserve.', flush=True)
 
 
 if __name__ == '__main__':
