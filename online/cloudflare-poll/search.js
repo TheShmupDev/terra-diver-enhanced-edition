@@ -13,13 +13,13 @@ const pages = new Map([
         'Play Raizing’s Soukyugurentai on Windows, Apple Silicon Mac or Linux. Download Terra Diver Enhanced Edition, practise boss fights and chase single-credit scores.',
         'terra-diver', 'Terra Diver Enhanced Edition logo beside an in-game fight with a large aircraft.')],
     ['/leaderboard', page('Terra Diver leaderboards – Scores and replays | ShmupDev',
-        'See who leads Terra Diver on ST-V Arcade, Sega Saturn and Enhanced Edition. Filter single-credit scores by ship or difficulty and watch verified runs.',
+        'Compare Terra Diver single-credit scores for ST-V Arcade and Sega Saturn. Choose original scoring or scoring fixes, and watch verified runs.',
         'leaderboard', 'Terra Diver leaderboards beside a replay of a night-time city battle.')],
     ['/poll', page('Vote for the next arcade shmup after Mars Matrix | ShmupDev',
         'Which shmup should come after Mars Matrix? Pick Battle Garegga, Armed Police Batrider, Border Down or Giga Wing, or check the community vote totals.',
         'poll', 'Vote for the next shmup, with the ShmupDev pixel ship.')],
     ['/share', page('Share a Terra Diver replay | ShmupDev',
-        'Upload a Terra Diver recording from Enhanced Edition, ST-V Arcade or Sega Saturn. Submit a leaderboard score or get an unlisted link to share with friends.',
+        'Upload a Terra Diver recording from Arcade or Sega Saturn, including older Enhanced Edition replays. Submit a score or get an unlisted link.',
         'share', 'Share your Terra Diver run, illustrated with an in-game aircraft battle.')],
     ['/pilot', page('Your Terra Diver pilot account | ShmupDev',
         'Create a pilot or sign in with your passkey. Link your launcher to submit Terra Diver scores under the same name across your devices.',
@@ -32,7 +32,7 @@ const pages = new Map([
         'accessibility', 'Accessibility and feedback, with the ShmupDev pixel ship.')]
 ]);
 
-const editions = new Map([['enhanced', 'Enhanced Edition'], ['stv', 'ST-V Arcade'], ['saturn', 'Sega Saturn']]);
+const editions = new Map([['arcade', 'ST-V Arcade'], ['saturn', 'Sega Saturn']]);
 
 // Only take details already shown on the public page. Account pages use fixed metadata.
 async function publicDetails(response, selector) {
@@ -52,20 +52,27 @@ export async function metadata(url, response) {
     let entry = pages.get(path);
     let noindex = path === '/pilot';
     if (path === gamePath || path === '/leaderboard') {
-        for (const key of ['edition', 'ship', 'difficulty', 'settings', 'verification', 'page']) {
+        for (const key of ['edition', 'ship', 'difficulty', 'settings', 'verification', 'scoring_fixes', 'page']) {
             for (const value of params.getAll(key)) shared.searchParams.append(key, value);
         }
+        const edition = params.get('edition');
+        if (edition === 'stv' || edition === 'enhanced') {
+            shared.searchParams.set('edition', 'arcade');
+            if (edition === 'enhanced' && !params.has('scoring_fixes')) shared.searchParams.set('scoring_fixes', 'on');
+        }
+        if (!params.has('scoring_fixes') && params.get('saturn_fixes') === 'on') shared.searchParams.set('scoring_fixes', 'on');
     }
     if (path === '/leaderboard') {
-        const edition = params.get('edition');
-        if (editions.has(edition) && edition !== 'enhanced') {
+        const edition = shared.searchParams.get('edition');
+        if (editions.has(edition)) {
             const name = editions.get(edition);
             entry = {...entry, title: `Terra Diver ${name} leaderboard | ShmupDev`,
-                description: `Explore Terra Diver single-credit scores for ${name}. Compare pilots and ships, filter by difficulty and watch verified runs in the launcher.`};
-            canonical.searchParams.set('edition', edition);
+                description: `Explore Terra Diver single-credit scores for ${name}. Compare pilots and ships, choose a scoring ruleset and watch verified runs.`};
+            if (edition === 'saturn') canonical.searchParams.set('edition', edition);
         }
         // Filter combinations are useful share links but unsuitable search landing pages.
-        noindex = ['ship', 'difficulty', 'verification', 'settings'].some(key => params.has(key));
+        noindex = shared.searchParams.get('scoring_fixes') === 'on' ||
+            ['ship', 'difficulty', 'verification', 'settings'].some(key => params.has(key));
     }
     if (/^\/pilots\/[0-9a-f]{32}$/.test(path)) {
         const [pilot] = await publicDetails(response, 'main > h1');
@@ -126,7 +133,7 @@ export function searchHead(path, meta) {
 
 export function sitemap() {
     const urls = [...pages.keys()].filter(path => path !== '/pilot');
-    urls.push('/leaderboard?edition=stv', '/leaderboard?edition=saturn');
+    urls.push('/leaderboard?edition=saturn');
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
         urls.map(path => `\n  <url><loc>${site}${path}</loc></url>`).join('') + '\n</urlset>\n';
 }

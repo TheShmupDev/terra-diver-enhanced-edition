@@ -3,7 +3,7 @@
     // The Google tag can include the browser URL even when page_location is set.
     // Limit collection to site navigation and conventional campaign labels.
     const queryValues = {
-        edition: /^(enhanced|saturn|stv)$/, difficulty: /^(all|[1-8])$/,
+        edition: /^(arcade|enhanced|saturn|stv)$/, difficulty: /^(all|[1-8])$/,
         ship: /^(all|toryu|shiden|hoga|oubu)$/, verification: /^verified$/, page: /^[1-9][0-9]{0,6}$/,
         settings: /^(all|original|slowdown|no-slowdown|four-ships|reduced-lag|bonus-step|bonus-cap|bomb-stock)$/
     };
