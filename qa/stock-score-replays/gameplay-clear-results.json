@@ -1020,6 +1020,68 @@
           "original_score_refreshes": 105302
         }
       }
+    },
+    {
+      "ship": "S.O.Q.-025",
+      "recording": "clear-025-boss-burst.tdr",
+      "recording_sha256": "32742ac5c5b43923b5d766e78da5a949ea631b71b53ad02c36598e92ce898c27",
+      "award_ledger": "clear-025-boss-burst-juet-awards.csv.gz",
+      "award_ledger_sha256": "1a94a761b55eff9aef135bfc17c1efca2832dbd78043495f050f4265af41d2b7",
+      "awards": 46195,
+      "first_play": 3082,
+      "ending_score": 3281160,
+      "ending_refresh": 109482,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          109481,
+          3281160
+        ]
+      ],
+      "compared_input": "clear-025-steer.tdr",
+      "first_changed_input_vblank": 108834,
+      "original_refreshes_cross_checked": 109542,
+      "desktop": {
+        "stv": {
+          "hosts": [
+            "macOS"
+          ],
+          "matching_awards": 46195,
+          "original_score_refreshes": 106461
+        },
+        "enhanced": {
+          "hosts": [
+            "Linux"
+          ],
+          "matching_awards": 46195,
+          "original_score_refreshes": 106461
+        }
+      }
     }
   ],
   "game_over_controls": [
