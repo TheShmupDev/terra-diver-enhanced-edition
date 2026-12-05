@@ -30,6 +30,38 @@ def reference_pictures(ledgers, refreshes):
     return pictures
 
 
+def compare_refreshes(trace, case):
+    names = ('scene', 'score', 'stage', 'tick', 'ships')
+    compared = 0
+    different = 0
+    first_difference = None
+    refresh = 0
+    for name in case['picture_ledgers']:
+        with gzip.open(FIXTURES / name, 'rt', newline='') as ledger:
+            for row in csv.DictReader(ledger):
+                refresh += 1
+                fields = trace.readline().split()
+                if (len(fields) != 6 or int(fields[0]) != refresh
+                        or int(row['refresh']) != refresh):
+                    raise ValueError(f'Incomplete or out-of-order comparison at refresh {refresh}.')
+                if refresh < case['first_play']:
+                    continue
+                compared += 1
+                keys = names if refresh <= case['ending_refresh'] else names[:2]
+                differences = {}
+                for key, field in zip(keys, fields[1:]):
+                    original, desktop = int(row[key]), int(field, 16)
+                    if original != desktop:
+                        differences[key] = dict(original=original, desktop=desktop)
+                if differences:
+                    different += 1
+                    if first_difference is None:
+                        first_difference = dict(refresh=refresh, fields=differences)
+    if refresh != case['reference_credits_exit_refresh'] or trace.readline():
+        raise ValueError('Field comparison did not end on the expected credits exit.')
+    return dict(compared=compared, differing_refreshes=different, first_difference=first_difference)
+
+
 def picture_signature(path):
     from PIL import Image
 
@@ -64,6 +96,10 @@ def check_credit(binary, cartridge, case, edition):
                                enhanced=edition == 'enhanced', award_log=log, picture_fields=pictures)
         different = [refresh for refresh, expected in pictures.items()
                      if picture_signature(folder / f'shot-{refresh}.png') != expected]
+        timing = None
+        if case.get('picture_ledgers'):
+            with (folder / 'credit.trace').open() as trace:
+                timing = compare_refreshes(trace, case)
         with log.open() as stores, (folder / 'credit.trace').open() as trace:
             comparison = compare_awards(original, list(awards(stores, trace)))
 
@@ -72,12 +108,15 @@ def check_credit(binary, cartridge, case, edition):
     passed = (credit.outcome == case.get('expected_outcome', 'stage 6 cleared')
               and credit.ending_refresh == case['ending_refresh']
               and (expected_exit is None or credit.credits_exit_refresh == expected_exit)
+              and (timing is None or not timing['differing_refreshes'])
               and not different
               and credit.score == case['ending_score'] and exits == case['stage_exits']
               and comparison['first_difference'] is None)
     result = dict(recording=replay.name, edition=edition, passed=passed, outcome=credit.outcome,
                   ending_score=credit.score, ending_refresh=credit.ending_refresh,
                   credits_exit_refresh=credit.credits_exit_refresh, stage_exits=exits, awards=comparison)
+    if timing is not None:
+        result['refresh_timing'] = timing
     if pictures:
         result['pictures'] = dict(compared=len(pictures), differing_refreshes=different)
     return result
