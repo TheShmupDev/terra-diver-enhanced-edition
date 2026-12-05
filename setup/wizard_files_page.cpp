@@ -140,7 +140,7 @@ void Wizard::files_page() {
     const bool resume = (state == "paused" || state == "active") &&
                         (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     if (fresh || resume) {
-        body_text("Download the game files for Enhanced Edition, ST-V Arcade and Sega Saturn.");
+        body_text("Download the game files for Arcade (ST-V) and Sega Saturn.");
         if (terra_launcher::action(resume ? "Resume download" : "Download", true, 52))
             begin_quick_install();
         if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
@@ -171,7 +171,7 @@ void Wizard::files_page() {
         ImGui::PopID();
     };
     if (show_options) {
-        file_row(Game::Arcade, "ST-V Arcade", has_arcade);
+        file_row(Game::Arcade, "Arcade (ST-V)", has_arcade);
         file_row(Game::Saturn, "Sega Saturn", has_saturn);
     }
     if (show_options || include_ps1 || has_oubu)

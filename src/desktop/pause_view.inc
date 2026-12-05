@@ -17,7 +17,7 @@ static std::string menu_help(MenuId id) {
     case M_SECTION: return "Begin at the stage entrance or go directly to its boss.";
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
     case M_SATURN_MUSIC: return "Choose the in-game music mix for this edition. Restart to apply changes.";
-    case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
+    case M_LANGUAGE: return "Choose the language for Arcade and Sega Saturn. Restart to apply changes.";
     case M_SCORING_FIXES: return std::string(terra_scoring::help) + " Restart to apply.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
@@ -102,7 +102,8 @@ static void draw_menu() {
         SDL_RenderFillRect(g_ren, &r);
     });
     std::string edition = terra_game_title;
-    if (!enhanced::active) edition += roster::arcade ? "   /   ST-V Arcade" : "   /   Sega Saturn";
+    if (!enhanced::active || enhanced::unified_arcade)
+        edition += roster::arcade ? "   /   Arcade" : "   /   Sega Saturn";
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
     const char* title = practise_screen ? "Practise setup" :
