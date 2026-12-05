@@ -59,27 +59,7 @@
  }
  
  void host_audio_report() {
-@@ -1411,7 +1428,7 @@
-     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
-     if (g_tex) {
-         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
--        if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
-+        if (!draw_crt(destination, playing)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
-     }
-     terra_scores::draw();
-     if (sat_resuming()) draw_catching_up();
-@@ -1435,8 +1452,9 @@
-     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
-     HostCall in("SDL_RenderPresent");
-     if (playing) reflex::before_present(g_ren);
--    SDL_RenderPresent(g_ren);
-+    const bool shown = SDL_RenderPresent(g_ren);
-     if (playing) reflex::after_present();
-+    crt_after_present(shown);
- }
- 
- #include "pause_music.h"
-@@ -1464,7 +1482,7 @@
+@@ -1464,7 +1481,7 @@
      music.stop();
      g_base += Clock::now() - t;
      --g_host_paused;
@@ -88,7 +68,7 @@
      read_pads();
  }
  
-@@ -1512,7 +1530,7 @@
+@@ -1512,7 +1529,7 @@
      stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
  #endif
      g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
