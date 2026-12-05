@@ -67,7 +67,6 @@ int main(int argc, char** argv) {
                     (i < sw / 3 ? 0x00ffffffu : i < sw * 2 / 3 ? uint32_t(i * 0x010101u) : 0xff0000u);
             }
         }
-        cpu.render(crt::Mode::Lottes, source.data(), sw, sh, reference.data(), w, h, w, false, x, 9);
         auto* result = gpu.render(source.data(), sw, sh, w, h, x, 9);
         if (!result) throw std::runtime_error("Lottes GPU unavailable");
         if (gpu.render(source.data(), sw, sh, w, h, x + 12, 9) != result)
@@ -76,6 +75,15 @@ int main(int argc, char** argv) {
         if (gpu.render(source.data(), sw, sh, w, h, x + 1, 9) != result ||
             gpu.render(source.data(), sw, sh, w, h, x, 9) != result)
             throw std::runtime_error("Unexpected Lottes texture identity change on origin");
+        // Mimic SDL using the same texture as pixel shader input on the last
+        // present. Force a different next frame so stale writes cannot pass.
+        Com<ID3D11ShaderResourceView> prior_frame;
+        check(device->CreateShaderResourceView(result, nullptr, &prior_frame.ptr), "Create renderer SRV");
+        context->PSSetShaderResources(0, 1, &prior_frame.ptr);
+        for (auto& pixel : source) pixel ^= 0x00ffffffu;
+        if (gpu.render(source.data(), sw, sh, w, h, x, 9) != result)
+            throw std::runtime_error("Repeated Lottes render failed with prior PS binding");
+        cpu.render(crt::Mode::Lottes, source.data(), sw, sh, reference.data(), w, h, w, false, x, 9);
         D3D11_TEXTURE2D_DESC desc{};
         result->GetDesc(&desc);
         desc.Usage = D3D11_USAGE_STAGING;
