@@ -1,0 +1,310 @@
+{
+  "reference": "Japanese JUET 960821 ST-V cartridge in Beetle Saturn with the Japanese epr-20091.ic8 BIOS.",
+  "baseline": "v0.4.23",
+  "runs": [
+    {
+      "recording": "clear-004-credits.tdr",
+      "ending_score": 3011730,
+      "ending_refresh": 114052,
+      "identical_awards": 39695,
+      "stage_exits": [
+        [
+          1,
+          15196,
+          119640
+        ],
+        [
+          2,
+          29501,
+          331320
+        ],
+        [
+          3,
+          46429,
+          687410
+        ],
+        [
+          4,
+          60041,
+          920410
+        ],
+        [
+          5,
+          72978,
+          1304520
+        ],
+        [
+          6,
+          114051,
+          3011730
+        ]
+      ],
+      "credits_exit": 119439,
+      "linux_edition": "stv",
+      "macos_edition": "enhanced",
+      "score_and_scene_refreshes": 116638,
+      "full_gameplay_state_refreshes": 111251,
+      "gameplay_state_fields": [
+        "scene",
+        "score",
+        "stage",
+        "tick",
+        "ships",
+        "pad",
+        "x",
+        "y",
+        "lives",
+        "bombs",
+        "rank",
+        "rng",
+        "player_flags",
+        "live_players",
+        "difficulty"
+      ],
+      "differing_gameplay_state_refreshes": 0,
+      "identical_pictures_before_ending": 114051,
+      "ending_and_credits_pictures": 5387,
+      "exact_ending_and_credits_pictures": 5381,
+      "previous_differing_credit_pixels": 735,
+      "differing_credit_pixels": 731,
+      "changed_credits_pictures": [
+        {
+          "refresh": 117535,
+          "previous_differing_pixels": 233,
+          "differing_pixels": 231
+        },
+        {
+          "refresh": 118716,
+          "previous_differing_pixels": 199,
+          "differing_pixels": 197
+        }
+      ]
+    },
+    {
+      "recording": "clear-025-credits.tdr",
+      "ending_score": 4290670,
+      "ending_refresh": 108508,
+      "identical_awards": 47147,
+      "stage_exits": [
+        [
+          1,
+          15480,
+          173400
+        ],
+        [
+          2,
+          28403,
+          675710
+        ],
+        [
+          3,
+          44870,
+          1338920
+        ],
+        [
+          4,
+          58824,
+          1668950
+        ],
+        [
+          5,
+          71753,
+          2111690
+        ],
+        [
+          6,
+          108507,
+          4290670
+        ]
+      ],
+      "credits_exit": 113899,
+      "linux_edition": "enhanced",
+      "macos_edition": "stv",
+      "score_and_scene_refreshes": 110818,
+      "full_gameplay_state_refreshes": 105427,
+      "gameplay_state_fields": [
+        "scene",
+        "score",
+        "stage",
+        "tick",
+        "ships",
+        "pad",
+        "x",
+        "y",
+        "lives",
+        "bombs",
+        "rank",
+        "rng",
+        "player_flags",
+        "live_players",
+        "difficulty"
+      ],
+      "differing_gameplay_state_refreshes": 0,
+      "identical_pictures_before_ending": 108507,
+      "ending_and_credits_pictures": 5391,
+      "exact_ending_and_credits_pictures": 5386,
+      "previous_differing_credit_pixels": 787,
+      "differing_credit_pixels": 781,
+      "changed_credits_pictures": [
+        {
+          "refresh": 111995,
+          "previous_differing_pixels": 225,
+          "differing_pixels": 223
+        },
+        {
+          "refresh": 112616,
+          "previous_differing_pixels": 102,
+          "differing_pixels": 100
+        },
+        {
+          "refresh": 113176,
+          "previous_differing_pixels": 199,
+          "differing_pixels": 197
+        }
+      ]
+    }
+  ],
+  "score_control": {
+    "recording": "clear-010-dodge.tdr",
+    "ending_score": 3796790,
+    "ending_refresh": 108040,
+    "identical_awards": 46630,
+    "stage_exits": [
+      [
+        1,
+        15201,
+        143100
+      ],
+      [
+        2,
+        29489,
+        509680
+      ],
+      [
+        3,
+        45871,
+        1029500
+      ],
+      [
+        4,
+        59521,
+        1255550
+      ],
+      [
+        5,
+        72466,
+        1761840
+      ],
+      [
+        6,
+        108039,
+        3796790
+      ]
+    ]
+  },
+  "v0.4.23_packages": {
+    "source": "24f4dd06d6800675c03350010d42934a8d6b58f6",
+    "platforms": {
+      "windows": {
+        "004": {
+          "ending_score": 3011730,
+          "matched_awards": 39695,
+          "ending_refresh": 114052,
+          "credits_exit": 119439,
+          "matching_sampled_pictures": 15
+        },
+        "025": {
+          "ending_score": 4290670,
+          "matched_awards": 47147,
+          "ending_refresh": 108508,
+          "credits_exit": 113899,
+          "matching_sampled_pictures": 11
+        }
+      },
+      "mac": {
+        "004": {
+          "ending_score": 3011730,
+          "matched_awards": 39695,
+          "ending_refresh": 114052,
+          "credits_exit": 119439,
+          "matching_sampled_pictures": 15
+        },
+        "025": {
+          "ending_score": 4290670,
+          "matched_awards": 47147,
+          "ending_refresh": 108508,
+          "credits_exit": 113899,
+          "matching_sampled_pictures": 11
+        }
+      },
+      "linux": {
+        "004": {
+          "ending_score": 3011730,
+          "matched_awards": 39695,
+          "ending_refresh": 114052,
+          "credits_exit": 119439,
+          "matching_sampled_pictures": 15
+        },
+        "025": {
+          "ending_score": 4290670,
+          "matched_awards": 47147,
+          "ending_refresh": 108508,
+          "credits_exit": 113899,
+          "matching_sampled_pictures": 11
+        },
+        "010": {
+          "ending_score": 3796790,
+          "matched_awards": 46630
+        }
+      }
+    }
+  },
+  "macos_enhanced_final_boss_regression": {
+    "recording": "clear-025-boss-burst.tdr",
+    "edition": "enhanced",
+    "passed": true,
+    "outcome": "stage 6 cleared",
+    "ending_score": 3281160,
+    "ending_refresh": 109482,
+    "credits_exit_refresh": null,
+    "stage_exits": [
+      [
+        1,
+        15480,
+        173400
+      ],
+      [
+        2,
+        28403,
+        675710
+      ],
+      [
+        3,
+        44870,
+        1338920
+      ],
+      [
+        4,
+        58824,
+        1668950
+      ],
+      [
+        5,
+        71753,
+        2111690
+      ],
+      [
+        6,
+        109481,
+        3281160
+      ]
+    ],
+    "awards": {
+      "original": 46195,
+      "native": 46195,
+      "exact_at_same_ordinal": 46195,
+      "consecutive_exact": 46195,
+      "first_difference": null
+    }
+  }
+}

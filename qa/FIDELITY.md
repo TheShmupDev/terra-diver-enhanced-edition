@@ -2,6 +2,16 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## Six-stage replay checks after the 0.4.23 release
+
+The live Windows, macOS and Linux packages each reproduced the S.O.Q.-004 and S.O.Q.-025 clears, including all 86,842 score awards on the original refresh. Their ending scores were 3,011,730 and 4,290,670. The credits exited on refreshes 119,439 and 113,899. The Linux package also reproduced all 46,630 awards on the S.O.Q.-010 dodge clear at 3,796,790. [0.4.23 release and downloads](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v0.4.23)
+
+On development, the SCU can split the two 16-bit video writes from a single work-RAM read across consecutive service visits. This restored two pixel positions in each of five credits pictures. Every other picture from power-on through credits exit stayed identical to 0.4.23 on both recordings. The 11 unequal ending and credits pictures now differ from the arcade reference at **1,512 pixel positions**, down from **1,522**. The exact-picture counts stay at **214,555 / 215,878** in gameplay and **10,767 / 10,778** in the ending and credits. Linux rendered every refresh from power-on, and macOS independently reproduced every ending and credits picture. [Per-recording results and changed refreshes](stock-score-replays/credits-halfword-results.json)
+
+The full-clear regression now compares 15 gameplay values on every refresh from first play through ending entry, including position, lives, bombs, rank, random state and difficulty. All 15 matched JUET on 111,251 refreshes for S.O.Q.-004 and 105,427 for S.O.Q.-025. The score and scene also matched on every later refresh through the credits exit.
+
+A new S.O.Q.-025 recording changes the shot button on 12 refreshes during the final boss. The original cartridge finished with **3,281,160** points, 250,000 fewer than the steering recording. ST-V Arcade on macOS and Enhanced on Linux each reached the ending on refresh **109,482** with all **46,195** awards and all six stage exits matching. The same recording also passed the standard score suite in macOS Enhanced. Two independent cartridge playbacks cross-checked 109,542 refreshes from power-on. [Controller recording](stock-score-replays/clear-025-boss-burst.tdr) · [Original award ledger](stock-score-replays/clear-025-boss-burst-juet-awards.csv.gz)
+
 ## Credits backdrop transfers on development after 0.4.22
 
 The two six-stage clears retain all **214,555 pixel-exact gameplay pictures**, every scoring award and both credits exit refreshes from 0.4.22. On development, the 11 remaining unequal ending and credits pictures contain **1,522 differing pixel positions**, down from **1,702**. The exact-picture count stays at **10,767 / 10,778**. The reference and both desktop builds use original sprite timing and stock scoring.
