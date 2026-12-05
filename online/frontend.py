@@ -225,7 +225,8 @@ def score_query(version, ship, settings, difficulty, include_pending=False, *, s
     if selected.difference(SETTINGS):
         raise ValueError("Unknown replay settings filter.")
     if "original" in selected:
-        conditions.extend(("flags IN (0,1,4,5)", "runs.ship BETWEEN 1 AND 3"))
+        original_flags = "flags IN (1,5,65,69)" if version == "arcade" else "flags IN (0,1,4,5)"
+        conditions.extend((original_flags, "runs.ship BETWEEN 1 AND 3"))
     timing = selected.intersection(("slowdown", "no-slowdown"))
     if len(timing) == 1:
         conditions.append("(flags & 32)=?")
@@ -302,7 +303,8 @@ def rankings(db, query, *, top_ten=False):
     ship = params.get("ship", ["all"])[0]
     ship = ship if ship in SHIPS else "all"
     verified_only = params.get("verification") == ["verified"]
-    scoring_fixes = scoring_selection(params, "on" if requested_edition == "enhanced" else "off")
+    legacy_fixed = requested_edition in ("enhanced", "all") or bool(set(params.get("settings", ())).intersection(SCORING_FIXES))
+    scoring_fixes = scoring_selection(params, "on" if version == "arcade" and legacy_fixed else "off")
     if scoring_fixes == "all":
         scoring_fixes = "off"
     settings = set(params.get("settings", ())) - {"all"}

@@ -60,6 +60,8 @@ def main():
         ("legacy-partial", 1, 1), ("enhanced", 7, 1)]
     assert [row["id"] for row in frontend.score_rows(db, "arcade", "all", 20, scoring_fixes="on", arcade_mask=1)] == ["legacy-partial"]
     assert [row["id"] for row in frontend.score_rows(db, "arcade", "all", 20, scoring_fixes="off")] == ["legacy-zero"]
+    assert [row["id"] for row in frontend.score_rows(db, "arcade", "all", 20, settings="original",
+                                                      scoring_fixes="off")] == ["legacy-zero"]
     for compact in (False, True):
         page = frontend.rankings(db, "edition=saturn&difficulty=all", top_ten=compact)
         assert 'aria-label="Scoring fixes"' in page and "a-stock" in page and "a-fixed" not in page

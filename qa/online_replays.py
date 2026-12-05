@@ -195,7 +195,7 @@ def check():
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route, QUERY_STRING='edition=stv&difficulty=all')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
-        assert b'aria-current="page">STV (Arcade) (1)</a>' in board
+        assert b'aria-current="page">Arcade (1)</a>' in board
         assert b'>Stage</th><th class="points">Score</th>' in board
         assert b'<td class="stage">4</td><td class="points">1,200</td>' in board
         assert b'terradiver://watch/' + ranked in board
@@ -215,7 +215,7 @@ def check():
         db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
     for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
         filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
-        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)</small>'.encode() in filtered
+        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)<span'.encode() in filtered
         assert ranked not in call(route, QUERY_STRING='edition=stv&difficulty=5')[1]
     assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
         b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')
@@ -242,7 +242,8 @@ def check():
         overall = call(route)[1]
         assert sat.encode() not in overall and ranked not in overall
         assert overall.count(b'type="checkbox" name="settings"') >= 3
-        assert overall.count(b' checked>') == 3
+        assert overall.count(b' checked>') == 0
+        assert b'aria-current="page">Off</a>' in overall
         assert overall.count(b'<option value="all" selected>') == 1
         assert b'<option value="4" selected>4 (Arcade default) (0)</option>' in overall
         assert b'<dialog id="board-filter-dialog"' in overall
@@ -268,7 +269,8 @@ def check():
     for flags, level, expected in ((0, 4, 'Difficulty 4'), (0, 5, 'Difficulty 5 (Arcade equivalent)'),
                                    (65, 4, 'Difficulty 4 (Arcade default)'), (1, 5, 'Difficulty 5')):
         with closing(service.connect()) as db, db:
-            db.execute("UPDATE runs SET flags=?,difficulty=? WHERE id=?", (flags, level, sat))
+            db.execute("UPDATE runs SET flags=?,difficulty=?,tape=? WHERE id=?",
+                       (flags, level, tape(version=2, flags=65, rules=b"\x07") if flags == 65 else data, sat))
         for route in ('/r/' + sat, '/leaderboard', '/games/terra-diver-enhanced-edition'):
             edition = {0: 'saturn', 1: 'stv', 65: 'enhanced'}[flags]
             assert (expected + '<').encode() in call(route, QUERY_STRING=f'edition={edition}&settings=all&difficulty={level}')[1], (route, flags, level)
@@ -331,7 +333,7 @@ def check():
         assert game.count(b'class="replay-watch"') == game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
         assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]
-    assert b'href="/leaderboard?edition=saturn&amp;ship=hoga#rankings"' in game
+    assert b'href="/leaderboard?edition=saturn&amp;scoring_fixes=off&amp;ship=hoga#rankings"' in game
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
@@ -636,14 +638,16 @@ if __name__ == '__main__':
                        "VALUES(?,?,97,6000,'Fast pilot','ranked',4100,2,0,4)", (other, tape(2, 97, bytes([4]))))
         for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
             default = call(route)[1]
-            assert key in default and other.encode() not in default
-            assert all(f'value="{fix}" checked'.encode() in default for fix in ("bonus-step", "bonus-cap", "bomb-stock"))
+            assert key not in default and other.encode() not in default
+            assert b'aria-current="page">Off</a>' in default
+            fixed = call(route, QUERY_STRING="edition=arcade&scoring_fixes=on")[1]
+            assert key in fixed and other.encode() in fixed and b'Scoring fixes on (partial)' in fixed
             stock = call(route, QUERY_STRING="settings=bomb-stock")[1]
             assert key in stock and other.encode() in stock
             both = call(route, QUERY_STRING="settings=all&settings=bomb-stock&settings=no-slowdown")[1]
             assert key not in both and other.encode() in both
-            assert key in call(route, QUERY_STRING="settings=slowdown&settings=no-slowdown")[1]
-            assert other.encode() in call(route, QUERY_STRING="settings=all")[1]
+            assert key in call(route, QUERY_STRING="edition=arcade&scoring_fixes=on&settings=slowdown&settings=no-slowdown")[1]
+            assert other.encode() in call(route, QUERY_STRING="edition=arcade&scoring_fixes=on&settings=all")[1]
         enhanced_feed = 'format=single-credit&edition=enhanced&settings='
         expected = { 'slowdown': (2, key, b'Slowdown on'), 'no-slowdown': (1, other.encode(), b'Slowdown off'),
                      'bonus-step': (2, key, b'bonus step fix') }
