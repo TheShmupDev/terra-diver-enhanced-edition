@@ -18,11 +18,11 @@ static uint64_t sprite_write_time = UINT64_MAX;
 
 uint64_t stv_sprite_dma_write_time() { return sprite_write_time; }
 
-// The JUET reference services cartridge DMA in 127-clock windows. Its
+// The JUET reference services SCU DMA in 127-clock windows. Its
 // 16-bit B bus can publish the two halves of a texture word on different
 // visits. Keep the window phase across CPU polls and in-flight save states.
 static uint32_t sprite_dma_size[3]{};
-static constexpr unsigned sprite_service_clocks = 127;
+static constexpr unsigned dma_service_clocks = 127;
 
 static void copy_arcade_dma(int level, CdDma& transfer, uint32_t bytes, unsigned read_add) {
     copying_dma = true;
@@ -32,7 +32,7 @@ static void copy_arcade_dma(int level, CdDma& transfer, uint32_t bytes, unsigned
         const uint64_t elapsed = (sprite_dma_size[level] - transfer.remaining) / 4u * 16u;
         const uint64_t origin = cd_dma_time - std::min(cd_dma_time, onchip_phi_ns(elapsed));
         const auto service_time = [&](uint64_t clocks) {
-            const uint64_t window = clocks / sprite_service_clocks * sprite_service_clocks;
+            const uint64_t window = clocks / dma_service_clocks * dma_service_clocks;
             return std::min(now, origin + onchip_phi_ns(window));
         };
         for (uint32_t offset = 0; offset < bytes; offset += 4) {

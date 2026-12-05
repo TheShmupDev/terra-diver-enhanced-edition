@@ -512,7 +512,7 @@
 
  #include "stv/transfer_timing.h"
  #include "cd_dma.inc"
-@@ -133,18 +158,47 @@
+@@ -133,18 +158,54 @@
          uint32_t cnt = d.c & (lvl ? 0xFFF : 0xFFFFF);
          if (!cnt) cnt = lvl ? 0x1000 : 0x100000;
          uint32_t src = d.r, dst = d.w;
@@ -542,26 +542,33 @@
 +            if (penalty || backdrop) {
 +                const unsigned words = cnt / 4, write = 2 * (1 + penalty);
 +                const unsigned refresh = write < 6 ? 6 - write : 0;
-+                // Commit each backdrop burst as the display scans it. Use cumulative
-+                // clocks so splitting a transfer preserves its completion time.
++                // The SCU services DMA every 127 SH-2 clocks. Publish the words
++                // issued on each visit together, preserving the final transfer time.
 +                const unsigned initial_phase = sdram_phase;
 +                sdram_phase = (initial_phase + words) % 31;
++                const auto clocks_at = [&](unsigned end) {
++                    return uint64_t(end) * write + ((initial_phase + end) / 31) * refresh;
++                };
 +                uint64_t elapsed = 0;
-+                for (unsigned done = 0; done < words;) {
-+                    const unsigned burst = backdrop ? std::min(31u, words - done) : words;
-+                    done += burst;
-+                    const uint64_t clocks = uint64_t(done) * write + ((initial_phase + done) / 31) * refresh;
-+                    const uint64_t finish = onchip_phi_ns(clocks);
++                unsigned done = 0;
++                for (uint64_t visit = dma_service_clocks; done < words; visit += dma_service_clocks) {
++                    unsigned end = words;
++                    if (backdrop) {
++                        end = done + 1;
++                        while (end < words && clocks_at(end) < visit) ++end;
++                    }
++                    const uint64_t finish = onchip_phi_ns(end < words ? visit : clocks_at(end));
 +                    stv_hold_bus(finish - elapsed);
-+                    if (backdrop) copy(src, dst, burst * 4, radd, wadd);
++                    if (backdrop) copy(src, dst, (end - done) * 4, radd, wadd);
 +                    elapsed = finish;
++                    done = end;
 +                }
 +                if (backdrop) copied_bytes = cnt;
 +            }
          }
          const bool loading_video = (texture || background) && stv_timing::stage_loading();
          if (((texture && combat) || loading_video) && src >= 0x06000000 && src < 0x07000000) {
-@@ -165,7 +219,7 @@
+@@ -165,7 +226,7 @@
              cd_dma_active |= 0x10u << (4 * lvl);
              return;
          }
