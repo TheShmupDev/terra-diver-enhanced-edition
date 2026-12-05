@@ -70,7 +70,7 @@ window.addEventListener('resize', fitScoreTooltip);
 let displayedQuery = location.search;
 let pendingRequest;
 
-async function switchEdition(url, pushHistory) {
+async function switchBoard(url, pushHistory) {
     pendingRequest?.abort();
     if (url.search === displayedQuery) return;
     const request = new AbortController();
@@ -83,11 +83,21 @@ async function switchEdition(url, pushHistory) {
         const links = page.querySelectorAll('#rankings .edition-tabs a');
         if (!next || links.length !== tabs.children.length) throw new Error('Missing leaderboard');
         if (request.signal.aborted) return;
+        const previous = board.querySelector('.edition-content');
+        const active = document.activeElement;
+        const scoringFocus = active?.closest('.score-mode-toggle a');
+        const help = next.querySelector('.scoring-help');
+        if (help) help.open = previous.querySelector('.scoring-help')?.open ?? false;
         setupControls(next);
-        board.querySelector('.edition-content').replaceWith(next);
+        previous.replaceWith(next);
+        if (scoringFocus) {
+            const matchingLink = [...next.querySelectorAll('.score-mode-toggle a')]
+                .find(link => link.textContent === scoringFocus.textContent);
+            matchingLink?.focus({preventScroll: true});
+        }
         links.forEach((link, i) => {
             const tab = tabs.children[i];
-            tab.href = link.href;
+            tab.setAttribute('href', link.getAttribute('href'));
             tab.textContent = link.textContent;
             if (link.hasAttribute('aria-current')) tab.setAttribute('aria-current', 'page');
             else tab.removeAttribute('aria-current');
@@ -99,14 +109,14 @@ async function switchEdition(url, pushHistory) {
     }
 }
 
-tabs.addEventListener('click', event => {
-    const tab = event.target.closest('a');
-    if (!tab || event.button !== 0 || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
+board.addEventListener('click', event => {
+    const link = event.target.closest('.edition-tabs a, .score-mode-toggle a');
+    if (!link || event.button !== 0 || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
     event.preventDefault();
-    if (tab.hasAttribute('aria-current')) {
+    if (link.hasAttribute('aria-current')) {
         pendingRequest?.abort();
         return;
     }
-    switchEdition(new URL(tab.href), true);
+    switchBoard(new URL(link.href), true);
 });
-window.addEventListener('popstate', () => switchEdition(new URL(location.href), false));
+window.addEventListener('popstate', () => switchBoard(new URL(location.href), false));

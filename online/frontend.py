@@ -463,7 +463,7 @@ def rankings(db, query, *, top_ten=False):
             '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=4">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
             '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'
-            '<script src="/leaderboard.js?v=3" defer></script></div></section>')
+            '<script src="/leaderboard.js?v=4" defer></script></div></section>')
 
 
 def pilot_history(db, pilot, query):
