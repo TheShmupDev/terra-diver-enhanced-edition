@@ -86,16 +86,18 @@
  }
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -14,6 +14,18 @@
+@@ -14,6 +14,20 @@
 
  [game]
  save_slot = 1
-+no_slowdown = false
++prevent_arcade_slowdown = auto
++no_slowdown = auto
 +enhanced_bonus_step = true
 +enhanced_bonus_cap = true
 +enhanced_bomb_stock = true
-+enhanced_no_slowdown = false
-+enhanced_oubu = true
++enhanced_no_slowdown = auto
++enable_oubu = auto
++enhanced_oubu = auto
 +arcade_quick_boot = true
 +saturn_fast_loading = false
 +enhanced_saturn_music = true
@@ -103,5 +105,5 @@
 +arcade_saturn_music = false
 +arcade_saturn_bullets = false
  language = japanese
- saturn_oubu = false
- arcade_oubu = false
+ saturn_oubu = auto
+ arcade_oubu = auto

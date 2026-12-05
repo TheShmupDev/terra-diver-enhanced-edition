@@ -12,6 +12,7 @@
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
 #include "../src/desktop/rank_location.h"
+#include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
@@ -123,12 +124,11 @@ struct Wizard {
     int volume = 85;
     int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
-    bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
+    bool reduce_input_delay = true, preview_sprites = true;
     int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
-    int vsync = 0, reflex = 0, crt = 0, rank = 0;
+    int vsync = 0, reflex = 0, crt = 0, rank = int(terra_rank::default_display);
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
-    const char *rank_ids[4] = {"off", "number", "graph", "both"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
     static constexpr int saturn_x = 8, saturn_l = 11, saturn_r = 12, coin_binding = 13;

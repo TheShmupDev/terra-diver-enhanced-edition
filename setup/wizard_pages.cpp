@@ -1,5 +1,7 @@
 #include "wizard.h"
 #include "../src/game_language.h"
+#include "../src/gameplay_speed.h"
+#include "../src/oubu_setting.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
@@ -24,16 +26,13 @@ void Wizard::graphics_page() {
     const char *reflex_options[] = {"Off", "On", "Boost"};
     terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
-    if (has_saturn)
-        ImGui::Checkbox("Reduce input lag (Saturn)", &reduce_saturn_input_lag);
-    if (has_arcade)
-        ImGui::Checkbox("Reduce sprite lag (Arcade)", &reduce_arcade_sprite_lag);
-    if ((has_saturn && reduce_saturn_input_lag) || (has_arcade && reduce_arcade_sprite_lag))
-        ImGui::Checkbox("Preview combat sprites", &preview_sprites);
+    if (has_saturn || has_arcade) {
+        ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay);
+        if (reduce_input_delay) ImGui::Checkbox("Preview combat sprites", &preview_sprites);
+    }
 
     ImGui::Spacing();
-    const char *ranks[] = {"Off", "Number", "Graph", "Both"};
-    terra_menu::option_row("Rank HUD", rank, ranks);
+    terra_menu::option_row("Rank HUD", rank, terra_rank::display_names);
     terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
 }
 
@@ -107,16 +106,22 @@ void Wizard::game_settings_page() {
     if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
 
-    if (has_saturn || has_arcade)
-        option("Prevent arcade slowdown (Saturn and ST-V)", "no_slowdown", false);
+    if (has_saturn || has_arcade) {
+        bool no_slowdown = terra_speed_setting::from_settings(preferences.get("game", terra_speed_setting::key, ""),
+                                                             preferences.get("game", "no_slowdown", ""),
+                                                             preferences.get("game", "enhanced_no_slowdown", ""));
+        if (ImGui::Checkbox(terra_speed_setting::label, &no_slowdown))
+            save_preference("game", terra_speed_setting::key, no_slowdown ? "true" : "false");
+    }
 
-    ImGui::SeparatorText("Fourth ship (Obu)");
+    ImGui::SeparatorText("Fourth ship (Ōbu)");
     if (has_oubu) {
-        if (has_arcade) {
-            option("Enable in Enhanced Edition", "enhanced_oubu", true);
-            option("Enable in ST-V Arcade", "arcade_oubu", false);
-        }
-        if (has_saturn) option("Enable in Sega Saturn", "saturn_oubu", false);
+        bool enabled = terra_oubu::from_settings(preferences.get("game", terra_oubu::key, ""),
+                                               preferences.get("game", "saturn_oubu", ""),
+                                               preferences.get("game", "arcade_oubu", ""),
+                                               preferences.get("game", "enhanced_oubu", ""));
+        if (ImGui::Checkbox(terra_oubu::label, &enabled))
+            save_preference("game", terra_oubu::key, enabled ? "true" : "false");
     } else if (button("Install Obu…")) {
         show_page(Page::Files);
     }
@@ -136,9 +141,8 @@ void Wizard::game_settings_page() {
             }
             option(item.label, item.key, item.initial);
         }
-        option("Prevent arcade slowdown", "enhanced_no_slowdown", false);
 
-        ImGui::SeparatorText("Bug fixes");
+        ImGui::SeparatorText("Bug fixes (Enhanced Edition only)");
         for (const auto& item : enhanced::options) {
             if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
         }

@@ -6,6 +6,7 @@
 #include "../session_action.h"
 #include "window_mode.h"
 #include "picture_scale.h"
+#include "input_delay.h"
 
 namespace terra_window {
 Mode current() {
@@ -57,18 +58,17 @@ static void set_sprite_preview(bool enabled) {
     g_settings.set("display", "preview_sprites", enabled ? "true" : "false");
     host_settings_save();
 }
-#ifdef TERRA_STV
-static constexpr const char* early_sprite_setting = "arcade_early_sprites";
-static constexpr const char* early_lag_label = "Reduce sprite lag";
-#else
-static constexpr const char* early_sprite_setting = "early_sprites";
-static constexpr const char* early_lag_label = "Reduce input lag";
-#endif
-static const char* speed_setting() { return enhanced::active ? "enhanced_no_slowdown" : "no_slowdown"; }
-
+static constexpr const auto& early_lag_label = terra_input_delay::label;
+static bool configured_input_delay(const Settings& settings) {
+    return terra_input_delay::from_settings(settings.get("display", terra_input_delay::key),
+                                            settings.get("display", "early_sprites"),
+                                            settings.get("display", "arcade_early_sprites"));
+}
 static void load_gameplay_speed(const Settings& settings) {
     using namespace terra_replay;
-    const bool configured = settings.flag("game", speed_setting());
+    const bool configured = terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
+                                                              settings.get("game", "no_slowdown"),
+                                                              settings.get("game", "enhanced_no_slowdown"));
     if (mode == Mode::Record) tape.no_slowdown = configured;
     terra_timing::no_slowdown = mode == Mode::Play ? tape.no_slowdown : configured;
 }
@@ -94,7 +94,7 @@ static void set_early_sprites(bool enabled) {
         return;
     }
     terra_early_sprites = enabled;
-    g_settings.set("display", early_sprite_setting, enabled ? "true" : "false");
+    g_settings.set("display", terra_input_delay::key, enabled ? "true" : "false");
     host_settings_save();
 }
 static terra_picture::Mode picture_scale;
@@ -135,7 +135,7 @@ static bool set_vsync(int index) {
 static void setup_display_modes() {
     active_crt = mode_index(crt_values, g_settings.get("display", "crt_filter"));
     picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
-    terra_early_sprites = replay_lag_setting(g_settings.flag("display", early_sprite_setting));
+    terra_early_sprites = replay_lag_setting(configured_input_delay(g_settings));
     terra_preview_sprites = g_settings.flag("display", "preview_sprites");
     adaptive_vsync = SDL_SetRenderVSync(g_ren, SDL_RENDERER_VSYNC_ADAPTIVE);
     int requested = mode_index(vsync_values, g_settings.get("display", "vsync"));

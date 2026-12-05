@@ -59,7 +59,7 @@
      case M_CRT: return "TV filter";
      case M_RANK: return "Show difficulty";
 +    case M_RANK_LOCATION: return "Rank HUD location";
-     case M_OUBU: return "Fourth ship (Obu)";
+     case M_OUBU: return terra_oubu::label;
      case M_LANGUAGE: return "Language (restart required)";
 @@ -774,6 +787,9 @@
      case M_REFLEX: return "NVIDIA Reflex";

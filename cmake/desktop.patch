@@ -1,13 +1,13 @@
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -12,8 +12,35 @@
+@@ -12,8 +12,36 @@
  ; back, or the whole file to have it written again. --fullscreen and --scale on the command line
  ; win over this file.
 
 +[game]
 +language = japanese
-+saturn_oubu = false
-+arcade_oubu = false
++saturn_oubu = auto
++arcade_oubu = auto
 +
 +[online]
 +leaderboards = false
@@ -17,12 +17,13 @@
 +board_name =
 +
  [display]
-+rank_hud = off
++rank_hud = both
 +rank_hud_location = bottom-left
 +; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
 +vsync = off
 +reflex = off
-+; Reduce input lag: show completed sprites early and sample digital pads at the Saturn combat read.
++; Reduce input delay for all editions; auto honours the two pre-existing switches.
++reduce_input_delay = auto
 +early_sprites = true
 +arcade_early_sprites = true
 +preview_sprites = true
@@ -46,7 +47,7 @@
 +    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
 +    {"language", {"japanese", "raizing", "english"}},
 +    {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
-+    {"rank_hud", {"off", "number", "graph", "both"}},
++    {"rank_hud", {"off", "number", "graph", "both"}}, {"reduce_input_delay", {"auto", "true", "false"}}, {"prevent_arcade_slowdown", {"auto", "true", "false"}}, {"enable_oubu", {"auto", "true", "false"}},
      {"controls", {"auto", "on", "off"}}, {"style", {"western", "japanese"}}};
 
  // The range a number may take, by key.
@@ -511,7 +512,7 @@
 +            if (found) settings.read(text, problems);
 +        }
 +        load_game_language(settings);
-+        terra_early_sprites = replay_lag_setting(settings.flag("display", early_sprite_setting));
++        terra_early_sprites = replay_lag_setting(configured_input_delay(settings));
 +        terra_preview_sprites = settings.flag("display", "preview_sprites");
 +        return true;
 +    }
@@ -701,7 +702,7 @@
 +    case M_PREVIEW_SPRITES: return "Preview combat sprites";
 +    case M_CRT: return "TV filter";
 +    case M_RANK: return "Show difficulty";
-+    case M_OUBU: return "Fourth ship (Obu)";
++    case M_OUBU: return terra_oubu::label;
 +    case M_LANGUAGE: return "Next game language";
 +    case M_PICTURE_SCALE: return "Picture size";
 +    case M_VSYNC: return "Screen sync";

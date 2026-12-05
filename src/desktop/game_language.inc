@@ -1,4 +1,5 @@
 #include "stv/enhanced_options.h"
+#include "oubu_setting.h"
 
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
@@ -173,7 +174,9 @@ static void load_game_language(const Settings& settings) {
     enhanced::single_step = enhanced::active && rule(BonusStep, "enhanced_bonus_step");
     enhanced::cap_bonus = enhanced::active && rule(BonusCap, "enhanced_bonus_cap");
     enhanced::extend_stock = enhanced::active && rule(BombStock, "enhanced_bomb_stock");
-    roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
+    roster::set(mode == Mode::Play ? tape.four_ships :
+        terra_oubu::from_settings(settings.get("game", terra_oubu::key), settings.get("game", "saturn_oubu"),
+                                  settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     boot_language = terra_language::from_setting(settings.get("game", "language"));
     terra_language::active = boot_language;
@@ -217,7 +220,7 @@ static void set_oubu(bool enabled) {
         host_notify("Replay roster is fixed", "Change the ship lineup outside a recording or playback.");
         return;
     }
-    auto key = roster::setting();
+    const auto* key = terra_oubu::key;
     auto previous = g_settings.get("game", key);
     g_settings.set("game", key, enabled ? "true" : "false");
     if (host_settings_save()) roster::set(enabled);

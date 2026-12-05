@@ -45,7 +45,7 @@
          }
 +        load_audio_mix(settings);
          load_game_language(settings);
-         terra_early_sprites = replay_lag_setting(settings.flag("display", early_sprite_setting));
+         terra_early_sprites = replay_lag_setting(configured_input_delay(settings));
          terra_preview_sprites = settings.flag("display", "preview_sprites");
          return true;
      }
@@ -160,7 +160,7 @@
 -    case M_RANK_LOCATION: return "Rank HUD location";
 +    case M_RANK: return "Rank HUD";
 +    case M_RANK_LOCATION: return "Rank HUD position";
-     case M_OUBU: return "Fourth ship (Obu)";
+     case M_OUBU: return terra_oubu::label;
 -    case M_LANGUAGE: return "Language (restart required)";
 +    case M_LANGUAGE: return "Game language";
      case M_PICTURE_SCALE: return "Picture size";
@@ -635,7 +635,7 @@
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -28,7 +28,6 @@
- arcade_oubu = false
+ arcade_oubu = auto
 
  [online]
 -leaderboards = false
