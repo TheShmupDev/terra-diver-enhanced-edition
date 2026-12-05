@@ -29,6 +29,7 @@ struct Board {
 };
 static Board boards[std::size(edition_keys)][std::size(ship_keys)][std::size(timing_keys)][9][std::size(fixes_keys)];
 static int edition = 0, ship = 0, timing = 0, difficulty = 0, fixes = 0;
+static bool fixes_help = false;
 static SDL_Process* process = nullptr;
 static Board* fetching = nullptr;
 
@@ -129,12 +130,13 @@ static bool handle(const SDL_Event& event) {
             if (y >= 0 && y < 31 && x > 335) action = 1;
             if (y >= 31 && y < 52) action = x < 224 ? 2 : 3;
             if (y >= 52 && y < 73) action = x < 224 ? 5 : 6;
-            if (y >= 73 && y < 93) action = 7;
+            if (y >= 73 && y < 93) action = x < 224 ? 7 : 8;
         }
     } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         if (pause_board_open && event.key.scancode == SDL_SCANCODE_ESCAPE) action = 1;
         if (event.key.scancode == SDL_SCANCODE_F5) action = 6;
         if (event.key.scancode == SDL_SCANCODE_F6) action = 7;
+        if (event.key.scancode == SDL_SCANCODE_F1) action = 8;
         if (event.key.scancode == SDL_SCANCODE_TAB) action = 1;
         if (event.key.scancode == SDL_SCANCODE_F3) action = 2;
         if (event.key.scancode == SDL_SCANCODE_F4) action = 3;
@@ -145,6 +147,7 @@ static bool handle(const SDL_Event& event) {
             event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK)) action = 1;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH) action = 6;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_WEST) action = 7;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK) action = 8;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) action = 1;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) action = 2;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) action = 3;
@@ -160,7 +163,8 @@ static bool handle(const SDL_Event& event) {
     if (!action) return false;
     if (action == 1) {
         // The shortcut is momentary on the score screen. In the pause menu it dismisses the board.
-        pause_board_open = false;
+        if (fixes_help) fixes_help = false;
+        else pause_board_open = false;
         return true;
     }
     if (!pause_board_open && !scores_held()) return false;
@@ -168,6 +172,7 @@ static bool handle(const SDL_Event& event) {
     if (action == 3) ship = (ship + 1) % std::size(ship_keys);
     if (action == 6) difficulty = (difficulty + 1) % 9;
     if (action == 7) fixes = (fixes + 1) % std::size(fixes_keys);
+    fixes_help = action == 8 && !fixes_help;
     if (action == 4) timing = (timing + std::size(timing_keys) - 1) % std::size(timing_keys);
     if (action == 5) timing = (timing + 1) % std::size(timing_keys);
     return true;
@@ -262,6 +267,16 @@ static void draw() {
     label(16,63,11,std::string("< > Slowdown: ") + timing_labels[timing],accent,true);
     label(228,63,11,std::string("F5 / Y: Difficulty ") + (difficulty ? std::to_string(difficulty) : "All"),accent,true);
     label(16,83,11,std::string("F6 / X: Scoring fixes ") + fixes_labels[fixes],accent,true);
+    label(228,83,11,"F1 / L3: About scoring fixes",accent,true);
+    if (fixes_help) {
+        label(16,125,15,"What are scoring fixes?",ink,true);
+        label(16,151,12,"Restores the skipped bomb bonus steps,",ink);
+        label(16,169,12,"caps each bonus at 32,000, and lets you carry",ink);
+        label(16,187,12,"more than seven bombs.",ink);
+        if (edition == 0) label(16,214,11,"Some older Arcade runs used only a subset.",muted);
+        label(16,280,10,"F1 / L3: Back to scores",muted);
+        return;
+    }
     constexpr float header = 103;
     label(16,header,10,"RANK",muted); label(58,header,10,"PILOT",muted);
     label(232,header,10,"SHIP / SETUP",muted);

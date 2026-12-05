@@ -67,6 +67,13 @@
 .score-mode-toggle a[aria-current="page"] { background: var(--link); color: var(--surface); }
 .score-mode-toggle a:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
 .scoring-mode-label { display: inline; }
+.scoring-help { position: relative; }
+.scoring-help summary { cursor: pointer; color: var(--link); padding: .3rem; }
+.scoring-help summary:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
+.scoring-help p {
+    margin: .35rem 0; max-width: 26rem; padding: .5rem;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
 
 .board-difficulty label { font-weight: bold; }
 .board-difficulty select { max-width: 100%; padding: .35rem; font: inherit; font-weight: normal; }

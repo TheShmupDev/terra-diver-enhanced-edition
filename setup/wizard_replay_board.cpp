@@ -21,6 +21,15 @@ static bool scoring_control(int& mode) {
             changed = true;
         }
     }
+    ImGui::SameLine();
+    if (button("What are scoring fixes?", false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring fixes");
+    if (ImGui::BeginPopup("Leaderboard scoring fixes")) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 23);
+        ImGui::TextUnformatted("Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.");
+        ImGui::TextUnformatted("Some older Arcade runs used only a subset.");
+        ImGui::PopTextWrapPos();
+        ImGui::EndPopup();
+    }
     return changed;
 }
 

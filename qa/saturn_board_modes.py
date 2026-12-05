@@ -65,6 +65,8 @@ def main():
     for compact in (False, True):
         page = frontend.rankings(db, "edition=saturn&difficulty=all", top_ten=compact)
         assert 'aria-label="Scoring fixes"' in page and "a-stock" in page and "a-fixed" not in page
+        assert '<summary>What are scoring fixes?</summary>' in page and "caps each bonus at 32,000" in page
+        assert "Some older Arcade runs" not in page
         page = frontend.rankings(db, "edition=saturn&scoring_fixes=on&verification=verified", top_ten=compact)
         assert 'aria-current="page">On</a>' in page and "a-stock" not in page and "a-fixed" in page
         assert 'name="scoring_fixes" value="on"' in page
@@ -72,6 +74,7 @@ def main():
         assert "legacy-zero" in page and "legacy-partial" not in page and ">Arcade (" in page
         page = frontend.rankings(db, "edition=enhanced", top_ten=compact)
         assert "legacy-zero" not in page and "legacy-partial" in page and "Scoring fixes on (partial): bonus step fix" in page
+        assert "Some older Arcade runs" in page
     history = frontend.pilot_history(db, {"id":"Pilot A","name":"Pilot A"}, "")
     assert "Scoring fixes on" in history and "Scoring fixes off" in history and "1,000" in history
     print("Merged Arcade and Saturn groups, exact-mask positions, old launcher compatibility and new board filters passed.")

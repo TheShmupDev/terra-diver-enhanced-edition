@@ -368,7 +368,10 @@ def rankings(db, query, *, top_ten=False):
         current = ' aria-current="page"' if scoring_fixes == key else ""
         mode_links.append(f'<a href="{url(mode=key)}"{current}>{name}</a>')
     mode_control = ('<nav class="score-mode-toggle" aria-label="Scoring fixes"><span>Scoring fixes</span>'
-                    + "".join(mode_links) + '</nav>')
+                    + "".join(mode_links) + '</nav>'
+                    '<details class="scoring-help"><summary>What are scoring fixes?</summary>'
+                    '<p>Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.'
+                    + (' Some older Arcade runs used only a subset.' if version == "arcade" else '') + '</p></details>')
     levels = {"all": "All levels", **{n: difficulty_label(int(n), EDITION_FLAGS[version]) for n in DIFFICULTY_LEVELS}}
     level_options = "".join(
         f'<option value="{n}"{" selected" if n == difficulty else ""}>{label} ({level_counts.get(n, 0):,})</option>'
@@ -457,7 +460,7 @@ def rankings(db, query, *, top_ten=False):
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
     size = "compact" if max(counts) <= 1 else "regular"
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
-            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=3">' + tab_bar
+            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=4">' + tab_bar
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
             '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'
             '<script src="/leaderboard.js?v=3" defer></script></div></section>')
