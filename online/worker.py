@@ -45,6 +45,18 @@ def replay_engine(arcade, enhanced, version):
     return BIN / ("TerraDiverEnhanced" if enhanced else engine)
 
 
+SHIP_LIBRARY_FILES = ("oubu.bin", "oubu-web.bin", "oubu-select.bin")
+
+
+def ship_library(media, enhanced):
+    # The modern roster loader is shared across editions. Use one current
+    # import so an older ST-V copy cannot shadow the fixed selection asset.
+    shared = media / "enhanced-oubu"
+    if enhanced or all((shared / name).is_file() for name in SHIP_LIBRARY_FILES):
+        return shared
+    return media / "stv"
+
+
 def verify(job, data, work):
     digest = hashlib.sha256(b"ranked\0" if job["ranked"] else b"")
     digest.update(data)
@@ -70,7 +82,7 @@ def verify(job, data, work):
                 raise ValueError("Saturn data track missing from verifier media")
             command.extend(["--saturn-data", cue.parent / track[1]])
     if oubu or job["flags"] & 16:
-        command.extend(["--ship-library", MEDIA / ("enhanced-oubu" if enhanced else "stv")])
+        command.extend(["--ship-library", ship_library(MEDIA, enhanced)])
     if oubu:
         command.append("--oubu")
         if not arcade:
