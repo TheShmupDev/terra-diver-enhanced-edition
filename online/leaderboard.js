@@ -2,7 +2,9 @@ function setupControls(content) {
     const difficulty = content.querySelector('.board-difficulty');
     if (difficulty) {
         difficulty.querySelector('button').hidden = true;
-        difficulty.elements.difficulty.addEventListener('change', () => difficulty.requestSubmit());
+        for (const choice of difficulty.querySelectorAll('select')) {
+            choice.addEventListener('change', () => difficulty.requestSubmit());
+        }
     }
 
     const filterDialog = content.querySelector('#board-filter-dialog');

@@ -59,6 +59,15 @@
     gap: .4rem .65rem;
 }
 .board-toolbar { margin-bottom: .55rem; }
+.score-mode-toggle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-weight: bold; }
+.score-mode-toggle a {
+    display: inline-block; padding: .3rem .55rem; border: 1px solid var(--line);
+    color: var(--link); text-decoration: none;
+}
+.score-mode-toggle a[aria-current="page"] { background: var(--link); color: var(--surface); }
+.score-mode-toggle a:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
+.scoring-mode-label { display: inline; }
+
 .board-difficulty label { font-weight: bold; }
 .board-difficulty select { max-width: 100%; padding: .35rem; font: inherit; font-weight: normal; }
 .board-difficulty select:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
