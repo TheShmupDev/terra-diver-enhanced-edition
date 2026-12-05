@@ -126,8 +126,8 @@ if(SDL3_FOUND)
     target_sources(saturn_host PRIVATE ${crt_sources}
         "${board_src}/replay_board.cpp" "${board_src}/replay_transport.cpp"
         "${board_src}/system_curl.cpp" "${board_src}/preferences.cpp")
-    option(TERRA_EXPERIMENTAL_D3D11_CRT "Build the unreleased full-quality D3D11 CRT prototypes" OFF)
-    if(WIN32 AND TERRA_EXPERIMENTAL_D3D11_CRT)
+    option(TERRA_D3D11_CRT "Build full-quality Direct3D 11 CRT shaders on Windows" ON)
+    if(WIN32 AND TERRA_D3D11_CRT)
         set(gpu_crt_sources)
         set(gpu_crt_defs)
         foreach(filter lottes royale)

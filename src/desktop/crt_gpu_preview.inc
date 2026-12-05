@@ -1,5 +1,4 @@
-// Experimental native interop for the desktop host. The release build does
-// not define either shader back end until it has passed native A/B validation.
+// Full-quality Direct3D 11 CRT interop for the desktop host.
 #include "crt_gpu_present.h"
 #include <d3d11.h>
 #if defined(TERRA_HAVE_LOTTES_D3D11)
@@ -38,8 +37,8 @@ struct CrtGpuPreview {
 
     bool draw(SDL_Renderer* renderer, int requested, const uint32_t* source, int source_w, int source_h,
               const SDL_FRect& rect, bool dirty) {
-        const char* experimental = SDL_getenv("TERRA_EXPERIMENTAL_D3D11_CRT");
-        if (!experimental || std::strcmp(experimental, "1") != 0) return false;
+        const char* gpu_override = SDL_getenv("TERRA_CRT_GPU");
+        if (gpu_override && std::strcmp(gpu_override, "0") == 0) return false;
         auto* current = static_cast<ID3D11Device*>(crt::GpuPresentation::d3d11_device(renderer));
         if (!current) return false;
         if (device != current) { clear(); device = current; }
