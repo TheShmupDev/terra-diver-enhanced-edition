@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from stv_award_writes import awards, compare_awards
-from stv_player_score import native_credit
+from stv_player_score import Pilot, SESSION_PROBES, native_credit
 
 
 FIXTURES = Path(__file__).resolve().parent / 'stock-score-replays'
@@ -30,8 +30,10 @@ def reference_pictures(ledgers, refreshes):
     return pictures
 
 
-def compare_refreshes(trace, case):
+def compare_refreshes(trace, case, *, player_state=False):
     names = ('scene', 'score', 'stage', 'tick', 'ships')
+    if player_state:
+        names += (*Pilot._fields, *SESSION_PROBES)
     compared = 0
     different = 0
     first_difference = None
@@ -41,7 +43,7 @@ def compare_refreshes(trace, case):
             for row in csv.DictReader(ledger):
                 refresh += 1
                 fields = trace.readline().split()
-                if (len(fields) != 6 or int(fields[0]) != refresh
+                if (len(fields) != len(names) + 1 or int(fields[0]) != refresh
                         or int(row['refresh']) != refresh):
                     raise ValueError(f'Incomplete or out-of-order comparison at refresh {refresh}.')
                 if refresh < case['first_play']:
@@ -93,13 +95,14 @@ def check_credit(binary, cartridge, case, edition):
             refreshes.extend(case.get('picture_refreshes', ()))
             pictures = reference_pictures(tuple(case['picture_ledgers']), tuple(refreshes))
         credit = native_credit(binary, cartridge, replay, fields, folder,
-                               enhanced=edition == 'enhanced', award_log=log, picture_fields=pictures)
+                               enhanced=edition == 'enhanced', award_log=log, picture_fields=pictures,
+                               trace_player_state=bool(case.get('picture_ledgers')))
         different = [refresh for refresh, expected in pictures.items()
                      if picture_signature(folder / f'shot-{refresh}.png') != expected]
         timing = None
         if case.get('picture_ledgers'):
             with (folder / 'credit.trace').open() as trace:
-                timing = compare_refreshes(trace, case)
+                timing = compare_refreshes(trace, case, player_state=True)
         with log.open() as stores, (folder / 'credit.trace').open() as trace:
             comparison = compare_awards(original, list(awards(stores, trace)))
 

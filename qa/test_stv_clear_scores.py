@@ -38,6 +38,25 @@ class RefreshTimingTests(unittest.TestCase):
         result = stv_clear_scores.compare_refreshes(StringIO(self.trace), self.case)
         self.assertEqual(result, dict(compared=3, differing_refreshes=0, first_difference=None))
 
+    def test_player_drift_fails_even_when_every_score_matches(self):
+        path = stv_clear_scores.FIXTURES / 'game.gz'
+        with gzip.open(path, 'rt') as stream:
+            header, *rows = stream.read().splitlines()
+        with gzip.open(path, 'wt') as stream:
+            stream.write(header + ',pad,x,y,lives,bombs,rank,rng,player_flags,live_players,difficulty\n')
+            for row in rows:
+                stream.write(row + ',1,2,3,4,5,6,7,8,9,10\n')
+        trace = ''.join(row + ' 01 02 03 04 05 06 07 08 09 0a\n' for row in self.trace.splitlines())
+        def compare(value):
+            return stv_clear_scores.compare_refreshes(StringIO(value), self.case, player_state=True)
+
+        self.assertEqual(compare(trace)['differing_refreshes'], 0)
+        drift = trace.replace('0100 01 02 03 04 05 06 07', '0100 01 02 03 04 05 06 0f', 1)
+        self.assertEqual(compare(drift)['first_difference'],
+                         dict(refresh=2, fields=dict(rng=dict(original=7, desktop=15))))
+        with self.assertRaises(ValueError):
+            compare(self.trace)
+
     def test_requires_complete_trace_on_the_same_refresh(self):
         for trace in (''.join(self.trace.splitlines(keepends=True)[:-1]), self.trace.replace('\n3 ', '\n2 '),
                       self.trace + '5 0000 0000 0000 0000 0000\n'):

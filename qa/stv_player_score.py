@@ -30,6 +30,8 @@ class Pilot(NamedTuple):
 # JUET player 1. The two coordinates are raw 16.16 fixed-point words.
 PILOT_PROBES = ((0x060BDA1C, 2), (0x060BD9CC, 4), (0x060BD9D0, 4),
                 (0x060BDA28, 1), (0x060BDA2A, 1), (0x0608DBA4, 4), (0x06078834, 4))
+SESSION_PROBES = {'player_flags': (0x060BD9A1, 1), 'live_players': (0x060BD9C0, 2),
+                  'difficulty': (0x0608DBB8, 4)}
 
 
 class Sample(NamedTuple):
@@ -122,10 +124,12 @@ class Credit:
 
 
 def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, inspect_stage=None,
-                  picture_fields=(), award_log=None):
+                  picture_fields=(), award_log=None, trace_player_state=False):
     ranges = ['0608DA80:2', '060BDA30:4', '0608DB98:4', '060BD9A8:4', '060BD9F6:2']
-    if inspect_stage:
+    if inspect_stage or trace_player_state:
         ranges.extend(f'{address:08X}:{width}' for address, width in PILOT_PROBES)
+    if trace_player_state:
+        ranges.extend(f'{address:08X}:{width}' for address, width in SESSION_PROBES.values())
     marker = folder / f'shot-{fields}.png'
     requested = {fields, *picture_fields}
     shots = 'all' if len(requested) == fields and min(requested) == 1 else ','.join(map(str, sorted(requested)))
@@ -154,7 +158,8 @@ def native_credit(binary, cartridge, replay, fields, folder, *, enhanced=False, 
                 raise ValueError(f'Invalid desktop field-end trace at refresh {sampled + 1}.')
             sampled += 1
             scene, score, stage, tick, ships, *pilot = (int(x, 16) for x in state)
-            sample = Sample(sampled, scene, score, stage, tick, ships, Pilot(*pilot) if pilot else None)
+            sample = Sample(sampled, scene, score, stage, tick, ships,
+                            Pilot(*pilot[:len(PILOT_PROBES)]) if pilot else None)
             credit.observe(sample)
             if sampled in picture_fields:
                 credit.picture_samples[sampled] = sample

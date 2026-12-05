@@ -94,11 +94,10 @@ static void check_credits_backdrop() {
     const auto start = clocks;
     scu_write(0xa4, 0, 4);
     start_transfer();
-    // Two groups of 31 longwords each cross one SDRAM refresh. The last
-    // longword takes two clocks, and both halves are visible on the B bus.
-    std::vector<uint64_t> expected(62, start + 66);
-    expected.insert(expected.end(), 62, start + 132);
-    expected.insert(expected.end(), 2, start + 134);
+    // The first SCU visit ends at clock 127. Two SDRAM refreshes add
+    // eight clocks to the complete 126-halfword transfer.
+    std::vector<uint64_t> expected(123, start + 127);
+    expected.resize(bytes / 2, start + 134);
     check(write_times == expected, "credits backdrop lost its partial writes or completion time");
     check(scu_read(0xa4, 4) & (1u << IRQ_DMA0), "credits backdrop missed its completion interrupt");
 }
