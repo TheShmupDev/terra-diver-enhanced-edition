@@ -78,8 +78,9 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                 tape = read(destination);
                 if (tape.four_ships && !roster::available) throw std::runtime_error("Import your PS1 disc on the Files tab to watch this Ōbu replay.");
                 // Enhanced can play stock arcade inputs using the rules stored in the tape.
-                if (tape.arcade != arcade || tape.oubu != oubu || (tape.enhanced && !enhanced::active))
+                if (tape.arcade != arcade || tape.oubu != oubu || (tape.enhanced && !enhanced::active && !enhanced::unified_arcade))
                     throw std::runtime_error("This replay needs the matching edition and Oubu ship setting.");
+                if (enhanced::unified_arcade) enhanced::active = tape.enhanced;
             } else {
                 tape.arcade = arcade;
                 tape.oubu = oubu;

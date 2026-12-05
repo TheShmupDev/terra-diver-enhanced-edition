@@ -134,16 +134,20 @@ def compare(layout, ship, core_path, bios, original, binary, media):
           flush=True)
 
 
+def fixed_saturn_args(media, ship, folder):
+    options = Path(folder) / 'fixed.ini'
+    args = native_replay_args(media, ship)
+    settings = args.index('--settings') + 1
+    stock = Path(args[settings]).read_text()
+    options.write_text(stock.replace('[game]', '[game]\nscoring_fixes = true', 1)
+                       if '[game]' in stock else stock + '\n[game]\nscoring_fixes = true\n')
+    args[settings] = str(options)
+    return args
+
+
 def verify_saturn_fixes(ship, binary, media):
     with TemporaryDirectory() as folder:
-        options = Path(folder) / 'fixed.ini'
-        args = native_replay_args(media, ship)
-        settings = args.index('--settings') + 1
-        stock = Path(args[settings]).read_text()
-        # Same reference settings, with this one Saturn-only feature opted in.
-        options.write_text(stock.replace('[game]', '[game]\nsaturn_bomb_fixes = true', 1)
-                           if '[game]' in stock else stock + '\n[game]\nsaturn_bomb_fixes = true\n')
-        args[settings] = str(options)
+        args = fixed_saturn_args(media, ship, folder)
         with agent.start(str(binary), args, folder) as game:
             game.step(2600 - game.vblank)
             actual = capture(SATURN, ship, game, game.step, game.pad)
@@ -163,6 +167,62 @@ def verify_saturn_fixes(ship, binary, media):
           flush=True)
 
 
+def verify_saturn_reserve(binary, media):
+    with TemporaryDirectory() as folder:
+        args = fixed_saturn_args(media, 1, folder)
+        args[args.index('--save') + 1] = str(Path(folder) / 'test-profile')
+        layout = SATURN
+        with agent.start(str(binary), args, folder) as game:
+            for _ in range(5600):
+                game.step()
+                if game.read32(layout.tick) == 120 and game.read32(layout.player + 4) == layout.callback:
+                    break
+            else:
+                raise AssertionError('never entered Stage 1')
+            callback = layout.player + 4
+            game.write(layout.player + 0x70, bytes(2))
+            game.write(layout.stock, bytes([9]))
+            game.write(layout.tier, bytes(1))
+            game.write(callback, layout.pickup.to_bytes(4, 'big'))
+            tick = game.read32(layout.tick)
+            while game.read32(layout.tick) < tick + 2:
+                game.step()
+            game.write(callback, layout.callback.to_bytes(4, 'big'))
+            # Two real extra pickups above the display limit, so we have 11.
+            assert game._ask('player-state save 3') == 'ok'
+            game.step(30)
+            saved = game.vblank
+
+            def spend_four():
+                # Use normal presses and follow the guest's actual spent-bombs
+                # counter. Clear only collision as this is a stock test.
+                used = 0x060c55b0
+                stock = []
+                for _ in range(4):
+                    before = game.read(used, 1)
+                    for _ in range(200):
+                        game.write(layout.player + 0x9a, b'\x02')
+                        game.pad('B')
+                        game.step(2)
+                        game.pad('')
+                        game.step(2)
+                        if game.read(used, 1) != before:
+                            stock.append(game.read(layout.stock, 1)[0])
+                            break
+                    else:
+                        raise AssertionError('no actual bomb activated')
+                return stock
+
+            first = spend_four()
+            assert first == [9, 9, 8, 7], first
+            assert game._ask('player-state load 3') == 'ok'
+            assert game.step() < saved
+            game.step(saved - game.vblank)
+            restored = spend_four()
+            assert restored == first, restored
+    print('Saturn fixes reserve: 11 bombs spent down to seven, exact after save and load.', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'saturn_bios', 'cue', 'saturn_binary', 'stv_bios', 'stv_rom', 'cartridge', 'stv_binary'):
@@ -170,6 +230,7 @@ if __name__ == '__main__':
     parser.add_argument('--ship', type=int, choices=(1, 2, 3))
     parser.add_argument('--saturn-only', action='store_true')
     args = parser.parse_args()
+    verify_saturn_reserve(args.saturn_binary, args.cue)
     for pilot in ([args.ship] if args.ship else (1, 2, 3)):
         compare(SATURN, pilot, args.core, args.saturn_bios, args.cue, args.saturn_binary, args.cue)
         compare(STV, pilot, args.core, args.stv_bios, args.stv_rom, args.stv_binary, args.cartridge)

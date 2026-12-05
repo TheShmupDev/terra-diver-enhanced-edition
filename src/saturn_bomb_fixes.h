@@ -2,8 +2,6 @@
 #include "stv/enhanced.h"
 
 namespace saturn_bombs {
-inline constexpr char key[] = "saturn_bomb_fixes";
-inline constexpr char label[] = "Saturn bomb fixes";
 inline constexpr uint32_t stock_address = 0x060c55ae;
 
 inline void collect_surplus(uint32_t address, uint32_t& stock) {

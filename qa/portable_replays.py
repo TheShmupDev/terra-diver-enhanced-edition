@@ -6,14 +6,18 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False):
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False, unified_arcade=None):
     tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
     if saturn_fixes:
         tape = work / 'saturn-fixes.tdr'
     if stv_media:
         tape = work / f"arcade-media-{stv_media}.tdr"
+    if unified_arcade is not None:
+        tape = work / f'unified-{unified_arcade}-media-{stv_media}.tdr'
     command = [engine, '--cartridge' if arcade else '--cue', media, '--headless']
-    if enhanced:
+    if unified_arcade is not None:
+        command.append('--unified-arcade')
+    elif enhanced:
         command.append('--enhanced')
     if stv_media & 16:
         command.extend(['--saturn-data', track])
@@ -30,8 +34,10 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             if arcade else '1450:START,1460:,1670:START,1680:,1850:A,1860:,2050:A,2060:,2290:A,2300:,3000:RIGHT+A,3060:A')
     results = []
     actions = ['record', 'play']
-    if arcade and not enhanced and not oubu:
+    if arcade and not enhanced and not oubu and unified_arcade is None:
         actions.append('enhanced-play')
+    if enhanced:
+        actions.append('unified-play')
     for action in actions:
         folder = work / (tape.stem + '-' + action)
         folder.mkdir()
@@ -41,16 +47,30 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action != 'record':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
+        if unified_arcade is not None:
+            if action == 'record':
+                settings.write_text('[game]\nlanguage = english\nno_slowdown = true\n'
+                                    f'scoring_fixes = {str(bool(unified_arcade)).lower()}\n'
+                                    + ('' if unified_arcade == 7 else
+                                       'enhanced_bonus_step = false\nenhanced_bonus_cap = false\n')
+                                    + '[display]\nearly_sprites = false\n')
+            else:
+                setting = not unified_arcade
+                settings.write_text('[game]\n'
+                                    f'scoring_fixes = {str(setting).lower()}\n[display]\nearly_sprites = true\n')
         if not arcade:
             # Prove playback takes its scoring rules from the tape in both directions.
             setting = saturn_fixes == (action == 'record')
             settings.write_text(settings.read_text().replace('[display]',
-                                f'saturn_bomb_fixes = {str(setting).lower()}\n[display]'))
+                                f'scoring_fixes = {str(setting).lower()}\n[display]'))
         args = [*command, '--settings', settings, '--out', folder, '--shot', '5400',
                 '--peek', f'{score}:4,{difficulty_word}',
                 '--record-replay' if action == 'record' else '--play-replay', tape]
         if action == 'enhanced-play':
             args.append('--enhanced')
+        if action == 'unified-play':
+            args.remove('--enhanced')
+            args.append('--unified-arcade')
         if action == 'record':
             if stv_media:
                 text = settings.read_text()
@@ -76,8 +96,12 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
     assert data[5] & 32, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
     assert data[5] & 128, "Scripted recordings must stay local"
-    assert data[4] == (2 if enhanced else 3 if stv_media else 4 if saturn_fixes else 1) and bool(data[5] & 64) == enhanced
-    if stv_media:
+    stored_enhanced = enhanced or bool(unified_arcade)
+    assert data[4] == (2 if stored_enhanced else 3 if stv_media else 4 if saturn_fixes else 1)
+    assert bool(data[5] & 64) == stored_enhanced
+    if unified_arcade:
+        assert data[10] == (unified_arcade | stv_media)
+    elif stv_media:
         assert data[10] == stv_media
     if saturn_fixes:
         assert data[10] == 7 and not data[5] & (1 | 64)
@@ -93,7 +117,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             assert rejected.returncode == 2 and b'Invalid replay options' in rejected.stderr
     if enhanced:
         assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'
-    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if enhanced or stv_media or saturn_fixes else 10, len(data) - 4, 9)), 'P2 was not recorded'
+    assert any(data[i + 6:i + 8] != b'\0\0' for i in range(11 if stored_enhanced or stv_media or saturn_fixes else 10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'
     assert not list(work.glob('personal-save.*'))
     damaged = work / 'damaged.tdr'
@@ -112,6 +136,8 @@ if __name__ == '__main__':
                         help='Also test the three optional ST-V media combinations')
     parser.add_argument('--saturn-only', action='store_true',
                         help='Test stock and bomb-fixed Saturn without running ST-V scenarios')
+    parser.add_argument('--unified-arcade', action='store_true',
+                        help='Also verify shared-off, full and partial Arcade scoring settings')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -125,6 +151,14 @@ if __name__ == '__main__':
                 assert verify(args.stv, args.cartridge, True, root, stv_media=rules,
                               track=args.saturn_data_track) == stv_score
         verify(args.stv, args.cartridge, True, root, enhanced=True)
+        if args.unified_arcade:
+            for mask in (0, 4, 7):
+                verify(args.stv, args.cartridge, True, root, unified_arcade=mask)
+            if args.saturn_data_track:
+                verify(args.stv, args.cartridge, True, root, unified_arcade=0, stv_media=24,
+                       track=args.saturn_data_track)
+                verify(args.stv, args.cartridge, True, root, unified_arcade=7, stv_media=24,
+                       track=args.saturn_data_track)
         wrong = subprocess.run([args.saturn, '--cue', args.cue, '--headless', '--play-replay', root / 'arcade.tdr'],
                                cwd=root, capture_output=True)
         assert wrong.returncode == 2 and b'matching edition' in wrong.stderr

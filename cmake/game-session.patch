@@ -100,7 +100,7 @@
 +enhanced_oubu = auto
 +arcade_quick_boot = true
 +saturn_fast_loading = false
-+saturn_bomb_fixes = false
++scoring_fixes = false
 +enhanced_saturn_music = true
 +enhanced_saturn_bullets = false
 +arcade_saturn_music = false

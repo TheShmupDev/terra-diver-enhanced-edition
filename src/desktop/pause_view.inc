@@ -18,7 +18,7 @@ static std::string menu_help(MenuId id) {
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
     case M_SATURN_MUSIC: return "Choose the in-game music mix for this edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for all three editions. Restart to apply changes.";
-    case M_SATURN_BOMB_FIXES: return "Fix skipped bomb bonuses, cap them at 32,000 points, and carry more than seven bombs. Restart to apply.";
+    case M_SCORING_FIXES: return "Apply optional bomb scoring and stock fixes to Arcade and Sega Saturn. Restart to apply.";
     case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
     case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
     case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";
@@ -47,9 +47,9 @@ static std::string menu_help(MenuId id) {
 
 static bool menu_switch_on(MenuId id) {
     if (id >= M_BONUS_STEP && id <= M_SATURN_BULLETS)
-        return g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active));
+        return g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active && !enhanced::unified_arcade));
     switch (id) {
-    case M_SATURN_BOMB_FIXES: return g_settings.flag("game", saturn_bombs::key);
+    case M_SCORING_FIXES: return g_settings.flag("game", terra_scoring::key);
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_OUBU: return roster::enabled;

@@ -127,7 +127,7 @@ void Wizard::files_page() {
     if (import_job.valid()) {
         const bool can_play = quick_install && has_arcade;
         if (can_play) {
-            play_enhanced_button();
+            play_arcade_button();
             body_text("You can play while the download finishes.", muted);
         }
         transfer_progress();

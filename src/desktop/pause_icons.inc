@@ -57,7 +57,7 @@ static const Sprite& sprite(MenuId id) {
     case M_SOUND: case M_MASTER_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return speaker;
     case M_CRT: return filter;
     case M_PICTURE_SCALE: return scale;
-    case M_SATURN_BOMB_FIXES: return bomb;
+    case M_SCORING_FIXES: return bomb;
     case M_FAST_SATURN_LOADING: case M_EARLY_SPRITES: case M_PREVIEW_SPRITES: return fast;
     }
     return sliders;

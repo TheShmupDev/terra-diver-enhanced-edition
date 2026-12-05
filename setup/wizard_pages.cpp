@@ -1,7 +1,7 @@
 #include "wizard.h"
 #include "../src/game_language.h"
 #include "../src/gameplay_speed.h"
-#include "../src/saturn_bomb_fixes.h"
+#include "../src/scoring_fixes.h"
 #include "../src/oubu_setting.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
@@ -54,28 +54,27 @@ void Wizard::sound_page() {
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
     if (has_arcade) {
-        for (const auto* track : {&enhanced::soundtrack, &enhanced::arcade_soundtrack}) {
-            int mix = preferences.get("game", track->key, track->initial ? "true" : "false") == "true";
-            const auto* label = track == &enhanced::soundtrack ? "Soundtrack mix (Enhanced)" : track->label;
-            if (terra_menu::option_row(label, mix, enhanced::music_mixes))
-                save_preference("game", track->key, mix ? "true" : "false");
-        }
+        const auto& track = enhanced::arcade_soundtrack;
+        int mix = preferences.get("game", track.key, "false") == "true";
+        if (terra_menu::option_row(track.label, mix, enhanced::music_mixes))
+            save_preference("game", track.key, mix ? "true" : "false");
     }
     if (!feedback.empty())
         body_text(feedback, muted);
 }
 
-void Wizard::play_enhanced_button() {
+void Wizard::play_arcade_button() {
     ImGui::PushFont(enhanced_font, 20);
-    const bool selected = terra_launcher::action(terra_play_label.c_str(), true, 52);
+    const bool selected = terra_launcher::action("Play Arcade", true, 52);
     ImGui::PopFont();
-    if (selected) launch(Game::Arcade, false, {}, false, true);
+    if (selected) launch(Game::Arcade, false);
 }
 
 void Wizard::ready_page() {
-    if (has_arcade) {
-        play_enhanced_button();
-        if (terra_launcher::action("Play ST-V Arcade", false, 48)) launch(Game::Arcade, false);
+    if (has_arcade) play_arcade_button();
+    else if (terra_launcher::action("Set up Arcade", false, 48)) {
+        show_page(Page::Files);
+        feedback = "Download Arcade or import its ST-V ZIP files.";
     }
     if (terra_launcher::action(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, 48)) {
         if (has_saturn) launch(Game::Saturn, false);
@@ -84,14 +83,11 @@ void Wizard::ready_page() {
             feedback = "Download Sega Saturn or choose your Japanese Rev A disc folder.";
         }
     }
-    if (!has_arcade) {
-        const bool enhanced = terra_launcher::action("Set up Terra Diver Enhanced Edition", false, 48);
-        const bool arcade = terra_launcher::action("Set up ST-V Arcade", false, 48);
-        if (enhanced || arcade) {
-            show_page(Page::Files);
-            feedback = "Download ST-V Arcade or import its ZIP files. Enhanced Edition uses the same files.";
-        }
-    }
+    ImGui::Spacing();
+    bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
+    if (ImGui::Checkbox(terra_scoring::label, &fixes))
+        save_preference("game", terra_scoring::key, fixes ? "true" : "false");
+    body_text("Applies to both Arcade and Sega Saturn.", muted);
 }
 
 void Wizard::game_settings_page() {
@@ -104,10 +100,7 @@ void Wizard::game_settings_page() {
         if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
     };
 
-    if (has_saturn) {
-        option("Fast Saturn loading", "saturn_fast_loading", false);
-        option(saturn_bombs::label, saturn_bombs::key, false);
-    }
+    if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
 
     if (has_saturn || has_arcade) {
@@ -131,24 +124,18 @@ void Wizard::game_settings_page() {
     }
 
     if (has_arcade) {
-        ImGui::SeparatorText("ST-V Arcade");
+        ImGui::SeparatorText("Arcade");
         if (has_saturn)
             option(enhanced::arcade_bullets.label, enhanced::arcade_bullets.key, enhanced::arcade_bullets.initial);
         else
             body_text("Import the Saturn disc to select its bullet graphics.", muted);
-        ImGui::SeparatorText(terra_game_title);
-        for (const auto& item : enhanced::options) {
-            if (item.section != enhanced::Section::Enhancements) continue;
-            if (!has_saturn && std::string_view(item.key) == "enhanced_saturn_bullets") {
-                body_text("Import the Saturn disc to select its bullet graphics.", muted);
-                continue;
-            }
-            option(item.label, item.key, item.initial);
-        }
 
-        ImGui::SeparatorText("Bug fixes (Enhanced Edition only)");
-        for (const auto& item : enhanced::options) {
-            if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
+        if (preferences.get("game", terra_scoring::key, "false") == "true" &&
+            ImGui::TreeNode("Advanced Arcade bomb fixes")) {
+            for (const auto& item : enhanced::options) {
+                if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
+            }
+            ImGui::TreePop();
         }
     }
 }

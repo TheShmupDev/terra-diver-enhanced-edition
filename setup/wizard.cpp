@@ -301,7 +301,8 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         }
         argv.insert(argv.end(), {"--ranked-replays", queue.c_str()});
     }
-    if (enhanced) argv.push_back("--enhanced");
+    if (enhanced) argv.push_back("--enhanced"); // Legacy replay request.
+    if (arcade && (replay.empty() || record)) argv.push_back("--unified-arcade");
     if (ship) argv.push_back("--oubu");
     if (ship && !arcade) {
         std::ifstream in(files.home / "saturn-oubu/tables.txt");

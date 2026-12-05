@@ -205,7 +205,7 @@ struct Wizard {
     void sound_page();
     void ready_page();
     void game_settings_page();
-    void play_enhanced_button();
+    void play_arcade_button();
     void draw(SDL_Texture* logo);
 };
 } // namespace setup
