@@ -161,8 +161,7 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
                                 const std::string& pilot, bool cached_only, int scoring_mask) {
     if (scoring_mask < 0 || scoring_mask > 7) throw std::invalid_argument("Invalid live scoring mask.");
     const std::string fixes = scoring_mask ? "on" : "off";
-    const int exact_mask = edition == "arcade" ? scoring_mask : -1;
-    const auto cache = board_cache_key(edition, "all", fixes, exact_mask);
+    const auto cache = board_cache_key(edition, "all", fixes, -1);
     RankEstimate result;
     auto same_pilot = [](const std::string& a, const std::string& b) {
         auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : int(c); };
@@ -173,7 +172,7 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
     for (unsigned page = 1;; ++page) {
         const auto board = cached_only
             ? read_cached_board(home / "single-credit-boards" / edition / cache / "all" / (std::to_string(page) + ".scores"), 0)
-            : fetch_replay_board(page, home, edition, "all", 0, fixes, exact_mask);
+            : fetch_replay_board(page, home, edition, "all", 0, fixes);
         result.from_cache |= board.from_cache;
         for (const auto& run : board.runs) {
             if (run.place != std::to_string(expected_place)) throw invalid_board;
@@ -182,9 +181,7 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
             const auto points = std::stoull(value);
             if (points > UINT32_MAX) throw invalid_board;
             const bool personal = same_pilot(pilot, run.pilot);
-            // Older cached feeds omit the ship. A personal record there cannot support a ship-specific estimate.
-            if (personal && !run.ship && !run.unverified) throw invalid_board;
-            result.entries.push_back({uint32_t(points), personal ? run.ship : 0});
+            result.entries.push_back({uint32_t(points), personal});
             ++expected_place;
         }
         if (!board.more) return result;
@@ -195,15 +192,15 @@ RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition
 score_notice::Notice RankEstimate::record(uint32_t points, unsigned ship) {
     if (!ship || ship > 4)
         return score_notice::result(points);
-    const auto best = std::find_if(entries.begin(), entries.end(), [ship](const Entry& e) { return e.personal_ship == ship; });
+    const auto best = std::find_if(entries.begin(), entries.end(), [](const Entry& e) { return e.personal; });
     const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
     auto place = previous;
     if (!previous || points > best->points) {
         if (previous) entries.erase(best);
-        // Earlier submissions win ties. Other ships flown by this pilot keep their places in the comparison.
+        // Earlier submissions win ties. The category has only one place per pilot.
         const auto next = std::find_if(entries.begin(), entries.end(), [points](const Entry& e) { return e.points < points; });
         place = unsigned(next - entries.begin()) + 1;
-        entries.insert(next, {points, ship});
+        entries.insert(next, {points, true});
     }
     return score_notice::result(points, place, previous);
 }

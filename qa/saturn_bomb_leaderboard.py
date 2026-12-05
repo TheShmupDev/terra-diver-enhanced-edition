@@ -90,8 +90,8 @@ def check_arcade_merge():
             assert call(path, f"{points}:1:4:2".encode(), auth=auth)[0] == 204
         common = "format=single-credit&levels=1&pending=1&stages=1"
         for mode, mask, expected in (("off", "", {b"2000": b"0"}),
-                                     ("on", "", {b"4000": b"7", b"9000": b"1"}),
-                                     ("on", "&scoring_mask=7", {b"4000": b"7"})):
+                                     ("on", "", {b"9000": b"1"}),
+                                     ("on", "&scoring_mask=7", {})):
             status, body = call("/api/leaderboard", QUERY_STRING=common + "&edition=arcade&scoring_modes=1&scoring_fixes=" + mode + mask)
             rows = body.splitlines()
             assert status == 200 and rows[0] == b"TDC5", body
@@ -99,10 +99,10 @@ def check_arcade_merge():
             assert {p[0]: p[7] for p in parsed} == expected, body
             assert all(p[3] == b"1" for p in parsed), body
         status, body = call("/api/leaderboard", QUERY_STRING=common + "&edition=stv")
-        assert status == 200 and body.startswith(b"TDC4\n") and b"1000\t" in body and b"2000\t" not in body
+        assert status == 200 and body.startswith(b"TDC4\n") and b"1000\t" not in body and b"2000\t" not in body
         with closing(service.connect()) as db:
             assert db.execute("SELECT count(*) FROM runs WHERE status='ranked'").fetchone()[0] == 4
-    print("Legacy original/Enhanced runs, merged stock, separate partial/internal Arcade ranks and old feed passed.")
+    print("Legacy original/Enhanced runs, merged stock, one Arcade entry per scoring mode and old feed passed.")
 
 
 if __name__ == "__main__":

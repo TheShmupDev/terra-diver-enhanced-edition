@@ -191,7 +191,7 @@ def check():
     assert call(complete, b'1200:2:0:7', auth=auth)[0] == 400
     assert call(complete, b'1200:2:0:4', auth=auth)[0] == 204
     assert call(complete, b'9999', auth=auth)[0] == 409
-    assert b'1,200' in call('/leaderboard', QUERY_STRING='edition=stv&difficulty=all')[1] and ranked not in call('/leaderboard')[1]
+    assert b'1,200' in call('/leaderboard', QUERY_STRING='edition=stv&difficulty=all')[1] and ranked in call('/leaderboard')[1]
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route, QUERY_STRING='edition=stv&difficulty=all')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
@@ -240,12 +240,12 @@ def check():
                    "VALUES(?,?,0,6000,'Saturn QA','ranked',4500,3,0)", (sat, data))
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         overall = call(route)[1]
-        assert sat.encode() not in overall and ranked not in overall
+        assert sat.encode() not in overall and ranked in overall
         assert overall.count(b'type="checkbox" name="settings"') >= 3
         assert overall.count(b' checked>') == 0
         assert b'aria-current="page">Off</a>' in overall
-        assert overall.count(b'<option value="all" selected>') == 1
-        assert b'<option value="4" selected>4 (Arcade default) (0)</option>' in overall
+        assert overall.count(b'<option value="all" selected>') == 2
+        assert b'<option value="4">4 (Arcade default) (0)</option>' in overall
         assert b'<dialog id="board-filter-dialog"' in overall
         legacy = call(route, QUERY_STRING='ship=hoga&edition=saturn&difficulty=all')[1]
         assert sat.encode() in legacy and b'aria-label="Stage not recorded"' in legacy
@@ -261,9 +261,9 @@ def check():
             assert f'>All levels ({total})</option>'.encode() in options
             if edition == 'saturn':
                 assert b'value="4">4 (0)</option>' in options
-                assert b'value="5" selected>5 (Arcade equivalent) (0)</option>' in options
+                assert b'value="5">5 (Arcade equivalent) (0)</option>' in options
             else:
-                assert b'value="4" selected>4 (Arcade default) (0)</option>' in options
+                assert b'value="4">4 (Arcade default) (0)</option>' in options
                 assert b'value="5">5 (0)</option>' in options
     # Public labels follow each run's edition, including on the combined board.
     for flags, level, expected in ((0, 4, 'Difficulty 4'), (0, 5, 'Difficulty 5 (Arcade equivalent)'),
@@ -329,7 +329,7 @@ def check():
         assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
         assert 'alt="Terra Diver Enhanced Edition"></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
         assert b'aria-current="page">Saturn (13)</a>' in game
-        assert b'value="5" selected>5 (Arcade equivalent) (13)</option>' in game
+        assert b'value="5">5 (Arcade equivalent) (13)</option>' in game
         assert game.count(b'class="replay-watch"') == game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
         assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]
@@ -428,27 +428,27 @@ def check_placements():
         assert [r["id"] for r in winners if r["pilot"].lower() == "kim"] == [expected_id]
         assert [r["place"] for r in winners] == list(range(1, len(winners) + 1))
         assert service.frontend.score_rows(db, "stv", "all", 1, 1)[0]["id"] == winners[1]["id"]
-    # Older lower-scoring credits with another ship now earn an edition place.
+    # Lower-scoring credits with other ships remain replayable without taking extra places.
     second = submit("Kim", b"250:3", 21)
     fourth = submit("Kim", b"50:4", 22)
-    assert call(second) == (200, b"ranked 5 0")
-    assert call(fourth) == (200, b"ranked 6 0")
+    assert call(second) == (200, b"unranked")
+    assert call(fourth) == (200, b"unranked")
     with closing(service.connect()) as db, db:
         db.execute("UPDATE score_placements SET place=0 WHERE run_id=?", (second.split("/")[-2],))
         db.execute("PRAGMA user_version=3")
     service.initialize()
-    assert call(second) == (200, b"ranked 5 -1")
+    assert call(second) == (200, b"unranked")
     better = submit("KIM", b"550:3", 23)
-    assert call(better) == (200, b"ranked 2 5")
-    assert call(second) == (200, b"ranked 5 -1")
+    assert call(better) == (200, b"ranked 2 2")
+    assert call(second) == (200, b"unranked")
     assert call(submit("Kim", b"549:3", 24)) == (200, b"unranked")
     for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
         board = call(route, QUERY_STRING="edition=stv&difficulty=all")[1]
-        assert board.count(b">Kim</a>") == 3 and better.split("/")[-2].encode() in board
+        assert board.count(b">Kim</a>") == 1 and better.split("/")[-2].encode() in board
         assert second.split("/")[-2].encode() not in board
     for fmt in ("single-credit", "launcher"):
         board = call("/leaderboard", QUERY_STRING=f"edition=stv&format={fmt}")[1]
-        assert board.count(b"\tKim\t") == 3
+        assert board.count(b"\tKim\t") == 1
     assert call("/api/leaderboard", QUERY_STRING="ship=hoga&format=single-credit")[1] == b"TDC1\n550\t3\t1\t2\tKim\n"
     print("Verified placement, previous best, unchanged rank and stable receipts passed.")
 
@@ -494,16 +494,16 @@ def check_provisional_scores():
     assert code == 200
     def scores(query):
         return call("/api/leaderboard", QUERY_STRING=query)[1]
-    assert b"800\t3" in scores(mixed + "&ship=hoga") and b"550\t3" in scores(legacy + "&ship=hoga")
-    assert scores(mixed).count(b"\tKim\n") == 4
+    assert b"800\t3" in scores(mixed + "&ship=hoga") and b"550\t3" not in scores(legacy + "&ship=hoga")
+    assert scores(mixed).count(b"\tKim\n") == 1
     job = json.loads(call("/worker/next", b"", auth=auth)[1])
     assert job["id"] == key.decode()
     assert call("/worker/" + job["id"] + "/" + job["lease"], b"450:4", auth=auth)[0] == 204
-    assert b"550\t3" in scores(mixed + "&ship=hoga") and b"450\t4" in scores(mixed + "&ship=oubu")
-    assert scores(mixed).count(b"\tKim\n") == 4
+    assert b"750\t2" in scores(mixed) and b"450\t4" not in scores(mixed + "&ship=oubu")
+    assert scores(mixed).count(b"\tKim\n") == 1
     unknown = tape(events=((26, 0x800, 0, 0), (3050, 0x400, 0, 0)))
     assert call("/api/replays", unknown, "Kim", HTTP_X_TERRA_REPORTED_SCORE="9000")[0] == 200
-    assert scores(mixed).count(b"\tKim\n") == 4 and b"9000" not in scores(mixed)
+    assert scores(mixed).count(b"\tKim\n") == 1 and b"9000\t0" in scores(mixed)
     print("Unverified posting, filters, stable retries, corrected scores and rejected entries passed.")
 
 
@@ -514,7 +514,7 @@ def check_pilot_history():
         hidden = db.execute("SELECT id FROM runs WHERE pilot_id IS NOT ? OR status IN ('failed','unranked')", (owner,)).fetchall()
     path = "/pilots/" + owner
     code, history = call(path)
-    assert code == 200 and b"Score history" in history and b"Ship best" in history
+    assert code == 200 and b"Score history" in history and b"Category best" in history
     assert all(row[0].encode() in history for row in ranked)
     assert all(row[0].encode() not in history for row in hidden)
     assert path.encode() in call("/leaderboard", QUERY_STRING="edition=stv")[1]

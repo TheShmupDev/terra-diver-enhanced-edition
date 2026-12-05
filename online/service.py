@@ -68,8 +68,8 @@ def initialize():
             db.execute("PRAGMA user_version=3")
         pilots.initialize(db)
         if db.execute("PRAGMA user_version").fetchone()[0] < 4:
-            # Award a stable receipt to existing ship records that now enter the board.
-            db.execute(frontend.score_positions(all_editions=True) + """
+            # Award a stable receipt to existing category records that now enter the board.
+            db.execute(frontend.score_positions() + """
                 UPDATE score_placements SET place=positions.place, previous_best=-1
                 FROM positions WHERE run_id=positions.id AND score_placements.place=0""")
             db.execute("PRAGMA user_version=4")
@@ -137,16 +137,14 @@ def store(data, pilot, reported_score=None, env=None, reported_ship=None):
     return key
 
 
-def ship_placement(db, edition, owner, ship, scoring_mask=0):
+def category_placement(db, edition, owner, scoring_mask=0):
     board = "saturn" if edition == 0 else "arcade"
-    query = frontend.score_positions(board=board, scoring_fixes="on" if scoring_mask else "off",
-                                    arcade_mask=scoring_mask if board == "arcade" else None)
-    return db.execute(query + " SELECT id,place FROM positions WHERE owner=? AND ship IS ?",
-                      (owner, ship)).fetchone()
+    query = frontend.score_positions(board=board, scoring_fixes="on" if scoring_mask else "off")
+    return db.execute(query + " SELECT id,place FROM positions WHERE owner=?", (owner,)).fetchone()
 
 
 def placement_receipt(db, key):
-    row = db.execute(f"""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,r.ship,(r.flags & 65) AS edition,p.place,p.previous_best,
+    row = db.execute(f"""SELECT r.status,coalesce(r.pilot_id,lower(r.pilot)) AS owner,(r.flags & 65) AS edition,p.place,p.previous_best,
         {frontend.SCORING_MASK_SQL} AS scoring_mask FROM runs r LEFT JOIN score_placements p ON p.run_id=r.id
         WHERE r.id=? AND r.pilot!=''""", (key,)).fetchone()
     if not row:
@@ -156,7 +154,7 @@ def placement_receipt(db, key):
     if row["status"] != "ranked":
         return "unranked" if row["status"] == "unranked" else "failed"
     if row["place"] is None:  # A rank verified before placement receipts existed.
-        best = ship_placement(db, row["edition"], row["owner"], row["ship"], row["scoring_mask"])
+        best = category_placement(db, row["edition"], row["owner"], row["scoring_mask"])
         if not best or best["id"] != key:
             return "unranked"
         return f'ranked {best["place"]} -1'
@@ -244,12 +242,12 @@ def worker(env, start, path):
                        (stage_reached if agree else None, key, lease))
             return reply(start, "204 No Content")
         if status == "ranked":
-            slot = (row["edition"], row["owner"], ship, row["scoring_mask"])
-            previous = ship_placement(db, *slot)
+            slot = (row["edition"], row["owner"], row["scoring_mask"])
+            previous = category_placement(db, *slot)
         changed = db.execute("UPDATE runs SET score=?,ship=?,difficulty=?,stage_reached=?,status=?,lease=NULL,expires=NULL WHERE id=? AND lease=?",
                              (score, ship, difficulty, stage_reached, status, key, lease)).rowcount
         if changed and status == "ranked":
-            current = ship_placement(db, *slot)
+            current = category_placement(db, *slot)
             place = current["place"] if current["id"] == key else 0
             db.execute("INSERT OR REPLACE INTO score_placements VALUES(?,?,?)",
                        (key, place, previous["place"] if previous else 0))

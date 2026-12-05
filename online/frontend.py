@@ -133,7 +133,6 @@ def board_edition(params):
     return "stv" if version == "all" else version
 
 
-DEFAULT_DIFFICULTY = {"arcade": "4", "enhanced": "4", "stv": "4", "saturn": "5"}
 DIFFICULTY_LEVELS = tuple(str(level) for level in range(1, 9))
 
 
@@ -165,57 +164,52 @@ def rule_summary(row):
     return "Enabled options: " + (", ".join(active) if active else "none")
 
 
-def score_positions(*, all_editions=False, include_pending=False, board=None,
-                    scoring_fixes="all", arcade_mask=None):
-    if scoring_fixes not in SCORING_MODES or arcade_mask not in (None, *range(8)):
+def score_positions(*, include_pending=False, board="all", scoring_fixes="all"):
+    if scoring_fixes not in SCORING_MODES:
         raise ValueError("Unknown scoring fixes filter.")
-    if arcade_mask is not None and board != "arcade":
-        raise ValueError("An exact scoring mask requires the Arcade board.")
     if board == "arcade":
         edition_filter = " AND (flags & 1)!=0"
     elif board == "saturn":
         edition_filter = " AND (flags & 65)=0"
-    elif board in (None, "all"):
-        edition_filter = "" if all_editions or board == "all" else " AND (flags & 65)=?"
+    elif board == "all":
+        edition_filter = ""
     else:
         raise ValueError("Unknown leaderboard board.")
     if scoring_fixes != "all":
         edition_filter += f' AND {SCORING_MASK_SQL}{">0" if scoring_fixes == "on" else "=0"}'
-    if arcade_mask is not None:
-        edition_filter += f" AND {ARCADE_MASK_SQL}={arcade_mask}"
-    edition_pool = "flags & 1" if board in ("arcade", "all") else "flags & 65"
-    mask_pool = SCORING_MASK_SQL if board else f"7*{SATURN_FIX_SQL}"
     eligible = "status='ranked'"
-    records = "SELECT * FROM attempts WHERE personal_place=1"
     if include_pending:
         eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
-        # Older uploads report points alone. Leave room for one unconfirmed ship
-        # until playback assigns it, within the four places available to a pilot.
-        records = """SELECT * FROM (
-            SELECT *, count(ship) OVER (PARTITION BY edition, scoring_pool, owner) AS known_ships
-            FROM attempts WHERE personal_place=1
-        ) WHERE ship IS NOT NULL OR known_ships < 4"""
     return f"""WITH eligible AS (
-        SELECT id, {edition_pool} AS edition, {mask_pool} AS scoring_pool,
+        SELECT id, flags & 1 AS edition, ({SCORING_MASK_SQL}>0) AS scoring_pool,
                {SATURN_FIX_SQL} AS saturn_fixed, {SCORING_MASK_SQL} AS scoring_mask,
                coalesce(pilot_id,lower(pilot)) AS owner, ship, created, status,
                CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
         FROM runs WHERE ({eligible}){edition_filter}
     ), attempts AS (
-        SELECT *, row_number() OVER (PARTITION BY edition, scoring_pool, owner, ship
+        SELECT *, row_number() OVER (PARTITION BY edition, scoring_pool, owner
                                      ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
         FROM eligible
-    ), records AS ({records}), positions AS (
+    ), positions AS (
         SELECT id, owner, ship, points, saturn_fixed, scoring_mask,
                row_number() OVER (PARTITION BY edition, scoring_pool ORDER BY points DESC,created,id) AS place
-        FROM records
+        FROM attempts WHERE personal_place=1
     )"""
 
 
 def score_query(version, ship, settings, difficulty, include_pending=False, *, scoring_fixes="all", arcade_mask=None):
     conditions = []
-    canonical = version if version in ("arcade", "saturn") else None
-    values = [] if version == "all" or canonical else [EDITION_FLAGS[version]]
+    canonical = "arcade" if version in ("arcade", "stv", "enhanced") else version
+    values = []
+    if version in ("stv", "enhanced"):
+        # Old clients see their requested projection of the same canonical winners.
+        conditions.append("(flags & 65)=?")
+        values.append(EDITION_FLAGS[version])
+    if arcade_mask is not None:
+        if version != "arcade" or arcade_mask not in range(8):
+            raise ValueError("Unknown Arcade scoring mask.")
+        conditions.append("scoring_mask=?")
+        values.append(arcade_mask)
     if difficulty != "all":
         if difficulty not in DIFFICULTY_LEVELS:
             raise ValueError("Unknown difficulty.")
@@ -243,8 +237,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False, *, s
         conditions.append("runs.ship=?")
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
-    query = score_positions(all_editions=version == "all", include_pending=include_pending, board=canonical,
-                            scoring_fixes=scoring_fixes, arcade_mask=arcade_mask) + """
+    query = score_positions(include_pending=include_pending, board=canonical, scoring_fixes=scoring_fixes) + """
         SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
@@ -310,7 +303,7 @@ def rankings(db, query, *, top_ten=False):
     settings = set(params.get("settings", ())) - {"all"}
     if version == "saturn" or scoring_fixes == "off":
         settings.difference_update(SCORING_FIXES)
-    difficulty = params.get("difficulty", [DEFAULT_DIFFICULTY[version]])[0]
+    difficulty = params.get("difficulty", ["all"])[0]
     if difficulty not in ("all", *DIFFICULTY_LEVELS):
         raise ValueError("Unknown difficulty.")
     page_value = params.get("page", ["1"])[0]
@@ -332,7 +325,7 @@ def rankings(db, query, *, top_ten=False):
             choices["verification"] = "verified"
         if ship != "all":
             choices["ship"] = ship
-        if target == version and difficulty != DEFAULT_DIFFICULTY[version]:
+        if target == version and difficulty != "all":
             choices["difficulty"] = difficulty
         active = tab_settings(target, mode)
         if active:
@@ -356,7 +349,7 @@ def rankings(db, query, *, top_ten=False):
             level_counts["all"] = sum(level_counts.values())
             count = level_counts.get(difficulty, 0)
         else:
-            query, values = score_query(key, ship, tab_settings(key, tab_mode(key)), DEFAULT_DIFFICULTY[key], not verified_only, scoring_fixes=tab_mode(key))
+            query, values = score_query(key, ship, tab_settings(key, tab_mode(key)), "all", not verified_only, scoring_fixes=tab_mode(key))
             count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
         counts.append(count)
         tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
@@ -455,8 +448,6 @@ def rankings(db, query, *, top_ten=False):
         pages.append(f'<a href="{url(page_no + 1)}">Next</a>')
     if pages:
         results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
-    if version == "arcade" and scoring_fixes == "on":
-        results = '<p>Arcade runs with different combinations of fixes have separate ranks.</p>' + results
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
     size = "compact" if max(counts) <= 1 else "regular"
     return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
@@ -484,7 +475,7 @@ def pilot_history(db, pilot, query):
         pending = row["status"] != "ranked"
         label = "Unverified" if pending else "Verified"
         if row["place"]:
-            label = f'Ship best · #{row["place"]}'
+            label = f'Category best · #{row["place"]}'
         actions = "" if pending else replay_actions(row["id"], pilot["name"])
         scoring_mode = " · " + scoring_mode_label(row["scoring_mask"], arcade=bool(row["flags"] & 1))
         entries.append(f'<tr><td><a href="/r/{row["id"]}">{row["uploaded"]}</a></td>'

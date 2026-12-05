@@ -24,9 +24,9 @@ struct ReplayBoard {
 struct RankEstimate {
     struct Entry {
         uint32_t points;
-        unsigned personal_ship; // Zero for another pilot or an unconfirmed ship.
+        bool personal;
     };
-    std::vector<Entry> entries; // Edition order, including this pilot's other ships.
+    std::vector<Entry> entries; // Category order across all ships.
     bool from_cache = false;
     score_notice::Notice record(uint32_t points, unsigned ship);
 };
