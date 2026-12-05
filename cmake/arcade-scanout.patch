@@ -195,7 +195,7 @@
          if (p == g_vdp2_cram) {
 -            const unsigned line = g_line_abs % kLines;
 -            if (line < unsigned(display_lines()) && (field_palettes.empty() || field_palettes.back().last_line != line)
-+            const int finished = visible_rows_started(master_bus_time(), reg16(g_vdp2_regs, 0));
++            const int finished = visible_rows_started(reg16(g_vdp2_regs, 0));
 +            if (finished > 0 && (field_palettes.empty() || field_palettes.back().last_line < finished - 1)
                      && mem_rd(p, off, size) != v) {
                  auto& palette = field_palettes.emplace_back();
