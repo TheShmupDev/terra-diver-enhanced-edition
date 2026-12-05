@@ -42,9 +42,40 @@ bool SDL_RenderPresent(SDL_Renderer *renderer) {
     return shown;
 }
 
+// Only these exact 50 ms silent chunks distinguished the old host's
+// artificial prefill/recovery from the original game's own PCM.
+static void trace_audio_push(const void *buf, int len) {
+    if (len != 2205 * 4) return;
+    const char *path = getenv("TERRA_AUDIO_TRACE");
+    if (!path) return;
+    const unsigned char *bytes = buf;
+    for (int i = 0; i < len; ++i)
+        if (bytes[i]) return;
+    FILE *log = fopen(path, "a");
+    if (log) {
+        fputs("silent-prefill\n", log);
+        fclose(log);
+    }
+}
+
+#ifdef __APPLE__
+static bool timed_audio(SDL_AudioStream *stream, const void *buf, int len) {
+    trace_audio_push(buf, len);
+    return SDL_PutAudioStreamData(stream, buf, len);
+}
+#else
+bool SDL_PutAudioStreamData(SDL_AudioStream *stream, const void *buf, int len) {
+    static bool (*put)(SDL_AudioStream *, const void *, int);
+    if (!put) put = dlsym(RTLD_NEXT, "SDL_PutAudioStreamData");
+    trace_audio_push(buf, len);
+    return put(stream, buf, len);
+}
+#endif
+
 #ifdef __APPLE__
 __attribute__((used, section("__DATA,__interpose")))
 static const struct { const void *probe, *original; } hooks[] = {
-    {timed_keyboard, SDL_GetKeyboardState}, {timed_present, SDL_RenderPresent}
+    {timed_keyboard, SDL_GetKeyboardState}, {timed_present, SDL_RenderPresent},
+    {timed_audio, SDL_PutAudioStreamData}
 };
 #endif

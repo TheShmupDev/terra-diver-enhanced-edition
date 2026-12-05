@@ -1,6 +1,7 @@
 // Original ReShade shaders at four output rows per source line. The
 // 352x224 input occupies the central 1920x896 of a 2560x896 backbuffer.
 #include "crt_filters.h"
+#include "crt_budget.h"
 #include "picture_scale.h"
 #include <algorithm>
 #include <cmath>
@@ -91,8 +92,43 @@ static bool check_screen_grid(crt::Filter& filter, crt::Mode mode) {
     return true;
 }
 
+static bool check_playback_budget() {
+    using terra_crt::Quality;
+    terra_crt::FrameBudget budget;
+    constexpr uint64_t period = 16683000, slow = 50000000, fast = 7500000;
+    constexpr Quality full{2, 1}, reduced{2, 2}, lighter{2, 3}, lottes{1, 3}, off{0, 1};
+    if (terra_crt::reduced_size(2880, 2160, 352, 224, 2) != std::pair{1440, 1080} ||
+        terra_crt::reduced_size(1920, 1440, 352, 448, 2) != std::pair{1792, 1344} ||
+        terra_crt::reduced_size(640, 480, 352, 224, 2) != std::pair{640, 480})
+        return false;
+    if (budget.level(2, 2880, 2160, 352, 224) != full || budget.record(slow, period) != full ||
+        budget.record(slow, period) != full || budget.record(fast, period) != full)
+        return false;
+    for (int i = 0; i < 4; ++i)
+        if (budget.record(fast, period) != full) return false;
+    if (budget.record(slow, period) != full || budget.record(slow, period) != reduced ||
+        budget.level(2, 2880, 2160, 352, 224) != reduced)
+        return false;
+    for (int i = 0; i < 120; ++i)
+        if (budget.record(fast, period) != reduced) return false;
+    if (budget.record(slow, period) != reduced || budget.record(slow, period) != lighter ||
+        budget.record(slow, period) != lighter || budget.record(slow, period) != lighter ||
+        budget.record(slow, period) != lottes ||
+        budget.record(slow, period) != lottes || budget.record(slow, period) != lottes ||
+        budget.record(slow, period) != off || budget.level(2, 2880, 2160, 352, 224) != off ||
+        budget.level(2, 1600, 1200, 352, 224) != full ||
+        budget.level(1, 1600, 1200, 352, 224) != Quality{1, 1})
+        return false;
+    budget.reset();
+    return budget.level(2, 2880, 2160, 352, 224) == full;
+}
+
 int main() {
     using namespace terra_picture;
+    if (!check_playback_budget()) {
+        std::fprintf(stderr, "CRT frame budget fallback changed\n");
+        return 1;
+    }
     // These are physical picture dimensions, excluding PAL blanking.
     if (size(2560, 1440, 352, 224, false, Fit) != std::pair{1920, 1440} ||
         size(2560, 1440, 352, 224, false, Integer4x3) != std::pair{1792, 1344} ||

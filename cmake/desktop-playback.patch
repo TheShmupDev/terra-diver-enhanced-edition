@@ -1,0 +1,88 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -213,11 +213,14 @@
+ // ---- sound ------------------------------------------------------------------------------------
+ static SDL_AudioStream* g_audio;
+ static const int kLead = 2205, kMax = 11025;    // frames: 50 ms ahead, 250 ms at most
++static bool g_audio_primed = false, g_audio_muted = false;
+ static int g_underruns, g_dropped;
+ 
+-static void audio_silence(int frames) {
+-    std::vector<int16_t> z((size_t)frames * 2);
+-    SDL_PutAudioStreamData(g_audio, z.data(), (int)(z.size() * sizeof(int16_t)));
++static void audio_reset() {
++    if (!g_audio) return;
++    SDL_PauseAudioStreamDevice(g_audio);
++    SDL_ClearAudioStream(g_audio);
++    g_audio_primed = false;
+ }
+ 
+ bool host_audio_open() {
+@@ -225,19 +228,33 @@
+     SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, 44100};
+     g_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+     if (!g_audio) { sat_note("SDL audio: %s (no sound)", SDL_GetError()); return false; }
+-    audio_silence(kLead);
++    g_audio_primed = g_audio_muted = false;
+     SDL_SetAudioStreamGain(g_audio, g_settings.number("audio", "volume") / 100.0f);
+-    SDL_ResumeAudioStreamDevice(g_audio);
+     return true;
+ }
+ 
+ void host_audio_push(const int16_t* lr, int frames) {
+-    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) return;
+-    int queued = [] { HostCall in("SDL_GetAudioStreamQueued"); return SDL_GetAudioStreamQueued(g_audio) / 4; }();
+-    if (queued + frames > kMax) { ++g_dropped; return; }
+-    if (queued == 0) { ++g_underruns; audio_silence(kLead); }
++    if (frames <= 0 || !g_audio) return;
++    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
++        if (!g_audio_muted) audio_reset();
++        g_audio_muted = true;
++        return;
++    }
++    g_audio_muted = false;
++    constexpr int bytes_per_frame = sizeof(int16_t) * 2;
++    int queued = [] { HostCall in("SDL_GetAudioStreamQueued"); return SDL_GetAudioStreamQueued(g_audio); }();
++    if (queued < 0) { ++g_dropped; return; }
++    queued /= bytes_per_frame;
++    if (frames > kMax - queued) { ++g_dropped; return; }
++    if (g_audio_primed && queued == 0) ++g_underruns;
++    // SDL opens the device paused. Start with real game sound after boot,
++    // fast-forward or a state load, not a pad of silence. During ordinary
++    // play, replenish a starved stream immediately; avoid adding a second,
++    // artificial 50 ms dropout or transferring a stale frame to the device.
+     HostCall in("SDL_PutAudioStreamData");
+-    SDL_PutAudioStreamData(g_audio, lr, frames * 4);
++    if (!SDL_PutAudioStreamData(g_audio, lr, frames * bytes_per_frame)) { ++g_dropped; return; }
++    if (!g_audio_primed && queued + frames >= kLead)
++        g_audio_primed = SDL_ResumeAudioStreamDevice(g_audio);
+ }
+ 
+ void host_audio_report() {
+@@ -1411,7 +1428,7 @@
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
+     if (g_tex) {
+         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
+-        if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++        if (!draw_crt(destination, playing)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
+     }
+     terra_scores::draw();
+     if (sat_resuming()) draw_catching_up();
+@@ -1464,7 +1481,7 @@
+     music.stop();
+     g_base += Clock::now() - t;
+     --g_host_paused;
+-    if (g_audio) SDL_ResumeAudioStreamDevice(g_audio);
++    if (g_audio_primed) SDL_ResumeAudioStreamDevice(g_audio);
+     read_pads();
+ }
+ 
+@@ -1512,7 +1529,7 @@
+     stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
+ #endif
+     g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
+-    if (g_audio) SDL_ClearAudioStream(g_audio);
++    audio_reset();
+     rank_history = {};
+     rank_saved_pitch = 0;
+     std::fill_n(pending_presses, kHostSlots, 0);

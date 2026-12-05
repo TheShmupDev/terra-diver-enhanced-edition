@@ -1,9 +1,11 @@
 // Included by the SDL host. Filtering finishes inside the existing presentation.
 #include "crt_filters.h"
+#include "crt_budget.h"
 #include <memory>
 static const char* const crt_values[] = {"off", "lottes-fast", "royale"};
 static const char* const crt_names[] = {"Off", "Lottes", "Royale"};
 static int active_crt;
+static terra_crt::FrameBudget crt_budget;
 static bool crt_dirty = true, crt_unavailable;
 static SDL_Texture* crt_texture;
 static int crt_width, crt_height, crt_x, crt_y;
@@ -11,6 +13,7 @@ static std::unique_ptr<crt::Filter> crt_filter;
 
 static void set_crt(int index) {
     active_crt = index;
+    crt_budget.reset();
     crt_dirty = true;
     crt_unavailable = false;
     if (crt_texture)
@@ -23,10 +26,18 @@ static void set_crt(int index) {
     host_settings_save();
 }
 
-static bool draw_crt(const SDL_FRect& dest) {
+static bool draw_crt(const SDL_FRect& dest, bool playing) {
     if (!active_crt || !g_last || g_tex_w != g_last->w || g_tex_h != g_last->h || dest.w < 1 || dest.h < 1)
         return false;
-    const int w = int(dest.w), h = int(dest.h);
+    const int width = int(dest.w), height = int(dest.h);
+    const auto effective = crt_budget.level(active_crt, width, height, g_last->w, g_last->h);
+    if (!effective.mode) {
+        SDL_UpdateTexture(g_tex, nullptr, g_last->px.data(), g_last->w * 4);
+        return false;
+    }
+    const auto [w, h] = effective.divisor > 1
+        ? terra_crt::reduced_size(width, height, g_last->w, g_last->h, effective.divisor)
+        : std::pair{width, height};
     if (w != crt_width || h != crt_height)
         crt_unavailable = false;
     if (crt_unavailable) {
@@ -41,7 +52,7 @@ static bool draw_crt(const SDL_FRect& dest) {
         crt_height = h;
         crt_dirty = true;
         if (crt_texture)
-            SDL_SetTextureScaleMode(crt_texture, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureScaleMode(crt_texture, effective.divisor > 1 ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     }
     if (crt_texture && (crt_dirty || int(dest.x) != crt_x || int(dest.y) != crt_y)) {
         crt_dirty = true;
@@ -51,12 +62,26 @@ static bool draw_crt(const SDL_FRect& dest) {
             try {
                 if (!crt_filter)
                     crt_filter = std::make_unique<crt::Filter>();
-                crt_filter->render(active_crt == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
+                const auto started = SDL_GetTicksNS();
+                crt_filter->render(effective.mode == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
-                                   picture_scale != terra_picture::Fit, int(dest.x), int(dest.y));
+                                   picture_scale != terra_picture::Fit, int(dest.x * w / width), int(dest.y * h / height));
                 crt_x = int(dest.x);
                 crt_y = int(dest.y);
                 crt_dirty = false;
+                if (playing && !sat_resuming()) {
+                    const auto next = crt_budget.record(SDL_GetTicksNS() - started, video_frame_ns());
+                    if (next != effective) {
+                        sat_note("CRT: %s too slow at %dx%d; using %s%s at the same picture size",
+                                 crt_names[effective.mode], w, h, crt_names[next.mode],
+                                 next.divisor > 1 ? " at reduced effect resolution" : "");
+                        if (next.mode == effective.mode)
+                            host_notify("CRT quality reduced for smooth play", "The same CRT filter and picture size are retained.");
+                        else
+                            host_notify("CRT filter reduced for smooth play", next.mode
+                                ? "Using Lottes at this picture size." : "CRT paused at this picture size.");
+                    }
+                }
             } catch (const std::bad_alloc&) {
                 SDL_SetError("Not enough memory for the CRT picture");
             }

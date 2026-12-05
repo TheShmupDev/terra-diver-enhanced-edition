@@ -21,6 +21,8 @@ terra_patch_runtime(pause-menu
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-enhanced-menu/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-game-session/settings.cpp")
 
+terra_patch_runtime(desktop-playback "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-pause-menu/host.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-pause-menu/settings.cpp")
