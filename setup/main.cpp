@@ -16,11 +16,12 @@ using namespace setup;
 
 int main(int argc, char **argv) {
     try {
-        const bool play_enhanced = argc == 2 && std::string_view(argv[1]) == "--play-enhanced";
+        // Old desktop shortcuts may still carry this flag. Open the launcher instead.
+        const bool legacy_shortcut = argc == 2 && std::string_view(argv[1]) == "--play-enhanced";
         std::string watch_id;
         if (argc == 2) watch_id = watch_replay_id(argv[1]);  // Linux desktop entry
         if (argc == 3 && std::string_view(argv[1]) == "--watch-replay") watch_id = watch_replay_id(argv[2]);
-        if (argc > 1 && !play_enhanced && watch_id.empty()) return 2;
+        if (argc > 1 && !legacy_shortcut && watch_id.empty()) return 2;
         terra_set_app_identity();
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(
@@ -28,7 +29,7 @@ int main(int argc, char **argv) {
         auto paths = setup_paths();
         bool upgraded = false;
         SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
-                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (play_enhanced ? SDL_WINDOW_HIDDEN : 0));
+                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
         SDL_SetWindowMinimumSize(window, 560, 470);
@@ -64,10 +65,6 @@ int main(int argc, char **argv) {
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
             wizard.pending_watch_id = watch_id;
-            if (play_enhanced) {
-                wizard.launch(Game::Arcade, false, {}, false, true);
-                if (!wizard.game_process) SDL_ShowWindow(window);
-            }
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {
