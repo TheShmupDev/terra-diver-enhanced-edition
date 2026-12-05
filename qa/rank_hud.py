@@ -73,7 +73,13 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                         graph = delta.crop((89, 208, 128, 216)).getbbox()
                         assert graph and graph[2] - graph[0] >= 35, graph
                         continue
+                    fresh = capture('fresh-default-both')
+                    key(RIGHT)  # New profile starts on Both; it wraps to Off.
+                    assert 'rank_hud = off' in settings.read_text()
                     baseline = capture('off')
+                    check_region(baseline, fresh, (24, 208, 128, 216))
+                    graph = ImageChops.difference(fresh, baseline).crop((89, 208, 128, 216)).getbbox()
+                    assert graph, 'Fresh profile did not show a rank graph at the bottom left'
                     images = {}
                     for mode in ('number', 'graph', 'both'):
                         key(RIGHT, DOWN)

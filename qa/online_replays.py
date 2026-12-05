@@ -49,6 +49,40 @@ def call(path, data=None, pilot='', auth='', **headers):
     return int(status[0]), body
 
 
+def check_stv_media_format():
+    from replay_format import changes, validate_replay
+    with tempfile.TemporaryDirectory() as work, patch.object(service, "DB", str(Path(work) / "runs.sqlite3")), \
+         patch.dict(os.environ, {"REPLAY_WORKER_TOKEN": "media-test"}):
+        service.initialize()
+        for rules in (8, 16, 24):
+            data = tape(version=3, flags=1, rules=bytes([rules]))
+            assert validate_replay(data) == (1, 6000)
+            assert len(list(changes(data))) == 2
+        for flags, rules in ((0, 8), (65, 8), (1, 0), (1, 1), (1, 9)):
+            try:
+                validate_replay(tape(version=3, flags=flags, rules=bytes([rules])))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Accepted invalid ST-V media flags/rules")
+        data = tape(version=3, flags=1, rules=b"\x18")
+        code, replay = call("/api/replays", data, pilot="Media Pilot", HTTP_X_TERRA_GAME_VERSION="0.4.19")
+        assert code == 200, (code, replay)
+        auth = "Bearer media-test"
+        assert call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2")[0] == 204
+        assert call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2",
+                    HTTP_X_TERRA_STV_MEDIA_VERSIONS="0.4.18")[0] == 204
+        code, body = call("/worker/next", b"", auth=auth, HTTP_X_TERRA_REPLAY_VERSION="2",
+                          HTTP_X_TERRA_STV_MEDIA_VERSIONS="0.4.19")
+        assert code == 200
+        job = json.loads(body)
+        assert job["flags"] == 1 and job["id"].encode() == replay
+        assert call("/worker/" + job["id"] + "/" + job["lease"], b"50000:1:4:1", auth=auth)[0] == 204
+        assert b"Media Pilot" in call("/api/leaderboard", QUERY_STRING="edition=stv")[1]
+        assert b"Media Pilot" not in call("/api/leaderboard", QUERY_STRING="edition=enhanced")[1]
+        assert b"Saturn music, Saturn bullets" in call("/r/" + job["id"])[1]
+
+
 def check_gameplay():
     # Independent guest scene traces, with one held input spanning several scenes.
     for arcade, select in ((True, '0A01'), (False, '0B01')):
@@ -161,7 +195,7 @@ def check():
     for route in ('/games/terra-diver-enhanced-edition', '/leaderboard'):
         board = call(route, QUERY_STRING='edition=stv&difficulty=all')[1]
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
-        assert b'aria-current="page">STV (1)</a>' in board
+        assert b'aria-current="page">Arcade (1)</a>' in board
         assert b'>Stage</th><th class="points">Score</th>' in board
         assert b'<td class="stage">4</td><td class="points">1,200</td>' in board
         assert b'terradiver://watch/' + ranked in board
@@ -181,7 +215,7 @@ def check():
         db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
     for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
         filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
-        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)</small>'.encode() in filtered
+        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)<span'.encode() in filtered
         assert ranked not in call(route, QUERY_STRING='edition=stv&difficulty=5')[1]
     assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
         b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')
@@ -208,7 +242,8 @@ def check():
         overall = call(route)[1]
         assert sat.encode() not in overall and ranked not in overall
         assert overall.count(b'type="checkbox" name="settings"') >= 3
-        assert overall.count(b' checked>') == 3
+        assert overall.count(b' checked>') == 0
+        assert b'aria-current="page">Off</a>' in overall
         assert overall.count(b'<option value="all" selected>') == 1
         assert b'<option value="4" selected>4 (Arcade default) (0)</option>' in overall
         assert b'<dialog id="board-filter-dialog"' in overall
@@ -234,7 +269,8 @@ def check():
     for flags, level, expected in ((0, 4, 'Difficulty 4'), (0, 5, 'Difficulty 5 (Arcade equivalent)'),
                                    (65, 4, 'Difficulty 4 (Arcade default)'), (1, 5, 'Difficulty 5')):
         with closing(service.connect()) as db, db:
-            db.execute("UPDATE runs SET flags=?,difficulty=? WHERE id=?", (flags, level, sat))
+            db.execute("UPDATE runs SET flags=?,difficulty=?,tape=? WHERE id=?",
+                       (flags, level, tape(version=2, flags=65, rules=b"\x07") if flags == 65 else data, sat))
         for route in ('/r/' + sat, '/leaderboard', '/games/terra-diver-enhanced-edition'):
             edition = {0: 'saturn', 1: 'stv', 65: 'enhanced'}[flags]
             assert (expected + '<').encode() in call(route, QUERY_STRING=f'edition={edition}&settings=all&difficulty={level}')[1], (route, flags, level)
@@ -297,7 +333,7 @@ def check():
         assert game.count(b'class="replay-watch"') == game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
         assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]
-    assert b'href="/leaderboard?edition=saturn&amp;ship=hoga#rankings"' in game
+    assert b'href="/leaderboard?edition=saturn&amp;scoring_fixes=off&amp;ship=hoga#rankings"' in game
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
     assert b'id="setup"' in game and b'id="faq"' in game
@@ -544,6 +580,7 @@ def check_stage_backfill():
 
 
 if __name__ == '__main__':
+    check_stv_media_format()
     with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
         installed = Path(folder) / "releases" / "0.4.14"
         installed.mkdir(parents=True)
@@ -601,14 +638,16 @@ if __name__ == '__main__':
                        "VALUES(?,?,97,6000,'Fast pilot','ranked',4100,2,0,4)", (other, tape(2, 97, bytes([4]))))
         for route in ("/leaderboard", "/games/terra-diver-enhanced-edition"):
             default = call(route)[1]
-            assert key in default and other.encode() not in default
-            assert all(f'value="{fix}" checked'.encode() in default for fix in ("bonus-step", "bonus-cap", "bomb-stock"))
+            assert key not in default and other.encode() not in default
+            assert b'aria-current="page">Off</a>' in default
+            fixed = call(route, QUERY_STRING="edition=arcade&scoring_fixes=on")[1]
+            assert key in fixed and other.encode() in fixed and b'Scoring fixes on (partial)' in fixed
             stock = call(route, QUERY_STRING="settings=bomb-stock")[1]
             assert key in stock and other.encode() in stock
             both = call(route, QUERY_STRING="settings=all&settings=bomb-stock&settings=no-slowdown")[1]
             assert key not in both and other.encode() in both
-            assert key in call(route, QUERY_STRING="settings=slowdown&settings=no-slowdown")[1]
-            assert other.encode() in call(route, QUERY_STRING="settings=all")[1]
+            assert key in call(route, QUERY_STRING="edition=arcade&scoring_fixes=on&settings=slowdown&settings=no-slowdown")[1]
+            assert other.encode() in call(route, QUERY_STRING="edition=arcade&scoring_fixes=on&settings=all")[1]
         enhanced_feed = 'format=single-credit&edition=enhanced&settings='
         expected = { 'slowdown': (2, key, b'Slowdown on'), 'no-slowdown': (1, other.encode(), b'Slowdown off'),
                      'bonus-step': (2, key, b'bonus step fix') }

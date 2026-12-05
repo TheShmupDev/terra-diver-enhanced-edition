@@ -158,10 +158,9 @@ void Wizard::replays_page() {
     if (button("Pilot")) show_page(Page::Pilot);
     if (has_arcade || has_saturn)
         body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
-    if (has_arcade && button((std::string("Record ") + terra_game_title).c_str(), true)) record_game(Game::Arcade, true);
+    if (has_arcade && button("Record Arcade", true)) record_game(Game::Arcade);
     if (has_saturn && button("Record Saturn", true)) record_game(Game::Saturn);
     if (has_arcade && has_saturn) ImGui::SameLine();
-    if (has_arcade && button("Record ST-V Arcade", true)) record_game(Game::Arcade);
     ImGui::Spacing();
     body_text("Replay library");
     if (button("Import replay...")) browse(true, FileDialog::ImportReplay);

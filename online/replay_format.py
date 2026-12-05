@@ -1,4 +1,4 @@
-"""Validate the original and Enhanced desktop replay formats before queueing playback."""
+"""Validate desktop replay formats and their recorded rule profiles before queueing playback."""
 import struct
 
 ARCADE = 0x01
@@ -17,7 +17,7 @@ def controls_mask(arcade):
 
 
 def changes(data):
-    header_size = 11 if data[4] == 2 else 10
+    header_size = 10 if data[4] == 1 else 11
     return struct.iter_unpack("<IHHB", memoryview(data)[header_size:-4])
 
 
@@ -26,18 +26,22 @@ MAX_BYTES = 15 + 9 * (MAX_FIELDS + 1)
 
 
 def validate_replay(data):
-    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2):
+    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4):
         raise ValueError("Choose a supported Terra Diver replay.")
-    enhanced = data[4] == 2
-    header_size = 11 if enhanced else 10
+    version = data[4]
+    header_size = 10 if version == 1 else 11
     if len(data) < header_size + 4 or (len(data) - header_size - 4) % 9:
         raise ValueError("Invalid replay length.")
     flags, fields = struct.unpack_from("<BI", data, 5)
     if flags & ASSISTED_INPUT:
         raise ValueError("Automated recordings are for local playback only.")
-    if enhanced:
+    if version == 2:
         edition_mask = ARCADE | LEGACY_OUBU | ENHANCED
         valid_options = (flags & edition_mask) == (ARCADE | ENHANCED) and data[10] <= 31
+    elif version == 3:
+        valid_options = (flags & (ARCADE | ENHANCED)) == ARCADE and data[10] in (8, 16, 24)
+    elif version == 4:
+        valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] == 7
     else:
         valid_options = not (flags & ENHANCED)
     if not valid_options or not 1 <= fields <= MAX_FIELDS:

@@ -3,7 +3,7 @@
 #include <string>
 #include <filesystem>
 extern std::filesystem::path enhanced_data_track;
-void stv_enhanced_media(bool music, bool bullets);
+void stv_media(bool music, bool bullets);
 
 struct SH2Context;
 

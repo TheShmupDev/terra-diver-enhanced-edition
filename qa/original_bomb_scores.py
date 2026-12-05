@@ -134,12 +134,120 @@ def compare(layout, ship, core_path, bios, original, binary, media):
           flush=True)
 
 
+def fixed_saturn_args(media, ship, folder):
+    options = Path(folder) / 'fixed.ini'
+    args = native_replay_args(media, ship)
+    settings = args.index('--settings') + 1
+    stock = Path(args[settings]).read_text()
+    options.write_text(stock.replace('[game]', '[game]\nscoring_fixes = true', 1)
+                       if '[game]' in stock else stock + '\n[game]\nscoring_fixes = true\n')
+    args[settings] = str(options)
+    return args
+
+
+def verify_saturn_fixes(ship, binary, media):
+    with TemporaryDirectory() as folder:
+        args = fixed_saturn_args(media, ship, folder)
+        with agent.start(str(binary), args, folder) as game:
+            game.step(2600 - game.vblank)
+            actual = capture(SATURN, ship, game, game.step, game.pad)
+
+    previous = 0
+    for sample, value in enumerate(actual[1:77], 1):
+        award = 0 if sample == 1 else (1000 << min(sample - 2, 5))
+        assert value.points - previous == award, (ship, sample, value, award)
+        assert value.tier == min(5, max(0, sample - 1)), (ship, sample, value)
+        assert value.bombs == min(9, sample + 6), (ship, sample, value)
+        previous = value.points
+    # With the stock display already at nine, firing a real bomb must consume
+    # reserve while subsequent awards stay at the capped amount.
+    assert actual[77].bombs == 9 and actual[77].points == previous, (ship, actual[77])
+    assert actual[-1].points - previous == 7 * 32000, (ship, actual[-1])
+    print(f'Saturn fixes ship {ship}: bonus ladder 1,000 to 32,000; extra stock survives firing.',
+          flush=True)
+
+
+def verify_saturn_reserve(binary, media):
+    with TemporaryDirectory() as folder:
+        args = fixed_saturn_args(media, 1, folder)
+        args[args.index('--save') + 1] = str(Path(folder) / 'test-profile')
+        layout = SATURN
+        with agent.start(str(binary), args, folder) as game:
+            for _ in range(5600):
+                game.step()
+                if game.read32(layout.tick) == 120 and game.read32(layout.player + 4) == layout.callback:
+                    break
+            else:
+                raise AssertionError('never entered Stage 1')
+            callback = layout.player + 4
+            game.write(layout.player + 0x70, bytes(2))
+            game.write(layout.stock, bytes([9]))
+            game.write(layout.tier, bytes(1))
+            game.write(callback, layout.pickup.to_bytes(4, 'big'))
+            tick = game.read32(layout.tick)
+            while game.read32(layout.tick) < tick + 2:
+                game.step()
+            game.write(callback, layout.callback.to_bytes(4, 'big'))
+            # Two real extra pickups above the display limit, so we have 11.
+            assert game._ask('player-state save 3') == 'ok'
+            game.step(30)
+            saved = game.vblank
+
+            def spend_bombs(count):
+                # Use normal presses and follow the guest's actual spent-bombs
+                # counter. Clear only collision as this is a stock test.
+                used = 0x060c55b0
+                stock = []
+                for _ in range(count):
+                    before = game.read(used, 1)
+                    for _ in range(200):
+                        game.write(layout.player + 0x9a, b'\x02')
+                        game.pad('B')
+                        game.step(2)
+                        game.pad('')
+                        game.step(2)
+                        if game.read(used, 1) != before:
+                            stock.append(game.read(layout.stock, 1)[0])
+                            break
+                    else:
+                        raise AssertionError('no actual bomb activated')
+                return stock
+
+            first = spend_bombs(4)
+            assert first == [9, 9, 8, 7], first
+            assert game._ask('player-state load 3') == 'ok'
+            assert game.step() < saved
+            game.step(saved - game.vblank)
+            restored = spend_bombs(4)
+            assert restored == first, restored
+
+            # Restore the two reserve bombs again, then let the live game
+            # take a life. A new ship must not inherit the previous reserve.
+            assert game._ask('player-state load 3') == 'ok'
+            assert game.step() < saved
+            game.step(saved - game.vblank)
+            spares = game.read(layout.stock - 2, 1)[0]
+            for _ in range(900):
+                game.step(12)
+                if (game.read(layout.stock - 2, 1)[0] < spares and
+                        game.read(layout.stock, 1)[0] <= 7 and
+                        game.read32(callback) == layout.callback):
+                    break
+            else:
+                raise AssertionError('No natural death and respawn during the stock test')
+            game.write(layout.stock, bytes([9]))
+            assert spend_bombs(1) == [8], 'Old reserve carried across death'
+    print('Saturn fixes reserve: 11 bombs spent down to seven, exact after save/load; death resets reserve.', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('core', 'saturn_bios', 'cue', 'saturn_binary', 'stv_bios', 'stv_rom', 'cartridge', 'stv_binary'):
         parser.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
     parser.add_argument('--ship', type=int, choices=(1, 2, 3))
+    parser.add_argument('--saturn-only', action='store_true')
     args = parser.parse_args()
+    verify_saturn_reserve(args.saturn_binary, args.cue)
     for pilot in ([args.ship] if args.ship else (1, 2, 3)):
         compare(SATURN, pilot, args.core, args.saturn_bios, args.cue, args.saturn_binary, args.cue)
         compare(STV, pilot, args.core, args.stv_bios, args.stv_rom, args.stv_binary, args.cartridge)

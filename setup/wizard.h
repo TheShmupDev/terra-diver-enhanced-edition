@@ -12,6 +12,7 @@
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
 #include "../src/desktop/rank_location.h"
+#include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
@@ -79,8 +80,8 @@ struct Wizard {
         std::optional<ReplayBoard> scores;
         std::string error;
     };
-    TopTen top_tens[3];
-    int top_edition = 0;
+    TopTen top_tens[4]; // Arcade and Saturn, one cache per scoring mode.
+    int top_edition = 0, top_scoring_fixes = 0, board_scoring_fixes = 0;
     void refresh_top_ten();
     void leaderboards_page();
     unsigned board_page = 1;
@@ -123,12 +124,11 @@ struct Wizard {
     int volume = 85;
     int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
-    bool reduce_saturn_input_lag = true, reduce_arcade_sprite_lag = true, preview_sprites = true;
+    bool reduce_input_delay = true, preview_sprites = true;
     int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
-    int vsync = 0, reflex = 0, crt = 0, rank = 0;
+    int vsync = 0, reflex = 0, crt = 0, rank = int(terra_rank::default_display);
     const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
-    const char *rank_ids[4] = {"off", "number", "graph", "both"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
     static constexpr int saturn_x = 8, saturn_l = 11, saturn_r = 12, coin_binding = 13;
@@ -205,7 +205,7 @@ struct Wizard {
     void sound_page();
     void ready_page();
     void game_settings_page();
-    void play_enhanced_button();
+    void play_arcade_button();
     void draw(SDL_Texture* logo);
 };
 } // namespace setup

@@ -87,6 +87,27 @@ int main(int argc, char** argv) {
             if (!offline.from_cache || offline.runs.size() != 10)
                 throw std::runtime_error("Lost cached top ten");
         }
+        static constexpr auto stock = "TDS7\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\tPilot\t500\tShiden · Scoring fixes off\n200";
+        static constexpr auto fixed = "TDS7\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\tPilot\t800\tShiden · Scoring fixes on\n200";
+        for (const std::string edition : {"arcade", "saturn"}) {
+            mock_response = stock;
+            const auto off = setup::fetch_top_ten(dir, edition, "off");
+            mock_response = fixed;
+            const auto on = setup::fetch_top_ten(dir, edition, "on");
+            if (off.runs.front().score != "500" || on.runs.front().score != "800" ||
+                curl_args.back().find("&edition=" + edition + "&settings=all&scoring_fixes=on") == std::string::npos)
+                throw std::runtime_error("Launcher did not request separate mode boards");
+            mock_response = nullptr;
+            if (setup::fetch_top_ten(dir, edition, "off").runs.front().score != "500" ||
+                setup::fetch_top_ten(dir, edition, "on").runs.front().score != "800")
+                throw std::runtime_error("Fixed and stock cached scores were mixed");
+        }
+        mock_response = fixed;
+        const auto partial = setup::load_rank_estimate(dir, "arcade", "pilot", false, 3);
+        if (partial.entries.size() != 1 || partial.entries.front().points != 800 ||
+            curl_args.back().find("&scoring_fixes=on&scoring_mask=3") == std::string::npos)
+            throw std::runtime_error("Arcade rank estimation did not request the exact active scoring mask");
+        mock_response = nullptr;
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
         fresh.initialize_leaderboard_defaults();

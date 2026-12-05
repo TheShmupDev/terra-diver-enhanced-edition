@@ -1,0 +1,60 @@
+#include "desktop/input_delay.h"
+#include "desktop/rank_location.h"
+#include "gameplay_speed.h"
+#include "oubu_setting.h"
+#include "settings.h"
+
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <string>
+
+using terra_rank::Display;
+
+static void check(const std::string& profile, Display display, terra_rank::Location location, bool lag, bool no_slowdown, bool oubu = false) {
+    Settings settings;
+    std::vector<std::string> problems;
+    settings.read(profile, problems);
+    assert(problems.empty());
+    assert(terra_rank::display_from_setting(settings.get("display", "rank_hud")) == display);
+    assert(terra_rank::from_setting(settings.get("display", "rank_hud_location")) == location);
+    assert(terra_input_delay::from_settings(settings.get("display", terra_input_delay::key),
+                                           settings.get("display", "early_sprites"),
+                                           settings.get("display", "arcade_early_sprites")) == lag);
+    assert(terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
+                                             settings.get("game", "no_slowdown"),
+                                             settings.get("game", "enhanced_no_slowdown")) == no_slowdown);
+    assert(terra_oubu::from_settings(settings.get("game", terra_oubu::key), settings.get("game", "saturn_oubu"),
+                                    settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")) == oubu);
+}
+
+int main() {
+    check("", Display::Both, terra_rank::BottomLeft, true, false);
+    check("[display]\nrank_hud = off\nrank_hud_location = top-center\nearly_sprites = false\n"
+          "[game]\nenhanced_no_slowdown = true\n",
+          Display::Off, terra_rank::TopCenter, false, true);
+    check("[display]\nrank_hud = number\nrank_hud_location = bottom-right\narcade_early_sprites = false\n"
+          "[game]\nno_slowdown = true\nenhanced_no_slowdown = false\n",
+          Display::Number, terra_rank::BottomRight, false, false);
+    check("[display]\nrank_hud = graph\nearly_sprites = false\nreduce_input_delay = true\n"
+          "[game]\nno_slowdown = false\nprevent_arcade_slowdown = true\n",
+          Display::Graph, terra_rank::BottomLeft, true, true);
+    check("[display]\nreduce_input_delay = false\n[game]\nenhanced_no_slowdown = true\nprevent_arcade_slowdown = false\n",
+          Display::Both, terra_rank::BottomLeft, false, false);
+
+    check("[game]\nenhanced_oubu = true\n", Display::Both, terra_rank::BottomLeft, true, false, true);
+    check("[game]\nenhanced_oubu = true\narcade_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false);
+    check("[game]\nenable_oubu = true\nsaturn_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false, true);
+
+    // Saving only the shared choices must be recognised by a clean parser.
+    const std::string old = "[display]\nrank_hud = off\nrank_hud_location = bottom-right\nearly_sprites = false\n"
+                            "[game]\nno_slowdown = false\n";
+    Settings settings;
+    std::vector<std::string> problems;
+    settings.read(old, problems);
+    settings.set("display", terra_input_delay::key, "true");
+    settings.set("game", terra_speed_setting::key, "true");
+    settings.set("game", terra_oubu::key, "true");
+    check(settings.write_over(old), Display::Off, terra_rank::BottomRight, true, true, true);
+}

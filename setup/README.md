@@ -8,7 +8,9 @@ Open **Leaderboards** for the top ten in Enhanced Edition, ST-V Arcade or Sega S
 
 When the game saves an eligible credit, one bottom-right popup shows its total score, the pilot’s place on the edition leaderboard, and places gained over their previous best with that ship. A first entry is labelled separately. If the board is unavailable, the popup still shows the score. Upload and playback verification run in the background. Slowdown on and off share that board. The settings filter keeps each run’s edition rank visible.
 
-Choose **Japanese**, **Raizing English**, or **Full English** under **Game settings**. All three editions use the selection on their next launch. When changing the language in the pause menu, select **Restart to apply** or press **R**. Raizing English uses the original export translation. Full English adds the translated Saturn menus and dossiers and the optional Ōbu pilot card. On **Files**, download Ōbu or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172). Choose which editions use the ship under **Game settings → Fourth ship (Obu)**. Open **Leaderboards → Pilot → Create or link pilot**. The browser fills in the launcher code. Create a pilot with a passkey or sign in, then approve the matching code. Save the single-use recovery code in your password manager. Eligible scores wait on this device until it is linked. Use **Leaderboards → Pilot** to manage your pilot and set replay and score upload permissions.
+Choose **Japanese**, **Raizing English**, or **Full English** under **Game settings**. All three editions use the selection on their next launch. When changing the language in the pause menu, select **Restart to apply** or press **R**. Raizing English uses the original export translation. Full English adds the translated Saturn menus and dossiers and the optional Ōbu pilot card. On **Files**, download Ōbu or import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172). Choose **Game settings → Enable Ōbu** to enable the optional ship in all three editions. The default is off. Open **Leaderboards → Pilot → Create or link pilot**. The browser fills in the launcher code. Create a pilot with a passkey or sign in, then approve the matching code. Save the single-use recovery code in your password manager. Eligible scores wait on this device until it is linked. Use **Leaderboards → Pilot** to manage your pilot and set replay and score upload permissions.
+
+**Reduce input delay**, **Prevent arcade slowdown** and **Enable Ōbu** are shared across the three editions. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
 
 ## Download sources
 
@@ -43,7 +45,7 @@ python3 tools/package_testers.py archive dist/Release
 
 ## Check
 
-Start with a fresh profile. Confirm setup is idle, choose **Download** with the PS1 option off, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then enable **Fourth ship (Obu)** under **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other edition should still offer three pilots until enabled independently.
+Start with a fresh profile. Confirm setup is idle, choose **Download** with the PS1 option off, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then choose **Enable Ōbu** in **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other editions should now also offer the fourth pilot.
 
 ## Launcher upgrades
 

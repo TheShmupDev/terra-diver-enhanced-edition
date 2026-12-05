@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
     bool supplied = false;
     for (int i = 1; i < argc; ++i) {
         if (std::string_view(argv[i]) == "--oubu") { stv_oubu = true; continue; }
+        if (std::string_view(argv[i]) == "--unified-arcade") { enhanced::unified_arcade = true; continue; }
         if (std::string_view(argv[i]) == "--enhanced") { enhanced::active = true; continue; }
         if (std::string_view(argv[i]) == "--saturn-data") {
             if (++i >= argc) { std::fprintf(stderr, "Missing Saturn data track.\n"); return 2; }

@@ -16,6 +16,10 @@ from replay_format import MAX_BYTES, validate_replay
 BASE = os.environ.get("REPLAY_SERVER", "https://shmupdev.com")
 MEDIA = Path(os.environ.get("REPLAY_MEDIA", "/media/game"))
 BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
+# Set this to the first installed release supporting ST-V media tapes.
+STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
+SATURN_FIXES_VERSION = os.environ.get("REPLAY_SATURN_FIXES_VERSION", "")
+VERSION = r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}"
 
 
 class NoWorkerRedirect(HTTPRedirectHandler):
@@ -30,6 +34,8 @@ def post(path, data=b"", limit=1024):
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
+        "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
+        "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
@@ -45,6 +51,49 @@ def replay_engine(arcade, enhanced, version):
     return BIN / ("TerraDiverEnhanced" if enhanced else engine)
 
 
+def version_key(version):
+    return tuple(map(int, version.split(".")))
+
+
+def capable_engine(version, minimum, name):
+    if not re.fullmatch(VERSION, version or "") or not re.fullmatch(VERSION, minimum or ""):
+        return None
+    if version_key(version) < version_key(minimum):
+        return None
+    binary = BIN / "releases" / version / name
+    return binary if binary.is_file() else None
+
+
+def capable_versions(minimum, name):
+    if not capable_engine(minimum, minimum, name):
+        return ""
+    # Unversioned manual uploads use the installed baseline. Versioned
+    # uploads are leased only to a worker with an exact engine available.
+    versions = sorted((p.name for p in (BIN / "releases").iterdir()
+                       if p.name != minimum and capable_engine(p.name, minimum, name)), key=version_key)
+    return ",".join((minimum, *versions[-31:]))
+
+
+def stv_media_engine(version):
+    return capable_engine(version, STV_MEDIA_VERSION, "TerraDiverSTV")
+
+
+def stv_media_versions():
+    return capable_versions(STV_MEDIA_VERSION, "TerraDiverSTV")
+
+
+SHIP_LIBRARY_FILES = ("oubu.bin", "oubu-web.bin", "oubu-select.bin")
+
+
+def ship_library(media, enhanced):
+    # The modern roster loader is shared across editions. Use one current
+    # import so an older ST-V copy cannot shadow the fixed selection asset.
+    shared = media / "enhanced-oubu"
+    if enhanced or all((shared / name).is_file() for name in SHIP_LIBRARY_FILES):
+        return shared
+    return media / "stv"
+
+
 def verify(job, data, work):
     digest = hashlib.sha256(b"ranked\0" if job["ranked"] else b"")
     digest.update(data)
@@ -58,19 +107,29 @@ def verify(job, data, work):
     tape = work / "run.tdr"
     tape.write_bytes(data)
     media = MEDIA / ("stv/cartridge.bin" if arcade else "saturn-oubu/game.cue" if oubu else "disc/game.cue")
-    command = [replay_engine(arcade, enhanced, job.get("game_version")), "--cartridge" if arcade else "--cue", media]
+    if data[4] == 3:
+        binary = stv_media_engine(job.get("game_version") or STV_MEDIA_VERSION)
+        if binary is None:
+            raise FileNotFoundError("Matching ST-V media verifier engine is not installed")
+    elif data[4] == 4:
+        binary = capable_engine(job.get("game_version") or SATURN_FIXES_VERSION, SATURN_FIXES_VERSION, "TerraDiver")
+        if binary is None:
+            raise FileNotFoundError("Matching Saturn fixes verifier engine is not installed")
+    else:
+        binary = replay_engine(arcade, enhanced, job.get("game_version"))
+    command = [binary, "--cartridge" if arcade else "--cue", media]
     if not media.is_file():
         raise FileNotFoundError("Verifier game media unavailable")
     if enhanced:
         command.append("--enhanced")
-        if data[10] & 16:
-            cue = MEDIA / "disc/game.cue"
-            track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
-            if not track:
-                raise ValueError("Saturn data track missing from verifier media")
-            command.extend(["--saturn-data", cue.parent / track[1]])
+    if data[4] in (2, 3) and data[10] & 16:
+        cue = MEDIA / "disc/game.cue"
+        track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
+        if not track:
+            raise FileNotFoundError("Saturn data track missing from verifier media")
+        command.extend(["--saturn-data", cue.parent / track[1]])
     if oubu or job["flags"] & 16:
-        command.extend(["--ship-library", MEDIA / ("enhanced-oubu" if enhanced else "stv")])
+        command.extend(["--ship-library", ship_library(MEDIA, enhanced)])
     if oubu:
         command.append("--oubu")
         if not arcade:

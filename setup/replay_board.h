@@ -31,9 +31,9 @@ struct RankEstimate {
     score_notice::Notice record(uint32_t points, unsigned ship);
 };
 RankEstimate load_rank_estimate(const std::filesystem::path& home, const std::string& edition,
-                                const std::string& pilot, bool cached_only = false);
+                                const std::string& pilot, bool cached_only = false, int scoring_mask = 0);
 
-ReplayBoard fetch_top_ten(std::filesystem::path home, std::string edition);
+ReplayBoard fetch_top_ten(std::filesystem::path home, std::string edition, std::string scoring_fixes = {});
 ReplayBoard parse_replay_board(const std::string& body);
-ReplayBoard fetch_replay_board(unsigned page, std::filesystem::path home, std::string edition, std::string settings, int difficulty = 0);
+ReplayBoard fetch_replay_board(unsigned page, std::filesystem::path home, std::string edition, std::string settings, int difficulty = 0, std::string scoring_fixes = {}, int scoring_mask = -1);
 }

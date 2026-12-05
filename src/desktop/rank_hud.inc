@@ -3,11 +3,10 @@
 #include <array>
 #include <cstdio>
 
-enum class RankDisplay { Off, Number, Graph, Both };
-static const char* const rank_values[] = {"off", "number", "graph", "both"};
-static const char* const rank_names[] = {"Off", "Number", "Graph", "Both"};
-static RankDisplay rank_display;
-static terra_rank::Location rank_location;
+using RankDisplay = terra_rank::Display;
+static constexpr auto& rank_names = terra_rank::display_names;
+static RankDisplay rank_display = terra_rank::default_display;
+static terra_rank::Location rank_location = terra_rank::BottomLeft;
 static Frame* rank_source;
 static constexpr int rank_width = 104, rank_height = 8;
 static std::array<uint32_t, rank_width * rank_height * 4> rank_underlay;
@@ -189,9 +188,7 @@ void terra_rank_field(Frame& picture) {
 
 static void load_rank_display() {
     rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
-    const auto value = g_settings.get("display", "rank_hud");
-    const auto it = std::find(std::begin(rank_values), std::end(rank_values), value);
-    rank_display = it == std::end(rank_values) ? RankDisplay::Off : RankDisplay(it - std::begin(rank_values));
+    rank_display = terra_rank::display_from_setting(g_settings.get("display", "rank_hud"));
 }
 
 static void refresh_rank() {
@@ -209,7 +206,7 @@ static void set_rank_display(int choice) {
     if (rank_display == RankDisplay::Off) rank_history = {};
     else observe_rank();
     refresh_rank();
-    g_settings.set("display", "rank_hud", rank_values[choice]);
+    g_settings.set("display", "rank_hud", terra_rank::displays[choice]);
     host_settings_save();
 }
 

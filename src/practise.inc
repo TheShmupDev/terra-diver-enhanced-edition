@@ -73,7 +73,7 @@ uint16_t start_buttons() {
 }
 
 static void equip_players() {
-    if (enhanced::active) enhanced::reserve = {};
+    if (enhanced::extend_stock) enhanced::reserve = {};
     for (unsigned player = 0; player < 2; ++player) {
         if (!ld8(power + 4 + player)) continue;  // No pilot selected at this port.
         st8(power + player, options.power);

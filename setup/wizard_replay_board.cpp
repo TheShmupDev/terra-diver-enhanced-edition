@@ -3,9 +3,42 @@
 #include "wizard_widgets.h"
 #include <algorithm>
 #include <chrono>
+#include <string_view>
 
 namespace setup {
-static constexpr const char* editions[] = {"stv", "saturn", "enhanced"};
+static constexpr const char* editions[] = {"arcade", "saturn"};
+static constexpr const char* scoring_fixes_keys[] = {"off", "on"};
+static constexpr const char* scoring_fixes_labels[] = {"Off", "On"};
+
+static bool scoring_control(int& mode) {
+    bool changed = false;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Scoring fixes");
+    for (int pick = 0; pick < IM_ARRAYSIZE(scoring_fixes_labels); ++pick) {
+        ImGui::SameLine();
+        if (button(scoring_fixes_labels[pick], pick == mode, {0, 0}) && pick != mode) {
+            mode = pick;
+            changed = true;
+        }
+    }
+    ImGui::SameLine();
+    if (button("What are scoring fixes?", false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring fixes");
+    if (ImGui::BeginPopup("Leaderboard scoring fixes")) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 23);
+        ImGui::TextUnformatted("Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.");
+        ImGui::TextUnformatted("Some older Arcade runs used only a subset.");
+        ImGui::PopTextWrapPos();
+        ImGui::EndPopup();
+    }
+    return changed;
+}
+
+static std::string displayed_scoring_mode(const OnlineRun& run) {
+    constexpr std::string_view prefix = " · Scoring fixes ";
+    const auto position = run.details.rfind(prefix);
+    return position == std::string::npos ? "" : run.details.substr(position + 4);
+}
+
 static constexpr const char* settings[] = {"all", "slowdown", "no-slowdown", "original", "four-ships", "reduced-lag", "bonus-step", "bonus-cap", "bomb-stock"};
 
 static void ship_marker(unsigned ship) {
@@ -22,14 +55,14 @@ static void ship_marker(unsigned ship) {
 }
 
 static constexpr struct { const char* key; const char* label; } top_editions[] = {
-    {"enhanced", "Enhanced Edition"}, {"stv", "ST-V Arcade"}, {"saturn", "Sega Saturn"}
+    {"arcade", "Arcade"}, {"saturn", "Sega Saturn"}
 };
 
 void Wizard::refresh_top_ten() {
-    auto& board = top_tens[top_edition];
+    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
     if (board.request.valid()) return;
     board.error.clear();
-    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key);
+    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key, scoring_fixes_keys[top_scoring_fixes]);
 }
 
 void Wizard::leaderboards_page() {
@@ -50,7 +83,10 @@ void Wizard::leaderboards_page() {
             refresh_top_ten();
         }
     }
-    auto& board = top_tens[top_edition];
+    if (scoring_control(top_scoring_fixes))
+        refresh_top_ten();
+    if (top_edition == 0 && top_scoring_fixes) body_text("Different combinations of fixes rank separately.", muted);
+    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
     if (board.request.valid() && board.request.wait_for(0ms) == std::future_status::ready) {
         try {
             board.scores = board.request.get();
@@ -80,6 +116,7 @@ void Wizard::leaderboards_page() {
                 ImGui::TableSetColumnIndex(1);
                 ship_marker(run.ship);
                 ImGui::TextUnformatted(run.pilot.c_str());
+                if (const auto mode = displayed_scoring_mode(run); !mode.empty()) body_text(mode, muted);
                 ImGui::TableSetColumnIndex(2);
                 ImGui::TextUnformatted(run.stage ? std::to_string(run.stage).c_str() : "-");
                 ImGui::TableSetColumnIndex(3);
@@ -109,7 +146,8 @@ void Wizard::request_board(unsigned number) {
     if (number != board_page) online_board.reset();
     board_page = number;
     board_error.clear();
-    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings], board_difficulty);
+    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings], board_difficulty,
+                               scoring_fixes_keys[board_scoring_fixes], -1);
 }
 
 void Wizard::online_run_controls(const OnlineRun& run) {
@@ -169,13 +207,18 @@ void Wizard::online_replays_page() {
     ImGui::Spacing();
     body_text("Single-credit high scores");
     ImGui::BeginDisabled(board_request.valid());
-    static constexpr const char* names[] = {"ST-V Arcade", "Sega Saturn", terra_game_title};
+    static constexpr const char* names[] = {"Arcade", "Sega Saturn"};
     const bool edition_changed = ImGui::Combo("Edition", &board_edition, names, IM_ARRAYSIZE(names));
-    const bool settings_changed = ImGui::Combo("Settings", &board_settings,
-        "All settings\0Slowdown on\0Slowdown off\0Original roster and timing\0Four-ship roster\0Reduced lag\0Bonus step fix\0Bonus cap\0Extended bomb stock\0");
+    const bool fixes_changed = scoring_control(board_scoring_fixes);
+    const bool enhanced_filters = board_edition == 0 && board_scoring_fixes == 1;
+    if (!enhanced_filters && board_settings >= 6) board_settings = 0;
+    static constexpr const char* settings_labels[] = {"All settings", "Slowdown on", "Slowdown off",
+        "Original roster and timing", "Four-ship roster", "Reduced lag", "Bonus step fix", "Bonus cap", "Extended bomb stock"};
+    const bool settings_changed = ImGui::Combo("Settings", &board_settings, settings_labels,
+                                               enhanced_filters ? IM_ARRAYSIZE(settings_labels) : 6);
     const char* levels[] = {"All levels", "1", "2", "3", "4", "5", "6", "7", "8"};
     const bool level_changed = ImGui::Combo("Difficulty", &board_difficulty, levels, IM_ARRAYSIZE(levels));
-    if (edition_changed || settings_changed || level_changed) {
+    if (edition_changed || settings_changed || level_changed || fixes_changed) {
         online_board.reset();
         request_board(1);
     }

@@ -38,8 +38,9 @@ void Wizard::refresh_games() {
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
-    reduce_saturn_input_lag = preferences.get("display", "early_sprites", "true") == "true";
-    reduce_arcade_sprite_lag = preferences.get("display", "arcade_early_sprites", "true") == "true";
+    reduce_input_delay = terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
+                                                preferences.get("display", "early_sprites", ""),
+                                                preferences.get("display", "arcade_early_sprites", ""));
     preview_sprites = preferences.get("display", "preview_sprites", "true") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
@@ -52,9 +53,7 @@ void Wizard::load_choices() {
     for (int i = 0; i < 3; ++i)
         if (preferences.get("display", "crt_filter", "off") == crt_ids[i])
             crt = i;
-    for (int i = 0; i < 4; ++i)
-        if (preferences.get("display", "rank_hud", "off") == rank_ids[i])
-            rank = i;
+    rank = int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", "")));
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
         int level;
@@ -181,13 +180,15 @@ bool Wizard::save_options() {
         preferences.set("display", "vsync", sync_ids[vsync]);
         preferences.set("display", "crt_filter", crt_ids[crt]);
         // The game and launcher share this file. Only write HUD choices edited on this page.
-        if (preferences.get("display", "rank_hud", "off") != rank_ids[rank])
-            preferences.set("display", "rank_hud", rank_ids[rank]);
+        if (int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", ""))) != rank)
+            preferences.set("display", "rank_hud", terra_rank::displays[rank]);
         if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
             preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
-        preferences.set("display", "early_sprites", reduce_saturn_input_lag ? "true" : "false");
-        preferences.set("display", "arcade_early_sprites", reduce_arcade_sprite_lag ? "true" : "false");
+        if (reduce_input_delay != terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
+                                                                  preferences.get("display", "early_sprites", ""),
+                                                                  preferences.get("display", "arcade_early_sprites", "")))
+            preferences.set("display", terra_input_delay::key, reduce_input_delay ? "true" : "false");
         preferences.set("display", "preview_sprites", preview_sprites ? "true" : "false");
         preferences.set("display", "picture_scale", terra_picture::values[picture_scale]);
         preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
@@ -300,7 +301,8 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         }
         argv.insert(argv.end(), {"--ranked-replays", queue.c_str()});
     }
-    if (enhanced) argv.push_back("--enhanced");
+    if (enhanced) argv.push_back("--enhanced"); // Legacy replay request.
+    if (arcade && (replay.empty() || record)) argv.push_back("--unified-arcade");
     if (ship) argv.push_back("--oubu");
     if (ship && !arcade) {
         std::ifstream in(files.home / "saturn-oubu/tables.txt");

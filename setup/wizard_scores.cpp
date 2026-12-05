@@ -159,15 +159,18 @@ void Wizard::poll_scores() {
             fs::rename(file.parent_path(), claimed, error);
             if (error) { error.clear(); continue; }
             file = claimed / file.filename();
-            char header[6];
+            char header[11];
             std::ifstream replay(file, std::ios::binary);
             if (replay.read(header, sizeof header)) {
                 const bool enhanced = header[5] & terra_replay::Enhanced;
                 const bool arcade = header[5] & terra_replay::Arcade;
-                const auto edition = enhanced ? "enhanced" : arcade ? "stv" : "saturn";
+                const auto edition = arcade ? "arcade" : "saturn";
                 score_notice::Notice notice;
                 try {
-                    auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true);
+                    const auto version = uint8_t(header[4]);
+                    const int scoring_mask = arcade && enhanced && version == 2 ? uint8_t(header[10]) & 7
+                                           : !arcade && version == 4 ? 7 : 0;
+                    auto board = load_rank_estimate(files.home, edition, preferences.leaderboard_name(), true, scoring_mask);
                     notice = board.record(points, terra_replay::reported_ship(file));
                 } catch (const std::exception&) {
                     notice = score_notice::result(points);

@@ -2,7 +2,7 @@
 
 # Terra Diver Enhanced Edition
 
-Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher includes Enhanced Edition, ST-V Arcade and Sega Saturn.
+Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher offers ST-V Arcade and Sega Saturn.
 
 **[Download for my computer](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)** · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq)
 
@@ -16,30 +16,31 @@ Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon M
 
 ## Getting started
 
-Download and install the package for your platform. Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
+Download and install the package for your platform. Open the launcher, choose **Download**, then **Play Arcade (ST-V)** or **Play Sega Saturn**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
 
-## Arcade scoring fixes
+## Optional scoring fixes
 
-Enhanced keeps the Japanese ST-V arcade timing, difficulty and explosion sounds. The Saturn music mix and all three bomb fixes start on. Choose the soundtrack mix under **Esc → Sound** and the bomb fixes under **Esc → Game settings**. Restart to apply changes.
+Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, enable **Scoring fixes** to apply the bomb fixes. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.
-- **Bomb stock.** In the original arcade game, pickups beyond seven only scored points. Enhanced adds them to your stock, so you can still fire a tenth bomb even though the display stops at nine.
+- **Bomb stock.** In the original arcade game, pickups beyond seven only scored points. With the stock fix, they are added to your stock, so you can still fire a tenth bomb even though the display stops at nine.
 
 ## Play features
 
-- **Audio mix.** In all three editions, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
-- **Language options.** All three editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
-- **Live rank graph.** Choose **Esc → Graphics → Rank HUD → Both** to see the current rank and its graph during play and replays.
+- **ST-V Arcade presentation.** ST-V Arcade defaults to its original music mix and bullet art. Choose the Saturn mix in **Esc → Sound**, or Saturn bullet graphics in **Esc → Game settings** after importing the Saturn disc. Restart to apply. Neither option changes the ST-V scoring rules or leaderboard.
+- **Audio mix.** In Arcade and Saturn, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
+- **Language options.** Both editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
+- **Live rank graph.** The Rank HUD defaults to Both (current rank and graph) at the bottom left. Change the mode or position under **Esc → Graphics**.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
 - **Fast Saturn loading.** On Sega Saturn, enable **Game settings → Fast Saturn loading** to shorten loading screens.
-- **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Game settings**, enable **Prevent arcade slowdown** for your edition to keep combat running at one game update per refresh during busy fights.
+- **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Game settings**, enable **Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
 - **Practise and save states.** Press **F2** to set up a stage or boss and **F3** to retry it. Launching Practise ends your current run. Use **F5** to save your place and **F8** to load it. Each edition and ship variant has 100 slots.
 - **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.
-- **Verified leaderboards.** On the in-game score screen, hold Tab or the right stick button to view internet scores. Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Choose **Watch** beside a score in the launcher to see the run.
+- **Verified leaderboards.** On the in-game score screen, hold Tab or the right stick button to view internet scores. Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Use **Scoring fixes → Off / On** on the website, in the launcher, or in the game. The Arcade board includes old ST-V and Enhanced scores; different fix combinations keep separate ranks. Choose **Watch** beside a score in the launcher to see the run.
 
 [Leaderboard](https://shmupdev.com/games/terra-diver-enhanced-edition?edition=enhanced#rankings) · [Strategy guides and high-score runs](https://shmupdev.com/games/terra-diver-enhanced-edition#how-to-play) · [Fidelity notes](qa/FIDELITY.md)
 

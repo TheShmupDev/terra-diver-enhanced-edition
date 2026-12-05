@@ -111,8 +111,11 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert(fs.existsSync(folder+'/public'+image.pathname));
    }
    const filtered = await (await mf.dispatchFetch(site+'/leaderboard?edition=stv&ship=toryu&utm_source=social')).text();
-   assert(filtered.includes('content="noindex, follow"') && filtered.includes('href="'+site+'/leaderboard?edition=stv"'));
-   assert(filtered.includes('property="og:url" content="'+site+'/leaderboard?edition=stv&amp;ship=toryu"'));
+   assert(filtered.includes('content="noindex, follow"') && filtered.includes('href="'+site+'/leaderboard"'));
+   assert(filtered.includes('property="og:url" content="'+site+'/leaderboard?edition=arcade&amp;ship=toryu"'));
+   const fixedBoard = await (await mf.dispatchFetch(site+'/leaderboard?edition=enhanced')).text();
+   assert(fixedBoard.includes('href="'+site+'/leaderboard"') && fixedBoard.includes('content="noindex, follow"'));
+   assert(fixedBoard.includes('property="og:url" content="'+site+'/leaderboard?edition=arcade&amp;scoring_fixes=on"'));
    const id = '0'.repeat(31);
    const ranked = await (await mf.dispatchFetch(site+'/r/'+id+'1')).text();
    assert(ranked.includes('Test Pilot · 2,137,490 points | Terra Diver replay') && ranked.includes('content="max-image-preview:large"'));

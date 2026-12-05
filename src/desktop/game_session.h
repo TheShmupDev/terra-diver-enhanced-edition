@@ -96,6 +96,7 @@ inline Command other_game(const Command& current, bool arcade, const fs::path& a
         const auto value = option(current, key);
         if (!value.empty()) result.insert(result.end(), {key, value});
     }
+    if (!arcade) result.push_back("--unified-arcade");
     if (std::find(current.begin(), current.end(), "--fullscreen") != current.end()) result.push_back("--fullscreen");
     const auto save = option(current, "--save");
     if (!save.empty()) {

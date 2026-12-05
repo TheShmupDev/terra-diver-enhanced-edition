@@ -10,22 +10,26 @@
 static void notify_highscore(const score_notice::Notice& message, bool immediate = false);
 
 namespace terra_scores {
-constexpr const char* edition_keys[] = {"saturn", "stv", "enhanced"};
-constexpr const char* edition_labels[] = {"Saturn", "ST-V", terra_game_title};
+constexpr const char* edition_keys[] = {"arcade", "saturn"};
+constexpr const char* edition_labels[] = {"Arcade", "Saturn"};
 constexpr const char* ship_keys[] = {"all", "toryu", "shiden", "hoga", "oubu"};
 constexpr const char* ship_labels[] = {"All ships", "Toryu", "Shiden", "Hoga", "Obu"};
 
 constexpr const char* timing_keys[] = {"all", "slowdown", "no-slowdown"};
 constexpr const char* timing_labels[] = {"All", "On", "Off"};
 
-struct Score { std::string pilot, value, place; int ship, level, stage; bool slowdown, pending; };
+constexpr const char* fixes_keys[] = {"off", "on"};
+constexpr const char* fixes_labels[] = {"Off", "On"};
+
+struct Score { std::string pilot, value, place; int ship, level, stage, scoring_mask; bool slowdown, pending; };
 struct Board {
     std::vector<Score> rows;
     Uint64 retry_at = 0;
     bool verified = false, offline = false;
 };
-static Board boards[std::size(edition_keys)][std::size(ship_keys)][std::size(timing_keys)][9];
-static int edition = -1, ship = 0, timing = 0, difficulty = 0;
+static Board boards[std::size(edition_keys)][std::size(ship_keys)][std::size(timing_keys)][9][std::size(fixes_keys)];
+static int edition = 0, ship = 0, timing = 0, difficulty = 0, fixes = 0;
+static bool fixes_help = false;
 static SDL_Process* process = nullptr;
 static Board* fetching = nullptr;
 
@@ -40,17 +44,20 @@ static bool showing_rankings() {
 static bool read_board(const std::string& body, Board& board) {
     std::istringstream lines(body);
     std::string line;
-    if (!std::getline(lines, line) || (line != "TDC2" && line != "TDC3" && line != "TDC4")) return false;
-    const bool with_stage = line == "TDC4";
+    if (!std::getline(lines, line) || (line != "TDC2" && line != "TDC3" && line != "TDC4" && line != "TDC5")) return false;
+    const bool with_mode = line == "TDC5";
+    const bool with_stage = with_mode || line == "TDC4";
     const bool with_status = with_stage || line == "TDC3";
     std::vector<Score> rows;
     while (std::getline(lines, line)) {
         std::istringstream fields(line);
-        std::string value, craft, slowdown, place, level, pilot, pending = "0", stage = "0";
+        std::string value, craft, slowdown, place, level, pilot, pending = "0", stage = "0", scoring_mask = "-1";
         if (!std::getline(fields, value, '\t') || !std::getline(fields, craft, '\t') ||
             !std::getline(fields, slowdown, '\t') || !std::getline(fields, place, '\t') || !std::getline(fields, level, '\t') ||
             (with_status && !std::getline(fields, pending, '\t')) ||
-            (with_stage && !std::getline(fields, stage, '\t')) || !std::getline(fields, pilot) ||
+            (with_stage && !std::getline(fields, stage, '\t')) ||
+            (with_mode && (!std::getline(fields, scoring_mask, '\t') || (scoring_mask.size() != 1 || scoring_mask[0] < '0' || scoring_mask[0] > '7'))) ||
+            !std::getline(fields, pilot) ||
             (pending != "0" && pending != "1") || stage.size() != 1 || stage[0] < '0' || stage[0] > '6' ||
             level.size() != 1 || level[0] < '0' || level[0] > '8' ||
             value.empty() || value.size() > 10 || value.find_first_not_of("0123456789") != value.npos ||
@@ -60,7 +67,7 @@ static bool read_board(const std::string& body, Board& board) {
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-") != pilot.npos || rows.size() == 10)
             return false;
         for (int i = int(value.size()) - 3; i > 0; i -= 3) value.insert(size_t(i), ",");
-        rows.push_back({pilot, value, place, craft[0] - '0', level[0] - '0', stage[0] - '0', slowdown == "1", pending == "1"});
+        rows.push_back({pilot, value, place, craft[0] - '0', level[0] - '0', stage[0] - '0', with_mode ? scoring_mask[0] - '0' : -1, slowdown == "1", pending == "1"});
     }
     board.rows = std::move(rows);
     board.verified = true;
@@ -88,9 +95,10 @@ static void request(Board& board) {
 #else
     const std::string curl = "/usr/bin/curl";
 #endif
-    const auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=") +
+    auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=") +
                      edition_keys[edition] + "&ship=" + ship_keys[ship] + "&settings=" + timing_keys[timing] +
                      "&difficulty=" + (difficulty ? std::to_string(difficulty) : "all");
+    url += std::string("&scoring_modes=1&scoring_fixes=") + fixes_keys[fixes];
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
                           "--connect-timeout", "3", "--max-time", "6", "--max-filesize", "2048", url.c_str(), nullptr};
     process = setup::start_curl(args, true);
@@ -122,10 +130,13 @@ static bool handle(const SDL_Event& event) {
             if (y >= 0 && y < 31 && x > 335) action = 1;
             if (y >= 31 && y < 52) action = x < 224 ? 2 : 3;
             if (y >= 52 && y < 73) action = x < 224 ? 5 : 6;
+            if (y >= 73 && y < 93) action = x < 224 ? 7 : 8;
         }
     } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         if (pause_board_open && event.key.scancode == SDL_SCANCODE_ESCAPE) action = 1;
         if (event.key.scancode == SDL_SCANCODE_F5) action = 6;
+        if (event.key.scancode == SDL_SCANCODE_F6) action = 7;
+        if (event.key.scancode == SDL_SCANCODE_F1) action = 8;
         if (event.key.scancode == SDL_SCANCODE_TAB) action = 1;
         if (event.key.scancode == SDL_SCANCODE_F3) action = 2;
         if (event.key.scancode == SDL_SCANCODE_F4) action = 3;
@@ -135,6 +146,8 @@ static bool handle(const SDL_Event& event) {
         if (pause_board_open && (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST ||
             event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK)) action = 1;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH) action = 6;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_WEST) action = 7;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK) action = 8;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) action = 1;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) action = 2;
         if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) action = 3;
@@ -150,13 +163,16 @@ static bool handle(const SDL_Event& event) {
     if (!action) return false;
     if (action == 1) {
         // The shortcut is momentary on the score screen. In the pause menu it dismisses the board.
-        pause_board_open = false;
+        if (fixes_help) fixes_help = false;
+        else pause_board_open = false;
         return true;
     }
     if (!pause_board_open && !scores_held()) return false;
     if (action == 2) edition = (edition + 1) % std::size(edition_keys);
     if (action == 3) ship = (ship + 1) % std::size(ship_keys);
     if (action == 6) difficulty = (difficulty + 1) % 9;
+    if (action == 7) fixes = (fixes + 1) % std::size(fixes_keys);
+    fixes_help = action == 8 && !fixes_help;
     if (action == 4) timing = (timing + std::size(timing_keys) - 1) % std::size(timing_keys);
     if (action == 5) timing = (timing + 1) % std::size(timing_keys);
     return true;
@@ -207,9 +223,12 @@ static void poll_rank_estimate() {
     }
     if (!request.valid() && now >= refresh_at) {
         const auto home = score_queue.parent_path().parent_path();
-        const std::string key = tape.enhanced ? "enhanced" : tape.arcade ? "stv" : "saturn";
+        const std::string key = roster::arcade ? "arcade" : "saturn";
+        const int mask = roster::arcade
+            ? (int(enhanced::single_step) | int(enhanced::cap_bonus) << 1 | int(enhanced::extend_stock) << 2)
+            : enhanced::extend_stock ? 7 : 0;
         request = std::async(std::launch::async, setup::load_rank_estimate, home, key,
-                             g_settings.get("online", "board_name"), cached_only);
+                             g_settings.get("online", "board_name"), cached_only, mask);
     }
     if (new_local_score) {
         auto notice = board ? board->record(new_local_score, new_local_ship) : score_notice::result(new_local_score);
@@ -219,13 +238,6 @@ static void poll_rank_estimate() {
 }
 
 static void draw() {
-    if (edition < 0) {
-#ifdef TERRA_STV
-        edition = enhanced::active ? 2 : 1;
-#else
-        edition = 0;
-#endif
-    }
     poll_rank_estimate();
     poll_score_toast();
     poll_request();
@@ -241,7 +253,7 @@ static void draw() {
         ui_text(mid,bottom,10*u,"Hold Tab / R3 for internet scores",ink,true);
         return;
     }
-    auto& board = boards[edition][ship][timing][difficulty];
+    auto& board = boards[edition][ship][timing][difficulty][fixes];
     request(board);
     const float w = 448*u, h = 296*u, x = mid - w/2, y = (g_out_h-h)/2;
     ui_fill_rounded({x,y,w,h},2*u,panel);
@@ -254,17 +266,29 @@ static void draw() {
     label(228,43,11,std::string("F4 / RB: ") + ship_labels[ship],accent,true);
     label(16,63,11,std::string("< > Slowdown: ") + timing_labels[timing],accent,true);
     label(228,63,11,std::string("F5 / Y: Difficulty ") + (difficulty ? std::to_string(difficulty) : "All"),accent,true);
-    label(16,85,10,"RANK",muted); label(58,85,10,"PILOT",muted);
-    label(232,85,10,"SHIP / SETUP",muted);
-    label(346,85,10,"STAGE",muted,false,UiAlign::Centre);
-    label(432,85,10,"SCORE",muted,false,UiAlign::Right);
+    label(16,83,11,std::string("F6 / X: Scoring fixes ") + fixes_labels[fixes],accent,true);
+    label(228,83,11,"F1 / L3: About scoring fixes",accent,true);
+    if (fixes_help) {
+        label(16,125,15,"What are scoring fixes?",ink,true);
+        label(16,151,12,"Restores the skipped bomb bonus steps,",ink);
+        label(16,169,12,"caps each bonus at 32,000, and lets you carry",ink);
+        label(16,187,12,"more than seven bombs.",ink);
+        if (edition == 0) label(16,214,11,"Some older Arcade runs used only a subset.",muted);
+        label(16,280,10,"F1 / L3: Back to scores",muted);
+        return;
+    }
+    constexpr float header = 103;
+    label(16,header,10,"RANK",muted); label(58,header,10,"PILOT",muted);
+    label(232,header,10,"SHIP / SETUP",muted);
+    label(346,header,10,"STAGE",muted,false,UiAlign::Centre);
+    label(432,header,10,"SCORE",muted,false,UiAlign::Right);
     if (board.rows.empty()) {
         const char* message = board.offline && !board.verified ? "Internet scores unavailable." :
                               board.verified ? "No scores for this selection." : "Loading scores...";
         label(224,145,14,message,ink,false,UiAlign::Centre);
     }
     for (size_t i=0; i<board.rows.size(); ++i) {
-        const auto& row=board.rows[i]; const float dy=104+18*i;
+        const auto& row=board.rows[i]; const float dy=120+16*i;
         label(16,dy,12,row.place,accent,true);
         const float pilot_size = std::min(12.f, 12.f*150*u/std::max(1.f,ui_text_width(12*u,row.pilot,true)));
         label(58,dy,pilot_size,row.pilot,ink,true);
@@ -272,9 +296,22 @@ static void draw() {
             SDL_SetRenderDrawColor(g_ren, rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255);
             SDL_RenderFillRect(g_ren, &r);
         });
-        if (row.pending) label(232,dy,10,"Unverified",accent,true);
-        else label(232,dy,10,std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
-                         (row.slowdown ? "On" : "Off") + " / " + (row.level ? std::to_string(row.level) : "?"),muted);
+        std::string mode;
+        if (row.scoring_mask == 0) mode = " / Fixes off";
+        else if (row.scoring_mask == 7) mode = " / Fixes on";
+        else if (row.scoring_mask > 0) {
+            const char* names[] = {"Step", "Cap", "Stock"};
+            mode = " / ";
+            for (unsigned part = 0; part < 3; ++part) if (row.scoring_mask & (1 << part)) {
+                if (mode.size() > 3) mode += "+";
+                mode += names[part];
+            }
+        }
+        const auto details = row.pending ? "Unverified" + mode :
+            std::string(row.ship ? ship_labels[row.ship] : "?") + " / " +
+            (row.slowdown ? "On" : "Off") + " / " + (row.level ? std::to_string(row.level) : "?") + mode;
+        const float size = std::min(10.f, 10.f*100*u/std::max(1.f, ui_text_width(10*u, details, row.pending)));
+        label(232,dy,size,details,row.pending ? accent : muted,row.pending);
         label(346,dy,11,row.stage ? std::to_string(row.stage) : "-", muted, false, UiAlign::Centre);
         label(432,dy,12,row.value,ink,true,UiAlign::Right);
     }

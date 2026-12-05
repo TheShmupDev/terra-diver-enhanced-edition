@@ -1,3 +1,7 @@
+#include "stv/enhanced_options.h"
+#include "oubu_setting.h"
+#include "scoring_fixes.h"
+
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
 #include <cstring>
@@ -168,10 +172,14 @@ static void load_game_language(const Settings& settings) {
     auto rule = [&](terra_replay::Rule bit, const char* key) {
         return mode == Mode::Play ? bool(tape.rules & bit) : settings.flag("game", key);
     };
-    enhanced::single_step = enhanced::active && rule(BonusStep, "enhanced_bonus_step");
-    enhanced::cap_bonus = enhanced::active && rule(BonusCap, "enhanced_bonus_cap");
-    enhanced::extend_stock = enhanced::active && rule(BombStock, "enhanced_bomb_stock");
-    roster::set(mode == Mode::Play ? tape.four_ships : settings.flag("game", roster::setting()));
+    const bool scoring_enabled = enhanced::unified_arcade && mode != Mode::Play ?
+        settings.flag("game", terra_scoring::key) : enhanced::active;
+    enhanced::single_step = scoring_enabled && rule(BonusStep, "enhanced_bonus_step");
+    enhanced::cap_bonus = scoring_enabled && rule(BonusCap, "enhanced_bonus_cap");
+    enhanced::extend_stock = scoring_enabled && rule(BombStock, "enhanced_bomb_stock");
+    roster::set(mode == Mode::Play ? tape.four_ships :
+        terra_oubu::from_settings(settings.get("game", terra_oubu::key), settings.get("game", "saturn_oubu"),
+                                  settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")));
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     boot_language = terra_language::from_setting(settings.get("game", "language"));
     terra_language::active = boot_language;
@@ -185,10 +193,14 @@ static void load_game_language(const Settings& settings) {
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
-    stv_enhanced_media(rule(SaturnMusic, "enhanced_saturn_music"), rule(SaturnBullets, "enhanced_saturn_bullets"));
+    if (enhanced::unified_arcade && mode != Mode::Play) enhanced::active = enhanced::scoring_mask() != 0;
+    const bool legacy_media = enhanced::active && !enhanced::unified_arcade;
+    stv_media(rule(SaturnMusic, enhanced::setting_key(enhanced::soundtrack, legacy_media)),
+              rule(SaturnBullets, enhanced::setting_key(enhanced::options[4], legacy_media)));
     if (mode == Mode::Play && (tape.rules & SaturnBullets) && !enhanced::saturn_bullets)
         throw std::runtime_error("This Enhanced replay needs the imported Saturn data track.");
-    if (mode == Mode::Record && tape.enhanced) {
+    if (mode == Mode::Record) {
+        tape.enhanced = enhanced::active;
         tape.rules = (enhanced::single_step ? BonusStep : 0) | (enhanced::cap_bonus ? BonusCap : 0) |
                      (enhanced::extend_stock ? BombStock : 0) | (enhanced::saturn_music ? SaturnMusic : 0) |
                      (enhanced::saturn_bullets ? SaturnBullets : 0);
@@ -200,6 +212,9 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
     if (terra_language::uses_export_script()) sh2_hook_set(0x06005870, 2, 1);
 #else
+    const bool fixes = mode == Mode::Play ? tape.rules == saturn_fix_rules : settings.flag("game", terra_scoring::key);
+    enhanced::single_step = enhanced::cap_bonus = enhanced::extend_stock = fixes;
+    if (mode == Mode::Record) tape.rules = fixes ? saturn_fix_rules : 0;
     saturn_loading::enabled = settings.flag("game", "saturn_fast_loading");
     if (!terra_language::uses_export_script()) return;
     sh2_hook_set(0x06007834, 3, 1);
@@ -214,7 +229,7 @@ static void set_oubu(bool enabled) {
         host_notify("Replay roster is fixed", "Change the ship lineup outside a recording or playback.");
         return;
     }
-    auto key = roster::setting();
+    const auto* key = terra_oubu::key;
     auto previous = g_settings.get("game", key);
     g_settings.set("game", key, enabled ? "true" : "false");
     if (host_settings_save()) roster::set(enabled);
