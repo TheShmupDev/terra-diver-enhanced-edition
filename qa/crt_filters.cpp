@@ -1,5 +1,5 @@
-// Original ReShade shaders at four output rows per source line. The
-// 352x224 input occupies the central 1920x896 of a 2560x896 backbuffer.
+// Royale ReShade reference and independently evaluated native-grid Lottes.
+// The 352x224 input occupies the central 1920x896 of a 2560x896 backbuffer.
 #include "crt_filters.h"
 #include "picture_scale.h"
 #include <algorithm>
@@ -11,18 +11,82 @@
 
 struct Sample {
     int x, y;
-    uint32_t royale, lottes;
+    uint32_t royale;
 };
 constexpr Sample golden[] = {
-    {50, 39, 0x310002, 0x450002}, {187, 122, 0x32421b, 0x76572b}, {324, 205, 0x6aff52, 0x33d348},
-    {461, 288, 0x0c1566, 0x194566}, {598, 371, 0x0674e9, 0x186ebf}, {735, 454, 0xdc0bff, 0xc70dff},
-    {872, 537, 0xffc4de, 0xe8a7a4}, {1009, 620, 0xd0b69d, 0xff9785}, {1146, 703, 0xc20d70, 0x9e1cbd},
-    {1283, 786, 0xe3b3ff, 0xb1f7e2}, {1420, 59, 0x220216, 0x5b0528}, {1557, 142, 0x228c23, 0x32845b},
-    {1694, 225, 0x47ff87, 0x21ff44}, {1831, 308, 0x062213, 0x1a4045}, {148, 391, 0xd70b36, 0xff104b},
-    {285, 474, 0xfd5937, 0xc76e7e}, {422, 557, 0xebffff, 0xb7ffd7}, {559, 640, 0x9a21d0, 0xda35ae},
-    {696, 723, 0x8198dd, 0x7681e8}, {833, 806, 0x8400a5, 0x7f0090}, {970, 79, 0x067b12, 0x1a7121},
-    {1107, 162, 0x92ff52, 0xc7e5ad}, {1244, 245, 0xff8786, 0xe97345}, {1381, 328, 0xd2b937, 0xff9a4f},
+    {50, 39, 0x310002}, {187, 122, 0x32421b}, {324, 205, 0x6aff52},
+    {461, 288, 0x0c1566}, {598, 371, 0x0674e9}, {735, 454, 0xdc0bff},
+    {872, 537, 0xffc4de}, {1009, 620, 0xd0b69d}, {1146, 703, 0xc20d70},
+    {1283, 786, 0xe3b3ff}, {1420, 59, 0x220216}, {1557, 142, 0x228c23},
+    {1694, 225, 0x47ff87}, {1831, 308, 0x062213}, {148, 391, 0xd70b36},
+    {285, 474, 0xfd5937}, {422, 557, 0xebffff}, {559, 640, 0x9a21d0},
+    {696, 723, 0x8198dd}, {833, 806, 0x8400a5}, {970, 79, 0x067b12},
+    {1107, 162, 0x92ff52}, {1244, 245, 0xff8786}, {1381, 328, 0xd2b937},
 };
+
+// Independent scalar reference at >=3x vertical scale, without any cached
+// tap tables. CRT beam samples game pixels, while its grille samples raster x.
+static uint32_t native_lottes(const std::vector<uint32_t>& source, int sw, int sh,
+                              int w, int h, int x, int y, int ox) {
+    const double u = (x + .5) * sw / w, v = (y + .5) * sh / h;
+    const int cx = int(u), cy = int(v);
+    const double dx = .5 - std::round((u - cx) * 128) / 128;
+    const double dy = .5 - std::round((v - cy) * 128) / 128;
+    uint32_t out = 0;
+    for (int channel = 0; channel < 3; ++channel) {
+        const int shift = 16 - channel * 8;
+        double sum = 0;
+        for (int sy = -1; sy <= 1; ++sy) {
+            const int rx = sy == 0 ? 2 : 1;
+            double row = 0, mass = 0;
+            for (int sx = -rx; sx <= rx; ++sx) {
+                const double hw = std::exp2(-3 * (dx + sx) * (dx + sx));
+                mass += hw;
+                if (cx + sx < 0 || cx + sx >= sw || cy + sy < 0 || cy + sy >= sh) continue;
+                const auto pixel = source[(cy + sy) * sw + cx + sx];
+                const double c = ((pixel >> shift) & 255) / 255.0;
+                row += hw * (c <= .04045 ? c / 12.92 : std::pow((c + .055) / 1.055, 2.4));
+            }
+            sum += (row / mass) * std::exp2(-8 * (dy + sy) * (dy + sy));
+        }
+        const double mask = (x + ox) % 3 == channel ? 3 : 1;
+        const double c = std::round(std::clamp(sum * mask, 0., 1.) * 4096) / 4096;
+        const double srgb = c <= .0031308 ? c * 12.92 : 1.055 * std::pow(c, 1. / 2.4) - .055;
+        out |= uint32_t(std::lround(255 * srgb)) << shift;
+    }
+    return out;
+}
+
+static bool check_native_grid(crt::Filter& filter) {
+    constexpr terra_picture::Mode modes[]{terra_picture::Fit, terra_picture::Integer4x3};
+    for (int sw : {352, 704}) for (int sh : {224, 448}) for (auto mode : modes) {
+        const auto [w, h] = terra_picture::size(2560, 1440, sw, sh, false, mode);
+        const int ox = (2560 - w) / 2;
+        std::vector<uint32_t> source(sw * sh), output(w * h);
+        for (int cy = 0; cy < sh; ++cy) for (int cx = 0; cx < sw; ++cx)
+            source[cy * sw + cx] = (cx % 2 ? 0x00ff00 : 0) | (cy % 2 ? 0xff0000 : 0);
+        // Standalone blue impulse, distinct from line and column patterns.
+        source[(sh / 2) * sw + sw / 2] |= 0x0000ff;
+        filter.render(crt::Mode::Lottes, source.data(), sw, sh, output.data(), w, h, w,
+                      mode == terra_picture::Integer4x3, ox, 0);
+        const int mid_x = int((sw / 2 + .5) * w / sw), mid_y = int((sh / 2 + .5) * h / sh);
+        if ((output[mid_y * w + mid_x] & 255) < 80) return false;
+        for (int y : {0, 1, mid_y - 4, mid_y, mid_y + 4, h - 1}) {
+            for (int x = 0; x < w; x += 1) {
+                const auto actual = output[y * w + x];
+                const auto want = native_lottes(source, sw, sh, w, h, x, y, ox);
+                for (int shift : {0, 8, 16})
+                    if (std::abs(int((actual >> shift) & 255) - int((want >> shift) & 255)) > 1) {
+                        std::fprintf(stderr, "Native grid mismatch %dx%d -> %dx%d at %d,%d\n", sw, sh, w, h, x, y);
+                        return false;
+                    }
+            }
+        }
+        std::printf("Lottes native grid %dx%d -> %dx%d (%s): passed\n", sw, sh, w, h,
+                    mode == terra_picture::Fit ? "4:3 Fit" : "4:3 Integer");
+    }
+    return true;
+}
 
 static bool check_scanlines(crt::Filter& filter, crt::Mode mode, int lines, int w, int h) {
     constexpr int dots = 352;
@@ -120,13 +184,15 @@ int main() {
         }
     crt::Filter filter;
     std::vector<uint32_t> output(pitch * h);
+    if (!check_native_grid(filter)) return 1;
     for (auto mode : {crt::Mode::Lottes, crt::Mode::Royale}) {
         std::fill(output.begin(), output.end(), guard);
         filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch, false, 320, 0);
         int sum = 0, worst = 0;
         for (auto p : golden) {
             auto actual = output[p.y * pitch + p.x];
-            auto expected = mode == crt::Mode::Lottes ? p.lottes : p.royale;
+            auto expected = mode == crt::Mode::Lottes ?
+                native_lottes(source, sw, sh, w, h, p.x, p.y, 320) : p.royale;
             for (int shift : {0, 8, 16}) {
                 int error = std::abs(int((actual >> shift) & 255) - int((expected >> shift) & 255));
                 sum += error;

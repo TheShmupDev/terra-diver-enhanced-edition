@@ -1,7 +1,7 @@
 R"HLSL(
 cbuffer Geometry : register(b0) {
     int4 dims; // source width/height, raster width/height
-    int4 grid; // logical groups, step, origin x, beam taps per pixel
+    int4 grid; // source columns, column table offset, origin x, beam taps per pixel
     uint4 offsets; // horizontal weights, scan weights, sRGB encode, per-row beam taps
 };
 Texture2D<uint> Source : register(t0);
@@ -17,27 +17,21 @@ float coeff(uint at) { return asfloat(Table[at]); }
 void Gather(uint3 thread : SV_DispatchThreadID) {
     int2 pos = int2(thread.xy);
     if (pos.x >= grid.x + 4 || pos.y >= dims.y) return;
-    uint3 sum = 0;
+    uint3 rgb = 0;
     if (pos.x >= 2 && pos.x < grid.x + 2) {
-        int base = (pos.x - 2) * 2;
-        [unroll] for (int i = 0; i < 2; ++i) {
-            int sx = asint(Table[base + i]);
-            if (sx >= 0) {
-                uint pixel = Source.Load(int3(sx, pos.y, 0));
-                sum += uint3(pixel >> 16, pixel >> 8, pixel) & 255u;
-            }
-        }
+        uint pixel = Source.Load(int3(pos.x - 2, pos.y, 0));
+        rgb = uint3(pixel >> 16, pixel >> 8, pixel) & 255u;
     }
-    uint linearOffset = grid.x * 2;
-    Out0[pos] = float4(coeff(linearOffset + sum.r), coeff(linearOffset + sum.g), coeff(linearOffset + sum.b), 0);
+    Out0[pos] = float4(coeff(rgb.r), coeff(rgb.g), coeff(rgb.b), 0);
 }
 
 [numthreads(16, 8, 1)]
 void Reconstruct(uint3 thread : SV_DispatchThreadID) {
     int2 pos = int2(thread.xy);
     if (pos.x >= dims.z || pos.y >= dims.y) return;
-    int gx = grid.y == 4 ? ((pos.x + (grid.z & 3)) >> 2) + 2 : pos.x + 2;
-    uint kernel = offsets.x + ((pos.x + grid.z) & 3) * 8;
+    uint column = grid.y + pos.x * 2;
+    int gx = Table[column] + 2;
+    uint kernel = offsets.x + Table[column + 1] * 8;
     precise float3 nearRow = 0, midRow = 0;
     [unroll] for (int i = 0; i < 3; ++i)
         nearRow += Grid.Load(int3(gx + i - 1, pos.y, 0)).rgb * coeff(kernel + i);

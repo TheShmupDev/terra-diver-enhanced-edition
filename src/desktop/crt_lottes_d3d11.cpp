@@ -9,7 +9,7 @@
 
 namespace crt {
 namespace {
-constexpr int cell = 4, beam_phases = 128;
+constexpr int beam_phases = 128;
 constexpr auto shader =
 #include "crt_lottes_shader.inc"
 ;
@@ -57,41 +57,34 @@ struct Geometry {
 static_assert(sizeof(Geometry) == 48);
 
 std::vector<uint32_t> make_tables(Geometry& g) {
-    // Keep stride, black edge padding, and half-pixel nearest-neighbor choices
-    // exactly as in crt_lottes.cpp. Calculation is off the frame hot path.
     const auto [sw, sh, w, h] = g.dims;
     const int origin = g.grid[2];
-    const int step = w < cell * sw ? 1 : cell;
-    const int count = step == cell ? 2 : 1, phase = origin % step;
-    const int groups = (w + phase + step - 1) / step;
     double lines = double(sh) / h;
     const int beam_samples = h < 3 * sh ? 8 * int(std::ceil(lines)) : 1;
-    g.grid = {groups, step, origin, beam_samples};
+    g.grid = {sw, 256 + 8 * (lottes_phases + 1), origin, beam_samples};
     std::vector<uint32_t> data;
     auto add = [&](float v) { data.push_back(std::bit_cast<uint32_t>(v)); };
-    for (int group = 0; group < groups; ++group) {
-        const int first = group * step - phase + (step - count) / 2;
-        for (int tap = 0; tap < 2; ++tap) {
-            const int pos = first + tap;
-            data.push_back(tap >= count || pos < 0 || pos >= w ? -1 : int((pos + .5) * sw / w));
-        }
-    }
-    const int total = count * 255;
+    constexpr int total = 255;
     for (int i = 0; i <= total; ++i) {
         float c = float(i) / total;
         add(c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f));
     }
     g.offsets[0] = uint32_t(data.size());
-    for (int p = 0; p < cell; ++p) {
-        float dist = .5f - (p + .5f) / cell;
+    for (int p = 0; p <= lottes_phases; ++p) {
+        const float dist = .5f - float(p) / lottes_phases;
         for (int n : {3, 5}) {
             float sum = 0, kernel[5];
             for (int i = 0; i < n; ++i) {
-                float d = dist + i - n / 2;
+                const float d = dist + (i - n / 2);
                 sum += kernel[i] = std::exp2(-3.f * d * d);
             }
             for (int i = 0; i < n; ++i) add(kernel[i] / sum);
         }
+    }
+    for (int x = 0; x < w; ++x) {
+        const auto [cell, phase] = lottes_column(x, w, sw);
+        data.push_back(cell);
+        data.push_back(phase);
     }
     g.offsets[1] = uint32_t(data.size());
     for (int p = 0; p <= beam_phases; ++p) {
@@ -195,7 +188,7 @@ struct LottesD3D11::State {
         constexpr int limit = D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
         if (!ready || !pixels || sw < 1 || sh < 1 || w < 1 || h < 1 || x < 0 ||
             sw > limit || sh > limit || w > limit || h > limit) return nullptr;
-        x %= 12; // Combined repeat period of the four-pixel kernel and RGB grille.
+        x %= 3; // Grille repeats every three physical output pixels.
         const std::array<int32_t, 4> dims{sw, sh, w, h};
         if (cached.dims != dims || cached.grid[2] != x) {
             // Keep valid cached geometry only after complete (re)allocation.

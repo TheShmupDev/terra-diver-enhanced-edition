@@ -5,10 +5,6 @@
 #include "../scanlines.h"
 
 namespace crt {
-struct LottesAxis {
-    int step = 1, count = 1;
-    std::vector<std::array<int, 2>> taps;
-};
 struct RoyaleColumn {
     int left, mid, right;
     float mask, border;
@@ -34,8 +30,8 @@ struct Filter::State {
     int screen_x = 0, screen_y = 0;
     std::vector<BeamTap> beam_taps;
     int taps_per_pixel = 1;
-    LottesAxis lottes_x;
-    std::array<float, 2 * 255 + 1> lottes_linear{};
+    std::vector<BeamTap> lottes_columns;
+    std::array<float, 256> lottes_linear{};
     Image lottes_grid, lottes_horz3, lottes_horz5;
     std::array<std::array<float, 3 * 255 + 1>, beam_phases / 2 + 1> beam_lut{};
     std::vector<RoyaleColumn> columns;

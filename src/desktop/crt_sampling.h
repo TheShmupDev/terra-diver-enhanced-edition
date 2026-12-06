@@ -7,6 +7,15 @@
 #include <vector>
 
 namespace crt {
+// Map an output pixel centre onto its game-native cell and fractional phase.
+constexpr int lottes_phases = 128;
+struct LottesColumn { int cell, phase; };
+inline LottesColumn lottes_column(int x, int output_width, int source_width) {
+    const double pos = (x + 0.5) * source_width / output_width;
+    const int cell = int(pos);
+    return {cell, int(std::lround((pos - cell) * lottes_phases))};
+}
+
 struct RGB {
     float r, g, b;
     RGB operator+(RGB o) const { return {r + o.r, g + o.g, b + o.b}; }
