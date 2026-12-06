@@ -12,7 +12,8 @@ ASSETS = {
     **{f"/assets/{key}-icon.png": "image/png" for key in ("toryu", "shiden", "hoga", "oubu")},
     "/assets/leaderboard-options.css": "text/css",
     "/assets/rank-hud.css": "text/css",
-    "/assets/terra-diver-download.js": "text/javascript",
+    **({"/assets/terra-diver-download.js": "text/javascript"}
+       if (ROOT / "assets/terra-diver-download.js").is_file() else {}),
     "/assets/terra-diver-release.css": "text/css",
     "/assets/terra-diver-logo.png": "image/png",
     "/assets/terra-diver.webp": "image/webp",
@@ -501,7 +502,11 @@ def pilot_history(db, pilot, query):
 
 
 def download_section(template):
-    return (ROOT / template).read_text().replace("<!-- platform-download -->", (ROOT / "terra-diver-download.html").read_text())
+    section = (ROOT / template).read_text()
+    marker = "<!-- platform-download -->"
+    if marker not in section:
+        return section
+    return section.replace(marker, (ROOT / "terra-diver-download.html").read_text())
 
 
 def terra_diver(db, query):
