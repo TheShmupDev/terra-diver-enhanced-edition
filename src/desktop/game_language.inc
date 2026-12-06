@@ -4,6 +4,7 @@
 
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
+#include "difficulty.inc"
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -169,6 +170,7 @@ static terra_language::Mode boot_language;
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
     load_gameplay_speed(settings);
+    terra_difficulty::load(settings);
     auto rule = [&](terra_replay::Rule bit, const char* key) {
         return mode == Mode::Play ? bool(tape.rules & bit) : settings.flag("game", key);
     };

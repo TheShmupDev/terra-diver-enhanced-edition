@@ -28,7 +28,7 @@ enum ReplayFlag : uint8_t {
     Arcade = 1, LegacyOubu = 2, English = 4, EarlySprites = 8,
     FourShips = 16, NoSlowdown = 32, Enhanced = 64, AssistedInput = 128
 };
-constexpr auto max_bytes = 15 + 9ull * (max_fields + 1);
+constexpr auto max_bytes = 16 + 9ull * (max_fields + 1);
 struct Tape {
     bool arcade = false, oubu = false, english = false, early = false;
     uint32_t fields = 0;
@@ -36,6 +36,7 @@ struct Tape {
     bool four_ships = false, no_slowdown = false, enhanced = false;
     uint8_t rules = 0;
     bool assisted_input = false;
+    uint8_t difficulty = 0; // Optional 1–8 level at boot; older tapes use the native default.
 };
 enum class Mode { Off, Record, Play };
 inline Mode mode = Mode::Off;
@@ -63,14 +64,14 @@ inline Tape read(const fs::path& path) {
     if (bytes[0] != 'T' || bytes[1] != 'D' || bytes[2] != 'R' || bytes[3] != 'P')
         throw std::runtime_error("Choose a replay file (.tdr).");
     const auto version = bytes[4];
-    if (version < 1 || version > 4) throw std::runtime_error("Unsupported replay file version.");
-    const bool enhanced = version == 2, stv_media = version == 3, saturn_fixes = version == 4;
+    if (version < 1 || version > 5) throw std::runtime_error("Unsupported replay file version.");
+    const bool with_difficulty = version == 5, stv_media = version == 3, saturn_fixes = version == 4;
     auto read_little_endian = [&](size_t offset, unsigned width) {
         uint32_t value = 0;
         for (unsigned i = 0; i < width; ++i) value |= uint32_t(bytes[offset + i]) << (8 * i);
         return value;
     };
-    const size_t header_size = version == 1 ? 10 : 11;
+    const size_t header_size = version == 1 ? 10 : with_difficulty ? 12 : 11;
     const size_t checksum_offset = bytes.size() - 4;
     constexpr size_t change_size = 9;
     if (checksum_offset < header_size || (checksum_offset - header_size) % change_size != 0 ||
@@ -85,12 +86,16 @@ inline Tape read(const fs::path& path) {
     result.early = flags & EarlySprites;
     result.four_ships = flags & FourShips;
     result.no_slowdown = flags & NoSlowdown;
-    result.enhanced = enhanced;
+    result.enhanced = version == 2 || (with_difficulty && (flags & Enhanced));
     result.assisted_input = flags & AssistedInput;
     result.rules = version == 1 ? 0 : bytes[10];
+    result.difficulty = with_difficulty ? bytes[11] : 0;
     result.fields = read_little_endian(6, 4);
-    if (bool(flags & Enhanced) != enhanced ||
-        (enhanced && (!result.arcade || result.oubu || result.rules > 31)) ||
+    if (bool(flags & Enhanced) != result.enhanced ||
+        (result.enhanced && (!result.arcade || result.oubu || result.rules > 31)) ||
+        (with_difficulty && (!result.difficulty || result.difficulty > 8 ||
+                           (!result.enhanced && result.arcade && (result.rules & ~(SaturnMusic | SaturnBullets))) ||
+                           (!result.arcade && result.rules != 0 && result.rules != saturn_fix_rules))) ||
         (stv_media && (!result.arcade || !result.rules || (result.rules & ~(SaturnMusic | SaturnBullets)))) ||
         (saturn_fixes && (result.arcade || result.rules != saturn_fix_rules)) ||
         !result.fields || result.fields > max_fields)
@@ -114,11 +119,12 @@ inline void write(const fs::path& path, const Tape& run) {
                                (run.english ? English : 0) | (run.early ? EarlySprites : 0) |
                                (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
                                (run.enhanced ? Enhanced : 0) | (run.assisted_input ? AssistedInput : 0));
-    const auto version = uint8_t(run.enhanced ? 2 : run.rules ? (run.arcade ? 3 : 4) : 1);
+    const auto version = uint8_t(run.difficulty ? 5 : run.enhanced ? 2 : run.rules ? (run.arcade ? 3 : 4) : 1);
     std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', version, flags};
-    bytes.reserve(15 + 9 * run.changes.size());
+    bytes.reserve(16 + 9 * run.changes.size());
     append_little_endian(bytes, run.fields, 4);
     if (version != 1) bytes.push_back(run.rules);
+    if (version == 5) bytes.push_back(run.difficulty);
     for (const auto& change : run.changes) {
         append_little_endian(bytes, change.field, 4);
         append_little_endian(bytes, change.pads.first, 2);

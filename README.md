@@ -28,6 +28,8 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
 
 ## Play features
 
+- **Difficulty.** Choose a level from 1–8 below Scoring fixes in the launcher, separately for Arcade and Saturn (normal is 4). The top-level Esc menu has Difficulty for the edition you're playing. Choose Restart to apply changes when you're ready to end the current run. Changes made in the original ST-V Game Assignments or Saturn Options appear in the new selector too.
+
 - **ST-V Arcade presentation.** ST-V Arcade defaults to its original music mix and bullet art. Choose the Saturn mix in **Esc → Sound**, or Saturn bullet graphics in **Esc → Game settings** after importing the Saturn disc. Restart to apply. Neither option changes the ST-V scoring rules or leaderboard.
 - **Audio mix.** In Arcade and Saturn, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
 - **Language options.** Both editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.

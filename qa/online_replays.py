@@ -83,6 +83,38 @@ def check_stv_media_format():
         assert b"Saturn music, Saturn bullets" in call("/r/" + job["id"])[1]
 
 
+def check_difficulty_format():
+    from replay_format import changes, validate_replay
+    with tempfile.TemporaryDirectory() as work, patch.object(service, "DB", str(Path(work) / "runs.sqlite3")), \
+         patch.dict(os.environ, {"REPLAY_WORKER_TOKEN": "difficulty-test"}):
+        service.initialize()
+        for flags, rules, level, mask in ((1, 0, 8, 0), (1, 24, 1, 0),
+                                           (65, 19, 7, 3), (0, 0, 2, 0), (0, 7, 6, 7)):
+            data = tape(version=5, flags=flags, rules=bytes([rules, level]))
+            assert validate_replay(data) == (flags, 6000)
+            assert len(list(changes(data))) == 2
+            code, replay = call("/api/replays", data, pilot="Level Pilot", HTTP_X_TERRA_GAME_VERSION="0.4.27")
+            assert code == 200, (code, replay)
+            auth = "Bearer difficulty-test"
+            versions = {"HTTP_X_TERRA_REPLAY_VERSION": "2"}
+            assert call("/worker/next", b"", auth=auth, **versions)[0] == 204
+            assert call("/worker/next", b"", auth=auth, **versions,
+                        HTTP_X_TERRA_DIFFICULTY_VERSIONS="0.4.26")[0] == 204
+            code, body = call("/worker/next", b"", auth=auth, **versions,
+                              HTTP_X_TERRA_DIFFICULTY_VERSIONS="0.4.27")
+            assert code == 200
+            job = json.loads(body)
+            assert job["flags"] == flags and job["id"].encode() == replay
+            assert call("/worker/" + job["id"] + "/" + job["lease"], f"50000:1:{level}:1".encode(), auth=auth)[0] == 204
+            from contextlib import closing
+            with closing(service.connect()) as db:
+                score = db.execute(f"SELECT difficulty, {service.frontend.SCORING_MASK_SQL} AS mask FROM runs WHERE id = ?",
+                                   (job["id"],)).fetchone()
+                assert (score["difficulty"], score["mask"]) == (level, mask)
+        for flags, rules, level in ((0, 0, 0), (0, 0, 9), (0, 1, 4), (1, 1, 4), (65, 32, 4), (64, 7, 4), (67, 7, 8)):
+            assert call("/api/replays", tape(version=5, flags=flags, rules=bytes([rules, level])))[0] == 400
+
+
 def check_gameplay():
     # Independent guest scene traces, with one held input spanning several scenes.
     for arcade, select in ((True, '0A01'), (False, '0B01')):
@@ -581,6 +613,7 @@ def check_stage_backfill():
 
 if __name__ == '__main__':
     check_stv_media_format()
+    check_difficulty_format()
     with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
         installed = Path(folder) / "releases" / "0.4.14"
         installed.mkdir(parents=True)

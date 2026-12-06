@@ -75,13 +75,24 @@
 +    terra_latch_inputs();
      for (int p = 0; p < kPads && p < kHostSlots; ++p) {
          uint16_t h = host_pad(p);
-@@ -217,8 +220,19 @@
+@@ -217,8 +220,30 @@
  }
 
 +#include "replay_pads.inc"
 +#include "practise.h"
 +
++namespace terra_difficulty { void poll(); }
++static void poll_game_difficulty() {
++    static uint64_t previous = ~0ull;
++    const auto field = sat_vblanks();
++    if (field != previous) {
++        previous = field;
++        terra_difficulty::poll();
++    }
++}
++
  void smpc_local_pads(uint16_t* out, int count) {
++    poll_game_difficulty();
 +    if (terra_replay::mode != terra_replay::Mode::Off) {
 +        const auto& pads = replay_pads();
 +        for (int q = 0; q < count; ++q) out[q] = q == 0 ? pads.first : q == 1 ? pads.second : 0;
@@ -95,9 +106,10 @@
 +    if (count && practise::phase == practise::Phase::Waiting) out[0] |= practise::start_buttons();
  }
 
-@@ -246,8 +260,21 @@
+@@ -246,8 +271,22 @@
  // pad p now, active low: byte 1 RIGHT LEFT DOWN UP START A C B, byte 2 R X Y Z L 1 1 1
  static uint16_t pad_now(int p) {
++    poll_game_difficulty();
 +    if (terra_replay::mode != terra_replay::Mode::Off) {
 +        const auto& pads = replay_pads();
 +        return uint16_t(~(p == 0 ? pads.first : pads.second)) | 7;
@@ -118,7 +130,7 @@
 +    return pad_now(port);
  }
 
-@@ -257,4 +284,5 @@
+@@ -257,4 +296,5 @@
  // port 2's own pad, when it has no multitap
  static bool plugged(int p) {
 +    if (terra_replay::mode != terra_replay::Mode::Off) return p == 0 || replay_pads().connected;

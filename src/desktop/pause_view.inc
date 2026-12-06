@@ -24,6 +24,7 @@ static std::string menu_help(MenuId id) {
     case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
+    case M_DIFFICULTY: return "Same as the original game setting. Restart to apply.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
@@ -106,7 +107,7 @@ static void draw_menu() {
         edition += roster::arcade ? "   /   Arcade" : "   /   Sega Saturn";
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
-    const char* title = practise_screen ? "Practise setup" :
+    const char* title = practise_screen ? "Practice Mode" :
                         settings_page ? menu_label(*settings_page) :
                         player_state::practising ? "Practise paused" : "Pause menu";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);

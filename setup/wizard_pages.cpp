@@ -2,6 +2,7 @@
 #include "../src/game_language.h"
 #include "../src/gameplay_speed.h"
 #include "../src/scoring_fixes.h"
+#include "../src/difficulty.h"
 #include "../src/oubu_setting.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
@@ -92,6 +93,15 @@ void Wizard::ready_page() {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
         ImGui::SetTooltip("%s", terra_scoring::help);
     body_text("Applies to both Arcade and Sega Saturn.", muted);
+    auto difficulty = [&](bool arcade, const char* label) {
+        const auto key = terra_difficulty::key(arcade);
+        const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
+        int level = int(saved ? saved : terra_difficulty::normal) - 1;
+        if (terra_menu::option_row(label, level, terra_difficulty::names))
+            save_preference("game", key, std::to_string(level + 1).c_str());
+    };
+    if (has_arcade) difficulty(true, "Arcade difficulty");
+    if (has_saturn) difficulty(false, "Saturn difficulty");
 }
 
 void Wizard::game_settings_page() {

@@ -96,13 +96,14 @@ SETTINGS = {"all": "All settings", "original": "Original roster and timing",
 SCORING_FIXES = ("bonus-step", "bonus-cap", "bomb-stock")
 EDITION_FLAGS = {"arcade": 1, "saturn": 0, "stv": 1, "enhanced": 65}
 SCORING_MODES = {"all": "All", "off": "Off", "on": "On"}
-# Replay v1's first event is not a rules byte. The validated Saturn v4 format is the fixed mode.
-SATURN_FIX_SQL = "(CASE WHEN (flags & 65)=0 AND substr(tape,5,1)=X'04' THEN 1 ELSE 0 END)"
+# Legacy v4 always has fixes; the difficulty format can record either rule set.
+SATURN_FIX_SQL = ("(CASE WHEN (flags & 65)=0 AND (substr(tape,5,1)=X'04' OR "
+                  "(substr(tape,5,1)=X'05' AND substr(tape,11,1)=X'07')) THEN 1 ELSE 0 END)")
 
 
 # A v2 Enhanced tape’s lower three rules bits are the only Arcade scoring settings.
 # v1 and v3 are original Arcade scoring even when v3 changes music or bullets.
-ARCADE_MASK_SQL = ("(CASE WHEN (flags & 65)=65 AND substr(tape,5,1)=X'02' "
+ARCADE_MASK_SQL = ("(CASE WHEN (flags & 65)=65 AND substr(tape,5,1) IN (X'02',X'05') "
                    "THEN (instr('0123456789ABCDEF',substr(hex(substr(tape,11,1)),2,1))-1)&7 ELSE 0 END)")
 SCORING_MASK_SQL = f"(CASE WHEN (flags & 65)=0 THEN 7*{SATURN_FIX_SQL} ELSE {ARCADE_MASK_SQL} END)"
 SCORING_LABELS = ("bonus step fix", "32,000 bonus cap", "extended bomb stock")
@@ -238,7 +239,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False, *, s
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     query = score_positions(include_pending=include_pending, board=canonical, scoring_fixes=scoring_fixes) + """
-        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'05') THEN substr(tape,11,1) END AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
 
