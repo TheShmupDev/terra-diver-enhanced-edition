@@ -83,6 +83,11 @@ def main():
         page = frontend.rankings(db, "edition=saturn&scoring_fixes=on&verification=verified", top_ten=compact)
         assert 'aria-current="page">On</a>' in page and "a-stock" not in page and "a-fixed" in page
         assert 'name="scoring_fixes" value="on"' in page
+        page = frontend.rankings(db, "edition=arcade&scoring_fixes=on&ship=oubu&difficulty=4&verification=verified&settings=bonus-step", top_ten=compact)
+        assert 'edition=saturn&amp;scoring_fixes=on&amp;verification=verified&amp;ship=oubu&amp;difficulty=4#rankings' in page
+        assert 'edition=arcade&amp;scoring_fixes=off&amp;verification=verified&amp;ship=oubu&amp;difficulty=4#rankings' in page
+        assert 'board-active-filters' in page and 'Verified only' in page
+        assert 'leaderboard.js?v=5' in page and 'board-status' in page
         page = frontend.rankings(db, "edition=stv", top_ten=compact)
         assert "legacy-zero" in page and "legacy-partial" not in page and ">Arcade (" in page
         page = frontend.rankings(db, "edition=enhanced", top_ten=compact)
