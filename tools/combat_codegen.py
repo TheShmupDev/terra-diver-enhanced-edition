@@ -49,6 +49,29 @@ def charge_combat_blocks(body, lines, timed_byte_reads=(), *, display_waits=()):
         lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
 
 
+# The point, radius and table-driven collision entry points use the same
+# calling convention in both games. The observer reads by value before any
+# instruction of the original collision pass.
+collision_entries = {
+    True: {0x06024BDA: "Point", 0x06024D50: "Width", 0x06025092: "Table",
+           0x0602535C: "Table", 0x06025110: (0x060251C2, "SweptPoint")},
+    False: {0x06027F00: "Point", 0x0602806C: "Width", 0x060283A2: "Table",
+            0x0602865A: "Table", 0x06028404: (0x060284D0, "SweptPoint")},
+}
+
+
+def add_collision_observation(body, lines, arcade):
+    if body.img.base != 0x06004000:
+        return
+    entry = body.f.entry
+    if spec := collision_entries[arcade].get(entry):
+        pc, probe = spec if isinstance(spec, tuple) else (entry, spec)
+        at = next(i for addr, i, kind in body.locations if addr == pc and kind == "insn")
+        layout = "arcade" if arcade else "saturn"
+        lines[at] = (f"    terra_collision::capture(c, terra_collision::{layout}, "
+                     f"terra_collision::Probe::{probe}); " + lines[at].lstrip())
+
+
 def add_state_continuations(body, lines, arcade):
     """Resume the gameplay loop and its caller with an already-restored SH-2 stack."""
     if body.img.base != 0x06004000:

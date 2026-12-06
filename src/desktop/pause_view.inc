@@ -56,6 +56,7 @@ static bool menu_switch_on(MenuId id) {
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_OUBU: return roster::enabled;
+    case M_HITBOXES: return terra_collision::enabled;
     case M_EARLY_SPRITES: return input_delay_on();
     default: return false;
     }

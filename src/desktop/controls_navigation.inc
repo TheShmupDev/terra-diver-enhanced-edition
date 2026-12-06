@@ -184,7 +184,7 @@ static bool event(const SDL_Event& e) {
             navigate((key == SDL_SCANCODE_DOWN) - (key == SDL_SCANCODE_UP),
                      (key == SDL_SCANCODE_RIGHT) - (key == SDL_SCANCODE_LEFT),
                      key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_SPACE);
-        else if (key == SDL_SCANCODE_F11 || key == SDL_SCANCODE_F12 ||
+        else if (key == SDL_SCANCODE_F10 || key == SDL_SCANCODE_F11 || key == SDL_SCANCODE_F12 ||
                  (key == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)))
             notice = "Game shortcut. Try another key.";
         else if (key != SDL_SCANCODE_UNKNOWN && *SDL_GetScancodeName(key))

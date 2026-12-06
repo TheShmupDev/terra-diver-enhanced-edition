@@ -1,0 +1,79 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -132,6 +132,7 @@
+
+ #include "display_modes.inc"
+ #include "rank_hud.inc"
++#include "collision_overlay.inc"
+ #include "game_language.inc"
+
+ static bool present_this_field = true;
+@@ -395,7 +396,7 @@
+     const bool* k = SDL_GetKeyboardState(nullptr);
+     bool alt = SDL_GetModState() & SDL_KMOD_ALT;
+     for (auto& [key, bit] : g_keys)
+-        if (k[key] && !(alt && key == SDL_SCANCODE_RETURN)) b[0] |= bit;   // Alt+Enter is fullscreen
++        if (k[key] && key != SDL_SCANCODE_F10 && !(alt && key == SDL_SCANCODE_RETURN)) b[0] |= bit;
+     for (auto& p : g_pads) {
+         int s = g_slots.slot_of(p.id);
+         if (s >= 0) b[s] |= gamepad_buttons(p.pad, p.map);
+@@ -677,7 +678,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -827,6 +828,7 @@
+     case M_VIDEO: return "Graphics";
+     case M_SOUND: return "Sound";
+     case M_WINDOW_MODE: return "Window";
++    case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
+     case M_EARLY_SPRITES: return early_lag_label;
+     case M_CRT: return "TV filter";
+     case M_RANK: return "Rank HUD";
+@@ -879,6 +881,7 @@
+         items.push_back({M_EARLY_SPRITES, Control::Switch});
+         items.push_back({M_RANK, Control::Choice});
+         items.push_back({M_RANK_LOCATION, Control::Choice});
++        items.push_back({M_HITBOXES, Control::Switch});
+     } else if (settings_page == M_SOUND) {
+         items = {{M_MASTER_VOLUME, Control::Number}, {M_MUSIC_VOLUME, Control::Number},
+                  {M_EFFECTS_VOLUME, Control::Number}};
+@@ -1074,6 +1077,7 @@
+     case M_QUIT: menu_quit(false); break;
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
++    case M_HITBOXES: terra_collision::toggle(!terra_collision::enabled); break;
+     case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
+     }
+ }
+@@ -1150,6 +1154,7 @@
+     else if (dx && r.id == M_SCORING_FIXES) set_bomb_fixes(terra_scoring::key, dx > 0, pending_scoring_fixes);
+     else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
++    else if (dx && r.id == M_HITBOXES) terra_collision::toggle(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+     else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
+ }
+@@ -1186,6 +1191,10 @@
+     case SDL_EVENT_KEY_DOWN: {
+         SDL_Scancode k = e.key.scancode;
+         controls::last_pad = 0;
++        if (k == SDL_SCANCODE_F10) {
++            if (!e.key.repeat) terra_collision::toggle(!terra_collision::enabled);
++            break;
++        }
+         if (k == SDL_SCANCODE_F12 && !e.key.repeat) save_shot();
+         if ((k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) && !e.key.repeat) {
+             terra_window::select(terra_window::from_settings(terra_window::current() == terra_window::Windowed,
+@@ -1433,6 +1442,7 @@
+     if (g_tex) {
+         SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
+         if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++        draw_collision_overlay(destination);
+     }
+     terra_scores::draw();
+     if (sat_resuming()) draw_catching_up();
