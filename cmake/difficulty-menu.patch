@@ -11,7 +11,7 @@
      if (id == M_SHIP) return roster::enabled ? 4 : 3;
 @@ -716,2 +717,3 @@
      if (id == M_SATURN_MUSIC) return enhanced::music_mixes[i];
-+    if (id == M_DIFFICULTY) return terra_difficulty::names[i];
++    if (id == M_DIFFICULTY) return terra_difficulty::compact_names[i];
      if (id == M_SECTION) return i ? "Boss" : "Stage start";
 @@ -730,2 +732,3 @@
  static int choice_at(MenuId id) {

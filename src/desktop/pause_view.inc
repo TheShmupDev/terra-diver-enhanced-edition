@@ -24,7 +24,9 @@ static std::string menu_help(MenuId id) {
     case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
-    case M_DIFFICULTY: return "Same as the original game setting. Restart to apply.";
+    case M_DIFFICULTY: return terra_difficulty::pending_level ?
+        "Restart to apply. The current run keeps its difficulty." :
+        "Original game difficulty. Level 4 is the default.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
