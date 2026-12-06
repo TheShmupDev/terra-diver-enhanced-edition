@@ -1,5 +1,12 @@
-#rankings th, #rankings td.points { white-space: nowrap; }
+#rankings th { white-space: nowrap; }
+#rankings td.points { white-space: normal; overflow-wrap: anywhere; }
 .score-table-scroll { overflow-x: auto; }
+#rankings .score-table-scroll { overflow: visible; }
+#rankings table { table-layout: fixed; }
+#rankings th:nth-child(1) { width: 3.25rem; }
+#rankings td:first-child { overflow-wrap: anywhere; }
+#rankings th.stage { width: 4rem; }
+#rankings th.points { width: 7.5rem; }
 #rankings td:nth-child(2) { position: relative; }
 .run-options { display: inline-block; vertical-align: middle; }
 .run-options summary {
@@ -66,7 +73,6 @@
 }
 .score-mode-toggle a[aria-current="page"] { background: var(--link); color: var(--surface); }
 .score-mode-toggle a:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
-.scoring-mode-label { display: inline; }
 .scoring-help { position: relative; }
 .scoring-help summary { cursor: pointer; color: var(--link); padding: .3rem; }
 .scoring-help summary:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
@@ -86,10 +92,7 @@
 .replay-actions svg { display: block; }
 #board-filter-dialog { max-height: calc(100dvh - 2rem); overflow: auto; }
 
-.board-results { overflow: auto; overscroll-behavior-x: contain; }
-.board[data-results-size="compact"] .board-results { height: 12rem; }
-.board[data-results-size="regular"] .board-results { height: clamp(16rem, 52vh, 32rem); }
-#rankings th:last-child, #rankings td:last-child { width: 1%; padding-inline: .25rem; }
+#rankings th:last-child, #rankings td:last-child { width: 6rem; padding-inline: .25rem; }
 @media (max-width: 32rem) {
     .board-toolbar { align-items: end; }
     .board-difficulty { flex: 1 1 0; min-width: 0; }
@@ -145,7 +148,7 @@
     .board-difficulty select { flex: 1; }
 }
 
-@media (max-width: 32rem) {
+@media (max-width: 600px) {
     .board-main-controls { column-gap: .4rem; }
     .board-main-controls .score-mode-toggle a, #open-filters { min-height: 44px; }
     #rankings table { table-layout: fixed; font-size: .875rem; }
@@ -155,6 +158,15 @@
     #rankings th.stage { width: 2.5rem; }
     #rankings th.points { width: 4.6rem; }
     #rankings th:last-child, #rankings td:last-child { width: 2.9rem; padding-inline: 0; }
-    #rankings td small { font-size: .8125rem; }
+    #rankings .board-row-details { display: none; }
+    #rankings .board-pilot {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+    #rankings td:nth-child(2) { overflow-wrap: anywhere; }
+    #rankings td:nth-child(2) .unverified-badge { font-size: .75rem; }
     .replay-actions { display: inline-grid; gap: 0; }
+    .run-options [role="tooltip"] { width: min(14rem, 65vw); max-width: none; }
 }

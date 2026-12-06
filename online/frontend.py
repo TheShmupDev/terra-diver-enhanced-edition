@@ -361,7 +361,7 @@ def rankings(db, query, *, top_ten=False):
                     + "".join(mode_links) + '</nav>'
                     '<details class="scoring-help"><summary>What are scoring fixes?</summary>'
                     '<p>Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.'
-                    + (' Some older Arcade runs used only a subset.' if version == "arcade" else '') + '</p></details>')
+                    '</p></details>')
     levels = {"all": "All levels", **{n: difficulty_label(int(n), EDITION_FLAGS[version]) for n in DIFFICULTY_LEVELS}}
     level_options = "".join(
         f'<option value="{n}"{" selected" if n == difficulty else ""}>{label} ({level_counts.get(n, 0):,})</option>'
@@ -410,19 +410,22 @@ def rankings(db, query, *, top_ten=False):
                 '<header><h3 id="filter-heading">Leaderboard filters</h3>'
                 '<button type="button" aria-label="Close filters">Close</button></header></dialog>')
 
-    offset = (page_no - 1) * 100
-    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset, settings=settings, difficulty=difficulty, include_pending=not verified_only, scoring_fixes=scoring_fixes)
+    page_size = 10
+    offset = (page_no - 1) * page_size
+    rows = score_rows(db, version, ship, page_size if top_ten else page_size + 1, offset, settings=settings, difficulty=difficulty, include_pending=not verified_only, scoring_fixes=scoring_fixes)
     if rows:
         entries = []
-        for row in rows[:100]:
+        for row in rows[:page_size]:
             place = row["place"]
             pilot = html.escape(row["pilot"])
             path = "/pilots/" + row["pilot_id"] if row["pilot_id"] else "/r/" + row["id"]
             tip_id = "options-" + row["id"]
-            tip = timing_label(row["flags"])
+            run_details = f'{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}'
+            tip = pilot + " · " + run_details + " · " + timing_label(row["flags"])
+            if version == "arcade" and 0 < row["scoring_mask"] < 7:
+                tip += " · " + scoring_mode_label(row["scoring_mask"], arcade=True)
             if row["rules"]:
                 tip += " · " + rule_summary(row)
-            scoring_label = scoring_mode_label(row["scoring_mask"], arcade=version == "arcade")
             options = (f' <details class="run-options" name="run-options">'
                        f'<summary aria-label="Run settings for {pilot}" aria-describedby="{tip_id}">ⓘ</summary>'
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
@@ -431,10 +434,11 @@ def rankings(db, query, *, top_ten=False):
             actions = "" if pending else replay_actions(row["id"], row["pilot"])
             stage = row["stage_reached"]
             stage_cell = str(stage) if stage else '<span aria-label="Stage not recorded">–</span>'
-            entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
-                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}<span class="scoring-mode-label"> · {scoring_label}</span></small></td>'
-                           f'<td class="stage">{stage_cell}</td><td class="points">{row["score"]:,}</td><td>{actions}</td></tr>')
-        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
+            formatted_score = f'{row["score"]:,}'.replace(",", ",<wbr>")
+            entries.append(f'<tr><td>{place:02}</td><td><a class="board-pilot" href="{path}">{pilot}</a>{badge}{options}'
+                           f'<small class="board-row-details">{ship_icon(row["ship"])}{run_details}</small></td>'
+                           f'<td class="stage">{stage_cell}</td><td class="points">{formatted_score}</td><td>{actions}</td></tr>')
+        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot</th>'
                    '<th class="stage" scope="col">Stage</th><th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
     elif verified_only or settings or ship != "all" or difficulty != "all":
@@ -449,14 +453,13 @@ def rankings(db, query, *, top_ten=False):
         pages.append(f'<a href="{url(destination="/leaderboard")}">Full leaderboard</a>')
     if page_no > 1:
         pages.append(f'<a class="board-page" href="{url(page_no - 1)}">Previous</a>')
-    if len(rows) > 100:
+    if len(rows) > page_size:
         pages.append(f'<a class="board-page" href="{url(page_no + 1)}">Next</a>')
     if pages:
         results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
-    size = "compact" if max(totals.values(), default=0) <= 1 else "regular"
-    return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
-            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=5">' + tab_bar
+    return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board">'
+            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=6">' + tab_bar
             + '<p class="board-status" role="status" aria-atomic="true"></p>'
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
             '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'

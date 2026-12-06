@@ -92,7 +92,7 @@ def main():
         assert "legacy-zero" in page and "legacy-partial" not in page and ">Arcade (" in page
         page = frontend.rankings(db, "edition=enhanced", top_ten=compact)
         assert "legacy-zero" not in page and "legacy-partial" in page and "Scoring fixes on (partial): bonus step fix" in page
-        assert "Some older Arcade runs" in page
+        assert "Some older Arcade runs" not in page
         for edition, arcade, saturn in (("arcade", 5, 4), ("saturn", 5, 4)):
             for mode in ("off", "on"):
                 for filters in ("", "&ship=oubu&verification=verified&difficulty=7"):
