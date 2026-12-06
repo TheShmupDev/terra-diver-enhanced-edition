@@ -148,6 +148,17 @@ if(SDL3_FOUND)
                 "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")
             target_compile_definitions(terra_check_crt_gpu_sdl PRIVATE ${gpu_crt_defs})
             target_link_libraries(terra_check_crt_gpu_sdl PRIVATE SDL3::SDL3 Threads::Threads)
+            if("TERRA_HAVE_LOTTES_D3D11" IN_LIST gpu_crt_defs)
+                add_executable(terra_check_lottes_gpu EXCLUDE_FROM_ALL
+                    "${CMAKE_CURRENT_LIST_DIR}/../qa/lottes_d3d11.cpp" ${crt_sources}
+                    "${terra_desktop}/crt_lottes_d3d11.cpp")
+                target_include_directories(terra_check_lottes_gpu PRIVATE
+                    "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")
+                target_link_libraries(terra_check_lottes_gpu PRIVATE Threads::Threads d3d11)
+                if(MINGW)
+                    target_link_options(terra_check_lottes_gpu PRIVATE -static)
+                endif()
+            endif()
         endif()
     endif()
     target_include_directories(saturn_host PRIVATE "${terra_desktop}" "${CMAKE_CURRENT_BINARY_DIR}")

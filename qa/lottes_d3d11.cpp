@@ -1,5 +1,5 @@
-// Build with crt_filters.cpp, crt_lottes.cpp, crt_royale.cpp and
-// crt_lottes_d3d11.cpp; link d3d11 and pass "warp" for software comparison.
+// Windows CMake target terra_check_lottes_gpu: offscreen hardware comparison
+// by default, or pass "warp" to use the software D3D11 device.
 #include "crt_filters.h"
 #include "crt_lottes_d3d11.h"
 #include <d3d11.h>
@@ -57,6 +57,10 @@ int main(int argc, char** argv) {
              Shape{352, 240, 640, 480, 0}, Shape{352, 240, 959, 719, 3},
              Shape{352, 240, 1280, 960, 7}, Shape{320, 224, 1280, 960, 11},
              Shape{352, 240, 1920, 1440, 320}, Shape{352, 240, 2880, 2160, 480},
+             // Real 1440p drawables: 4:3 Fit, 4:3 Integer and Square Pixels (Fit).
+             Shape{352, 224, 1920, 1440, 320}, Shape{352, 224, 1792, 1344, 384},
+             Shape{352, 224, 2263, 1440, 148}, Shape{352, 448, 1131, 1440, 714},
+             Shape{704, 448, 2263, 1440, 148},
              Shape{16, 19, 7, 6, 5}}) {
         std::vector<uint32_t> source(sw * sh), reference(w * h);
         for (int y = 0; y < sh; ++y) {
