@@ -101,7 +101,8 @@ static terra_picture::Mode picture_scale;
 
 static void set_picture_filter(SDL_Texture* texture) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    if (picture_scale != terra_picture::SquarePixels && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
+    if (picture_scale != terra_picture::SquarePixels && picture_scale != terra_picture::SquarePixelsFit &&
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
 #endif
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }

@@ -58,7 +58,7 @@ static uint32_t native_lottes(const std::vector<uint32_t>& source, int sw, int s
 }
 
 static bool check_native_grid(crt::Filter& filter) {
-    constexpr terra_picture::Mode modes[]{terra_picture::Fit, terra_picture::Integer4x3};
+    constexpr terra_picture::Mode modes[]{terra_picture::Fit, terra_picture::Integer4x3, terra_picture::SquarePixelsFit};
     for (int sw : {352, 704}) for (int sh : {224, 448}) for (auto mode : modes) {
         const auto [w, h] = terra_picture::size(2560, 1440, sw, sh, false, mode);
         const int ox = (2560 - w) / 2;
@@ -83,7 +83,7 @@ static bool check_native_grid(crt::Filter& filter) {
             }
         }
         std::printf("Lottes native grid %dx%d -> %dx%d (%s): passed\n", sw, sh, w, h,
-                    mode == terra_picture::Fit ? "4:3 Fit" : "4:3 Integer");
+                    terra_picture::names[mode]);
     }
     return true;
 }
@@ -166,6 +166,10 @@ int main() {
         size(1000, 1440, 352, 224, false, Integer4x3) != std::pair{896, 672} ||
         size(2560, 1440, 352, 224, true, Integer4x3) != std::pair{1707, 1120} ||
         size(201, 100, 352, 224, false, Integer4x3) != std::pair{133, 100} ||
+        size(2560, 1440, 352, 224, false, SquarePixelsFit) != std::pair{2263, 1440} ||
+        size(2560, 1440, 640, 480, false, SquarePixelsFit) != std::pair{1920, 1440} ||
+        size(2560, 1440, 352, 224, true, SquarePixelsFit) != std::pair{1980, 1260} ||
+        from_setting("square-fit") != SquarePixelsFit ||
         from_setting("integer") != SquarePixels || from_setting("integer-4x3") != Integer4x3 ||
         from_setting("tv") != Fit || from_setting("") != Fit) {
         std::fprintf(stderr, "Picture scale dimensions or saved selection changed\n");

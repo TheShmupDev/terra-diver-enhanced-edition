@@ -88,7 +88,7 @@ def check(binary, cue):
                     key('Up')  # Picture scale
                     # The first launch leaves 4:3 Integer selected. The second
                     # must load it, so one step right selects Square Pixels.
-                    cycle = ('integer-4x3', 'integer', 'tv') if launch == 0 else ('integer', 'tv', 'integer-4x3')
+                    cycle = ('integer-4x3', 'integer', 'square-fit', 'tv') if launch == 0 else ('integer', 'square-fit', 'tv', 'integer-4x3')
                     previous = before
                     for scale in cycle:
                         key('Right')

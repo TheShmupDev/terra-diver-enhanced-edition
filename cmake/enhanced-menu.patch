@@ -23,7 +23,7 @@
  static int choice_count(MenuId id) {
      if (id == M_SHIP) return roster::enabled ? 4 : 3;
 -    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
-+    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE || id == M_RANK_LOCATION) return 3;
++    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE || id == M_RANK_LOCATION) return id == M_PICTURE_SCALE ? terra_picture::mode_count : 3;
 +    if (id == M_LANGUAGE) return terra_language::Count;
      if (id == M_RANK) return 4;
      if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;

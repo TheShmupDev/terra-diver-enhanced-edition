@@ -68,7 +68,7 @@ if __name__ == '__main__':
     for name in ('binary', 'media'):
         parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
     parser.add_argument('--frames', type=int, default=360)
-    parser.add_argument('--picture-scale', choices=('tv', 'integer-4x3', 'integer'), default='tv')
+    parser.add_argument('--picture-scale', choices=('tv', 'integer-4x3', 'integer', 'square-fit'), default='tv')
     parser.add_argument('--crt', choices=('off', 'lottes-fast', 'royale'), default='off')
     parser.add_argument('--scale', type=int, default=1)
     parser.add_argument('--assert-sound', action='store_true')
