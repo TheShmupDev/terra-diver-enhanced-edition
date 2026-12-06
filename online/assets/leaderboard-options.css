@@ -144,3 +144,17 @@
     .board-difficulty label { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; }
     .board-difficulty select { flex: 1; }
 }
+
+@media (max-width: 32rem) {
+    .board-main-controls { column-gap: .4rem; }
+    .board-main-controls .score-mode-toggle a, #open-filters { min-height: 44px; }
+    #rankings table { table-layout: fixed; font-size: .875rem; }
+    #rankings th, #rankings td { padding: .3rem .22rem; }
+    #rankings th:nth-child(1) { width: 2.4rem; }
+    #rankings th:nth-child(2) { white-space: normal; }
+    #rankings th.stage { width: 2.5rem; }
+    #rankings th.points { width: 4.6rem; }
+    #rankings th:last-child, #rankings td:last-child { width: 2.9rem; padding-inline: 0; }
+    #rankings td small { font-size: .8125rem; }
+    .replay-actions { display: inline-grid; gap: 0; }
+}
