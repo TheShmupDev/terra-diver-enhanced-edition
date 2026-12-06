@@ -4,7 +4,13 @@
 
 namespace terra_oubu {
 inline constexpr char key[] = "enable_oubu";
-inline constexpr char label[] = "Enable Ōbu";
+// ImGui expects UTF-8 even when a Windows compiler uses a legacy source code page.
+// The in-game bitmap font only supports the ASCII spelling.
+inline constexpr char label[] = "Enable Obu";
+inline constexpr char launcher_label[] = "Enable \xC5\x8C" "bu";
+inline constexpr char heading[] = "Fourth ship (\xC5\x8C" "bu)";
+inline constexpr char install_label[] = "Install \xC5\x8C" "bu\xE2\x80\xA6";
+inline constexpr char include_label[] = "Include PS1 fourth ship (\xC5\x8C" "bu, 232 MiB)";
 
 // Fresh profiles keep the original three pilots. An explicit old opt-out
 // wins if different editions used conflicting choices.

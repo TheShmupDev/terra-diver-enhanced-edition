@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/oubu_setting.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
 #include <algorithm>
@@ -143,7 +144,7 @@ void Wizard::files_page() {
         body_text("Download the game files for Arcade (ST-V) and Sega Saturn.");
         if (terra_launcher::action(resume ? "Resume download" : "Download", true, 52))
             begin_quick_install();
-        if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
+        if (!has_oubu && ImGui::Checkbox(terra_oubu::include_label, &include_ps1)) {
             if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
         }
         ImGui::Spacing();

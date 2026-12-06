@@ -125,7 +125,7 @@ struct Wizard {
     int volume = 85;
     int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
-    bool reduce_input_delay = true, preview_sprites = true;
+    bool reduce_input_delay = true, input_delay_edited = false;
     int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
     int vsync = 0, reflex = 0, crt = 0, rank = int(terra_rank::default_display);

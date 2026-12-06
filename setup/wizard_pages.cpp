@@ -28,8 +28,10 @@ void Wizard::graphics_page() {
     terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
     if (has_saturn || has_arcade) {
-        ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay);
-        if (reduce_input_delay) ImGui::Checkbox("Preview combat sprites", &preview_sprites);
+        if (ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay))
+            input_delay_edited = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+            ImGui::SetTooltip("%s", terra_input_delay::help);
     }
 
     ImGui::Spacing();
@@ -113,15 +115,15 @@ void Wizard::game_settings_page() {
             save_preference("game", terra_speed_setting::key, no_slowdown ? "true" : "false");
     }
 
-    ImGui::SeparatorText("Fourth ship (Ōbu)");
+    ImGui::SeparatorText(terra_oubu::heading);
     if (has_oubu) {
         bool enabled = terra_oubu::from_settings(preferences.get("game", terra_oubu::key, ""),
                                                preferences.get("game", "saturn_oubu", ""),
                                                preferences.get("game", "arcade_oubu", ""),
                                                preferences.get("game", "enhanced_oubu", ""));
-        if (ImGui::Checkbox(terra_oubu::label, &enabled))
+        if (ImGui::Checkbox(terra_oubu::launcher_label, &enabled))
             save_preference("game", terra_oubu::key, enabled ? "true" : "false");
-    } else if (button("Install Obu…")) {
+    } else if (button(terra_oubu::install_label)) {
         show_page(Page::Files);
     }
 

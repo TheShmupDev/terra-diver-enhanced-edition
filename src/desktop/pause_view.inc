@@ -25,7 +25,7 @@ static std::string menu_help(MenuId id) {
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
-    case M_PREVIEW_SPRITES: return "Draw supported player and weapon sprites one frame earlier.";
+    case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
     case M_POWER: return "Starting shot power, from 0 to 5.";
     case M_BOMBS: return "Start with up to " + std::to_string(practise::max_bombs()) + " bombs.";
@@ -53,8 +53,8 @@ static bool menu_switch_on(MenuId id) {
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_OUBU: return roster::enabled;
-    case M_PREVIEW_SPRITES: return terra_preview_sprites;
-    default: return terra_early_sprites;
+    case M_EARLY_SPRITES: return input_delay_on();
+    default: return false;
     }
 }
 

@@ -1,6 +1,7 @@
 #include "wizard.h"
 #include "../src/desktop/launcher_menu.h"
 #include "inter_regular.h"
+#include "oubu_glyph.h"
 #include "../src/desktop/app_identity.h"
 #include "../src/desktop/edition_font.h"
 #include "wizard_widgets.h"
@@ -49,6 +50,13 @@ int main(int argc, char **argv) {
             font.FontDataOwnedByAtlas = false;
             io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular), sizeof(inter_regular), 19, &font);
         }
+        // Bundled and installed Inter fonts omit Latin Extended; merge the Ō glyph
+        // into the regular launcher font before adding the separate title font.
+        ImFontConfig accent;
+        accent.FontDataOwnedByAtlas = false;
+        accent.MergeMode = true;
+        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_accent),
+                                       sizeof(terra_launcher_accent), 19, &accent);
         auto* enhanced_font = terra_edition_font();
         auto &style = ImGui::GetStyle();
         style.FontSizeBase = 19;

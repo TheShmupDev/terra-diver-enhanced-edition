@@ -38,10 +38,12 @@ void Wizard::refresh_games() {
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
-    reduce_input_delay = terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
+    const bool early = terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
                                                 preferences.get("display", "early_sprites", ""),
                                                 preferences.get("display", "arcade_early_sprites", ""));
-    preview_sprites = preferences.get("display", "preview_sprites", "true") == "true";
+    reduce_input_delay = terra_input_delay::combined_on(early,
+        preferences.get("display", terra_input_delay::preview_key, "true") == "true");
+    input_delay_edited = false;
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
     for (int i = 0; i < 3; ++i) {
@@ -185,11 +187,12 @@ bool Wizard::save_options() {
         if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
             preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
-        if (reduce_input_delay != terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
-                                                                  preferences.get("display", "early_sprites", ""),
-                                                                  preferences.get("display", "arcade_early_sprites", "")))
-            preferences.set("display", terra_input_delay::key, reduce_input_delay ? "true" : "false");
-        preferences.set("display", "preview_sprites", preview_sprites ? "true" : "false");
+        // Do not overwrite separate choices in older profiles until the player uses the switch.
+        if (input_delay_edited) {
+            const char* choice = reduce_input_delay ? "true" : "false";
+            preferences.set("display", terra_input_delay::key, choice);
+            preferences.set("display", terra_input_delay::preview_key, choice);
+        }
         preferences.set("display", "picture_scale", terra_picture::values[picture_scale]);
         preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
         if (window_mode != terra_window::Windowed)
@@ -203,6 +206,7 @@ bool Wizard::save_options() {
     }
     try {
         preferences.save();
+        if (page == Page::Graphics) input_delay_edited = false;
         return true;
     } catch (const std::exception &e) {
         error_message = e.what();

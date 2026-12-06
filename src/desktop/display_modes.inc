@@ -53,10 +53,8 @@ static const char* const vsync_names[] = {"Off", "On", "Adaptive"};
 static const char* const reflex_values[] = {"off", "on", "boost"};
 static const char* const reflex_names[] = {"Off", "On", "Boost"};
 extern bool terra_early_sprites, terra_preview_sprites;
-static void set_sprite_preview(bool enabled) {
-    terra_preview_sprites = enabled;
-    g_settings.set("display", "preview_sprites", enabled ? "true" : "false");
-    host_settings_save();
+static bool input_delay_on() {
+    return terra_input_delay::combined_on(terra_early_sprites, terra_preview_sprites);
 }
 static constexpr const auto& early_lag_label = terra_input_delay::label;
 static bool configured_input_delay(const Settings& settings) {
@@ -93,9 +91,17 @@ static void set_early_sprites(bool enabled) {
         host_notify("Replay timing is fixed", "Change this setting before recording.");
         return;
     }
-    terra_early_sprites = enabled;
-    g_settings.set("display", terra_input_delay::key, enabled ? "true" : "false");
-    host_settings_save();
+    const auto previous = g_settings;
+    const char* choice = enabled ? "true" : "false";
+    g_settings.set("display", terra_input_delay::key, choice);
+    g_settings.set("display", terra_input_delay::preview_key, choice);
+    if (host_settings_save()) {
+        terra_early_sprites = enabled;
+        terra_preview_sprites = enabled;
+    } else {
+        g_settings = previous;
+        host_notify("Could not save Reduce input delay", "Check write access to the settings file.");
+    }
 }
 static terra_picture::Mode picture_scale;
 

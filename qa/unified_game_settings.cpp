@@ -30,6 +30,13 @@ static void check(const std::string& profile, Display display, terra_rank::Locat
 }
 
 int main() {
+    using terra_input_delay::combined_on;
+    static_assert(combined_on(true, true));
+    static_assert(!combined_on(false, true));
+    static_assert(!combined_on(true, false));
+    static_assert(!combined_on(false, false));
+    static_assert(std::string_view(terra_oubu::heading).find("\xC5\x8C") != std::string_view::npos);
+    static_assert(std::string_view(terra_oubu::launcher_label).find("\xC5\x8C") != std::string_view::npos);
     check("", Display::Both, terra_rank::BottomLeft, true, false);
     check("[display]\nrank_hud = off\nrank_hud_location = top-center\nearly_sprites = false\n"
           "[game]\nenhanced_no_slowdown = true\n",
