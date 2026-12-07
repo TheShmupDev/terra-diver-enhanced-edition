@@ -16,7 +16,13 @@ Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon M
 
 ## Getting started
 
-Download and install the package for your platform. Open the launcher, choose **Download**, then **Play Arcade (ST-V)** or **Play Sega Saturn**. You can play as soon as the ST-V files are ready while Sega Saturn finishes downloading. Tick the optional PS1 fourth ship before downloading if you want Ōbu. Press **A** to insert a coin and **Enter** to start.
+Install the package for your platform and open the launcher. On **Files**, use your own game files:
+
+- **Arcade (ST-V):** choose **Import Arcade ROM and BIOS**. Select `sokyugrt.zip` and `stvbios.zip` (Japanese BIOS), or choose a folder containing both. Keep them zipped.
+- **Sega Saturn:** choose **Choose Saturn or ROM folder** and select your extracted Japanese Rev A disc folder with all tracks.
+- **Optional Ōbu ship:** choose **Import optional PS1 disc for Obu** and select your Japanese SLPS-01172 ISO, CUE or data BIN.
+
+**Auto-download game files** is an optional secondary choice. After setup, select **Play Arcade (ST-V)** or **Play Sega Saturn**. In Arcade, press **A** to insert a coin and **Enter** to start.
 
 ## Optional scoring fixes
 

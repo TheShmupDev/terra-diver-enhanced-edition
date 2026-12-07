@@ -1,6 +1,8 @@
 # Terra Diver Enhanced Edition
 
-Open the launcher, choose **Download**, then **Play Terra Diver Enhanced Edition**. Enhanced Edition shares the ST-V Arcade files. Play becomes available as soon as those are installed, while Sega Saturn finishes downloading. To add Ōbu, tick **Include PS1 fourth ship** before downloading, or add it later on the **Files** tab. For individual downloads and local files, open **More install options** during first setup or visit **Files** after installation. Saturn uses the Japanese Rev A disc folder. ST-V uses `sokyugrt.zip` and `stvbios.zip`. On **Play**, Enhanced Edition is selected first when the arcade files are installed. Choose **Play Sega Saturn** for the original Saturn version. If its disc is missing, **Set up Sega Saturn** opens the download and local import options.
+On the launcher's **Files** tab, bring your own game files. **Import Arcade ROM and BIOS** accepts `sokyugrt.zip` and `stvbios.zip` (the Japanese ST-V BIOS) in either order. You can also choose a folder containing both ZIPs. For Sega Saturn, choose the extracted Japanese Rev A disc folder with all tracks. For the optional fourth ship, choose **Import optional PS1 disc for Obu** and select a Japanese SLPS-01172 ISO, CUE or data BIN.
+
+**Auto-download game files** remains optional; per-edition downloads are under **Individual downloads**. Once an edition is installed, choose **Play Arcade (ST-V)** or **Play Sega Saturn** on **Play**. During a combined download, you can play Arcade while Saturn finishes.
 
 Use the D-pad or left stick to move and the shoulder buttons to change tabs. The button guide at the bottom shows Select and Back for your controller. Select the public name to open the on-screen keyboard, or choose an import or export button to browse folders with the controller.
 
@@ -45,7 +47,7 @@ python3 tools/package_testers.py archive dist/Release
 
 ## Check
 
-Start with a fresh profile. Confirm setup is idle, choose **Download** with the PS1 option off, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then choose **Enable Ōbu** in **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other editions should now also offer the fourth pilot.
+Start with a fresh profile. Confirm setup is idle, choose **Auto-download game files** with the PS1 option off, then let both Sega editions install. Check that each pilot selector cycles through three ships. Download or import the optional PS1 disc, then choose **Enable Ōbu** in **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other editions should now also offer the fourth pilot.
 
 ## Launcher upgrades
 

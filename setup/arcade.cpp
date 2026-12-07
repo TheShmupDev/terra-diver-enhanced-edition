@@ -6,6 +6,7 @@
 #include <fstream>
 #include <random>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -93,17 +94,30 @@ struct Temporary {
 }
 void arcade::Files::select(const fs::path &source) {
     if (!fs::exists(source)) throw std::runtime_error("Location not found.");
-    auto folder = fs::is_directory(source) ? source : source.parent_path();
+    const bool selected_folder = fs::is_directory(source);
+    auto folder = selected_folder ? source : source.parent_path();
     if (folder.empty()) folder = ".";
-    prepared.clear();
-    if (arcade::installed(folder)) { prepared = folder; return; }
-    bool matched = false;
+    const auto selected_name = lower(source.filename().u8string());
+    if (!selected_folder && (!fs::is_regular_file(source) ||
+            (selected_name != "sokyugrt.zip" && selected_name != "stvbios.zip")))
+        throw std::runtime_error("Choose sokyugrt.zip (game ROM) or stvbios.zip (Japanese BIOS).");
+    if (selected_folder && arcade::installed(folder)) { prepared = folder; return; }
+
+    // Separate selections are allowed. The explicitly chosen file takes priority.
+    fs::path selected_game, selected_bios;
     for (const auto &item : fs::directory_iterator(folder)) {
-        auto name = lower(item.path().filename().u8string());
-        if (name == "sokyugrt.zip") { game = item.path(); matched = true; }
-        if (name == "stvbios.zip") { bios = item.path(); matched = true; }
+        if (!item.is_regular_file()) continue;
+        const auto name = lower(item.path().filename().u8string());
+        if (name == "sokyugrt.zip") selected_game = item.path();
+        if (name == "stvbios.zip") selected_bios = item.path();
     }
-    if (!matched) throw std::runtime_error("Choose sokyugrt.zip or stvbios.zip.");
+    if (!selected_folder && selected_name == "sokyugrt.zip") selected_game = source;
+    if (!selected_folder && selected_name == "stvbios.zip") selected_bios = source;
+    if (selected_game.empty() && selected_bios.empty())
+        throw std::runtime_error("Choose a folder containing sokyugrt.zip (game ROM) and stvbios.zip (Japanese BIOS).");
+    prepared.clear();
+    if (!selected_game.empty()) game = std::move(selected_game);
+    if (!selected_bios.empty()) bios = std::move(selected_bios);
 }
 bool arcade::installed(const fs::path &folder) {
     std::error_code ec;

@@ -93,3 +93,6 @@ target_link_libraries(terra_check_launcher_update PRIVATE SDL3::SDL3 Threads::Th
 if(MINGW)
     target_link_options(terra_check_launcher_update PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
+
+add_executable(terra_check_arcade_local_import EXCLUDE_FROM_ALL ../qa/arcade_local_import.cpp)
+target_link_libraries(terra_check_arcade_local_import PRIVATE terra_disc)

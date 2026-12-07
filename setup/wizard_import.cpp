@@ -74,16 +74,22 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         } else {
             const bool folder = fs::is_directory(source);
             const bool arcade = name == "stvbios.zip" || name == "sokyugrt.zip" ||
-                (folder && (fs::exists(source / "sokyugrt.zip") ||
-                            fs::exists(source / "stvbios.zip") || arcade::installed(source)));
+                (folder && (arcade::installed(source) ||
+                            std::any_of(fs::directory_iterator(source), fs::directory_iterator{}, [](const auto& item) {
+                                if (!item.is_regular_file()) return false;
+                                auto name = item.path().filename().u8string();
+                                std::transform(name.begin(), name.end(), name.begin(),
+                                               [](unsigned char c) { return char(std::tolower(c)); });
+                                return name == "sokyugrt.zip" || name == "stvbios.zip";
+                            })));
             importing = arcade ? Game::Arcade : Game::Saturn;
         }
         if (page != Page::Files) show_page(Page::Files);
         if (importing == Game::Arcade) {
             arcade_files.select(source);
             if (!arcade_files.complete()) {
-                feedback = arcade_files.game.empty() ? "BIOS ready. Choose sokyugrt.zip."
-                                                     : "Game ready. Choose stvbios.zip.";
+                feedback = arcade_files.game.empty() ? "BIOS selected. Choose sokyugrt.zip to validate and install both files."
+                                                     : "Game ROM selected. Choose stvbios.zip to validate and install both files.";
                 return;
             }
         }

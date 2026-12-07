@@ -77,13 +77,13 @@ void Wizard::ready_page() {
     if (has_arcade) play_arcade_button();
     else if (terra_launcher::action("Set up Arcade", false, 48)) {
         show_page(Page::Files);
-        feedback = "Download Arcade or import its ST-V ZIP files.";
+        feedback = "Import your ST-V ROM and Japanese BIOS ZIPs, or use the optional download.";
     }
     if (terra_launcher::action(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, 48)) {
         if (has_saturn) launch(Game::Saturn, false);
         else {
             show_page(Page::Files);
-            feedback = "Download Sega Saturn or choose your Japanese Rev A disc folder.";
+            feedback = "Choose your Japanese Rev A disc folder, or use the optional download.";
         }
     }
     ImGui::Spacing();

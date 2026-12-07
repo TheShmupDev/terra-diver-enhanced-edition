@@ -140,55 +140,54 @@ void Wizard::files_page() {
     const auto state = preferences.get("setup", "downloads", "");
     const bool resume = (state == "paused" || state == "active") &&
                         (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
+    body_text("Use your own game files", accent);
+    if (!has_arcade) {
+        body_text("Arcade (ST-V): choose sokyugrt.zip (game) and stvbios.zip (Japanese BIOS). "
+                  "Keep both zipped; choose either first, or choose a folder containing both.", muted);
+        if (terra_launcher::action("Import Arcade ROM and BIOS", true, 48)) browse(true, FileDialog::ArcadeZip);
+    } else {
+        body_text("Arcade (ST-V) installed", muted);
+    }
+    if (!has_saturn)
+        body_text("Sega Saturn: choose the extracted Japanese Rev A disc folder with all its tracks.", muted);
+    else
+        body_text("Sega Saturn installed", muted);
+    if (button(!has_saturn ? "Choose Saturn or ROM folder" : "Choose game folder",
+               !has_saturn && has_arcade, {0, 32})) browse();
+    if (has_arcade && button("Choose Arcade ROM or BIOS ZIP", false, {0, 32})) browse(true, FileDialog::ArcadeZip);
+    if (!has_oubu) {
+        if (button("Import optional PS1 disc for Obu", false, {0, 30})) browse(true, FileDialog::PlayStationDisc);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+            ImGui::SetTooltip("Japanese SLPS-01172 disc in ISO, CUE or data BIN format.");
+    } else {
+        body_text("Optional PS1 ship installed", muted);
+    }
+    path_entry();
+
+    ImGui::Spacing();
     if (fresh || resume) {
-        body_text("Download the game files for Arcade (ST-V) and Sega Saturn.");
-        if (terra_launcher::action(resume ? "Resume download" : "Download", true, 52))
+        if (button(resume ? "Resume automatic download" : "Auto-download game files", false, {0, 30}))
             begin_quick_install();
         if (!has_oubu && ImGui::Checkbox(terra_oubu::include_label, &include_ps1)) {
             if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
         }
-        ImGui::Spacing();
     }
-    if (!fresh) download_leaderboard_setup();
-    const bool show_options = !fresh || ImGui::CollapsingHeader("More install options");
-    auto file_row = [&](Game game, const char *label, bool installed) {
-        ImGui::PushID(static_cast<int>(game));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine(150);
-        if (installed) {
-            ImGui::AlignTextToFramePadding();
-            body_text("Installed", accent);
-        } else {
-            if (button(game == Game::PlayStation ? "Download (232 MiB)" : "Download", false, {0, 0})) {
+    if (ImGui::CollapsingHeader("Individual downloads")) {
+        auto file_row = [&](Game game, const char *label, bool installed) {
+            if (installed) return;
+            ImGui::PushID(static_cast<int>(game));
+            if (button(label, false, {0, 30})) {
                 importing = game;
                 start_download();
             }
-            if (game == Game::PlayStation) {
-                ImGui::SameLine();
-                if (button("Choose PS1 disc", false, {0, 0})) browse(true, FileDialog::PlayStationDisc);
-            }
-        }
-        ImGui::PopID();
-    };
-    if (show_options) {
-        file_row(Game::Arcade, "Arcade (ST-V)", has_arcade);
-        file_row(Game::Saturn, "Sega Saturn", has_saturn);
+            ImGui::PopID();
+        };
+        file_row(Game::Arcade, "Download Arcade (ST-V)", has_arcade);
+        file_row(Game::Saturn, "Download Sega Saturn", has_saturn);
+        file_row(Game::PlayStation, "Download optional PS1 disc (232 MiB)", has_oubu);
+        if (has_arcade && has_saturn && has_oubu) body_text("All game files are already installed.", muted);
     }
-    if (show_options || include_ps1 || has_oubu)
-        file_row(Game::PlayStation, "PS1 ship (Obu)", has_oubu);
-    if (!show_options) {
-        ImGui::EndDisabled();
-        return;
-    }
-
-    ImGui::Spacing();
-    body_text("Import local files");
-    body_text("Choose a Saturn Rev A disc folder, ST-V ZIPs (sokyugrt.zip and stvbios.zip), or a Japanese PS1 disc (SLPS-01172).", muted);
-    if (button("Choose folder", false, {0, 0})) browse();
-    ImGui::SameLine();
-    if (button("Choose ZIP", false, {0, 0})) browse(true, FileDialog::ArcadeZip);
-    path_entry();
+    if (!fresh) download_leaderboard_setup();
     ImGui::EndDisabled();
     if (has_saturn || has_arcade) {
         ImGui::Spacing();
