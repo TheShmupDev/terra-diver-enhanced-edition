@@ -165,7 +165,7 @@ void Wizard::files_page() {
     path_entry();
 
     ImGui::Spacing();
-    if (fresh || resume) {
+    if (!has_arcade || !has_saturn || resume) {
         if (button(resume ? "Resume automatic download" : "Auto-download game files", false, {0, 30}))
             begin_quick_install();
         if (!has_oubu && ImGui::Checkbox(terra_oubu::include_label, &include_ps1)) {
