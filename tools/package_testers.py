@@ -33,10 +33,10 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
-            f'2. Open {TITLE}\nChoose Download. You can play Enhanced Edition as soon as the ST-V Arcade files are ready while Sega Saturn finishes downloading. Tick Include PS1 fourth ship before downloading to add Ōbu.\n'
+            f'2. Open {TITLE}\nOn Files, choose Import Arcade ROM and BIOS for your own ST-V ZIPs, or select your own Japanese Rev A Saturn disc folder. Auto-download game files is optional. To add Ōbu, choose Import optional PS1 disc for Obu.\n'
             'Choose Japanese, Raizing English, or Full English under Game settings.\n\n'
             '3. Play\nSelect Play Arcade (ST-V) or Play Sega Saturn. Scoring fixes are off by default. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
-            'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses.\n'
+            'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
             'Install Ōbu on Files and enable it for the editions you play under Game settings > Fourth ship (Obu).\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
