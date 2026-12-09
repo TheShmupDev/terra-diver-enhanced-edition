@@ -1,32 +1,44 @@
 #include "wizard.h"
 #include "../src/desktop/ship_icons.h"
+#include "../src/scoring_fixes.h"
 #include "wizard_widgets.h"
 #include <algorithm>
+#include <cassert>
 #include <chrono>
 #include <string_view>
 
 namespace setup {
 static constexpr const char* editions[] = {"arcade", "saturn"};
 static constexpr const char* scoring_fixes_keys[] = {"off", "on"};
-static constexpr const char* scoring_fixes_labels[] = {"Off", "On"};
-
-static bool scoring_control(int& mode) {
+static bool scoring_control(int& mode, bool japanese) {
+    static constexpr const char* japanese_names[] = {"オリジナル", "修正版"};
+    const auto& names = japanese ? japanese_names : terra_scoring::names;
+    assert(mode >= 0 && mode < IM_ARRAYSIZE(scoring_fixes_keys));
     bool changed = false;
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Scoring fixes");
-    for (int pick = 0; pick < IM_ARRAYSIZE(scoring_fixes_labels); ++pick) {
+    ImGui::TextUnformatted(japanese ? terra_scoring::label_ja : terra_scoring::label);
+    for (int pick = 0; pick < IM_ARRAYSIZE(names); ++pick) {
         ImGui::SameLine();
-        if (button(scoring_fixes_labels[pick], pick == mode, {0, 0}) && pick != mode) {
+        if (button(names[pick], pick == mode, {0, 0}) && pick != mode) {
             mode = pick;
             changed = true;
         }
     }
-    ImGui::SameLine();
-    if (button("What are scoring fixes?", false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring fixes");
-    if (ImGui::BeginPopup("Leaderboard scoring fixes")) {
+    const char* help_label = japanese ? "ルールの説明" : "About the rules";
+    const auto& style = ImGui::GetStyle();
+    const float end_x = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    const float help_width = ImGui::CalcTextSize(help_label).x + 2 * style.FramePadding.x;
+    if (ImGui::GetItemRectMax().x + style.ItemSpacing.x + help_width <= end_x)
+        ImGui::SameLine();
+    if (button(help_label, false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring rules");
+    if (ImGui::BeginPopup("Leaderboard scoring rules")) {
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 23);
-        ImGui::TextUnformatted("Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.");
-        ImGui::TextUnformatted("Some older Arcade runs used only a subset.");
+        ImGui::TextUnformatted(japanese ?
+            "オリジナルはアーケード／セガサターンの発売時のルールです。修正版は本来のボム得点ルールです。" :
+            "Original keeps the released Arcade/Saturn rules. Fixed restores the intended bomb scoring.");
+        ImGui::TextUnformatted(japanese ?
+            "一部の古いアーケード記録には、修正が一部だけ適用されています。" :
+            "Some older Arcade runs used only a subset of the fixes.");
         ImGui::PopTextWrapPos();
         ImGui::EndPopup();
     }
@@ -59,10 +71,11 @@ static constexpr struct { const char* key; const char* label; } top_editions[] =
 };
 
 void Wizard::refresh_top_ten() {
-    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
+    const int mode = top_scoring_fixes[top_edition];
+    auto& board = top_tens[top_edition * 2 + mode];
     if (board.request.valid()) return;
     board.error.clear();
-    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key, scoring_fixes_keys[top_scoring_fixes]);
+    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key, scoring_fixes_keys[mode]);
 }
 
 void Wizard::leaderboards_page() {
@@ -84,10 +97,11 @@ void Wizard::leaderboards_page() {
             refresh_top_ten();
         }
     }
-    if (scoring_control(top_scoring_fixes))
-        refresh_top_ten();
-    if (top_edition == 0 && top_scoring_fixes) body_text("Different combinations of fixes rank separately.", muted);
-    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
+    auto& mode = top_scoring_fixes[top_edition];
+    if (scoring_control(mode, launcher_japanese)) refresh_top_ten();
+    if (top_edition == 0 && mode) body_text(tr("Different combinations of fixes rank separately.",
+        "修正の組み合わせごとにランキングが分かれます。"), muted);
+    auto& board = top_tens[top_edition * 2 + mode];
     if (board.request.valid() && board.request.wait_for(0ms) == std::future_status::ready) {
         try {
             board.scores = board.request.get();
@@ -148,7 +162,7 @@ void Wizard::request_board(unsigned number) {
     board_page = number;
     board_error.clear();
     board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings], board_difficulty,
-                               scoring_fixes_keys[board_scoring_fixes], -1);
+                               scoring_fixes_keys[board_scoring_fixes[board_edition]], -1);
 }
 
 void Wizard::online_run_controls(const OnlineRun& run) {
@@ -210,8 +224,9 @@ void Wizard::online_replays_page() {
     ImGui::BeginDisabled(board_request.valid());
     static constexpr const char* names[] = {"Arcade", "Sega Saturn"};
     const bool edition_changed = ImGui::Combo("Edition", &board_edition, names, IM_ARRAYSIZE(names));
-    const bool fixes_changed = scoring_control(board_scoring_fixes);
-    const bool enhanced_filters = board_edition == 0 && board_scoring_fixes == 1;
+    auto& mode = board_scoring_fixes[board_edition];
+    const bool fixes_changed = scoring_control(mode, launcher_japanese);
+    const bool enhanced_filters = board_edition == 0 && mode == 1;
     if (!enhanced_filters && board_settings >= 6) board_settings = 0;
     static constexpr const char* settings_labels[] = {"All settings", "Slowdown on", "Slowdown off",
         "Original roster and timing", "Four-ship roster", "Reduced lag", "Bonus step fix", "Bonus cap", "Extended bomb stock"};

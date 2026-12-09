@@ -36,7 +36,8 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nul
 // This target replaces the curl process entirely: offscreen UI/auth tests never
 // contact a service or use an account. Requests are classified, then fail offline.
 static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{};
-static std::atomic<bool> permit_fake_native{false};
+static std::atomic<bool> permit_fake_native{false}, permit_fake_boards{false};
+static std::atomic<unsigned> board_queries[2][2]{};
 static const char* fixture_program=nullptr;
 namespace setup {
 SDL_Process *start_curl(const char *const *args, bool) {
@@ -56,6 +57,19 @@ SDL_Process *start_curl(const char *const *args, bool) {
         if (account && header && owner) ++authenticated_uploads;
     }
     ++transport_calls;
+    if (permit_fake_boards && endpoint.find("/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=")!=std::string::npos) {
+        for (int edition = 0; edition<2; ++edition) for (int fixed = 0; fixed<2; ++fixed) {
+            const std::string filter=std::string{"&edition="}+(edition?"saturn":"arcade")+
+                "&settings=all&scoring_fixes="+(fixed?"on":"off")+"&difficulty=all&page=1";
+            if (endpoint.find(filter)==std::string::npos) continue;
+            ++board_queries[edition][fixed];
+            const std::string name=std::string{edition?"Saturn ":"Arcade "}+(fixed?"Fixed":"Original")+" QA";
+            const std::string response="TDS7\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
+                name+"\t1,234\tArcade · Scoring fixes on\n200";
+            const char* params[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
+            return SDL_CreateProcess(params,true);
+        }
+    }
     if (permit_fake_native && endpoint.find("/api/pilot/device/")!=std::string::npos) {
         std::string response;
         if (endpoint.find("/start")!=std::string::npos) response="ABCD2356\n"+std::string(64,'b')+"200";
@@ -734,10 +748,95 @@ int main(int argc,char** argv) {
         wizard.launcher_japanese=false;
         wizard.show_page(setup::Page::Ready);wait();
     };
+    auto verify_board_categories=[&] {
+        using namespace setup;
+        for (bool jp : {false,true}) {
+            const char* fixed=jp?"修正版":"Fixed";
+            const char* original=jp?"オリジナル":"Original";
+            const char* label=jp?"ボムの得点バグ":"Bomb scoring bugs";
+            const char* help=jp?"ルールの説明":"About the rules";
+            Wizard profile(window,make_profile(jp?"board-ja":"board-en"));
+            const auto profile_settings=profile.files.home/"settings.ini";
+            const std::string original_setting="[game]\nscoring_fixes = false\n";
+            write_settings_file(profile_settings,original_setting);
+            profile.has_arcade=true;profile.has_saturn=true;
+            profile.show_page(Page::Ready);
+            setup_fixture(profile,jp);
+            permit_fake_boards=true;
+            auto wait_row=[&](const char* want) {
+                const auto past=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+                while (logged_text().find(want)==std::string::npos) {
+                    if (std::chrono::steady_clock::now()>=past) {
+                        std::cerr<<"Expected "<<want<<": "<<drawn_text<<"\n";
+                        throw std::runtime_error("Expected route-specific mocked score row");
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(4));
+                }
+            };
+            auto reveal=[&](const char* control) {
+                for (int i=0;i<12;++i) {
+                    auto* cw=content_window();
+                    if (byname.count(control) && cw->InnerRect.Contains(target(control,0))) return;
+                    const auto centre=cw->InnerRect.GetCenter();
+                    frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,-1);});
+                    wait();
+                }
+                throw std::runtime_error(std::string{"Score control clipped: "}+control);
+            };
+            auto score_action=[&](const char* control) { reveal(control); click(control); };
+            auto assert_controls=[&] {
+                const auto report=logged_text();
+                req(report.find(label)!=std::string::npos,"Exact localized bomb-bug filter heading");
+                for (const char* name : {original,fixed,help}) {
+                    reveal(name);
+                    const auto& rect=boxes.at(byname.at(name).front());
+                    req(rect.Max.x<=content_window()->InnerRect.Max.x,"No horizontally clipped board filter control");
+                }
+            };
+            unsigned requests=board_queries[0][1].load();
+            click(jp?"ランキング":"Leaderboards");
+            wait_row("Arcade Fixed QA");
+            req(board_queries[0][1]>requests && profile.top_scoring_fixes[0]==1,"Fresh Arcade Top 10 fetches Fixed");
+            assert_controls();
+            screenshot(jp?"leaderboards-top-ja":"leaderboards-top-en");
+            score_action(original);wait_row("Arcade Original QA");
+            score_action("Sega Saturn");wait_row("Saturn Fixed QA");
+            score_action("Arcade");wait_row("Arcade Original QA");
+            req(profile.top_scoring_fixes[0]==0 && profile.top_scoring_fixes[1]==1,"Top 10 preserves independent edition selection");
+            click("Full leaderboard");wait_row("Arcade Fixed QA");
+            req(profile.board_scoring_fixes[0]==1,"Full leaderboard has its own Fixed starting view");
+            assert_controls();
+            screenshot(jp?"leaderboards-full-ja":"leaderboards-full-en");
+            score_action(original);wait_row("Arcade Original QA");
+            auto pick_edition=[&](const char* name) {
+                ImGui::SetScrollY(content_window(),0.f);wait();
+                const auto id=ImHashStr("Edition",0,content_window()->ID);
+                if (!byname.count("Edition") && boxes.count(id)) byname["Edition"]={id};
+                target("Edition",0);
+                click("Edition");
+                click(name);
+            };
+            pick_edition("Sega Saturn");wait_row("Saturn Fixed QA");
+            score_action(original);wait_row("Saturn Original QA");
+            pick_edition("Arcade");wait_row("Arcade Original QA");
+            pick_edition("Sega Saturn");wait_row("Saturn Original QA");
+            req(profile.board_scoring_fixes[0]==0 && profile.board_scoring_fixes[1]==0 &&
+                profile.top_scoring_fixes[1]==1, "Full board editions persist without modifying Top 10");
+            for (int ed=0; ed<2; ++ed) for (int fix=0; fix<2; ++fix)
+                req(board_queries[ed][fix]>0,"All categories retain the canonical leaderboard routes");
+            std::ifstream saved(profile_settings);
+            const std::string actual{std::istreambuf_iterator<char>{saved},std::istreambuf_iterator<char>{}};
+            req(actual==original_setting,"Leaderboard filters never rewrite game scoring preference");
+            permit_fake_boards=false;
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS EN/JA Arcade and Saturn Fixed defaults, explicit Original, mocked routes/rows and untouched game settings.\n";
+    };
+    verify_board_categories();
     auto verify_tab_order=[&] {
         // Keep a private unresolved request so tab activation makes no network call.
         std::promise<setup::ReplayBoard> offline_board;
-        wizard.top_tens[0].request=offline_board.get_future();
+        wizard.top_tens[1].request=offline_board.get_future();
         for (bool japanese : {false,true}) {
             wizard.launcher_japanese=japanese;wait();
             const char* board=japanese ? "ランキング" : "Leaderboards";

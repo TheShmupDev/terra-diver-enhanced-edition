@@ -95,7 +95,9 @@ struct Wizard {
         std::string error;
     };
     TopTen top_tens[4]; // Arcade and Saturn, one cache per scoring mode.
-    int top_edition = 0, top_scoring_fixes = 0, board_scoring_fixes = 0;
+    int top_edition = 0;
+    // Keep an explicit choice per edition and view for this launcher session.
+    int top_scoring_fixes[2] = {1, 1}, board_scoring_fixes[2] = {1, 1};
     void refresh_top_ten();
     void leaderboards_page();
     unsigned board_page = 1;
