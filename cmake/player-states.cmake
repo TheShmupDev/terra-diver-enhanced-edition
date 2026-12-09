@@ -41,9 +41,9 @@ terra_patch_runtime(next-extend-position
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-picture-output-menu/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-rank-units/settings.cpp")
 
-
+# Chain the renderer onto the host which already includes the HUD positions.
 terra_patch_runtime(in-game-renderer
-    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-picture-output-menu/host.cpp")
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-next-extend-position/host.cpp")
 
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"

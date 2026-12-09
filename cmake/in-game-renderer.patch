@@ -2,7 +2,7 @@
 +++ b/host.cpp
 @@ -131,6 +131,7 @@
  SDL_Renderer* host_sdl_renderer() { return g_ren; }
-
+ 
  #include "display_modes.inc"
 +#include "renderer_settings.inc"
  #include "rank_hud.inc"
@@ -27,10 +27,10 @@
  #include <optional>
 @@ -725,6 +727,7 @@
  }
-
+ 
  static int choice_count(MenuId id) {
 +    if (id == M_RENDERER) return int(std::size(setup::renderer_preference::names));
-     if (id == M_NEXT_EXTEND) return 2;
+     if (id == M_NEXT_EXTEND) return int(std::size(terra_extend::position_values));
      if (id == M_HITBOX_STYLE) return int(std::size(terra_hitboxes::style_values));
      if (id == M_DIFFICULTY) return terra_difficulty::count;
 @@ -736,6 +739,7 @@
@@ -38,26 +38,26 @@
  }
  static const char* choice_name(MenuId id, int i) {
 +    if (id == M_RENDERER) return setup::renderer_preference::names[i];
-     if (id == M_NEXT_EXTEND || id == M_HITBOXES) return i ? "On" : "Off";
+     if (id == M_NEXT_EXTEND) return terra_extend::position_names[i];
+     if (id == M_HITBOXES) return i ? "On" : "Off";
      if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
-     if (id == M_SHIP) {
-@@ -759,6 +763,7 @@
+@@ -760,6 +764,7 @@
  }
-
+ 
  static int choice_at(MenuId id) {
 +    if (id == M_RENDERER) return renderer_choice;
-     if (id == M_NEXT_EXTEND) return g_settings.flag("display", "next_extend");
+     if (id == M_NEXT_EXTEND) return int(next_extend_position);
      if (id == M_HITBOXES) return terra_collision::enabled;
      if (id == M_HITBOX_STYLE) return int(terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key)));
 @@ -785,6 +790,7 @@
-
+ 
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
 +    if (id == M_RENDERER) { select_game_renderer(i); return; }
-     if (id == M_NEXT_EXTEND) { set_next_extend(i != 0); return; }
+     if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
      if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
      if (id == M_HITBOX_STYLE) {
-@@ -886,6 +892,7 @@
+@@ -906,6 +912,7 @@
      case M_OUBU: return terra_oubu::label;
      case M_LANGUAGE: return "Game language";
      case M_PICTURE_SCALE: return "Picture size";
@@ -65,7 +65,7 @@
      case M_OUTPUT_RESOLUTION: return "Output resolution";
      case M_OUTPUT_MODE_ROW: return "Output resolution";
      case M_VSYNC: return "VSync";
-@@ -929,6 +936,7 @@
+@@ -949,6 +956,7 @@
      } else if (settings_page == M_VIDEO) {
          items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
                   {M_OUTPUT_RESOLUTION, Control::Action}, {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
@@ -73,3 +73,12 @@
          if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
          items.push_back({M_EARLY_SPRITES, Control::Switch});
      } else if (settings_page == M_OUTPUT_RESOLUTION) {
+@@ -1177,7 +1185,7 @@
+     case M_QUIT: menu_quit(false); break;
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose_adjacent(id, 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+-    case M_NEXT_EXTEND: choose_adjacent(id, 1); break;
++    case M_NEXT_EXTEND: case M_RENDERER: choose_adjacent(id, 1); break;
+     case M_HITBOXES: case M_HITBOX_STYLE: choose(id, choice_at(id) + 1); break;
+     case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
+     }
