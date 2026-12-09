@@ -674,7 +674,8 @@ int main(int argc,char** argv) {
         std::cout << "PASS distinct launcher/game language labels, layout, and independent preferences.\n";
         return 0;
     }
-    if (SDL_getenv("TERRA_SLOWDOWN_ONLY")) {
+    const bool difficulty_only = SDL_getenv("TERRA_DIFFICULTY_ONLY") != nullptr;
+    if (difficulty_only || SDL_getenv("TERRA_SLOWDOWN_ONLY")) {
         using namespace setup;
         for (bool jp : {false, true}) {
             const auto paths = make_profile(jp ? "slowdown-ja" : "slowdown-en");
@@ -714,6 +715,7 @@ int main(int argc,char** argv) {
             click("##quick-edition"); click(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)");
             click(jp ? "プレイ" : "Play");
             req(profile.page == Page::Ready && !byname.count("1"), "Play is the entry point without duplicate difficulty");
+            if (difficulty_only) { shown = &wizard; wait(); continue; }
             const auto rows = logged_text();
             const auto* original = jp ? "オリジナル" : "Original";
             const auto* none = jp ? "なし" : "None";
@@ -738,7 +740,9 @@ int main(int argc,char** argv) {
                 "The second Original button cannot change bomb scoring");
             if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
         }
-        std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
+        std::cout << "PASS bilingual edition-specific Difficulty choices, defaults, and keyboard/controller.\n";
+        if (!difficulty_only)
+            std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
         return 0;
     }
     if (SDL_getenv("TERRA_POINT_DISPLAY_ONLY")) {
