@@ -1,5 +1,6 @@
 // Full-quality Direct3D 11 CRT interop for the desktop host.
 #include "crt_gpu_present.h"
+#include "crt_modes.h"
 #include <d3d11.h>
 #if defined(TERRA_HAVE_LOTTES_D3D11)
 #include "crt_lottes_d3d11.h"
@@ -15,7 +16,7 @@ struct CrtGpuPreview {
     int effect = 0, width = 0, height = 0, x = 0, y = 0, sw = 0, sh = 0;
     bool unavailable = false;
 #if defined(TERRA_HAVE_LOTTES_D3D11)
-    std::unique_ptr<crt::LottesD3D11> lottes;
+    std::unique_ptr<crt::LottesD3D11> lottes, lottes_lite;
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
     std::unique_ptr<crt::D3D11Royale> royale;
@@ -25,6 +26,7 @@ struct CrtGpuPreview {
         presentation.reset();
 #if defined(TERRA_HAVE_LOTTES_D3D11)
         lottes.reset();
+        lottes_lite.reset();
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
         royale.reset();
@@ -55,13 +57,16 @@ struct CrtGpuPreview {
             if (!presentation.begin_compute(renderer)) { unavailable = true; return false; }
             try {
 #if defined(TERRA_HAVE_LOTTES_D3D11)
-                if (effect == 1) {
+                if (effect == terra_crt::LottesLite) {
+                    if (!lottes_lite) lottes_lite = std::make_unique<crt::LottesD3D11>(device, true);
+                    output = lottes_lite->render(source, sw, sh, w, h, x, y);
+                } else if (effect == terra_crt::Lottes) {
                     if (!lottes) lottes = std::make_unique<crt::LottesD3D11>(device);
                     output = lottes->render(source, sw, sh, w, h, x, y);
                 }
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
-                if (effect == 2) {
+                if (effect == terra_crt::Royale) {
                     if (!royale) royale = std::make_unique<crt::D3D11Royale>(device);
                     output = royale->render(source, sw, sh, w, h, x, y);
                 }

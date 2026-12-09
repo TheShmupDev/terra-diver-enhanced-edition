@@ -2,6 +2,7 @@
 
 #include "crt_filters.h"
 #include "crt_sampling.h"
+#include "crt_lottes_lite.h"
 #include "../scanlines.h"
 
 namespace crt {
@@ -33,6 +34,10 @@ struct Filter::State {
     std::vector<BeamTap> lottes_columns;
     std::array<float, 256> lottes_linear{};
     Image lottes_grid, lottes_horz3, lottes_horz5;
+    std::vector<Sample> lite_columns;
+    std::vector<lite::Row> lite_rows;
+    std::vector<RGB> lite_mask;
+    Image lite_linear, lite_horizontal;
     std::array<std::array<float, 3 * 255 + 1>, beam_phases / 2 + 1> beam_lut{};
     std::vector<RoyaleColumn> columns;
     std::vector<RoyaleSpan> royale_spans;
@@ -47,6 +52,8 @@ struct Filter::State {
 
     void setup_beam_rows();
     void setup_lottes();
+    void setup_lottes_lite();
+    void lottes_lite(const uint32_t* source, uint32_t* output, int pitch);
     void setup_royale();
     void lottes(const uint32_t* source, uint32_t* output, int pitch);
     void prepare_royale(const uint32_t* source);

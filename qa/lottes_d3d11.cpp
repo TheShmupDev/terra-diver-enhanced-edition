@@ -1,5 +1,6 @@
 // Windows CMake target terra_check_lottes_gpu: offscreen hardware comparison
-// by default, or pass "warp" to use the software D3D11 device.
+// by default, or pass "warp" to use the software D3D11 device. Pass "lite"
+// for the independent single-dispatch mode.
 #include "crt_filters.h"
 #include "crt_lottes_d3d11.h"
 #include <d3d11.h>
@@ -43,7 +44,11 @@ template<class T> static void fetch(ID3D11DeviceContext* ctx, ID3D11Query* q, T&
 }
 
 int main(int argc, char** argv) {
-    const auto warp = argc > 1 && std::string_view(argv[1]) == "warp";
+    bool warp = false, lite = false;
+    for (int i = 1; i < argc; ++i) {
+        warp |= std::string_view(argv[i]) == "warp";
+        lite |= std::string_view(argv[i]) == "lite";
+    }
     Com<ID3D11Device> device;
     Com<ID3D11DeviceContext> context;
     check(D3D11CreateDevice(nullptr, warp ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, nullptr,
@@ -51,7 +56,8 @@ int main(int argc, char** argv) {
           "D3D11CreateDevice");
     std::printf("D3D11 feature level 0x%x (%s)\n", device->GetFeatureLevel(), warp ? "WARP" : "hardware");
     crt::Filter cpu;
-    crt::LottesD3D11 gpu(device.ptr);
+    crt::LottesD3D11 gpu(device.ptr, lite);
+    const auto mode = lite ? crt::Mode::LottesLite : crt::Mode::Lottes;
     struct Shape { int sw, sh, w, h, offset; };
     for (auto [sw, sh, w, h, x] : {
              Shape{352, 240, 640, 480, 0}, Shape{352, 240, 959, 719, 3},
@@ -87,7 +93,7 @@ int main(int argc, char** argv) {
         for (auto& pixel : source) pixel ^= 0x00ffffffu;
         if (gpu.render(source.data(), sw, sh, w, h, x, 9) != result)
             throw std::runtime_error("Repeated Lottes render failed with prior PS binding");
-        cpu.render(crt::Mode::Lottes, source.data(), sw, sh, reference.data(), w, h, w, false, x, 9);
+        cpu.render(mode, source.data(), sw, sh, reference.data(), w, h, w, false, x, 9);
         D3D11_TEXTURE2D_DESC desc{};
         result->GetDesc(&desc);
         desc.Usage = D3D11_USAGE_STAGING;
@@ -98,7 +104,7 @@ int main(int argc, char** argv) {
         context->CopyResource(cpu_buffer.ptr, result);
         D3D11_MAPPED_SUBRESOURCE mapped{};
         check(context->Map(cpu_buffer.ptr, 0, D3D11_MAP_READ, 0, &mapped), "Read rendered texture");
-        uint64_t channels_off = 0;
+        uint64_t channels_off = 0, total_delta = 0;
         int max_diff = 0;
         for (int y = 0; y < h; ++y) {
             auto* row = static_cast<const unsigned char*>(mapped.pData) + size_t(y) * mapped.RowPitch;
@@ -109,6 +115,7 @@ int main(int argc, char** argv) {
                     const int difference = std::abs(int(row[4 * i + c]) - expected);
                     max_diff = std::max(max_diff, difference);
                     channels_off += difference != 0;
+                    total_delta += difference;
                 }
             }
         }
@@ -132,6 +139,9 @@ int main(int argc, char** argv) {
                     sw, sh, w, h, x, max_diff, static_cast<unsigned long long>(channels_off),
                     static_cast<unsigned long long>(3ull * w * h),
                     !ticks.Disjoint && ticks.Frequency ? (to - from) * 1000. / ticks.Frequency / iterations : -1.);
-        if (max_diff > 1 || channels_off > 3ull * w * h / 100) return 3;
+        // Lite uses implementation-dependent hardware sRGB decode and
+        // subpixel quantization; regular retains its stricter software LUT.
+        if (lite ? max_diff > 5 || total_delta > 3ull * w * h / 2 :
+                   max_diff > 1 || channels_off > 3ull * w * h / 100) return 3;
     }
 }

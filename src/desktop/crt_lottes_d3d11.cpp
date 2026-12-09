@@ -1,6 +1,7 @@
 #ifdef _WIN32
 #include "crt_lottes_d3d11.h"
 #include "crt_sampling.h"
+#include "crt_lottes_lite.h"
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <bit>
@@ -12,6 +13,9 @@ namespace {
 constexpr int beam_phases = 128;
 constexpr auto shader =
 #include "crt_lottes_shader.inc"
+;
+constexpr auto lite_shader =
+#include "crt_lottes_lite_shader.inc"
 ;
 template<class T> struct Com {
     T* ptr{};
@@ -108,12 +112,41 @@ std::vector<uint32_t> make_tables(Geometry& g) {
     }
     return data;
 }
+
+std::vector<uint32_t> lite_tables(Geometry& g) {
+    const auto [sw, sh, w, h] = g.dims;
+    std::vector<uint32_t> data;
+    auto add = [&](float v) { data.push_back(std::bit_cast<uint32_t>(v)); };
+    g.offsets[0] = 0;
+    for (int x = 0; x < w; ++x) {
+        const auto [a, b, blend] = lite::column(x, w, sw);
+        add((a + .5f + (b - a) * blend) / sw);
+    }
+    g.offsets[1] = uint32_t(data.size());
+    for (int y = 0; y < h; ++y) {
+        const auto [a, b, wa, wb] = lite::row(y, h, sh);
+        add((a + .5f) / sh);
+        add((b + .5f) / sh);
+        add(wa);
+        add(wb);
+    }
+    g.offsets[2] = uint32_t(data.size());
+    for (int i = 0; i <= levels; ++i)
+        data.push_back(uint8_t(std::lround(255 * srgb(float(i) / levels))));
+    g.offsets[3] = uint32_t(data.size());
+    add(lite::tone_y);
+    add(lite::tone_z);
+    add(lite::mask_dark);
+    return data;
+}
 }
 
 struct LottesD3D11::State {
     Com<ID3D11Device> device;
     Com<ID3D11DeviceContext> context;
     Com<ID3D11ComputeShader> gather, reconstruct, resolve;
+    Com<ID3D11SamplerState> sampler;
+    const bool lightweight;
     Com<ID3D11Buffer> geometry, table;
     Com<ID3D11ShaderResourceView> view;
     Surface source, grid, horz3, horz5, output;
@@ -121,11 +154,21 @@ struct LottesD3D11::State {
     int output_width{}, output_height{};
     bool ready{};
 
-    explicit State(ID3D11Device* dev) {
+    State(ID3D11Device* dev, bool lite_mode) : lightweight(lite_mode) {
         if (!dev || dev->GetFeatureLevel() < D3D_FEATURE_LEVEL_11_0) return;
         UINT format_support = 0;
         if (FAILED(dev->CheckFormatSupport(DXGI_FORMAT_R8G8B8A8_UNORM, &format_support)) ||
             !(format_support & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW)) return;
+        if (lightweight) {
+            if (FAILED(dev->CheckFormatSupport(DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, &format_support)) ||
+                !(format_support & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE)) return;
+            D3D11_SAMPLER_DESC filter{};
+            filter.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+            filter.AddressU = filter.AddressV = filter.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            filter.MaxAnisotropy = 1;
+            filter.ComparisonFunc = D3D11_COMPARISON_NEVER;
+            if (FAILED(dev->CreateSamplerState(&filter, sampler.put()))) return;
+        }
         dev->AddRef();
         device.ptr = dev;
         dev->GetImmediateContext(context.put());
@@ -134,9 +177,10 @@ struct LottesD3D11::State {
         if (!compiler) return;
         auto compile = reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(compiler, "D3DCompile"));
         auto make = [&](const char* entry, Com<ID3D11ComputeShader>& target) {
+            const auto* source_text = lightweight ? lite_shader : shader;
             Com<ID3DBlob> bytecode, errors;
             if (!compile) return false;
-            if (FAILED(compile(shader, std::strlen(shader), "Terra Diver Lottes", nullptr, nullptr, entry,
+            if (FAILED(compile(source_text, std::strlen(source_text), "Terra Diver Lottes", nullptr, nullptr, entry,
                                "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3 | D3DCOMPILE_IEEE_STRICTNESS,
                                0, bytecode.put(), errors.put()))) {
                 if (errors) std::fprintf(stderr, "Lottes D3D11 %s: %.*s\n", entry,
@@ -146,7 +190,8 @@ struct LottesD3D11::State {
             return SUCCEEDED(dev->CreateComputeShader(bytecode->GetBufferPointer(), bytecode->GetBufferSize(),
                                                        nullptr, target.put()));
         };
-        const bool compiled = make("Gather", gather) && make("Reconstruct", reconstruct) && make("Resolve", resolve);
+        const bool compiled = lightweight ? make("Lite", resolve) :
+                              make("Gather", gather) && make("Reconstruct", reconstruct) && make("Resolve", resolve);
         FreeLibrary(compiler);
         D3D11_BUFFER_DESC desc{};
         desc.ByteWidth = sizeof(Geometry); desc.Usage = D3D11_USAGE_DEFAULT;
@@ -155,7 +200,7 @@ struct LottesD3D11::State {
     }
 
     bool configure(Geometry dims) {
-        const auto data = make_tables(dims);
+        const auto data = lightweight ? lite_tables(dims) : make_tables(dims);
         const auto [sw, sh, w, h] = dims.dims;
         const int groups = dims.grid[0];
         if (groups + 4 > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION) return false;
@@ -165,10 +210,14 @@ struct LottesD3D11::State {
             if (!output.create(d, DXGI_FORMAT_R8G8B8A8_UNORM, w, h, true)) return false;
             output_width = w; output_height = h;
         }
-        if (!source.create(d, DXGI_FORMAT_R32_UINT, sw, sh, false, true) ||
-            !grid.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, groups + 4, sh, true) ||
-            !horz3.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, w, sh, true) ||
-            !horz5.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, w, sh, true)) return false;
+        if (lightweight) {
+            if (!source.create(d, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, sw, sh, false, true)) return false;
+        } else {
+            if (!source.create(d, DXGI_FORMAT_R32_UINT, sw, sh, false, true) ||
+                !grid.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, groups + 4, sh, true) ||
+                !horz3.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, w, sh, true) ||
+                !horz5.create(d, DXGI_FORMAT_R32G32B32A32_FLOAT, w, sh, true)) return false;
+        }
         D3D11_BUFFER_DESC desc{};
         desc.ByteWidth = UINT(data.size() * sizeof(uint32_t));
         desc.Usage = D3D11_USAGE_IMMUTABLE; desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -218,9 +267,16 @@ struct LottesD3D11::State {
             context->CSSetShaderResources(0, 5, no_inputs);
         };
         context->CSSetConstantBuffers(0, 1, &geometry.ptr);
-        dispatch(gather.ptr, cached.grid[0] + 4, sh, {source.srv.ptr, nullptr, nullptr, nullptr, view.ptr}, grid.uav.ptr);
-        dispatch(reconstruct.ptr, w, sh, {nullptr, grid.srv.ptr, nullptr, nullptr, view.ptr}, horz3.uav.ptr, horz5.uav.ptr);
-        dispatch(resolve.ptr, w, h, {nullptr, nullptr, horz3.srv.ptr, horz5.srv.ptr, view.ptr}, output.uav.ptr);
+        if (lightweight) {
+            context->CSSetSamplers(0, 1, &sampler.ptr);
+            dispatch(resolve.ptr, w, h, {source.srv.ptr, nullptr, nullptr, nullptr, view.ptr}, output.uav.ptr);
+            ID3D11SamplerState* no_sampler = nullptr;
+            context->CSSetSamplers(0, 1, &no_sampler);
+        } else {
+            dispatch(gather.ptr, cached.grid[0] + 4, sh, {source.srv.ptr, nullptr, nullptr, nullptr, view.ptr}, grid.uav.ptr);
+            dispatch(reconstruct.ptr, w, sh, {nullptr, grid.srv.ptr, nullptr, nullptr, view.ptr}, horz3.uav.ptr, horz5.uav.ptr);
+            dispatch(resolve.ptr, w, h, {nullptr, nullptr, horz3.srv.ptr, horz5.srv.ptr, view.ptr}, output.uav.ptr);
+        }
         ID3D11Buffer* none = nullptr;
         context->CSSetConstantBuffers(0, 1, &none);
         context->CSSetShader(nullptr, nullptr, 0);
@@ -229,7 +285,7 @@ struct LottesD3D11::State {
     }
 };
 
-LottesD3D11::LottesD3D11(ID3D11Device* device) : state(std::make_unique<State>(device)) {}
+LottesD3D11::LottesD3D11(ID3D11Device* device, bool lightweight) : state(std::make_unique<State>(device, lightweight)) {}
 LottesD3D11::~LottesD3D11() = default;
 ID3D11Texture2D* LottesD3D11::render(const uint32_t* source, int sw, int sh, int w, int h, int x, int /*y*/) {
     return state->render(source, sw, sh, w, h, x);

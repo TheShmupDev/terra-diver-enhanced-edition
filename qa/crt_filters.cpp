@@ -1,6 +1,7 @@
 // Royale ReShade reference and independently evaluated native-grid Lottes.
 // The 352x224 input occupies the central 1920x896 of a 2560x896 backbuffer.
 #include "crt_filters.h"
+#include "crt_modes.h"
 #include "picture_scale.h"
 #include <algorithm>
 #include <cmath>
@@ -155,6 +156,63 @@ static bool check_screen_grid(crt::Filter& filter, crt::Mode mode) {
     return true;
 }
 
+// Scalar flat CRTS_2_TAP reference, independent of cached native tables.
+static uint32_t native_lottes_lite(const std::vector<uint32_t>& source, int sw, int sh,
+                                  int w, int h, int x, int y, int origin) {
+    const double u = (x + .5) * sw / w - .5, v = (y + .5) * sh / h - .5;
+    const int sx = int(std::floor(u)), sy = int(std::floor(v));
+    const double t = u - sx, f = v - sy;
+    const double blend = 6 * std::pow(t, 5) - 15 * std::pow(t, 4) + 10 * std::pow(t, 3);
+    const auto beam = [](double d) { return (1 + std::cos(std::min(.5, d * .75) * 6.283185307179586)) / 2; };
+    double channels[3]{};
+    for (int c = 0; c < 3; ++c) {
+        const auto lin = [&](int px, int py) {
+            const auto rgb = source[std::clamp(py, 0, sh - 1) * sw + std::clamp(px, 0, sw - 1)];
+            const double v = ((rgb >> (16 - c * 8)) & 255) / 255.;
+            return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4);
+        };
+        const auto row = [&](int py) { return lin(sx, py) * (1 - blend) + lin(sx + 1, py) * blend; };
+        channels[c] = (row(sy) * beam(f) + row(sy + 1) * beam(1 - f)) * ((x + origin) % 3 == c ? .5 : 1.);
+    }
+    const double mid = .18 / (.75 * .875);
+    const double a = (mid - .18) / (.82 * mid);
+    const double exposure = 1 / (std::max({channels[0], channels[1], channels[2]}) * a + (1 - a));
+    uint32_t output = 0;
+    for (double rgb : channels) {
+        const double q = std::round(std::clamp(rgb * exposure, 0., 1.) * 4096) / 4096;
+        const double srgb = q <= .0031308 ? q * 12.92 : 1.055 * std::pow(q, 1. / 2.4) - .055;
+        output = (output << 8) | uint32_t(std::lround(255 * srgb));
+    }
+    return output;
+}
+
+static bool check_lottes_lite(crt::Filter& filter, const std::vector<uint32_t>& source, int sw, int sh) {
+    using namespace terra_crt;
+    static_assert(from_setting("lottes-fast") == Lottes && from_setting("royale") == Royale &&
+                  from_setting("lottes-lite") == LottesLite && from_setting("") == Off);
+    for (auto [w, h] : {std::pair{1920, 1440}, {705, 529}, {83, 67}, {1, 1}}) {
+        constexpr uint32_t guard = 0xdec0de;
+        const int pitch = w + 4;
+        std::vector<uint32_t> output(pitch * h, guard);
+        for (int origin : {0, 5}) {
+            filter.render(crt::Mode::LottesLite, source.data(), sw, sh, output.data(), w, h, pitch, false, origin, 9);
+            for (int y = 0; y < h; y += 7) {
+                for (int x = 0; x < w; x += 3) {
+                    const auto expected = native_lottes_lite(source, sw, sh, w, h, x, y, origin);
+                    const auto actual = output[y * pitch + x];
+                    for (int shift : {16, 8, 0})
+                        if (std::abs(int((expected >> shift) & 255) - int((actual >> shift) & 255)) > 1)
+                            return false;
+                }
+            }
+            for (int y = 0; y < h; ++y)
+                for (int x = w; x < pitch; ++x)
+                    if (output[y * pitch + x] != guard) return false;
+        }
+    }
+    return true;
+}
+
 int main() {
     using namespace terra_picture;
     // These are physical picture dimensions, excluding PAL blanking.
@@ -188,7 +246,7 @@ int main() {
         }
     crt::Filter filter;
     std::vector<uint32_t> output(pitch * h);
-    if (!check_native_grid(filter)) return 1;
+    if (!check_lottes_lite(filter, source, sw, sh) || !check_native_grid(filter)) return 1;
     for (auto mode : {crt::Mode::Lottes, crt::Mode::Royale}) {
         std::fill(output.begin(), output.end(), guard);
         filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch, false, 320, 0);

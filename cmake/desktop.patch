@@ -43,7 +43,7 @@
  // The values a word may take, by key.
 -static const struct { const char* key; const char* values[3]; } kChoices[] = {
 +static const struct { const char* key; const char* values[4]; } kChoices[] = {
-+    {"crt_filter", {"off", "lottes-fast", "royale"}},
++    {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite"}},
 +    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
 +    {"language", {"japanese", "raizing", "english"}},
 +    {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
@@ -624,7 +624,7 @@
 +    if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE) return 3;
 +    if (id == M_RANK) return 4;
 +    if (id == M_VSYNC) return adaptive_vsync ? 3 : 2;
-+    return id == M_CRT || id == M_REFLEX ? 3 : 2;
++    return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
  }
 +static const char* choice_name(MenuId id, int i) {
 +    if (id == M_WINDOW_MODE) return terra_window::names[i];

@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../src/desktop/crt_modes.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #include "output_resolution.h"
 #include <exception>
@@ -42,8 +43,7 @@ void Wizard::graphics_page() {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
         ImGui::SetTooltip("%s", output_resolution::help);
 #endif
-    const char *filters[] = {"Off", "Lottes", "Royale"};
-    terra_menu::option_row("TV filter", crt, filters);
+    terra_menu::option_row("TV filter", crt, terra_crt::names);
     const char *sync[] = {"Off", "On", "Adaptive"};
     terra_menu::option_row("VSync", vsync, sync);
 #ifdef _WIN32

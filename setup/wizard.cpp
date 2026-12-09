@@ -1,5 +1,6 @@
 #include "release_version.h"
 #include "wizard.h"
+#include "../src/desktop/crt_modes.h"
 #include "oubu.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #include "output_resolution.h"
@@ -65,9 +66,7 @@ void Wizard::load_choices() {
         if (preferences.get("display", "reflex", "off") == reflex_ids[i])
             reflex = i;
     }
-    for (int i = 0; i < 3; ++i)
-        if (preferences.get("display", "crt_filter", "off") == crt_ids[i])
-            crt = i;
+    crt = terra_crt::from_setting(preferences.get("display", "crt_filter", "off"));
     rank = int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", "")));
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
@@ -191,7 +190,7 @@ void Wizard::test_audio() {
 bool Wizard::save_options() {
     if (page == Page::Graphics) {
         preferences.set("display", "vsync", sync_ids[vsync]);
-        preferences.set("display", "crt_filter", crt_ids[crt]);
+        preferences.set("display", "crt_filter", terra_crt::keys[crt]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
         // Do not overwrite separate choices in older profiles until the player uses the switch.
         if (input_delay_edited) {

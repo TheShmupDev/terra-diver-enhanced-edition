@@ -1,11 +1,12 @@
 // Included by the SDL host. Filtering finishes inside the existing presentation.
 #include "crt_filters.h"
+#include "crt_modes.h"
 #include <memory>
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
 #include "crt_gpu_preview.inc"
 #endif
-static const char* const crt_values[] = {"off", "lottes-fast", "royale"};
-static const char* const crt_names[] = {"Off", "Lottes", "Royale"};
+static constexpr auto& crt_values = terra_crt::keys;
+static constexpr auto& crt_names = terra_crt::names;
 static int active_crt;
 static bool crt_dirty = true, crt_unavailable;
 static SDL_Texture* crt_texture;
@@ -71,7 +72,9 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
             try {
                 if (!crt_filter)
                     crt_filter = std::make_unique<crt::Filter>();
-                crt_filter->render(active_crt == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
+                const auto mode = active_crt == terra_crt::LottesLite ? crt::Mode::LottesLite :
+                                  active_crt == terra_crt::Lottes ? crt::Mode::Lottes : crt::Mode::Royale;
+                crt_filter->render(mode, g_last->px.data(),
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
                                    picture_scale != terra_picture::Fit, work.x, work.y);
                 crt_x = work.x;

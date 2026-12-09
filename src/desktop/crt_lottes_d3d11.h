@@ -8,7 +8,7 @@ struct ID3D11Texture2D;
 namespace crt {
 class LottesD3D11 {
   public:
-    explicit LottesD3D11(ID3D11Device* device);
+    explicit LottesD3D11(ID3D11Device* device, bool lightweight = false);
     ~LottesD3D11();
     LottesD3D11(const LottesD3D11&) = delete;
     LottesD3D11& operator=(const LottesD3D11&) = delete;

@@ -150,7 +150,7 @@ static bool set_vsync(int index) {
 #include "crt_display.inc"
 
 static void setup_display_modes() {
-    active_crt = mode_index(crt_values, g_settings.get("display", "crt_filter"));
+    active_crt = terra_crt::from_setting(g_settings.get("display", "crt_filter"));
     picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
     terra_early_sprites = replay_lag_setting(configured_input_delay(g_settings));
     terra_preview_sprites = g_settings.flag("display", "preview_sprites");

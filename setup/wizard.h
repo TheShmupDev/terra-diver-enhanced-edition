@@ -138,7 +138,6 @@ struct Wizard {
     int renderer = 0;
 #endif
     int vsync = 0, reflex = 0, crt = 0, rank = int(terra_rank::default_display);
-    const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
     static constexpr int saturn_x = 8, saturn_l = 11, saturn_r = 12, coin_binding = 13;
