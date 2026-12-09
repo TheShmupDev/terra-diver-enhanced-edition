@@ -78,9 +78,9 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
 ## Leaderboards and replays
 
-Browse without an account. Each pilot has one best eligible score per edition and rule set. Use **Bomb scoring bugs → Original / Fixed** to compare. In the launcher, choose **Watch** beside a verified run; to keep your own run, record it from **Replays**.
+Browse without an account. Each pilot has one best eligible score per edition and rule set. Use **Bomb scoring bugs → Original / Fixed** to compare. In the launcher, choose **Watch** beside a verified run. In game, open **Esc → Online leaderboard** and choose **View Replay** when available. Confirm before ending your current run. Record your own runs from **Replays**.
 
-Sharing is off until you opt in. On the **Leaderboards** tab, select **Set up pilot**, enter a name and choose **Create pilot and share**. No browser or passkey is needed. A new pilot is tied to this launcher profile and can't be linked from another installation. Existing linked pilots keep their name and scores. Turn sharing off in **Pilot** at any time. Earlier private runs aren't uploaded automatically.
+In **Leaderboards → Pilot**, enter a name and choose **Create**. Sharing scores and replays is optional and applies only to future eligible runs. No browser or passkey is needed. Your pilot is tied to this launcher profile. **Change pilot name** keeps the same pilot and scores. You can turn sharing off at any time.
 
 [Leaderboard](https://shmupdev.com/games/terra-diver-enhanced-edition?edition=enhanced#rankings) · [Strategy guides and high-score runs](https://shmupdev.com/games/terra-diver-enhanced-edition#how-to-play) · [Fidelity notes](qa/FIDELITY.md)
 
