@@ -35,9 +35,7 @@ static std::string menu_help(MenuId id) {
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_RENDERER: return game_renderer_help();
     case M_RESTART_SAVE_LATER:
-        return restart_choice.setting == M_RENDERER && renderer_external_override ?
-            "Keep playing. A launch override still takes precedence." :
-            "Keep playing. The setting applies on your next game start.";
+        return "Keep playing. The setting applies on your next game start.";
     case M_RESTART_SAVE_NOW: return "Ends the current credit or replay and restarts this edition.";
     case M_RESTART_CANCEL: return "Return without saving this change.";
     case M_WINDOW_SIZE: return "Choose a client size, or resize the window with Custom.";

@@ -1,4 +1,4 @@
-"""Test the Windows renderer save/restart workflow with the actual pause menu.
+"""Test Windows renderer immediate saving and its opt-in restart shortcut.
 
 On POSIX use an isolated build exposing the Windows renderer row. Its driver
 application can be logged instead of applied when the SDL dummy driver is used.
@@ -17,7 +17,7 @@ import time
 from pad_fixture import build_pad
 
 ESC, ENTER, RIGHT, DOWN = 41, 40, 79, 81
-PAD_BACK, PAD_SOUTH, PAD_DOWN = 4, 0, 12
+PAD_NORTH = 3
 
 
 def check(binary, media, arcade):
@@ -42,14 +42,13 @@ def check(binary, media, arcade):
             assert config.get('other', 'keep') == 'yes'
             return config.get('display', 'renderer', fallback='auto')
 
-        for selected, next_choice in [('auto', 'direct3d11'), ('direct3d11', 'opengl'), ('opengl', 'auto')]:
-            restart = next_choice == 'auto'
+        for selected, next_choice in [('auto', 'direct3d11'), ('direct3d11', 'opengl')]:
+            restart = next_choice == 'opengl'
             run_env = env if restart else {**env, 'SDL_RENDER_DRIVER': 'software'}
             log = profile / f'{next_choice}.log'
             setting_arg = 'settings.ini' if selected == 'auto' else settings
             args = [binary, *media_args, '--settings', setting_arg, '--save', profile / 'backup',
                     '--out', profile, '--resume', '1950', '--input', '1:']
-            before = launcher.read_bytes()
             with fifo.open('r+b', buffering=0) as pad, log.open('wb') as output, subprocess.Popen(
                     args, cwd=profile, env=run_env, stdout=output, stderr=output) as game:
                 def press(*keys):
@@ -75,26 +74,46 @@ def check(binary, media, arcade):
                 try:
                     wait_for(lambda lines: 'resumed at VBlank' in lines)
                     if restart:
-                        wait_for(lambda lines: 'QA: would request renderer opengl' in lines)
+                        wait_for(lambda lines: 'QA: would request renderer direct3d11' in lines)
                     pad.write(b'+\0\0')
                     wait_for(lambda lines: 'QA Flight Pad' in lines)
                     assert values() == selected
-                    # Pause > Graphics > Renderer; window size appears before picture size.
-                    press(ESC, *([DOWN] * 6), ENTER, *([DOWN] * 6), RIGHT)
-                    assert launcher.read_bytes() == before
-                    tap(PAD_BACK)
-                    assert launcher.read_bytes() == before
-                    press(RIGHT)
-                    assert launcher.read_bytes() == before
-                    if restart:
-                        tap(PAD_DOWN)  # Save & restart, deliberately not the default.
-                        tap(PAD_SOUTH)
-                        wait_for(lambda lines: lines.count('SDL: drawing with software') == 2)
-                        assert logged().count('QA: would request renderer opengl') == 1
-                    else:
-                        press(ENTER)  # Default Save for next launch.
+                    # Enter Graphics with Y held before there is a pending change.
+                    pad.write(bytes([ord('b'), 0, PAD_NORTH]))
+                    time.sleep(.15)
+                    press(ESC, *([DOWN] * 6), ENTER, *([DOWN] * 5), RIGHT)
+                    assert values() == next_choice
+                    assert logged().count('SDL: drawing with software') == 1
+                    pad.write(bytes([ord('u'), 0, PAD_NORTH]))
+                    time.sleep(.15)
+                    if not restart:
+                        tap(PAD_NORTH)  # A real launch override suppresses apply.
                         press(ESC, ESC)
                         assert logged().count('SDL: drawing with software') == 1
+                    else:
+                        # Same row writes repeatedly without any popup.
+                        press(RIGHT)
+                        assert values() == 'auto'
+                        press(RIGHT)
+                        assert values() == 'direct3d11'
+                        # Force the next atomic preference replacement to fail.
+                        backup = launcher.with_suffix('.original')
+                        launcher.rename(backup)
+                        launcher.mkdir()
+                        press(RIGHT)
+                        tap(PAD_NORTH)
+                        assert logged().count('SDL: drawing with software') == 1
+                        launcher.rmdir()
+                        backup.rename(launcher)
+                        assert values() == 'direct3d11'
+                        press(RIGHT)
+                        assert values() == 'opengl'  # Displayed value rolled back after failure.
+                        press(ESC, ENTER, *([DOWN] * 5))
+                        assert values() == 'opengl'
+                        assert logged().count('SDL: drawing with software') == 1
+                        tap(PAD_NORTH)  # Only a fresh press applies the saved choice.
+                        wait_for(lambda lines: lines.count('SDL: drawing with software') == 2)
+                        assert logged().count('QA: would request renderer opengl') == 1
                     assert game.poll() is None
                     assert values() == next_choice
                     assert 'renderer' not in settings.read_text()
@@ -110,4 +129,4 @@ if __name__ == '__main__':
     parser.add_argument('--arcade', action='store_true')
     args = parser.parse_args()
     check(args.binary.resolve(), args.media.resolve(), args.arcade)
-    print('Renderer prompt: cancel, save later, explicit cold restart and profile re-read passed.')
+    print('Renderer: immediate saves, rollback, override, held-Y guard and deliberate cold restart passed.')
