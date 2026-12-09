@@ -43,14 +43,18 @@ inline int point_label(char* out, std::size_t size, uint32_t value, LabelKind ki
     return std::snprintf(out, size, "+%s (%u/%u)", points, numerator, denominator);
 }
 
-// One gentle, local highlight at birth. The glyph is always opaque and
-// readable; there is no repeated flashing or guest palette change.
-inline constexpr float award_pulse(uint32_t age) {
-    constexpr uint32_t peak = 3, steady = 14;
-    if (age < peak) return .35f + .65f * float(age) / float(peak);
-    if (age >= steady) return 0.f;
-    const float tail = float(steady - age) / float(steady - peak);
+// Two short highlights, only on the glyph ink. Neither the popup nor the
+// surrounding picture blinks off, and the final fade starts after both.
+inline constexpr float award_glint(uint32_t age) {
+    constexpr uint32_t rise = 3, end = 14;
+    if (age < rise) return float(age) / float(rise);
+    if (age >= end) return 0.f;
+    const float tail = float(end - age) / float(end - rise);
     return tail * tail;
+}
+inline constexpr float award_pulse(uint32_t age) {
+    constexpr uint32_t second = 21;
+    return age < second ? award_glint(age + 1) : award_glint(age - second);
 }
 
 struct InkRGB { float r, g, b; };
@@ -59,9 +63,9 @@ inline constexpr InkRGB award_ink(uint32_t rgb, float pulse) {
     // earned points a seafoam accent, distinct from other native HUD text.
     const float tone = (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255)
                        + 19 * (rgb & 255)) / (256.f * 255.f);
-    return {tone * (.40f + .18f * pulse),
-            tone * (.87f + .13f * pulse),
-            tone * (.77f + .18f * pulse)};
+    return {tone * (.26f + .43f * pulse),
+            tone * (.72f + .28f * pulse),
+            tone * (.63f + .32f * pulse)};
 }
 
 inline constexpr uint32_t popup_ticks = 52;

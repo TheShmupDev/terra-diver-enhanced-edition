@@ -37,15 +37,18 @@ int main() {
     using terra_point_display::award_ink;
     using terra_point_display::award_pulse;
     const auto seafoam = award_ink(0xffffff, award_pulse(52));
-    assert(seafoam.g > seafoam.b && seafoam.b > seafoam.r && seafoam.r >= .35f);
-    const auto highlight = award_ink(0xffffff, award_pulse(3));
-    assert(highlight.g > seafoam.g && highlight.g <= 1.f);
+    assert(seafoam.g > seafoam.b && seafoam.b > seafoam.r && seafoam.g >= .70f);
+    const auto highlight = award_ink(0xffffff, award_pulse(2));
+    assert(highlight.g > seafoam.g * 1.35f && highlight.g <= 1.f);
     assert(award_ink(0x000000, 1.f).g == 0.f);
     assert(award_ink(0x303030, 1.f).g < seafoam.g);
     assert(award_pulse(0) > 0.f && award_pulse(1) > award_pulse(0));
-    for (uint32_t age = 4; age < 52; ++age)
-        assert(award_pulse(age) <= award_pulse(age - 1) && award_pulse(age) >= 0.f);
-    assert(award_pulse(14) == 0.f && award_pulse(52) == 0.f);
+    assert(award_pulse(2) == 1.f && award_pulse(24) == 1.f);
+    for (uint32_t age = 3; age < 52; ++age) {
+        if (age > 21 && age <= 24) assert(award_pulse(age) > award_pulse(age - 1));
+        else assert(award_pulse(age) <= award_pulse(age - 1) && award_pulse(age) >= 0.f);
+    }
+    assert(award_pulse(14) == 0.f && award_pulse(35) == 0.f && award_pulse(52) == 0.f);
     using terra_point_display::award_opacity;
     assert(award_opacity(0) == 1.f && award_opacity(36) == 1.f);
     for (uint32_t age = 37; age < 52; ++age)
