@@ -160,7 +160,7 @@ struct Wizard {
         {"up", "Up", "dpup"}, {"down", "Down", "dpdown"}, {"left", "Left", "dpleft"},
         {"right", "Right", "dpright"}, {"x", "A", "y"}, {"y", "S", "lefttrigger"},
         {"z", "D", "righttrigger"}, {"l", "Q", "leftshoulder"}, {"r", "W", "rightshoulder"},
-        {"arcade_coin", "A", "leftstick"}
+        {"arcade_coin", "A", "leftshoulder"}
     };
     static const char *binding_key(int i) {
         return i < guest_bindings ? guest[i].key : terra_shortcuts::definitions[i - guest_bindings].key;

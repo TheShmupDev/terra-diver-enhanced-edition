@@ -23,7 +23,7 @@ On **Files**, choose either edition. You only need files for one:
 - **Arcade (ST-V):** use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically.
 - **Sega Saturn:** use **Choose Saturn disc folder** and select your extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-After import, **Files** shows what’s ready. Select an edition and press the green **Play** button at the top right, or use the **Play** tab to choose difficulty and **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**. In Arcade, press **A** to insert a coin and **Enter** to start.
+After import, **Files** shows what’s ready. Select an edition and press the green **Play** button at the top right, or use the **Play** tab to choose difficulty and **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**. In Arcade, insert a coin with **A** on the keyboard or **LB/L1** (left shoulder) on a controller. Use **Enter** or **Start** to begin. Existing custom bindings are kept; you can change **Coin (arcade)** in **Controls**.
 
 For the optional Ōbu ship, go to **Files → Ōbu (optional) → Choose PlayStation disc** and select your Japanese SLPS-01172 ISO, CUE or data BIN. This is not required to play.
 

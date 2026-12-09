@@ -29,7 +29,7 @@ std::string Wizard::friendly_pad(SDL_Gamepad *pad, const std::string &value) con
     if (b == SDL_GAMEPAD_BUTTON_LEFT_STICK)
         return "Left stick click (L3)";
     if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)
-        return "Left shoulder";
+        return "Left shoulder (LB/L1)";
     if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)
         return "Right shoulder";
     if (b >= SDL_GAMEPAD_BUTTON_SOUTH && b <= SDL_GAMEPAD_BUTTON_NORTH) {

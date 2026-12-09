@@ -82,7 +82,7 @@ static std::string name_of(int value, bool pad, bool display) {
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
             return "D-pad right";
         case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
-            return "Left shoulder";
+            return "Left shoulder (LB/L1)";
         case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
             return "Right shoulder";
         case SDL_GAMEPAD_BUTTON_LEFT_STICK:

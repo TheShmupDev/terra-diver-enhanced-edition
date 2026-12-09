@@ -17,6 +17,7 @@ bool SDL_PollEvent(SDL_Event* event) {
 #endif
     static SDL_JoystickID id[2];
     static SDL_Joystick* joystick[2];
+    static Uint32 buttons[2];
     static int commands = -1;
     if (commands == -1) commands = open(getenv("TERRA_QA_CONTROLLERS"), O_RDONLY | O_NONBLOCK);
     unsigned char msg[3];
@@ -29,6 +30,15 @@ bool SDL_PollEvent(SDL_Event* event) {
             SDL_INIT_INTERFACE(&d);
             d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
             d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            buttons[slot] = 0;
+            if (control) {
+                // The lever and buttons exist, but neither stick can be clicked.
+                buttons[slot] = ((Uint32)1 << SDL_GAMEPAD_BUTTON_COUNT) - 1;
+                buttons[slot] &= ~(((Uint32)1 << SDL_GAMEPAD_BUTTON_LEFT_STICK) |
+                                   ((Uint32)1 << SDL_GAMEPAD_BUTTON_RIGHT_STICK));
+                d.button_mask = buttons[slot];
+                d.nbuttons -= 2;
+            }
             d.naxes = SDL_GAMEPAD_AXIS_COUNT;
             d.vendor_id = 0xf01d;
             d.product_id = 1 + slot;
@@ -62,9 +72,17 @@ bool SDL_PollEvent(SDL_Event* event) {
             break;
         }
         case 'b':
-        case 'u':
-            SDL_SetJoystickVirtualButton(joystick[slot], control, msg[0] == 'b');
+        case 'u': {
+            unsigned index = control;
+            if (buttons[slot]) {
+                const Uint32 bit = (Uint32)1 << control;
+                if (!(buttons[slot] & bit)) break;
+                index = 0;
+                for (Uint32 n = buttons[slot] & (bit - 1); n; n &= n - 1) ++index;
+            }
+            SDL_SetJoystickVirtualButton(joystick[slot], index, msg[0] == 'b');
             break;
+        }
         case 't':
             SDL_SetJoystickVirtualAxis(joystick[slot], SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
                                        control ? SDL_JOYSTICK_AXIS_MAX : SDL_JOYSTICK_AXIS_MIN);

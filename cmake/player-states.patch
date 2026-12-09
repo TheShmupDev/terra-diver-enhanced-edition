@@ -606,7 +606,7 @@
 @@ -64,4 +71,11 @@
  ; bottom and right face buttons, in the Saturn's order, and Y and Z the triggers, which few games use.
  [gamepad]
-+arcade_coin = leftstick
++arcade_coin = leftshoulder
 +save_state =
 +load_state =
 +previous_slot =
