@@ -20,7 +20,7 @@ Install the package for your platform and open the launcher. On Windows, you can
 
 On **Files**, choose either edition. You only need files for one:
 
-- **Arcade (ST-V):** use **Choose Arcade ZIPs** to select `sokyugrt.zip` (game) and `stvbios.zip` (Japanese BIOS). Keep them zipped. Select both at once or one at a time, or use **Choose Arcade folder** if both ZIPs are together.
+- **Arcade (ST-V):** use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically.
 - **Sega Saturn:** use **Choose Saturn disc folder** and select your extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
 On **Play**, select your edition, then press the green **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)** button. In Arcade, press **A** to insert a coin and **Enter** to start.
@@ -42,7 +42,7 @@ If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/te
 
 ## Optional scoring fixes
 
-Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, enable **Bomb scoring fixes** to apply the fixes. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
+Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, **Bomb scoring fixes** is just above the Launch button. The setting applies to both editions. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.

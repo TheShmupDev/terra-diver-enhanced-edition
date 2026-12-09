@@ -51,13 +51,13 @@ void Wizard::browse(bool select_file, FileDialog action) {
         SDL_ShowSaveFileDialog(picked, &selection, window, &replay_filter, 1, name.c_str());
     } else if (select_file)
         SDL_ShowOpenFileDialog(picked, &selection, window, action == FileDialog::PlayStationDisc ? &ps_filter : &filter, 1, nullptr,
-                               action == FileDialog::ArcadeZip);
+                               false);
     else
         SDL_ShowOpenFolderDialog(picked, &selection, window, nullptr, false);
 }
 
 void Wizard::start_import(std::string path, std::optional<Game> edition,
-                          const std::vector<std::string>& companions) {
+                          arcade::ZipKind kind) {
     if (import_job.valid() || path.empty())
         return;
     if (path.size() > 1 && path.front() == '"' && path.back() == '"')
@@ -87,19 +87,6 @@ void Wizard::start_import(std::string path, std::optional<Game> edition,
             importing = arcade ? Game::Arcade : Game::Saturn;
         }
         if (page != Page::Files) show_page(Page::Files);
-        if (importing == Game::Arcade) {
-            // Validate all explicitly selected ZIP inputs before committing
-            // the selection or starting the one shared import job.
-            auto selected = arcade_files;
-            selected.select(source);
-            for (const auto& other : companions) selected.select(fs::u8path(other));
-            arcade_files = std::move(selected);
-            if (!arcade_files.complete()) {
-                feedback = arcade_files.game.empty() ? tr("BIOS selected. Choose sokyugrt.zip to validate and install both files.", "BIOSを選択しました。sokyugrt.zip も選んでください。")
-                                                     : tr("Game ROM selected. Choose stvbios.zip to validate and install both files.", "ゲームROMを選択しました。stvbios.zip も選んでください。");
-                return;
-            }
-        }
     } catch (const fs::filesystem_error &) {
         error_message = tr("Cannot open that folder.", "そのフォルダーを開けません。");
         return;
@@ -111,20 +98,25 @@ void Wizard::start_import(std::string path, std::optional<Game> edition,
     progress.tracks = 0;
     progress.begin_bytes(0);
     import_job =
-        std::async(std::launch::async, [this, source, game = importing, zips = arcade_files] {
+        std::async(std::launch::async, [this, source, game = importing, zips = arcade_files, kind]() mutable -> ImportResult {
+            ImportResult result;
             try {
                 if (game == Game::PlayStation)
                     ps_disc::import(source, files.home / "ps1-oubu", progress);
-                else if (game == Game::Arcade)
+                else if (game == Game::Arcade) {
+                    zips.select(source, kind);
+                    result.selection = zips;
+                    if (!zips.complete() || progress.cancel) return result;
                     arcade::import(zips, files.home / "stv", progress);
-                else
+                } else
                     disc::import(source, files.home / "disc", progress);
-                return std::string{};
+                result.installed = true;
             } catch (const fs::filesystem_error &) {
-                return std::string("Cannot copy files. Check folder access and free space.");
+                result.failure = "Cannot access files. Check folder access and free space.";
             } catch (const std::exception &e) {
-                return std::string(e.what());
+                result.failure = e.what();
             }
+            return result;
         });
 }
 
@@ -141,21 +133,22 @@ void Wizard::poll_import() {
     }
     if (!paths.empty()) {
         auto path = std::move(paths.front());
-        paths.erase(paths.begin());
         if (file_dialog == FileDialog::ImportReplay) import_replay(fs::u8path(path));
         else if (file_dialog == FileDialog::ExportReplay) export_replay(fs::u8path(path));
-        else if (file_dialog == FileDialog::ArcadeZip) start_import(path, Game::Arcade, paths);
-        else if (file_dialog == FileDialog::ArcadeFolder) start_import(path, Game::Arcade);
+        else if (file_dialog == FileDialog::ArcadeBiosZip) start_import(path, Game::Arcade, arcade::ZipKind::Bios);
+        else if (file_dialog == FileDialog::ArcadeGameZip) start_import(path, Game::Arcade, arcade::ZipKind::Game);
         else if (file_dialog == FileDialog::SaturnFolder) start_import(path, Game::Saturn);
         else if (file_dialog == FileDialog::PlayStationDisc) start_import(path, Game::PlayStation);
         else start_import(path);
     }
     if (import_job.valid() && import_job.wait_for(0ms) == std::future_status::ready) {
-        const auto failure = import_job.get();
+        auto result = import_job.get();
+        const auto &failure = result.failure;
+        if (!progress.cancel && result.selection) arcade_files = std::move(*result.selection);
         refresh_games();
-        if (failure.empty()) {
+        if (result.installed) {
             files_path[0] = 0;
-            arcade_files = {};
+            if (importing == Game::Arcade) arcade_files = {};
             if (importing != Game::PlayStation) {
                 try {
                     write_settings_file(files.home / (importing == Game::Arcade ? "stv-setup-complete" : "setup-complete"), "1\n");
@@ -163,12 +156,12 @@ void Wizard::poll_import() {
                     error_message = e.what();
                 }
             }
-        } else if (!progress.cancel) {
+        } else if (!progress.cancel && !failure.empty()) {
             error_message = launcher_japanese ? "取り込めませんでした。ファイルと空き容量を確認してください。\n" + failure : failure;
         }
         if (quit_requested) return;
         focus_content = true;
-        if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
+        if (result.installed && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
             if (importing == Game::PlayStation) {
                 show_page(has_saturn || has_arcade ? Page::GameSettings : Page::Files);
                 if (!has_saturn && !has_arcade) feedback = tr("Obu installed. Add an edition to play.", "Ōbuを取り込みました。プレイするにはゲームデータも取り込んでください。");

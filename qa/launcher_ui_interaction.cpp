@@ -88,6 +88,38 @@ int main(int argc,char** argv) {
         frame([&]{io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.AddKeyEvent(key,true);});
         frame([&]{io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.AddKeyEvent(key,false);});wait();
     };
+    auto screenshot=[&](const char* stem) {
+        SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr);
+        req(pixels != nullptr, "Read launcher screenshot");
+        req(SDL_SaveBMP(pixels, (path/(std::string(stem)+".bmp")).string().c_str()), "Save launcher screenshot");
+        SDL_DestroySurface(pixels);
+    };
+    for (bool japanese : {false,true}) {
+        wizard.launcher_japanese=japanese;
+        wizard.show_page(setup::Page::Files);
+        wait();
+        const char* bios=japanese ? "BIOSのZIPを選ぶ" : "Choose BIOS ZIP";
+        const char* arcade=japanese ? "アーケードゲームのZIPを選ぶ" : "Choose Arcade Game ZIP";
+        const char* saturn=japanese ? "サターン版のディスクフォルダーを選ぶ" : "Choose Saturn disc folder";
+        req(target(bios,0).y < target(arcade,0).y,"BIOS before the Arcade game ZIP");
+        if (ww/scale > 770) {
+            req(target(bios,0).x < target(saturn,0).x,"Keep two independent setup columns");
+            req(target(bios,0).y == target(saturn,0).y,"Align Arcade and Saturn actions");
+        }
+        screenshot(japanese ? "files-ja" : "files-en");
+        wizard.pad_mode=true; wizard.browse_folder=path;
+        click(bios);
+        req(wizard.choosing_path && wizard.file_dialog==setup::FileDialog::ArcadeBiosZip,"BIOS opens BIOS file picker");
+        wizard.close_picker();wait();click(arcade);
+        req(wizard.choosing_path && wizard.file_dialog==setup::FileDialog::ArcadeGameZip,"Arcade game opens game file picker");
+        wizard.close_picker();wait();click(saturn);
+        req(wizard.choosing_path && wizard.file_dialog==setup::FileDialog::SaturnFolder,"Saturn still uses a folder");
+        wizard.close_picker();wizard.pad_mode=false;
+        wizard.arcade_files.bios=path/"stvbios.zip"; // UI-only state; never read media in this fixture.
+        wait();screenshot(japanese ? "files-bios-ready-ja" : "files-bios-ready-en");
+        wizard.arcade_files={};
+    }
+    wizard.launcher_japanese=false;
     wizard.has_arcade=true;wizard.has_saturn=false;wizard.show_page(setup::Page::Ready);wait();
     req(wizard.play_edition==setup::Game::Arcade,"Only Arcade defaults to Arcade");
     click("Arcade (ST-V)");
@@ -106,6 +138,14 @@ int main(int argc,char** argv) {
     click("Arcade (ST-V)");click("##play-difficulty");click("7");
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
+    auto scoring_above_launch=[&](const char* score,const char* launch) {
+        const auto& check=boxes.at(byname.at(score).front());
+        const auto& button=boxes.at(byname.at(launch).front());
+        req(byname.at(score).size()==1 && button.Min.y-check.Max.y > 0 && button.Min.y-check.Max.y < 25,
+            "One scoring control immediately above the selected launch action");
+    };
+    scoring_above_launch("Bomb scoring fixes","Launch Terra Diver (Arcade)");
+    screenshot("play-arcade-en");
     click("Bomb scoring fixes");req(setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true","Same scoring key");
     click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Percentage),"Fresh profile should display percentage");
@@ -129,6 +169,15 @@ int main(int argc,char** argv) {
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
     click("Sega Saturn");
     req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
+    scoring_above_launch("Bomb scoring fixes","Launch Terra Diver (Saturn)");
+    screenshot("play-saturn-en");
+    wizard.launcher_japanese=true;wait();
+    scoring_above_launch("ボムの得点修正","Terra Diver を起動（サターン版）");
+    screenshot("play-saturn-ja");
+    click("アーケード版（ST-V）");
+    scoring_above_launch("ボムの得点修正","Terra Diver を起動（アーケード版）");
+    screenshot("play-arcade-ja");
+    wizard.launcher_japanese=false;wait();
     click(std::string("What's new · ")+terra_version);
     req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");
     std::cout<<"PASS independent difficulties; missing-edition focus; no incidental launch; shared hitboxes/extend/scoring; stable CRT IDs; release notes.\n";

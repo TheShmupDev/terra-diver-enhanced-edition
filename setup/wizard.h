@@ -39,7 +39,7 @@ Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
 enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
-enum class FileDialog { GameFiles, SaturnFolder, ArcadeFolder, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
+enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
     bool launcher_japanese = false;
@@ -54,7 +54,12 @@ struct Wizard {
     Preferences preferences, pilot_profile;
     Selection selection;
     disc::Progress progress;
-    std::future<std::string> import_job;
+    struct ImportResult {
+        std::string failure;
+        std::optional<arcade::Files> selection;
+        bool installed = false;
+    };
+    std::future<ImportResult> import_job;
     Page page, return_page = Page::Replays;
     bool pad_mode = false, back_owned = false;
     std::future<PilotLink> pilot_link;
@@ -184,7 +189,7 @@ struct Wizard {
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
     void start_import(std::string path, std::optional<Game> edition = {},
-                      const std::vector<std::string>& companions = {});
+                      arcade::ZipKind kind = arcade::ZipKind::Auto);
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();

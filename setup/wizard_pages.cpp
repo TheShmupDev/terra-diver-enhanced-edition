@@ -165,6 +165,12 @@ void Wizard::ready_page() {
     }
 
     ImGui::Spacing();
+    bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
+    if (ImGui::Checkbox(tr("Bomb scoring fixes", "ボムの得点修正"), &fixes))
+        save_preference("game", terra_scoring::key, fixes ? "true" : "false");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+        ImGui::SetTooltip("%s", tr("Fix bomb scoring and stock in both editions.", "両方のバージョンでボムの得点と所持数を修正します。"));
+    ImGui::Spacing();
     if (installed) {
         ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(106, 221, 167, 255));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(145, 240, 192, 255));
@@ -183,14 +189,7 @@ void Wizard::ready_page() {
             focus_file_edition = play_edition;
         }
     }
-    ImGui::Spacing();
-    ImGui::Separator();
-    bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
-    if (ImGui::Checkbox(tr("Bomb scoring fixes", "ボムの得点修正"), &fixes))
-        save_preference("game", terra_scoring::key, fixes ? "true" : "false");
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-        ImGui::SetTooltip("%s", tr(terra_scoring::help, "ボムの得点と所持数を修正します。"));
-    body_text(tr("Applies to both editions.", "両方のバージョンに適用されます。"), muted);
+
 }
 
 void Wizard::game_settings_page() {

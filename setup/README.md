@@ -1,6 +1,6 @@
 # Terra Diver Enhanced Edition
 
-On the launcher's **Files** tab, choose either edition. Use **Choose Arcade ZIPs** for `sokyugrt.zip` and `stvbios.zip` (the Japanese ST-V BIOS) together or one at a time. Keep them zipped, or use **Choose Arcade folder** to select a folder containing both ZIPs. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
+On the launcher's **Files** tab, choose either edition. Use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
 On **Play**, select the edition you installed, then press the green **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)** button.
 

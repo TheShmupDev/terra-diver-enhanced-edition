@@ -26,7 +26,9 @@ static std::string folder_url(const fs::path &path) {
 void Wizard::transfer_progress() {
     const char *name = importing == Game::Saturn ? "Sega Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Ōbu";
     const bool stopping = progress.cancel.load();
-    body_text(std::string(stopping ? tr("Stopping ", "中止しています：") : tr("Importing ", "取り込み中：")) + name);
+    const bool checking = importing == Game::Arcade && !progress.tracks.load();
+    body_text(std::string(stopping ? tr("Stopping ", "中止しています：") :
+                         checking ? tr("Checking ", "確認中：") : tr("Importing ", "取り込み中：")) + name);
     const bool count_files = importing != Game::Saturn;
     const auto total = count_files ? uint64_t(3) : progress.total_bytes.load();
     const auto done = std::min(total, count_files ? uint64_t(progress.tracks.load()) : progress.bytes.load());
@@ -103,10 +105,10 @@ void Wizard::files_page() {
     auto arcade_info = [&] {
         ImGui::SeparatorText(tr("Arcade (ST-V)", "アーケード版（ST-V）"));
         if (has_arcade) body_text(tr("Ready to play.", "遊べます。"), accent);
-        else body_text(tr("Use sokyugrt.zip (game) and stvbios.zip (Japanese BIOS). "
-                          "Keep them zipped. Choose either ZIP first, both ZIPs, or their folder.",
-                          "sokyugrt.zip（ゲーム）と stvbios.zip（日本版BIOS）が必要です。"
-                          "解凍せず、ZIPか両方が入ったフォルダーを選んでください。"), muted);
+        else body_text(tr("Keep stvbios.zip (Japanese BIOS) and sokyugrt.zip (game) zipped. "
+                          "If they're together, choose either one to find the other.",
+                          "stvbios.zip（日本版BIOS）と sokyugrt.zip（ゲーム）は解凍しません。"
+                          "同じフォルダーなら片方を選ぶだけで読み込めます。"), muted);
     };
     auto saturn_info = [&] {
         ImGui::SeparatorText(tr("Sega Saturn", "セガサターン版"));
@@ -117,10 +119,16 @@ void Wizard::files_page() {
     };
     auto arcade_action = [&] {
         focus_route(Game::Arcade);
-        if (terra_launcher::action(tr("Choose Arcade ZIPs", "アーケード版のZIPを選ぶ"), fresh, 42))
-            browse(true, FileDialog::ArcadeZip);
-        if (button(tr("Choose Arcade folder", "アーケード版のフォルダーを選ぶ"), false, {0, 34}))
-            browse(false, FileDialog::ArcadeFolder);
+        const bool needs_bios = arcade_files.bios.empty();
+        const bool needs_game = arcade_files.game.empty();
+        if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42))
+            browse(true, FileDialog::ArcadeBiosZip);
+        if (terra_launcher::action(tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ"),
+                                   fresh && !needs_bios && needs_game, 42))
+            browse(true, FileDialog::ArcadeGameZip);
+        if (needs_bios != needs_game)
+            body_text(needs_bios ? tr("Game selected. BIOS ZIP still needed.", "ゲームを選択済み。BIOSのZIPが必要です。")
+                                : tr("BIOS selected. Arcade game ZIP still needed.", "BIOSを選択済み。ゲームのZIPが必要です。"), accent);
     };
     auto saturn_action = [&] {
         focus_route(Game::Saturn);

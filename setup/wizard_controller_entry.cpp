@@ -15,7 +15,10 @@ void Wizard::list_folder(const fs::path& folder) {
         const bool dir = it->is_directory(status);
         auto ext = path.extension().u8string();
         std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        const bool match = (file_dialog == FileDialog::ArcadeZip && ext == ".zip") ||
+        auto name = path.filename().u8string();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        const bool match = (file_dialog == FileDialog::ArcadeBiosZip && name == "stvbios.zip") ||
+            (file_dialog == FileDialog::ArcadeGameZip && name == "sokyugrt.zip") ||
             (file_dialog == FileDialog::PlayStationDisc && (ext == ".iso" || ext == ".bin" || ext == ".cue")) ||
             (file_dialog == FileDialog::ImportReplay && ext == ".tdr");
         if (dir || (match && it->is_regular_file(status))) file_choices.push_back({path,dir});
@@ -36,8 +39,8 @@ void Wizard::controller_files() {
     const bool exporting = file_dialog == FileDialog::ExportReplay;
     const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? tr("Choose a game folder", "ゲームのフォルダーを選ぶ") :
         file_dialog == FileDialog::SaturnFolder ? tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ") :
-        file_dialog == FileDialog::ArcadeFolder ? tr("Choose Arcade folder", "アーケード版のフォルダーを選ぶ") :
-        file_dialog == FileDialog::ArcadeZip ? tr("Choose an arcade ZIP", "アーケード版のZIPを選ぶ") :
+        file_dialog == FileDialog::ArcadeBiosZip ? tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ") :
+        file_dialog == FileDialog::ArcadeGameZip ? tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ") :
         file_dialog == FileDialog::PlayStationDisc ? tr("Choose a PlayStation disc", "PlayStation版のディスクを選ぶ") : "Choose a replay";
     ImGui::SeparatorText(title);
     body_text(browse_folder.u8string(), muted);
@@ -60,8 +63,7 @@ void Wizard::controller_files() {
     }
 #endif
     if (!folder_error.empty()) body_text(folder_error, error_color);
-    if ((file_dialog == FileDialog::GameFiles || file_dialog == FileDialog::SaturnFolder ||
-         file_dialog == FileDialog::ArcadeFolder) && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
+    if ((file_dialog == FileDialog::GameFiles || file_dialog == FileDialog::SaturnFolder) && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
     if (exporting) {
         body_text(selected_replay.filename().u8string(), muted);
         if (button("Save a copy here", true)) {

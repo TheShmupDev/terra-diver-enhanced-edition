@@ -62,7 +62,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert.equal(ja.headers.get('content-language'), 'ja');
    const jaPage = await ja.text();
    for (const phrase of ['lang="ja"', '蒼穹紅蓮隊', 'T-10616G', 'shmuplations.com/raizing/', 'hreflang="en"', 'English guide',
-       '音が途切れる・画面がカクつくとき', 'ゲーム内の言語は変わりません。', 'どちらか一方', 'アーケード版のZIPを選ぶ', 'サターン版のディスクフォルダーを選ぶ', 'Terra Diver を起動', 'PlayStation版のディスクを選ぶ', 'ボムの得点修正', '/games/terra-diver-enhanced-edition#troubleshooting']) {
+       '音が途切れる・画面がカクつくとき', 'ゲーム内の言語は変わりません。', 'どちらか一方', 'BIOSのZIPを選ぶ', 'アーケードゲームのZIPを選ぶ', 'サターン版のディスクフォルダーを選ぶ', 'Terra Diver を起動', 'PlayStation版のディスクを選ぶ', 'ボムの得点修正', '/games/terra-diver-enhanced-edition#troubleshooting']) {
      assert(jaPage.includes(phrase), phrase);
    }
 
@@ -128,7 +128,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert(gamePage.includes('<td class="stage">6</td><td class="points">24,<wbr>330,<wbr>760<small class="stage-mobile">Stage 6</small>'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
    assert(gamePage.includes('Unofficial fan project by ShmupDev') && gamePage.includes('日本語ガイド') && gamePage.includes('Capture: ShmupDev'));
-   assert(['Choose Arcade ZIPs', 'Choose Arcade folder', 'Choose Saturn disc folder',
+   assert(['Choose BIOS ZIP', 'Choose Arcade Game ZIP', 'Choose Saturn disc folder',
            'Choose PlayStation disc', 'Launch Terra Diver (Arcade)', 'Launch Terra Diver (Saturn)',
            'Bomb scoring fixes'].every(text => gamePage.includes('<strong>'+text+'</strong>')));
    assert(!gamePage.includes('Auto-download game files') && gamePage.includes('SLPS-01172'));
