@@ -45,7 +45,7 @@ Select your edition and press the green **Play** button. The **Play** tab lets y
 
 ## Optional scoring fixes
 
-In **Play → Bomb scoring bugs**, choose **Original** for the released Arcade/Saturn rules or **Fixed** for all three changes below. Fixed is the default for fresh profiles. Existing choices and replay rules stay unchanged. Original and Fixed rank separately. Restart after changing the setting.
+In **Play → Bomb scoring bugs**, choose **Original** for the released Arcade/Saturn rules or **Fixed** for all three changes below. Original is the default for fresh profiles. Existing choices and replay rules stay unchanged. Original and Fixed rank separately. Restart after changing the setting.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The Arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The Arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000; firing a bomb or losing a life preserves it.
@@ -80,7 +80,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
 ## Leaderboards and replays
 
-Browse without an account. Each pilot has one best eligible score per edition and rule set. Use **Bomb scoring bugs → Original / Fixed** to compare. In the launcher, choose **Watch** beside a verified run. In game, open **Esc → Online leaderboard** and choose **View Replay** when available. Confirm before ending your current run. Record your own runs from **Replays**.
+Browse without an account. Each pilot has one best eligible score per rule set within the selected filters, across Arcade and Saturn. Browse **Original** by default or select **Fixed** to compare. Standard difficulty matches Arcade 4 with Saturn 5. In the launcher, choose **Watch** beside a verified run. In game, open **Esc → Online leaderboard** and choose **View Replay** when available. Confirm before ending your current run. Record your own runs from **Replays**.
 
 In **Leaderboards → Pilot**, enter a name and choose **Create**. Sharing scores and replays is optional and applies only to future eligible runs. No browser or passkey is needed. Your pilot is tied to this launcher profile. **Change pilot name** keeps the same pilot and scores. You can turn sharing off at any time.
 
