@@ -150,7 +150,7 @@
      else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
      else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
-@@ -1339,7 +1385,29 @@
+@@ -1339,7 +1385,30 @@
      }
      if (g_menu_open && controls::active && controls::event(e)) return;
      switch (e.type) {
@@ -176,11 +176,12 @@
      case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
 +        terra_window_size::note_display();
 +        refresh_output_modes();
++        if (settings_page == M_OUTPUT_RESOLUTION) output_focus(output_choice());
 +        break;
      case SDL_EVENT_DISPLAY_ADDED:
      case SDL_EVENT_DISPLAY_REMOVED:
      case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
-@@ -1348,6 +1416,7 @@
+@@ -1348,6 +1417,7 @@
          if (settings_page == M_OUTPUT_RESOLUTION) output_focus(output_choice());
          break;
      case SDL_EVENT_QUIT:
@@ -188,7 +189,7 @@
          menu_close();
          state_stop("the window was closed");
          break;
-@@ -1607,6 +1676,7 @@
+@@ -1607,6 +1677,7 @@
  // The last picture and what goes over it.
  static void draw(bool playing = false) {
      if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) return;
