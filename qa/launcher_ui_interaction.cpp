@@ -38,6 +38,11 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nul
 static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{}, native_starts{}, native_create_attempts{};
 enum class NativeReply { Success, Unavailable, Reserved, LostResponse };
 static std::atomic<bool> permit_fake_native{false}, permit_fake_boards{false};
+enum class RenameReply { Success, Reserved, Unavailable, WrongOwner, Lost };
+static std::atomic<RenameReply> rename_reply{RenameReply::Success};
+static std::atomic<bool> permit_fake_rename{false};
+static std::atomic<unsigned> rename_attempts{};
+static std::string rename_fixture_name;
 static std::atomic<NativeReply> native_reply{NativeReply::Success};
 static std::atomic<unsigned> board_queries[2][2]{};
 static const char* fixture_program=nullptr;
@@ -45,6 +50,7 @@ static std::string native_fixture_name;
 namespace setup {
 SDL_Process *start_curl(const char *const *args, bool) {
     bool upload=false, account=false, header=false, owner=false, has_name=false;
+    bool rename_body=false, rename_post=false, browser_headers=false;
     std::string endpoint;
     for (; *args; ++args) {
         const std::string_view arg=*args;
@@ -53,6 +59,10 @@ SDL_Process *start_curl(const char *const *args, bool) {
         header |= !arg.empty() && arg.front()=='@' && arg.find("authorization")!=arg.npos;
         owner |= arg.rfind("X-Terra-Owner: ",0)==0;
         has_name |= permit_fake_native && arg=="{\"name\":\""+native_fixture_name+"\"}";
+        if (permit_fake_rename)
+            rename_body |= arg=="{\"id\":\""+std::string(32,'a')+"\",\"name\":\""+rename_fixture_name+"\"}";
+        rename_post |= arg=="POST";
+        browser_headers |= arg.rfind("Origin:",0)==0 || arg.rfind("Sec-Fetch-Site:",0)==0;
         if (arg.rfind("https://",0)==0) endpoint=arg;
     }
     if (upload) {
@@ -72,6 +82,20 @@ SDL_Process *start_curl(const char *const *args, bool) {
             const char* params[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
             return SDL_CreateProcess(params,true);
         }
+    }
+    if (permit_fake_rename && endpoint.find("/api/pilot/device/rename")!=std::string::npos &&
+        header && rename_body && rename_post && !browser_headers) {
+        ++rename_attempts;
+        std::string response;
+        switch(rename_reply.load()) {
+        case RenameReply::Success: response=std::string(32,'a')+"\n"+rename_fixture_name+"200"; break;
+        case RenameReply::WrongOwner: response=std::string(32,'b')+"\n"+rename_fixture_name+"200"; break;
+        case RenameReply::Reserved: response="Reserved409"; break;
+        case RenameReply::Unavailable: response="Retired410"; break;
+        case RenameReply::Lost: return nullptr;
+        }
+        const char* args[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
+        return SDL_CreateProcess(args,true);
     }
     if (permit_fake_native && endpoint.find("/api/pilot/device/")!=std::string::npos) {
         std::string response;
@@ -695,6 +719,123 @@ int main(int argc,char** argv) {
         frame([&]{io.AddKeyEvent(ImGuiKey_A,false);io.AddKeyEvent(modifier,false);});
         frame([&]{io.AddInputCharactersUTF8(value);});wait();
     };
+    if (SDL_getenv("TERRA_PILOT_RENAME_ONLY")) {
+        using namespace setup;
+        const auto read=[](const fs::path& file) {
+            std::ifstream in(file,std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in),{});
+        };
+        for(bool jp : {false,true}) {
+            const auto dst=make_profile(jp?"pilot-rename-ja":"pilot-rename-en");
+            Wizard profile(window,dst);
+            setup_fixture(profile,jp);
+            profile.show_page(Page::Pilot);wait();
+            const char* change=jp?"パイロット名を変更":"Change pilot name";
+            const char* save=jp?"新しい名前を保存":"Save new name";
+            const char* saving=jp?"名前を変更中…":"Changing name…";
+            const char* cancel=jp?"キャンセル":"Cancel";
+            req(!byname.count(change),"The rename action is reachable only with a verified device");
+            const std::string original=jp?"Original Pilot":"Pilot Typo";
+            fixture_existing_pilot(profile,original.c_str());
+            const auto account=dst.home/"pilot.ini";
+            const auto settings=dst.home/"settings.ini";
+            const auto auth=dst.home/"pilot-devices"/"ABCD2345"/"authorization";
+            const auto old_identity=read(account), old_credential=read(auth);
+            fs::path queue, queued;
+            if (!jp) {
+                req(profile.save_score_choice(true,original),"Synthetic legacy pilot has active consent");
+                queue=profile.preferences.score_queue();
+            } else {
+                profile.pilot_profile.set("pilot","device_owned","true");
+                profile.pilot_profile.save();
+            }
+            const auto identity=read(account), old_settings=read(settings);
+            const auto upload_baseline=upload_calls.load();
+            const auto rename_baseline=rename_attempts.load();
+            scroll_to(change);click(change);scroll_to(save);
+            req(disabled(save),"An unchanged name cannot make an API request");
+            click(save);
+            req(rename_attempts==rename_baseline,"No-op reassigns neither identity nor consent");
+            auto type_rename=[&](const char* name) {
+                auto* content=content_window();
+                ImGui::SetScrollY(content,0.f);wait();
+                click("##new-pilot-name");
+                const auto modifier=io.ConfigMacOSXBehaviors ? ImGuiMod_Super : ImGuiMod_Ctrl;
+                frame([&]{io.AddKeyEvent(modifier,true);io.AddKeyEvent(ImGuiKey_A,true);});
+                frame([&]{io.AddKeyEvent(ImGuiKey_A,false);io.AddKeyEvent(modifier,false);});
+                frame([&]{io.AddInputCharactersUTF8(name);});wait();
+            };
+            type_rename("Invalid@Name");
+            scroll_to(save);
+            req(disabled(save) && rename_attempts==rename_baseline,"Invalid input is not sent");
+            scroll_to(cancel);click(cancel);
+            req(!profile.show_pilot_rename && profile.preferences.leaderboard_name()==original &&
+                read(settings)==old_settings && rename_attempts==rename_baseline,
+                "Cancelling changes no file or network state");
+            scroll_to(change);click(change);
+            auto failed_attempt=[&](RenameReply reply,const char* expected) {
+                rename_reply=reply;
+                scroll_to(save);click(save);
+                req(profile.pilot_rename.valid() && disabled(saving) &&
+                    profile.preferences.leaderboard_name()==original && read(settings)==old_settings,
+                    "Rename in flight keeps the previous identity and sharing settings");
+                profile.pilot_rename.wait();profile.poll_scores();wait();
+                req(profile.show_pilot_rename && profile.pilot_rename_error.find(expected)!=std::string::npos &&
+                    read(settings)==old_settings && read(account)==identity && read(auth)==old_credential &&
+                    profile.preferences.leaderboard_name()==original,
+                    "Typed draft/error and prior verified name survive a failed rename");
+            };
+            rename_fixture_name="Corrected Pilot";
+            type_rename(rename_fixture_name.c_str());
+            permit_fake_rename=true;
+            failed_attempt(RenameReply::Reserved,jp?"この名前は使われています":"name is taken");
+            failed_attempt(RenameReply::Unavailable,jp?"名前を変更できません":"not available yet");
+            failed_attempt(RenameReply::WrongOwner,jp?"変更を確認できません":"Could not verify");
+            failed_attempt(RenameReply::Lost,jp?"通信を確認し":"Check your connection");
+            req(rename_attempts==rename_baseline+4,"Each failure sends exactly one owner-authenticated POST");
+            rename_reply=RenameReply::Success;
+            scroll_to(save);
+            ImGui::ClearActiveID();focus_in(save,content_window());press(jp?ImGuiKey_GamepadFaceDown:ImGuiKey_Enter);
+            req(profile.pilot_rename.valid(),"Keyboard and controller can submit the same explicit name");
+            if (!queue.empty()) {
+                queued=queue/"unchanged"/"run.tdr";fs::create_directories(queued.parent_path());
+                terra_replay::Tape tape;tape.fields=60;terra_replay::write(queued,tape);
+            }
+            profile.pilot_rename.wait();
+            const char* active_args[]={fixture_program,"--mock-native-http","",nullptr};
+            profile.game_process=SDL_CreateProcess(active_args,true);
+            req(profile.game_process!=nullptr,"Harmless active-child placeholder starts");
+            profile.next_score_check=0;
+            profile.poll_scores();
+            req(profile.pilot_rename.valid() && read(settings)==old_settings &&
+                !profile.score_upload.valid() && upload_calls==upload_baseline,
+                "No local rename or score transfer is started while the game is active");
+            SDL_DestroyProcess(profile.game_process);profile.game_process=nullptr;
+            profile.next_score_check=SDL_GetTicks()+60000;
+            profile.poll_scores();wait();
+            req(profile.pilot_linked() && !profile.show_pilot_rename && profile.pilot_rename_error.empty() &&
+                profile.preferences.leaderboard_name()==rename_fixture_name && rename_attempts==rename_baseline+5 &&
+                profile.preferences.score_queue()==queue && profile.sharing_scores()==!jp &&
+                read(account)==identity && read(auth)==old_credential && (queued.empty() || fs::is_regular_file(queued)) &&
+                upload_calls==upload_baseline && logged_text().find(rename_fixture_name)!=std::string::npos,
+                "Verified rename updates only the label, with the same credential, privacy choice and queued run");
+            screenshot(jp?"verified-pilot-renamed-ja":"verified-pilot-renamed-en");
+
+            // A casing-only typo can be corrected without a new identity.
+            scroll_to(change);click(change);
+            rename_fixture_name="corrected Pilot";
+            type_rename(rename_fixture_name.c_str());scroll_to(save);click(save);
+            profile.pilot_rename.wait();profile.poll_scores();wait();permit_fake_rename=false;
+            Preferences persisted(settings);
+            req(persisted.leaderboard_name()==rename_fixture_name &&
+                persisted.get("replays","pilot","")==rename_fixture_name && persisted.score_queue()==queue &&
+                read(account)==identity && read(auth)==old_credential && rename_attempts==rename_baseline+6,
+                "The verified casing-only rename remains on disk with the same pilot and privacy state");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS authenticated Pilot rename, case-only correction, EN/JA keyboard/controller, retired route, offline/name conflict, same identity and privacy.\n";
+        return 0;
+    }
     auto verify_first_run=[&] {
         using namespace setup;
         const auto base_requests=transport_calls.load();

@@ -122,6 +122,35 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
     throw PilotCreateError(PilotCreateIssue::Unconfirmed, "Could not confirm pilot creation. Retry the same name when online.");
 }
 
+PilotLink rename_native_pilot(fs::path home, std::string id, std::string code, std::string name) {
+    if (!valid_board_name(name)) throw PilotRenameError(PilotRenameIssue::Invalid, "Enter a valid new pilot name.");
+    const Preferences profile(home / "pilot.ini");
+    if (id != profile.get("pilot", "id", "") || code != profile.get("pilot", "device", "") ||
+        !has_local_pilot_link(home, id, code))
+        throw PilotRenameError(PilotRenameIssue::NotAuthorized, "This device could not verify the existing pilot.");
+    const auto header = device_header(home, code);
+    HttpReply reply;
+    try {
+        reply = transfer_http({"--request", "POST", "--header", "@" + header.u8string(),
+                               "--header", "Content-Type: application/json", "--max-time", "15",
+                               "--data-raw", "{\"id\":\"" + id + "\",\"name\":\"" + name + "\"}",
+                               std::string(replay_server) + "/api/pilot/device/rename"}, 200);
+    } catch (const RetryTransfer&) {
+        throw PilotRenameError(PilotRenameIssue::Connection, "Could not confirm the change. Check your connection and retry the same name.");
+    }
+    if (reply.code == "401" || reply.code == "403")
+        throw PilotRenameError(PilotRenameIssue::NotAuthorized, "This device could not verify the existing pilot.");
+    if (reply.code == "409")
+        throw PilotRenameError(PilotRenameIssue::NameTaken, "That name is taken. Choose another name.");
+    if (reply.code == "400")
+        throw PilotRenameError(PilotRenameIssue::Invalid, "Enter a valid new pilot name.");
+    if (reply.code == "404" || reply.code == "410" || reply.code == "503")
+        throw PilotRenameError(PilotRenameIssue::Unavailable, "Changing a pilot name is not available yet.");
+    if (reply.code != "200" || reply.body != id + "\n" + name)
+        throw PilotRenameError(PilotRenameIssue::Unconfirmed, "Could not verify the name change. Retry the same name.");
+    return {std::move(code), std::move(id), std::move(name)};
+}
+
 PilotLink check_pilot_link(fs::path home, std::string code) {
     const auto header = device_header(home, code);
     if (!fs::is_regular_file(header)) return {code, {}, {}, true};

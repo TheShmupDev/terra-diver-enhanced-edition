@@ -26,6 +26,12 @@ struct PilotCreateError : std::runtime_error {
     PilotCreateError(PilotCreateIssue kind, const char* message) : std::runtime_error(message), issue(kind) {}
 };
 PilotLink create_native_pilot(std::filesystem::path home, std::string name);
+enum class PilotRenameIssue { NameTaken, Connection, Unavailable, NotAuthorized, Invalid, Unconfirmed };
+struct PilotRenameError : std::runtime_error {
+    PilotRenameIssue issue;
+    PilotRenameError(PilotRenameIssue kind, const char* message) : std::runtime_error(message), issue(kind) {}
+};
+PilotLink rename_native_pilot(std::filesystem::path home, std::string id, std::string code, std::string name);
 PilotLink start_pilot_device(std::filesystem::path home);
 PilotLink check_pilot_link(std::filesystem::path home, std::string code);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);

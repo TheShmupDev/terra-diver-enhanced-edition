@@ -72,6 +72,12 @@ struct Wizard {
     bool pilot_share_draft = false, creating_pilot_share = false;
     std::string rejected_pilot_name;
     void begin_native_pilot(const std::string& name);
+    std::future<PilotLink> pilot_rename;
+    bool show_pilot_rename = false;
+    char new_pilot_name[64]{};
+    std::string pilot_rename_feedback, pilot_rename_error;
+    void pilot_rename_controls();
+    void poll_pilot_rename();
     void pilot_status();
     void pilot_controls();
     void poll_pilot();

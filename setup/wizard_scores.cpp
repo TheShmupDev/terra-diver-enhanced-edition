@@ -48,8 +48,10 @@ bool Wizard::sharing_scores() const {
 void Wizard::share_scores_control(bool compact) {
     if (!pilot_linked()) return;
     bool enabled = sharing_scores();
+    ImGui::BeginDisabled(pilot_rename.valid());
     if (ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &enabled))
         save_score_choice(enabled, preferences.leaderboard_name());
+    ImGui::EndDisabled();
     body_text(tr("Publishes future eligible scores and replays under your pilot name.",
                  "今後の対象スコアとリプレイがパイロット名で公開されます。"), muted);
     if (compact && !score_settings_error.empty()) body_text(score_settings_error, error_color);
@@ -119,7 +121,11 @@ void Wizard::pilot_status() {
 }
 
 void Wizard::pilot_controls() {
-    if (pilot_linked() || !pilot_profile.get("pilot", "id", "").empty()) return;
+    if (pilot_linked()) {
+        pilot_rename_controls();
+        return;
+    }
+    if (!pilot_profile.get("pilot", "id", "").empty()) return;
     ImGui::BeginDisabled(creating_pilot || game_process);
     ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &pilot_share_draft);
     ImGui::EndDisabled();
@@ -138,6 +144,90 @@ void Wizard::pilot_controls() {
         (!attempted.empty() && attempted != draft) || draft == rejected_pilot_name);
     if (button(label, true, {width, 40})) begin_native_pilot(draft);
     ImGui::EndDisabled();
+}
+
+void Wizard::pilot_rename_controls() {
+    const auto current_name = preferences.leaderboard_name();
+    if (!show_pilot_rename) {
+        if (button(tr("Change pilot name", "パイロット名を変更"))) {
+            SDL_strlcpy(new_pilot_name, current_name.c_str(), sizeof new_pilot_name);
+            show_pilot_rename = true;
+            pilot_rename_feedback.clear();
+            pilot_rename_error.clear();
+        }
+    } else {
+        body_text(tr("New pilot name", "新しいパイロット名"));
+        ImGui::BeginDisabled(pilot_rename.valid());
+        ImGui::SetNextItemWidth(std::min(330.f, ImGui::GetContentRegionAvail().x));
+        if (ImGui::InputText("##new-pilot-name", new_pilot_name, sizeof new_pilot_name))
+            pilot_rename_error.clear();
+        ImGui::EndDisabled();
+        body_text(tr("Your scores, replays and sharing settings stay with this pilot.",
+                     "スコア、リプレイ、公開設定はそのままです。"), muted);
+        const auto draft = trim(new_pilot_name);
+        if (!draft.empty() && !valid_new_pilot_name(draft))
+            body_text(tr("Choose up to 20 letters, numbers, spaces, dots, underscores or hyphens.",
+                         "英数字、空白、ピリオド、下線、ハイフンを20文字まで使えます。"), error_color);
+        ImGui::BeginDisabled(pilot_rename.valid() || pilot_link.valid() || score_upload.valid() ||
+                             replay_transfer.valid() || game_process || !valid_new_pilot_name(draft) || draft == current_name);
+        if (button(pilot_rename.valid() ? tr("Changing name…", "名前を変更中…") : tr("Save new name", "新しい名前を保存"), true)) {
+            pilot_rename_feedback.clear();
+            pilot_rename_error.clear();
+            pilot_rename = std::async(std::launch::async, rename_native_pilot, files.home,
+                pilot_profile.get("pilot", "id", ""), pilot_profile.get("pilot", "device", ""), draft);
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(pilot_rename.valid());
+        if (button(tr("Cancel", "キャンセル"))) {
+            show_pilot_rename = false;
+            pilot_rename_error.clear();
+        }
+        ImGui::EndDisabled();
+    }
+    if (!pilot_rename_feedback.empty()) body_text(pilot_rename_feedback, accent);
+    if (!pilot_rename_error.empty()) body_text(pilot_rename_error, error_color);
+}
+
+void Wizard::poll_pilot_rename() {
+    using namespace std::chrono_literals;
+    if (!pilot_rename.valid() || game_process || pilot_rename.wait_for(0ms) != std::future_status::ready) return;
+    next_pilot_check = SDL_GetTicks() + 60000;
+    try {
+        const auto link = pilot_rename.get();
+        const Preferences profile(files.home / "pilot.ini");
+        if (profile.get("pilot", "id", "") != link.id || profile.get("pilot", "device", "") != link.code ||
+            !has_local_pilot_link(files.home, link.id, link.code)) {
+            pilot_rename_error = tr("This pilot changed during the request. No local changes made.",
+                                    "処理中にパイロットが変わりました。この端末の設定は変更していません。");
+            return;
+        }
+        // Update only the label. Reuse the ID, credential and existing queue,
+        // and read sharing from disk rather than reinstating stale choices.
+        auto next = Preferences(files.home / "settings.ini");
+        next.set("online", "board_name", link.name);
+        next.set("replays", "pilot", link.name);
+        next.save();
+        preferences = std::move(next);
+        show_pilot_rename = false;
+        pilot_rename_feedback = tr("Pilot name changed.", "パイロット名を変更しました。");
+        pilot_rename_error.clear();
+        for (auto& top : top_tens) top.scores.reset();
+        online_board.reset();
+    } catch (const PilotRenameError& e) {
+        if (!launcher_japanese) pilot_rename_error = e.what();
+        else switch (e.issue) {
+        case PilotRenameIssue::NameTaken: pilot_rename_error = "この名前は使われています。別の名前を入力してください。"; break;
+        case PilotRenameIssue::Connection: pilot_rename_error = "変更を確認できません。通信を確認し、同じ名前で再試行してください。"; break;
+        case PilotRenameIssue::Unavailable: pilot_rename_error = "現在は名前を変更できません。"; break;
+        case PilotRenameIssue::NotAuthorized: pilot_rename_error = "この端末でパイロットを確認できません。"; break;
+        case PilotRenameIssue::Invalid: pilot_rename_error = "有効な名前を入力してください。"; break;
+        case PilotRenameIssue::Unconfirmed: pilot_rename_error = "変更を確認できません。同じ名前で再試行してください。"; break;
+        }
+    } catch (const std::exception&) {
+        pilot_rename_error = tr("Could not save the confirmed name. Retry the same name.",
+                                "確認した名前を保存できません。同じ名前で再試行してください。");
+    }
 }
 
 void Wizard::poll_pilot() {
@@ -240,13 +330,14 @@ void Wizard::poll_pilot() {
     }
     if (now < next_pilot_check) return;
     next_pilot_check = now + 3000;
-    if (pilot_linked() && preferences.online_enabled("score_uploads"))
+    if (!pilot_rename.valid() && pilot_linked() && preferences.online_enabled("score_uploads"))
         pilot_link = std::async(std::launch::async, check_pilot_link, files.home,
             pilot_profile.get("pilot", "device", ""));
 }
 
 void Wizard::poll_scores() {
     using namespace std::chrono_literals;
+    poll_pilot_rename();
     poll_pilot();
     if (score_rank.valid() && score_rank.wait_for(0ms) == std::future_status::ready)
         score_notices.push_back(score_rank.get());
@@ -267,7 +358,7 @@ void Wizard::poll_scores() {
     if (queue.empty()) return;
     std::size_t found = 0;
     const bool can_upload = !score_upload.valid() && now >= retry_upload_at &&
-                            pilot_linked() && !pilot_link.valid();
+                            pilot_linked() && !pilot_link.valid() && !pilot_rename.valid();
     fs::path upload;
     std::error_code error;
     for (fs::directory_iterator it(queue, error), end; !error && it != end; it.increment(error)) {
