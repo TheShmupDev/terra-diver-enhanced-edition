@@ -6,6 +6,7 @@ import homeEthos from '../home-ethos.html';
 import gameHeading from '../terra-diver-heading.html';
 import gameLogo from '../assets/terra-diver-logo.png';
 import gameGuide from '../terra-diver-guide.html';
+import japaneseGuide from '../terra-diver-ja.html';
 import howToPlay from '../terra-diver-how-to-play.html';
 import gameFeatures from '../features.html';
 import rankHud from '../assets/terra-diver-rank-hud.png';
@@ -133,6 +134,20 @@ async function legacySelection(response) {
 const pollWorker = {
     async fetch(request, env) {
         const url = new URL(request.url);
+        const retired = /^\/downloads\/v0\.4\.(\d+)(?:\/|$)/.exec(url.pathname);
+        if (retired && +retired[1] >= 2 && +retired[1] <= 28 && +retired[1] !== 9) {
+            return new Response(request.method === 'HEAD' ? null :
+                'This installer was withdrawn. Get the current release at https://shmupdev.com/games/terra-diver-enhanced-edition#setup', {
+                status: 410, headers: {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'}
+            });
+        }
+        if (url.pathname === '/ja/terra-diver' || url.pathname === '/ja/terra-diver/') {
+            if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, {status: 405, headers: {Allow: 'GET, HEAD'}});
+            if (!url.pathname.endsWith('/')) return Response.redirect(new URL('/ja/terra-diver/', url), 308);
+            return new Response(request.method === 'HEAD' ? null : japaneseGuide, {
+                headers: {'Content-Type': 'text/html; charset=utf-8', 'Content-Language': 'ja', 'Cache-Control': 'no-cache'}
+            });
+        }
         const releaseFile = /^\/downloads\/(?:(v\d+\.\d+\.\d+)\/)?(Terra-Diver-Enhanced-Edition(?:\.zip|-Mac-Apple-Silicon\.dmg|-Windows-x64\.exe|-Linux-x64\.(?:deb|tar\.gz)))$/.exec(url.pathname);
         const legacyZip = url.pathname === '/downloads/Terra-Diver-Playtest-Kit.zip';
         if ((releaseFile || legacyZip) && ['GET', 'HEAD'].includes(request.method)) {
@@ -246,6 +261,7 @@ export default {
             url.pathname = gamePath;
             return Response.redirect(url.href, 308);
         }
+        if (pathname === "/ja/terra-diver" || pathname === "/ja/terra-diver/") return pollWorker.fetch(request, env);
         let response = await pollWorker.fetch(request, env);
         // Older replay service installations still serve the game at its original path.
         if (game && response.status === 404 && ['GET', 'HEAD'].includes(request.method)) {

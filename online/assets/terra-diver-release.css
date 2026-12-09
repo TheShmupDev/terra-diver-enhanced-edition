@@ -1,23 +1,11 @@
-#terra-diver-release header {
-    display: grid;
-    grid-template-columns: clamp(7rem, 19vw, 10rem) 1fr;
-    align-items: center;
-    gap: 1rem;
-}
-.release-logo img { display: block; width: 100%; height: auto; }
 #terra-diver-release h2 a { color: inherit; text-decoration: none; }
 #terra-diver-release h2 a:hover, #terra-diver-release h2 a:focus-visible {
     color: #fff; background: transparent; text-decoration: underline;
 }
 #terra-diver-release header a:focus-visible { outline-color: var(--header-link); }
-.release-screenshot { width: 100%; max-width: 352px; }
-@media (max-width: 30rem) {
-    #terra-diver-release header { grid-template-columns: 1fr; gap: .5rem; }
-    .release-logo { width: 9rem; }
-}
 .release-story {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 16px;
 }
