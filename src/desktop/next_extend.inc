@@ -30,7 +30,7 @@ static void paint_next_extend(Frame& picture) {
     if (!vdp2_rank_palette(false, palette)) return;
 
     char label[23];
-    const auto length = std::snprintf(label, sizeof label, "EXTEND %u", unsigned(threshold));
+    const auto length = std::snprintf(label, sizeof label, "EXT %u", unsigned(threshold));
     const int sx = picture.w >= 640 ? 2 : 1, sy = picture.h >= 384 ? 2 : 1;
     if (length <= 0 || size_t(length) >= sizeof label) return;
     const auto [left, top] = terra_hud::extend_origin(position, picture.w / sx, picture.h / sy, length * 8);

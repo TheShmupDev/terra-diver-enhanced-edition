@@ -19,6 +19,9 @@ int main() {
     check(effective_position(Position::TopCenter, Display::Number, TopCenter) == Position::Off);
     check(effective_position(Position::BottomLeft, Display::Graph, BottomLeft) == Position::Off);
     check(terra_hud::extend_origin(Position::TopCenter, 320, 224, 136).y == 24);
-    check(terra_hud::extend_origin(Position::BottomRight, 352, 224, 136).x == 192);
-    check(terra_hud::extend_origin(Position::BottomLeft, 352, 224, 136).y == 192);
+    check(terra_hud::extend_origin(Position::BottomRight, 352, 224, 112).x == 216);
+    check(terra_hud::extend_origin(Position::BottomLeft, 352, 224, 112).y == 208);
+    check(terra_hud::extend_origin(Position::BottomLeft, 320, 224, 112).x + 112 == 120);
+    check(terra_hud::extend_origin(Position::BottomRight, 320, 224, 112).x == 200);
+    check(terra_hud::extend_origin(Position::BottomRight, 256, 224, 112).y == 200);
 }

@@ -79,7 +79,7 @@ def check(binary, media, work, arcade):
             assert read('next_extend_location') == 'off' and read('next_extend') == 'false'
             base = capture('base')
             w, h = base.size
-            only(base, legacy, (w // 2, h - 32, w, h - 24))
+            only(base, legacy, (w // 2 + 40, h - 16, w, h - 8))
             key(RIGHT)
             assert read('next_extend_location') == 'top-center' and read('next_extend') == 'true'
             top = capture('top')
@@ -87,7 +87,7 @@ def check(binary, media, work, arcade):
             key(RIGHT)
             assert read('next_extend_location') == 'bottom-left'
             left = capture('left')
-            only(base, left, (0, h - 32, w // 2, h - 24))
+            only(base, left, (0, h - 16, w // 2 - 40, h - 8))
             key(UP, UP, UP, RIGHT) # Rank cannot turn on with an occupied Bottom left.
             assert read('rank_hud') == 'off' and read('next_extend_location') == 'bottom-left'
             assert not diff(left, capture('rejected-rank'))
@@ -98,13 +98,24 @@ def check(binary, media, work, arcade):
             key(DOWN, DOWN, DOWN, RIGHT) # Skip occupied Bottom right, into Off.
             assert read('next_extend_location') == 'off' and read('rank_hud_location') == 'bottom-right'
             rank_only = capture('rank-only')
-            only(rank_only, both, (0, h - 32, w // 2, h - 24))
+            only(rank_only, both, (0, h - 16, w // 2 - 40, h - 8))
             key(UP, RIGHT) # Rank goes Top center after Extend has vacated it.
             hud_top = capture('rank-top')
             assert read('rank_hud_location') == 'top-center'
             only(base, hud_top, (w // 4, 24, w * 3 // 4, 32))
             key(UP, UP, LEFT)
             assert not diff(base, capture('fully-restored'))
+            key(DOWN, DOWN, RIGHT, UP, UP, RIGHT) # Rank alone at Bottom left.
+            left_rank = capture('left-rank-only')
+            only(base, left_rank, (0, h - 16, w // 2 - 40, h - 8))
+            key(DOWN, DOWN, DOWN, RIGHT, RIGHT) # Top, then skip Rank's Bottom left to Bottom right.
+            assert read('next_extend_location') == 'bottom-right'
+            paired = capture('left-rank-right-extend')
+            only(left_rank, paired, (w // 2 + 40, h - 16, w, h - 8))
+            credits = (w // 2 - 40, h - 16, w // 2 + 40, h)
+            assert not diff(base.crop(credits), paired.crop(credits))
+            key(RIGHT)
+            assert not diff(left_rank, capture('left-rank-restored'))
         finally:
             game.terminate()
             game.wait(timeout=8)

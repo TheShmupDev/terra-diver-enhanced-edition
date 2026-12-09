@@ -123,7 +123,7 @@ static void paint_rank(Frame& input) {
     const bool centered = rank_location == terra_rank::TopCenter;
     const int left = centered ? (field_width - content) / 2 :
                      rank_location == terra_rank::BottomRight ? field_width - margin - content : margin;
-    const int top = centered ? terra_hud::top_safe_row : input.h / sy - 16;
+    const int top = centered ? terra_hud::top_safe_row : input.h / sy - terra_hud::footer_reserve;
     rank_saved_origin = top * sy * input.w + left * sx;
     rank_saved_pitch = content * sx;
     for (int y = 0; y < rank_height * sy; ++y)
