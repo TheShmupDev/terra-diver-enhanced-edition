@@ -131,6 +131,7 @@ struct Wizard {
     bool reduce_input_delay = true, input_delay_edited = false;
     bool next_extend = false;
     int rank_location = terra_rank::BottomLeft;
+    int rank_units = int(terra_rank::default_units);
     int picture_scale = terra_picture::Fit;
 #if defined(_WIN32) || defined(__APPLE__)
     int output_size = 0;

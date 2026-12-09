@@ -74,6 +74,9 @@ void Wizard::hud_page() {
     const char* displays[] = {tr("Off", "オフ"), tr("Number", "数値"), tr("Graph", "グラフ"), tr("Both", "両方")};
     const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top center", "上中央")};
     terra_menu::option_row(tr("Rank HUD", "ランク表示"), rank, displays);
+    const char* units[] = {tr("Absolute", "実数"), tr("Percentage", "割合")};
+    terra_menu::option_row(tr("Rank units", "ランクの単位"), rank_units, units,
+                           tr(terra_rank::units_help, "ゲームの難易度は変わりません。"));
     terra_menu::option_row(tr("Rank HUD position", "ランクの位置"), rank_location, positions);
     const char* off_on[] = {tr("Off", "オフ"), tr("On", "オン")};
     int extend = next_extend;

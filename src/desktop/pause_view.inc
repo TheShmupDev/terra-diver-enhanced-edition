@@ -30,6 +30,7 @@ static std::string menu_help(MenuId id) {
     case M_NEXT_EXTEND: return "Show the score needed for the next extra life.";
     case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
+    case M_RANK_UNITS: return terra_rank::units_help;
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
     case M_POWER: return "Starting shot power, from 0 to 5.";

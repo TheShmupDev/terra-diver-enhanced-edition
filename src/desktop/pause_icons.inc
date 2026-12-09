@@ -32,7 +32,7 @@ static const Sprite& sprite(MenuId id) {
     static constexpr Sprite star    = "...#..." "...#..." "#######" ".#####." "..###.." ".##.##." ".#...#.";
     switch (id) {
     case M_RESUME: case M_BEGIN_STAGE: return play;
-    case M_PRACTISE_SETUP: case M_SECTION: case M_RANK_LOCATION: return target;
+    case M_PRACTISE_SETUP: case M_SECTION: case M_RANK_LOCATION: case M_RANK_UNITS: return target;
     case M_SLOT: return slot;
     case M_LOAD_POINT: return load;
     case M_SAVE_POINT: return save;

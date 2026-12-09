@@ -53,6 +53,7 @@ void Wizard::load_choices() {
     input_delay_edited = false;
     next_extend = preferences.get("display", "next_extend", "false") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
+    rank_units = int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, "")));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
 #if defined(_WIN32) || defined(__APPLE__)
     output_size = output_resolution::load(files.home);
@@ -208,6 +209,8 @@ bool Wizard::save_options() {
             preferences.set("display", "rank_hud", terra_rank::displays[rank]);
         if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
             preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
+        if (int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, ""))) != rank_units)
+            preferences.set("display", terra_rank::units_key, terra_rank::units_values[rank_units]);
         if ((preferences.get("display", "next_extend", "false") == "true") != next_extend)
             preferences.set("display", "next_extend", next_extend ? "true" : "false");
     } else if (page == Page::Sound) {

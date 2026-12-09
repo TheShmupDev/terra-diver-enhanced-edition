@@ -3,6 +3,21 @@
 #include <string_view>
 
 namespace terra_rank {
+enum class Units { Absolute, Percentage };
+inline constexpr Units default_units = Units::Absolute;
+inline constexpr const char* units_key = "rank_units";
+inline constexpr const char* units_values[] = {"absolute", "percentage"};
+inline constexpr const char* units_names[] = {"Absolute", "Percentage"};
+inline constexpr const char* units_help = "Percentage of rank scale, not difficulty.";
+
+inline constexpr Units units_from_setting(std::string_view value) {
+    return value == units_values[1] ? Units::Percentage : default_units;
+}
+
+inline constexpr unsigned displayed_rank(unsigned raw, Units units) {
+    return units == Units::Percentage ? (raw * 100 + 127) / 255 : raw;
+}
+
 enum class Display { Off, Number, Graph, Both };
 inline constexpr Display default_display = Display::Both;
 inline constexpr const char* displays[] = {"off", "number", "graph", "both"};

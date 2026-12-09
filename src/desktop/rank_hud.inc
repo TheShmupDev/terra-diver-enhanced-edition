@@ -6,6 +6,7 @@
 using RankDisplay = terra_rank::Display;
 static constexpr auto& rank_names = terra_rank::display_names;
 static RankDisplay rank_display = terra_rank::default_display;
+static auto rank_units = terra_rank::default_units;
 static terra_rank::Location rank_location = terra_rank::BottomLeft;
 static Frame* rank_source;
 static constexpr int rank_width = 104, rank_height = 8;
@@ -107,7 +108,9 @@ static void paint_rank(Frame& input) {
     if (!showing) return;
 
     char label[9];
-    const int label_width = 8 * std::snprintf(label, sizeof label, "RANK %u", unsigned(rank_history.current));
+    // Both unit choices fit the same eight native tiles: "RANK 255"/"RANK 100".
+    const auto displayed = terra_rank::displayed_rank(rank_history.current, rank_units);
+    const int label_width = 8 * std::snprintf(label, sizeof label, "RANK %u", displayed);
     constexpr int graph_width = 39;
     const int content = rank_display == RankDisplay::Both ? rank_width :
                         rank_display == RankDisplay::Number ? label_width : graph_width;
@@ -187,6 +190,7 @@ void terra_rank_field(Frame& picture) {
 }
 
 static void load_rank_display() {
+    rank_units = terra_rank::units_from_setting(g_settings.get("display", terra_rank::units_key));
     rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
     rank_display = terra_rank::display_from_setting(g_settings.get("display", "rank_hud"));
 }
@@ -208,6 +212,19 @@ static void set_rank_display(int choice) {
     refresh_rank();
     g_settings.set("display", "rank_hud", terra_rank::displays[choice]);
     host_settings_save();
+}
+
+static void set_rank_units(int choice) {
+    const auto previous = rank_units;
+    rank_units = terra_rank::Units(choice);
+    g_settings.set("display", terra_rank::units_key, terra_rank::units_values[choice]);
+    if (!host_settings_save()) {
+        rank_units = previous;
+        g_settings.set("display", terra_rank::units_key, terra_rank::units_values[int(previous)]);
+        host_notify("Rank units could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    refresh_rank();
 }
 
 static void set_rank_location(int choice) {
