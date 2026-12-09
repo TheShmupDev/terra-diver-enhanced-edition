@@ -509,8 +509,8 @@ int main(int argc,char** argv) {
                 req(profile.preferences.get("display", key, "false") == "false",
                     "Reset disables each point HUD toggle without changing protected settings");
             for(bool arcade : {false,true})
-                req(profile.preferences.get("game",arcade?"arcade_difficulty":"saturn_difficulty","")=="4",
-                    "Both editions target Normal without altering native saves");
+                req(profile.preferences.get("game",arcade?"arcade_difficulty":"saturn_difficulty","")==(arcade?"4":"5"),
+                    "Reset restores the per-edition app defaults without altering native saves");
             for(const auto& [relative,bytes] : preserve)
                 req(read(dst.home/relative)==bytes,"Media, save, replay, history and pilot fixture bytes have not changed");
             req(profile.preferences.score_queue()==dst.home/"pending-scores/12345" &&
@@ -591,8 +591,12 @@ int main(int argc,char** argv) {
             click("6"); press(ImGuiKey_RightArrow); press(ImGuiKey_Enter);
             req(level_saved("arcade_difficulty") == "7", "Keyboard selects independent Arcade difficulty");
             click("##quick-edition"); click(jp ? "セガサターン版" : "Sega Saturn");
-            req(logged_text().find(jp ? "5：アーケードの標準に相当" : "5 · Arcade equivalent") != std::string::npos,
+            req(logged_text().find(jp ? "5：標準（アーケードの標準に相当）" : "5 · Default (Arcade equivalent)") != std::string::npos,
                 "Game updates to Saturn's Arcade-equivalent tip");
+            click("5");
+            req(level_saved("saturn_difficulty").empty(), "Unconfigured Saturn selects five without a write");
+            click("4");
+            req(level_saved("saturn_difficulty") == "4", "An explicit native Normal choice stays available");
             click("5"); press(ImGuiKey_GamepadDpadRight); press(ImGuiKey_GamepadFaceDown);
             req(level_saved("saturn_difficulty") == "6" && level_saved("arcade_difficulty") == "7",
                 "Gamepad can change Saturn difficulty without affecting Arcade");
@@ -2043,9 +2047,11 @@ int main(int argc,char** argv) {
     wizard.has_saturn=true;wait();
     req(!byname.count("1"), "Play no longer has difficulty segments");
     click("Game");eight_levels();
-    req(logged_text().find("5 · Arcade equivalent") != std::string::npos, "Saturn equivalence is visible");
+    req(logged_text().find("5 · Default (Arcade equivalent)") != std::string::npos, "Saturn equivalence is visible");
     click("5");
-    req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Saturn value persisted");
+    req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","").empty(),"Unconfigured five needs no preference write");
+    click("4");click("5");
+    req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Explicit Saturn value persisted");
     click("##quick-edition");click("Arcade (ST-V)");eight_levels();click("6");
     press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
