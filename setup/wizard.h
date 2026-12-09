@@ -104,7 +104,7 @@ struct Wizard {
     TopTen top_tens[6]; // All editions, Arcade and Saturn; one cache per scoring mode.
     int top_edition = 0;
     // Keep an explicit choice per edition and view for this launcher session.
-    int top_scoring_fixes[3] = {1, 1, 1}, board_scoring_fixes[3] = {1, 1, 1};
+    int top_scoring_fixes[3] = {}, board_scoring_fixes[3] = {};
     void refresh_top_ten();
     void leaderboards_page();
     unsigned board_page = 1;

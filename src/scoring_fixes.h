@@ -2,7 +2,7 @@
 #include <string_view>
 
 namespace terra_scoring {
-inline constexpr bool initial = true;
+inline constexpr bool initial = false;
 inline constexpr char key[] = "scoring_fixes";
 inline constexpr char unspecified[] = "auto";
 inline constexpr char label[] = "Bomb scoring bugs";
