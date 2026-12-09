@@ -32,7 +32,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     }
     if (new URL(req.url).pathname === '/games/terra-diver-enhanced-edition') return new Response(null, {status:404});
     if (new URL(req.url).pathname === '/games/terra-diver') {
-      const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}</section>`).join('');
+      const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}${id === 'rankings' ? '<div class="score-table-scroll"><table><tbody><tr><td class="stage">6</td><td class="points">24,<wbr>330,<wbr>760</td></tr></tbody></table></div>' : ''}</section>`).join('');
       const sample = '<section><h2 class="bar">Sample replay</h2><div><a href="/sample.tdr">Download replay</a></div></section>';
       return new Response(previous.replace('</main>', sections + sample + '</main>'), {headers:{'Content-Type':'text/html'}});
     }
@@ -105,15 +105,18 @@ async function submit(choice,proof,cookie='',confirm=false) {
      for (const file of installers) assert(page.includes('href="'+site+'/downloads/'+file+'" download'));
      assert(!page.includes('/downloads/'+prefix+'.zip'));
    }
-   const leaderboardCss = await mf.dispatchFetch(site+'/assets/leaderboard-options.css?v=7');
+   const leaderboardCss = await mf.dispatchFetch(site+'/assets/leaderboard-options.css?v=8');
    const leaderStyles = await leaderboardCss.text();
    assert.match(leaderStyles, /td\.points \{ white-space: nowrap/);
-   assert.match(leaderStyles, /\.board-pilot \{ white-space: nowrap/);
+   assert.match(leaderStyles, /\.board-pilot \{[^}]*white-space: nowrap/);
+   assert.match(leaderStyles, /#rankings \.stage \{ display: none/);
+   assert.match(leaderStyles, /\.stage-mobile \{ display: block/);
    assert.match(leaderStyles, /max-width: 100%; overflow-x: auto/);
    const detector = await mf.dispatchFetch(site+'/assets/terra-diver-download.js');
    assert.match(detector.headers.get('content-type'), /javascript/);
    assert.equal(await detector.text(), fs.readFileSync(folder+'/../assets/terra-diver-download.js', 'utf8'));
    assert(gamePage.includes('Old rankings'));
+   assert(gamePage.includes('<td class="stage">6</td><td class="points">24,<wbr>330,<wbr>760<small class="stage-mobile">Stage 6</small>'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
    assert(gamePage.includes('Unofficial fan project by ShmupDev') && gamePage.includes('日本語ガイド') && gamePage.includes('Capture: ShmupDev'));
    assert(gamePage.includes('<strong>Import Arcade ROM and BIOS</strong>') && !gamePage.includes('Auto-download game files') && gamePage.includes('SLPS-01172'));

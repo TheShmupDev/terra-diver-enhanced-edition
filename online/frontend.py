@@ -434,10 +434,11 @@ def rankings(db, query, *, top_ten=False):
             actions = "" if pending else replay_actions(row["id"], row["pilot"])
             stage = row["stage_reached"]
             stage_cell = str(stage) if stage else '<span aria-label="Stage not recorded">–</span>'
-            formatted_score = f'{row["score"]:,}'.replace(",", ",<wbr>")
+            formatted_score = f'{row["score"]:,}'
+            mobile_stage = f'<small class="stage-mobile">Stage {stage}</small>' if stage else '' ''
             entries.append(f'<tr><td>{place:02}</td><td><a class="board-pilot" href="{path}">{pilot}</a>{badge}{options}'
                            f'<small class="board-row-details">{ship_icon(row["ship"])}{run_details}</small></td>'
-                           f'<td class="stage">{stage_cell}</td><td class="points">{formatted_score}</td><td>{actions}</td></tr>')
+                           f'<td class="stage">{stage_cell}</td><td class="points">{formatted_score}{mobile_stage}</td><td>{actions}</td></tr>')
         results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot</th>'
                    '<th class="stage" scope="col">Stage</th><th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
