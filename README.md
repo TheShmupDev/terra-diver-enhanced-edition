@@ -16,13 +16,16 @@ Terra Diver Enhanced Edition is a native PC port and recompilation of Terra Dive
 
 ## Getting started
 
-Install the package for your platform and open the launcher. On **Files**, use your own game files:
+Install the package for your platform and open the launcher. On Windows, you can keep the default install folder or choose a new or empty one.
 
-- **Arcade (ST-V):** choose **Import Arcade ROM and BIOS**. Select `sokyugrt.zip` and `stvbios.zip` (Japanese BIOS), or choose a folder containing both. Keep them zipped.
-- **Sega Saturn:** choose **Choose Saturn or ROM folder** and select your extracted Japanese Rev A disc folder with all tracks.
-- **Optional Ōbu ship:** choose **Import optional PS1 disc for Obu** and select your Japanese SLPS-01172 ISO, CUE or data BIN.
+On **Files**, choose either edition. You only need files for one:
 
-You only need the files for the edition you want to play. After setup, select **Play Arcade (ST-V)** or **Play Sega Saturn**. In Arcade, press **A** to insert a coin and **Enter** to start.
+- **Arcade (ST-V):** use **Choose Arcade ZIPs** to select `sokyugrt.zip` (game) and `stvbios.zip` (Japanese BIOS). Keep them zipped. Select both at once or one at a time, or use **Choose Arcade folder** if both ZIPs are together.
+- **Sega Saturn:** use **Choose Saturn disc folder** and select your extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
+
+On **Play**, select your edition, then press the green **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)** button. In Arcade, press **A** to insert a coin and **Enter** to start.
+
+For the optional Ōbu ship, go to **Files → Choose PlayStation disc** and select your Japanese SLPS-01172 ISO, CUE or data BIN. This is not required to play.
 
 The launcher never downloads the original game, BIOS or disc images. If a new version is available, choose **Download and install** at startup or **Later** to stay on your current version. If you defer, use the update banner when ready. **What’s new** shows the short changelog when notes are available. [Latest release notes](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest)
 
@@ -39,7 +42,7 @@ If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/te
 
 ## Optional scoring fixes
 
-Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, enable **Scoring fixes** to apply the bomb fixes. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
+Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, enable **Bomb scoring fixes** to apply the fixes. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.
@@ -47,11 +50,11 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
 
 ## Play features
 
-- **Difficulty.** Choose a level from 1–8 below Scoring fixes in the launcher, separately for Arcade and Saturn (normal is 4). The top-level Esc menu has Difficulty for the edition you're playing. Choose Restart to apply changes when you're ready to end the current run. Changes made in the original ST-V Game Assignments or Saturn Options appear in the new selector too.
+- **Difficulty.** Choose a level from 1–8 on the launcher’s **Play** page, separately for Arcade and Saturn (normal is 4). The top-level Esc menu has Difficulty for the edition you're playing. Choose Restart to apply changes when you're ready to end the current run. Changes made in the original ST-V Game Assignments or Saturn Options appear in the new selector too.
 
 - **ST-V Arcade presentation.** ST-V Arcade defaults to its original music mix and bullet art. Choose the Saturn mix in **Esc → Sound**, or Saturn bullet graphics in **Esc → Game settings** after importing the Saturn disc. Restart to apply. Neither option changes the ST-V scoring rules or leaderboard.
 - **Audio mix.** In Arcade and Saturn, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
-- **Language options.** Both editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
+- **Language options.** Both editions offer three choices under **Gameplay** in the launcher or **Game settings** in the pause menu. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
 - **Live rank graph.** The Rank HUD defaults to Both (current rank and graph) at the bottom left. Change the mode or position in the launcher’s **HUD** tab or under **Esc → HUD**. Turn on **Next extend** in either HUD menu to see the score needed for the next extra life.
 
   Under **Rank units**, **Percentage** is the default if you haven’t chosen a unit. It displays the raw rank (0–255) on a 0–100 scale, without a percent sign. **Absolute** displays the raw 0–255 value; if you’ve already selected Absolute, it stays selected. `RANK 100` in Percentage and `RANK 255` in Absolute mean the same maximum rank. Only the digits change, not game difficulty or the graph.
@@ -59,8 +62,8 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
-- **Fast Saturn loading.** On Sega Saturn, enable **Game settings → Fast Saturn loading** to shorten loading screens.
-- **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Game settings**, enable **Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
+- **Fast Saturn loading.** On Sega Saturn, enable **Gameplay → Fast Saturn loading** in the launcher to shorten loading screens.
+- **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Gameplay** tab, enable **Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
 - **Practise and save states.** Press **F2** to set up a stage or boss and **F3** to retry it. Launching Practise ends your current run. Use **F5** to save your place and **F8** to load it. Each edition and ship variant has 100 slots.
 - **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with Lottes Lite, Lottes or Royale CRT filters.
 - **Collision overlay.** Press **F10**, or use **Esc → HUD → Hitboxes / Hurtboxes**, to inspect collision shapes mid-run on Arcade and Saturn. Green is the player hurtbox, gold is an enemy, cyan is player fire and pink is enemy fire. Crosshairs mark point checks. Off by default; it does not change the game simulation.

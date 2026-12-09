@@ -1,8 +1,10 @@
 # Terra Diver Enhanced Edition
 
-On the launcher's **Files** tab, bring your own game files. **Import Arcade ROM and BIOS** accepts `sokyugrt.zip` and `stvbios.zip` (the Japanese ST-V BIOS) in either order. You can also choose a folder containing both ZIPs. For Sega Saturn, choose the extracted Japanese Rev A disc folder with all tracks. For the optional fourth ship, choose **Import optional PS1 disc for Obu** and select a Japanese SLPS-01172 ISO, CUE or data BIN.
+On the launcher's **Files** tab, choose either edition. Use **Choose Arcade ZIPs** for `sokyugrt.zip` and `stvbios.zip` (the Japanese ST-V BIOS) together or one at a time. Keep them zipped, or use **Choose Arcade folder** to select a folder containing both ZIPs. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-You only need to import the edition you want to play. Then choose **Play Arcade (ST-V)** or **Play Sega Saturn**.
+On **Play**, select the edition you installed, then press the green **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)** button.
+
+For the optional fourth ship, use **Choose PlayStation disc** to select a Japanese SLPS-01172 ISO, CUE or data BIN. The launcher does not download game files.
 
 Use the D-pad or left stick to move and the shoulder buttons to change tabs. The button guide at the bottom shows Select and Back for your controller. Select the public name to open the on-screen keyboard, or choose an import or export button to browse folders with the controller.
 
@@ -10,7 +12,7 @@ Open **Leaderboards** for the top ten in Enhanced Edition, ST-V Arcade or Sega S
 
 When the game saves an eligible credit, one bottom-right popup shows its total score, the pilot’s place on the edition leaderboard, and places gained over their previous best with that ship. A first entry is labelled separately. If the board is unavailable, the popup still shows the score. Upload and playback verification run in the background. Slowdown on and off share that board. The settings filter keeps each run’s edition rank visible.
 
-Choose **Japanese**, **Raizing English**, or **Full English** under **Game settings**. All three editions use the selection on their next launch. When changing the language in the pause menu, select **Restart to apply** or press **R**. Raizing English uses the original export translation. Full English adds the translated Saturn menus and dossiers and the optional Ōbu pilot card. On **Files**, import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172). Choose **Game settings → Enable Ōbu** to enable the optional ship in all three editions. The default is off. Open **Leaderboards → Pilot → Create or link pilot**. The browser fills in the launcher code. Create a pilot with a passkey or sign in, then approve the matching code. Save the single-use recovery code in your password manager. Eligible scores wait on this device until it is linked. Use **Leaderboards → Pilot** to manage your pilot and set replay and score upload permissions.
+Choose **Japanese**, **Raizing English**, or **Full English** under **Gameplay**. Both editions use the selection on their next launch. When changing the language in the pause menu, select **Restart to apply** or press **R**. Raizing English uses the original export translation. Full English adds the translated Saturn menus and dossiers and the optional Ōbu pilot card. On **Files**, import the Japanese PS1 ISO, CUE or data BIN (SLPS-01172). Choose **Gameplay → Enable Ōbu** to enable the optional ship in both editions. The default is off. Open **Leaderboards → Pilot → Create or link pilot**. The browser fills in the launcher code. Create a pilot with a passkey or sign in, then approve the matching code. Save the single-use recovery code in your password manager. Eligible scores wait on this device until it is linked. Use **Leaderboards → Pilot** to manage your pilot and set replay and score upload permissions.
 
 **Reduce input delay**, **Prevent arcade slowdown** and **Enable Ōbu** are shared across the three editions. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
 

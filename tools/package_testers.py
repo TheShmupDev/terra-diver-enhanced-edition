@@ -24,7 +24,7 @@ DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.exe', 'Terra-Diver-Enhanc
              'Terra-Diver-Enhanced-Edition-Linux-x64.deb', 'Terra-Diver-Enhanced-Edition-Linux-x64.tar.gz')
 
 GUIDES = {
-    'windows': 'Windows x64: Open the .exe, then select Finish.',
+    'windows': 'Windows x64: Open the .exe. Keep the default install folder or choose a new or empty one, then select Finish.',
     'macos': f'Apple Silicon Mac (13+): Open the .dmg. Drag {TITLE} to Applications and open it.',
     'linux': f'Linux x64 (Ubuntu 24.04 or compatible): Install the .deb, or extract the .tar.gz and open {TITLE}.',
 }
@@ -33,11 +33,11 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
-            f'2. Open {TITLE}\nOn Files, choose Import Arcade ROM and BIOS for your own ST-V ZIPs, or select your own Japanese Rev A Saturn disc folder. To add Ōbu, choose Import optional PS1 disc for Obu.\n'
-            'Choose Japanese, Raizing English, or Full English under Game settings.\n\n'
-            '3. Play\nSelect Play Arcade (ST-V) or Play Sega Saturn. Scoring fixes are off by default. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
+            f'2. Open {TITLE}\nOn Files, choose either edition. The launcher does not download game files.\nArcade (ST-V): Choose Arcade ZIPs for sokyugrt.zip and stvbios.zip (Japanese BIOS). Keep them zipped; use Choose Arcade folder if both ZIPs are together.\nSega Saturn: Choose Saturn disc folder for your Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.\nOptional Ōbu ship: Choose PlayStation disc for your Japanese SLPS-01172 ISO, CUE or data BIN.\n'
+            'Choose Japanese, Raizing English, or Full English under Gameplay.\n\n'
+            '3. Play\nOn Play, select your edition, then press the green Launch Terra Diver (Arcade) or Launch Terra Diver (Saturn) button. Bomb scoring fixes are off by default. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
             'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
-            'Install Ōbu on Files and enable it for the editions you play under Game settings > Fourth ship (Obu).\n'
+            'Install Ōbu on Files and enable it for the editions you play under Gameplay > Enable Ōbu.\n'
             'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads under Leaderboards > Pilot, then choose Share & copy link in Replays.\n'
