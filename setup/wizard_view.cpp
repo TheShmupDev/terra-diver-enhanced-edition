@@ -130,16 +130,37 @@ void Wizard::draw(SDL_Texture* logo) {
     }
     const bool show_exit = !entry && !busy && !capturing_control() &&
         (first_setup || page == (playable ? Page::Ready : Page::Files));
-    if (terra_launcher::banner(logo, enhanced_font, first_setup ? "Game setup" :
-                               page == Page::Ready && !entry ? "Select edition" : "Launcher", show_exit,
-                               "https://shmupdev.com/games/terra-diver-enhanced-edition"))
+    if (terra_launcher::banner(logo, launcher_japanese ? ImGui::GetFont() : enhanced_font,
+                               first_setup ? tr("Game setup", "ゲームの準備") :
+                               page == Page::Ready && !entry ? tr("Select edition", "バージョンを選択") :
+                               tr("Launcher", "ランチャー"), show_exit,
+                               "https://shmupdev.com/games/terra-diver-enhanced-edition",
+                               tr("Exit", "終了"), tr("Official website", "公式サイト")))
         quit_requested = true;
+    ImGui::BeginDisabled(busy || entry);
+    static const char* locales[] = {"English", "日本語"};
+    int locale = launcher_japanese;
+    ImGui::SetNextItemWidth(135);
+    if (ImGui::Combo("##launcher-language", &locale, locales, 2)) {
+        try {
+            Preferences launcher(files.home / "launcher.ini");
+            launcher.set("interface", "language", locale ? "ja" : "en");
+            launcher.save();
+            launcher_japanese = locale != 0;
+            error_message.clear();
+        } catch (const std::exception& e) {
+            error_message = launcher_japanese ? "表示言語の設定を保存できませんでした。" : e.what();
+        }
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(tr("Launcher language", "ランチャーの表示言語"));
+    ImGui::EndDisabled();
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
-    constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Leaderboards, "Leaderboards"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
-                            {Page::Graphics, "Graphics"}, {Page::Sound, "Sound"}, {Page::Hud, "HUD"},
-                            {Page::Replays, "Replays"}, {Page::Files, "Files"}};
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::GameSettings, tr("Game settings", "ゲーム設定")}, {Page::Controls, tr("Controls", "操作")},
+                            {Page::Graphics, tr("Graphics", "画面")}, {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"},
+                            {Page::Replays, tr("Replays", "リプレイ")}, {Page::Files, tr("Files", "ファイル")}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
         if (playable || tab.page == Page::Files || tab.page == Page::Replays || tab.page == Page::Leaderboards)
@@ -226,7 +247,7 @@ void Wizard::draw(SDL_Texture* logo) {
         if (!first_setup && !entry && !busy) hint += "    Shoulders for tabs";
         body_text(hint, muted);
     } else body_text(entry || (!first_setup && page != (playable ? Page::Ready : Page::Files)) ?
-                     "Arrows to move    Enter to select    Esc to go back" : "Arrows to move    Enter to select", muted);
+                     tr("Arrows to move    Enter to select    Esc to go back", "矢印キー：移動　Enter：決定　Esc：戻る") : tr("Arrows to move    Enter to select", "矢印キー：移動　Enter：決定"), muted);
     back_owned = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) || ImGui::GetIO().WantTextInput ||
                  ImGui::IsAnyItemActive() || capturing_control();
     ImGui::End();

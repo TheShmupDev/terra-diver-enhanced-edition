@@ -92,6 +92,7 @@ def bundle(kind, executable, sdl, output, with_disc, stv_binary=None, with_media
         shutil.copy2(ROOT / 'licenses' / 'SDL3.txt', notices)
         shutil.copy2(ROOT / 'licenses' / 'Mednafen-GPL2.txt', notices)
         shutil.copy2(ROOT / 'licenses' / 'CRT-filters.txt', notices)
+        shutil.copy2(ROOT / 'licenses' / 'launcher-japanese-font.txt', notices)
         if kind == 'windows':
             shutil.copy2(ROOT / 'vendor' / 'nvapi' / 'License.txt', notices / 'NVIDIA-NVAPI.txt')
         for name in ('imgui/LICENSE.txt', 'inter/LICENSE.txt', 'rcheevos/LICENSE'):

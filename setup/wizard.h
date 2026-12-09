@@ -41,6 +41,10 @@ enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
+    bool launcher_japanese = false;
+    const char* tr(const char* english, const char* japanese) const {
+        return launcher_japanese ? japanese : english;
+    }
     SDL_Window *window;
     ImFont *enhanced_font = nullptr;
     Paths files;

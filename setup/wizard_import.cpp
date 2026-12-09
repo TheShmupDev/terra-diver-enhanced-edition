@@ -88,16 +88,16 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         if (importing == Game::Arcade) {
             arcade_files.select(source);
             if (!arcade_files.complete()) {
-                feedback = arcade_files.game.empty() ? "BIOS selected. Choose sokyugrt.zip to validate and install both files."
-                                                     : "Game ROM selected. Choose stvbios.zip to validate and install both files.";
+                feedback = arcade_files.game.empty() ? tr("BIOS selected. Choose sokyugrt.zip to validate and install both files.", "BIOSを選択しました。sokyugrt.zip も選んでください。")
+                                                     : tr("Game ROM selected. Choose stvbios.zip to validate and install both files.", "ゲームROMを選択しました。stvbios.zip も選んでください。");
                 return;
             }
         }
     } catch (const fs::filesystem_error &) {
-        error_message = "Cannot open that folder.";
+        error_message = tr("Cannot open that folder.", "そのフォルダーを開けません。");
         return;
     } catch (const std::exception &e) {
-        error_message = e.what();
+        error_message = launcher_japanese ? std::string("取り込みを開始できません。ファイルを確認してください。\n") + e.what() : e.what();
         return;
     }
     progress.cancel = false;
@@ -153,14 +153,14 @@ void Wizard::poll_import() {
                 }
             }
         } else if (!progress.cancel) {
-            error_message = failure;
+            error_message = launcher_japanese ? "取り込めませんでした。ファイルと空き容量を確認してください。\n" + failure : failure;
         }
         if (quit_requested) return;
         focus_content = true;
         if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
             if (importing == Game::PlayStation) {
                 show_page(has_saturn || has_arcade ? Page::GameSettings : Page::Files);
-                if (!has_saturn && !has_arcade) feedback = "Obu installed. Add an edition to play.";
+                if (!has_saturn && !has_arcade) feedback = tr("Obu installed. Add an edition to play.", "Ōbuを取り込みました。プレイするにはゲームデータも取り込んでください。");
             } else {
                 show_page(Page::Ready);
             }

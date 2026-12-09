@@ -34,7 +34,8 @@ inline void radar(ImDrawList* draw, ImVec2 center, float radius) {
 }
 
 inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, bool show_exit = false,
-                   const char* website = nullptr) {
+                   const char* website = nullptr, const char* exit_label = "Exit",
+                   const char* website_label = "Official website") {
     const auto p = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
     const float height = ImGui::GetMainViewport()->WorkSize.y < 520 ? 66.f : 104.f;
@@ -72,12 +73,12 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     const auto next = ImGui::GetCursorScreenPos();
     if (website) {
         ImGui::SetCursorScreenPos({label_x, text_y + fallback_height + font_size + 4.f});
-        ImGui::TextLinkOpenURL("Official website", website);
+        ImGui::TextLinkOpenURL(website_label, website);
         ImGui::SetCursorScreenPos(next);
     }
     if (!show_exit) return false;
     ImGui::SetCursorScreenPos({end.x - 82, p.y + (height - 34) / 2});
-    const bool exit = ImGui::Button("Exit", {68, 34});
+    const bool exit = ImGui::Button(exit_label, {68, 34});
     ImGui::SetCursorScreenPos(next);
     return exit;
 }

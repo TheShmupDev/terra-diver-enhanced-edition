@@ -54,7 +54,12 @@ set(regular "${runtime}/third_party/inter/Inter-Regular.ttf")
 add_custom_command(OUTPUT "${regular_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${regular}" "-DOUTPUT=${regular_header}" -DNAME=inter_regular -P "${runtime}/embed.cmake"
     DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
-add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
+set(jp "${CMAKE_CURRENT_LIST_DIR}/launcher-jp.otf")
+set(jp_header "${CMAKE_CURRENT_BINARY_DIR}/launcher_jp.h")
+add_custom_command(OUTPUT "${jp_header}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${jp}" "-DOUTPUT=${jp_header}" -DNAME=terra_launcher_jp -P "${runtime}/embed.cmake"
+    DEPENDS "${jp}" "${runtime}/embed.cmake" VERBATIM)
+add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}" "${jp_header}"
     main.cpp launcher_update.cpp update_install.cpp preferences.cpp system_curl.cpp
     replay_board.cpp replay_transport.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
@@ -72,6 +77,7 @@ if(WIN32)
     target_sources(TerraDiverSetup PRIVATE "${desktop}/TerraDiver.rc")
     target_include_directories(TerraDiverSetup PRIVATE "${desktop}")
     if(MSVC)
+        target_compile_options(TerraDiverSetup PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
         target_sources(TerraDiverSetup PRIVATE "${desktop}/TerraDiver.manifest")
     endif()
 endif()

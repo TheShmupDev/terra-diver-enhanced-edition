@@ -1,6 +1,7 @@
 #include "wizard.h"
 #include "../src/desktop/launcher_menu.h"
 #include "inter_regular.h"
+#include "launcher_jp.h"
 #include "oubu_glyph.h"
 #include "../src/desktop/app_identity.h"
 #include "../src/desktop/edition_font.h"
@@ -57,6 +58,13 @@ int main(int argc, char **argv) {
         accent.MergeMode = true;
         io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_accent),
                                        sizeof(terra_launcher_accent), 19, &accent);
+        // Japanese copy and common file-name characters use a bundled font
+        // subset, independent of the desktop's installed language or fonts.
+        ImFontConfig japanese;
+        japanese.FontDataOwnedByAtlas = false;
+        japanese.MergeMode = true;
+        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_jp),
+                                       sizeof(terra_launcher_jp), 19, &japanese);
         auto* enhanced_font = terra_edition_font();
         auto &style = ImGui::GetStyle();
         style.FontSizeBase = 19;
@@ -82,13 +90,13 @@ int main(int argc, char **argv) {
             }
             if (wizard.update.state == LauncherUpdate::State::Available) {
                 std::string message = "Terra Diver Enhanced Edition " + wizard.update.package->version +
-                    " is available. Download and install it now?";
+                    wizard.tr(" is available. Download and install it now?", " が利用できます。今すぐ更新しますか？");
                 for (const auto& line : wizard.update.notes) message += "\n• " + line;
                 const SDL_MessageBoxButtonData buttons[] = {
-                    {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Later"},
-                    {0, 1, "Download and install"}
+                    {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, wizard.tr("Later", "あとで")},
+                    {0, 1, wizard.tr("Download and install", "更新する")}
                 };
-                const SDL_MessageBoxData prompt{SDL_MESSAGEBOX_INFORMATION, nullptr, "Terra Diver update",
+                const SDL_MessageBoxData prompt{SDL_MESSAGEBOX_INFORMATION, nullptr, wizard.tr("Terra Diver update", "Terra Diver の更新"),
                     message.c_str(), 2, buttons, nullptr};
                 int chosen = 0;
                 if (SDL_ShowMessageBox(&prompt, &chosen) && chosen == 1) wizard.update.upgrade();

@@ -103,23 +103,23 @@ void Wizard::sound_page() {
 }
 
 void Wizard::play_arcade_button() {
-    ImGui::PushFont(enhanced_font, 20);
-    const bool selected = terra_launcher::action("Play Arcade (ST-V)", true, 52);
+    ImGui::PushFont(launcher_japanese ? ImGui::GetFont() : enhanced_font, 20);
+    const bool selected = terra_launcher::action(tr("Play Arcade (ST-V)", "アーケード版（ST-V）をプレイ"), true, 52);
     ImGui::PopFont();
     if (selected) launch(Game::Arcade, false);
 }
 
 void Wizard::ready_page() {
     if (has_arcade) play_arcade_button();
-    else if (terra_launcher::action("Set up Arcade", false, 48)) {
+    else if (terra_launcher::action(tr("Set up Arcade", "アーケード版を準備"), false, 48)) {
         show_page(Page::Files);
-        feedback = "Import your ST-V ROM and Japanese BIOS ZIPs.";
+        feedback = tr("Import your ST-V ROM and Japanese BIOS ZIPs.", "ST-V版のROMと日本版BIOSのZIPを取り込んでください。");
     }
-    if (terra_launcher::action(has_saturn ? "Play Sega Saturn" : "Set up Sega Saturn", false, 48)) {
+    if (terra_launcher::action(has_saturn ? tr("Play Sega Saturn", "セガサターン版をプレイ") : tr("Set up Sega Saturn", "セガサターン版を準備"), false, 48)) {
         if (has_saturn) launch(Game::Saturn, false);
         else {
             show_page(Page::Files);
-            feedback = "Choose your Japanese Rev A disc folder.";
+            feedback = tr("Choose your Japanese Rev A disc folder.", "日本版 Rev A ディスクのフォルダーを選んでください。");
         }
     }
     ImGui::Spacing();
@@ -128,7 +128,7 @@ void Wizard::ready_page() {
         save_preference("game", terra_scoring::key, fixes ? "true" : "false");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
         ImGui::SetTooltip("%s", terra_scoring::help);
-    body_text("Applies to both Arcade and Sega Saturn.", muted);
+    body_text(tr("Applies to both Arcade and Sega Saturn.", "アーケード版とセガサターン版の両方に適用されます。"), muted);
     auto difficulty = [&](bool arcade, const char* label) {
         const auto key = terra_difficulty::key(arcade);
         const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));

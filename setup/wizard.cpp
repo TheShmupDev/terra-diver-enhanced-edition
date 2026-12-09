@@ -84,6 +84,7 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), update(files.home, files.font.parent_path()), preferences(files.home / "settings.ini"),
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
+    launcher_japanese = Preferences(files.home / "launcher.ini").get("interface", "language", "en") == "ja";
     refresh_games();
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
@@ -281,7 +282,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
         show_page(Page::Files);
-        error_message = "Game files missing. Run setup again.";
+        error_message = tr("Game files missing. Run setup again.", "ゲームデータがありません。もう一度取り込んでください。");
         return;
     }
     if (ship) {
@@ -300,7 +301,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (arcade)
         game.replace_filename("TerraDiverSTV" + game.extension().string());
     if (!fs::is_regular_file(game)) {
-        error_message = "Game program missing. Reinstall Terra Diver Enhanced Edition.";
+        error_message = tr("Game program missing. Reinstall Terra Diver Enhanced Edition.", "ゲーム本体が見つかりません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
     }
     std::string engine = fs::absolute(game).lexically_normal().u8string(), cwd = files.home.u8string();
@@ -378,7 +379,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         else if (!renderer_ready)
             error_message = "Could not apply the renderer choice. Try again or select Auto in Graphics.";
         else
-            error_message = "Cannot start the game. Reinstall Terra Diver Enhanced Edition.";
+            error_message = tr("Cannot start the game. Reinstall Terra Diver Enhanced Edition.", "ゲームを起動できません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
     }
     active_replay = replay;

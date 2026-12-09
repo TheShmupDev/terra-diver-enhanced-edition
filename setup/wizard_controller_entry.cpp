@@ -20,7 +20,7 @@ void Wizard::list_folder(const fs::path& folder) {
             (file_dialog == FileDialog::ImportReplay && ext == ".tdr");
         if (dir || (match && it->is_regular_file(status))) file_choices.push_back({path,dir});
     }
-    if (error) folder_error = "Could not read this folder. Choose another location.";
+    if (error) folder_error = tr("Could not read this folder. Choose another location.", "このフォルダーを開けません。別の場所を選んでください。");
     std::sort(file_choices.begin(), file_choices.end(), [](const auto& a, const auto& b) {
         return a.folder != b.folder ? a.folder : a.path < b.path;
     });
@@ -34,20 +34,20 @@ void Wizard::close_picker() {
 
 void Wizard::controller_files() {
     const bool exporting = file_dialog == FileDialog::ExportReplay;
-    const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? "Choose a game folder" :
-        file_dialog == FileDialog::ArcadeZip ? "Choose an arcade ZIP" :
-        file_dialog == FileDialog::PlayStationDisc ? "Choose a PlayStation disc" : "Choose a replay";
+    const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? tr("Choose a game folder", "ゲームのフォルダーを選ぶ") :
+        file_dialog == FileDialog::ArcadeZip ? tr("Choose an arcade ZIP", "アーケード版のZIPを選ぶ") :
+        file_dialog == FileDialog::PlayStationDisc ? tr("Choose a PlayStation disc", "PlayStation版のディスクを選ぶ") : "Choose a replay";
     ImGui::SeparatorText(title);
     body_text(browse_folder.u8string(), muted);
     const auto parent = browse_folder.parent_path();
     fs::path next, chosen;
-    if (parent != browse_folder && button("Up a folder")) next = parent;
+    if (parent != browse_folder && button(tr("Up a folder", "上の階層へ"))) next = parent;
     if (parent != browse_folder) ImGui::SameLine();
-    if (button("Home")) {
+    if (button(tr("Home", "ホーム"))) {
         if (auto path = SDL_GetUserFolder(SDL_FOLDER_HOME)) next = fs::u8path(path);
     }
     ImGui::SameLine();
-    if (button("Cancel")) { close_picker(); return; }
+    if (button(tr("Cancel", "キャンセル"))) { close_picker(); return; }
 #ifdef _WIN32
     if (browse_folder == browse_folder.root_path()) {
         for (char drive = 'A'; drive <= 'Z'; ++drive) {
@@ -58,7 +58,7 @@ void Wizard::controller_files() {
     }
 #endif
     if (!folder_error.empty()) body_text(folder_error, error_color);
-    if (file_dialog == FileDialog::GameFiles && button("Import this folder", true)) chosen = browse_folder;
+    if (file_dialog == FileDialog::GameFiles && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
     if (exporting) {
         body_text(selected_replay.filename().u8string(), muted);
         if (button("Save a copy here", true)) {

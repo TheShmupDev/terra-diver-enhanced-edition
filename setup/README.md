@@ -43,3 +43,7 @@ Starting with 0.4.4, opening the installed launcher checks for a newer release. 
 For each release, set the three-part version in `setup/VERSION` before building the launchers and packages. The archive command also writes `terra-diver-updates.txt` with the byte length and SHA-256 of each platform package. Upload all four packages to `/downloads/v<version>/` on shmupdev.com and verify them before publishing the generated manifest at `/downloads/terra-diver-updates.txt`. Serve the files directly over HTTPS. The manifest publishes the upgrade offer, so replace it last and revalidate or purge its cache. Players on 0.4.3 or earlier need to install an update-capable launcher once. On the release host, stage the verified files together in `/srv/terra-downloads/v<version>/`. Atomically switch the `/srv/terra-downloads/current` symlink to that directory after checking the versioned public downloads. This switches the website download and the launcher feed together.
 
 On Mac or Linux, build the `terra_check_launcher_update` target and run `python3 qa/launcher_update.py build/setup/terra_check_launcher_update`. It checks version ordering, offline startup, consent before download, cancellation, integrity failures and installation using a private HTTPS fixture and disposable profile.
+
+The launcher defaults to English. Choose 日本語 in Launcher language to translate the setup and
+import screens, the controller file picker, and the main Play navigation. This does not change
+the in-game language. Some advanced pages and diagnostic details still use English.

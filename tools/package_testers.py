@@ -97,7 +97,7 @@ def notices(target, windows):
     files = [(VENDOR / 'LICENSE', 'LICENSE'), (VENDOR / 'THIRD_PARTY.md', 'THIRD_PARTY.md'),
              (VENDOR / 'runtime/third_party/imgui/LICENSE.txt', 'imgui.txt'), (FONTS / 'LICENSE.txt', 'inter.txt'),
              (VENDOR / 'runtime/third_party/rcheevos/LICENSE', 'rcheevos.txt')]
-    files.extend((ROOT / 'licenses' / n, n) for n in ('CRT-filters.txt', 'SDL3.txt', 'Mednafen-GPL2.txt', 'miniz.txt'))
+    files.extend((ROOT / 'licenses' / n, n) for n in ('CRT-filters.txt', 'SDL3.txt', 'Mednafen-GPL2.txt', 'miniz.txt', 'launcher-japanese-font.txt'))
     if windows:
         files.append((ROOT / 'vendor/nvapi/License.txt', 'NVIDIA-NVAPI.txt'))
     for source, name in files:
