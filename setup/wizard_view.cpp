@@ -51,6 +51,17 @@ static bool upgrade_button(const char* label) {
     return clicked;
 }
 
+static void changelog(const char* label, const std::vector<std::string>& notes) {
+    if (notes.empty()) return;
+    if (ImGui::SmallButton(label)) ImGui::OpenPopup(label);
+    if (ImGui::BeginPopup(label)) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.f);
+        for (const auto& line : notes) ImGui::BulletText("%s", line.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndPopup();
+    }
+}
+
 void Wizard::update_controls(bool other_work) {
     using State = LauncherUpdate::State;
     if (update.busy()) {
@@ -62,13 +73,26 @@ void Wizard::update_controls(bool other_work) {
         return;
     }
     if (update.state == State::Available || (update.state == State::Failed && update.package)) {
-        body_text("Version " + update.package->version + " is available. Installed version " + terra_version + ".");
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.07f, .23f, .23f, 1.f));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(.28f, .63f, .58f, 1.f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {14, 10});
+        ImGui::BeginChild("Update available", {0, 0},
+            ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
+        body_text("UPDATE AVAILABLE  ·  " + update.package->version, accent);
         if (update.state == State::Failed) body_text(update.message, error_color);
         ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
-        if (upgrade_button(update.state == State::Available ? "Upgrade" : "Retry update") &&
+        if (upgrade_button(update.state == State::Available ? "Download and install" : "Retry update") &&
             save_options()) update.upgrade();
         ImGui::EndDisabled();
-    } else if (page == Page::Files && !choosing_path && update.state != State::Unpackaged) {
+        if (!update.notes.empty()) {
+            ImGui::SameLine();
+            changelog("What's new", update.notes);
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor(2);
+    } else if (page == Page::Files && !choosing_path) {
+        changelog("What's new in this version", update.installed_notes);
         if (update.state == State::Checking) body_text("Checking for updates…", muted);
         if (update.state == State::Current) body_text(std::string("Version ") + terra_version + " is up to date.", muted);
         if (update.state == State::Failed) {
@@ -91,7 +115,7 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool playable = has_arcade || has_saturn;
     const bool other_work = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool busy = other_work || update.busy();
-    const bool first_setup = page == Page::Files && (!playable || quick_install);
+    const bool first_setup = page == Page::Files && !playable;
     const bool entry = choosing_path;
     const bool navigation = !busy && !capturing_control() && !back_owned &&
         !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);

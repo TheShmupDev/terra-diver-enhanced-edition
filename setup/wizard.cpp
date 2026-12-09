@@ -72,10 +72,7 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), update(files.home, files.font.parent_path()), preferences(files.home / "settings.ini"),
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
     refresh_games();
-    const auto state = preferences.get("setup", "downloads", "");
-    include_ps1 = preferences.get("setup", "include_ps1", "false") == "true";
-    const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
-    show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
+    show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
     pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
@@ -234,7 +231,7 @@ bool Wizard::poll_running_game() {
     submit_score = preferences.online_enabled("score_uploads");
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
-    Page destination = active_replay.empty() ? (quick_install ? Page::Files : Page::Ready) : Page::Replays;
+    Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
     if (!active_replay.empty() && (page == Page::OnlineReplays || page == Page::Leaderboards)) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {

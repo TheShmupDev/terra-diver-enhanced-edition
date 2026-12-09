@@ -98,7 +98,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
    assert.equal(await detector.text(), fs.readFileSync(folder+'/../assets/terra-diver-download.js', 'utf8'));
    assert(gamePage.includes('Old rankings'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
-   assert(gamePage.includes('<strong>Import Arcade ROM and BIOS</strong>') && gamePage.includes('Auto-download game files') && gamePage.includes('SLPS-01172'));
+   assert(gamePage.includes('<strong>Import Arcade ROM and BIOS</strong>') && !gamePage.includes('Auto-download game files') && gamePage.includes('SLPS-01172'));
    assert(gamePage.includes('<kbd>F10</kbd>') && gamePage.includes('gold enemies, cyan player shots and pink enemy shots'));
    const sitemap = await (await mf.dispatchFetch(site+'/sitemap.xml')).text();
    assert(!sitemap.includes('/pilot') && !sitemap.includes('/r/'));

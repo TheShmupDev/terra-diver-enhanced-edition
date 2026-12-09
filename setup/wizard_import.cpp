@@ -121,92 +121,6 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         });
 }
 
-bool Wizard::save_setup_choice(const char *key, const char *value) {
-    if (preferences.get("setup", key, "") == value) return true;
-    try {
-        preferences.set("setup", key, value);
-        preferences.save();
-        return true;
-    } catch (const std::exception &e) {
-        preferences = Preferences(files.home / "settings.ini");
-        error_message = e.what();
-        return false;
-    }
-}
-
-void Wizard::begin_quick_install() {
-    if (import_job.valid() || dialog_open()) return;
-    show_page(Page::Files);
-    if (!save_setup_choice("downloads", "active")) return;
-    refresh_games();
-    quick_install = true;
-    install_step = 0;
-    failed_downloads.clear();
-    download_errors.clear();
-    next_download();
-}
-
-bool Wizard::needs_download(Game game) const {
-    const bool missing = game == Game::Arcade ? !has_arcade :
-                         game == Game::Saturn ? !has_saturn : include_ps1 && !has_oubu;
-    return missing && std::find(failed_downloads.begin(), failed_downloads.end(), game) == failed_downloads.end();
-}
-
-bool Wizard::more_downloads_queued() const {
-    return quick_install && std::any_of(std::begin(install_order), std::end(install_order),
-        [this](Game game) { return game != importing && needs_download(game); });
-}
-
-void Wizard::next_download() {
-    for (Game game : install_order) {
-        if (needs_download(game)) {
-            ++install_step;
-            importing = game;
-            start_download();
-            return;
-        }
-    }
-    quick_install = false;
-    if (!download_errors.empty()) {
-        save_setup_choice("downloads", "paused");
-        focus_content = true;
-        error_message = download_errors;
-        return;
-    }
-    show_page(Page::Ready);
-    save_setup_choice("downloads", "complete");
-}
-
-void Wizard::pause_install() {
-    quick_install = false;
-    progress.cancel = true;
-
-    save_setup_choice("downloads", "paused");
-}
-
-void Wizard::start_download() {
-    if (import_job.valid() || dialog_open()) return;
-    error_message.clear();
-    feedback.clear();
-    progress.cancel = false;
-    progress.tracks = 0;
-    progress.begin_bytes(0);
-    download_status.attempt = 1;
-    download_status.total = 0;
-    download_status.bytes = 0;
-    download_status.phase = game_download::Phase::Download;
-    import_job = std::async(std::launch::async, [this, media = importing] {
-        try {
-            game_download::install(media, files.home, progress, download_status);
-            return std::string{};
-        } catch (const fs::filesystem_error &) {
-            return std::string("Could not save game files. Check folder access and free space.");
-        } catch (const std::exception &e) {
-            return std::string(e.what());
-        }
-    });
-}
-
 void Wizard::poll_import() {
     poll_replay_transfer();
     std::string path;
@@ -227,7 +141,6 @@ void Wizard::poll_import() {
     }
     if (import_job.valid() && import_job.wait_for(0ms) == std::future_status::ready) {
         const auto failure = import_job.get();
-        download_status.phase = game_download::Phase::Idle;
         refresh_games();
         if (failure.empty()) {
             files_path[0] = 0;
@@ -244,15 +157,7 @@ void Wizard::poll_import() {
         }
         if (quit_requested) return;
         focus_content = true;
-        if (quick_install) {
-            if (!error_message.empty()) {
-                failed_downloads.push_back(importing);
-                if (!download_errors.empty()) download_errors += "\n";
-                const char *name = importing == Game::Arcade ? "ST-V Arcade" : importing == Game::Saturn ? "Saturn" : "Obu";
-                download_errors += std::string(name) + " · " + error_message;
-            }
-            next_download();
-        } else if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
+        if (failure.empty() && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
             if (importing == Game::PlayStation) {
                 show_page(has_saturn || has_arcade ? Page::GameSettings : Page::Files);
                 if (!has_saturn && !has_arcade) feedback = "Obu installed. Add an edition to play.";

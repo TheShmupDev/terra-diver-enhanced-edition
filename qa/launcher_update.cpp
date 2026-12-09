@@ -33,16 +33,37 @@ int main(int argc, char** argv) {
             catch (const std::runtime_error&) { rejected = true; }
             require(rejected, "Malformed manifest accepted");
         }
+        require(parse_release_notes("- First\n- Second\r\n").size() == 2, "Release notes were not parsed");
+        require(parse_release_notes("- Only one\n").empty(), "One release bullet was accepted");
+        require(parse_release_notes("- A\n- B\n- C\n- D\n- E\n").empty(), "Too many release bullets were accepted");
+        require(parse_release_notes("- A\n- B\t\n").empty(), "Control character accepted");
         if (argc == 1) return 0;
         if (argc != 4) throw std::runtime_error("Expected profile folder, resources folder and fixture scenario.");
         LauncherUpdate update(std::filesystem::u8path(argv[1]), std::filesystem::u8path(argv[2]));
         wait(update, State::Checking);
         std::string scenario = argv[3];
+        if (scenario == "refresh") {
+            require(update.state == State::Current, "Expected current version before refresh");
+            update.poll(SDL_GetTicks() + 300001);
+            require(update.state == State::Checking, "Running launcher did not recheck");
+            wait(update, State::Checking);
+        }
         if (scenario == "offline") require(update.state == State::Failed, "Expected offline state");
         else if (scenario == "current") require(update.state == State::Current, "Expected current version");
         else {
             require(update.state == State::Available, update.message.c_str());
-            if (scenario == "offer") return 0;
+            const auto deadline = SDL_GetTicks() + 5000;
+            while (update.startup_pending() && SDL_GetTicks() < deadline) {
+                update.poll();
+                SDL_Delay(10);
+            }
+            require(update.state == State::Available, "Notes changed the update offer");
+            if (scenario == "no-notes") {
+                require(update.notes.empty(), "Notes were present despite missing asset");
+                return 0;
+            }
+            require(update.notes.size() == 2 && update.notes.front() == "New feature", "Release notes missing");
+            if (scenario == "offer" || scenario == "refresh") return 0;
             update.upgrade();
             update.cancel_download();
             require(update.state == State::Available, "Cancelled update did not return to offer");

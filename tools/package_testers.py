@@ -33,7 +33,7 @@ GUIDES = {
 def guide(platform=None):
     install = GUIDES[platform] if platform else '\n'.join(GUIDES.values())
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
-            f'2. Open {TITLE}\nOn Files, choose Import Arcade ROM and BIOS for your own ST-V ZIPs, or select your own Japanese Rev A Saturn disc folder. Auto-download game files is optional. To add Ōbu, choose Import optional PS1 disc for Obu.\n'
+            f'2. Open {TITLE}\nOn Files, choose Import Arcade ROM and BIOS for your own ST-V ZIPs, or select your own Japanese Rev A Saturn disc folder. To add Ōbu, choose Import optional PS1 disc for Obu.\n'
             'Choose Japanese, Raizing English, or Full English under Game settings.\n\n'
             '3. Play\nSelect Play Arcade (ST-V) or Play Sega Saturn. Scoring fixes are off by default. Open Leaderboards > Pilot to link your pilot and share your scores. Use your passkey on the pilot page and approve the matching code. Scores wait on this device until you link it. Turn off Online highscores to play privately.\n'
             'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
@@ -45,11 +45,27 @@ def guide(platform=None):
             'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
 
 
+PORTABLE_DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.zip',
+                      'Terra-Diver-Enhanced-Edition-macOS-arm64.zip')
+
+
+def short_release_notes():
+    source = ROOT / '.github' / 'release-notes' / f'v{VERSION}.md'
+    lines = []
+    for line in source.read_text(encoding='utf-8').splitlines():
+        if line.startswith('- '):
+            lines.append(line.replace('**', '').replace('`', ''))
+    if not 2 <= len(lines) <= 4 or any(not 3 <= len(line.encode('utf-8')) <= 240 for line in lines):
+        raise SystemExit(f'{source.name} must contain 2–4 short release bullets, each at most 240 UTF-8 bytes.')
+    return '\n'.join(lines) + '\n'
+
+
 def make_archive(output):
     missing = [name for name in DOWNLOADS if not (output / name).is_file()]
     if missing:
         raise SystemExit('Build each platform first. Missing: ' + ', '.join(missing))
     instructions = guide()
+    notes = short_release_notes()
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         work = Path(scratch)
         guide_file = work / 'Start Here.txt'
@@ -68,6 +84,9 @@ def make_archive(output):
                     digest.update(block)
             rows.append(f'{name} {package.stat().st_size} {digest.hexdigest()}')
         manifest.write_text('\n'.join(rows) + '\n', encoding='ascii')
+        release_notes = work / 'terra-diver-release-notes.txt'
+        release_notes.write_text(notes, encoding='utf-8')
+        os.replace(release_notes, output / release_notes.name)
         os.replace(manifest, output / manifest.name)
         os.replace(guide_file, output / guide_file.name)
         os.replace(bundle, output / bundle.name)
@@ -108,6 +127,7 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     shutil.copy2(FONTS / 'Inter-Regular.ttf', assets)
     shutil.copy2(ICONS / 'TerraDiver.icns', assets)
     shutil.copyfile(ROOT / 'setup/VERSION', assets / 'VERSION')
+    (assets / 'terra-diver-release-notes.txt').write_text(short_release_notes(), encoding='utf-8')
     notices(assets / 'licenses', False)
     info = dict(CFBundleExecutable='TerraDiverSetup', CFBundleName=TITLE, CFBundleDisplayName=TITLE,
                 CFBundleIdentifier='local.terradiver.playtest', CFBundlePackageType='APPL', CFBundleVersion=VERSION,
@@ -118,6 +138,9 @@ def mac_bundle(work, output, engine, arcade, wizard, sdl):
     for item in (libs / 'libSDL3.0.dylib', binaries / 'TerraDiver', binaries / 'TerraDiverSTV', app):
         subprocess.run(['codesign', '--force', '--sign', '-', item], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+    portable = work / PORTABLE_DOWNLOADS[1]
+    subprocess.run(['ditto', '-c', '-k', '--keepParent', app, portable], check=True)
+    os.replace(portable, output / portable.name)
     (volume / 'Applications').symlink_to('/Applications')
     (volume / 'Start Here.txt').write_text(guide('macos'))
     artifact = work / 'Terra-Diver-Enhanced-Edition-Mac-Apple-Silicon.dmg'
@@ -134,6 +157,7 @@ def payload(work, platform, engine, arcade, wizard, sdl):
     shutil.copy2(arcade, game / ('TerraDiverSTV.exe' if windows else 'TerraDiverSTV'))
     shutil.copy2(wizard, root / (TITLE + ('.exe' if windows else '')))
     shutil.copyfile(ROOT / 'setup/VERSION', root / 'VERSION')
+    (root / 'terra-diver-release-notes.txt').write_text(short_release_notes(), encoding='utf-8')
     if windows:
         shutil.copyfile(ROOT / 'setup/upgrade.ps1', root / 'upgrade.ps1')
         for folder in (root, game):
@@ -218,6 +242,12 @@ def main():
                 subprocess.run([os.environ.get('MAKENSIS', 'makensis'), '-V2', '-DVERSION=' + VERSION, '-DPAYLOAD=' + str(root),
                                 '-DOUTPUT=' + str(artifact), str(ROOT / 'setup/installer.nsi')], check=True)
                 os.replace(artifact, args.output / artifact.name)
+                portable = work / PORTABLE_DOWNLOADS[0]
+                with zipfile.ZipFile(portable, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                    for item in sorted(root.rglob('*')):
+                        if item.is_file():
+                            archive.write(item, item.relative_to(root))
+                os.replace(portable, args.output / portable.name)
 
 
 if __name__ == '__main__':

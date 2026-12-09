@@ -22,7 +22,7 @@ Install the package for your platform and open the launcher. On **Files**, use y
 - **Sega Saturn:** choose **Choose Saturn or ROM folder** and select your extracted Japanese Rev A disc folder with all tracks.
 - **Optional Ōbu ship:** choose **Import optional PS1 disc for Obu** and select your Japanese SLPS-01172 ISO, CUE or data BIN.
 
-**Auto-download game files** is an optional secondary choice. After setup, select **Play Arcade (ST-V)** or **Play Sega Saturn**. In Arcade, press **A** to insert a coin and **Enter** to start.
+You only need the files for the edition you want to play. After setup, select **Play Arcade (ST-V)** or **Play Sega Saturn**. In Arcade, press **A** to insert a coin and **Enter** to start.
 
 ## Optional scoring fixes
 

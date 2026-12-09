@@ -5,7 +5,6 @@
 #include "../src/audio_mix.h"
 #include "arcade.h"
 #include "ps_disc.h"
-#include "game_download.h"
 #include "launcher_update.h"
 #include "preferences.h"
 #include "replay_online.h"
@@ -37,7 +36,7 @@ struct Paths {
 };
 Paths setup_paths();
 
-using Game = game_download::Media;
+enum class Game { Arcade, Saturn, PlayStation };
 enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
@@ -50,7 +49,6 @@ struct Wizard {
     Preferences preferences, pilot_profile;
     Selection selection;
     disc::Progress progress;
-    game_download::Status download_status;
     std::future<std::string> import_job;
     Page page, return_page = Page::Replays;
     bool pad_mode = false, back_owned = false;
@@ -102,7 +100,7 @@ struct Wizard {
     fs::path game_notice_file;
     void poll_score_notices();
     void score_setup();
-    void download_leaderboard_setup();
+    void files_leaderboard_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
     std::string pending_watch_id;
@@ -162,17 +160,6 @@ struct Wizard {
     terra_controls::QuickSetup quick_controls;
     bool quick_arcade = true;
     bool capturing_control() const { return binding_index >= 0 || quick_controls.active(); }
-    bool quick_install = false, include_ps1 = false;
-    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn, Game::PlayStation};
-    int install_step = 0;
-    bool needs_download(Game game) const;
-    std::vector<Game> failed_downloads;
-    std::string download_errors;
-    bool save_setup_choice(const char *key, const char *value);
-    void begin_quick_install();
-    void next_download();
-    void pause_install();
-    void download_progress();
     void save_preference(const char *section, const char *key, const char *value);
     void path_entry();
     void transfer_progress();
@@ -185,9 +172,7 @@ struct Wizard {
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
     void start_import(std::string path, std::optional<Game> edition = {});
-    void start_download();
     void poll_import();
-    bool more_downloads_queued() const;
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();

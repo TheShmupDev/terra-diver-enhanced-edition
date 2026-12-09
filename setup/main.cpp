@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
         auto paths = setup_paths();
         bool upgraded = false;
         SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
-                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
         SDL_SetWindowMinimumSize(window, 560, 470);
@@ -73,6 +73,27 @@ int main(int argc, char **argv) {
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
             wizard.pending_watch_id = watch_id;
+            // Bound the hidden startup wait. Slow or offline checks continue after opening.
+            const auto deadline = SDL_GetTicks() + 2500;
+            while (wizard.update.startup_pending() && SDL_GetTicks() < deadline) {
+                wizard.update.poll();
+                SDL_PumpEvents();
+                SDL_Delay(15);
+            }
+            if (wizard.update.state == LauncherUpdate::State::Available) {
+                std::string message = "Terra Diver Enhanced Edition " + wizard.update.package->version +
+                    " is available. Download and install it now?";
+                for (const auto& line : wizard.update.notes) message += "\n• " + line;
+                const SDL_MessageBoxButtonData buttons[] = {
+                    {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Later"},
+                    {0, 1, "Download and install"}
+                };
+                const SDL_MessageBoxData prompt{SDL_MESSAGEBOX_INFORMATION, nullptr, "Terra Diver update",
+                    message.c_str(), 2, buttons, nullptr};
+                int chosen = 0;
+                if (SDL_ShowMessageBox(&prompt, &chosen) && chosen == 1) wizard.update.upgrade();
+            }
+            SDL_ShowWindow(window);
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {
@@ -96,8 +117,6 @@ int main(int argc, char **argv) {
                 }
                 wizard.poll_scores();
                 if (wizard.poll_running_game()) {
-                    // Start the next download during play. Present the final result on return.
-                    if (wizard.more_downloads_queued()) wizard.poll_import();
                     SDL_Delay(80);
                     continue;
                 }

@@ -12,6 +12,8 @@ namespace fs = std::filesystem;
 namespace {
 constexpr char origin[] = "https://shmupdev.com/downloads/";
 constexpr uint64_t manifest_limit = 4096;
+constexpr uint64_t notes_limit = 2048;
+constexpr Uint64 check_interval_ms = 5 * 60 * 1000;
 constexpr uint64_t package_limit = 512ull * 1024 * 1024;
 
 std::optional<std::array<unsigned, 3>> version(const std::string& value) {
@@ -57,9 +59,31 @@ std::optional<ReleasePackage> newer_package(const std::string& manifest, const s
     return *offered > *current ? result : std::nullopt;
 }
 
+std::vector<std::string> parse_release_notes(const std::string& text) {
+    std::vector<std::string> notes;
+    if (text.size() > notes_limit) return notes;
+    std::istringstream input(text);
+    for (std::string line; std::getline(input, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        if (line.rfind("- ", 0) != 0 || line.size() <= 2 || line.size() > 240 || notes.size() == 4 ||
+            std::any_of(line.begin(), line.end(), [](unsigned char c) { return c < 32 || c == 127; }))
+            return {};
+        notes.push_back(line.substr(2));
+    }
+    return notes.size() >= 2 ? notes : std::vector<std::string>{};
+}
+
 LauncherUpdate::LauncherUpdate(const fs::path& profile, const fs::path& assets)
     : home(profile), resources(assets) {
-    if (installed_version(resources) != terra_version) return;
+    const auto changelog = resources / "terra-diver-release-notes.txt";
+    std::error_code ec;
+    if (fs::file_size(changelog, ec) <= notes_limit && !ec) {
+        std::ifstream input(changelog, std::ios::binary);
+        installed_notes = parse_release_notes({std::istreambuf_iterator<char>(input), {}});
+    }
+    const char *managed = SDL_getenv("RECOMPLAUNCHER");
+    if ((managed && std::string_view(managed) == "1") || installed_version(resources) != terra_version) return;
     root = resources.lexically_normal();
     if (root.filename().empty()) root = root.parent_path();
 #ifdef __APPLE__
@@ -75,12 +99,16 @@ void LauncherUpdate::clean() {
     scratch.clear();
 }
 
+void LauncherUpdate::stop_curl() {
+    if (!curl) return;
+    SDL_KillProcess(curl, true);
+    SDL_WaitProcess(curl, true, nullptr);
+    SDL_DestroyProcess(curl);
+    curl = nullptr;
+}
+
 LauncherUpdate::~LauncherUpdate() {
-    if (curl) {
-        SDL_KillProcess(curl, true);
-        SDL_WaitProcess(curl, true, nullptr);
-        SDL_DestroyProcess(curl);
-    }
+    stop_curl();
     if (installation.valid()) installation.wait();
     clean();
 }
@@ -112,7 +140,9 @@ void LauncherUpdate::prepare_scratch() {
 
 void LauncherUpdate::check() {
     if (curl || busy()) return;
+    next_check = SDL_GetTicks() + check_interval_ms;
     try {
+        notes.clear();
         package.reset();
         prepare_scratch();
         state = State::Checking;
@@ -122,6 +152,10 @@ void LauncherUpdate::check() {
 
 void LauncherUpdate::upgrade() {
     if ((state != State::Available && state != State::Failed) || !package) return;
+    if (fetching_notes) {
+        stop_curl();
+        fetching_notes = false;
+    }
     try {
         prepare_scratch();
         fraction = 0;
@@ -141,7 +175,7 @@ void LauncherUpdate::cancel_download() {
     state = State::Available;
 }
 
-void LauncherUpdate::poll() {
+void LauncherUpdate::poll(Uint64 now) {
     try {
         if (state == State::Installing) {
             if (installation.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
@@ -153,7 +187,27 @@ void LauncherUpdate::poll() {
             state = State::Restart;
             return;
         }
-        if (!curl) return;
+        if (!curl) {
+            if (next_check && now >= next_check &&
+                (state == State::Current || (state == State::Failed && !package))) check();
+            return;
+        }
+        if (fetching_notes) {
+            int status = -1;
+            if (!SDL_WaitProcess(curl, false, &status)) return;
+            status = curl_exit_code(curl, status);
+            SDL_DestroyProcess(curl);
+            curl = nullptr;
+            fetching_notes = false;
+            std::error_code ec;
+            const auto path = scratch / "notes.txt";
+            if (!status && fs::file_size(path, ec) <= notes_limit && !ec) {
+                std::ifstream input(path, std::ios::binary);
+                notes = parse_release_notes({std::istreambuf_iterator<char>(input), {}});
+            }
+            clean();
+            return;
+        }
         const bool checking = state == State::Checking;
         auto path = scratch / (checking ? "release.txt" : package->name);
         std::error_code ec;
@@ -172,6 +226,16 @@ void LauncherUpdate::poll() {
             std::string manifest{std::istreambuf_iterator<char>(input), {}};
             package = newer_package(manifest, terra_version, update_package_name(root));
             state = package ? State::Available : State::Current;
+            if (package) {
+                try {
+                    download(std::string(origin) + "v" + package->version + "/terra-diver-release-notes.txt",
+                             scratch / "notes.txt", notes_limit, 3);
+                    fetching_notes = true;
+                    return;
+                } catch (const std::exception&) {
+                    // Release notes are optional for compatibility with older releases.
+                }
+            }
             clean();
         } else {
             if (size != package->bytes) throw std::runtime_error("The update download is incomplete.");

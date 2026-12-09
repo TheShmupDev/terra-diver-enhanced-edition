@@ -33,8 +33,6 @@ void stv_media(bool music, bool bullets) {
                 cartridge[0x300000 + off] = saturn_music_levels[i];
         }
     }
-    if (!bullets) return;
-
     // The verified split-track Rev A image stores PREB_DAT.BIN at sector 3624.
     // Its common weapon and enemy-shot sprite directories are reused by later
     // stages. Read the original texture records, including raw and packed art.
@@ -44,7 +42,9 @@ void stv_media(bool music, bool bullets) {
         track.seekg((3624 + at / 2048) * 2352 + 16);
         track.read(reinterpret_cast<char*>(pack.data() + at), std::min<size_t>(2048, pack.size() - at));
     }
-    if (!track || sh2_crc32(pack.data(), pack.size()) != 0xee8c6c8b) {
+    enhanced::saturn_bullet_art_available = track && sh2_crc32(pack.data(), pack.size()) == 0xee8c6c8b;
+    if (!bullets) return;
+    if (!enhanced::saturn_bullet_art_available) {
         sat_note("Saturn bullet graphics need the imported Rev A data track. Using ST-V graphics.");
         if (!g_cfg.headless) host_notify("Using ST-V bullet graphics", "Import the Saturn disc to use its artwork.");
         return;

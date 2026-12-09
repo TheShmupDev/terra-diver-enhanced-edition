@@ -1,5 +1,4 @@
 #include "wizard.h"
-#include "../src/oubu_setting.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
 #include <algorithm>
@@ -24,61 +23,17 @@ static std::string folder_url(const fs::path &path) {
     return url;
 }
 
-void Wizard::download_progress() {
-    using game_download::Phase;
-    const auto phase = download_status.phase.load();
-    const char *name = importing == Game::Saturn ? "Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Obu";
-    const bool download = phase == Phase::Download;
-    const bool install = phase == Phase::Import || phase == Phase::Idle;
-    uint64_t done = download ? download_status.bytes.load() : progress.bytes.load();
-    uint64_t total = download ? download_status.total.load() : progress.total_bytes.load();
-    const bool count_files = install && importing != Game::Saturn;
-    if (count_files) {
-        done = progress.tracks.load();
-        total = 3;
-    }
-    const bool stopping = progress.cancel.load();
-    const bool connecting = download && !done;
-    const char *action = stopping ? "Stopping " : connecting ? "Connecting · " : download ? "Downloading " :
-                         phase == Phase::Verify ? "Verifying " : phase == Phase::Unpack ? "Unpacking " : "Installing ";
-    body_text(std::string(action) + name);
-
-    const bool measurable = total && !stopping && !connecting;
-    done = std::min(done, total);
-    if (measurable) {
-        const auto percent = std::to_string(100 * done / total) + "%";
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(percent.c_str()).x);
-        body_text(percent, accent);
-    }
-    const float fill = measurable ? float(done) / float(total) : -1.f - float(ImGui::GetTime());
-    ImGui::ProgressBar(fill, {-1, 16}, "");
-
-    std::string detail;
-    if (quick_install) {
-        const auto remaining = std::count_if(std::begin(install_order), std::end(install_order),
-                                             [this](Game game) { return needs_download(game); });
-        detail = "Item " + std::to_string(install_step) + " of " + std::to_string(install_step - 1 + remaining);
-    }
-    if (total && !stopping) {
-        if (!detail.empty()) detail += " · ";
-        if (count_files)
-            detail += std::to_string(done) + " / " + std::to_string(total) + " files";
-        else
-            detail += std::to_string(done / (1024 * 1024)) + " / " + std::to_string(total / (1024 * 1024)) + " MiB";
-    }
-    if (download && download_status.attempt > 1)
-        detail += (detail.empty() ? "" : " · ") + std::string("Backup ") + std::to_string(download_status.attempt - 1);
-    if (!detail.empty()) body_text(detail, muted);
-}
-
 void Wizard::transfer_progress() {
-    download_progress();
-    ImGui::BeginDisabled(progress.cancel.load());
-    if (button(quick_install ? "Pause download" : "Cancel")) {
-        if (quick_install) pause_install();
-        else progress.cancel = true;
-    }
+    const char *name = importing == Game::Saturn ? "Sega Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Ōbu";
+    const bool stopping = progress.cancel.load();
+    body_text(std::string(stopping ? "Stopping " : "Importing ") + name);
+    const bool count_files = importing != Game::Saturn;
+    const auto total = count_files ? uint64_t(3) : progress.total_bytes.load();
+    const auto done = std::min(total, count_files ? uint64_t(progress.tracks.load()) : progress.bytes.load());
+    const float fill = total && !stopping ? float(done) / float(total) : -1.f - float(ImGui::GetTime());
+    ImGui::ProgressBar(fill, {-1, 16}, "");
+    ImGui::BeginDisabled(stopping);
+    if (button("Cancel")) progress.cancel = true;
     ImGui::EndDisabled();
 }
 
@@ -96,7 +51,7 @@ void Wizard::path_entry() {
     ImGui::EndDisabled();
 }
 
-void Wizard::download_leaderboard_setup() {
+void Wizard::files_leaderboard_setup() {
     const auto choice = preferences.get("online", "leaderboard_onboarding", "");
     const bool offer = choice == "offer";
     const bool needs_link = choice == "joined" &&
@@ -126,20 +81,12 @@ void Wizard::download_leaderboard_setup() {
 void Wizard::files_page() {
     if (!feedback.empty()) body_text(feedback, muted);
     if (import_job.valid()) {
-        const bool can_play = quick_install && has_arcade;
-        if (can_play) {
-            play_arcade_button();
-            body_text("You can play while the download finishes.", muted);
-        }
         transfer_progress();
-        download_leaderboard_setup();
+        files_leaderboard_setup();
         return;
     }
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
-    const auto state = preferences.get("setup", "downloads", "");
-    const bool resume = (state == "paused" || state == "active") &&
-                        (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
     body_text("Use your own game files", accent);
     if (!has_arcade) {
         body_text("Arcade (ST-V): choose sokyugrt.zip (game) and stvbios.zip (Japanese BIOS). "
@@ -164,30 +111,7 @@ void Wizard::files_page() {
     }
     path_entry();
 
-    ImGui::Spacing();
-    if (!has_arcade || !has_saturn || resume) {
-        if (button(resume ? "Resume automatic download" : "Auto-download game files", false, {0, 30}))
-            begin_quick_install();
-        if (!has_oubu && ImGui::Checkbox(terra_oubu::include_label, &include_ps1)) {
-            if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
-        }
-    }
-    if (ImGui::CollapsingHeader("Individual downloads")) {
-        auto file_row = [&](Game game, const char *label, bool installed) {
-            if (installed) return;
-            ImGui::PushID(static_cast<int>(game));
-            if (button(label, false, {0, 30})) {
-                importing = game;
-                start_download();
-            }
-            ImGui::PopID();
-        };
-        file_row(Game::Arcade, "Download Arcade (ST-V)", has_arcade);
-        file_row(Game::Saturn, "Download Sega Saturn", has_saturn);
-        file_row(Game::PlayStation, "Download optional PS1 disc (232 MiB)", has_oubu);
-        if (has_arcade && has_saturn && has_oubu) body_text("All game files are already installed.", muted);
-    }
-    if (!fresh) download_leaderboard_setup();
+    if (!fresh) files_leaderboard_setup();
     ImGui::EndDisabled();
     if (has_saturn || has_arcade) {
         ImGui::Spacing();

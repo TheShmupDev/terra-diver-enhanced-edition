@@ -218,7 +218,7 @@
 -                    items.push_back({MenuId(id), Control::Switch});
 -            }
 -        }
-+        if (roster::arcade) items.push_back({M_SATURN_BULLETS, Control::Switch});
++        if (roster::arcade && enhanced::saturn_bullet_art_available) items.push_back({M_SATURN_BULLETS, Control::Switch});
 +        if ((!roster::arcade || enhanced::unified_arcade) && terra_replay::mode != terra_replay::Mode::Play)
 +            items.push_back({M_SCORING_FIXES, Control::Switch});
 +        const bool show_arcade_fixes = roster::arcade && terra_replay::mode != terra_replay::Mode::Play &&

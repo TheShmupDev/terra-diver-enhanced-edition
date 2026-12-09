@@ -179,7 +179,6 @@ void Wizard::handle_event(const SDL_Event &e) {
             import_replay(fs::u8path(e.drop.data));
         } else if (page == Page::Files ||
                    (page == Page::Ready && ps_disc::recognizes(fs::u8path(e.drop.data)))) {
-            if (quick_install) pause_install();
             dropped_paths.emplace_back(e.drop.data);
         }
     }

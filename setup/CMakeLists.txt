@@ -55,7 +55,7 @@ add_custom_command(OUTPUT "${regular_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${regular}" "-DOUTPUT=${regular_header}" -DNAME=inter_regular -P "${runtime}/embed.cmake"
     DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
 add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
-    main.cpp launcher_update.cpp update_install.cpp game_download.cpp preferences.cpp system_curl.cpp
+    main.cpp launcher_update.cpp update_install.cpp preferences.cpp system_curl.cpp
     replay_board.cpp replay_transport.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp

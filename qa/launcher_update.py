@@ -57,6 +57,12 @@ def exercise(driver, base):
     profile.mkdir()
     save = profile / 'save.test'
     save.write_text('keep')
+    imported = profile / 'stv' / 'media.test'
+    imported.parent.mkdir()
+    imported.write_text('imported')
+    replay = profile / 'replays' / 'run.test'
+    replay.parent.mkdir()
+    replay.write_text('recorded')
     data = package.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     cert, key = base / 'ca.pem', base / 'ca.key'
@@ -75,8 +81,10 @@ def exercise(driver, base):
                 if scenario == 'offline':
                     self.send_error(503)
                     return
-                offer = installed if scenario == 'current' else latest
+                offer = installed if scenario == 'current' or (scenario == 'refresh' and requests.count(manifest_path) == 1) else latest
                 body = f'{offer}\n{package.name} {len(data)} {digest}\n'.encode()
+            elif self.path == f'/downloads/v{latest}/terra-diver-release-notes.txt' and scenario != 'no-notes':
+                body = b'- New feature\n- New improvement\n'
             elif self.path == f'/downloads/v{latest}/{package.name}':
                 body = bytes(len(data)) if scenario == 'corrupt' else data
             else:
@@ -108,13 +116,16 @@ def exercise(driver, base):
         env = dict(os.environ, https_proxy=f'http://127.0.0.1:{server.server_address[1]}',
                    no_proxy='', NO_PROXY='', CURL_CA_BUNDLE=str(cert), SSL_CERT_FILE=str(cert))
         try:
-            for scenario in ('offline', 'current', 'offer', 'corrupt', 'install'):
+            for scenario in ('offline', 'current', 'offer', 'no-notes', 'refresh', 'corrupt', 'install'):
                 requests.clear()
                 subprocess.run([driver, profile, resources, scenario], env=env, check=True, timeout=150)
-                if scenario in ('offline', 'offer', 'current'):
+                notes_path = f'/downloads/v{latest}/terra-diver-release-notes.txt'
+                if scenario in ('offline', 'current'):
                     assert requests == [manifest_path], requests
+                if scenario in ('offer', 'no-notes', 'refresh'):
+                    assert requests == [manifest_path] * (2 if scenario == 'refresh' else 1) + [notes_path], requests
                 assert (resources / 'VERSION').read_text().strip() == (latest if scenario == 'install' else installed)
-                assert save.read_text() == 'keep'
+                assert save.read_text() == 'keep' and imported.read_text() == 'imported' and replay.read_text() == 'recorded'
                 assert not list(profile.glob('launcher-update-*'))
                 print(f'{scenario} passed', flush=True)
         finally:
