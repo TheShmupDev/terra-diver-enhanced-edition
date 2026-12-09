@@ -1,6 +1,14 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -678,7 +678,7 @@
+@@ -162,6 +162,7 @@
+     ui_open(g_ren);
+     setup_display_modes();
+     load_rank_display();
++    terra_collision::toggle(g_settings.flag("display", "hitboxes"));
+     load_game_language(g_settings);
+     return true;
+ }
+@@ -678,7 +679,7 @@
  // ---- the menu ---------------------------------------------------------------------------------
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
@@ -9,7 +17,7 @@
  #include "stv/enhanced_options.h"
  #include <bitset>
  #include <optional>
-@@ -702,6 +702,7 @@
+@@ -702,6 +703,7 @@
  static int g_menu_at;                           // the focused row, by index into the layout's rows
 
  static int choice_count(MenuId id) {
@@ -17,35 +25,38 @@
      if (id == M_DIFFICULTY) return terra_difficulty::count;
      if (id == M_SHIP) return roster::enabled ? 4 : 3;
      if (id == M_WINDOW_MODE || id == M_PICTURE_SCALE || id == M_RANK_LOCATION) return id == M_PICTURE_SCALE ? terra_picture::mode_count : 3;
-@@ -711,6 +712,7 @@
+@@ -711,6 +713,7 @@
      return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
  }
  static const char* choice_name(MenuId id, int i) {
-+    if (id == M_NEXT_EXTEND) return i ? "On" : "Off";
++    if (id == M_NEXT_EXTEND || id == M_HITBOXES) return i ? "On" : "Off";
      if (id == M_SHIP) {
          static constexpr const char* names[] = {"Toryu", "Shiden", "Hoga", "Obu"};
          return roster::legacy && i == 1 ? "Obu" : names[i];
-@@ -731,6 +733,7 @@
+@@ -731,6 +734,8 @@
  }
 
  static int choice_at(MenuId id) {
 +    if (id == M_NEXT_EXTEND) return g_settings.flag("display", "next_extend");
++    if (id == M_HITBOXES) return terra_collision::enabled;
      if (id == M_DIFFICULTY) return int(terra_difficulty::selected()) - 1;
      if (id == M_SHIP) return practise_options.ship - 1;
      if (id == M_SATURN_MUSIC) return g_settings.flag("game", enhanced::setting_key(enhanced::soundtrack, enhanced::active && !enhanced::unified_arcade));
-@@ -748,9 +751,11 @@
+@@ -748,9 +753,13 @@
  }
 
  static void save_enhancement(MenuId id, bool enabled);
 +static void set_next_extend(bool enabled);
++static void set_hitboxes(bool enabled);
 
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
 +    if (id == M_NEXT_EXTEND) { set_next_extend(i != 0); return; }
++    if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
      if (id == M_DIFFICULTY) { terra_difficulty::choose(unsigned(i + 1)); return; }
      if (id == M_SATURN_MUSIC) { save_enhancement(id, i != 0); return; }
      if (id == M_SHIP) { practise_options.ship = i + 1; return; }
-@@ -827,6 +832,8 @@
+@@ -827,6 +836,8 @@
      case M_RESUME: return "Resume";
      case M_VIDEO: return "Graphics";
      case M_SOUND: return "Sound";
@@ -54,7 +65,7 @@
      case M_WINDOW_MODE: return "Window";
      case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
      case M_EARLY_SPRITES: return early_lag_label;
-@@ -847,7 +854,7 @@
+@@ -847,7 +858,7 @@
 
  static bool pending_scoring_fixes;
  static bool show_restart_to_apply() {
@@ -63,7 +74,7 @@
             (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
              terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
  }
-@@ -879,9 +886,9 @@
+@@ -879,9 +890,9 @@
                   {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
          if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
          items.push_back({M_EARLY_SPRITES, Control::Switch});
@@ -72,11 +83,11 @@
 -        items.push_back({M_HITBOXES, Control::Switch});
 +    } else if (settings_page == M_HUD) {
 +        items = {{M_RANK, Control::Choice}, {M_RANK_LOCATION, Control::Choice},
-+                 {M_NEXT_EXTEND, Control::Choice}, {M_HITBOXES, Control::Switch}};
++                 {M_NEXT_EXTEND, Control::Choice}, {M_HITBOXES, Control::Choice}};
      } else if (settings_page == M_SOUND) {
          items = {{M_MASTER_VOLUME, Control::Number}, {M_MUSIC_VOLUME, Control::Number},
                   {M_EFFECTS_VOLUME, Control::Number}};
-@@ -905,6 +912,7 @@
+@@ -905,6 +916,7 @@
          items.push_back({M_GAME_OPTIONS, Control::Action});
          items.push_back({M_VIDEO, Control::Action});
          items.push_back({M_SOUND, Control::Action});
@@ -84,7 +95,7 @@
          if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
          items.push_back({M_SCORE_BOARD, Control::Action});
          if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
-@@ -1010,6 +1018,16 @@
+@@ -1010,6 +1022,28 @@
      }
      pending = !pending;
  }
@@ -98,10 +109,22 @@
 +    }
 +}
 +
++static void set_hitboxes(bool enabled) {
++    if (enabled == terra_collision::enabled) return;
++    const auto previous = g_settings.get("display", "hitboxes");
++    g_settings.set("display", "hitboxes", enabled ? "true" : "false");
++    if (!host_settings_save()) {
++        g_settings.set("display", "hitboxes", previous);
++        host_notify("Hitboxes could not be saved", "Check write access to the settings file.");
++        return;
++    }
++    terra_collision::toggle(enabled);
++}
++
  static void set_menu_music(bool enabled) {
      const auto old = g_settings.get("audio", "menu_music");
      g_settings.set("audio", "menu_music", enabled ? "true" : "false");
-@@ -1051,7 +1069,7 @@
+@@ -1051,7 +1085,7 @@
          if (player_state::request(action, current_slot())) menu_close();
          break;
      }
@@ -110,21 +133,41 @@
          settings_page = id;
          settings_parent_row = g_menu_at;
          g_menu_at = 0;
-@@ -1077,6 +1095,7 @@
+@@ -1077,7 +1111,8 @@
      case M_QUIT: menu_quit(false); break;
      case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
      case M_OUBU: set_oubu(!roster::enabled); break;
+-    case M_HITBOXES: terra_collision::toggle(!terra_collision::enabled); break;
 +    case M_NEXT_EXTEND: choose(id, choice_at(id) + 1); break;
-     case M_HITBOXES: terra_collision::toggle(!terra_collision::enabled); break;
++    case M_HITBOXES: choose(id, choice_at(id) + 1); break;
      case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
      }
+ }
+@@ -1154,7 +1189,6 @@
+     else if (dx && r.id == M_SCORING_FIXES) set_bomb_fixes(terra_scoring::key, dx > 0, pending_scoring_fixes);
+     else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+-    else if (dx && r.id == M_HITBOXES) terra_collision::toggle(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+     else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
+ }
+@@ -1192,7 +1226,7 @@
+         SDL_Scancode k = e.key.scancode;
+         controls::last_pad = 0;
+         if (k == SDL_SCANCODE_F10) {
+-            if (!e.key.repeat) terra_collision::toggle(!terra_collision::enabled);
++            if (!e.key.repeat) set_hitboxes(!terra_collision::enabled);
+             break;
+         }
+         if (k == SDL_SCANCODE_F12 && !e.key.repeat) save_shot();
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -44,6 +44,7 @@
+@@ -44,6 +44,8 @@
  [display]
  rank_hud = both
  rank_hud_location = bottom-left
 +next_extend = false
++hitboxes = false
  ; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
  vsync = off
  reflex = off
