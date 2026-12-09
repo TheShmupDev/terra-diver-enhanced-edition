@@ -70,7 +70,7 @@ struct Wizard {
     std::string pilot_browser_name; // Suggested browser form value, never saved or used as identity.
     bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
-    bool opening_pilot = false;
+    bool opening_pilot = false, creating_pilot = false;
     void pilot_status();
     void pilot_controls();
     void poll_pilot();

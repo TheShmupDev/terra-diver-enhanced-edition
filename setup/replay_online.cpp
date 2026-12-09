@@ -53,6 +53,56 @@ PilotLink begin_pilot_link(fs::path home) {
     return {code};
 }
 
+PilotLink create_native_pilot(fs::path home, std::string name) {
+    if (!valid_board_name(name)) throw std::runtime_error("Enter a valid pilot name first.");
+    Preferences profile(home / "pilot.ini");
+    if (!profile.get("pilot", "id", "").empty() || !profile.get("pilot", "pending", "").empty())
+        throw std::runtime_error("An existing pilot or browser link is already attached to this profile.");
+    auto code = profile.get(native_pilot_section, "code", "");
+    const auto attempted = profile.get(native_pilot_section, "attempted_name", "");
+    if (!attempted.empty() && attempted != name)
+        throw std::runtime_error("Retry the same name to resolve the previous pilot creation.");
+    if (code.empty()) {
+        code = begin_pilot_link(home).code;
+        profile.set(native_pilot_section, "code", code);
+    }
+    const auto header = device_header(home, code);
+    if (!fs::is_regular_file(header)) {
+        profile.set(native_pilot_section, "code", "");
+        profile.set(native_pilot_section, "attempted_name", "");
+        profile.save();
+        throw std::runtime_error("Start a new pilot creation. The previous device grant is unavailable.");
+    }
+    // Save the exact request before contacting the create endpoint. Lost responses
+    // use this same device grant and name instead of making another identity.
+    profile.set(native_pilot_section, "attempted_name", name);
+    profile.save();
+    const auto reply = transfer_http({"--request", "POST", "--header", "@" + header.u8string(),
+                                      "--header", "Content-Type: application/json", "--max-time", "15",
+                                      "--data-raw", "{\"name\":\"" + name + "\"}",
+                                      std::string(replay_server) + "/api/pilot/device/create"}, 200);
+    if (reply.code == "200") {
+        if (reply.body.size() <= 33 || reply.body[32] != '\n' || !valid_id(reply.body.substr(0, 32)) ||
+            reply.body.substr(33) != name) throw RetryTransfer("Could not verify the new pilot. Retry the same name.");
+        return {code, reply.body.substr(0, 32), name};
+    }
+    if (reply.code == "401") {
+        profile.set(native_pilot_section, "code", "");
+        profile.set(native_pilot_section, "attempted_name", "");
+        profile.save();
+        throw std::runtime_error("The device grant expired. Try creating the pilot again.");
+    }
+    if (reply.code == "409" && reply.body.rfind("That name is reserved.", 0) == 0) {
+        profile.set(native_pilot_section, "attempted_name", "");
+        profile.save();
+        throw std::runtime_error("That name is taken. Choose another name or link your existing pilot.");
+    }
+    if (reply.code == "429") throw RetryTransfer("Too many new pilots right now. Retry when online.");
+    if (reply.code == "404" || (reply.code == "503" && reply.body.rfind("Creating a pilot in this launcher is not available", 0) == 0))
+        throw RetryTransfer("In-launcher pilot creation is not available yet.");
+    throw RetryTransfer("Could not confirm pilot creation. Retry the same name when online.");
+}
+
 PilotLink check_pilot_link(fs::path home, std::string code) {
     const auto header = device_header(home, code);
     if (!fs::is_regular_file(header)) return {code, {}, {}, true};

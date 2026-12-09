@@ -3,6 +3,10 @@
 #include "../setup/system_curl.h"
 #include "../src/replay.h"
 #include <atomic>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "../src/desktop/window_size_sdl.h"
 #include "../src/desktop/launcher_menu.h"
 #include "../src/desktop/edition_font.h"
@@ -31,27 +35,51 @@ void ImGuiTestEngineHook_Log(ImGuiContext*,const char*,...){}
 const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nullptr;}
 // This target replaces the curl process entirely: offscreen UI/auth tests never
 // contact a service or use an account. Requests are classified, then fail offline.
-static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{};
+static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{};
+static std::atomic<bool> permit_fake_native{false};
+static const char* fixture_program=nullptr;
 namespace setup {
 SDL_Process *start_curl(const char *const *args, bool) {
-    bool upload=false, account=false, header=false, owner=false;
+    bool upload=false, account=false, header=false, owner=false, has_name=false;
+    std::string endpoint;
     for (; *args; ++args) {
         const std::string_view arg=*args;
         upload |= arg=="--data-binary";
         account |= arg=="X-Terra-Account: 1";
         header |= !arg.empty() && arg.front()=='@' && arg.find("authorization")!=arg.npos;
         owner |= arg.rfind("X-Terra-Owner: ",0)==0;
+        has_name |= arg=="{\"name\":\"Native Fixture\"}";
+        if (arg.rfind("https://",0)==0) endpoint=arg;
     }
     if (upload) {
         ++upload_calls;
         if (account && header && owner) ++authenticated_uploads;
     }
     ++transport_calls;
+    if (permit_fake_native && endpoint.find("/api/pilot/device/")!=std::string::npos) {
+        std::string response;
+        if (endpoint.find("/start")!=std::string::npos) response="ABCD2356\n"+std::string(64,'b')+"200";
+        else if (endpoint.find("/create")!=std::string::npos && has_name && header) {
+            ++native_creates;
+            response=std::string(32,'b')+"\nNative Fixture200";
+        }
+        if (!response.empty()) {
+            const char* args[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
+            return SDL_CreateProcess(args,true);
+        }
+    }
     return nullptr;
 }
 int curl_exit_code(SDL_Process *, int status) { return status; }
 }
 int main(int argc,char** argv) {
+    if (argc==3 && std::string_view(argv[1])=="--mock-native-http") {
+#ifdef _WIN32
+        _setmode(_fileno(stdout),_O_BINARY);
+#endif
+        std::cout<<argv[2];return 0;
+    }
+    fixture_program=argv[0];
     if(argc!=5 && argc!=9 && argc!=10) return 2;
     const float scale=std::stof(argv[1]);
     const int ww=std::stoi(argv[2]), hh=std::stoi(argv[3]);
@@ -307,7 +335,7 @@ int main(int argc,char** argv) {
         setup_fixture(unchecked,true);
         click("スコアとリプレイを公開する");
         const auto opt_out=logged_text();
-        req(!unchecked.onboarding_share && !byname.count("パイロットを作成・連携") &&
+        req(!unchecked.onboarding_share && !byname.count("パイロットを作成") && !byname.count("既存のパイロットを連携") &&
             opt_out.find("新しいパイロット名")==opt_out.npos &&
             opt_out.find("後で連携できます")!=opt_out.npos && transport_calls==base_requests,
             "Unticking the draft hides both name and link and explains later access");
@@ -320,15 +348,15 @@ int main(int argc,char** argv) {
         setup::Wizard link_only(window,link_files);
         setup_fixture(link_only,false);
         auto* content=content_window();
-        req(content && byname.count("Create or link pilot"),"Linking is independent of sharing");
+        req(content && byname.count("Link an existing pilot") && disabled("Create pilot"),"Linking is independent of sharing");
         type_pilot("Fresh draft");
         req(logged_text().find("Not linked")!=std::string::npos &&
-            logged_text().find("approve it in your browser")!=std::string::npos,
+            logged_text().find("Create here without a browser")!=std::string::npos,
             "A valid name stays visibly unlinked and identifies the separate browser step");
         req(std::string_view(link_only.pilot_name_draft)=="Fresh draft" && link_only.preferences.leaderboard_name().empty() &&
             !link_only.pilot_link.valid() && transport_calls==base_requests && !setup::fs::exists(link_files.home/"pilot.ini"),
             "Typing a name neither registers nor consents nor performs a request");
-        click("Create or link pilot");
+        click("Link an existing pilot");
         req(link_only.pilot_link.valid(),"Explicit link starts the isolated online action");
         link_only.pilot_link.wait();link_only.poll_scores();wait();
         req(link_only.page==Page::OnlineSetup && !link_only.score_settings_error.empty() &&
@@ -398,13 +426,32 @@ int main(int argc,char** argv) {
               setup::fs::exists(keep/"run.tdr") && !older.score_upload.valid()&&upload_calls==1,
               "Old opted-in unlinked queue is neither lost nor uploaded without authentication");
           setup_fixture(older,false);older.show_page(Page::Pilot);wait();type_pilot("Invalid@");
-          scroll_to("Create or link pilot");
-          req(disabled("Create or link pilot") && logged_text().find("1 eligible run saved")!=std::string::npos,
+          scroll_to("Create pilot");
+          req(disabled("Create pilot") && logged_text().find("1 eligible run saved")!=std::string::npos,
               "Invalid name cannot start a link or hide an existing queued run");
           scroll_to("Back");click("Back");older.show_page(Page::Pilot);std::fill_n(older.pilot_name_draft,sizeof older.pilot_name_draft,'\0');wait();
-          scroll_to("Create or link pilot");click("Create or link pilot");older.pilot_link.wait();older.poll_scores();
+          scroll_to("Link an existing pilot");click("Link an existing pilot");older.pilot_link.wait();older.poll_scores();
           req(older.preferences.score_queue()==old_online.score_queue()&&setup::fs::exists(keep/"run.tdr")&&upload_calls==1,
               "Cancel, retry offline and failure preserve an existing queue without anonymous transfer"); }
+
+        auto native_files=make_profile("native-created-profile");
+        setup::Wizard native(window,native_files);
+        setup_fixture(native,false);
+        type_pilot("Native Fixture");
+        permit_fake_native=true;
+        scroll_to("Create pilot");click("Create pilot");
+        req(native.pilot_link.valid(),"Explicit in-launcher Create starts only the native request");
+        native.pilot_link.wait();native.poll_scores();wait();
+        permit_fake_native=false;
+        req(native_creates==1 && native.pilot_linked() && !native.opening_pilot && !native.creating_pilot &&
+            native.preferences.leaderboard_name()=="Native Fixture" && native.preferences.score_queue().empty() &&
+            !native.preferences.online_enabled("score_uploads")&&!native.preferences.online_enabled("replay_uploads")&&upload_calls==1&&
+            logged_text().find("Linked as Native Fixture")!=std::string::npos,
+            "Native account verifies and shows Linked without initiating a browser flow or enabling any upload");
+        click("Continue to Files");
+        req(native.page==Page::Files && !native.preferences.score_queue().empty() &&
+            native.preferences.leaderboard_name()=="Native Fixture" && upload_calls==1,
+            "Only explicit Continue with sharing on starts a queue for the verified native pilot");
 
         setup_fixture(wizard,false);
         const auto no_network_account=upload_calls.load();
@@ -440,7 +487,7 @@ int main(int argc,char** argv) {
                 !ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Import stays on Files with no launch or prompt");
             req(byname.count("Play") && byname.count("Leaderboards") && byname.count("Choose PlayStation disc"),
                 "Successful import reveals tabs and keeps optional ship visible");
-            req(!byname.count("Optional: Join the leaderboard") && !byname.count("Create or link pilot"),
+            req(!byname.count("Optional: Join the leaderboard") && !byname.count("Create pilot") && !byname.count("Link an existing pilot"),
                 "Files has no sharing or account prompt");
             req(disabled("Play###quick-play")==false,"Verify quick Play enabled by an imported edition");
             simple_files(false);
@@ -485,7 +532,7 @@ int main(int argc,char** argv) {
         req(!wizard.game_process,"Neither import nor edition selection launched gameplay");
 
         simple_files(false);
-        req(!byname.count("Share scores and replays") && !byname.count("Create or link pilot"),
+        req(!byname.count("Share scores and replays") && !byname.count("Create pilot") && !byname.count("Link an existing pilot"),
             "No leaderboard disclosure reappears on Files");
         screenshot("import-complete");
         click("Play###quick-play");

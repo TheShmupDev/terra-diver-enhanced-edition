@@ -2,9 +2,11 @@
 // Exercise the launcher's real upload boundary without opening a network connection.
 #include "../setup/preferences.h"
 #include "../setup/replay_online.h"
+#include "../setup/replay_transport.h"
 #include "../setup/system_curl.h"
 #include "../src/replay.h"
 #include <algorithm>
+#include <deque>
 #include <iostream>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -15,12 +17,16 @@ namespace fs = std::filesystem;
 static std::vector<std::string> curl_args;
 static const char* program;
 static const char* mock_response;
+static std::deque<std::string> scripted_replies;
 
 namespace setup {
 SDL_Process *start_curl(const char *const *args, bool) {
     for (; *args; ++args) curl_args.emplace_back(*args);
-    if (!mock_response) return nullptr;
-    const char* reply[] = {program, "--mock-http", mock_response, nullptr};
+    std::string queued;
+    if (!scripted_replies.empty()) { queued=std::move(scripted_replies.front()); scripted_replies.pop_front(); }
+    const char* response=queued.empty() ? mock_response : queued.c_str();
+    if (!response) return nullptr;
+    const char* reply[] = {program, "--mock-http", response, nullptr};
     return SDL_CreateProcess(reply, true);
 }
 int curl_exit_code(SDL_Process *, int status) { return status; }
@@ -57,6 +63,64 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Explicit upload did not send the selected replay and pilot");
             }
         };
+        // Exercise native creation against a completely local, scripted transport.
+        const auto native=dir/"native-retry";
+        fs::create_directories(native);
+        const auto token_for=[](const char* code) { return std::string(code)+"\n"+std::string(64,'c')+"200"; };
+        const auto native_id=std::string(32,'d');
+        const auto reply_for=[&](const char* name) { return native_id+"\n"+name+"200"; };
+        scripted_replies={token_for("ABCD2345")}; // Request starts, but Create response is lost.
+        try {
+            setup::create_native_pilot(native,"First Native");
+            throw std::runtime_error("Loss of response claimed native success");
+        } catch (const setup::RetryTransfer&) {}
+        const auto receipt=[&](const fs::path& home,const char* key) {
+            return setup::Preferences(home/"pilot.ini").get(setup::native_pilot_section,key,"");
+        };
+        if (receipt(native,"code")!="ABCD2345" || receipt(native,"attempted_name")!="First Native" ||
+            fs::exists(native/"settings.ini")) throw std::runtime_error("Lost response lost its receipt or affected sharing");
+        bool rejected_changed_name=false;
+        curl_args.clear();
+        try { setup::create_native_pilot(native,"Different Native"); }
+        catch (const std::runtime_error&) { rejected_changed_name=true; }
+        if (!rejected_changed_name || !curl_args.empty()) throw std::runtime_error("Unknown result allowed a different native creation");
+        scripted_replies={reply_for("First Native")};
+        const auto created=setup::create_native_pilot(native,"First Native");
+        const auto has=[&](std::string value) { return std::find(curl_args.begin(),curl_args.end(),value)!=curl_args.end(); };
+        if (created.id!=native_id || created.code!="ABCD2345" || created.name!="First Native" || fs::exists(native/"settings.ini") ||
+            !has(std::string(setup::replay_server)+"/api/pilot/device/create") || has(std::string(setup::replay_server)+"/api/pilot/device/start") ||
+            !has("@"+(native/"pilot-devices/ABCD2345/authorization").u8string()) || !has("{\"name\":\"First Native\"}"))
+            throw std::runtime_error("Retry did not preserve the original grant or the native request contract");
+        for (const auto& arg : curl_args) if (arg.find(std::string(64,'c'))!=arg.npos || arg.find("Origin:")!=arg.npos)
+            throw std::runtime_error("Native request leaked a secret or looked like browser traffic");
+        const auto reserve=dir/"native-reserved";
+        fs::create_directories(reserve);
+        scripted_replies={token_for("ABCD2346"),"That name is reserved. Sign in to your pilot or choose another name.409"};
+        bool rejected_reserved=false;
+        try { setup::create_native_pilot(reserve,"Reserved"); }
+        catch (const std::runtime_error& error) { rejected_reserved=std::string(error.what()).find("name is taken")!=std::string::npos; }
+        if (!rejected_reserved || !receipt(reserve,"attempted_name").empty() || receipt(reserve,"code")!="ABCD2346")
+            throw std::runtime_error("Reserved name conflict didn't safely allow a fresh name without granting ownership");
+        scripted_replies={reply_for("Different Native")};
+        const auto different=setup::create_native_pilot(reserve,"Different Native");
+        if (different.code!="ABCD2346" || different.name!="Different Native" || fs::exists(reserve/"settings.ini"))
+            throw std::runtime_error("Editing a reserved name changed permission or device identity");
+        const auto expired=dir/"native-expired";
+        fs::create_directories(expired);
+        scripted_replies={token_for("ABCD2347"),"Start a new pilot creation in the launcher.401"};
+        bool rejected_expired=false;
+        try { setup::create_native_pilot(expired,"Expired Pilot"); }
+        catch (const std::runtime_error&) { rejected_expired=true; }
+        if (!rejected_expired || !receipt(expired,"code").empty() || !receipt(expired,"attempted_name").empty())
+            throw std::runtime_error("Expired grant did not reset safely");
+        const auto owner_profile=dir/"native-existing-owner";
+        fs::create_directories(owner_profile);
+        setup::write_settings_file(owner_profile/"pilot.ini","[pilot]\nid="+native_id+"\n");
+        bool rejected_existing=false;
+        curl_args.clear();
+        try { setup::create_native_pilot(owner_profile,"Not A Takeover"); }
+        catch (const std::runtime_error&) { rejected_existing=true; }
+        if (!rejected_existing || !curl_args.empty()) throw std::runtime_error("Existing pilot identity could be replaced");
         auto filtered = setup::parse_replay_board("TDS4\t0\n9\t0123456789abcdef0123456789abcdef\tPilot\t800\tToryu - Slowdown off\n");
         if (filtered.runs.size() != 1 || filtered.runs.front().place != "9" ||
             filtered.runs.front().details.find("Slowdown off") == std::string::npos)

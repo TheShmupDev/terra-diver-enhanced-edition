@@ -3,7 +3,7 @@
 #include <memory>
 
 namespace setup {
-std::string transfer(std::vector<std::string> options, size_t limit) {
+HttpReply transfer_http(std::vector<std::string> options, size_t limit) {
     std::vector<std::string> arguments{system_curl(), "--disable", "--silent", "--proto", "=https",
         "--connect-timeout", "8", "--max-time", "90", "--max-filesize", std::to_string(limit),
         "--write-out", "%{http_code}"};
@@ -21,6 +21,11 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     std::string result(static_cast<const char*>(output.get()), size);
     auto http = result.substr(size - 3);
     result.resize(size - 3);
+    return {std::move(http), std::move(result)};
+}
+
+std::string transfer(std::vector<std::string> options, size_t limit) {
+    auto [http, result] = transfer_http(std::move(options), limit);
     if (http == "401") throw LinkRequired("Link your pilot to upload your saved scores.");
     if (http == "429") throw RetryTransfer("Too many requests. Try again in a minute.");
     if (http == "408" || http[0] == '5') throw RetryTransfer("Replay service temporarily unavailable.");

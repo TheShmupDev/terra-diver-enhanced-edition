@@ -142,9 +142,6 @@ void Wizard::online_setup() {
         ImGui::Spacing();
         pilot_name_input();
         pilot_controls();
-        if (pairing_code.empty() && !pilot_linked())
-            body_text(tr("To link this pilot, choose Create or link pilot and approve it in your browser.",
-                         "連携するには「パイロットを作成・連携」を選び、ブラウザーで承認してください。"), muted);
         if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
     } else {
         onboarding_name_required = onboarding_focus_name = false;
@@ -164,8 +161,9 @@ void Wizard::pilot_status() {
     if (pilot_linked()) {
         body_text(std::string(tr("Linked as ", "連携済み：")) + preferences.leaderboard_name(), accent);
     } else {
-        body_text(pairing_code.empty() ? tr("Not linked", "未連携")
-                                      : tr("Waiting for browser approval", "ブラウザーの承認待ち"), muted);
+        body_text(creating_pilot ? tr("Creating pilot…", "パイロットを作成中…") :
+            pairing_code.empty() ? tr("Not linked", "未連携")
+                                : tr("Waiting for browser approval", "ブラウザーの承認待ち"), muted);
         if (local_pilot_runs && *local_pilot_runs && !preferences.score_queue().empty())
             body_text(std::to_string(*local_pilot_runs) +
                       tr(*local_pilot_runs == 1 ? " eligible run saved on this device." : " eligible runs saved on this device.",
@@ -179,22 +177,44 @@ void Wizard::pilot_controls() {
         const auto name = pilot_browser_name.empty() ? preferences.leaderboard_name() : pilot_browser_name;
         if (button(tr("Open pilot page", "パイロットのページを開く"))) SDL_OpenURL(pilot_url(pairing_code, name).c_str());
     } else if (pilot_linked()) {
-        if (button(tr("Manage pilot and devices", "パイロットと端末を管理"))) SDL_OpenURL("https://shmupdev.com/pilot");
+        if (pilot_profile.get("pilot", "device_owned", "") == "true")
+            body_text(tr("Keep this profile. This pilot cannot be recovered by name if its device credential is lost.",
+                         "このプロファイルを保管してください。端末の認証情報を失うと名前では復旧できません。"), muted);
+        else if (button(tr("Manage pilot and devices", "パイロットと端末を管理"))) SDL_OpenURL("https://shmupdev.com/pilot");
     } else {
-        if (page != Page::OnlineSetup)
-            body_text(preferences.online_enabled("score_uploads")
-                ? tr("Link a pilot to upload your eligible runs. They wait here while you play offline.",
-                     "パイロットを連携すると送信できます。オフライン中はこの端末に保存されます。")
-                : tr("Linking a pilot does not turn on sharing.", "パイロットを連携しても共有は有効になりません。"), muted);
-        const auto proposed = trim(pilot_name_draft);
-        ImGui::BeginDisabled(pilot_link.valid() || (!proposed.empty() && !valid_board_name(proposed)));
-        if (button(opening_pilot ? tr("Connecting…", "接続中…") : tr("Create or link pilot", "パイロットを作成・連携"), true)) {
-            pilot_browser_name = proposed;
+        if (page != Page::OnlineSetup && preferences.online_enabled("score_uploads"))
+            body_text(tr("Link a pilot to upload your eligible runs. They wait here while you play offline.",
+                         "パイロットを連携すると送信できます。オフライン中はこの端末に保存されます。"), muted);
+        const auto draft = trim(pilot_name_draft);
+        const auto attempted = pilot_profile.get(native_pilot_section, "attempted_name", "");
+        const auto name = !attempted.empty() ? attempted : draft.empty() ? preferences.leaderboard_name() : draft;
+        const bool existing_owner = !pilot_profile.get("pilot", "id", "").empty();
+        if (!existing_owner) {
+            ImGui::BeginDisabled(pilot_link.valid() || !valid_board_name(name));
+            if (button(!attempted.empty() ? tr("Retry create pilot", "パイロット作成を再試行") :
+                                             tr("Create pilot", "パイロットを作成"), true)) {
+                opening_pilot = false;
+                creating_pilot = true;
+                score_settings_error.clear();
+                pilot_link = std::async(std::launch::async, create_native_pilot, files.home, name);
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        }
+        ImGui::BeginDisabled(pilot_link.valid() || !attempted.empty());
+        if (button(opening_pilot ? tr("Connecting…", "接続中…") : tr("Link an existing pilot", "既存のパイロットを連携"))) {
+            pilot_browser_name = valid_board_name(draft) ? draft : std::string();
             opening_pilot = true;
+            creating_pilot = false;
             score_settings_error.clear();
             pilot_link = std::async(std::launch::async, begin_pilot_link, files.home);
         }
         ImGui::EndDisabled();
+        if (!attempted.empty())
+            body_text(std::string(tr("Retry with the same name: ", "同じ名前で再試行：")) + attempted, muted);
+        else if (page == Page::OnlineSetup)
+            body_text(tr("Create here without a browser. Linking an existing pilot uses browser approval.",
+                         "新規作成はここでできます。既存のパイロットの連携にはブラウザーでの承認が必要です。"), muted);
     }
 }
 
@@ -205,7 +225,28 @@ void Wizard::poll_pilot() {
         if (pilot_link.wait_for(0ms) != std::future_status::ready) return;
         try {
             const auto link = pilot_link.get();
-            if (opening_pilot) {
+            if (creating_pilot) {
+                auto profile = Preferences(files.home / "pilot.ini");
+                const auto owner = profile.get("pilot", "id", "");
+                if (!owner.empty() && owner != link.id)
+                    throw std::runtime_error("This profile already belongs to another pilot.");
+                if (link.id.empty() || !has_local_pilot_link(files.home, link.id, link.code))
+                    throw std::runtime_error("The new pilot could not be verified. Retry the same name.");
+                auto next = preferences;
+                next.set("online", "board_name", link.name);
+                next.set("replays", "pilot", link.name);
+                next.save();
+                profile.set("pilot", "id", link.id);
+                profile.set("pilot", "device", link.code);
+                profile.set("pilot", "device_owned", "true");
+                profile.set(native_pilot_section, "code", "");
+                profile.set(native_pilot_section, "attempted_name", "");
+                profile.save();
+                preferences = std::move(next);
+                pilot_profile = std::move(profile);
+                next_score_check = retry_upload_at = 0;
+                score_settings_error.clear();
+            } else if (opening_pilot) {
                 pilot_profile.set("pilot", "pending", link.code);
                 pilot_profile.save();
                 pairing_code = link.code;
@@ -243,8 +284,11 @@ void Wizard::poll_pilot() {
                 pairing_code.clear();
                 score_settings_error.clear();
             }
-        } catch (const std::exception& e) { score_settings_error = e.what(); }
-        opening_pilot = false;
+        } catch (const std::exception& e) {
+            score_settings_error = e.what();
+            if (creating_pilot) pilot_profile = Preferences(files.home / "pilot.ini");
+        }
+        opening_pilot = creating_pilot = false;
         next_pilot_check = now + (pairing_code.empty() ? 60000 : 3000);
     }
     if (now < next_pilot_check) return;

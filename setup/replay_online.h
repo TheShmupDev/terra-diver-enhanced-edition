@@ -18,6 +18,8 @@ struct PilotLink {
 };
 // Display-only check: no credential content is read and no request is sent.
 bool has_local_pilot_link(const std::filesystem::path& home, const std::string& id, const std::string& code);
+inline constexpr char native_pilot_section[] = "native_pilot_creation";
+PilotLink create_native_pilot(std::filesystem::path home, std::string name);
 PilotLink begin_pilot_link(std::filesystem::path home);
 PilotLink check_pilot_link(std::filesystem::path home, std::string code);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);
