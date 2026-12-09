@@ -1,7 +1,10 @@
 #include "wizard.h"
+#if defined(_WIN32) || defined(__APPLE__)
+#include "output_resolution.h"
+#include <exception>
+#endif
 #ifdef _WIN32
 #include "renderer_preference.h"
-#include <exception>
 #endif
 #include "../src/game_language.h"
 #include "../src/gameplay_speed.h"
@@ -24,6 +27,21 @@ static void setting_label(const char *name) {
 void Wizard::graphics_page() {
     terra_menu::option_row("Window", window_mode, terra_window::names);
     terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
+#if defined(_WIN32) || defined(__APPLE__)
+    int selected_output = output_size;
+    setting_label("Output resolution");
+    if (ImGui::Combo("##output-resolution", &selected_output, output_resolution::names, 2)) {
+        try {
+            output_resolution::save(files.home, selected_output);
+            output_size = selected_output;
+            error_message.clear();
+        } catch (const std::exception& e) {
+            error_message = e.what();
+        }
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+        ImGui::SetTooltip("%s", output_resolution::help);
+#endif
     const char *filters[] = {"Off", "Lottes", "Royale"};
     terra_menu::option_row("TV filter", crt, filters);
     const char *sync[] = {"Off", "On", "Adaptive"};

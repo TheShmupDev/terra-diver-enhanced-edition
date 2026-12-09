@@ -1,4 +1,5 @@
 #include "../setup/renderer_preference.h"
+#include "../setup/output_resolution.h"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -6,13 +7,16 @@
 
 namespace fs = std::filesystem;
 namespace choice = setup::renderer_preference;
+namespace output = setup::output_resolution;
 
-static bool child_has(const fs::path& binary, int renderer, const std::string& expected) {
+static bool child_has(const fs::path& binary, int renderer, const std::string& expected,
+                      int resolution = output::Native, const std::string& expected_output = "") {
     auto child = std::unique_ptr<SDL_Environment, decltype(&SDL_DestroyEnvironment)>(
         SDL_CreateEnvironment(true), SDL_DestroyEnvironment);
-    if (!child || !choice::configure_child(child.get(), renderer)) return false;
+    if (!child || !choice::configure_child(child.get(), renderer) ||
+        !output::configure_child(child.get(), resolution)) return false;
     const auto executable = binary.u8string();
-    const char* args[] = {executable.c_str(), "--check-child", expected.c_str(), nullptr};
+    const char* args[] = {executable.c_str(), "--check-child", expected.c_str(), expected_output.c_str(), nullptr};
     auto props = SDL_CreateProperties();
     if (!props) return false;
     const bool configured = SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args) &&
@@ -27,9 +31,11 @@ static bool child_has(const fs::path& binary, int renderer, const std::string& e
 }
 
 int main(int argc, char** argv) {
-    if (argc == 3 && std::string_view(argv[1]) == "--check-child") {
-        const auto value = SDL_getenv(SDL_HINT_RENDER_DRIVER);
-        return std::string_view(value ? value : "") != argv[2];
+    if (argc == 4 && std::string_view(argv[1]) == "--check-child") {
+        const auto renderer = SDL_getenv(SDL_HINT_RENDER_DRIVER);
+        const auto resolution = SDL_getenv(output::env_key);
+        return std::string_view(renderer ? renderer : "") != argv[2] ||
+            std::string_view(resolution ? resolution : "") != argv[3];
     }
 
     const auto folder = fs::temp_directory_path() / ("terra-renderer-" + std::to_string(SDL_GetPerformanceCounter()));
@@ -38,13 +44,17 @@ int main(int argc, char** argv) {
         const fs::path& path;
         ~DeleteFolder() { std::error_code ignored; fs::remove_all(path, ignored); }
     } cleanup{folder};
-    if (choice::load(folder) != 0 || !choice::configure_child(nullptr, 0) || choice::configure_child(nullptr, 1))
+    if (choice::load(folder) != 0 || !choice::configure_child(nullptr, 0) || choice::configure_child(nullptr, 1) ||
+        output::load(folder) != output::Native || !output::configure_child(nullptr, output::Native) ||
+        output::configure_child(nullptr, output::HD1080))
         return 1;
     {
         std::ofstream settings(folder / "launcher.ini");
-        settings << "[display]\nrenderer = unsupported\nother_setting = keep\n";
+        settings << "[display]\nrenderer = unsupported\noutput_resolution = 3840x2160\nother_setting = keep\n";
     }
-    if (choice::load(folder) != 0) return 2;
+    if (choice::load(folder) != 0 || output::load(folder) != output::Native ||
+        output::parse("1080") != output::Native || output::parse("1080P") != output::Native ||
+        output::parse("1920x1080") != output::Native) return 2;
     const auto binary = fs::absolute(fs::u8path(argv[0]));
     // Only this test process gets an OS-level value to simulate launch from a shell.
     if (SDL_setenv_unsafe(SDL_HINT_RENDER_DRIVER, "external", 1) != 0) return 3;
@@ -60,5 +70,19 @@ int main(int argc, char** argv) {
     if (launcher.get("display", "other_setting", "") != "keep" || fs::exists(folder / "settings.ini")) return 5;
     if (SDL_unsetenv_unsafe(SDL_HINT_RENDER_DRIVER) != 0 ||
         !child_has(binary, choice::load(folder), "")) return 6;
+
+    // These graphics controls share a launcher INI but update only their key.
+    choice::save(folder, 2);
+    output::save(folder, output::HD1080);
+    if (choice::load(folder) != 2 || output::load(folder) != output::HD1080) return 7;
+    choice::save(folder, 0);
+    if (output::load(folder) != output::HD1080) return 8;
+    if (SDL_setenv_unsafe(output::env_key, "1080p", 1) != 0 ||
+        !child_has(binary, choice::load(folder), "", output::load(folder), "1080p")) return 9;
+    output::save(folder, output::Native);
+    if (output::load(folder) != output::Native ||
+        !child_has(binary, choice::load(folder), "", output::load(folder))) return 10;
+    const auto inherited = SDL_getenv_unsafe(output::env_key);
+    if (!inherited || std::string_view(inherited) != "1080p") return 11;
     return 0;
 }

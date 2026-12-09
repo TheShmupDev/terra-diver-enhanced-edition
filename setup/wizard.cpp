@@ -1,6 +1,9 @@
 #include "release_version.h"
 #include "wizard.h"
 #include "oubu.h"
+#if defined(_WIN32) || defined(__APPLE__)
+#include "output_resolution.h"
+#endif
 #ifdef _WIN32
 #include "renderer_preference.h"
 #endif
@@ -50,6 +53,9 @@ void Wizard::load_choices() {
     next_extend = preferences.get("display", "next_extend", "false") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
+#if defined(_WIN32) || defined(__APPLE__)
+    output_size = output_resolution::load(files.home);
+#endif
 #ifdef _WIN32
     renderer = renderer_preference::load(files.home);
 #endif
@@ -346,22 +352,33 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
 #ifdef _WIN32
     const bool renderer_selected = renderer_preference::driver(renderer) != nullptr;
     const bool renderer_set = renderer_preference::configure_child(environment, renderer);
-    const bool attach_environment = toast_set || (renderer_selected && renderer_set);
+#else
+    const bool renderer_selected = false, renderer_set = true;
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
+    const bool output_selected = output_resolution::use_child_environment(environment, output_size);
+    const bool output_set = output_resolution::configure_child(environment, output_size);
+#else
+    const bool output_selected = false, output_set = true;
+#endif
+    const bool attach_environment = toast_set || (renderer_selected && renderer_set) || (output_selected && output_set);
     const bool environment_attached = attach_environment &&
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
-    const bool can_start_game = !renderer_selected || (renderer_set && environment_attached);
-#else
-    if (toast_set) SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
-    const bool can_start_game = true;
-#endif
+    const bool renderer_ready = !renderer_selected || (renderer_set && environment_attached);
+    const bool output_ready = !output_selected || (output_set && environment_attached);
+    const bool can_start_game = renderer_ready && output_ready;
     if (can_start_game) game_process = SDL_CreateProcessWithProperties(props);
     if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
     if (log)
         SDL_CloseIO(log);
     if (!game_process) {
-        error_message = can_start_game ? "Cannot start the game. Reinstall Terra Diver Enhanced Edition." :
-            "Could not apply the renderer choice. Try again or select Auto in Graphics.";
+        if (!output_ready)
+            error_message = "Could not apply the output resolution. Try again or select Native in Graphics.";
+        else if (!renderer_ready)
+            error_message = "Could not apply the renderer choice. Try again or select Auto in Graphics.";
+        else
+            error_message = "Cannot start the game. Reinstall Terra Diver Enhanced Edition.";
         return;
     }
     active_replay = replay;

@@ -127,6 +127,9 @@ struct Wizard {
     bool next_extend = false;
     int rank_location = terra_rank::BottomLeft;
     int picture_scale = terra_picture::Fit;
+#if defined(_WIN32) || defined(__APPLE__)
+    int output_size = 0;
+#endif
 #ifdef _WIN32
     int renderer = 0;
 #endif
