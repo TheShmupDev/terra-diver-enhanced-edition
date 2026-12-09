@@ -10,6 +10,7 @@
 #include "../../setup/output_resolution.h"
 #include "input_delay.h"
 #include "window_size_runtime.inc"
+#include <optional>
 
 static void refresh_output_modes();
 
@@ -44,9 +45,54 @@ static bool try_mode(Mode mode) {
     return false;
 }
 
+struct ShortcutOrigin {
+    Mode mode = Windowed;
+    terra_window_size::Size client;
+    bool maximized = false;
+};
+
+static std::optional<ShortcutOrigin> shortcut_origin;
+
+static void toggle_fullscreen_shortcut() {
+    const auto now = current();
+    if (now != Fullscreen) {
+        const auto prior = ShortcutOrigin{now, now == Windowed ? terra_window_size::actual_size()
+                                                              : terra_window_size::Size{},
+                                         now == Windowed && bool(SDL_GetWindowFlags(g_win) & SDL_WINDOW_MAXIMIZED)};
+        if (!try_mode(Fullscreen)) return;
+        shortcut_origin = prior;
+        terra_window_size::suppress_programmatic_size();
+    } else {
+        // A session started already in Fullscreen has no temporary prior mode.
+        const auto prior = shortcut_origin.value_or(ShortcutOrigin{});
+        if (!try_mode(prior.mode)) return;
+        shortcut_origin.reset();
+        terra_window_size::suppress_programmatic_size();
+        if (prior.mode == Windowed) {
+            using namespace terra_window_size;
+            if (prior.maximized) {
+                if (!(SDL_GetWindowFlags(g_win) & SDL_WINDOW_MAXIMIZED)) SDL_MaximizeWindow(g_win);
+                SDL_SyncWindow(g_win);
+                window_now_windowed(false);
+            } else if (valid(prior.client) && actual_size() == prior.client) {
+                window_now_windowed(false);
+            } else if (valid(prior.client) && place_window(prior.client, work_area(g_win))) {
+                window_now_windowed(false);
+            } else {
+                // If the original monitor disappeared or shrank, keep the
+                // existing window-size safety rules instead of forcing it.
+                window_now_windowed(true);
+            }
+        }
+    }
+    refresh_output_modes();
+}
+
 void select(Mode mode) {
     const auto previous = current();
     if (!try_mode(mode)) return;
+    if (previous != mode) shortcut_origin.reset(); // A deliberate Graphics/F11 change overrides the temporary mode.
+
     if (previous != mode) {
         terra_window_size::suppress_programmatic_size();
         if (mode == Windowed) terra_window_size::window_now_windowed(true);
