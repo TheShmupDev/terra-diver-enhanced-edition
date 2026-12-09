@@ -144,10 +144,19 @@ static void draw_menu() {
         const float left = r.r.x + 43 * u;
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
-                                          (practise_options.boss ? " boss" : "") : menu_label(r.id);
+                                          (practise_options.boss ? " boss" : "") :
+                                 r.id == M_OUTPUT_MODE_ROW ? terra_output::label(output_mode_at(output_first + i))
+                                                           : menu_label(r.id);
         menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
-            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            if (r.id == M_OUTPUT_RESOLUTION) {
+                menu_text({r.r.x + r.r.w - 218 * u, r.r.y, 169 * u, r.r.h},
+                          terra_output::label(active_output_resolution), 17 * u, gold, true, UiAlign::Right);
+            }
+            if (r.id == M_OUTPUT_MODE_ROW && output_first + i == output_choice())
+                menu_text({r.r.x + r.r.w - 145 * u, r.r.y, 125 * u, r.r.h},
+                          "Current", 16 * u, gold, true, UiAlign::Right);
+            const bool sub = r.id == M_OUTPUT_RESOLUTION || r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;
@@ -183,7 +192,17 @@ static void draw_menu() {
     }
     if (!n) return;
     const auto& row = l.rows[g_menu_at];
-    const auto help = menu_help(row.id);
+    std::string help(menu_help(row.id));
+    if (settings_page == M_OUTPUT_RESOLUTION) {
+        const bool fallback = active_output_resolution != output_preference;
+        help = fallback ? terra_output::label(output_preference) + " unavailable here. Using Native."
+                        : "Render cap only. Your display mode stays unchanged.";
+        if (output_count() > output_visible_rows) {
+            menu_text(box(430, 49, 222, 17), std::to_string(output_first + 1) + "–" +
+                      std::to_string(output_first + n) + " of " + std::to_string(output_count()),
+                      13 * u, muted, false, UiAlign::Right);
+        }
+    }
     std::string keys = pad ? "D-pad / stick  ↑↓" : "↑↓ Move";
     if (row.control != Control::Action) keys += "     ←→ Change";
     else {

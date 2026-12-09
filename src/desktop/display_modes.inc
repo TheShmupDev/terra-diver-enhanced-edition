@@ -115,7 +115,8 @@ static void set_picture_filter(SDL_Texture* texture) {
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }
 
-static terra_output::Resolution active_output_resolution = terra_output::Resolution::Native;
+static setup::output_resolution::Mode output_preference, active_output_resolution;
+static setup::output_resolution::DisplayModes output_display;
 static std::filesystem::path output_profile_home() {
     // The launcher starts both games in the active profile, with --settings settings.ini.
     // A standalone game may opt in via its own existing launcher.ini but must not create
@@ -130,15 +131,15 @@ static std::filesystem::path output_profile_home() {
     return {};
 }
 
-static terra_output::Resolution configured_output_resolution() {
+static setup::output_resolution::Mode configured_output_resolution() {
     using namespace setup::output_resolution;
     if (const auto home = output_profile_home(); !home.empty()) {
         // A saved setting wins when a restarted engine inherits an earlier environment.
         const auto stored = setup::Preferences(home / "launcher.ini").get("display", "output_resolution", "");
-        if (stored == "native" || stored == "1080p") return terra_output::parse(stored);
+        if (!stored.empty()) return terra_output::parse_mode(stored);
     }
     const auto* value = SDL_getenv(env_key);
-    return terra_output::parse(value ? value : "");
+    return terra_output::parse_mode(value ? value : "");
 }
 
 static terra_output::Picture picture_layout(int width, int height, int dots, int lines, bool pal,
@@ -172,32 +173,49 @@ static bool set_vsync(int index) {
 
 #include "crt_display.inc"
 
-static int output_choice() {
-    return active_output_resolution == terra_output::Resolution::Cap1080p ? setup::output_resolution::HD1080
-                                                                        : setup::output_resolution::Native;
+static void resolve_output_choice() {
+    using namespace setup::output_resolution;
+    active_output_resolution = available(output_display, output_preference) ? output_preference : native_mode;
+    crt_dirty = true; // The normal GPU and CPU paths observe the next work size.
 }
 
-static void set_output_choice(int choice) {
+static void refresh_output_modes() {
+    output_display = setup::output_resolution::modes_for_window(g_win);
+    resolve_output_choice();
+}
+
+static int output_choice() {
+    const auto at = std::find(output_display.modes.begin(), output_display.modes.end(), active_output_resolution);
+    return at == output_display.modes.end() ? 0 : int(at - output_display.modes.begin()) + 1;
+}
+
+static setup::output_resolution::Mode output_mode_at(int index) {
+    return index > 0 && size_t(index) <= output_display.modes.size() ?
+        output_display.modes[size_t(index - 1)] : setup::output_resolution::native_mode;
+}
+
+static bool set_output_choice(setup::output_resolution::Mode choice) {
     using namespace setup::output_resolution;
-    if (choice == output_choice()) return;
+    if (!available(output_display, choice)) return false;
+    if (choice == output_preference) return true;
     const auto home = output_profile_home();
     if (!home.empty()) {
-        try { save(home, choice); }
+        try { save_mode(home, choice); }
         catch (const std::exception& error) {
             sat_note("Output resolution could not be saved: %s", error.what());
             host_notify("Output resolution could not be saved", "Check write access to the active profile.");
-            return; // The render path and selection keep the previous choice.
+            return false; // The render path and selection keep the previous choice.
         }
     }
-    active_output_resolution = choice == HD1080 ? terra_output::Resolution::Cap1080p
-                                                 : terra_output::Resolution::Native;
-    crt_dirty = true; // Both existing GPU and CPU render paths observe the next work size.
-    sat_note("Output resolution: %s%s", names[choice], home.empty() ? " (current session only)" : "");
+    output_preference = choice;
+    resolve_output_choice();
+    sat_note("Output resolution: %s%s", label(choice).c_str(), home.empty() ? " (current session only)" : "");
+    return true;
 }
 
-
 static void setup_display_modes() {
-    active_output_resolution = configured_output_resolution();
+    output_preference = configured_output_resolution();
+    refresh_output_modes();
     active_crt = terra_crt::from_setting(g_settings.get("display", "crt_filter"));
     picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
     terra_early_sprites = replay_lag_setting(configured_input_delay(g_settings));

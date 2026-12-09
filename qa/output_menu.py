@@ -9,7 +9,7 @@ import time
 
 from pad_fixture import build_pad
 
-ESC, ENTER, RIGHT, LEFT, DOWN = 41, 40, 79, 80, 81
+ESC, ENTER, RIGHT, LEFT, DOWN, UP = 41, 40, 79, 80, 81, 82
 STORED = "[display]\noutput_resolution = native\nrenderer = marker\n[online]\nboard_name = QA only\n"
 
 
@@ -23,6 +23,7 @@ def check(binary, media, arcade, size):
         settings = work / "settings.ini"
         settings.write_text("[display]\nvsync = off\ncrt_filter = off\npicture_scale = tv\n")
         log = work / "game.log"
+        display_fixture = work / "restrict-display"
         probe = work / "output.dylib"
         flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "sdl3"], text=True))
         subprocess.run(["cc", "-dynamiclib", "-undefined", "dynamic_lookup", *flags,
@@ -30,6 +31,7 @@ def check(binary, media, arcade, size):
         env = {**os.environ, "SDL_VIDEO_DRIVER": "dummy", "SDL_AUDIO_DRIVER": "dummy",
                "SDL_RENDER_DRIVER": "software", "TERRA_QA_CONTROLLERS": str(fifo),
                "TERRA_QA_OUTPUT_SIZE": size, "TERRA_OUTPUT_RESOLUTION": "1080p",
+               "TERRA_QA_DISPLAY_MODES": str(display_fixture),
                "DYLD_INSERT_LIBRARIES": f"{build_pad(work)}:{probe}", "HOME": str(work),
                "CFFIXED_USER_HOME": str(work)}
         medium = ["--unified-arcade", "--cartridge", media] if arcade else ["--cue", media, "--fast-drive"]
@@ -65,7 +67,7 @@ def check(binary, media, arcade, size):
                 assert "output_resolution" not in settings.read_text()
 
             def open_output():
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN)
+                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, ENTER)
 
             try:
                 game = subprocess.Popen(command, cwd=work, env=env, stderr=output, stdout=output)
@@ -74,43 +76,60 @@ def check(binary, media, arcade, size):
                 assert prefs.read_text() == STORED and "1920x1080 work canvas" not in contents()
                 open_output()
                 assert prefs.read_text() == STORED   # Entry is read-only, even with QA env override.
-                press(RIGHT)
-                expect_preset("1080p")
+                press(*([DOWN] * 5), ENTER)  # Distinct resolutions only; duplicate 1080p refresh collapses.
+                expect_preset("1920x1080")
                 if size == "3840x2160":
                     wait_for(lambda: "1920x1080 work canvas" in contents(), "live capped Off")
-                press(LEFT)
+                press(*([UP] * 5), ENTER)
                 expect_preset("native")
-                press(DOWN, RIGHT)
+                press(ESC, DOWN, RIGHT)
                 wait_for(lambda: "crt_filter = lottes-lite" in settings.read_text(), "existing neighboring CRT")
-                widths_native = "QA CRT texture 2880x2160" if size == "3840x2160" else "QA CRT texture 1440x1080"
-                wait_for(lambda: widths_native in contents(), "CRT at native")
-                press(81)  # VSync; do not change it.
-                press(41, ENTER, DOWN, DOWN)  # Return to Graphics; focus Output resolution again.
+                width_native = "QA CRT texture 2880x2160" if size == "3840x2160" else "QA CRT texture 1440x1080"
+                wait_for(lambda: width_native in contents(), "CRT at native")
+                press(UP, ENTER)
                 pad.write(bytes([ord("+"), 0, 0])); time.sleep(.3)
-                controller(14)  # D-pad Right
-                expect_preset("1080p")
-                if size == "3840x2160":
-                    wait_for(lambda: "QA CRT texture 1440x1080" in contents(), "CRT resized to cap")
-                controller(13)  # D-pad Left
-                expect_preset("native")
-                if size == "3840x2160":
-                    wait_for(lambda: contents().count(widths_native) >= 2, "CRT resized back to native")
+                controller(10)  # RB: one page, into the lower half of the scrollable list.
+                controller(10)  # Bottom is the real 320x240, not clamped to an HD minimum.
+                assert "output_resolution = native" in prefs.read_text()  # Focus, not implicit choice.
+                controller(0)
+                expect_preset("320x240")
+                wait_for(lambda: "320x240 work canvas" in contents(), "CRT low mode")
+                wait_for(lambda: "QA CRT texture 320x240" in contents(), "real low-mode texture")
+                native_count = contents().count(width_native)
+                display_fixture.write_text("1")
+                pad.write(bytes([ord("D"), 0, 0]))
+                wait_for(lambda: contents().count(width_native) > native_count, "missing display mode falls back")
+                expect_preset("320x240")  # Keep the saved preference for the original display.
+                low_count = contents().count("QA CRT texture 320x240")
+                display_fixture.unlink()
+                pad.write(bytes([ord("D"), 0, 0]))
+                wait_for(lambda: contents().count("QA CRT texture 320x240") > low_count, "stored low cap restored")
+                # Move one row up to 400x300, then simulate an unwritable preference destination.
                 previous = prefs.read_text()
                 prefs.unlink()
-                prefs.mkdir()  # A filesystem save failure, even when QA is running as an admin.
-                press(RIGHT)
+                prefs.mkdir()
+                controller(11); controller(0)
                 wait_for(lambda: "Output resolution could not be saved:" in contents(), "rollback message")
-                assert contents().count("Output resolution: 1080p") == 2, contents()
+                assert "Output resolution: 400x300" not in contents(), contents()
                 assert "QA desktop" not in contents() and contents().count("QA drawable") == 1
                 prefs.rmdir()
                 prefs.write_text(previous)
+                controller(11); controller(11); controller(0)  # From 400x300 focus to real 640x480.
+                expect_preset("640x480")
+                wait_for(lambda: "QA CRT texture 640x480" in contents(), "real 480p target")
+                native_count = contents().count(width_native)
+                display_fixture.write_text("0")
+                pad.write(bytes([ord("D"), 0, 0]))
+                wait_for(lambda: contents().count(width_native) > native_count, "empty display list")
+                expect_preset("640x480")
+                display_fixture.unlink()
             finally:
                 if game and game.poll() is None:
                     game.terminate()
                     game.wait(timeout=10)
         # New boot inherits the opposite preset from its environment. The launcher and game read the
         # active profile value, so restart/edition-switch isn't undone by a stale inherited environment.
-        prefs.write_text(STORED.replace("= native", "= 1080p"))
+        prefs.write_text(STORED.replace("= native", "= 1080p"))  # Legacy values remain valid; no rewrite on boot.
         reloaded = prefs.read_text()
         with log.open("wb") as output:
             game = subprocess.Popen(command, cwd=work, env={**env, "TERRA_OUTPUT_RESOLUTION": "native"},
@@ -124,7 +143,7 @@ def check(binary, media, arcade, size):
                 if game.poll() is None:
                     game.terminate()
                     game.wait(timeout=10)
-        print(f"{binary.name} {size}: live Native/1080p, CRT resizing, input, re-entry and rollback passed")
+        print(f"{binary.name} {size}: real-mode list, Native/1080p/320x240, CRT resize, hot display change, scroll and rollback passed")
 
 
 if __name__ == "__main__":

@@ -38,4 +38,15 @@ int main() {
     check(fit.work == Rect{240, 0, 1440, 1080} && fit.display == Rect{480, 0, 2880, 2160});
     const auto integer = picture(3840, 2160, 352, 224, false, Integer4x3, Resolution::Cap1080p);
     check(integer.work.h == 896 && integer.display.h == 1792);
+    const auto crt240 = picture(3840, 2160, 352, 224, false, Fit, ModeSize{320, 240});
+    check(crt240.work_width == 320 && crt240.work_height == 240);
+    check(crt240.work == Rect{0, 0, 320, 240} && crt240.display == Rect{480, 0, 2880, 2160});
+    const auto crt480 = picture(3840, 2160, 320, 240, false, Fit, ModeSize{640, 480});
+    check(crt480.work == Rect{0, 0, 640, 480} && crt480.display == crt240.display);
+    check(canvas(800, 600, ModeSize{1920, 1080}) == std::pair<int,int>{800, 450});
+    check(parse_mode("1080p") == full_hd && parse_mode("320x240") == ModeSize{320,240});
+    for (auto bad : {"", "native", "720p", "0x240", "-320x240", "320x", "320x240x1", "999999999999x240"})
+        check(parse_mode(bad) == native_mode);
+    check(distinct_modes({{640,480},{0,240},{320,240},{3840,2160},{640,480}}) ==
+          std::vector<ModeSize>{{3840,2160},{640,480},{320,240}});
 }

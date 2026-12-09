@@ -44,6 +44,12 @@ bool SDL_PollEvent(SDL_Event* event) {
             SDL_DetachVirtualJoystick(id[slot]);
             joystick[slot] = NULL;
             break;
+        case 'D': {
+            SDL_Event display = {0};
+            display.type = SDL_EVENT_WINDOW_DISPLAY_CHANGED;
+            SDL_PushEvent(&display);
+            break;
+        }
         case 'k': {
             SDL_Event key = {0};
             key.key.scancode = control;
