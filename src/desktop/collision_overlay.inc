@@ -1,6 +1,7 @@
 // Draw after the game texture (including its CRT treatment) and before the
 // pause UI. Neither the raw screenshot buffer nor the replay renderer changes.
 #include "collision_overlay.h"
+#include "hitbox_painter.h"
 #include <cmath>
 
 static constexpr auto collision_layout =
@@ -42,10 +43,26 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
     SDL_Rect previous{};
     if (was_clipped) SDL_GetRenderClipRect(g_ren, &previous);
     SDL_SetRenderClipRect(g_ren, &clip);
+    auto draw_shapes = [&](auto&& draw) {
+        registered(collision_layout, terra_preview_sprites, draw);
+        const auto& previous_q = completed_queries();
+        const auto& q = terra_preview_sprites || !previous_q.count ? active_queries() : previous_q;
+        if (q.tick == tick || (q.tick && q.tick + 1 == tick))
+            for (unsigned i = 0; i < q.count; ++i) draw(q.shapes[i]);
+    };
+    const auto style = terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key));
+    if (style != terra_hitboxes::Style::Wireframe) {
+        static terra_hitboxes::Painter painter;
+        painter.begin(g_ren, {cam, dst, sx, sy}, style);
+        draw_shapes([&](const Shape& v) { painter.paint(v); });
+        painter.flush();
+        SDL_SetRenderClipRect(g_ren, was_clipped ? &previous : nullptr);
+        return;
+    }
+
+    // The default keeps the original line rasterization and blending order.
     auto paint = [&](const Shape& v) {
-        static constexpr SDL_Color colors[] = {{95,255,137,240}, {255,210,64,227},
-                                               {91,224,255,240}, {255,82,151,245}};
-        const auto color = colors[static_cast<unsigned>(v.role)];
+        const auto color = terra_hitboxes::colors[static_cast<unsigned>(v.role)];
         SDL_SetRenderDrawColor(g_ren, color.r, color.g, color.b, color.a);
         if (v.kind == Kind::Box) {
             for (unsigned i = 0; i < 8; ++i) {
@@ -91,10 +108,6 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
             SDL_RenderLine(g_ren, p.x, p.y - arm, p.x, p.y + arm);
         }
     };
-    registered(collision_layout, terra_preview_sprites, paint);
-    const auto& previous_q = completed_queries();
-    const auto& q = terra_preview_sprites || !previous_q.count ? active_queries() : previous_q;
-    if (q.tick == tick || (q.tick && q.tick + 1 == tick))
-        for (unsigned i = 0; i < q.count; ++i) paint(q.shapes[i]);
+    draw_shapes(paint);
     SDL_SetRenderClipRect(g_ren, was_clipped ? &previous : nullptr);
 }
