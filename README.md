@@ -14,6 +14,12 @@ Terra Diver Enhanced Edition is a native PC port and recompilation of Terra Dive
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
+## Timing and scoring accuracy
+
+- **Arcade (ST-V):** Three complete runs with original scoring matched the cartridge's scoring awards, stage exits and credits timing. Some pictures still differ.
+- **Sega Saturn:** Three Stage 1 credits matched the disc's scores and gameplay timing. Longer tests still show timing or scoring differences.
+- Optional bomb scoring fixes deliberately change the original rules. [Test results and recordings](qa/FIDELITY.md#at-a-glance)
+
 ## Getting started
 
 Install the package for your platform and open the launcher. On Windows, you can keep the default install folder or choose a new or empty one.
@@ -36,7 +42,7 @@ Choose **日本語** under **Language** for Japanese setup, file import and Play
 1. Start with **Graphics → TV filter → Off**, then try the same stage or screen. Change one setting at a time.
 2. **Windows:** under **Graphics → Renderer**, **Auto** keeps the usual renderer, try **OpenGL** if you hear crackles or see stutter, or select **Direct3D 11** to compare. Close and relaunch the game after changing the renderer. Go back to **Auto** if OpenGL doesn’t help.
 3. To use a CRT filter, try **Lottes Lite** first, then **Lottes** or **Royale** if performance is smooth. On Windows, both **Direct3D 11** and **OpenGL** can run the filters on the GPU. If your driver does not support a filter, the game falls back to CPU filtering. With a compatible NVIDIA GPU, you can separately try **Graphics → NVIDIA Reflex → On** for input delay; it’s not a general fix for stutter.
-4. With a CRT filter on a 4K screen, try **Graphics → Output resolution → 1920x1080** if it’s listed. **Native** is the default. The list comes from the display you’re using, and an unavailable saved size falls back to Native. You can also change it in **Esc → Graphics → Output resolution** while playing. This caps the game’s rendering; it does not switch the monitor’s output mode or change the physical signal sent to a CRT.
+4. With a CRT filter on a 4K screen, try **Graphics → Fullscreen resolution → 1920x1080** if it’s listed. **Native** is the default. The list comes from the display you’re using, and an unavailable saved size falls back to Native. You can also change it in **Esc → Graphics → Fullscreen resolution** while playing in fullscreen. This caps the game’s rendering; it does not switch the monitor’s output mode or change the physical signal sent to a CRT.
 
 If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/terra-diver-enhanced-edition/issues/new) with your game version, edition (ST-V or Saturn), monitor resolution and refresh rate, renderer, CRT setting and stage or screen. [Website troubleshooting guide](https://shmupdev.com/games/terra-diver-enhanced-edition#troubleshooting)
 
@@ -50,7 +56,7 @@ Fresh profiles use **Fixed** bomb scoring in both Arcade and Sega Saturn. On the
 
 ## Play features
 
-- **Window size.** In **Graphics**, **Window size** offers **Custom** and **1x–10x** for windowed play. Presets that don’t fit the current display are greyed out. This is separate from **Output resolution**, which controls rendering.
+- **Window size.** In **Graphics**, **Window size** offers **Custom** and **1x–10x** for windowed play. Presets that don’t fit the current display are greyed out. This is separate from **Fullscreen resolution**, which controls rendering in fullscreen.
 
 - **Difficulty.** Choose a level from 1–8 on the launcher’s **Play** page, separately for Arcade and Saturn (normal is 4). The top-level Esc menu has Difficulty for the edition you're playing. Choose Restart to apply changes when you're ready to end the current run. Changes made in the original ST-V Game Assignments or Saturn Options appear in the new selector too.
 
@@ -62,6 +68,18 @@ Fresh profiles use **Fixed** bomb scoring in both Arcade and Sega Saturn. On the
   Under **Rank units**, **Percentage** is the default if you haven’t chosen a unit. It displays the raw rank (0–255) on a 0–100 scale, without a percent sign. **Absolute** displays the raw 0–255 value; if you’ve already selected Absolute, it stays selected. `RANK 100` in Percentage and `RANK 255` in Absolute mean the same maximum rank. Only the digits change, not game difficulty or the graph.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
+
+- **Hitbox visibility.** Open **HUD → Hitboxes**, turn **Visibility** on and choose **Filled** under **Style** for translucent colors. **F10** toggles the overlay during play. It is off by default and does not change collisions.
+
+  <img src="online/assets/terra-diver-filled-hitboxes.webp" width="480" alt="Filled hitboxes in Arcade Stage 1, with gold enemy areas, cyan shots and violet pickups.">
+
+  <sub>Filled hitboxes in Arcade Stage 1. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
+
+- **Next Extend.** In **HUD → Next Extend**, choose a free position. **EXT** shows the total score needed for your next extra life, not the points left to earn. It is off by default.
+
+  [<img src="online/assets/terra-diver-next-extend-detail.webp" width="216" alt="EXT 3000000 at the bottom right of the Arcade gameplay HUD.">](online/assets/terra-diver-next-extend.webp)
+
+  <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
 - **Fast Saturn loading.** On Sega Saturn, enable **Gameplay → Fast Saturn loading** in the launcher to shorten loading screens.
