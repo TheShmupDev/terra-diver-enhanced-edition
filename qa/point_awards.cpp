@@ -120,7 +120,76 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
                 l.arcade ? "Arcade":"Saturn");
 }
 
+static void verify_resident(const terra_collision::Layout& l, uint32_t routine, uint32_t pc) {
+    using namespace terra_points;
+    clear();
+    // Any active stage: these actors run in the resident image, not this overlay.
+    module = {"different-stage", 0x060e0000u, 0x10000u, 0x11111111, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 900);
+    const auto actor = l.enemy_pool;
+    const auto next = actor + actor_size;
+    auto spawn = [&](uint32_t a) {
+        st8(a, 0xe7);
+        st8(a + 0x91, 0x22);
+        st16(a + 0x92, 50);
+        st32(a + 4, routine);
+        st32(a + 0x34, 9 * 65536);
+    };
+    spawn(actor);
+    spawn(next);
+    configure(true, true);
+    assert(!value_for(module.crc, routine));
+    assert(!resident_value_for(!l.arcade, routine));
+    assert(resident_value_for(l.arcade, routine)->value == 1000);
+    std::vector<Mark> seen;
+    auto take = [&](const auto& m) { if (m.owner==actor || m.owner==next) seen.push_back(m); };
+    live_enemies(l,take);
+    assert(seen.size()==2 && seen[0].points==1000 && seen[0].world[0]==9*65536);
+    st32(actor+0x34,6*65536);
+    seen.clear();
+    live_enemies(l,take);
+    assert(seen.size()==2 && seen[0].world[0]==6*65536);
+    st16(actor+0x92,0);
+    st16(next+0x92,0);
+    SH2Context ctx{};
+    const uint32_t score = ctx.r[4] = l.arcade ? 0x060bda30 : 0x060c55b4;
+    ctx.r[13]=actor;
+    ctx.r[15]=0x060ffee0;
+    ctx.r[14]=0x103; // Actual native x3 web award tag.
+    ctx.r[12]=3000;
+    st32(ctx.r[15]+4,pc-2);
+    assert(!before_store(ctx,l).total_address);
+    st32(ctx.r[15]+4,pc);
+    st32(actor+4,routine-2); // A different actor at the same store is not classified.
+    assert(!before_store(ctx,l).total_address);
+    st32(actor+4,routine);
+    st32(score,500);
+    const auto before=before_store(ctx,l);
+    assert(before.mark.owner==actor && before.mark.world[0]==6*65536);
+    st32(score,3500);
+    after_store(before,l);
+    ctx.r[13]=next; // Independent targets can score in one web release/update.
+    const auto other=before_store(ctx,l);
+    st32(score,6500);
+    after_store(other,l);
+    after_store(other,l);
+    seen.clear();
+    awards(l,take);
+    assert(seen.size()==2 && seen[0].points==3000 && seen[1].points==3000 &&
+           seen[0].multiplier_numerator==3 && seen[1].multiplier_numerator==3);
+    seen.clear();
+    live_enemies(l,take);
+    assert(seen.empty());
+    st8(actor,0); st8(next,0);
+}
+
 int main() {
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
+    verify_resident(terra_collision::arcade, 0x060387e8, 0x06038a14);
+    verify_resident(terra_collision::arcade, 0x060398d0, 0x06039cb4);
+    verify_resident(terra_collision::saturn, 0x0603c2b4, 0x0603c4e0);
+    verify_resident(terra_collision::saturn, 0x0603d39c, 0x0603d780);
+    std::puts("Both editions: verified resident values, moving and independent web-award ownership.");
 }

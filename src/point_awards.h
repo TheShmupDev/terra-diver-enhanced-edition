@@ -15,6 +15,7 @@ struct Mark {
 };
 struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
+struct ResidentBase { bool arcade; uint32_t routine, return_pc, value; };
 #include "point_base_catalog.inc"
 
 inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
@@ -52,6 +53,11 @@ inline const Base* value_for(uint32_t module, uint32_t routine) {
         if (row.module == module && row.routine == routine) return &row;
     return nullptr;
 }
+inline const ResidentBase* resident_value_for(bool arcade, uint32_t routine) {
+    for (const auto& row : resident_bases)
+        if (row.arcade == arcade && row.routine == routine) return &row;
+    return nullptr;
+}
 inline bool death_site(uint32_t module, uint32_t return_pc) {
     for (const auto& row : death_sites)
         if (row.module == module && row.return_pc == return_pc) return true;
@@ -71,8 +77,11 @@ void live_enemies(const terra_collision::Layout& l, Emit emit) {
     for (unsigned i = 0; i < enemy_slots; ++i) {
         const auto actor = l.enemy_pool + i*actor_size;
         if (!live_slot(l, actor) || !ld8(actor + 0x91) || int16_t(ld16(actor + 0x92)) <= 0) continue;
-        const auto* value = value_for(module, ld32(actor + 4));
-        if (value) emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
+        const auto routine = ld32(actor + 4);
+        if (const auto* value = value_for(module, routine))
+            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
+        else if (const auto* value = resident_value_for(l.arcade, routine))
+            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
     }
 }
 
@@ -107,7 +116,12 @@ inline BeforeStore before_store(const SH2Context& c, const terra_collision::Layo
     // Original code saves the actor caller PR above MACL. Live PR may
     // change in the extend/SFX callbacks after the first player store.
     const auto module = active_stage();
-    if (!module || !death_site(module, ld32(c.r[15] + 4))) return {};
+    const auto return_pc = ld32(c.r[15] + 4);
+    if (!module) return {};
+    if (!death_site(module, return_pc)) {
+        const auto* value = resident_value_for(l.arcade, ld32(actor + 4));
+        if (!value || value->return_pc != return_pc) return {};
+    }
     const auto tick = ld32(l.tick);
     on_combat_tick(module, tick);
     const auto factor = native_factor(c.r[14]);

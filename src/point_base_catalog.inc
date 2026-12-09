@@ -165,3 +165,9 @@ inline constexpr DeathSite death_sites[] = {
     {0x02ACB667u, 0x060E6F14u}, // STG_S
     {0x02ACB667u, 0x060E796Eu}, // STG_S
 };
+inline constexpr ResidentBase resident_bases[] = {
+    {true, 0x060387E8u, 0x06038A14u, 1000u},
+    {true, 0x060398D0u, 0x06039CB4u, 1000u},
+    {false, 0x0603C2B4u, 0x0603C4E0u, 1000u},
+    {false, 0x0603D39Cu, 0x0603D780u, 1000u},
+};

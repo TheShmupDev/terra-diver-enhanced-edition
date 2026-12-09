@@ -67,3 +67,24 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
 print("};\ninline constexpr DeathSite death_sites[] = {")
 for crc, addr, mod in sorted(set(kills), key=lambda x:(x[2],x[1])): print(f"    {{0x{crc}u, 0x{addr:08X}u}}, // {mod}")
 print("};")
+
+# Common actors live in the unevicted main image, not any stage overlay.
+# Only independently identified, lethal-only entries belong here. Match the
+# actor callback and caller PC together, not any award from the resident image.
+resident = (
+ (True, "p_stv_011.cpp", "06026F26", 0x060387E8, 0x06038A14, 1000),
+ (True, "p_stv_011.cpp", "06026F26", 0x060398D0, 0x06039CB4, 1000),
+ (False, "p_soq_149.cpp", "0602A246", 0x0603C2B4, 0x0603C4E0, 1000),
+ (False, "p_soq_151.cpp", "0602A246", 0x0603D39C, 0x0603D780, 1000),
+)
+print("inline constexpr ResidentBase resident_bases[] = {")
+for arcade, file, award, entry, pc, literal in resident:
+ text = (Path(sys.argv[1 if arcade else 2]) / file).read_text()
+ func = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", text, re.M|re.S)[1]
+ call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",func,re.M)
+ prior = func[:call.start()].splitlines()[-14:]
+ assert any("cmp/eq #-1,r0" in x for x in prior), (file,entry)
+ assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (file,entry)
+ assert next(x for x in reversed(prior) if " c.r[5] " in x).find(f"c.r[5] = 0x{literal:X}u;") != -1
+ print(f"    {{{str(arcade).lower()}, 0x{entry:08X}u, 0x{pc:08X}u, {literal}u}},")
+print("};")
