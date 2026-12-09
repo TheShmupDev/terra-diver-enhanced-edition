@@ -9,7 +9,8 @@ Var FolderError
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest"
 Name "${APP_NAME}"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\${APP_NAME}"
+; Leave unset until .onInit so an explicit /D is never mistaken for a default.
+InstallDir ""
 SetCompressor /SOLID lzma
 !define MUI_ICON "${PAYLOAD}/TerraDiver.ico"
 !define MUI_HEADERIMAGE
@@ -39,7 +40,9 @@ Function .onInit
       Abort
     ${EndIf}
     StrCpy $StageOnly "1"
-    ${If} $INSTDIR == "$LOCALAPPDATA\${APP_NAME}"
+    ${If} $INSTDIR == ""
+    ${OrIf} $INSTDIR == "$LOCALAPPDATA\${APP_NAME}"
+    ${OrIf} $INSTDIR == "$PROFILE\Games\${APP_NAME}"
       SetErrorLevel 2
       Abort
     ${EndIf}
@@ -49,12 +52,17 @@ Function .onInit
   ${If} $0 != ""
     GetFullPathName $RegisteredInstall "$0"
   ${EndIf}
-  ; /D is already in $INSTDIR if the caller specified a different location.
-  ${If} $INSTDIR == "$LOCALAPPDATA\${APP_NAME}"
+  ; /D is already in $INSTDIR when supplied. Only suggest a folder if absent.
+  ${If} $INSTDIR == ""
     ${If} $RegisteredInstall != ""
       StrCpy $INSTDIR "$RegisteredInstall"
+    ${ElseIf} ${FileExists} "$LOCALAPPDATA\${APP_NAME}\Uninstall.exe"
+    ${AndIf} ${FileExists} "$LOCALAPPDATA\${APP_NAME}\${APP_NAME}.exe"
+      StrCpy $INSTDIR "$LOCALAPPDATA\${APP_NAME}"
     ${ElseIf} ${FileExists} "$LOCALAPPDATA\Terra Diver Playtest\Uninstall.exe"
       StrCpy $INSTDIR "$LOCALAPPDATA\Terra Diver Playtest"
+    ${Else}
+      StrCpy $INSTDIR "$PROFILE\Games\${APP_NAME}"
     ${EndIf}
   ${EndIf}
 FunctionEnd
