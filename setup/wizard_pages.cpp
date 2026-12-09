@@ -403,14 +403,13 @@ void Wizard::game_settings_page() {
     if (play_edition) {
         const bool arcade = *play_edition == Game::Arcade;
         const auto key = terra_difficulty::key(arcade);
-        const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
-        const unsigned level = saved ? saved : terra_difficulty::normal;
-        const unsigned reference = arcade ? 4u : 5u;
+        const unsigned level = terra_difficulty::configured(preferences.get("game", key, ""), arcade);
+        const unsigned reference = terra_difficulty::application_default(arcade);
         ImGui::TextUnformatted(arcade ? tr("Difficulty · Arcade (ST-V)", "難易度：アーケード版")
                                      : tr("Difficulty · Sega Saturn", "難易度：セガサターン版"));
         ImGui::SameLine(0, 16.f);
         ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
-                                               : tr("5 · Arcade equivalent", "5：アーケードの標準に相当"));
+                                               : tr("5 · Default (Arcade equivalent)", "5：標準（アーケードの標準に相当）"));
         constexpr float segment_gap = 4.f;
         const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
                       segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);

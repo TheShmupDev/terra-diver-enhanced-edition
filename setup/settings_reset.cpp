@@ -89,12 +89,11 @@ std::string without_overrides(const std::string& text, bool launcher) {
         written = true;
         if (!output.empty() && output.back() != '\n') output += nl;
         if (!section_exists) output += std::string(game ? "[game]" : "[audio]") + nl;
-        // The unset difficulty defers to the original game's NVRAM, not its
-        // factory difficulty. Explicitly set Normal without touching those saves.
         if (game) {
-            const auto normal = std::to_string(terra_difficulty::normal);
-            output += std::string(terra_difficulty::key(true)) + " = " + normal + nl +
-                      terra_difficulty::key(false) + " = " + normal + nl;
+            // Reset both editions to their app defaults without touching guest saves.
+            for (const bool arcade : {true, false})
+                output += std::string(terra_difficulty::key(arcade)) + " = " +
+                          std::to_string(terra_difficulty::application_default(arcade)) + nl;
         } else {
             // Use the launcher's initial master volume for both readers.
             output += std::string(terra_audio::master.key) + " = " +

@@ -30,7 +30,8 @@ static std::string menu_help(MenuId id) {
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
     case M_DIFFICULTY: return terra_difficulty::pending_level ?
         "Restart to apply. The current run keeps its difficulty." :
-        "Original game difficulty. Level 4 is the default.";
+        (roster::arcade ? "Original game difficulty. Level 4 is the default." :
+         "Level 5 is the default and matches Arcade level 4. Saturn's original Normal is level 4.");
     case M_NEXT_EXTEND: return extend_conflict() ?
         "Hidden: move Rank or choose another spot." : "Show the score for the next extra life. Active slots can't be shared.";
     case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";

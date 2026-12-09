@@ -40,13 +40,22 @@ static void load(const Settings& settings) {
     using namespace terra_replay;
     can_persist = !g_cfg.headless && !g_settings_path.empty() && mode != Mode::Play;
     if (mode == Mode::Play) boot_level = tape.difficulty;
-    else if (!g_cfg.resume && g_cfg.state_in.empty()) boot_level = parse(settings.get("game", key(roster::arcade)));
+    else if (!g_cfg.resume && g_cfg.state_in.empty()) {
+        const auto saved = settings.get("game", key(roster::arcade));
+        // Arcade's unset legacy path still respects native cabinet assignments.
+        boot_level = roster::arcade ? parse(saved) : configured(saved, false);
+    }
     active_level = boot_level;
-    if (mode == Mode::Record && boot_level != normal)
+    // Keep the legacy Arcade header convention. New Saturn tapes always
+    // record their boot level, including an explicit original Normal (4).
+    if (mode == Mode::Record && boot_level && (!roster::arcade || boot_level != native_normal))
         tape.difficulty = uint8_t(boot_level);
 }
 
-static unsigned selected() { return pending_level ? pending_level : active_level ? active_level : normal; }
+static unsigned selected() {
+    return pending_level ? pending_level : active_level ? active_level :
+        (terra_replay::mode == terra_replay::Mode::Play ? native_normal : application_default(roster::arcade));
+}
 
 static void choose(unsigned level) {
     if (!store(level)) {
