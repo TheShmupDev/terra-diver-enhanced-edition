@@ -65,7 +65,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
   <sub>Filled hitboxes in Arcade Stage 1. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
-- **Point Display.** In **HUD → Point Display**, show supported enemies’ base points, points earned on defeat, or how many points a bomb is worth right now. Defeat points pulse mint, fade out, and spread apart when there’s room. They can show a verified multiplier, for example `+5k (1/2)`. Values above 1,000 use exact k notation. The three options are off by default; zero and unknown values are hidden.
+- **Point Display.** In **HUD → Point Display**, show supported enemies’ base points, points earned on defeat, or how many points a bomb is worth right now. Defeat points pulse mint, fade out, and spread apart when there’s room. They can show a verified multiplier, for example `+5k (1/2)`. Enemy points at 1,000 or more and bomb points above 1,000 use exact k notation. The three options are off by default; zero and unknown values are hidden.
 
 - **Next Extend.** In **HUD → Next Extend**, choose a position that Rank isn't using. **EXT** shows the total score needed for your next extra life, not the points left. It is off by default.
 

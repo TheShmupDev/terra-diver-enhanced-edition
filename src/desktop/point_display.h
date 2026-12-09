@@ -18,10 +18,12 @@ inline constexpr char awarded_label[] = "Points earned on defeat";
 inline constexpr bool has_visible_points(uint32_t value) { return value != 0; }
 // The numerator/denominator describe the verified native branch, not an
 // inferred ratio of displayed scores. Omitting a factor is intentional.
-inline int point_label(char* out, std::size_t size, uint32_t value, bool award,
+enum class LabelKind { enemy_base, defeat, bomb };
+inline int point_label(char* out, std::size_t size, uint32_t value, LabelKind kind,
                        unsigned numerator = 0, unsigned denominator = 0) {
+    const bool award = kind == LabelKind::defeat;
     char points[16];
-    if (value <= 1000) {
+    if (value < 1000 || (value == 1000 && kind == LabelKind::bomb)) {
         std::snprintf(points, sizeof points, "%u", value);
     } else {
         const unsigned whole = value / 1000;

@@ -4,29 +4,36 @@
 
 int main() {
     using terra_point_display::point_label;
+    using Kind = terra_point_display::LabelKind;
     char label[28];
-    auto check = [&](uint32_t points, bool award, unsigned num, unsigned den, std::string_view expected) {
-        assert(point_label(label, sizeof label, points, award, num, den) == int(expected.size()));
+    auto check = [&](uint32_t points, Kind kind, unsigned num, unsigned den, std::string_view expected) {
+        assert(point_label(label, sizeof label, points, kind, num, den) == int(expected.size()));
         assert(expected == label);
     };
-    check(5000, false, 1, 2, "5k");
-    check(0, false, 0, 0, "0");
-    check(1000, false, 0, 0, "1000");
-    check(1001, false, 0, 0, "1.001k");
-    check(1020, false, 0, 0, "1.02k");
-    check(655371, false, 0, 0, "655.371k");
-    check(UINT32_MAX, true, 125, 4, "+4294967.295k (125/4)");
-    check(5000, true, 1, 2, "+5k (1/2)");
-    check(2500, true, 1, 4, "+2.5k (1/4)");
-    check(10000, true, 1, 1, "+10k (1)");
-    check(20000, true, 2, 1, "+20k (2)");
-    check(30000, true, 3, 1, "+30k (3)");
-    check(40000, true, 4, 1, "+40k (4)");
-    check(0, true, 1, 2, "+0 (1/2)");
+    check(5000, Kind::enemy_base, 1, 2, "5k");
+    check(0, Kind::enemy_base, 0, 0, "0");
+    check(999, Kind::enemy_base, 0, 0, "999");
+    check(1000, Kind::enemy_base, 0, 0, "1k");
+    check(1000, Kind::defeat, 2, 1, "+1k (2)");
+    check(1000, Kind::defeat, 1, 4, "+1k (1/4)");
+    check(1000, Kind::defeat, 0, 0, "+1k");
+    check(1000, Kind::bomb, 0, 0, "1000");
+    check(1001, Kind::bomb, 0, 0, "1.001k");
+    check(1001, Kind::enemy_base, 0, 0, "1.001k");
+    check(1020, Kind::enemy_base, 0, 0, "1.02k");
+    check(655371, Kind::enemy_base, 0, 0, "655.371k");
+    check(UINT32_MAX, Kind::defeat, 125, 4, "+4294967.295k (125/4)");
+    check(5000, Kind::defeat, 1, 2, "+5k (1/2)");
+    check(2500, Kind::defeat, 1, 4, "+2.5k (1/4)");
+    check(10000, Kind::defeat, 1, 1, "+10k (1)");
+    check(20000, Kind::defeat, 2, 1, "+20k (2)");
+    check(30000, Kind::defeat, 3, 1, "+30k (3)");
+    check(40000, Kind::defeat, 4, 1, "+40k (4)");
+    check(0, Kind::defeat, 1, 2, "+0 (1/2)");
     static_assert(!terra_point_display::has_visible_points(0));
     static_assert(terra_point_display::has_visible_points(1));
-    check(1250, true, 0, 0, "+1.25k");
-    check(1250, true, 3, 0, "+1.25k");
+    check(1250, Kind::defeat, 0, 0, "+1.25k");
+    check(1250, Kind::defeat, 3, 0, "+1.25k");
     using terra_point_display::award_ink;
     using terra_point_display::award_pulse;
     const auto seafoam = award_ink(0xffffff, award_pulse(52));

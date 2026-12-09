@@ -102,10 +102,11 @@ static void draw(const SDL_FRect& dst, bool playing) {
             has_auxiliary = true;
         }
     }
-    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
+    auto label = [&](const SDL_FPoint& p, uint32_t value, LabelKind kind, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
         if (!has_visible_points(value)) return;
+        const bool plus = kind == LabelKind::defeat;
         char text[28];
-        const int length = point_label(text, sizeof text, value, plus, num, den);
+        const int length = point_label(text, sizeof text, value, kind, num, den);
         if (length <= 0 || length >= int(sizeof text)) return;
         const float x = std::floor(p.x) - length * 4, y = std::floor(p.y) - (plus ? 4 : 13);
         if (y + 8 <= 0) return;
@@ -142,7 +143,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         terra_points::live_enemies(collision_layout, [&](const auto& mark) {
             SDL_FPoint p;
             if (painted < 64 && has_visible_points(mark.points) && project(mark.world, p)) {
-                label(p, mark.points, false);
+                label(p, mark.points, LabelKind::enemy_base);
                 ++painted;
             }
         });
@@ -152,7 +153,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         terra_pickup_points::visible(collision_layout, [&](const auto& mark) {
             SDL_FPoint p;
             if (painted < 48 && has_visible_points(mark.points) && project(mark.world, p)) {
-                label(p, mark.points, false);
+                label(p, mark.points, LabelKind::bomb);
                 ++painted;
             }
         });
@@ -170,7 +171,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
                 --popup_count;
             }
             char text[28];
-            const int length = point_label(text, sizeof text, mark.points, true,
+            const int length = point_label(text, sizeof text, mark.points, LabelKind::defeat,
                                            mark.multiplier_numerator, mark.multiplier_denominator);
             if (length <= 0 || length >= int(sizeof text)) return;
             std::array<AwardBox, popups.size()> occupied;
@@ -183,7 +184,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
             const auto& popup = popups[i];
             const uint32_t age = tick - popup.start;
             const SDL_FPoint anchor{float(popup.box.x) + popup.box.w * .5f, float(popup.box.y) + 4.f};
-            label(anchor, popup.value, true, popup.numerator, popup.denominator,
+            label(anchor, popup.value, LabelKind::defeat, popup.numerator, popup.denominator,
                   award_pulse(age), award_opacity(age));
         }
     }
