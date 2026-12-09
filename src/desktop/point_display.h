@@ -20,11 +20,25 @@ inline constexpr bool has_visible_points(uint32_t value) { return value != 0; }
 // inferred ratio of displayed scores. Omitting a factor is intentional.
 inline int point_label(char* out, std::size_t size, uint32_t value, bool award,
                        unsigned numerator = 0, unsigned denominator = 0) {
-    if (!award) return std::snprintf(out, size, "%u", value);
-    if (!numerator || !denominator) return std::snprintf(out, size, "+%u", value);
+    char points[16];
+    if (value <= 1000) {
+        std::snprintf(points, sizeof points, "%u", value);
+    } else {
+        const unsigned whole = value / 1000;
+        unsigned fraction = value % 1000;
+        if (fraction == 0) {
+            std::snprintf(points, sizeof points, "%uk", whole);
+        } else {
+            int digits = 3;
+            while (fraction % 10 == 0) { fraction /= 10; --digits; }
+            std::snprintf(points, sizeof points, "%u.%0*uk", whole, digits, fraction);
+        }
+    }
+    if (!award) return std::snprintf(out, size, "%s", points);
+    if (!numerator || !denominator) return std::snprintf(out, size, "+%s", points);
     if (denominator == 1)
-        return std::snprintf(out, size, "+%u (%u)", value, numerator);
-    return std::snprintf(out, size, "+%u (%u/%u)", value, numerator, denominator);
+        return std::snprintf(out, size, "+%s (%u)", points, numerator);
+    return std::snprintf(out, size, "+%s (%u/%u)", points, numerator, denominator);
 }
 
 // One gentle, local highlight at birth. The glyph is always opaque and
@@ -99,13 +113,17 @@ inline AwardBox place_award(AwardBox wanted, int viewport_w, int viewport_h,
     return best;
 }
 
-// Four compact 8x8 fallback glyphs. Only punctuation can use these marks;
+// Compact 8x8 fallback glyphs for symbols and the thousands suffix;
 // the score digits always come from the active native HUD.
-inline constexpr char punctuation[] = "+()/";
+inline constexpr char auxiliary[] = "+()/.k";
+inline constexpr std::size_t auxiliary_count = sizeof auxiliary - 1;
 inline constexpr uint8_t fallback[][8] = {
     {0, 0, 0x10, 0x10, 0x78, 0x10, 0x10, 0},
     {0, 0x08, 0x10, 0x10, 0x10, 0x10, 0x08, 0},
     {0, 0x20, 0x10, 0x10, 0x10, 0x10, 0x20, 0},
     {0, 0x04, 0x08, 0x08, 0x10, 0x20, 0x20, 0},
+    {0, 0, 0, 0, 0, 0, 0x18, 0x18}, // Period.
+    {0, 0x40, 0x40, 0x48, 0x50, 0x60, 0x50, 0x48}, // Lowercase k.
 };
+static_assert(sizeof fallback / sizeof fallback[0] == auxiliary_count);
 } // namespace terra_point_display

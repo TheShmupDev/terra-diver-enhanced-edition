@@ -90,16 +90,16 @@ static void draw(const SDL_FRect& dst, bool playing) {
         for (const int i : {0, 1, 2, 0, 2, 3}) indices.push_back(start + i);
     };
     // Match the native HUD atlas signature used by hud_text.inc before
-    // caching punctuation. Never read an unrelated scene's tile as a glyph.
-    static std::array<std::array<uint8_t, 32>, 4> original_punctuation{};
-    static bool has_punctuation = false;
-    if (awarded_enabled && !has_punctuation) {
+    // caching auxiliary glyphs. Never read an unrelated scene's tile as a glyph.
+    static std::array<std::array<uint8_t, 32>, auxiliary_count> original_auxiliary{};
+    static bool has_auxiliary = false;
+    if (!has_auxiliary) {
         const auto* first_char = g_vdp2_vram + 0x74000 + unsigned(' ') * 32;
         if (sh2_crc32(first_char, 95 * 32) == 0x17b62c08) {
-            for (unsigned i = 0; i < original_punctuation.size(); ++i)
-                std::copy_n(g_vdp2_vram + 0x74000 + unsigned(punctuation[i]) * 32, 32,
-                            original_punctuation[i].begin());
-            has_punctuation = true;
+            for (unsigned i = 0; i < original_auxiliary.size(); ++i)
+                std::copy_n(g_vdp2_vram + 0x74000 + unsigned(auxiliary[i]) * 32, 32,
+                            original_auxiliary[i].begin());
+            has_auxiliary = true;
         }
     }
     auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
@@ -112,18 +112,18 @@ static void draw(const SDL_FRect& dst, bool playing) {
         for (int i = 0; i < length; ++i) {
             const char ch = text[i];
             if (ch == ' ') continue;
-            const auto punct = std::find(punctuation, punctuation + 4, ch) - punctuation;
+            const auto extra = std::size_t(std::find(auxiliary, auxiliary + auxiliary_count, ch) - auxiliary);
             const uint8_t* tile = nullptr;
-            if (punct == 4) {
+            if (extra == auxiliary_count) {
                 if (ch < '0' || ch > '9') continue;
                 tile = g_vdp2_vram + 0x74000 + unsigned(ch) * 32;
-            } else if (has_punctuation) {
-                const auto& cached = original_punctuation[punct];
+            } else if (has_auxiliary) {
+                const auto& cached = original_auxiliary[extra];
                 if (std::any_of(cached.begin(), cached.end(), [](auto v) { return v != 0; })) tile = cached.data();
             }
             for (int yy = 0; yy < 8; ++yy) {
                 auto ink_at = [&](int xx) -> unsigned {
-                    if (!tile) return (fallback[punct][yy] & (0x80u >> xx)) ? 10 : 0;
+                    if (!tile) return (fallback[extra][yy] & (0x80u >> xx)) ? 10 : 0;
                     return (tile[yy * 4 + xx / 2] >> ((xx & 1) ? 0 : 4)) & 15;
                 };
                 for (int xx = 0; xx < 8;) {
