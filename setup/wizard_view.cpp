@@ -53,7 +53,7 @@ static bool upgrade_button(const char* label) {
 
 static void changelog(const char* label, const std::vector<std::string>& notes) {
     if (notes.empty()) return;
-    if (ImGui::SmallButton(label)) ImGui::OpenPopup(label);
+    if (ImGui::Button(label)) ImGui::OpenPopup(label);
     if (ImGui::BeginPopup(label)) {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.f);
         for (const auto& line : notes) ImGui::BulletText("%s", line.c_str());
@@ -91,11 +91,27 @@ void Wizard::update_controls(bool other_work) {
         ImGui::EndChild();
         ImGui::PopStyleVar();
         ImGui::PopStyleColor(2);
-    } else if (page == Page::Files && !choosing_path) {
-        changelog("What's new in this version", update.installed_notes);
-        if (update.state == State::Checking) body_text("Checking for updates…", muted);
-        if (update.state == State::Current) body_text(std::string("Version ") + terra_version + " is up to date.", muted);
-        if (update.state == State::Failed) {
+    } else if (!choosing_path) {
+        // Healthy status and release notes share the language row; avoid
+        // stacking three toolbar rows above first-run or returning Files.
+        const bool has_notes = !update.installed_notes.empty();
+        const auto version = std::string(terra_version);
+        const auto label = std::string(tr("What's new", "更新内容")) + " · " + version;
+        const float width = ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2;
+        if (has_notes) {
+            if (const float x = ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - width;
+                x + ImGui::GetWindowPos().x > ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x)
+                ImGui::SameLine(x);
+            changelog(label.c_str(), update.installed_notes);
+            if (update.state == State::Current && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+                ImGui::SetTooltip("%s", tr("You're up to date.", "最新版です。"));
+        }
+        if (page == Page::Files && update.state == State::Current && !has_notes) {
+            ImGui::SameLine();
+            body_text(std::string(tr("Version ", "バージョン ")) + version + tr(" is up to date.", "（最新）"), muted);
+        }
+        if (page == Page::Files && update.state == State::Checking) body_text(tr("Checking for updates…", "更新を確認中…"), muted);
+        if (page == Page::Files && update.state == State::Failed) {
             body_text(update.message, muted);
             if (button("Check again")) update.check();
         }
@@ -107,7 +123,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
     const float margin = std::max(20.f, (viewport->WorkSize.x - 790.f) / 2);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 18.f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 12.f});
     ImGui::Begin("###setup", nullptr, ImGuiWindowFlags_NoDecoration |
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
@@ -135,12 +151,15 @@ void Wizard::draw(SDL_Texture* logo) {
                                page == Page::Ready && !entry ? tr("Select edition", "バージョンを選択") :
                                tr("Launcher", "ランチャー"), show_exit,
                                "https://shmupdev.com/games/terra-diver-enhanced-edition",
-                               tr("Exit", "終了"), tr("Official website", "公式サイト")))
+                               tr("Exit", "終了"), tr("Official website", "公式サイト"), first_setup ? 80.f : 70.f))
         quit_requested = true;
     ImGui::BeginDisabled(busy || entry);
     static const char* locales[] = {"English", "日本語"};
     int locale = launcher_japanese;
-    ImGui::SetNextItemWidth(135);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(tr("Language", "表示言語"));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(138);
     if (ImGui::Combo("##launcher-language", &locale, locales, 2)) {
         try {
             Preferences launcher(files.home / "launcher.ini");
@@ -152,13 +171,11 @@ void Wizard::draw(SDL_Texture* logo) {
             error_message = launcher_japanese ? "表示言語の設定を保存できませんでした。" : e.what();
         }
     }
-    ImGui::SameLine();
-    ImGui::TextUnformatted(tr("Launcher language", "ランチャーの表示言語"));
     ImGui::EndDisabled();
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
-    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::GameSettings, tr("Game settings", "ゲーム設定")}, {Page::Controls, tr("Controls", "操作")},
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::GameSettings, tr("Gameplay", "ゲーム設定")}, {Page::Controls, tr("Controls", "操作")},
                             {Page::Graphics, tr("Graphics", "画面")}, {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"},
                             {Page::Replays, tr("Replays", "リプレイ")}, {Page::Files, tr("Files", "ファイル")}};
     std::vector<Page> available;
@@ -202,7 +219,7 @@ void Wizard::draw(SDL_Texture* logo) {
     if (destination != page && save_options()) {
         show_page(destination);
     }
-    ImGui::Dummy({0, 5});
+    if (!first_setup && !entry) ImGui::Separator();
     ImGui::PushID(choosing_path ? 101 : static_cast<int>(page));
     ImGui::BeginChild("content", {0, -ImGui::GetFrameHeightWithSpacing()}, ImGuiChildFlags_NavFlattened);
     if (focus_content) {

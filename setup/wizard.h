@@ -204,7 +204,8 @@ struct Wizard {
     void hud_page();
     void ready_page();
     void game_settings_page();
-    void play_arcade_button();
+    std::optional<Game> focus_file_edition;
+    std::optional<Game> play_edition; // launcher-only choice; never changes game settings
     void draw(SDL_Texture* logo);
 };
 } // namespace setup

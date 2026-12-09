@@ -60,15 +60,15 @@ void Wizard::files_leaderboard_setup() {
     if (!offer && !needs_link) return;
 
     ImGui::Spacing();
-    body_text("Join the leaderboard", accent);
+    if (!ImGui::CollapsingHeader(tr("Optional: Join the leaderboard", "任意：ランキングに参加"))) return;
     if (offer) {
-        body_text("Share eligible scores and their replays publicly under your pilot name. This is optional.", muted);
-        if (button("Opt in to score and replay sharing")) {
+        body_text(tr("Share eligible scores and replays publicly under your pilot name.", "名前、スコア、リプレイが公開されます。"), muted);
+        if (button(tr("Share scores and replays", "スコアとリプレイを公開する"))) {
             const auto name = preferences.leaderboard_name();
             save_score_choice(true, name.empty() ? suggest_pilot() : name);
         }
         ImGui::SameLine();
-        if (button("Skip for now")) {
+        if (button(tr("Skip for now", "今はしない"))) {
             save_preference("online", "leaderboard_onboarding", "skipped");
         }
     } else {
@@ -87,10 +87,18 @@ void Wizard::files_page() {
     }
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
-    body_text(fresh ? tr("Choose Arcade (ST-V) or Sega Saturn. You only need files for one.",
-                         "アーケード版（ST-V）かセガサターン版を選んでください。どちらか一方で遊べます。")
-                    : tr("Your game files", "お持ちのゲームデータ"), accent);
-    ImGui::Spacing();
+    if (fresh) {
+        body_text(tr("Choose Arcade (ST-V) or Sega Saturn. You only need files for one.",
+                     "アーケード版（ST-V）かセガサターン版を選んでください。どちらか一方で遊べます。"), accent);
+        ImGui::Spacing();
+    }
+    auto focus_route = [&](Game edition) {
+        if (focus_file_edition && *focus_file_edition == edition) {
+            ImGui::SetKeyboardFocusHere();
+            ImGui::SetNavCursorVisible(true);
+            focus_file_edition.reset();
+        }
+    };
 
     auto arcade_info = [&] {
         ImGui::SeparatorText(tr("Arcade (ST-V)", "アーケード版（ST-V）"));
@@ -108,12 +116,14 @@ void Wizard::files_page() {
                           "アーケード版のROMやBIOSは不要です。"), muted);
     };
     auto arcade_action = [&] {
+        focus_route(Game::Arcade);
         if (terra_launcher::action(tr("Choose Arcade ZIPs", "アーケード版のZIPを選ぶ"), fresh, 42))
             browse(true, FileDialog::ArcadeZip);
         if (button(tr("Choose Arcade folder", "アーケード版のフォルダーを選ぶ"), false, {0, 34}))
             browse(false, FileDialog::ArcadeFolder);
     };
     auto saturn_action = [&] {
+        focus_route(Game::Saturn);
         if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"), fresh, 42))
             browse(false, FileDialog::SaturnFolder);
     };
@@ -140,25 +150,26 @@ void Wizard::files_page() {
     }
 
     ImGui::Spacing();
-    ImGui::SeparatorText(tr("Optional: Unlock Ōbu", "任意：追加機体 Ōbu"));
-    if (!has_oubu) {
+    const auto optional = tr("Optional: Unlock Ōbu", "任意：追加機体 Ōbu");
+    if (fresh) ImGui::SeparatorText(optional);
+    const bool show_extra = fresh || ImGui::CollapsingHeader(has_oubu ? tr("Optional: Ōbu is unlocked", "任意：追加機体 Ōbu は登録済み") : optional);
+    if (show_extra && !has_oubu) {
         body_text(tr("Use a Japanese PlayStation disc dump (SLPS-01172). Not required to play.",
                      "日本版PlayStationディスク（SLPS-01172）のデータを使います。なくても遊べます。"), muted);
         if (button(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"), false, {0, 34}))
             browse(true, FileDialog::PlayStationDisc);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
             ImGui::SetTooltip("%s", tr("Choose an ISO, CUE or data BIN file.", "ISO、CUE、データトラックのBINを選んでください。"));
-    } else {
+    } else if (show_extra) {
         body_text(tr("Ōbu is unlocked.", "追加機体 Ōbu を取り込み済み。"), accent);
     }
-    path_entry();
-
-    if (!fresh) files_leaderboard_setup();
-    ImGui::EndDisabled();
-    if (has_saturn || has_arcade) {
-        ImGui::Spacing();
+    if (fresh) path_entry();
+    else if (ImGui::CollapsingHeader(tr("More file options", "その他のファイル操作"))) {
+        path_entry();
         if (button(tr("Open saves & logs", "セーブとログを開く"), false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
             error_message = tr("Your files are in ", "ファイルの場所：") + files.home.u8string();
     }
+    if (!fresh) files_leaderboard_setup();
+    ImGui::EndDisabled();
 }
 } // namespace setup

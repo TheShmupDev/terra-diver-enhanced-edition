@@ -1,0 +1,117 @@
+// Build terra_check_launcher_ui and run: <exe> 1 840 660 <empty scratch directory>.
+#include "../setup/wizard.h"
+#include "../src/desktop/launcher_menu.h"
+#include "../src/desktop/edition_font.h"
+#include "inter_regular.h"
+#include "launcher_jp.h"
+#include "../setup/oubu_glyph.h"
+#include "release_version.h"
+#include "imgui_impl_sdl3.h"
+#include "imgui_impl_sdlrenderer3.h"
+#include "imgui_internal.h"
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <functional>
+std::map<ImGuiID,ImRect> boxes;
+std::map<std::string,std::vector<ImGuiID>> byname;
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bb, const ImGuiLastItemData*) { if(id) boxes[id]=bb; }
+void ImGuiTestEngineHook_ItemInfo(ImGuiContext*,ImGuiID id,const char* label,ImGuiItemStatusFlags){ if(id && label) byname[label].push_back(id); }
+void ImGuiTestEngineHook_Log(ImGuiContext*,const char*,...){}
+const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nullptr;}
+int main(int argc,char** argv) {
+    if(argc!=5) return 2;
+    const float scale=std::stof(argv[1]);
+    const int ww=std::stoi(argv[2]), hh=std::stoi(argv[3]);
+    // NEVER exercise the player's real profile or use a visible video driver.
+    setup::fs::path path=argv[4];
+    if (setup::fs::exists(path) && !setup::fs::is_empty(path)) return 2;
+    setup::fs::create_directories(path);
+    SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER,"dummy",SDL_HINT_OVERRIDE);
+    SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"RECOMPLAUNCHER","1",true);
+    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMEPAD)) return 3;
+    auto* window=SDL_CreateWindow("layout fixture",ww,hh,SDL_WINDOW_HIDDEN);
+    auto* renderer=SDL_CreateRenderer(window,"software");
+    if(!renderer) return 4;
+    SDL_SetRenderScale(renderer,scale,scale);
+    SDL_Event e{};
+    e.type=SDL_EVENT_MOUSE_MOTION;
+    e.motion.windowID=SDL_GetWindowID(window);
+    e.motion.x=110*scale; e.motion.y=60*scale;
+    if (!SDL_ConvertEventToRenderCoordinates(renderer,&e) || e.motion.x!=110 || e.motion.y!=60)
+        return 5;
+    ImGui::CreateContext();
+    auto& io=ImGui::GetIO(); io.IniFilename=nullptr;
+    ImFontConfig font; font.FontDataOwnedByAtlas=false;
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular),sizeof inter_regular,19,&font);
+    font.MergeMode=true;
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_accent),sizeof terra_launcher_accent,19,&font);
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_jp),sizeof terra_launcher_jp,19,&font);
+    auto* edition = terra_edition_font();
+    auto& style = ImGui::GetStyle();
+    style.FontSizeBase=19;style.WindowPadding={28,24};style.FramePadding={14,8};
+    style.CellPadding={6,4};style.ItemSpacing={12,8};
+    terra_menu::style();
+    ImGui_ImplSDL3_InitForSDLRenderer(window,renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+    auto logo=terra_launcher::load_logo(renderer);
+    setup::Wizard wizard(window,{path,path/"engine",path/"no-font"});
+    wizard.enhanced_font=edition;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
+    GImGui->TestEngineHookItems=true;
+    wizard.update.state=setup::LauncherUpdate::State::Current;wizard.update.installed_notes={"Test release"};
+    auto frame=[&](std::function<void()> before=[]{}){
+        ImGui_ImplSDLRenderer3_NewFrame(); ImGui_ImplSDL3_NewFrame();
+        io.DisplaySize.x/=scale;io.DisplaySize.y/=scale;
+        io.DisplayFramebufferScale.x*=scale;io.DisplayFramebufferScale.y*=scale;
+        before();ImGui::NewFrame();boxes.clear();byname.clear();wizard.draw(logo.get());ImGui::Render();
+        SDL_SetRenderDrawColor(renderer,20,27,32,255);SDL_RenderClear(renderer);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),renderer);
+    };
+    auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
+    auto wait=[&]{for(int i=0;i<3;++i)frame();};
+    auto target=[&](std::string s,int index){
+        if(!byname.count(s) && s=="##play-difficulty")
+            for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
+                auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
+            }
+        if(!byname.count(s) || byname.at(s).size()<=index) {std::cerr<<"Missing ["<<s<<"] ("<<index<<"); visible:"; for(const auto& item:byname) std::cerr<<" "<<item.first; std::cerr<<"\n"; throw std::runtime_error("Control not found");}
+        return boxes.at(byname.at(s)[index]).GetCenter();
+    };
+    auto click=[&](std::string s,int index=0){
+        ImVec2 p=target(s,index);
+        auto move=[&]{io.AddMousePosEvent(p.x,p.y);};
+        frame(move); frame([&]{move();io.AddMouseButtonEvent(0,true);});
+        frame([&]{move();io.AddMouseButtonEvent(0,false);}); wait();
+    };
+    wizard.has_arcade=true;wizard.has_saturn=false;wizard.show_page(setup::Page::Ready);wait();
+    req(wizard.play_edition==setup::Game::Arcade,"Only Arcade defaults to Arcade");
+    click("Sega Saturn");req(wizard.play_edition==setup::Game::Saturn,"Edition selector should not launch");
+    req(!wizard.game_process && byname.count("Set up Sega Saturn"),"Missing Saturn should offer setup");
+    click("Set up Sega Saturn");req(wizard.page==setup::Page::Files,"Setup should land on Files");
+    req(GImGui->NavId==byname.at("Choose Saturn disc folder").front(),"Must focus selected missing edition");
+    click("Play");req(wizard.play_edition==setup::Game::Saturn,"Selection survives Files to Play");
+    wizard.has_saturn=true;wait();
+    click("##play-difficulty");click("5 (Arcade equivalent)");
+    req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Saturn value persisted");
+    click("Arcade (ST-V)");click("##play-difficulty");click("7");
+    req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
+    req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
+    click("Bomb scoring fixes");req(setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true","Same scoring key");
+    click("HUD");click("On",1);
+    req(setup::Preferences(path/"settings.ini").get("display","hitboxes","")=="true","Hitboxes persists same host setting");
+    click("On",0);click("Play");
+    req(setup::Preferences(path/"settings.ini").get("display","next_extend","")=="true","Next extend saves on leaving HUD");
+    click("Graphics");click("Lottes Lite");click("Play");
+    req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-lite","Lite stable id");
+    click("Graphics");click("Lottes");click("Play");
+    req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-fast","Lottes stable id");
+    click("Graphics");click("Royale");click("Play");
+    req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
+    click("Sega Saturn");
+    req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
+    click(std::string("What's new · ")+terra_version);
+    req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");
+    std::cout<<"PASS independent difficulties; missing-edition focus; no incidental launch; shared hitboxes/extend/scoring; stable CRT IDs; release notes.\n";
+    return 0;
+}

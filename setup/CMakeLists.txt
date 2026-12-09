@@ -110,3 +110,17 @@ if(MINGW)
 endif()
 
 add_executable(terra_check_launcher_layout EXCLUDE_FROM_ALL ../qa/launcher_layout.cpp)
+
+# Private headless interaction check. Compile with item inspection hooks only in
+# the test target; the shipped launcher is unchanged.
+get_target_property(launcher_qa_sources TerraDiverSetup SOURCES)
+list(FILTER launcher_qa_sources EXCLUDE REGEX "(^|/)main[.]cpp$|[.](rc|manifest)$")
+add_executable(terra_check_launcher_ui EXCLUDE_FROM_ALL
+    ../qa/launcher_ui_interaction.cpp ${launcher_qa_sources})
+target_compile_definitions(terra_check_launcher_ui PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+target_include_directories(terra_check_launcher_ui PRIVATE
+    "$<TARGET_PROPERTY:TerraDiverSetup,INCLUDE_DIRECTORIES>")
+target_link_libraries(terra_check_launcher_ui PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
+if(MSVC)
+    target_compile_options(terra_check_launcher_ui PRIVATE /utf-8)
+endif()

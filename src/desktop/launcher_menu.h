@@ -35,10 +35,10 @@ inline void radar(ImDrawList* draw, ImVec2 center, float radius) {
 
 inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, bool show_exit = false,
                    const char* website = nullptr, const char* exit_label = "Exit",
-                   const char* website_label = "Official website") {
+                   const char* website_label = "Official website", float preferred_height = 104.f) {
     const auto p = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
-    const float height = ImGui::GetMainViewport()->WorkSize.y < 520 ? 66.f : 104.f;
+    const float height = ImGui::GetMainViewport()->WorkSize.y < 520 ? 66.f : preferred_height;
     const ImVec2 end{p.x + width, p.y + height};
     auto* draw = ImGui::GetWindowDrawList();
     const auto left = IM_COL32(30, 41, 73, 255), right = IM_COL32(15, 30, 48, 255);

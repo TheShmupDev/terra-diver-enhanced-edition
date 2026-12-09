@@ -43,7 +43,9 @@ void Wizard::graphics_page() {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
         ImGui::SetTooltip("%s", output_resolution::help);
 #endif
-    terra_menu::option_row("TV filter", crt, terra_crt::names);
+    int preset = terra_crt::menu_index(terra_crt::Choice(crt));
+    if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names))
+        crt = terra_crt::menu_order[preset];
     const char *sync[] = {"Off", "On", "Adaptive"};
     terra_menu::option_row("VSync", vsync, sync);
 #ifdef _WIN32
@@ -69,11 +71,20 @@ void Wizard::graphics_page() {
 }
 
 void Wizard::hud_page() {
-    terra_menu::option_row("Rank HUD", rank, terra_rank::display_names);
-    terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
-    ImGui::Checkbox("Next extend", &next_extend);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-        ImGui::SetTooltip("Show the score needed for the next extra life.");
+    const char* displays[] = {tr("Off", "オフ"), tr("Number", "数値"), tr("Graph", "グラフ"), tr("Both", "両方")};
+    const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top center", "上中央")};
+    terra_menu::option_row(tr("Rank HUD", "ランク表示"), rank, displays);
+    terra_menu::option_row(tr("Rank HUD position", "ランクの位置"), rank_location, positions);
+    const char* off_on[] = {tr("Off", "オフ"), tr("On", "オン")};
+    int extend = next_extend;
+    if (terra_menu::option_row(tr("Next extend", "次のエクステンド"), extend, off_on,
+                               tr("Show the score needed for the next extra life.", "次のエクステンドに必要な得点を表示します。")))
+        next_extend = extend != 0;
+    int boxes = preferences.get("display", "hitboxes", "false") == "true";
+    if (terra_menu::option_row(tr("Hitboxes", "当たり判定"), boxes, off_on,
+                               tr("Show attack and damage areas. F10 switches this on or off during play.",
+                                  "攻撃やダメージの当たり判定を表示します。プレイ中はF10で切り替えます。")))
+        save_preference("display", "hitboxes", boxes ? "true" : "false");
 }
 
 void Wizard::sound_page() {
@@ -102,42 +113,72 @@ void Wizard::sound_page() {
         body_text(feedback, muted);
 }
 
-void Wizard::play_arcade_button() {
-    ImGui::PushFont(launcher_japanese ? ImGui::GetFont() : enhanced_font, 20);
-    const bool selected = terra_launcher::action(tr("Play Arcade (ST-V)", "アーケード版（ST-V）をプレイ"), true, 52);
-    ImGui::PopFont();
-    if (selected) launch(Game::Arcade, false);
-}
-
+// Edition selection is separate from launching, so arrow keys, Enter and
+// controller navigation can't accidentally start the other game.
 void Wizard::ready_page() {
-    if (has_arcade) play_arcade_button();
-    else if (terra_launcher::action(tr("Set up Arcade", "アーケード版を準備"), false, 48)) {
-        show_page(Page::Files);
-        feedback = tr("Import your ST-V ROM and Japanese BIOS ZIPs.", "ST-V版のROMと日本版BIOSのZIPを取り込んでください。");
+    if (!play_edition) play_edition = has_arcade ? Game::Arcade : Game::Saturn;
+
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float half = (ImGui::GetContentRegionAvail().x - gap) * .5f;
+    auto edition_button = [&](Game edition, const char* label) {
+        const bool active = *play_edition == edition;
+        if (active) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
+        if (ImGui::Button(label, {half, 44})) play_edition = edition;
+        if (active) {
+            ImGui::PopStyleColor();
+            const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRectFilled({a.x, b.y - 3.f}, b, ImGui::GetColorU32(accent));
+        }
+    };
+    edition_button(Game::Arcade, tr("Arcade (ST-V)", "アーケード版（ST-V）"));
+    ImGui::SameLine();
+    edition_button(Game::Saturn, tr("Sega Saturn", "セガサターン版"));
+
+    const bool arcade = *play_edition == Game::Arcade;
+    const bool installed = arcade ? has_arcade : has_saturn;
+    const auto key = terra_difficulty::key(arcade);
+    const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
+    const unsigned level = saved ? saved : terra_difficulty::normal;
+    const char* difficulty[] = {"1", "2", "3", arcade ? tr("4 (Arcade default)", "4（アーケード標準）") : tr("4 (Normal)", "4（標準）"),
+                                arcade ? "5" : tr("5 (Arcade equivalent)", "5（アーケード相当）"), "6", "7", "8"};
+    ImGui::Spacing();
+    setting_label(tr("Difficulty", "難易度"));
+    if (ImGui::BeginCombo("##play-difficulty", difficulty[level - 1])) {
+        for (unsigned i = 0; i < terra_difficulty::count; ++i) {
+            if (ImGui::Selectable(difficulty[i], i + 1 == level))
+                save_preference("game", key, std::to_string(i + 1).c_str());
+            if (i + 1 == level) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
     }
-    if (terra_launcher::action(has_saturn ? tr("Play Sega Saturn", "セガサターン版をプレイ") : tr("Set up Sega Saturn", "セガサターン版を準備"), false, 48)) {
-        if (has_saturn) launch(Game::Saturn, false);
-        else {
+
+    ImGui::Spacing();
+    if (installed) {
+        ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(106, 221, 167, 255));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(145, 240, 192, 255));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(79, 186, 143, 255));
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(11, 34, 31, 255));
+        const bool go = ImGui::Button(arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
+                                              : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
+        ImGui::PopStyleColor(4);
+        if (go) launch(*play_edition, false);
+    } else {
+        body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")
+                         : tr("Saturn files haven't been added yet.", "サターン版のデータは未登録です。"), muted);
+        if (button(arcade ? tr("Set up Arcade", "アーケード版を準備") : tr("Set up Sega Saturn", "セガサターン版を準備"),
+                   false, {-1, 46})) {
             show_page(Page::Files);
-            feedback = tr("Choose your Japanese Rev A disc folder.", "日本版 Rev A ディスクのフォルダーを選んでください。");
+            focus_file_edition = play_edition;
         }
     }
     ImGui::Spacing();
+    ImGui::Separator();
     bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
-    if (ImGui::Checkbox(terra_scoring::label, &fixes))
+    if (ImGui::Checkbox(tr("Bomb scoring fixes", "ボムの得点修正"), &fixes))
         save_preference("game", terra_scoring::key, fixes ? "true" : "false");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-        ImGui::SetTooltip("%s", terra_scoring::help);
-    body_text(tr("Applies to both Arcade and Sega Saturn.", "アーケード版とセガサターン版の両方に適用されます。"), muted);
-    auto difficulty = [&](bool arcade, const char* label) {
-        const auto key = terra_difficulty::key(arcade);
-        const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
-        int level = int(saved ? saved : terra_difficulty::normal) - 1;
-        if (terra_menu::option_row(label, level, terra_difficulty::names))
-            save_preference("game", key, std::to_string(level + 1).c_str());
-    };
-    if (has_arcade) difficulty(true, "Arcade difficulty");
-    if (has_saturn) difficulty(false, "Saturn difficulty");
+        ImGui::SetTooltip("%s", tr(terra_scoring::help, "ボムの得点と所持数を修正します。"));
+    body_text(tr("Applies to both editions.", "両方のバージョンに適用されます。"), muted);
 }
 
 void Wizard::game_settings_page() {
