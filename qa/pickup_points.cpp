@@ -69,6 +69,17 @@ static void verify(const terra_collision::Layout& layout) {
     configure(true);
     visible(layout,add);
     assert(found.size()==2 && found[0].points==1000 && found[1].points==1000 && found[0].world[0]==65536);
+    // Existing actors stay visible while stock and tier change elsewhere.
+    st8(q.bomb_tier,6);
+    found.clear();
+    visible(layout,add);
+    assert(found.size()==2 && found[0].points==655371 && found[1].points==655371);
+    st8(q.bombs,6);
+    found.clear();
+    visible(layout,add);
+    assert(found.size()==2 && found[0].points==0 && found[1].points==0);
+    st8(q.bombs,7);
+    st8(q.bomb_tier,0);
     st8(p+0xc0, 0x0c); st8(p+0xc0+0x91,0xa5); st16(p+0xc0+0x70,1);
     st8(q.bombs+1,6);
     found.clear();

@@ -58,6 +58,22 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     assert(visits.size()==1 && visits[0].points==20000 && visits[0].tick==456 &&
            visits[0].serial!=0 && visits[0].owner==actor);
     assert(ld32(ctx.r[4])==56512);
+    // A same-update pickup can change the aggregate player score between
+    // two genuine deaths. Independent owner addresses preserve both events,
+    // with neither score delta inheriting the unrelated +100 pickup.
+    st32(ctx.r[4], 56612);
+    ctx.r[13] = actor + actor_size;
+    st8(ctx.r[13], 1);
+    st32(ctx.r[13] + 0x34, 8*65536);
+    before = before_store(ctx,l);
+    st32(ctx.r[4], 59112);
+    after_store(before,l);
+    visits.clear();
+    awards(l,record);
+    assert(visits.size()==2 && visits[0].points==20000 && visits[1].points==2500 &&
+           visits[0].owner==actor && visits[1].owner==ctx.r[13] &&
+           visits[0].tick==visits[1].tick && visits[1].world[0]==8*65536);
+    ctx.r[13] = actor;
     ++ctx.r[13]; // Interior pointer does not identify a separately owned actor.
     assert(!before_store(ctx,l).total_address);
     --ctx.r[13];
@@ -69,7 +85,7 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     before = before_store(ctx,l);
     after_store(before,l);
     awards(l,record);
-    assert(visits.size()==2 && visits[1].points==0 && visits[1].serial>visits[0].serial);
+    assert(visits.size()==3 && visits[2].points==0 && visits[2].serial>visits[1].serial);
     // Timeline rewind and then stage exit must never show stale awards.
     st32(l.tick,43);
     visits.clear();
