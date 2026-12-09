@@ -44,17 +44,17 @@ static void update_game_cursor() {
     if (!g_win) return;
     [[maybe_unused]] static const int exit_handler = std::atexit(restore_game_cursor);
     const auto flags = SDL_GetWindowFlags(g_win);
-    // Windowed and title/attract scenes are unchanged. Any pause screen,
-    // including keyboard-opened screens, can immediately be used by mouse.
+    // Fullscreen game output starts at boot, before the first stage. Any
+    // pause screen can immediately be used by mouse.
     terra_cursor::Context state{
         bool(flags & SDL_WINDOW_FULLSCREEN), bool(flags & SDL_WINDOW_INPUT_FOCUS),
         SDL_GetMouseFocus() == g_win,
         !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)),
-        player_state::can_capture(), g_menu_open, cursor_ending || g_quitting
+        g_menu_open, cursor_ending || g_quitting
     };
 #ifdef _WIN32
     if (!state.pointer_here && state.fullscreen && state.focused && state.available &&
-        state.gameplay && !state.menu && !state.ending)
+        !state.menu && !state.ending)
         state.pointer_here = cursor_over_foreground_client();
 #endif
     set_game_cursor(terra_cursor::should_hide(state));

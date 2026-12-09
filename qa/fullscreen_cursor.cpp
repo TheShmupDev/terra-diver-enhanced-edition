@@ -3,10 +3,10 @@
 #include <initializer_list>
 int main() {
     using namespace terra_cursor;
-    Context base{true,true,true,true,true,false,false};
+    Context base{true,true,true,true,false,false};
     assert(should_hide(base));
     for (auto feature : {&Context::fullscreen,&Context::focused,&Context::pointer_here,
-                         &Context::available,&Context::gameplay}) {
+                         &Context::available}) {
         auto one = base; one.*feature = false;
         assert(!should_hide(one));
     }

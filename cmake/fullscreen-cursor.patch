@@ -1,5 +1,19 @@
 --- a/host.cpp
 +++ b/host.cpp
+@@ -63,4 +63,5 @@
+ static const Frame* g_last;
+ using Clock = PaceClock;
+ static Clock::time_point g_base;                // host time of virtual time 0
++static void update_game_cursor();
+ static bool g_paced;
+@@ -168,6 +169,7 @@
+     sat_note("SDL: drawing with %s", SDL_GetRendererName(g_ren));
+     ui_open(g_ren);
+     setup_display_modes();
++    update_game_cursor(); // Before first emulated field; retry when events deliver focus.
+     load_rank_display();
+     terra_collision::toggle(g_settings.flag("display", "hitboxes"));
+     load_game_language(g_settings);
 @@ -715,6 +715,7 @@
  #include "pause_theme.h"
  

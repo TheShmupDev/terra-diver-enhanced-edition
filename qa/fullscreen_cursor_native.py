@@ -49,7 +49,10 @@ def check(binary, media, arcade, work):
             '--clock','1997-01-28T12:00:00','--resume','3600','--out',work],
             cwd=work,env=env,stderr=file,stdout=file)
         try:
-            wait(lambda: 'resumed at VBlank' in logs() and count('hidden')==1,'hide on real stage',75)
+            wait(lambda: 'resumed at VBlank' in logs() and count('hidden')==1,'hide from fullscreen launch',75)
+            boot = logs()
+            assert boot.index('QA cursor hidden') < boot.index('boot:'), boot
+            assert count('restored') == 0  # Title/attract has no pointer-driven menu.
             key(ESC)
             wait(lambda: count('restored')==1,'restore on pause')
             key(*([DOWN]*6),ENTER)
@@ -89,7 +92,7 @@ def check(binary, media, arcade, work):
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=10)
-    print(binary.name,'cursor hides only in active fullscreen gameplay; pause, focus, minimize, windowed and exit validated')
+    print(binary.name,'cursor hides before fullscreen guest boot; pause, focus, minimize, windowed and exit validated')
 
 
 if __name__=='__main__':
