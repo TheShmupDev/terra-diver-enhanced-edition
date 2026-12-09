@@ -95,4 +95,4 @@ Fresh profiles use **Fixed** bomb scoring in both Arcade and Sega Saturn. On the
 
 Use `development` for ongoing work. `main` contains the source for the current stable download. Keep generated QA traces on `development` and local build output in ignored directories.
 
-To publish a version, promote its tested source to `main` with the matching `setup/VERSION` and package checksums in `.github/release.sha256`. The release workflow checks the individual platform packages and launcher update manifest against those checksums before publishing. After verifying the replacement, the workflow retires the previous public listing and keeps its version tag.
+To publish a version, promote its tested source to `main` with the matching `setup/VERSION` and package checksums in `.github/release.sha256`. The release workflow checks the individual platform packages and launcher update manifest against those checksums before publishing. The new version becomes the latest release. Previously published releases and their download links stay available.

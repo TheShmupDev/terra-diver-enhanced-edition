@@ -91,11 +91,4 @@ jobs:
           fi
           gh release edit "$tag" --notes-file notes.md --target main --draft=false --prerelease=false --latest
 
-          # Keep prior stable versions recoverable as tags and private drafts.
-          gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' > published
-          while IFS= read -r old; do
-            [[ "$old" != "$tag" && "$old" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-            [[ "$(printf '%s\n' "$old" "$tag" | sort -V | tail -1)" == "$tag" ]]
-            gh release edit "$old" --draft
-            [[ "$(gh release view "$old" --json isDraft -q .isDraft)" == true ]]
-          done < published
+          # Older public stable releases remain available to pinned clients and catalogs.
