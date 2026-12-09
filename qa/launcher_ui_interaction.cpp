@@ -344,6 +344,156 @@ int main(int argc,char** argv) {
     const auto logged_text=[&] {
         log_controls=true;frame();log_controls=false;return drawn_text;
     };
+    auto verify_settings_reset=[&] {
+        using namespace setup;
+        const auto read=[](const fs::path& path) {
+            std::ifstream file(path,std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(file), {});
+        };
+        const std::string settings_before=
+            "; preserve comment\r\n[game]\r\narcade_difficulty=8\r\nsaturn_difficulty=1\r\nlanguage=english\r\n"
+            "scoring_fixes=false\r\nenhanced_bonus_cap=false\r\narcade_saturn_music=false\r\n"
+            "future_option = keep\r\nsave_slot=32\r\n[display]\r\nfullscreen=true\r\n"
+            "reduce_input_delay=false\r\nearly_sprites=false\r\narcade_early_sprites=false\r\npreview_sprites=false\r\n"
+            "exclusive_fullscreen=true\r\nwindow_size=custom:1234x789\r\nvsync=adaptive\r\ncrt_filter=royale\r\n"
+            "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=absolute\r\n"
+            "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
+            "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
+            "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
+            "[gamepad 123456789abcdef0123456789abcdef0]\r\na=start\r\nfuture = keep\r\n"
+            "[touch]\r\nstyle=japanese\r\n[online]\r\nautomatic_scores = 12345\r\nscore_uploads = true\r\n"
+            "replay_uploads = true\r\nboard_name = Existing Pilot\r\n[replays]\r\npilot = Existing Pilot\r\n"
+            "[game]\r\narcade_difficulty=6\r\n[custom]\r\nkept = exact";
+        const std::string launcher_before=
+            "[interface]\nlanguage=ja\n[display]\nrenderer=opengl\noutput_resolution=1280x960\nfuture = preserve\n";
+        const std::string launcher_after="[interface]\nlanguage=ja\n[display]\nfuture = preserve\n";
+        const std::string online="[online]\r\nautomatic_scores = 12345\r\nscore_uploads = true\r\n"
+                                 "replay_uploads = true\r\nboard_name = Existing Pilot\r\n[replays]\r\npilot = Existing Pilot\r\n";
+        const std::vector<std::pair<std::string,std::string>> preserve={
+            {"stv/cartridge.bin","arcade import"},{"disc/game.cue","Saturn import"},{"ps1-oubu/ship.data","PlayStation import"},
+            {"backup.bin","Saturn save"},{"stv.eep","Arcade save"},{"replays/example.tdr","recorded run"},
+            {"pending-scores/12345/run.tdr","pending consenting run"},{"pilot.ini","[pilot]\nid=known\n"},
+            {"pilot-devices/ABCD2345/authorization","fake-credential-for-qa-only"},{"game/history.json","local history"}};
+        for (bool jp : {false,true}) {
+            const auto dst=make_profile(jp?"settings-reset-ja":"settings-reset-en");
+            const auto settings=dst.home/"settings.ini";
+            const auto launcher=dst.home/"launcher.ini";
+            write_settings_file(settings,settings_before);
+            write_settings_file(launcher,launcher_before);
+            for(const auto& [relative,bytes] : preserve) {
+                const auto file=dst.home/relative;
+                fs::create_directories(file.parent_path());
+                write_settings_file(file,bytes);
+            }
+            Wizard profile(window,dst);
+            profile.has_saturn=profile.has_arcade=true;
+            setup_fixture(profile,jp);
+            click(jp?"ゲーム設定":"Gameplay");
+            req(profile.page==Page::GameSettings,"Gameplay names the actual Reset entry point");
+            const char* open=jp?"設定をリセット":"Reset settings";
+            const char* cancel=jp?"キャンセル":"Cancel";
+            const char* reset=jp?"両方をリセット":"Reset both editions";
+            auto popup=[] {
+                for(auto* w : GImGui->Windows)
+                    if(w->Active && (w->Flags & ImGuiWindowFlags_Modal)) return w;
+                return static_cast<ImGuiWindow*>(nullptr);
+            };
+            auto untouched=[&] {
+                return read(settings)==settings_before && read(launcher)==launcher_before;
+            };
+            const auto requests=transport_calls.load();
+            req(profile.window_mode==terra_window::Fullscreen && profile.volume==27 && untouched(),
+                "Edited settings remain active before explicit confirmation");
+            click(open);
+            req(untouched() && popup(),"Opening reset only shows a confirmation");
+            for(const auto* label : {cancel,reset}) {
+                target(label,0);
+                const auto rect=boxes.at(byname.at(label).front());
+                req(rect.Min.x>=popup()->InnerRect.Min.x && rect.Max.x<=popup()->InnerRect.Max.x &&
+                    rect.Max.y<=popup()->InnerRect.Max.y,"Both modal actions fit the current locale and scale");
+            }
+            const auto summary=logged_text();
+            req(summary.find(jp?"次の起動から":"next time you play")!=std::string::npos &&
+                summary.find(jp?"公開設定はそのまま":"sharing settings stay")!=std::string::npos,
+                "Confirmation distinguishes defaults gone and data that stays");
+            screenshot(jp?"reset-settings-ja":"reset-settings-en");
+            req(GImGui->NavId==byname.at(cancel).front(),"Cancel gets the actual initial focus");
+            press(ImGuiKey_Enter);
+            req(!popup() && untouched(),"Default Enter cancels and writes nothing");
+            click(open);press(ImGuiKey_Escape);
+            req(!popup() && untouched(),"Escape cancels and writes nothing");
+            focus_in(open,content_window());press(ImGuiKey_GamepadFaceDown);
+            req(popup(),"Controller can open Reset settings");
+            press(ImGuiKey_GamepadFaceRight);
+            req(!popup() && untouched(),"Controller Back cancels and writes nothing");
+
+            // Keep a real child handle installed while attempting to open the
+            // reset. This process is only the QA harness and never runs a game.
+            const char* active_args[]={fixture_program,"--mock-native-http","",nullptr};
+            profile.game_process=SDL_CreateProcess(active_args,true);
+            req(profile.game_process!=nullptr,"Started disposable active-child placeholder");
+            wait();
+            req(disabled(open),"Reset is not available while the game child is active");
+            click(open);
+            req(!popup() && untouched() && profile.game_process!=nullptr,"Reset cannot end or restart an active game");
+            SDL_DestroyProcess(profile.game_process);
+            profile.game_process=nullptr;
+            wait();
+
+            fs::rename(launcher,dst.home/"original-launcher.ini");
+            fs::create_directory(launcher);
+            click(open);click(reset);
+            req(!popup() && read(settings)==settings_before && fs::is_directory(launcher) &&
+                !profile.error_message.empty() && profile.volume==27,
+                "Save failure neither changes any preferences nor reports success");
+            fs::remove(launcher);
+            fs::rename(dst.home/"original-launcher.ini",launcher);
+
+            click(open);
+            press(ImGuiKey_GamepadDpadRight);
+            req(GImGui->NavId==byname.at(reset).front(),"Controller must choose the non-default Reset action");
+            press(ImGuiKey_GamepadFaceDown);
+            const auto after=read(settings);
+            req(!popup() && !profile.feedback.empty() && profile.error_message.empty() &&
+                after.find(online)!=std::string::npos && after.find("; preserve comment\r\n")!=std::string::npos &&
+                after.find("save_slot=32\r\n")!=std::string::npos && after.find("future_option = keep\r\n")!=std::string::npos &&
+                after.find("future = keep\r\n")!=std::string::npos && after.find("kept = exact")!=std::string::npos &&
+                read(launcher)==launcher_after,
+                "Only known settings change; consent, launcher language, save slot and unrelated lines survive");
+            req(profile.window_mode==terra_window::Windowed && profile.volume==terra_audio::master.initial &&
+                profile.reduce_input_delay && profile.rank_units==int(terra_rank::default_units) &&
+                profile.next_extend_position==terra_extend::Position::Off && profile.output_size==output_resolution::native_mode &&
+                profile.preferences.get("keyboard","a",Wizard::keyboard_default(1))=="Z" &&
+                profile.preferences.get("gamepad","a",Wizard::pad_default(1))=="x" &&
+                profile.preferences.get("gamepad 123456789abcdef0123456789abcdef0","a","")=="",
+                "Launcher immediately reads normal modes, volume, HUD, and default keys after reset");
+            for(bool arcade : {false,true})
+                req(profile.preferences.get("game",arcade?"arcade_difficulty":"saturn_difficulty","")=="4",
+                    "Both editions target Normal without altering native saves");
+            for(const auto& [relative,bytes] : preserve)
+                req(read(dst.home/relative)==bytes,"Media, save, replay, history and pilot fixture bytes have not changed");
+            req(profile.preferences.score_queue()==dst.home/"pending-scores/12345" &&
+                profile.preferences.leaderboard_name()=="Existing Pilot" && transport_calls==requests,
+                "The existing opting-in pilot and queue are unchanged; no transfer or process started");
+
+            {
+                Wizard reopened(window,dst);
+                req(reopened.launcher_japanese && reopened.volume==terra_audio::master.initial &&
+                    reopened.output_size==output_resolution::native_mode && reopened.preferences.score_queue()==profile.preferences.score_queue(),
+                    "A fresh launcher instance reloads default game settings while preserving interface and consent");
+            }
+            click(open);click(reset);
+            req(read(settings)==after && read(launcher)==launcher_after,"Repeated reset is byte-idempotent");
+            for(const auto& entry:fs::directory_iterator(dst.home))
+                req(entry.path().filename().u8string().find(".settings-reset-")!=0,"No successful reset leaves a staging backup behind");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS localized Gameplay Reset, keyboard/controller confirmation and cancel, safe failure, both editions and profile preservation.\n";
+    };
+    if (SDL_getenv("TERRA_RESET_SETTINGS_ONLY")) {
+        verify_settings_reset();
+        return 0;
+    }
     auto verify_update_prompt=[&] {
         using State=setup::LauncherUpdate::State;
         auto capture_bounds=[&](const char* action) -> const ImRect& {

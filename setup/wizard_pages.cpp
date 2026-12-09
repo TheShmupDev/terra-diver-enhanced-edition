@@ -1,3 +1,4 @@
+#include "settings_reset.h"
 #include "wizard.h"
 #include "../src/desktop/crt_modes.h"
 #include "../src/desktop/hitbox_style.h"
@@ -382,6 +383,53 @@ void Wizard::game_settings_page() {
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
     if (terra_menu::option_row("Language", language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);
+
+    ImGui::Spacing();
+    constexpr char popup[] = "###confirm-settings-reset";
+    ImGui::BeginDisabled(game_process || capturing_control());
+    if (button(tr("Reset settings", "設定をリセット"))) ImGui::OpenPopup(popup);
+    ImGui::EndDisabled();
+
+    const auto* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Appearing, {.5f, .5f});
+    ImGui::SetNextWindowSize({std::min(480.f, viewport->WorkSize.x - 32.f), 0}, ImGuiCond_Always);
+    if (ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize |
+                                                  ImGuiWindowFlags_NoSavedSettings)) {
+        body_text(tr("Reset game settings?", "ゲーム設定をリセットしますか？"));
+        body_text(tr("Restores controls, graphics, sound, HUD and gameplay defaults for both editions. Applies next time you play.",
+                     "両バージョンの操作・画面・音声・HUD・ゲーム設定を初期値に戻します。次の起動から反映されます。"), muted);
+        body_text(tr("Game files, saves, replays, pilot and sharing settings stay as they are.",
+                     "ゲームデータ、セーブ、リプレイ、パイロットと公開設定はそのままです。"), muted);
+        ImGui::Spacing();
+        const bool cancel = button(tr("Cancel", "キャンセル"), false, {0, 36});
+        ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(game_process != nullptr);
+        const bool reset = button(tr("Reset both editions", "両方をリセット"), true, {0, 36});
+        ImGui::EndDisabled();
+        if (cancel || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false)) {
+            ImGui::CloseCurrentPopup();
+        } else if (reset) {
+            try {
+                reset_game_settings(files.home);
+                preferences = Preferences(files.home / "settings.ini");
+                load_choices();
+                feedback = tr("Game settings restored. Your next launch uses the defaults.",
+                              "設定を初期値に戻しました。次の起動から反映されます。");
+                error_message.clear();
+            } catch (const std::exception& e) {
+                error_message = tr("Could not reset settings. ", "設定をリセットできませんでした。") + std::string(e.what());
+                feedback.clear();
+            }
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!feedback.empty()) body_text(feedback, accent);
+    ImGui::Spacing();
+    ImGui::Separator();
 
     auto option = [&](const char* label, const char* key, bool initial) {
         bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
