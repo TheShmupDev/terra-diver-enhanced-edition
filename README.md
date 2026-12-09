@@ -29,13 +29,13 @@ For the optional Ōbu ship, go to **Files → Choose PlayStation disc** and sele
 
 The launcher never downloads the original game, BIOS or disc images. If a new version is available, choose **Download and install** at startup or **Later** to stay on your current version. If you defer, use the update banner when ready. **What’s new** shows the short changelog when notes are available. [Latest release notes](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest)
 
-Choose **日本語** under **Launcher language** for Japanese setup, file import and Play navigation. This does not change the separate in-game **Language** setting. Some advanced pages still use English.
+Choose **日本語** under **Language** for Japanese setup, file import and Play navigation. This does not change the separate in-game **Language** setting. Some advanced pages still use English.
 
 ## Troubleshooting stutter or crackling audio
 
 1. Start with **Graphics → TV filter → Off**, then try the same stage or screen. Change one setting at a time.
-2. **Windows:** under **Graphics → Renderer**, **Auto** keeps the usual renderer, **Direct3D 11** supports GPU CRT filters, and **OpenGL** is worth trying if you hear crackles or see stutter. Close and relaunch the game after changing the renderer. Go back to **Auto** if OpenGL doesn’t help.
-3. To use a CRT filter, try **Lottes Lite** first, then **Lottes** or **Royale** if performance is smooth. On Windows, use **Direct3D 11** for GPU-accelerated CRT filters on supported hardware. With a compatible NVIDIA GPU, you can separately try **Graphics → NVIDIA Reflex → On** for input delay; it’s not a general fix for stutter.
+2. **Windows:** under **Graphics → Renderer**, **Auto** keeps the usual renderer, try **OpenGL** if you hear crackles or see stutter, or select **Direct3D 11** to compare. Close and relaunch the game after changing the renderer. Go back to **Auto** if OpenGL doesn’t help.
+3. To use a CRT filter, try **Lottes Lite** first, then **Lottes** or **Royale** if performance is smooth. On Windows, both **Direct3D 11** and **OpenGL** can run the filters on the GPU. If your driver does not support a filter, the game falls back to CPU filtering. With a compatible NVIDIA GPU, you can separately try **Graphics → NVIDIA Reflex → On** for input delay; it’s not a general fix for stutter.
 4. **Windows and Mac:** with a CRT filter on a 4K screen, try **Graphics → Output resolution → 1080p**, then relaunch the game. **Native** is the default. **1080p** caps the game’s internal rendering, not the desktop or monitor mode, and typically makes little difference with the filter off.
 
 If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/terra-diver-enhanced-edition/issues/new) with your game version, edition (ST-V or Saturn), monitor resolution and refresh rate, renderer, CRT setting and stage or screen. [Website troubleshooting guide](https://shmupdev.com/games/terra-diver-enhanced-edition#troubleshooting)

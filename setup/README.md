@@ -46,6 +46,6 @@ For each release, set the three-part version in `setup/VERSION` before building 
 
 On Mac or Linux, build the `terra_check_launcher_update` target and run `python3 qa/launcher_update.py build/setup/terra_check_launcher_update`. It checks version ordering, offline startup, consent before download, cancellation, integrity failures and installation using a private HTTPS fixture and disposable profile.
 
-The launcher defaults to English. Choose 日本語 in Launcher language to translate the setup and
+The launcher defaults to English. Choose 日本語 under **Language** to translate the setup and
 import screens, the controller file picker, and the main Play navigation. This does not change
 the in-game language. Some advanced pages and diagnostic details still use English.

@@ -19,7 +19,7 @@
 <li><strong>Sega Saturn:</strong> use <strong>Choose Saturn disc folder</strong> for your extracted Japanese Rev A disc with all its tracks. No Arcade ROM or BIOS is needed.</li>
 </ul>
 <p>On <strong>Play</strong>, select your edition, then press the green <strong>Launch Terra Diver (Arcade)</strong> or <strong>Launch Terra Diver (Saturn)</strong> button. Leave <strong>Bomb scoring fixes</strong> off for original scoring. In Arcade, press <kbd>A</kbd> for a coin and <kbd>Enter</kbd> to start.</p>
-<p>Choose <strong lang="ja">日本語</strong> under <strong>Launcher language</strong> for Japanese setup, import and Play navigation. The separate in-game language setting stays as it was. Some advanced pages still use English.</p>
+<p>Choose <strong lang="ja">日本語</strong> under <strong>Language</strong> for Japanese setup, import and Play navigation. The separate in-game language setting stays as it was. Some advanced pages still use English.</p>
 <nav class="local-nav" aria-label="Game guide"><a href="#faq">FAQ</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="#features">Features</a> · <a href="#how-to-play">Resources</a> · <a href="/share">Share a replay</a></nav>
 </div></section>
 <section id="faq"><h2 class="bar">Frequently asked questions</h2><div class="panel faq">
@@ -29,7 +29,7 @@
 <ol>
 <li>Set <strong>Graphics → TV filter → Off</strong> in the launcher and replay the same section. Change one setting at a time.</li>
 <li><strong>Windows:</strong> try <strong>Graphics → Renderer → OpenGL</strong>, then relaunch the game. It was steadier with the filter off on one older Windows PC tested at 4K, but it won’t help every setup. Choose <strong>Auto</strong> to return to the usual renderer.</li>
-<li>If you want the CRT look, start with <strong>Lottes Lite</strong>, then try <strong>Lottes</strong> or <strong>Royale</strong>. On Windows, choose <strong>Renderer → Direct3D 11</strong> for GPU CRT filters on supported hardware. With a compatible NVIDIA GPU, you can separately try <strong>Graphics → NVIDIA Reflex → On</strong> for input delay, though it’s not a general fix for stutter.</li>
+<li>If you want the CRT look, start with <strong>Lottes Lite</strong>, then try <strong>Lottes</strong> or <strong>Royale</strong>. On Windows, <strong>Direct3D 11</strong> and <strong>OpenGL</strong> can both run CRT filters on the GPU. If a filter is unsupported by your driver, it falls back to the CPU. With a compatible NVIDIA GPU, you can separately try <strong>Graphics → NVIDIA Reflex → On</strong> for input delay, though it’s not a general fix for stutter.</li>
 <li><strong>Windows and Mac:</strong> on a 4K screen with a CRT filter on, try <strong>Graphics → Output resolution → 1080p</strong> and relaunch the game. The default <strong>Native</strong> renders at full output size. <strong>1080p</strong> reduces internal rendering work without changing your desktop resolution and typically makes little difference with the filter off.</li>
 </ol>
 <p>Still seeing the issue? <a href="https://github.com/TheShmupDev/terra-diver-enhanced-edition/issues/new">Report it on GitHub</a> with your game version, edition (ST-V or Saturn), monitor resolution and refresh rate, renderer, CRT setting and the stage or screen where it happens.</p>

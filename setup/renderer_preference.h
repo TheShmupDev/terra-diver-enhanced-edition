@@ -8,8 +8,8 @@ namespace setup::renderer_preference {
 inline constexpr const char* names[] = {"Auto", "Direct3D 11", "OpenGL"};
 inline constexpr const char* keys[] = {"auto", "direct3d11", "opengl"};
 inline constexpr const char* help =
-    "Direct3D 11 runs CRT filters on the GPU.\n"
-    "Try OpenGL if audio or motion stutters; CRT can be slower.\n"
+    "Direct3D 11 and OpenGL can run CRT filters on the GPU.\n"
+    "Try OpenGL if audio crackles or motion stutters.\n"
     "Applies next time you start the game.";
 
 inline constexpr const char* driver(int choice) {
