@@ -548,8 +548,12 @@ int main(int argc,char** argv) {
             auto read = [&](const char* key){
                 return Preferences(paths.home / "settings.ini").get("display", key, "false");
             };
-            req(logged_text().find(jp ? "得点表示" : "Point Display") != std::string::npos,
+            const auto rows = logged_text();
+            req(rows.find(jp ? "得点表示" : "Point Display") != std::string::npos,
                 "Point Display is a separate HUD section");
+            req(rows.find(jp ? "ボムの得点を表示" : "Show bomb points") != std::string::npos &&
+                rows.find(jp ? "アイテムの得点" : "Pickup points") == std::string::npos,
+                "The launcher labels the inherited toggle as bomb-only");
             req(read("hitboxes") == "false" && read("show_enemy_base_points") == "false" &&
                 read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false",
                 "All point controls and hitboxes default off");
@@ -562,11 +566,11 @@ int main(int argc,char** argv) {
             click(on, 3);
             req(read("show_pickup_points") == "true" && read("show_enemy_base_points") == "true" &&
                 read("show_enemy_awarded_points") == "true" && read("hitboxes") == "false",
-                "Pickup valuation uses its own durable setting");
+                "Bomb valuation uses its own durable setting");
             click(off, 3); // Rank Off, Next Extend Off, Hitboxes Off, then Base Off.
             req(read("show_enemy_base_points") == "false" && read("show_enemy_awarded_points") == "true",
                 "Changing base cannot change the awards choice");
-            req(read("show_pickup_points") == "true", "Changing base cannot change pickup display");
+            req(read("show_pickup_points") == "true", "Changing base cannot change bomb display");
             screenshot(jp ? "point-display-ja" : "point-display-en");
         }
         std::cout << "PASS Point Display three independent choices, durable profiles and bilingual HUD.\n";
