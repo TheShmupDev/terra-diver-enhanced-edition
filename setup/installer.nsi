@@ -82,32 +82,44 @@ Function DirectoryLeave
 FunctionEnd
 
 Function ValidateInstallFolder
-  StrCpy $FolderError "Choose a dedicated folder on a local drive, not the drive root."
-  ; Reject drive roots, drive-relative paths, UNC/device paths, file paths and
-  ; a junction/symlink used as the destination folder itself.
+  StrCpy $FolderError "Choose a folder on a local drive, for example C:\Users\YourName\Games."
+  ; Normalize lexically; a folder and its parent need not exist yet.
   StrCpy $0 "$INSTDIR" 2 1
   ${If} $0 != ":\"
     Return
   ${EndIf}
-  ClearErrors
-  GetFullPathName $2 "$INSTDIR"
-  ${If} ${Errors}
+  StrCpy $0 "$INSTDIR"
+  System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r2, p 0) i.r1'
+  ${If} $1 = 0
+  ${OrIf} $1 >= ${NSIS_MAX_STRLEN}
+    StrCpy $FolderError "Windows could not read that path. Choose a shorter local folder."
     Return
   ${EndIf}
   StrCpy $0 "$2" 3
   ${If} $2 == $0
+    StrCpy $FolderError "Choose a dedicated folder, not the drive root."
     Return
   ${EndIf}
-  System::Call 'kernel32::GetDriveTypeW(w r0) i .r1'
-  ${If} $1 != 2
-  ${AndIf} $1 != 3
+  System::Call 'kernel32::GetDriveTypeW(w r0) i.r1'
+  ${If} $1 <> 2
+  ${AndIf} $1 <> 3
+    StrCpy $FolderError "Choose a folder on a local fixed or removable drive."
     Return
   ${EndIf}
   StrCpy $0 "$2"
-  System::Call 'kernel32::GetFileAttributesW(w r0) i .r1'
-  ${If} $1 != -1
+  System::Call 'kernel32::GetFileAttributesW(w r0) i.r1 ?e'
+  Pop $3
+  ${If} $1 = -1
+    ; INVALID_FILE_ATTRIBUTES is a DWORD, and normal for a folder not yet created.
+    ${If} $3 <> 2
+    ${AndIf} $3 <> 3
+      StrCpy $FolderError "Windows could not access that folder. Choose a folder you can write to."
+      Return
+    ${EndIf}
+  ${Else}
     IntOp $0 $1 & 0x410
-    ${If} $0 != 16
+    ${If} $0 <> 16
+      StrCpy $FolderError "Choose a folder, not a file, junction or symbolic link."
       Return
     ${EndIf}
   ${EndIf}
