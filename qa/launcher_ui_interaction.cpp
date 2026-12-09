@@ -577,10 +577,18 @@ int main(int argc,char** argv) {
         return false;
     };
     auto scoring_above_launch=[&](const char* score,const char* launch) {
+        log_controls=true; frame(); log_controls=false;
         const auto& check=boxes.at(byname.at(score).front());
         const auto& button=boxes.at(byname.at(launch).front());
-        req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 32 && button.Min.y-check.Max.y < 106,
-            "Scoring controls with clear spacing before the selected launch action");
+        const auto context=drawn_text.find(wizard.launcher_japanese
+            ? "発売時のアーケード/サターンのルール" : "released Arcade/Saturn rules");
+        const auto detail=drawn_text.find(wizard.launcher_japanese
+            ? "抜けていたボムボーナスが入り、1回の上限は32,000点です。"
+            : "Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.");
+        req(context != std::string::npos && detail != std::string::npos && context < detail,
+            "Scoring rule choice precedes the separate factual fix details");
+        req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 53 && button.Min.y-check.Max.y < 126,
+            "Both scoring descriptions retain breathing room before the selected launch action");
     };
     scoring_above_launch("Fixed","Launch Terra Diver (Arcade)");
     req(scoring_selected("Fixed") && !scoring_selected("Original") &&

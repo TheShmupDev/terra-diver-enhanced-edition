@@ -312,8 +312,10 @@ void Wizard::ready_page() {
     ImGui::SameLine(0, segment_gap);
     if (play_segment(fixed, {score_width, 38.f}, fixes) && !fixes)
         save_preference("game", terra_scoring::key, "true");
-    body_text(tr("Original keeps the released Arcade or Saturn rules. Fixed restores the intended bomb scoring.",
-                 "オリジナルは元のルールです。修正版は本来のボムの得点に直します。"), muted);
+    body_text(tr("Original keeps released Arcade/Saturn rules. Fixed restores intended bomb scoring.",
+                 "オリジナルは発売時のアーケード/サターンのルールです。修正版は本来のボムの得点に直します。"), muted);
+    body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
+                 "抜けていたボムボーナスが入り、1回の上限は32,000点です。ボムを8個以上持てます。"), muted);
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(
