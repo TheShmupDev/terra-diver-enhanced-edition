@@ -386,6 +386,7 @@ int main(int argc,char** argv) {
             "reduce_input_delay=false\r\nearly_sprites=false\r\narcade_early_sprites=false\r\npreview_sprites=false\r\n"
             "exclusive_fullscreen=true\r\nwindow_size=custom:1234x789\r\nvsync=adaptive\r\ncrt_filter=royale\r\n"
             "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=percentage\r\n"
+            "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\n"
             "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
             "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
             "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
@@ -496,6 +497,9 @@ int main(int argc,char** argv) {
                 profile.preferences.get("gamepad","a",Wizard::pad_default(1))=="x" &&
                 profile.preferences.get("gamepad 123456789abcdef0123456789abcdef0","a","")=="",
                 "Launcher immediately reads normal modes, volume, HUD, and default keys after reset");
+            for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points"})
+                req(profile.preferences.get("display", key, "false") == "false",
+                    "Reset disables each point HUD toggle without changing protected settings");
             for(bool arcade : {false,true})
                 req(profile.preferences.get("game",arcade?"arcade_difficulty":"saturn_difficulty","")=="4",
                     "Both editions target Normal without altering native saves");
