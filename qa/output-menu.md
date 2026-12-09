@@ -1,7 +1,9 @@
 # Display-reported output resolutions
 
-Game: Escape → Graphics → Output resolution. Native leaves the renderer
-uncapped. Other rows are distinct dimensions reported by SDL for the game
+Game: Escape → Graphics → Fullscreen resolution, immediately below Window
+in Borderless or Fullscreen. In Windowed, that row is Window size and the
+renderer always uses Native. The saved fullscreen choice returns when
+reentering either fullscreen mode. Native leaves the renderer uncapped. Other rows are distinct dimensions reported by SDL for the game
 window's current display; refresh variants collapse. The picker shows seven
 rows at a time. Up/down or the mouse wheel scroll; PgUp/PgDn, Left/Right or
 controller shoulders move by a page. Enter/A commits the focused choice; Back
@@ -27,7 +29,8 @@ native Mac game. The fixture uses SDL dummy video/audio, a 4K drawable by
 default, an intentionally unsorted synthetic display list (including duplicate
 refresh rates, real CRT dimensions and invalid fixture rows), and keyboard
 and virtual controller events. It switches to restricted/empty enumerations,
-recreates CRT textures, verifies unchanged window mode, checks failed saves
+recreates CRT textures, verifies the cap does not itself change window mode,
+checks cap removal/restoration when changing Window mode, checks failed saves
 and restarts with a contradictory inherited environment. Repeat with
 --size 1920x1080. qa/output_resolution.cpp covers unchanged legacy math,
 parse/validation and centering of the 4:3 rasters. Real Windows monitor mode

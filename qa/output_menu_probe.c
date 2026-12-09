@@ -3,12 +3,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #if defined(__APPLE__)
+static bool output_size(SDL_Renderer* renderer, int* w, int* h) {
+    const char* fixture = SDL_getenv("TERRA_QA_OUTPUT_SIZE");
+    // SDL dummy switches to its fixed desktop when entering fullscreen. Report
+    // the controlled test drawable across all modes, without faking mode flags.
+    if (fixture) return sscanf(fixture, "%dx%d", w, h) == 2;
+    return SDL_GetCurrentRenderOutputSize(renderer, w, h);
+}
 static bool create_window(const char* title, int w, int h, SDL_WindowFlags flags,
                           SDL_Window** window, SDL_Renderer** renderer) {
     const char* fixture = SDL_getenv("TERRA_QA_OUTPUT_SIZE");
     if (fixture && sscanf(fixture, "%dx%d", &w, &h) != 2) abort();
     if (!SDL_CreateWindowAndRenderer(title, w, h, flags, window, renderer)) return false;
-    SDL_GetCurrentRenderOutputSize(*renderer, &w, &h);
+    output_size(*renderer, &w, &h);
     fprintf(stderr, "QA drawable %dx%d\n", w, h);
     return true;
 }
@@ -55,7 +62,7 @@ static SDL_DisplayMode** display_modes(SDL_DisplayID display, int* count) {
 }
 __attribute__((used, section("__DATA,__interpose")))
 static const struct { const void* replacement; const void* original; } hooks[] = {
-    {create_window, SDL_CreateWindowAndRenderer}, {create_texture, SDL_CreateTexture},
+    {create_window, SDL_CreateWindowAndRenderer}, {output_size, SDL_GetCurrentRenderOutputSize}, {create_texture, SDL_CreateTexture},
     {display_modes, SDL_GetFullscreenDisplayModes}, {fullscreen, SDL_SetWindowFullscreen}, {fullscreen_mode, SDL_SetWindowFullscreenMode}
 };
 #endif

@@ -11,6 +11,8 @@
 #include "input_delay.h"
 #include "window_size_runtime.inc"
 
+static void refresh_output_modes();
+
 namespace terra_window {
 Mode current() {
     if (!(SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN)) return Windowed;
@@ -48,6 +50,7 @@ void select(Mode mode) {
     if (previous != mode) {
         terra_window_size::suppress_programmatic_size();
         if (mode == Windowed) terra_window_size::window_now_windowed(true);
+        refresh_output_modes();
     }
     g_settings.set("display", "fullscreen", mode == Windowed ? "false" : "true");
     if (mode != Windowed)
@@ -181,7 +184,8 @@ static bool set_vsync(int index) {
 
 static void resolve_output_choice() {
     using namespace setup::output_resolution;
-    active_output_resolution = available(output_display, output_preference) ? output_preference : native_mode;
+    active_output_resolution = terra_window::current() != terra_window::Windowed &&
+                               available(output_display, output_preference) ? output_preference : native_mode;
     crt_dirty = true; // The normal GPU and CPU paths observe the next work size.
 }
 

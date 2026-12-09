@@ -71,13 +71,13 @@ def check(binary, media, arcade, work):
                 wait_for(lambda:read('fullscreen')=='true','borderless entry')
                 assert 'QA fullscreen 1' in logs()
                 old_count=logs().count('QA request')
-                press(DOWN,RIGHT) # When fullscreen the next Graphics row is Picture size, not Window size.
+                press(DOWN,DOWN,RIGHT) # Fullscreen resolution follows Window, then Picture size.
                 wait_for(lambda:read('picture_scale')=='integer-4x3','no Window size row while fullscreen')
                 assert logs().count('QA request')==old_count and 'QA exclusive 1' not in logs()
                 press(F11)
                 wait_for(lambda:read('fullscreen')=='false','windowed return')
                 assert read('window_size')=='custom:865x575'
-                press(ENTER) # in Windowed the row after Window Mode is now Window Size again.
+                press(UP,ENTER) # In Windowed the row after Window Mode is Window Size again.
                 press(ENTER) # confirm the unmodified Custom entry.
                 assert read('window_size')=='custom:865x575'
             finally:

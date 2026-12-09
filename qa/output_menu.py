@@ -9,7 +9,7 @@ import time
 
 from pad_fixture import build_pad
 
-ESC, ENTER, RIGHT, LEFT, DOWN, UP = 41, 40, 79, 80, 81, 82
+ESC, ENTER, RIGHT, LEFT, DOWN, UP, F11 = 41, 40, 79, 80, 81, 82, 68
 STORED = "[display]\noutput_resolution = native\nrenderer = marker\n[online]\nboard_name = QA only\n"
 
 
@@ -21,7 +21,7 @@ def check(binary, media, arcade, size):
         prefs = work / "launcher.ini"
         prefs.write_text(STORED)
         settings = work / "settings.ini"
-        settings.write_text("[display]\nvsync = off\ncrt_filter = off\npicture_scale = tv\n")
+        settings.write_text("[display]\nvsync = off\ncrt_filter = off\npicture_scale = tv\nfullscreen = true\n")
         log = work / "game.log"
         display_fixture = work / "restrict-display"
         probe = work / "output.dylib"
@@ -67,7 +67,7 @@ def check(binary, media, arcade, size):
                 assert "output_resolution" not in settings.read_text()
 
             def open_output():
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, DOWN, ENTER)
+                press(ESC, *([DOWN] * 6), ENTER, DOWN, ENTER)
 
             try:
                 game = subprocess.Popen(command, cwd=work, env=env, stderr=output, stdout=output)
@@ -82,11 +82,11 @@ def check(binary, media, arcade, size):
                     wait_for(lambda: "1920x1080 work canvas" in contents(), "live capped Off")
                 press(*([UP] * 5), ENTER)
                 expect_preset("native")
-                press(ESC, DOWN, RIGHT)
+                press(ESC, DOWN, DOWN, RIGHT)
                 wait_for(lambda: "crt_filter = lottes-lite" in settings.read_text(), "existing neighboring CRT")
                 width_native = "QA CRT texture 2880x2160" if size == "3840x2160" else "QA CRT texture 1440x1080"
                 wait_for(lambda: width_native in contents(), "CRT at native")
-                press(UP, ENTER)
+                press(UP, UP, ENTER)
                 pad.write(bytes([ord("+"), 0, 0])); time.sleep(.3)
                 controller(10)  # RB: one page, into the lower half of the scrollable list.
                 controller(10)  # Bottom is the real 320x240, not clamped to an HD minimum.
@@ -123,6 +123,23 @@ def check(binary, media, arcade, size):
                 wait_for(lambda: contents().count(width_native) > native_count, "empty display list")
                 expect_preset("640x480")
                 display_fixture.unlink()
+                pad.write(bytes([ord("D"), 0, 0]))
+                wait_for(lambda: contents().count("QA CRT texture 640x480") >= 2, "low mode available again")
+                press(ESC)  # Move from the resolution list back to Graphics.
+                low_count = contents().count("QA CRT texture 640x480")
+                native_count = contents().count(width_native)
+                press(F11)
+                wait_for(lambda: "fullscreen = false" in settings.read_text(), "windowed mode saved")
+                wait_for(lambda: contents().count(width_native) > native_count, "disable fullscreen cap in Windowed")
+                assert contents().count("QA CRT texture 640x480") == low_count
+                expect_preset("640x480")
+                press(ENTER)  # Same row is Window size in Windowed; Enter opens it without changing preference.
+                press(ESC)
+                expect_preset("640x480")
+                press(F11)
+                wait_for(lambda: "fullscreen = true" in settings.read_text(), "borderless mode restored")
+                wait_for(lambda: contents().count("QA CRT texture 640x480") > low_count, "restore cap in Borderless")
+
             finally:
                 if game and game.poll() is None:
                     game.terminate()
