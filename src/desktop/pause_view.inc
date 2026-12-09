@@ -35,6 +35,12 @@ static std::string menu_help(MenuId id) {
     case M_RANK: return "Show the game's changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_RENDERER: return game_renderer_help();
+    case M_RESTART_SAVE_LATER:
+        return restart_choice.setting == M_RENDERER && renderer_external_override ?
+            "Keep playing. A launch override still takes precedence." :
+            "Keep playing. The setting applies on your next game start.";
+    case M_RESTART_SAVE_NOW: return "Ends the current credit or replay and restarts this edition.";
+    case M_RESTART_CANCEL: return "Return without saving this change.";
     case M_WINDOW_SIZE: return "Choose a client size, or resize the window with Custom.";
     case M_OUTPUT_RESOLUTION: return "Render size only. The display or CRT signal stays unchanged.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
@@ -118,7 +124,10 @@ static void draw_menu() {
         edition += roster::arcade ? "   /   Arcade" : "   /   Sega Saturn";
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
-    const char* title = practise_screen ? "Practice Mode" :
+    const std::string title = restart_choice.active() ?
+                        std::string(menu_label(restart_choice.setting)) + ": " +
+                            choice_name(restart_choice.setting, restart_choice.value) :
+                        practise_screen ? "Practice Mode" :
                         settings_page ? menu_label(*settings_page) :
                         player_state::practising ? "Practise paused" : "Pause menu";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);

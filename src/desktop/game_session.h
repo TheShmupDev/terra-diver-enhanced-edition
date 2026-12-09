@@ -37,7 +37,7 @@ inline void read_child_flag(int& argc, char** argv) {
 #else
     const std::string_view flag(argv[1]);
     if (flag != "--game-session" && flag != "--enhanced-return-session" && flag != "--single-edition-session") return;
-    child = true;
+    child = supervised_child = true;
     other_enhanced = flag == "--enhanced-return-session";
     other_installed = flag == "--game-session" || other_enhanced;
     std::move(argv + 2, argv + argc + 1, argv + 1);

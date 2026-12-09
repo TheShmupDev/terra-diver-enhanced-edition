@@ -1,0 +1,138 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -687,7 +687,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_RESTART_SAVE_LATER, M_RESTART_SAVE_NOW, M_RESTART_CANCEL };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -824,9 +824,44 @@
+ static void save_enhancement(MenuId id, bool enabled);
+ static void set_hitboxes(bool enabled);
+
++struct RestartChoice {
++    MenuId setting = M_RENDERER;
++    int value = -1, previous_row = 0;
++    bool active() const { return value >= 0; }
++    bool restart_available() const {
++        return terra_session::can_restart() && (setting != M_RENDERER || !renderer_external_override);
++    }
++};
++static RestartChoice restart_choice;
++
++static void ask_restart_choice(MenuId setting, int value) {
++    if (value == choice_at(setting) || restart_choice.active()) return;
++    if ((setting == M_RENDERER && !renderer_can_select()) ||
++        (setting == M_LANGUAGE && g_settings_path.empty())) return;
++    restart_choice = {setting, value, g_menu_at};
++    g_menu_at = 0; // Save for next launch is the non-destructive default.
++}
++
++static void cancel_restart_choice() {
++    g_menu_at = restart_choice.previous_row;
++    restart_choice = {};
++}
++
++static bool save_restart_choice() {
++    if (restart_choice.setting == M_RENDERER)
++        return save_game_renderer(restart_choice.value);
++    if (restart_choice.setting != M_LANGUAGE || g_settings_path.empty()) return false;
++    const auto previous = g_settings.get("game", "language");
++    g_settings.set("game", "language", terra_language::keys[restart_choice.value]);
++    if (host_settings_save()) return true;
++    g_settings.set("game", "language", previous);
++    host_notify("Language could not be saved", "Check write access to the settings file.");
++    return false;
++}
++
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
+-    if (id == M_RENDERER) { select_game_renderer(i); return; }
++    if (id == M_RENDERER || id == M_LANGUAGE) { ask_restart_choice(id, i); return; }
+     if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
+     if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
+     if (id == M_HITBOX_STYLE) {
+@@ -847,15 +882,6 @@
+         terra_window::select(static_cast<terra_window::Mode>(i));
+         return;
+     }
+-    if (id == M_LANGUAGE) {
+-        const auto previous = g_settings.get("game", "language");
+-        g_settings.set("game", "language", terra_language::keys[i]);
+-        if (g_settings_path.empty() || !host_settings_save()) {
+-            g_settings.set("game", "language", previous);
+-            host_notify("Language could not be saved", "Check write access to the settings file.");
+-        }
+-        return;
+-    }
+     if (id == M_RANK_LOCATION) { set_rank_location(i); return; }
+     if (id == M_RANK) { set_rank_display(i); return; }
+     if (id == M_RANK_UNITS) { set_rank_units(i); return; }
+@@ -950,6 +976,9 @@
+     case M_LANGUAGE: return "Game language";
+     case M_PICTURE_SCALE: return "Picture size";
+     case M_RENDERER: return "Renderer";
++    case M_RESTART_SAVE_LATER: return "Save for next launch";
++    case M_RESTART_SAVE_NOW: return "Save & restart";
++    case M_RESTART_CANCEL: return "Cancel";
+     case M_OUTPUT_RESOLUTION: return "Output resolution";
+     case M_OUTPUT_MODE_ROW: return "Output resolution";
+     case M_VSYNC: return "VSync";
+@@ -963,6 +992,7 @@
+
+ static bool pending_scoring_fixes;
+ static bool show_restart_to_apply() {
++    if (restart_choice.active()) return false;
+     return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO && settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION && settings_page != M_WINDOW_SIZE &&
+            (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
+             terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
+@@ -970,7 +1000,11 @@
+
+ static MenuLayout menu_layout() {
+     std::vector<std::pair<MenuId, Control>> items;
+-    if (practise_screen) {
++    if (restart_choice.active()) {
++        items = {{M_RESTART_SAVE_LATER, Control::Action}};
++        if (restart_choice.restart_available()) items.push_back({M_RESTART_SAVE_NOW, Control::Action});
++        items.push_back({M_RESTART_CANCEL, Control::Action});
++    } else if (practise_screen) {
+         if (!practise::preparing()) {
+             items = {{M_STAGE, Control::Number}, {M_SECTION, Control::Choice}, {M_SHIP, Control::Choice},
+                      {M_START_RANK, Control::Number}, {M_POWER, Control::Number}, {M_BOMBS, Control::Number},
+@@ -1108,6 +1142,7 @@
+ static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+
+ static void menu_close() {
++    restart_choice = {};
+     controls::active = false;
+     practise_screen = false;
+     settings_page.reset();
+@@ -1116,6 +1151,7 @@
+ }
+
+ static void menu_back() {
++    if (restart_choice.active()) { cancel_restart_choice(); return; }
+     if (settings_page == M_WINDOW_SIZE) {
+         settings_page = M_VIDEO;
+         g_menu_at = window_size_parent;
+@@ -1200,6 +1236,17 @@
+
+ static void menu_activate(MenuId id) {
+     switch (id) {
++    case M_RESTART_CANCEL: cancel_restart_choice(); break;
++    case M_RESTART_SAVE_LATER: case M_RESTART_SAVE_NOW:
++        if (!restart_choice.active() || (id == M_RESTART_SAVE_NOW && !restart_choice.restart_available())) break;
++        if (save_restart_choice()) {
++            cancel_restart_choice();
++            if (id == M_RESTART_SAVE_NOW) {
++                terra_session::action = terra_session::Action::Restart;
++                menu_quit(false);
++            }
++        }
++        break;
+     case M_STAGE: case M_START_RANK: case M_POWER: case M_BOMBS: case M_LIVES:
+         step_number(id, 1);
+         break;

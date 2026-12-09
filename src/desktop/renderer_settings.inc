@@ -19,13 +19,16 @@ static void configure_game_renderer() {
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, driver);
 }
 
-static void select_game_renderer(int choice) {
-    if (!renderer_can_select() || choice == renderer_choice) return;
+static bool save_game_renderer(int choice) {
+    if (!renderer_can_select()) return false;
+    if (choice == renderer_choice) return true;
     try {
         setup::renderer_preference::save(launcher_profile_home(), choice);
         renderer_choice = choice;
+        return true;
     } catch (const std::exception&) {
         host_notify("Renderer could not be saved", "Check write access to the launcher settings.");
+        return false;
     }
 }
 
