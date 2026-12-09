@@ -65,9 +65,11 @@ int main() {
     settings.set("game", terra_oubu::key, "true");
     check(settings.write_over(old), Display::Off, terra_rank::BottomRight, true, true, true);
     using terra_rank::Units;
-    assert(settings.get("display", terra_rank::units_key) == "absolute");
-    static_assert(terra_rank::units_from_setting("") == Units::Absolute);
-    static_assert(terra_rank::units_from_setting("obsolete") == Units::Absolute);
+    assert(settings.get("display", terra_rank::units_key) == "percentage");
+    static_assert(terra_rank::units_from_setting("") == Units::Percentage);
+    static_assert(terra_rank::units_from_setting("obsolete") == Units::Percentage);
+    static_assert(terra_rank::units_from_setting("absolute") == Units::Absolute);
+    static_assert(terra_rank::units_from_setting("percentage") == Units::Percentage);
     static_assert(terra_rank::displayed_rank(0, Units::Percentage) == 0);
     static_assert(terra_rank::displayed_rank(127, Units::Percentage) == 50);
     static_assert(terra_rank::displayed_rank(128, Units::Percentage) == 50);
@@ -79,13 +81,13 @@ int main() {
         const int difference = int(raw * 100) - int(scaled * 255);
         assert(difference < 128 && difference > -128);
     }
-    settings.set("display", terra_rank::units_key, "percentage");
+    settings.set("display", terra_rank::units_key, "absolute");
     const auto updated = settings.write_over(old);
     Settings reopened;
     problems.clear();
     reopened.read(updated, problems);
     assert(problems.empty());
-    assert(terra_rank::units_from_setting(reopened.get("display", terra_rank::units_key)) == Units::Percentage);
+    assert(terra_rank::units_from_setting(reopened.get("display", terra_rank::units_key)) == Units::Absolute);
     assert(reopened.get("display", "rank_hud") == "off");
     assert(reopened.get("display", "rank_hud_location") == "bottom-right");
     assert(reopened.get("game", terra_speed_setting::key) == "true");

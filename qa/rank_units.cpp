@@ -52,6 +52,9 @@ int main() {
     const int y = 208 * frame.w;
     rank_source = &frame;
     load_rank_display();  // Existing INIs have no rank_units key.
+    assert(rank_units == terra_rank::Units::Percentage);
+    g_settings.set("display", "rank_units", "absolute");
+    load_rank_display();
     assert(rank_units == terra_rank::Units::Absolute);
     rank_history.current = 255;
     rank_history.visible = true;
