@@ -35,6 +35,8 @@ void Wizard::close_picker() {
 void Wizard::controller_files() {
     const bool exporting = file_dialog == FileDialog::ExportReplay;
     const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? tr("Choose a game folder", "ゲームのフォルダーを選ぶ") :
+        file_dialog == FileDialog::SaturnFolder ? tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ") :
+        file_dialog == FileDialog::ArcadeFolder ? tr("Choose Arcade folder", "アーケード版のフォルダーを選ぶ") :
         file_dialog == FileDialog::ArcadeZip ? tr("Choose an arcade ZIP", "アーケード版のZIPを選ぶ") :
         file_dialog == FileDialog::PlayStationDisc ? tr("Choose a PlayStation disc", "PlayStation版のディスクを選ぶ") : "Choose a replay";
     ImGui::SeparatorText(title);
@@ -58,7 +60,8 @@ void Wizard::controller_files() {
     }
 #endif
     if (!folder_error.empty()) body_text(folder_error, error_color);
-    if (file_dialog == FileDialog::GameFiles && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
+    if ((file_dialog == FileDialog::GameFiles || file_dialog == FileDialog::SaturnFolder ||
+         file_dialog == FileDialog::ArcadeFolder) && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
     if (exporting) {
         body_text(selected_replay.filename().u8string(), muted);
         if (button("Save a copy here", true)) {
@@ -88,7 +91,7 @@ void Wizard::controller_files() {
     if (!next.empty()) { list_folder(next); ImGui::SetScrollY(0); }
     if (!chosen.empty()) {
         std::lock_guard<std::mutex> lock(selection.mutex);
-        selection.path = chosen.u8string();
+        selection.paths = {chosen.u8string()};
         close_picker();
     }
 }

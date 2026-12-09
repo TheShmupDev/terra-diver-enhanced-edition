@@ -87,30 +87,69 @@ void Wizard::files_page() {
     }
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
-    body_text(tr("Use your own game files", "お持ちのゲームデータを使う"), accent);
-    if (!has_arcade) {
-        body_text(tr("Arcade (ST-V): choose sokyugrt.zip (game) and stvbios.zip (Japanese BIOS). "
-                     "Keep both zipped; choose either first, or choose a folder containing both.",
-                     "アーケード版（ST-V）：sokyugrt.zip（ゲーム）と stvbios.zip（日本版BIOS）が必要です。"
-                     "ZIPは解凍せず、どちらか一つずつ選ぶか、両方が入ったフォルダーを選んでください。"), muted);
-        if (terra_launcher::action(tr("Import Arcade ROM and BIOS", "アーケード版のROMとBIOSを取り込む"), true, 48)) browse(true, FileDialog::ArcadeZip);
+    body_text(fresh ? tr("Choose Arcade (ST-V) or Sega Saturn. You only need files for one.",
+                         "アーケード版（ST-V）かセガサターン版を選んでください。どちらか一方で遊べます。")
+                    : tr("Your game files", "お持ちのゲームデータ"), accent);
+    ImGui::Spacing();
+
+    auto arcade_info = [&] {
+        ImGui::SeparatorText(tr("Arcade (ST-V)", "アーケード版（ST-V）"));
+        if (has_arcade) body_text(tr("Ready to play.", "遊べます。"), accent);
+        else body_text(tr("Use sokyugrt.zip (game) and stvbios.zip (Japanese BIOS). "
+                          "Keep them zipped. Choose either ZIP first, both ZIPs, or their folder.",
+                          "sokyugrt.zip（ゲーム）と stvbios.zip（日本版BIOS）が必要です。"
+                          "解凍せず、ZIPか両方が入ったフォルダーを選んでください。"), muted);
+    };
+    auto saturn_info = [&] {
+        ImGui::SeparatorText(tr("Sega Saturn", "セガサターン版"));
+        if (has_saturn) body_text(tr("Ready to play.", "遊べます。"), accent);
+        else body_text(tr("Use the Japanese Rev A disc folder with all its tracks. No Arcade ROM or BIOS needed.",
+                          "日本版 Rev A の全トラックが入ったフォルダーを使います。"
+                          "アーケード版のROMやBIOSは不要です。"), muted);
+    };
+    auto arcade_action = [&] {
+        if (terra_launcher::action(tr("Choose Arcade ZIPs", "アーケード版のZIPを選ぶ"), fresh, 42))
+            browse(true, FileDialog::ArcadeZip);
+        if (button(tr("Choose Arcade folder", "アーケード版のフォルダーを選ぶ"), false, {0, 34}))
+            browse(false, FileDialog::ArcadeFolder);
+    };
+    auto saturn_action = [&] {
+        if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"), fresh, 42))
+            browse(false, FileDialog::SaturnFolder);
+    };
+
+    // Keep descriptions and primary buttons aligned, even when one wraps;
+    // the existing scrollable page receives stacked options on narrow windows.
+    if (ImGui::GetContentRegionAvail().x >= 700.f &&
+        ImGui::BeginTable("##install-editions", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableNextColumn();
+        arcade_info();
+        ImGui::TableNextColumn();
+        saturn_info();
+        ImGui::TableNextColumn();
+        arcade_action();
+        ImGui::TableNextColumn();
+        saturn_action();
+        ImGui::EndTable();
     } else {
-        body_text(tr("Arcade (ST-V) installed", "アーケード版（ST-V）を取り込み済み"), muted);
+        arcade_info();
+        arcade_action();
+        ImGui::Spacing();
+        saturn_info();
+        saturn_action();
     }
-    if (!has_saturn)
-        body_text(tr("Sega Saturn: choose the extracted Japanese Rev A disc folder with all its tracks.", "セガサターン版：日本版 Rev A の全トラックが入ったフォルダーを選んでください。"), muted);
-    else
-        body_text(tr("Sega Saturn installed", "セガサターン版を取り込み済み"), muted);
-    if (button(!has_saturn ? tr("Choose Saturn or ROM folder", "サターン版またはROMのフォルダーを選ぶ") : tr("Choose game folder", "ゲームのフォルダーを選ぶ"),
-               !has_saturn && has_arcade, {0, 32})) browse();
-    if (has_arcade && button(tr("Choose Arcade ROM or BIOS ZIP", "アーケード版のROMまたはBIOSのZIPを選ぶ"), false, {0, 32})) browse(true, FileDialog::ArcadeZip);
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Optional: Unlock Ōbu", "任意：追加機体 Ōbu"));
     if (!has_oubu) {
-        if (button(tr("Import optional PS1 disc for Obu", "Ōbu用のPS1ディスクを取り込む（任意）"), false, {0, 30})) browse(true, FileDialog::PlayStationDisc);
+        body_text(tr("Use a Japanese PlayStation disc dump (SLPS-01172). Not required to play.",
+                     "日本版PlayStationディスク（SLPS-01172）のデータを使います。なくても遊べます。"), muted);
+        if (button(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"), false, {0, 34}))
+            browse(true, FileDialog::PlayStationDisc);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-            ImGui::SetTooltip("%s", tr("Japanese SLPS-01172 disc in ISO, CUE or data BIN format.",
-                                      "日本版 SLPS-01172 の ISO、CUE、またはデータトラックのBINを選んでください。"));
+            ImGui::SetTooltip("%s", tr("Choose an ISO, CUE or data BIN file.", "ISO、CUE、データトラックのBINを選んでください。"));
     } else {
-        body_text(tr("Optional PS1 ship installed", "PS1版の追加機体を取り込み済み"), muted);
+        body_text(tr("Ōbu is unlocked.", "追加機体 Ōbu を取り込み済み。"), accent);
     }
     path_entry();
 

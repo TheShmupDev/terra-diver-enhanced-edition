@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "launcher_dpi.h"
 #include "../src/desktop/launcher_menu.h"
 #include "inter_regular.h"
 #include "launcher_jp.h"
@@ -30,11 +31,11 @@ int main(int argc, char **argv) {
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
         bool upgraded = false;
-        SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
+        SDL_Window *window = SDL_CreateWindow(terra_game_title, launcher_layout::preferred_width, launcher_layout::preferred_height,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
-        SDL_SetWindowMinimumSize(window, 560, 470);
+        SDL_SetWindowMinimumSize(window, launcher_layout::min_width, launcher_layout::min_height);
         SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
         if (!renderer)
             throw std::runtime_error("Could not start the setup display.");
@@ -76,6 +77,9 @@ int main(int argc, char **argv) {
         ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
         ImGui_ImplSDLRenderer3_Init(renderer);
+#ifdef _WIN32
+        LauncherDpi launcher_dpi(window, renderer);
+#endif
         {
             const auto logo = terra_launcher::load_logo(renderer);
             Wizard wizard(window, paths);
@@ -107,6 +111,10 @@ int main(int argc, char **argv) {
             while (!wizard.quit_requested) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {
+#ifdef _WIN32
+                    launcher_dpi.refresh();
+                    launcher_dpi.event(&event);
+#endif
                     const bool capturing_binding =
                         wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
@@ -138,6 +146,10 @@ int main(int argc, char **argv) {
                 else io.ConfigFlags |= navigation;
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();
+#ifdef _WIN32
+                launcher_dpi.refresh();
+                launcher_dpi.frame(io);
+#endif
                 ImGui::NewFrame();
                 wizard.draw(logo.get());
                 ImGui::Render();

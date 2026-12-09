@@ -28,7 +28,8 @@ namespace fs = std::filesystem;
 struct Selection {
     std::mutex mutex;
     bool open = false;
-    std::string path, error;
+    std::vector<std::string> paths;
+    std::string error;
 };
 
 struct Paths {
@@ -38,7 +39,7 @@ Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
 enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
-enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
+enum class FileDialog { GameFiles, SaturnFolder, ArcadeFolder, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
     bool launcher_japanese = false;
@@ -181,7 +182,8 @@ struct Wizard {
     void show_page(Page next_page);
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
-    void start_import(std::string path, std::optional<Game> edition = {});
+    void start_import(std::string path, std::optional<Game> edition = {},
+                      const std::vector<std::string>& companions = {});
     void poll_import();
     void handle_event(const SDL_Event &e);
     void test_audio();

@@ -11,8 +11,8 @@ static void SDLCALL picked(void *context, const char *const *files, int) {
     std::lock_guard<std::mutex> lock(s.mutex);
     if (!files)
         s.error = "Could not open the file chooser. " + std::string(SDL_GetError());
-    else if (files[0])
-        s.path = files[0];
+    else
+        for (; *files; ++files) s.paths.emplace_back(*files);
     s.open = false;
 }
 
@@ -36,7 +36,7 @@ void Wizard::browse(bool select_file, FileDialog action) {
     }
     {
         std::lock_guard<std::mutex> l(selection.mutex);
-        if (selection.open)
+        if (selection.open || !selection.paths.empty())
             return;
         selection.open = true;
         file_dialog = action;
@@ -50,12 +50,14 @@ void Wizard::browse(bool select_file, FileDialog action) {
         const auto name = selected_replay.filename().u8string();
         SDL_ShowSaveFileDialog(picked, &selection, window, &replay_filter, 1, name.c_str());
     } else if (select_file)
-        SDL_ShowOpenFileDialog(picked, &selection, window, action == FileDialog::PlayStationDisc ? &ps_filter : &filter, 1, nullptr, false);
+        SDL_ShowOpenFileDialog(picked, &selection, window, action == FileDialog::PlayStationDisc ? &ps_filter : &filter, 1, nullptr,
+                               action == FileDialog::ArcadeZip);
     else
         SDL_ShowOpenFolderDialog(picked, &selection, window, nullptr, false);
 }
 
-void Wizard::start_import(std::string path, std::optional<Game> edition) {
+void Wizard::start_import(std::string path, std::optional<Game> edition,
+                          const std::vector<std::string>& companions) {
     if (import_job.valid() || path.empty())
         return;
     if (path.size() > 1 && path.front() == '"' && path.back() == '"')
@@ -86,7 +88,12 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
         }
         if (page != Page::Files) show_page(Page::Files);
         if (importing == Game::Arcade) {
-            arcade_files.select(source);
+            // Validate all explicitly selected ZIP inputs before committing
+            // the selection or starting the one shared import job.
+            auto selected = arcade_files;
+            selected.select(source);
+            for (const auto& other : companions) selected.select(fs::u8path(other));
+            arcade_files = std::move(selected);
             if (!arcade_files.complete()) {
                 feedback = arcade_files.game.empty() ? tr("BIOS selected. Choose sokyugrt.zip to validate and install both files.", "BIOSを選択しました。sokyugrt.zip も選んでください。")
                                                      : tr("Game ROM selected. Choose stvbios.zip to validate and install both files.", "ゲームROMを選択しました。stvbios.zip も選んでください。");
@@ -123,19 +130,23 @@ void Wizard::start_import(std::string path, std::optional<Game> edition) {
 
 void Wizard::poll_import() {
     poll_replay_transfer();
-    std::string path;
+    std::vector<std::string> paths;
     {
         std::lock_guard<std::mutex> l(selection.mutex);
-        path.swap(selection.path);
+        paths.swap(selection.paths);
         if (!selection.error.empty()) {
             error_message = selection.error;
             selection.error.clear();
         }
     }
-    if (!path.empty()) {
+    if (!paths.empty()) {
+        auto path = std::move(paths.front());
+        paths.erase(paths.begin());
         if (file_dialog == FileDialog::ImportReplay) import_replay(fs::u8path(path));
         else if (file_dialog == FileDialog::ExportReplay) export_replay(fs::u8path(path));
-        else if (file_dialog == FileDialog::ArcadeZip) start_import(path, Game::Arcade);
+        else if (file_dialog == FileDialog::ArcadeZip) start_import(path, Game::Arcade, paths);
+        else if (file_dialog == FileDialog::ArcadeFolder) start_import(path, Game::Arcade);
+        else if (file_dialog == FileDialog::SaturnFolder) start_import(path, Game::Saturn);
         else if (file_dialog == FileDialog::PlayStationDisc) start_import(path, Game::PlayStation);
         else start_import(path);
     }
