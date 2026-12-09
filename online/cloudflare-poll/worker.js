@@ -329,13 +329,12 @@ export default {
         }
         if (game || pathname === '/leaderboard') {
             rewriter.on('#rankings .score-table-scroll', {element(el) {
-                el.before('<p class="score-table-hint">Swipe across to see all columns.</p>', {html: true});
                 el.setAttribute('tabindex','0');
                 el.setAttribute('role','region');
                 el.setAttribute('aria-label','Scrollable leaderboard scores');
             }})
             .on('link[href^="/assets/leaderboard-options.css"]', {element(el) {
-                el.setAttribute('href', '/assets/leaderboard-options.css?v=7');
+                el.setAttribute('href', '/assets/leaderboard-options.css?v=8');
             }});
         }
         if (pathname === '/leaderboard') {
@@ -348,10 +347,16 @@ export default {
                 .on('section#features', replaceHtml(gameFeatures))
                 .on('section#how-to-play', replaceHtml(howToPlay));
         }
-        if (game) {
-            // Older origins include the sample as an unlabelled section.
-            const html = (await response.text()).replace(
-                /<section>\s*<h2 class="bar">Sample replay<\/h2>[\s\S]*?<\/section>/, '');
+        if (game || pathname === '/leaderboard') {
+            let html = await response.text();
+            if (game) {
+                // Older origins include the sample as an unlabelled section.
+                html = html.replace(/<section>\s*<h2 class="bar">Sample replay<\/h2>[\s\S]*?<\/section>/, '');
+            }
+            // Keep the desktop Stage column. On mobile show its value under Score.
+            // This also handles older replay origins that don't emit .stage-mobile.
+            html = html.replace(/(<td class="stage">(\d+)<\/td>\s*<td class="points">(?:[\d,]|<wbr\s*\/?>)+)(<\/td>)/g,
+                '$1<small class="stage-mobile">Stage $2</small>$3');
             const page = new Response(html, response);
             page.headers.delete('Content-Length');
             return rewriter.transform(page);

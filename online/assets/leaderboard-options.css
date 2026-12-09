@@ -2,7 +2,7 @@
 #rankings td.points { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .score-table-scroll { overflow-x: auto; }
 #rankings .score-table-scroll { overflow: visible; }
-.score-table-hint { display: none; }
+#rankings .stage-mobile { display: none; }
 #rankings table { table-layout: fixed; }
 #rankings th:nth-child(1) { width: 3.25rem; }
 #rankings td:first-child { overflow-wrap: anywhere; }
@@ -154,16 +154,24 @@
     .board-main-controls .score-mode-toggle a, #open-filters { min-height: 44px; }
     #rankings .score-table-scroll { max-width: 100%; overflow-x: auto; }
     #rankings .score-table-scroll:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
-    #rankings .score-table-hint { display: block; margin: 0; color: var(--muted); font-size: .8125rem; }
-    #rankings table { min-width: 33.5rem; table-layout: auto; font-size: .875rem; }
+    #rankings table { min-width: 15rem; table-layout: fixed; font-size: .875rem; }
+    #rankings .stage { display: none; }
+    #rankings .stage-mobile { display: block; margin-top: .15rem; font-size: .72rem; line-height: 1.15; white-space: nowrap; }
     #rankings th, #rankings td { padding: .3rem .22rem; }
-    #rankings th:nth-child(1) { width: 2.4rem; }
-    #rankings th:nth-child(2) { min-width: 9rem; }
-    #rankings th.stage { width: 2.5rem; }
-    #rankings th.points { width: 7rem; }
+    #rankings th:nth-child(1) { width: 2.05rem; }
+    #rankings th.points { width: 6.55rem; }
     #rankings th:last-child, #rankings td:last-child { width: 2.9rem; padding-inline: 0; }
     #rankings .board-row-details { display: none; }
-    #rankings .board-pilot { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+    #rankings .board-pilot {
+        display: inline-block;
+        max-width: calc(100% - 1.75rem);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
     #rankings td:nth-child(2) { overflow-wrap: normal; }
     #rankings td:nth-child(2) .unverified-badge { font-size: .75rem; }
     .replay-actions { display: inline-grid; gap: 0; }
