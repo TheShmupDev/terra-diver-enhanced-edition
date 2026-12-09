@@ -1,3 +1,4 @@
+#include "../src/replay.h"
 #include "replay_board.h"
 #include "replay_transport.h"
 #include "preferences.h"
@@ -222,6 +223,19 @@ score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::strin
     } catch (const std::exception&) {
         // A transport failure or partial board is not an empty leaderboard.
     }
-    return score_notice::with_run_details(std::move(notice), enhanced, arcade, difficulty);
+    return score_notice::with_run_details(std::move(notice), enhanced, arcade, difficulty, scoring_mask);
+}
+
+score_notice::Notice queued_rank_notice(uint32_t points, unsigned ship, std::string pilot,
+                                       fs::path replay, unsigned legacy_difficulty) {
+    try {
+        const auto run = terra_replay::read(replay);
+        const int mask = run.rules & terra_replay::saturn_fix_rules;
+        return live_rank_notice(points, ship, std::move(pilot), run.enhanced, run.arcade,
+                                run.difficulty ? run.difficulty : legacy_difficulty, mask);
+    } catch (const std::exception&) {
+        // Unsupported, missing or corrupt provenance cannot name a board.
+        return score_notice::result(points);
+    }
 }
 }

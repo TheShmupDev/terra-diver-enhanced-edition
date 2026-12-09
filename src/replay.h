@@ -168,6 +168,8 @@ inline uint32_t best_score = 0, queued_score = 0;
 inline uint32_t new_local_score = 0;
 inline uint8_t best_ship = 0, new_local_ship = 0;
 inline uint8_t best_difficulty = 0, new_local_difficulty = 0;
+inline uint8_t new_local_rules = 0;
+inline bool new_local_arcade = false, new_local_enhanced = false;
 
 // Only automatic queue directories carry a local estimate. Legacy queues and
 // imported replay files can still be submitted for playback without one.
@@ -241,6 +243,9 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
             }
             new_local_ship = best_ship;
             new_local_difficulty = best_difficulty;
+            new_local_rules = tape.rules & saturn_fix_rules;
+            new_local_arcade = tape.arcade;
+            new_local_enhanced = tape.enhanced;
             new_local_score = queued_score = best_score;
             break;
         }

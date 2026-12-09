@@ -271,19 +271,9 @@ void Wizard::poll_scores() {
             fs::rename(file.parent_path(), claimed, error);
             if (error) { error.clear(); continue; }
             file = claimed / file.filename();
-            char header[11];
-            std::ifstream replay(file, std::ios::binary);
-            if (replay.read(header, sizeof header)) {
-                const bool enhanced = header[5] & terra_replay::Enhanced;
-                const bool arcade = header[5] & terra_replay::Arcade;
-                const auto version = uint8_t(header[4]);
-                const int scoring_mask = arcade && enhanced && version == 2 ? uint8_t(header[10]) & 7
-                                       : !arcade && version == 4 ? 7 : 0;
-                score_rank = std::async(std::launch::async, live_rank_notice, points, terra_replay::reported_ship(file),
-                                        preferences.leaderboard_name(), enhanced, arcade,
-                                        terra_replay::reported_difficulty(file), scoring_mask);
-                continue;
-            }
+            score_rank = std::async(std::launch::async, queued_rank_notice, points, terra_replay::reported_ship(file),
+                                    preferences.leaderboard_name(), file, terra_replay::reported_difficulty(file));
+            continue;
         }
         if (can_upload && upload.empty()) upload = file;
     }
@@ -305,6 +295,7 @@ void Wizard::poll_score_notices() {
             }
         }
         score_toast = message;
+        if (launcher_japanese) score_notice::localize_scoring_label(score_toast);
         toast_until = now + 1000 * score_notice::display_seconds(message.icon);
         return true;
     };

@@ -319,6 +319,8 @@ int main(int argc, char** argv) {
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
         if (new_local_difficulty != 7 || reported_difficulty(pending) != 7 || new_local_score != 1234 || reported_score(pending) != 1234 || new_local_ship != 1 || reported_ship(pending) != 1 || recorded_version(pending) != "0.4.1")
             throw std::runtime_error("Missing pre-upload score at the end of a credit");
+        if (!new_local_arcade || new_local_enhanced || new_local_rules)
+            throw std::runtime_error("Live toast metadata was not snapshotted from the recorded run");
         if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
         finish_recording();
@@ -391,6 +393,55 @@ int main(int argc, char** argv) {
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 5), "Sega Saturn · Difficulty 5");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 0), "Sega Saturn");
         check_subtitle(score_notice::result(3500), {});
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4, 0),
+                       "ST-V Arcade · Difficulty 4 · Original scoring");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 4, 7),
+                       "Sega Saturn · Difficulty 4 · Fixed scoring");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), true, true, 4, 3),
+                       "Enhanced Edition · Difficulty 4 · Partial fixes");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 4, 3),
+                       "Sega Saturn · Difficulty 4");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4, 8),
+                       "ST-V Arcade · Difficulty 4");
+        auto localized = score_notice::with_run_details(score_notice::result(3500), true, true, 4, 3);
+        score_notice::localize_scoring_label(localized);
+        check_subtitle(localized, "Enhanced Edition · Difficulty 4 · 一部修正");
+
+        mock_response = "TDS5\t0\n200";
+        auto queued = [&](Tape recording, const char* expected, const char* fixes) {
+            recording.fields = 60;
+            const auto path = dir / "queued-mode.tdr";
+            terra_replay::write(path, recording);
+            curl_args.clear();
+            const auto notice = setup::queued_rank_notice(3500, 1, "pilot", path, 6);
+            check_subtitle(notice, expected);
+            check_card(notice, "3,500", "#1", "Projected if verified", Icon::Place);
+            if (!std::any_of(curl_args.begin(),curl_args.end(),[&](const auto& arg) {
+                return arg.find(std::string("&scoring_fixes=") + fixes + "&") != std::string::npos;
+            })) throw std::runtime_error("Queued score queried the wrong verified board");
+        };
+        Tape past;
+        past.arcade = true;
+        queued(past,"ST-V Arcade · Difficulty 6 · Original scoring","off"); // minimal 14-byte v1
+        past.enhanced = true; past.rules = BonusCap | SaturnMusic;
+        queued(past,"Enhanced Edition · Difficulty 6 · Partial fixes","on"); // v2
+        past.enhanced = false; past.rules = SaturnBullets;
+        queued(past,"ST-V Arcade · Difficulty 6 · Original scoring","off"); // v3, visual extras only
+        past = Tape{}; past.rules = saturn_fix_rules;
+        queued(past,"Sega Saturn · Difficulty 6 · Fixed scoring","on"); // v4
+        past.difficulty = 5;
+        tape.rules = 0; // Current run/settings must not affect queued projection.
+        queued(past,"Sega Saturn · Difficulty 5 · Fixed scoring","on"); // v5
+        past.rules = 0; tape.rules = saturn_fix_rules;
+        queued(past,"Sega Saturn · Difficulty 5 · Original scoring","off");
+        past.arcade = true; past.enhanced = true; past.rules = saturn_fix_rules | SaturnMusic;
+        queued(past,"Enhanced Edition · Difficulty 5 · Fixed scoring","on");
+        curl_args.clear();
+        const auto bad = setup::queued_rank_notice(3500, 1, "pilot", dir / "missing.tdr", 6);
+        check_subtitle(bad, {});
+        if (!curl_args.empty()) throw std::runtime_error("Unknown replay provenance reached a board");
+        tape.rules = 0;
+
         observe_score(10, 0x0702, 0, 0, 0x0800);
         observe_score(11, 0x0a02, 0, 1, 0);
         observe_score(12, 0x0602, 567, 1, 0x0400);

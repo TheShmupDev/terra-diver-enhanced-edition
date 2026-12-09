@@ -32,6 +32,9 @@ struct RankEstimate {
 RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, int scoring_mask = 0);
 score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::string pilot, bool enhanced,
                                      bool arcade, unsigned difficulty, int scoring_mask);
+score_notice::Notice queued_rank_notice(uint32_t points, unsigned ship, std::string pilot,
+                                       std::filesystem::path replay, unsigned legacy_difficulty);
+
 
 ReplayBoard fetch_top_ten(std::filesystem::path home, std::string edition, std::string scoring_fixes = {});
 ReplayBoard parse_replay_board(const std::string& body);

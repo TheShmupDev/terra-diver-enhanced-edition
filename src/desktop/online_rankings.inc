@@ -211,9 +211,9 @@ static void poll_rank_estimate() {
     if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         notify_highscore(request.get(), true);
     if (request.valid() || !new_local_score) return;
-    const auto mask = tape.rules & (BonusStep | BonusCap | BombStock);
     request = std::async(std::launch::async, setup::live_rank_notice, new_local_score, new_local_ship,
-                         g_settings.get("online", "board_name"), tape.enhanced, tape.arcade, new_local_difficulty, mask);
+                         g_settings.get("online", "board_name"), new_local_enhanced, new_local_arcade,
+                         new_local_difficulty, new_local_rules);
     new_local_score = 0;
 }
 
