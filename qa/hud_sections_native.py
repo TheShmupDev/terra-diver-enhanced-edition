@@ -32,7 +32,7 @@ def check(binary, media, arcade, size, work):
            'CFFIXED_USER_HOME': str(work)}
     media_args = ['--unified-arcade', '--cartridge', media] if arcade else ['--cue', media, '--fast-drive']
     command = [binary, *media_args, '--settings', ini, '--save', work / 'backup', '--out', work,
-               '--resume', '1950', '--input', '1:']
+               '--scale', '3', '--resume', '1950', '--input', '1:']
     with keys.open('r+b', buffering=0) as pad, log.open('wb') as output, subprocess.Popen(
             command, cwd=work, env=env, stderr=output, stdout=output) as game:
         def wait_for(predicate, message, timeout=12):

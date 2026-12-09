@@ -1,0 +1,219 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -154,13 +154,15 @@
+     if (terra_replay::mode == terra_replay::Mode::Record) title += " - Recording replay";
+     if (terra_replay::mode == terra_replay::Mode::Play) title += " - Replay playback";
+     configure_game_renderer();
+-    if (!SDL_CreateWindowAndRenderer(title.c_str(), 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
++    const auto initial = terra_window_size::initial_window_size(s, cfg.scale > 0, full);
++    if (!SDL_CreateWindowAndRenderer(title.c_str(), initial.w, initial.h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                      (full ? SDL_WINDOW_FULLSCREEN : 0), &g_win, &g_ren)) {
+         sat_note("SDL: %s", SDL_GetError());
+         return false;
+     }
+     if (full && g_settings.flag("display", "exclusive_fullscreen"))
+         terra_window::try_mode(terra_window::Fullscreen);
++    terra_window_size::window_now_windowed(cfg.scale <= 0);
+     sat_note("SDL: drawing with %s", SDL_GetRendererName(g_ren));
+     ui_open(g_ren);
+     setup_display_modes();
+@@ -685,7 +687,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -721,6 +723,26 @@
+ static int settings_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+ static int hud_first_visible;
++static constexpr int window_size_rows = 7;
++static int window_size_first, window_size_parent;
++static void focus_window_size(int entry) {
++    const int end = terra_window_size::max_multiplier;
++    entry = std::clamp(entry, 0, end);
++    if (entry < window_size_first) window_size_first = entry;
++    if (entry >= window_size_first + window_size_rows) window_size_first = entry - window_size_rows + 1;
++    g_menu_at = entry - window_size_first;
++}
++static void open_window_size() {
++    if (!terra_window_size::native_window_can_resize()) return;
++    window_size_parent = g_menu_at;
++    settings_page = M_WINDOW_SIZE;
++    window_size_first = 0;
++    focus_window_size(terra_window_size::preference.multiplier);
++}
++static bool window_size_option_fits(int index) {
++    return index == 0 || terra_window_size::fits(terra_window_size::client_for({index,{}}),
++                                                terra_window_size::usable_client(g_win));
++}
+
+ static constexpr int output_visible_rows = 7;
+ static int output_first, output_graphics_row;
+@@ -917,6 +939,7 @@
+     case M_HITBOX_STYLE: return "Hitbox style";
+     case M_NEXT_EXTEND: return extend_conflict() ? "Next extend (hidden)" : "Next extend";
+     case M_WINDOW_MODE: return "Window";
++    case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return "Window size";
+     case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
+     case M_EARLY_SPRITES: return early_lag_label;
+     case M_CRT: return "TV filter";
+@@ -940,7 +963,7 @@
+
+ static bool pending_scoring_fixes;
+ static bool show_restart_to_apply() {
+-    return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO && settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION &&
++    return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO && settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION && settings_page != M_WINDOW_SIZE &&
+            (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
+             terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
+ }
+@@ -968,11 +991,18 @@
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (settings_page == M_VIDEO) {
+-        items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+-                 {M_OUTPUT_RESOLUTION, Control::Action}, {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
++        items = {{M_WINDOW_MODE, Control::Choice}};
++        if (terra_window_size::native_window_can_resize()) items.push_back({M_WINDOW_SIZE, Control::Action});
++        for (const auto& item : std::initializer_list<std::pair<MenuId, Control>>{
++                 {M_PICTURE_SCALE, Control::Choice}, {M_OUTPUT_RESOLUTION, Control::Action},
++                 {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}}) items.push_back(item);
+         if (renderer_can_select()) items.push_back({M_RENDERER, Control::Choice});
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+         items.push_back({M_EARLY_SPRITES, Control::Switch});
++    } else if (settings_page == M_WINDOW_SIZE) {
++        focus_window_size(window_size_first + g_menu_at);
++        for (int i = 0; i < window_size_rows && i + window_size_first <= terra_window_size::max_multiplier; ++i)
++            items.push_back({M_WINDOW_SIZE_ROW, Control::Action});
+     } else if (settings_page == M_OUTPUT_RESOLUTION) {
+         output_focus(output_first + g_menu_at);
+         for (int i = 0; i < output_visible_rows && i + output_first < output_count(); ++i)
+@@ -1086,6 +1116,11 @@
+ }
+
+ static void menu_back() {
++    if (settings_page == M_WINDOW_SIZE) {
++        settings_page = M_VIDEO;
++        g_menu_at = window_size_parent;
++        return;
++    }
+     if (settings_page == M_OUTPUT_RESOLUTION) {
+         settings_page = M_VIDEO;
+         g_menu_at = output_graphics_row;
+@@ -1202,6 +1237,8 @@
+         break;
+     case M_CONTROLS: controls::open(); break;
+     case M_RESUME: menu_close(); break;
++    case M_WINDOW_SIZE: open_window_size(); break;
++    case M_WINDOW_SIZE_ROW: terra_window_size::choose(window_size_first + g_menu_at); break;
+     case M_OUTPUT_RESOLUTION: open_output_menu(); break;
+     case M_OUTPUT_MODE_ROW:
+         if (g_menu_at >= 0 && g_menu_at + output_first < output_count())
+@@ -1274,6 +1311,10 @@
+ }
+
+ static void step_focused_range(int delta) {
++    if (settings_page == M_WINDOW_SIZE) {
++        focus_window_size(window_size_first + g_menu_at + (delta > 0 ? window_size_rows : -window_size_rows));
++        return;
++    }
+     if (settings_page == M_HUD) {
+         const auto layout = menu_layout();
+         if (layout.rows.empty()) return;
+@@ -1305,13 +1346,17 @@
+     int n = (int)l.rows.size();
+     if (back) { menu_back(); return; }
+     if (!n) return;
++    if (settings_page == M_WINDOW_SIZE && (dy || dx)) {
++        focus_window_size(window_size_first + g_menu_at + (dy ? dy : dx * window_size_rows));
++        return;
++    }
+     if (settings_page == M_OUTPUT_RESOLUTION && (dy || dx)) {
+         output_focus(output_first + g_menu_at + (dy ? dy : dx * output_visible_rows));
+         return;
+     }
+     g_menu_at = std::clamp(g_menu_at, 0, n - 1);
+     const MenuRow& r = l.rows[g_menu_at];
+-    if (activate || (dx > 0 && r.id == M_OUTPUT_RESOLUTION)) menu_activate(r.id);
++    if (activate || (dx > 0 && (r.id == M_OUTPUT_RESOLUTION || r.id == M_WINDOW_SIZE))) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
+     else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
+@@ -1339,7 +1384,29 @@
+     }
+     if (g_menu_open && controls::active && controls::event(e)) return;
+     switch (e.type) {
++    case SDL_EVENT_WINDOW_RESIZED:
++        terra_window_size::note_resize();
++        break;
++    case SDL_EVENT_WINDOW_MAXIMIZED:
++        terra_window_size::suppress_maximized = true;
++        terra_window_size::note_display();
++        break;
++    case SDL_EVENT_WINDOW_RESTORED:
++        terra_window_size::suppress_maximized = false;
++        terra_window_size::note_display();
++        break;
++    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
++        terra_window_size::note_display();
++        if (settings_page == M_WINDOW_SIZE) { settings_page = M_VIDEO; g_menu_at = 0; }
++        break;
++    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
++        terra_window_size::note_display();
++        break;
++    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
++        terra_window_size::note_display();
++        refresh_output_modes();
++        break;
+     case SDL_EVENT_DISPLAY_ADDED:
+     case SDL_EVENT_DISPLAY_REMOVED:
+     case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+@@ -1348,6 +1415,7 @@
+         if (settings_page == M_OUTPUT_RESOLUTION) output_focus(output_choice());
+         break;
+     case SDL_EVENT_QUIT:
++        terra_window_size::tick_resize(true);
+         menu_close();
+         state_stop("the window was closed");
+         break;
+@@ -1607,6 +1675,7 @@
+ // The last picture and what goes over it.
+ static void draw(bool playing = false) {
+     if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) return;
++    terra_window_size::tick_resize();
+     SDL_GetCurrentRenderOutputSize(g_ren, &g_out_w, &g_out_h);
+     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
+     SDL_RenderClear(g_ren);
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -1,5 +1,6 @@
+ // saturn-recomp runtime — the player's settings (settings.h).
+ #include "settings.h"
++#include "window_size.h"
+ #include <algorithm>
+ #include <cstdio>
+ #include <iterator>
+@@ -66,6 +67,7 @@
+ exclusive_fullscreen = false
+ ; the window is 320x240 times this
+ scale = 3
++window_size = legacy
+
+ [audio]
+ menu_music = true
+@@ -214,6 +216,11 @@
+         if (def->second == "true" || def->second == "false") {
+             if (value != "true" && value != "false") { problems.push_back(at + key + " is true or false"); return; }
+         }
++        if (section == "display" && key == terra_window_size::key && value != terra_window_size::legacy &&
++            terra_window_size::encode(terra_window_size::parse(value)) != value) {
++            problems.push_back(at + "invalid window_size; expected 1x through 10x or custom:WxH");
++            return;
++        }
+         for (auto& c : kChoices)
+             if (key == c.key && std::none_of(std::begin(c.values), std::end(c.values),
+                                              [&](const char* v) { return v && value == v; })) {

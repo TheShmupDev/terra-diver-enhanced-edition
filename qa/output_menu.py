@@ -36,7 +36,7 @@ def check(binary, media, arcade, size):
                "CFFIXED_USER_HOME": str(work)}
         medium = ["--unified-arcade", "--cartridge", media] if arcade else ["--cue", media, "--fast-drive"]
         command = [binary, *medium, "--settings", "settings.ini", "--save", work / "backup", "--out", work,
-                   "--resume", "1950", "--input", "1:"]
+                   "--scale", "3", "--resume", "1950", "--input", "1:"]
         with fifo.open("r+b", buffering=0) as pad, log.open("wb") as output:
             def press(*keys):
                 for key in keys:
@@ -67,7 +67,7 @@ def check(binary, media, arcade, size):
                 assert "output_resolution" not in settings.read_text()
 
             def open_output():
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, ENTER)
+                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, DOWN, ENTER)
 
             try:
                 game = subprocess.Popen(command, cwd=work, env=env, stderr=output, stdout=output)

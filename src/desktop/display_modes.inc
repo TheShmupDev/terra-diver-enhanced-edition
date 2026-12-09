@@ -9,6 +9,7 @@
 #include "output_resolution.h"
 #include "../../setup/output_resolution.h"
 #include "input_delay.h"
+#include "window_size_runtime.inc"
 
 namespace terra_window {
 Mode current() {
@@ -42,7 +43,12 @@ static bool try_mode(Mode mode) {
 }
 
 void select(Mode mode) {
+    const auto previous = current();
     if (!try_mode(mode)) return;
+    if (previous != mode) {
+        terra_window_size::suppress_programmatic_size();
+        if (mode == Windowed) terra_window_size::window_now_windowed(true);
+    }
     g_settings.set("display", "fullscreen", mode == Windowed ? "false" : "true");
     if (mode != Windowed)
         g_settings.set("display", "exclusive_fullscreen", mode == Fullscreen ? "true" : "false");

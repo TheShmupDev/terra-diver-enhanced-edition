@@ -40,7 +40,7 @@ static const Sprite& sprite(MenuId id) {
     case M_LOAD_PREVIOUS: return history;
     case M_CONTROLS: return pad;
     case M_GAME_OPTIONS: return sliders;
-    case M_VIDEO: case M_WINDOW_MODE: return screen;
+    case M_VIDEO: case M_WINDOW_MODE: case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return screen;
     case M_SAVES: return folder;
     case M_SCORE_BOARD: return podium;
     case M_RESTART: case M_RETRY: case M_VSYNC: return restart;

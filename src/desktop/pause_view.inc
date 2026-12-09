@@ -35,6 +35,7 @@ static std::string menu_help(MenuId id) {
     case M_RANK: return "Show the game's changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_RENDERER: return game_renderer_help();
+    case M_WINDOW_SIZE: return "Choose a client size, or resize the window with Custom.";
     case M_OUTPUT_RESOLUTION: return "Render size only. The display or CRT signal stays unchanged.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
@@ -161,12 +162,32 @@ static void draw_menu() {
         auto a = control_area(l, r);
         const float left = r.r.x + 43 * u;
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
+        const int window_entry = window_size_first + i;
+        const bool window_blocked = r.id == M_WINDOW_SIZE_ROW && !window_size_option_fits(window_entry);
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
                                           (practise_options.boss ? " boss" : "") :
                                  r.id == M_OUTPUT_MODE_ROW ? terra_output::label(output_mode_at(output_first + i))
-                                                           : menu_label(r.id);
-        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
+                                 : r.id == M_WINDOW_SIZE_ROW ?
+                                       terra_window_size::label({window_entry, window_entry == 0 ?
+                                                                  terra_window_size::actual_size() : terra_window_size::Size{}})
+                                 : menu_label(r.id);
+        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, window_blocked ? muted : ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
+            if (r.id == M_WINDOW_SIZE) {
+                const auto value = terra_window_size::actual_size();
+                menu_text({r.r.x + r.r.w - 235 * u, r.r.y, 186 * u, r.r.h},
+                          terra_window_size::size_label(value), 17 * u, gold, true, UiAlign::Right);
+            }
+            if (r.id == M_WINDOW_SIZE_ROW) {
+                std::string status;
+                if (window_blocked) status = "Does not fit";
+                else if (window_entry == terra_window_size::preference.multiplier)
+                    status = window_entry == 0 ||
+                           terra_window_size::client_for(terra_window_size::preference) == terra_window_size::actual_size() ?
+                           "Current" : "Saved";
+                if (!status.empty()) menu_text({r.r.x + r.r.w - 158 * u, r.r.y, 136 * u, r.r.h},
+                                                status, 16 * u, window_blocked ? muted : gold, true, UiAlign::Right);
+            }
             if (r.id == M_OUTPUT_RESOLUTION) {
                 menu_text({r.r.x + r.r.w - 218 * u, r.r.y, 169 * u, r.r.h},
                           terra_output::label(active_output_resolution), 17 * u, gold, true, UiAlign::Right);
@@ -174,7 +195,7 @@ static void draw_menu() {
             if (r.id == M_OUTPUT_MODE_ROW && output_first + i == output_choice())
                 menu_text({r.r.x + r.r.w - 145 * u, r.r.y, 125 * u, r.r.h},
                           "Current", 16 * u, gold, true, UiAlign::Right);
-            const bool sub = r.id == M_OUTPUT_RESOLUTION || r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            const bool sub = r.id == M_WINDOW_SIZE || r.id == M_OUTPUT_RESOLUTION || r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;
@@ -213,6 +234,14 @@ static void draw_menu() {
     if (!n) return;
     const auto& row = l.rows[g_menu_at];
     std::string help(menu_help(row.id));
+    if (settings_page == M_WINDOW_SIZE) {
+        const int option = window_size_first + g_menu_at;
+        help = !window_size_option_fits(option) ? "This preset does not fit the current display's work area." :
+               option == 0 ? "Keep the current size. Drag the window border to resize." :
+                             "Client area in window units. Does not change desktop resolution.";
+        menu_text(box(430, 49, 222, 17), std::to_string(window_size_first + 1) + "-" +
+                  std::to_string(window_size_first + n) + " of 11", 13 * u, muted, false, UiAlign::Right);
+    }
     if (settings_page == M_OUTPUT_RESOLUTION) {
         const bool fallback = active_output_resolution != output_preference;
         help = fallback ? terra_output::label(output_preference) + " unavailable here. Using Native."
