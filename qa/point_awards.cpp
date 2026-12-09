@@ -120,7 +120,7 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
                 l.arcade ? "Arcade":"Saturn");
 }
 
-static void verify_resident(const terra_collision::Layout& l, uint32_t routine, uint32_t pc) {
+static void verify_resident(const terra_collision::Layout& l, uint32_t routine, uint32_t pc, uint32_t value = 1000) {
     using namespace terra_points;
     clear();
     // Any active stage: these actors run in the resident image, not this overlay.
@@ -141,11 +141,11 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
     configure(true, true);
     assert(!value_for(module.crc, routine));
     assert(!resident_value_for(!l.arcade, routine));
-    assert(resident_value_for(l.arcade, routine)->value == 1000);
+    assert(resident_value_for(l.arcade, routine)->value == value);
     std::vector<Mark> seen;
     auto take = [&](const auto& m) { if (m.owner==actor || m.owner==next) seen.push_back(m); };
     live_enemies(l,take);
-    assert(seen.size()==2 && seen[0].points==1000 && seen[0].world[0]==9*65536);
+    assert(seen.size()==2 && seen[0].points==value && seen[0].world[0]==9*65536);
     st32(actor+0x34,6*65536);
     seen.clear();
     live_enemies(l,take);
@@ -157,7 +157,8 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
     ctx.r[13]=actor;
     ctx.r[15]=0x060ffee0;
     ctx.r[14]=0x103; // Actual native x3 web award tag.
-    ctx.r[12]=3000;
+    const uint32_t total=value*3;
+    ctx.r[12]=total;
     st32(ctx.r[15]+4,pc-2);
     assert(!before_store(ctx,l).total_address);
     st32(ctx.r[15]+4,pc);
@@ -167,16 +168,16 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
     st32(score,500);
     const auto before=before_store(ctx,l);
     assert(before.mark.owner==actor && before.mark.world[0]==6*65536);
-    st32(score,3500);
+    st32(score,500+total);
     after_store(before,l);
     ctx.r[13]=next; // Independent targets can score in one web release/update.
     const auto other=before_store(ctx,l);
-    st32(score,6500);
+    st32(score,500+2*total);
     after_store(other,l);
     after_store(other,l);
     seen.clear();
     awards(l,take);
-    assert(seen.size()==2 && seen[0].points==3000 && seen[1].points==3000 &&
+    assert(seen.size()==2 && seen[0].points==total && seen[1].points==total &&
            seen[0].multiplier_numerator==3 && seen[1].multiplier_numerator==3);
     seen.clear();
     live_enemies(l,take);
@@ -187,9 +188,11 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
 int main() {
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
+    verify_resident(terra_collision::arcade, 0x06029580, 0x0602984e, 10000);
     verify_resident(terra_collision::arcade, 0x0602a104, 0x0602ac64);
     verify_resident(terra_collision::arcade, 0x060387e8, 0x06038a14);
     verify_resident(terra_collision::arcade, 0x060398d0, 0x06039cb4);
+    verify_resident(terra_collision::saturn, 0x0602ca10, 0x0602ccde, 10000);
     verify_resident(terra_collision::saturn, 0x0602d5e8, 0x0602e148);
     verify_resident(terra_collision::saturn, 0x0603c2b4, 0x0603c4e0);
     verify_resident(terra_collision::saturn, 0x0603d39c, 0x0603d780);
