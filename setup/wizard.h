@@ -12,6 +12,7 @@
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
 #include "../src/desktop/rank_location.h"
+#include "../src/desktop/next_extend_location.h"
 #include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
@@ -136,7 +137,9 @@ struct Wizard {
     int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
     bool reduce_input_delay = true, input_delay_edited = false;
-    bool next_extend = false;
+    terra_extend::Position next_extend_position = terra_extend::Position::Off;
+    bool next_extend_edited = false;
+    void refresh_next_extend_choice();
     int rank_location = terra_rank::BottomLeft;
     int rank_units = int(terra_rank::default_units);
     int picture_scale = terra_picture::Fit;

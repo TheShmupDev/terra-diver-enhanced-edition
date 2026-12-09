@@ -49,7 +49,6 @@ void Wizard::load_choices() {
     reduce_input_delay = terra_input_delay::combined_on(early,
         preferences.get("display", terra_input_delay::preview_key, "true") == "true");
     input_delay_edited = false;
-    next_extend = preferences.get("display", "next_extend", "false") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     rank_units = int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, "")));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
@@ -65,6 +64,8 @@ void Wizard::load_choices() {
     }
     crt = terra_crt::from_setting(preferences.get("display", "crt_filter", "off"));
     rank = int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", "")));
+    next_extend_edited = false;
+    refresh_next_extend_choice();
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
         int level;
@@ -185,6 +186,14 @@ void Wizard::test_audio() {
         feedback = volume ? "Playing test sound." : "Turn up the volume to hear the test.";
 }
 
+void Wizard::refresh_next_extend_choice() {
+    if (next_extend_edited) return;
+    next_extend_position = terra_extend::position_from_setting(
+        preferences.get("display", terra_extend::position_key, ""),
+        preferences.get("display", "next_extend", "false") == "true", terra_rank::Display(rank),
+        terra_rank::Location(rank_location));
+}
+
 bool Wizard::save_options() {
     if (page == Page::Graphics) {
         preferences.set("display", "vsync", sync_ids[vsync]);
@@ -201,15 +210,33 @@ bool Wizard::save_options() {
         if (window_mode != terra_window::Windowed)
             preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
     } else if (page == Page::Hud) {
-        // The game and launcher share this file. Only write HUD choices edited on this page.
+        // No writes for simply viewing the HUD tab, including legacy defaults or conflict fallback.
+        auto updated = preferences;
+        bool edited = false;
+        auto set = [&](const char* key, const char* value) {
+            updated.set("display", key, value);
+            edited = true;
+        };
         if (int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", ""))) != rank)
-            preferences.set("display", "rank_hud", terra_rank::displays[rank]);
+            set("rank_hud", terra_rank::displays[rank]);
         if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
-            preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
+            set("rank_hud_location", terra_rank::locations[rank_location]);
         if (int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, ""))) != rank_units)
-            preferences.set("display", terra_rank::units_key, terra_rank::units_values[rank_units]);
-        if ((preferences.get("display", "next_extend", "false") == "true") != next_extend)
-            preferences.set("display", "next_extend", next_extend ? "true" : "false");
+            set(terra_rank::units_key, terra_rank::units_values[rank_units]);
+        if (next_extend_edited) {
+            set(terra_extend::position_key, terra_extend::position_values[int(next_extend_position)]);
+            set("next_extend", next_extend_position == terra_extend::Position::Off ? "false" : "true");
+        }
+        if (!edited) return true;
+        try {
+            updated.save();
+            preferences = std::move(updated);
+            next_extend_edited = false;
+            return true;
+        } catch (const std::exception &e) {
+            error_message = e.what();
+            return false;
+        }
     } else if (page == Page::Sound) {
         preferences.set("audio", terra_audio::master.key, std::to_string(volume));
         for (int i = 0; i < terra_audio::Count; ++i)

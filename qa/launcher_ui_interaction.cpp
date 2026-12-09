@@ -14,6 +14,7 @@
 #include <map>
 #include <stdexcept>
 #include <functional>
+#include <chrono>
 std::map<ImGuiID,ImRect> boxes;
 std::map<std::string,std::vector<ImGuiID>> byname;
 void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bb, const ImGuiLastItemData*) { if(id) boxes[id]=bb; }
@@ -109,6 +110,41 @@ int main(int argc,char** argv) {
         const auto y=target("1",0).y;
         for(int i=2;i<=8;++i)
             req(target(std::to_string(i),0).y==y,"Eight visible difficulty segments");
+    };
+    auto verify_hud_layout=[&](bool compact) {
+        for (bool jp : {false,true}) {
+            wizard.launcher_japanese=jp;
+            wizard.show_page(setup::Page::Hud);
+            wait();
+            const char* left=jp ? "左下" : "Bottom left";
+            const char* right=jp ? "右下" : "Bottom right";
+            const char* top=jp ? "上中央" : "Top centre";
+            const char* visible=jp ? "オン" : "On";
+            if (!compact)
+                req(target(left,0).y < target(left,1).y && target(top,0).y < target(top,1).y,
+                    "Rank and Next Extend are separate groups");
+            req(!byname.count("Boss Health") && !byname.count("ボスの体力"),"No placeholder boss health control");
+            if (compact) {
+                ImGuiWindow* content=nullptr;
+                for (auto* w : GImGui->Windows)
+                    if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
+                        content=w;
+                req(content && content->ScrollMax.y>0,"Compact HUD only scrolls its content");
+                auto pt=content->InnerRect.GetCenter();
+                auto scroll=[&]{frame([&]{io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1);});};
+                scroll();scroll();wait();
+                req(byname.count(top)&&byname.count(left),"Compact scroll reaches positioning controls");
+                for(int i=0;i<5;++i) scroll();
+                wait();
+                req(target(visible,0).y < content->InnerRect.Max.y,"Compact scroll reaches Hitboxes");
+            } else {
+                req(target(visible,0).y > target(right,1).y, "Hitboxes is a separate third group");
+            }
+            screenshot(jp ? "grouped-hud-ja" : "grouped-hud-en");
+        }
+        wizard.launcher_japanese=false;
+        wizard.show_page(setup::Page::Ready);
+        wait();
     };
     auto verify_output_modes=[&] {
         using namespace setup::output_resolution;
@@ -224,7 +260,8 @@ int main(int argc,char** argv) {
             screenshot(jp ? "compact-files-ja" : "compact-files-en");
             click(jp ? "プレイ" : "Play");
         }
-        std::cout<<"PASS EN/JA compact Files, eight Play options and wrapped navigation.\n";
+        verify_hud_layout(true);
+        std::cout<<"PASS EN/JA compact Files, eight Play options, HUD scroll and wrapped navigation.\n";
         return 0;
     }
     for (bool japanese : {false,true}) {
@@ -307,15 +344,63 @@ int main(int argc,char** argv) {
     click("Absolute");click("Play");click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Absolute),"Explicit Absolute survives re-entry");
     req(!byname.count("Wireframe"),"Style hidden while hitboxes off");
-    click("On",1);
+    click("On");
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes","")=="true","Hitboxes persists same host setting");
     click("Thick outline");
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="thick-outline","Thick style");
     click("Filled");click("Off",2);
     req(!byname.count("Filled"),"Disabled overlay hides style without erasing it");
-    click("On",1);req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="filled","Filled style retained");
-    click("On",0);click("Play");
-    req(setup::Preferences(path/"settings.ini").get("display","next_extend","")=="true","Next extend saves on leaving HUD");
+    click("On");req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="filled","Filled style retained");
+    using Extend = terra_extend::Position;
+    click("Bottom left",1);
+    req(wizard.next_extend_position==Extend::Off, "Next Extend cannot occupy Rank's bottom-left position");
+    click("Top centre",1);
+    req(wizard.next_extend_position==Extend::TopCenter, "Next Extend can occupy an unused slot");
+    click("Top centre",0);
+    req(wizard.rank_location==terra_rank::BottomLeft, "Rank cannot move into Next Extend's position");
+    click("Off",0);click("Top centre",0);
+    req(wizard.rank_location==terra_rank::BottomLeft, "Stored Rank slot cannot claim active Next Extend");
+    click("Bottom right",0);
+    click("Graph");
+    press(ImGuiKey_GamepadDpadRight);press(ImGuiKey_GamepadFaceDown);
+    req(wizard.rank==int(terra_rank::Display::Both),"Controller can re-enable Rank in a free position");
+    click("Play");
+    const auto settings=path/"settings.ini";
+    req(setup::Preferences(settings).get("display","next_extend","")=="true" &&
+        setup::Preferences(settings).get("display",terra_extend::position_key,"")=="top-center" &&
+        setup::Preferences(settings).get("display","rank_hud_location","")=="bottom-right",
+        "Position and legacy checkbox share the existing profile");
+    verify_hud_layout(false);
+    setup::Preferences old(settings);
+    old.set("display",terra_extend::position_key,"");
+    old.set("display","next_extend","true");
+    old.save();
+    using ProfileClock=setup::fs::file_time_type::clock;
+    setup::fs::last_write_time(settings,ProfileClock::now()-std::chrono::hours(5));
+    const auto stamp=setup::fs::last_write_time(settings);
+    click("HUD");
+    req(wizard.next_extend_position==Extend::BottomLeft, "Legacy true uses free bottom-left when Rank occupies right");
+    click("Play");
+    req(setup::fs::last_write_time(settings)==stamp &&
+        setup::Preferences(settings).get("display",terra_extend::position_key,"").empty(),
+        "Opening and leaving HUD does not write any of the profile");
+    old.set("display",terra_extend::position_key,"bottom-right");
+    old.save();
+    setup::fs::last_write_time(settings,stamp);
+    click("HUD");
+    req(wizard.next_extend_position==Extend::BottomRight &&
+        terra_extend::effective_position(wizard.next_extend_position,terra_rank::Display(wizard.rank),
+                                         terra_rank::Location(wizard.rank_location))==Extend::Off,
+        "Inherited conflict preserves preference while showing the same game fallback");
+    screenshot("grouped-hud-conflict-en");
+    click("Play");
+    req(setup::fs::last_write_time(settings)==stamp &&
+        setup::Preferences(settings).get("display",terra_extend::position_key,"")=="bottom-right",
+        "Opening a conflicting legacy profile does not rewrite it");
+    click("HUD");click("Off",1);click("Play");
+    req(setup::Preferences(settings).get("display","next_extend","")=="false" &&
+        setup::Preferences(settings).get("display",terra_extend::position_key,"")=="off",
+        "Explicit Off resolves and saves the conflicting profile");
     click("Graphics");click("Lottes Lite");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-lite","Lite stable id");
     click("Graphics");click("Lottes");click("Play");

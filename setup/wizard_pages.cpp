@@ -92,20 +92,69 @@ void Wizard::graphics_page() {
 }
 
 void Wizard::hud_page() {
+    using terra_extend::Position;
+    using terra_extend::slot_blocked;
+    const auto* move_extend = tr("This spot is used by Next Extend. Move it or choose another Rank position.",
+                                 "次のエクステンドが使用中です。別の位置を選んでください。");
+    const auto* move_rank = tr("This spot is used by Rank. Move Rank or choose another position.",
+                               "ランク表示が使用中です。別の位置を選んでください。");
+
+    ImGui::SeparatorText(tr("Rank", "ランク"));
+    ImGui::PushID("rank-section");
+    auto rank_display = terra_rank::Display(rank);
+    auto rank_position = terra_rank::Location(rank_location);
+    const auto display_blocked = slot_blocked(next_extend_position, terra_rank::Display::Number, rank_position);
+    // An imported conflict can leave Rank active (the game hides Extend).
+    // Leave the current Rank selection bright as a no-op; block new conflicts.
+    const bool can_display[] = {true, !display_blocked || rank_display == terra_rank::Display::Number,
+        !display_blocked || rank_display == terra_rank::Display::Graph, !display_blocked || rank_display == terra_rank::Display::Both};
     const char* displays[] = {tr("Off", "オフ"), tr("Number", "数値"), tr("Graph", "グラフ"), tr("Both", "両方")};
-    const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top center", "上中央")};
-    terra_menu::option_row(tr("Rank HUD", "ランク表示"), rank, displays);
+    if (terra_menu::option_row(tr("Display", "表示"), rank, displays, nullptr, can_display, move_extend)) {
+        rank_display = terra_rank::Display(rank);
+        refresh_next_extend_choice();
+    }
     const char* units[] = {tr("Absolute", "実数"), tr("Percentage", "割合")};
-    terra_menu::option_row(tr("Rank units", "ランクの単位"), rank_units, units,
+    terra_menu::option_row(tr("Units", "単位"), rank_units, units,
                            tr(terra_rank::units_help, "ゲームの難易度は変わりません。"));
-    terra_menu::option_row(tr("Rank HUD position", "ランクの位置"), rank_location, positions);
+    const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top centre", "上中央")};
+    bool can_place_rank[3]{};
+    for (int i = 0; i < 3; ++i)
+        can_place_rank[i] = !slot_blocked(next_extend_position, terra_rank::Display::Number, terra_rank::Location(i)) ||
+                            (i == rank_location && rank_display != terra_rank::Display::Off);
+    if (terra_menu::option_row(tr("Position", "位置"), rank_location, positions, nullptr, can_place_rank, move_extend)) {
+        rank_position = terra_rank::Location(rank_location);
+        refresh_next_extend_choice();
+    }
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Next Extend", "次のエクステンド"));
+    ImGui::PushID("extend-section");
+    const char* extend_positions[] = {tr("Off", "オフ"), tr("Top centre", "上中央"), tr("Bottom left", "左下"), tr("Bottom right", "右下")};
+    bool can_place_extend[4]{};
+    for (int i = 0; i < 4; ++i)
+        can_place_extend[i] = !slot_blocked(Position(i), rank_display, rank_position);
+    const bool existing_conflict = !can_place_extend[int(next_extend_position)];
+    // Legacy/imported profiles can contain a conflict: match the game's rendered
+    // fallback without capturing a new preference until the player chooses one.
+    int extend = existing_conflict ? -1 : int(next_extend_position);
+    if (terra_menu::option_row(tr("Position", "位置"), extend, extend_positions,
+                               tr("Show the score needed for the next extra life.", "次のエクステンドに必要な得点を表示します。"),
+                               can_place_extend, move_rank)) {
+        next_extend_position = Position(extend);
+        next_extend_edited = true;
+    } else if (existing_conflict) {
+        body_text(tr("Next Extend is hidden. Its saved position is used by Rank.",
+                     "ランク表示と位置が重なっているため、次のエクステンドは非表示です。"), muted);
+    }
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Hitboxes", "当たり判定"));
+    ImGui::PushID("hitboxes-section");
     const char* off_on[] = {tr("Off", "オフ"), tr("On", "オン")};
-    int extend = next_extend;
-    if (terra_menu::option_row(tr("Next extend", "次のエクステンド"), extend, off_on,
-                               tr("Show the score needed for the next extra life.", "次のエクステンドに必要な得点を表示します。")))
-        next_extend = extend != 0;
     int boxes = preferences.get("display", "hitboxes", "false") == "true";
-    if (terra_menu::option_row(tr("Hitboxes", "当たり判定"), boxes, off_on,
+    if (terra_menu::option_row(tr("Visibility", "表示"), boxes, off_on,
                                tr("Show attack and damage areas. F10 switches this on or off during play.",
                                   "攻撃やダメージの当たり判定を表示します。プレイ中はF10で切り替えます。")))
         save_preference("display", "hitboxes", boxes ? "true" : "false");
@@ -113,10 +162,12 @@ void Wizard::hud_page() {
         const char* style_names[] = {tr(terra_hitboxes::style_names[0], "細い線"), tr(terra_hitboxes::style_names[1], "太い線"),
                                      tr(terra_hitboxes::style_names[2], "塗りつぶし")};
         int style = static_cast<int>(terra_hitboxes::style_from_setting(preferences.get("display", terra_hitboxes::style_key, "")));
-        if (terra_menu::option_row(tr("Hitbox style", "判定の表示方法"), style, style_names,
-                                   tr("Change the overlay only. Filled shapes are translucent.", "表示だけを変えます。塗りつぶしは半透明です。")))
+        if (terra_menu::option_row(tr("Style", "表示方法"), style, style_names,
+                                   tr("Change the overlay only. Filled shapes are translucent.",
+                                      "表示だけを変えます。塗りつぶしは半透明です。")))
             save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
     }
+    ImGui::PopID();
 }
 
 void Wizard::sound_page() {
