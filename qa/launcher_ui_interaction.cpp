@@ -84,9 +84,18 @@ int main(int argc,char** argv) {
         frame(move); frame([&]{move();io.AddMouseButtonEvent(0,true);});
         frame([&]{move();io.AddMouseButtonEvent(0,false);}); wait();
     };
+    auto press=[&](ImGuiKey key) {
+        frame([&]{io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.AddKeyEvent(key,true);});
+        frame([&]{io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.AddKeyEvent(key,false);});wait();
+    };
     wizard.has_arcade=true;wizard.has_saturn=false;wizard.show_page(setup::Page::Ready);wait();
     req(wizard.play_edition==setup::Game::Arcade,"Only Arcade defaults to Arcade");
-    click("Sega Saturn");req(wizard.play_edition==setup::Game::Saturn,"Edition selector should not launch");
+    click("Arcade (ST-V)");
+    press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
+    req(wizard.play_edition==setup::Game::Saturn,"Keyboard selection must not launch");
+    press(ImGuiKey_GamepadDpadLeft);press(ImGuiKey_GamepadFaceDown);
+    req(wizard.play_edition==setup::Game::Arcade,"Controller selection must not launch");
+    click("Sega Saturn");req(wizard.play_edition==setup::Game::Saturn,"Mouse selection must not launch");
     req(!wizard.game_process && byname.count("Set up Sega Saturn"),"Missing Saturn should offer setup");
     click("Set up Sega Saturn");req(wizard.page==setup::Page::Files,"Setup should land on Files");
     req(GImGui->NavId==byname.at("Choose Saturn disc folder").front(),"Must focus selected missing edition");
@@ -98,7 +107,11 @@ int main(int argc,char** argv) {
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
     click("Bomb scoring fixes");req(setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true","Same scoring key");
-    click("HUD");click("On",1);
+    click("HUD");
+    req(wizard.rank_units==int(terra_rank::Units::Percentage),"Fresh profile should display percentage");
+    click("Absolute");click("Play");click("HUD");
+    req(wizard.rank_units==int(terra_rank::Units::Absolute),"Explicit Absolute survives re-entry");
+    click("On",1);
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes","")=="true","Hitboxes persists same host setting");
     click("On",0);click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","next_extend","")=="true","Next extend saves on leaving HUD");

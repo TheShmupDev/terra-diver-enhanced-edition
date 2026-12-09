@@ -29,7 +29,23 @@ static void check(const std::string& profile, Display display, terra_rank::Locat
                                     settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")) == oubu);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    // Optional cross-component check: use the actual profile produced by
+    // terra_check_launcher_ui, not a second copy of its preferences writer.
+    if (argc == 2) {
+        Settings launched;
+        std::vector<std::string> warnings;
+        bool found = false;
+        launched.read(settings_load(argv[1], found), warnings);
+        assert(found);
+        assert(launched.flag("display", "hitboxes") && launched.flag("display", "next_extend"));
+        assert(launched.get("display", "rank_units") == "absolute");
+        assert(launched.get("display", "crt_filter") == "royale");
+        assert(launched.flag("game", "scoring_fixes"));
+        assert(launched.get("game", "arcade_difficulty") == "7");
+        assert(launched.get("game", "saturn_difficulty") == "5");
+    }
+
     using terra_input_delay::combined_on;
     static_assert(combined_on(true, true));
     static_assert(!combined_on(false, true));
