@@ -16,8 +16,8 @@ An unofficial native port of Terra Diver (蒼穹紅蓮隊 / Soukyugurentai) for 
 
 ## Timing and scoring accuracy
 
-- **Arcade (ST-V):** Three complete runs on Original matched scoring awards, stage exits and credits timing against the Japanese cartridge in Beetle Saturn. Some pictures still differ.
-- **Sega Saturn:** Three Stage 1 credits matched score and gameplay timing against the Japanese Rev A disc. Longer tests still show differences.
+- **Arcade (ST-V):** Whole-run comparisons on Original matched scoring awards and key timing, but some visuals still differ.
+- **Sega Saturn:** Some comparisons matched the original scoring and gameplay timing, but differences remain in longer runs.
 - Fixed bomb scoring deliberately changes the original rules. [Test results and recordings](qa/FIDELITY.md#at-a-glance)
 
 ## Getting started
@@ -72,7 +72,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
   <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
 - **Practise and save states.** **F2** selects a stage or boss and **F3** retries. Save with **F5** and load with **F8**.
-- **Timing and controls.** Original slowdown is on by default. **Prevent arcade slowdown** is optional. **Reduce input delay** let movement and firing appear on the next rendered frame in Stage 1 Mac tests; controller and display latency still apply.
+- **Timing and controls.** Original slowdown is on by default. **Prevent arcade slowdown** is optional. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
 - **Arcade and Saturn options.** Arcade defaults to the Saturn music balance without needing the disc. Saturn bullet art does require a Saturn import. Saturn also has optional fast loading.
 - **Display.** Choose **Custom** or a **1x–10x** window size where it fits. In Borderless or Fullscreen, use **Fullscreen resolution** instead.
 
