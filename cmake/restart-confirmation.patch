@@ -9,9 +9,11 @@
  #include "stv/enhanced_options.h"
  #include <bitset>
  #include <optional>
-@@ -824,9 +824,44 @@
+@@ -826,12 +826,47 @@
  static void save_enhancement(MenuId id, bool enabled);
  static void set_hitboxes(bool enabled);
+
+ static void choose_bomb_fixes(bool enabled);
 
 +struct RestartChoice {
 +    MenuId setting = M_RENDERER;
@@ -50,6 +52,7 @@
 +
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
+     if (id == M_SCORING_FIXES) { choose_bomb_fixes(i != 0); return; }
 -    if (id == M_RENDERER) { select_game_renderer(i); return; }
 +    if (id == M_RENDERER || id == M_LANGUAGE) { ask_restart_choice(id, i); return; }
      if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
