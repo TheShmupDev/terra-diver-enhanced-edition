@@ -145,6 +145,19 @@ void Wizard::sound_page() {
         body_text(feedback, muted);
 }
 
+// Keep this one segmented style and activation model for both Play settings.
+static bool play_segment(const char* label, ImVec2 size, bool selected, bool reference = false) {
+    if (selected) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
+    const bool clicked = ImGui::Button(label, size);
+    if (selected) ImGui::PopStyleColor();
+    const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto mark = ImGui::GetColorU32(accent);
+    if (selected) draw->AddRectFilled({a.x, b.y - 3.f}, b, mark);
+    if (reference) draw->AddCircleFilled({b.x - 7.f, a.y + 7.f}, 2.5f, mark, 8);
+    return clicked;
+}
+
 // Edition selection is separate from launching, so arrow keys, Enter and
 // controller navigation can't accidentally start the other game.
 void Wizard::ready_page() {
@@ -171,26 +184,35 @@ void Wizard::ready_page() {
     const auto key = terra_difficulty::key(arcade);
     const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
     const unsigned level = saved ? saved : terra_difficulty::normal;
-    const char* difficulty[] = {"1", "2", "3", arcade ? tr("4 (Arcade default)", "4（アーケード標準）") : tr("4 (Normal)", "4（標準）"),
-                                arcade ? "5" : tr("5 (Arcade equivalent)", "5（アーケード相当）"), "6", "7", "8"};
+    const unsigned reference = arcade ? 4u : 5u;
     ImGui::Spacing();
-    setting_label(tr("Difficulty", "難易度"));
-    if (ImGui::BeginCombo("##play-difficulty", difficulty[level - 1])) {
-        for (unsigned i = 0; i < terra_difficulty::count; ++i) {
-            if (ImGui::Selectable(difficulty[i], i + 1 == level))
-                save_preference("game", key, std::to_string(i + 1).c_str());
-            if (i + 1 == level) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
+    ImGui::TextUnformatted(tr("Difficulty", "難易度"));
+    ImGui::SameLine(0, 16.f);
+    ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
+                                           : tr("5 · Arcade equivalent", "5：アーケードの標準に相当"));
+    constexpr float segment_gap = 4.f;
+    const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
+                  segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);
+    for (unsigned i = 1; i <= terra_difficulty::count; ++i) {
+        if (i > 1) ImGui::SameLine(0, segment_gap);
+        if (play_segment(terra_difficulty::compact_names[i-1], {cell, 38.f}, level == i, i == reference) && i != level)
+            save_preference("game", key, terra_difficulty::compact_names[i-1]);
     }
 
     ImGui::Spacing();
-    bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
-    if (ImGui::Checkbox(tr("Bomb scoring fixes", "ボムの得点修正"), &fixes))
-        save_preference("game", terra_scoring::key, fixes ? "true" : "false");
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-        ImGui::SetTooltip("%s", tr("Fix bomb scoring and stock in both editions.", "両方のバージョンでボムの得点と所持数を修正します。"));
-    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    const auto* scoring_label = tr("Bomb scoring fixes", "ボムの得点修正");
+    ImGui::TextUnformatted(scoring_label);
+    ImGui::SameLine(0, 16.f);
+    const bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
+    if (play_segment(tr("No", "いいえ"), {76.f, 38.f}, !fixes) && fixes)
+        save_preference("game", terra_scoring::key, "false");
+    ImGui::SameLine(0, segment_gap);
+    if (play_segment(tr("Yes", "はい"), {76.f, 38.f}, fixes) && !fixes)
+        save_preference("game", terra_scoring::key, "true");
+    body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
+                 "ボムの得点ボーナスの抜けを直し、1回32,000点を上限にして、8個以上持てるようにします。"), muted);
+    ImGui::Dummy({0.f, 12.f});
     if (installed) {
         ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(106, 221, 167, 255));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(145, 240, 192, 255));

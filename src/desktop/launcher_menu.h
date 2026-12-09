@@ -84,7 +84,7 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
 }
 
 // Keep the whole row a standard button so keyboard and gamepad activation share the mouse target.
-inline bool action(const char* label, bool primary, float height) {
+inline bool action(const char* label, bool primary, float height, bool verified = false) {
     ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0, .5f});
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {28, 8});
     if (primary) {
@@ -102,6 +102,11 @@ inline bool action(const char* label, bool primary, float height) {
     const float x = end.x - (active ? 18 : 22), y = (p.y + end.y) * .5f;
     const ImVec2 arrow[] = {{x - 5, y - 5}, {x, y}, {x - 5, y + 5}};
     draw->AddPolyline(arrow, 3, ink, 2.f);
+    if (verified) {
+        const float check = end.x - 45;
+        const ImVec2 tick[] = {{check - 6, y}, {check - 1, y + 5}, {check + 7, y - 5}};
+        draw->AddPolyline(tick, 3, IM_COL32(106, 221, 167, 255), 2.5f);
+    }
     return chosen;
 }
 } // namespace terra_launcher

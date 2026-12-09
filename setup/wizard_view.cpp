@@ -250,7 +250,7 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
     }
-    if (!error_message.empty()) body_text(error_message, error_color);
+    if (!error_message.empty() && (page != Page::Files || choosing_path)) body_text(error_message, error_color);
     ImGui::EndChild();
     ImGui::EndDisabled();
     ImGui::PopID();

@@ -9,5 +9,6 @@ struct Files {
     bool complete() const { return !prepared.empty() || (!game.empty() && !bios.empty()); }
 };
 bool installed(const std::filesystem::path &library);
+bool verified(const std::filesystem::path &library);
 void import(const Files &source, const std::filesystem::path &library, disc::Progress &progress);
 }

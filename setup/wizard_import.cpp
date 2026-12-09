@@ -148,7 +148,10 @@ void Wizard::poll_import() {
         refresh_games();
         if (result.installed) {
             files_path[0] = 0;
-            if (importing == Game::Arcade) arcade_files = {};
+            if (importing == Game::Arcade) {
+                arcade_files = {};
+                arcade_verified = true;
+            }
             if (importing != Game::PlayStation) {
                 try {
                     write_settings_file(files.home / (importing == Game::Arcade ? "stv-setup-complete" : "setup-complete"), "1\n");

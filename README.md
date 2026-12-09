@@ -42,7 +42,7 @@ If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/te
 
 ## Optional scoring fixes
 
-Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, **Bomb scoring fixes** is just above the Launch button. The setting applies to both editions. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
+Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, set **Bomb scoring fixes** to **No** for the original scoring or **Yes** to apply the fixes. The setting applies to both editions. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
 
 - **Bomb bonuses.** The seventh bomb earns no bonus. The next six pickups pay 1,000, 2,000, 4,000, 8,000, 16,000 and 32,000 points. The arcade bug skipped every other step.
 - **Bonus cap.** Further pickups pay 32,000 each. The original arcade counter could jump to 655,371. Missing a pickup resets the bonus to 1,000. Firing a bomb or losing a life preserves it.

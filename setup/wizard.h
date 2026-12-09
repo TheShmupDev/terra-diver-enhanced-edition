@@ -117,6 +117,7 @@ struct Wizard {
     std::string pending_watch_id;
     void poll_replay_transfer();
     arcade::Files arcade_files;
+    bool arcade_verified = false;
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
     bool has_saturn = false, has_arcade = false, has_oubu = false;

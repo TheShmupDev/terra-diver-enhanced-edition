@@ -36,6 +36,7 @@ Paths setup_paths() {
 void Wizard::refresh_games() {
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
+    if (!has_arcade) arcade_verified = false;
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
@@ -146,6 +147,7 @@ void Wizard::show_page(Page next_page) {
         load_choices();
     }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
+    if (page == Page::Files) arcade_verified = has_arcade && arcade::verified(files.home / "stv");
     if (page == Page::Leaderboards) refresh_top_ten();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;

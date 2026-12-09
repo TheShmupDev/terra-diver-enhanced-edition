@@ -70,14 +70,24 @@ int main(int argc, char **argv) try {
     reject([&] { bad_game_sibling.select(bad_game / "sokyugrt.zip", ZipKind::Game); }, "Missing chip");
     require(bad_game_sibling.bios == bad_game / "stvbios.zip" && bad_game_sibling.game.empty(),
             "An invalid explicit selection broke the validated BIOS.");
+    reject([&] { bad_bios_sibling.select(bad_bios / "stvbios.zip", ZipKind::Bios); }, "Missing chip");
+    require(bad_bios_sibling.game == bad_bios / "sokyugrt.zip" && bad_bios_sibling.bios.empty(),
+            "An invalid explicit BIOS broke the validated game ZIP.");
     bad_bios_sibling.select(bios_zip, ZipKind::Bios);
     disc::Progress progress;
     const auto destination = base / "installed";
     arcade::import(bad_bios_sibling, destination, progress);
-    require(arcade::installed(destination), "Replacement from a separate folder could not be installed.");
+    require(arcade::installed(destination) && arcade::verified(destination), "Replacement from a separate folder did not pass verification.");
     arcade::Files prepared;
     prepared.select(destination);
     require(prepared.prepared == destination, "Prepared local folder import was lost.");
+    // The previous readiness size check alone would accept this same-size bad firmware.
+    { std::fstream corrupt(destination / "firmware.bin", std::ios::in | std::ios::out | std::ios::binary);
+      const int original = corrupt.get();
+      corrupt.seekp(0);
+      corrupt.put(static_cast<char>(original ^ 0x80)); }
+    require(arcade::installed(destination) && !arcade::verified(destination),
+            "A same-sized changed BIOS must not get an installed tick after restart.");
     std::cout << "PASS both explicit ZIP orders, matching siblings, wrong siblings, separate folders and validated local install.\n";
     return 0;
 } catch (const std::exception &e) {

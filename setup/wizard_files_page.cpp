@@ -77,10 +77,11 @@ void Wizard::files_leaderboard_setup() {
         pilot_controls();
     }
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
-    if (!error_message.empty()) body_text(error_message, error_color);
 }
 
 void Wizard::files_page() {
+    // A rejected picker selection must be visible even when the page scrolls.
+    if (!error_message.empty()) body_text(error_message, error_color);
     if (!feedback.empty()) body_text(feedback, muted);
     if (import_job.valid()) {
         transfer_progress();
@@ -90,8 +91,8 @@ void Wizard::files_page() {
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
     if (fresh) {
-        body_text(tr("Choose Arcade (ST-V) or Sega Saturn. You only need files for one.",
-                     "アーケード版（ST-V）かセガサターン版を選んでください。どちらか一方で遊べます。"), accent);
+        body_text(tr("Set up Sega Arcade (ST-V), Sega Saturn, or both. Either one is enough to play.",
+                     "アーケード版（ST-V）とセガサターン版。どちらか一方でも、両方でも遊べます。"), accent);
         ImGui::Spacing();
     }
     auto focus_route = [&](Game edition) {
@@ -104,28 +105,32 @@ void Wizard::files_page() {
 
     auto arcade_info = [&] {
         ImGui::SeparatorText(tr("Arcade (ST-V)", "アーケード版（ST-V）"));
-        if (has_arcade) body_text(tr("Ready to play.", "遊べます。"), accent);
-        else body_text(tr("Keep stvbios.zip (Japanese BIOS) and sokyugrt.zip (game) zipped. "
-                          "If they're together, choose either one to find the other.",
-                          "stvbios.zip（日本版BIOS）と sokyugrt.zip（ゲーム）は解凍しません。"
-                          "同じフォルダーなら片方を選ぶだけで読み込めます。"), muted);
     };
     auto saturn_info = [&] {
         ImGui::SeparatorText(tr("Sega Saturn", "セガサターン版"));
-        if (has_saturn) body_text(tr("Ready to play.", "遊べます。"), accent);
-        else body_text(tr("Use the Japanese Rev A disc folder with all its tracks. No Arcade ROM or BIOS needed.",
-                          "日本版 Rev A の全トラックが入ったフォルダーを使います。"
-                          "アーケード版のROMやBIOSは不要です。"), muted);
     };
     auto arcade_action = [&] {
         focus_route(Game::Arcade);
-        const bool needs_bios = arcade_files.bios.empty();
-        const bool needs_game = arcade_files.game.empty();
-        if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42))
+        auto present = [](const fs::path& path) {
+            std::error_code ec;
+            return !path.empty() && fs::is_regular_file(path, ec);
+        };
+        const bool needs_bios = !arcade_verified && !present(arcade_files.bios);
+        const bool needs_game = !arcade_verified && !present(arcade_files.game);
+        if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42, !needs_bios))
             browse(true, FileDialog::ArcadeBiosZip);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
+            ImGui::SetTooltip("%s", needs_bios ? tr("Choose the Japanese BIOS: stvbios.zip.", "日本版BIOSの stvbios.zip を選びます。")
+                                              : tr("BIOS verified. Select to choose another ZIP.", "BIOSを確認済み。別のZIPも選べます。"));
         if (terra_launcher::action(tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ"),
-                                   fresh && !needs_bios && needs_game, 42))
+                                   fresh && !needs_bios && needs_game, 42, !needs_game))
             browse(true, FileDialog::ArcadeGameZip);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
+            ImGui::SetTooltip("%s", needs_game ? tr("Choose the game: sokyugrt.zip.", "ゲームの sokyugrt.zip を選びます。")
+                                              : tr("Arcade game verified. Select to choose another ZIP.", "ゲームを確認済み。別のZIPも選べます。"));
+        if (has_arcade && !arcade_verified)
+            body_text(tr("Arcade files did not pass verification. Choose both ZIPs again.",
+                         "アーケード版のデータを確認できません。ZIPを選び直してください。"), error_color);
         if (needs_bios != needs_game)
             body_text(needs_bios ? tr("Game selected. BIOS ZIP still needed.", "ゲームを選択済み。BIOSのZIPが必要です。")
                                 : tr("BIOS selected. Arcade game ZIP still needed.", "BIOSを選択済み。ゲームのZIPが必要です。"), accent);
@@ -134,10 +139,13 @@ void Wizard::files_page() {
         focus_route(Game::Saturn);
         if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"), fresh, 42))
             browse(false, FileDialog::SaturnFolder);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
+            ImGui::SetTooltip("%s", tr("Choose the Japanese Rev A disc folder. No Arcade files needed.",
+                                       "日本版 Rev A のディスクフォルダーを選びます。アーケード版のデータは不要です。"));
+        if (has_saturn) body_text(tr("Ready to play.", "遊べます。"), accent);
     };
 
-    // Keep descriptions and primary buttons aligned, even when one wraps;
-    // the existing scrollable page receives stacked options on narrow windows.
+    // Align the main routes; the scrollable page stacks them on narrow windows.
     if (ImGui::GetContentRegionAvail().x >= 700.f &&
         ImGui::BeginTable("##install-editions", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
         ImGui::TableNextColumn();

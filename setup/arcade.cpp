@@ -189,6 +189,17 @@ bool arcade::installed(const fs::path &folder) {
         if (fs::file_size(folder / im.name, ec) != im.size || ec) return false;
     return true;
 }
+bool arcade::verified(const fs::path &folder) {
+    if (!installed(folder)) return false;
+    try {
+        for (size_t i = 0; i < std::size(images); ++i)
+            require_image(read_file(folder / images[i].name, images[i].size), i);
+    } catch (const std::runtime_error &) {
+        return false;
+    }
+    return true;
+}
+
 void arcade::import(const Files &src, const fs::path &dest, disc::Progress &progress) {
     std::array<Bytes, 3> data;
     if (!src.prepared.empty()) {
