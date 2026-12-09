@@ -32,6 +32,7 @@ static std::string menu_help(MenuId id) {
     case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
+    case M_OUTPUT_RESOLUTION: return "Render size only. The display or CRT signal stays unchanged.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
     case M_POWER: return "Starting shot power, from 0 to 5.";
@@ -196,7 +197,7 @@ static void draw_menu() {
     if (settings_page == M_OUTPUT_RESOLUTION) {
         const bool fallback = active_output_resolution != output_preference;
         help = fallback ? terra_output::label(output_preference) + " unavailable here. Using Native."
-                        : "Render cap only. Your display mode stays unchanged.";
+                        : "Render size only. The display or CRT signal stays unchanged.";
         if (output_count() > output_visible_rows) {
             menu_text(box(430, 49, 222, 17), std::to_string(output_first + 1) + "–" +
                       std::to_string(output_first + n) + " of " + std::to_string(output_count()),

@@ -58,8 +58,8 @@ void Wizard::graphics_page() {
             option(mode, output_resolution::label(mode).c_str());
         ImGui::EndCombo();
     } else if (tooltip) {
-        ImGui::SetTooltip("%s", tr("Sizes are reported by this display. Applies to the game only.",
-                                   "この画面が対応する解像度です。ゲーム内だけに適用されます。"));
+        ImGui::SetTooltip("%s", tr("Sizes come from this display. This changes the game's render size, not the display or CRT signal.",
+                                   "この画面が対応する解像度です。ゲームの描画だけを変えます。画面やCRTの信号は変わりません。"));
     }
     if (fallback)
         body_text(tr("Saved resolution is unavailable on this display. Using Native.",
