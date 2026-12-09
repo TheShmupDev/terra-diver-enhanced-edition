@@ -21,4 +21,22 @@ public:
         }
     }
 };
+// SDL may update its logical flag without applying a stationary Windows
+// cursor. The native adapter only owns a cursor it actually replaced.
+template<class Cursor>
+class NativeVisibility {
+    Cursor replaced{};
+public:
+    template<class Target, class Set>
+    void update(bool hide, Cursor current, Target client_targeted, Set set) {
+        if (!hide) {
+            if (replaced && !current && client_targeted()) set(replaced);
+            replaced = {};
+        } else if (current && client_targeted()) {
+            replaced = current;
+            set(Cursor{});
+        }
+    }
+};
+
 }

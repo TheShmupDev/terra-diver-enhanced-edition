@@ -29,4 +29,28 @@ int main() {
     can_hide = false; update(true); update(false); assert(visible && hides == 2 && shows == 2);
     visible = false; can_hide = true; update(true); update(false);
     assert(!visible && hides == 2 && shows == 2); // An independently-hidden cursor is not ours.
+    NativeVisibility<unsigned> native;
+    unsigned cursor_handle = 12;
+    bool on_game = true;
+    auto native_update = [&](bool hidden) {
+        native.update(hidden, cursor_handle, [&] { return on_game; },
+                      [&](unsigned change) { cursor_handle = change; });
+    };
+    // SDL said "hidden", but its backend left the stationary cursor visible.
+    native_update(true);
+    assert(cursor_handle == 0);
+    native_update(false); // Esc opens pause, restore the exact cursor.
+    assert(cursor_handle == 12);
+    native_update(true); // Esc closes pause with no motion event.
+    assert(cursor_handle == 0);
+    cursor_handle = 19; on_game = false;
+    native_update(true);
+    native_update(false); // Never set/hide a cursor over another app.
+    assert(cursor_handle == 19);
+    on_game = true;
+    native_update(true);
+    cursor_handle = 20; // SDL restored a cursor first, don't overwrite it.
+    native_update(false);
+    assert(cursor_handle == 20);
+
 }

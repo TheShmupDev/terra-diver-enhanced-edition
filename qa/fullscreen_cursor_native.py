@@ -56,20 +56,35 @@ def check(binary, media, arcade, work):
             assert count('hidden')==1  # Graphics submenu does not hide the cursor.
             key(ESC,ESC)
             wait(lambda: count('hidden')==2,'hide on resume')
-            for i,ch in enumerate(('f','m','l'),start=2):
+            key(ESC,ENTER)
+            wait(lambda: count('hidden')==3 and count('restored')==2,'resume with keyboard activation')
+            pad.write(bytes([ord('+'),0,0])); time.sleep(.35)
+            def controller(button):
+                pad.write(bytes([ord('b'),0,button])); time.sleep(.17)
+                pad.write(bytes([ord('u'),0,button])); time.sleep(.17)
+            controller(4)  # Back opens pause from gameplay.
+            wait(lambda: count('restored')==3,'controller pause')
+            controller(0)  # South activates Resume.
+            wait(lambda: count('hidden')==4,'controller resume')
+            key(ESC)
+            wait(lambda: count('restored')==4,'mouse-resume pause setup')
+            context.write_text('c')
+            wait(lambda: count('hidden')==5,'resume with mouse click')
+            context.unlink()
+            for i,ch in enumerate(('f','m','l'),start=5):
                 context.write_text(ch)
                 wait(lambda: count('restored')==i,'restore on simulated focus/minimize/mouse-leave')
                 context.unlink()
                 wait(lambda: count('hidden')==i+1,'hide after returning')
             key(F11)
-            wait(lambda: count('restored')==5 and 'fullscreen = false' in settings.read_text(),'restore leaving fullscreen')
+            wait(lambda: count('restored')==8 and 'fullscreen = false' in settings.read_text(),'restore leaving fullscreen')
             key(ESC,ESC)
-            assert count('hidden')==5  # Windowed has no cursor policy.
+            assert count('hidden')==8  # Windowed has no cursor policy.
             key(F11)
-            wait(lambda: count('hidden')==6,'hide on reenter')
+            wait(lambda: count('hidden')==9,'hide on reenter')
             context.write_text('q')
             game.wait(timeout=12)
-            assert game.returncode==0 and count('restored')==6, logs()[-3400:]
+            assert game.returncode==0 and count('restored')==9, logs()[-3400:]
         finally:
             if game.poll() is None:
                 game.terminate()

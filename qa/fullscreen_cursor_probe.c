@@ -25,6 +25,21 @@ static SDL_WindowFlags flags(SDL_Window* window) {
             SDL_PushEvent(&event);
         }
     }
+    if (code=='c') {
+        static bool sent_click;
+        if (!sent_click) {
+            sent_click = true;
+            int w,h;
+            SDL_GetWindowSize(window,&w,&h);
+            SDL_Event event={0};
+            event.type=SDL_EVENT_MOUSE_BUTTON_DOWN;
+            event.button.button=SDL_BUTTON_LEFT;
+            event.button.windowID=SDL_GetWindowID(window);
+            event.button.x=w*.5f;
+            event.button.y=h*.17f;
+            SDL_PushEvent(&event);
+        }
+    }
     if (code=='m') f |= SDL_WINDOW_MINIMIZED;
     return code=='f' ? f & ~SDL_WINDOW_INPUT_FOCUS : f | SDL_WINDOW_INPUT_FOCUS;
 }
