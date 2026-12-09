@@ -65,6 +65,9 @@ terra_patch_runtime(fullscreen-resolution
 terra_patch_runtime(renderer-save-on-choice
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-fullscreen-resolution/host.cpp")
 
+terra_patch_runtime(fullscreen-cursor
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-renderer-save-on-choice/host.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-aggregate-bomb-fixes/settings.cpp")
