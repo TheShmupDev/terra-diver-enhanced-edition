@@ -345,6 +345,24 @@ void Wizard::ready_page() {
         body_text(tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
                      "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。"), muted);
     ImGui::PopFont();
+
+    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(tr(terra_speed_setting::label, terra_speed_setting::label_ja));
+    ImGui::SameLine(0, 16.f);
+    const auto* slowdown_original = tr(terra_speed_setting::names[0], terra_speed_setting::names_ja[0]);
+    const auto* slowdown_none = tr(terra_speed_setting::names[1], terra_speed_setting::names_ja[1]);
+    const ImVec2 slowdown_button{std::max(score_width, ImGui::CalcTextSize(slowdown_none).x + 24.f), 38.f};
+    const bool no_slowdown = terra_speed_setting::from_settings(
+        preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
+        preferences.get("game", "enhanced_no_slowdown", ""));
+    ImGui::PushID("play-slowdown");
+    if (play_segment(slowdown_original, slowdown_button, !no_slowdown) && no_slowdown)
+        save_preference("game", terra_speed_setting::key, "false");
+    ImGui::SameLine(0, segment_gap);
+    if (play_segment(slowdown_none, slowdown_button, no_slowdown) && !no_slowdown)
+        save_preference("game", terra_speed_setting::key, "true");
+    ImGui::PopID();
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(
@@ -456,14 +474,6 @@ void Wizard::game_settings_page() {
 
     if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
-
-    if (has_saturn || has_arcade) {
-        using namespace terra_speed_setting;
-        int slowdown = from_settings(preferences.get("game", key, ""), preferences.get("game", "no_slowdown", ""),
-                                     preferences.get("game", "enhanced_no_slowdown", ""));
-        if (terra_menu::option_row(tr(label, label_ja), slowdown, launcher_japanese ? names_ja : names, tr(help, help_ja)))
-            save_preference("game", key, slowdown ? "true" : "false");
-    }
 
     ImGui::SeparatorText(terra_oubu::heading);
     if (has_oubu) {

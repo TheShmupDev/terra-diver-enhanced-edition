@@ -545,18 +545,33 @@ int main(int argc,char** argv) {
             setup_fixture(profile, jp);
             profile.has_arcade = profile.has_saturn = true;
             click(jp ? "ゲーム設定" : "Gameplay");
-            req(profile.page == Page::GameSettings, "Gameplay is the launcher entry point");
+            req(profile.page == Page::GameSettings, "Gameplay opens normally");
+            req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
+                "Gameplay no longer shows the launcher slowdown setting");
+            click(jp ? "プレイ" : "Play");
+            req(profile.page == Page::Ready, "Play is the launcher entry point");
             const auto rows = logged_text();
+            const auto* original = jp ? "オリジナル" : "Original";
+            const auto* none = jp ? "なし" : "None";
+            const auto* launch = jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)";
+            const auto scoring_original = target(original, 0), slowdown_original = target(original, 1);
+            req(scoring_original.y < slowdown_original.y && slowdown_original.y < target(launch, 0).y &&
+                slowdown_original.y == target(none, 0).y,
+                "Slowdown is a two-button row under scoring and before Launch");
+            req(boxes.at(byname.at(original)[0]).GetHeight() == boxes.at(byname.at(original)[1]).GetHeight(),
+                "Slowdown and scoring controls use identical button heights");
             req(rows.find(jp ? "処理落ち" : "Slowdown") != std::string::npos &&
                 rows.find(jp ? "オリジナル" : "Original") != std::string::npos &&
                 rows.find(jp ? "なし" : "None") != std::string::npos &&
                 rows.find("Prevent arcade slowdown") == std::string::npos, "Slowdown menu copy");
             auto saved = [&] { return Preferences(ini).get("game", "prevent_arcade_slowdown", ""); };
-            req(saved().empty(), "Opening Gameplay does not write the setting");
+            req(saved().empty(), "Opening Play does not write the setting");
             click(jp ? "なし" : "None");
             req(saved() == (jp ? "" : "true"), "None persists only if not already selected by legacy settings");
-            click(jp ? "オリジナル" : "Original");
+            click(original, 1);
             req(saved() == "false", "Original persists as the existing explicit false");
+            req(Preferences(ini).get("game", "scoring_fixes", "").empty(),
+                "The second Original button cannot change bomb scoring");
             if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
         }
         std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
