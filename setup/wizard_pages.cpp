@@ -265,14 +265,18 @@ void Wizard::ready_page() {
     const auto* scoring_label = tr("Bomb scoring fixes", "ボムの得点修正");
     ImGui::TextUnformatted(scoring_label);
     ImGui::SameLine(0, 16.f);
-    const bool fixes = preferences.get("game", terra_scoring::key, "false") == "true";
-    if (play_segment(tr("No", "いいえ"), {76.f, 38.f}, !fixes) && fixes)
+    const auto stored_fixes = preferences.get("game", terra_scoring::key, "");
+    const bool fixes = stored_fixes == "true" || (stored_fixes != "false" && terra_scoring::initial);
+    const auto* original = tr("Original", "オリジナル");
+    const auto* fixed = tr("Fixed", "修正版");
+    const float score_width = std::max(ImGui::CalcTextSize(original).x, ImGui::CalcTextSize(fixed).x) + 24.f;
+    if (play_segment(original, {score_width, 38.f}, !fixes) && fixes)
         save_preference("game", terra_scoring::key, "false");
     ImGui::SameLine(0, segment_gap);
-    if (play_segment(tr("Yes", "はい"), {76.f, 38.f}, fixes) && !fixes)
+    if (play_segment(fixed, {score_width, 38.f}, fixes) && !fixes)
         save_preference("game", terra_scoring::key, "true");
-    body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
-                 "ボムの得点ボーナスの抜けを直し、1回32,000点を上限にして、8個以上持てるようにします。"), muted);
+    body_text(tr("Original keeps the released Arcade or Saturn rules. Fixed restores the intended bomb scoring.",
+                 "オリジナルは元のルールです。修正版は本来のボムの得点に直します。"), muted);
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(

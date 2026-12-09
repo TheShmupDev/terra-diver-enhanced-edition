@@ -478,16 +478,36 @@ int main(int argc,char** argv) {
     press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
+    auto scoring_selected=[&](const char* label) {
+        const auto rect=boxes.at(byname.at(label).front());
+        for (auto* list : ImGui::GetDrawData()->CmdLists)
+            for(const auto& v : list->VtxBuffer)
+                if (v.col==ImGui::GetColorU32(terra_menu::color(pause_theme::gold)) &&
+                    (std::abs(v.pos.x-rect.Min.x) < .1f || std::abs(v.pos.x-rect.Max.x) < .1f) &&
+                    std::abs(v.pos.y-(rect.Max.y-3.f)) < .1f)
+                    return true;
+        return false;
+    };
     auto scoring_above_launch=[&](const char* score,const char* launch) {
         const auto& check=boxes.at(byname.at(score).front());
         const auto& button=boxes.at(byname.at(launch).front());
         req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 32 && button.Min.y-check.Max.y < 106,
             "Scoring controls with clear spacing before the selected launch action");
     };
-    scoring_above_launch("Yes","Launch Terra Diver (Arcade)");
+    scoring_above_launch("Fixed","Launch Terra Diver (Arcade)");
+    req(scoring_selected("Fixed") && !scoring_selected("Original") &&
+        setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
+        "Unset profile shows Fixed without writing it");
     screenshot("play-arcade-en");
-    click("No");press(ImGuiKey_GamepadDpadRight);press(ImGuiKey_GamepadFaceDown);
-    req(setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true","Controller activates Yes; same scoring key");
+    click("Sega Saturn");
+    req(scoring_selected("Fixed"),"Unset Saturn also shows Fixed");
+    click("Original");
+    click("Arcade (ST-V)");
+    req(scoring_selected("Original") && setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="false",
+        "Explicit Original persists across editions");
+    click("Original");press(ImGuiKey_GamepadDpadRight);press(ImGuiKey_GamepadFaceDown);
+    req(scoring_selected("Fixed") && setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true",
+        "Controller activates Fixed and writes the same scoring key");
     click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Percentage),"Fresh profile should display percentage");
     click("Absolute");click("Play");click("HUD");
@@ -558,13 +578,13 @@ int main(int argc,char** argv) {
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
     click("Sega Saturn");
     req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
-    scoring_above_launch("Yes","Launch Terra Diver (Saturn)");
+    scoring_above_launch("Fixed","Launch Terra Diver (Saturn)");
     screenshot("play-saturn-en");
     wizard.launcher_japanese=true;wait();
-    scoring_above_launch("はい","Terra Diver を起動（サターン版）");
+    scoring_above_launch("修正版","Terra Diver を起動（サターン版）");
     screenshot("play-saturn-ja");
     click("アーケード版（ST-V）");
-    scoring_above_launch("はい","Terra Diver を起動（アーケード版）");
+    scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
     verify_output_modes();
     verify_tab_order();
