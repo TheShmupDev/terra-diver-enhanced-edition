@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "../src/desktop/ship_icons.h"
+#include "../src/desktop/launcher_menu.h"
 #include "../src/scoring_fixes.h"
 #include "wizard_widgets.h"
 #include <algorithm>
@@ -85,10 +86,21 @@ void Wizard::leaderboards_page() {
     ImGui::TextUnformatted("Top 10");
     ImGui::SameLine();
     if (button("Full leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
-    const auto* pilot_label = tr("Pilot", "パイロット");
-    const float pilot_width = ImGui::CalcTextSize(pilot_label).x + 2 * ImGui::GetStyle().FramePadding.x;
-    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pilot_width);
-    if (button(pilot_label, false, {pilot_width, 0})) show_page(Page::Pilot);
+    const bool linked = pilot_linked();
+    const auto* pilot_label = linked ? tr("Pilot###leaderboards-pilot", "パイロット###leaderboards-pilot") :
+                                      tr("Set up pilot###leaderboards-pilot", "パイロットを設定###leaderboards-pilot");
+    const float pilot_width = ImGui::CalcTextSize(pilot_label, nullptr, true).x +
+        2 * ImGui::GetStyle().FramePadding.x;
+    const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+    // Keep the action against the right edge. If a narrow viewport or larger
+    // text leaves no room beside Full leaderboard, give it its own row.
+    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + pilot_width <=
+        ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x)
+        ImGui::SameLine(right - pilot_width);
+    else ImGui::SetCursorPosX(right - pilot_width);
+    const bool open_pilot = linked ? button(pilot_label, false, {pilot_width, 0}) :
+                                      terra_launcher::play_button(pilot_label, {pilot_width, 0});
+    if (open_pilot) show_page(Page::Pilot);
 
     for (int i = 0; i < IM_ARRAYSIZE(top_editions); ++i) {
         if (i) ImGui::SameLine();

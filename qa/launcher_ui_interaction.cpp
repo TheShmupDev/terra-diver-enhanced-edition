@@ -356,6 +356,61 @@ int main(int argc,char** argv) {
         wizard.launcher_japanese=false;wait();
         std::cout<<"PASS localized startup/late update controls, safe Enter/Esc/controller Back, official notes link and large green action.\n";
     };
+    auto verify_pilot_cta=[&] {
+        using namespace setup;
+        auto green=[&](const ImRect& rect) {
+            for (const auto* draw : ImGui::GetDrawData()->CmdLists)
+                for (const auto& v : draw->VtxBuffer)
+                    if (rect.Contains(v.pos) &&
+                        (v.col==IM_COL32(106,221,167,255) || v.col==IM_COL32(145,240,192,255))) return true;
+            return false;
+        };
+        for (bool jp : {false,true}) {
+            const auto* start=jp?"パイロットを設定###leaderboards-pilot":"Set up pilot###leaderboards-pilot";
+            const auto* settings=jp?"パイロット###leaderboards-pilot":"Pilot###leaderboards-pilot";
+            Wizard profile(window,make_profile(jp?"pilot-cta-ja":"pilot-cta-en"));
+            setup_fixture(profile,jp);
+            auto settle_board=[&] {
+                if (profile.top_tens[1].request.valid()) profile.top_tens[1].request.wait();
+                wait();
+            };
+            auto badge=[&](const char* name) {
+                target(name,0);
+                return boxes.at(byname.at(name).front());
+            };
+            profile.show_page(Page::Leaderboards);settle_board();
+            auto id=byname.at(start).front();
+            auto rect=badge(start);
+            auto full=badge("Full leaderboard");
+            req(!profile.pilot_linked() && !byname.count(settings) && green(rect) &&
+                rect.Max.x<=content_window()->InnerRect.Max.x && rect.Min.x>full.Max.x,
+                "Unlinked Leaderboards shows the right-aligned localized primary setup action");
+            req(profile.save_score_choice(false,"Existing Local"),"Fixture retains a previously saved local name");
+            wait();
+            req(byname.at(start).front()==id && green(badge(start)),
+                "A saved name without a verified credential does not change the setup CTA");
+            screenshot(jp?"pilot-cta-unlinked-ja":"pilot-cta-unlinked-en");
+            const auto before=transport_calls.load();
+            focus_in(start,content_window());
+            press(jp?ImGuiKey_GamepadFaceDown:ImGuiKey_Enter);
+            req(profile.page==Page::Pilot && !profile.pilot_link.valid() && !profile.sharing_scores() &&
+                transport_calls==before, "Keyboard/controller opens the same in-app Pilot without consent or network");
+            fake_approved(profile,"Linked Pilot");
+            profile.show_page(Page::Leaderboards);
+            settle_board();
+            req(profile.page==Page::Leaderboards && !profile.sharing_scores() && profile.pilot_linked() &&
+                byname.at(settings).front()==id && !green(badge(settings)) && !byname.count(start),
+                "Verified pilot with sharing Off shows neutral Pilot, retaining the same control identity");
+            screenshot(jp?"pilot-cta-linked-ja":"pilot-cta-linked-en");
+            const auto linked_before=transport_calls.load();
+            focus_in(settings,content_window());press(ImGuiKey_Enter);
+            req(profile.page==Page::Pilot && !profile.sharing_scores() && transport_calls==linked_before,
+                "Neutral Pilot opens settings without changing sharing");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS EN/JA Leaderboards setup CTA, saved unlinked names, neutral linked state and keyboard/controller focus.\n";
+    };
+    if (SDL_getenv("TERRA_PILOT_LINK_BUTTON_ONLY")) { verify_pilot_cta(); return 0; }
     const bool badge_test = SDL_getenv("TERRA_FILE_BADGES_ONLY") != nullptr;
     if (!badge_test) verify_update_prompt();
     if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
@@ -420,7 +475,7 @@ int main(int argc,char** argv) {
         click("Leaderboards");
         req(wizard.page==Page::Leaderboards && !byname.count(share) && !read_flags(wizard) && !wizard.pilot_link.valid(),
             "Leaderboards is browsable without an unverified share switch");
-        click("Pilot");
+        click("Set up pilot###leaderboards-pilot");
         scroll_to(create);
         req(wizard.page==Page::Pilot && std::string_view(wizard.pilot_name_draft).empty() && disabled(create),
             "The fresh Pilot page demands a typed name; the hint is never a value");
@@ -464,7 +519,7 @@ int main(int argc,char** argv) {
         const auto local_replay=native_files.home/"replays"/"prior-local.tdr";
         fs::create_directories(local_replay.parent_path());
         terra_replay::Tape tape;tape.fields=60;terra_replay::write(local_replay,tape);
-        click("ランキング");click("パイロット");
+        click("ランキング");click("パイロットを設定###leaderboards-pilot");
         const char* create_ja="パイロットを作成して公開";
         const char* retry_ja="作成と公開を再試行";
         const char* share_ja="スコアとリプレイを公開する";
@@ -519,7 +574,7 @@ int main(int argc,char** argv) {
         auto link_files=make_profile("link-only-profile");
         Wizard link_only(window,link_files);
         setup_fixture(link_only,false);
-        link_only.show_page(Page::Leaderboards);wait();click("Pilot");
+        link_only.show_page(Page::Leaderboards);wait();click("Set up pilot###leaderboards-pilot");
         fake_approved(link_only,"Linked Pilot");wait();
         req(link_only.pilot_linked() && !read_flags(link_only) && upload_calls==0 &&
             logged_text().find("Linked as Linked Pilot")!=std::string::npos,
