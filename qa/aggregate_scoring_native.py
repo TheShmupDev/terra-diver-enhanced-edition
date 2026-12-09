@@ -23,8 +23,8 @@ def check(binary, media, arcade, root):
         if old_profile:
             ini += '[game]\nenhanced_bonus_step = false\nenhanced_bonus_cap = true\n'
         settings.write_text(ini)
-        old, new = ('Original (0)', 'Fixed (7)') if old_profile else ('Fixed (7)', 'Original (0)')
-        flag = 'true' if old_profile else 'false'
+        old, new = 'Original (0)', 'Fixed (7)'
+        flag = 'true'
         env = {**os.environ,'SDL_VIDEO_DRIVER':'dummy','SDL_AUDIO_DRIVER':'dummy','SDL_RENDER_DRIVER':'software',
                'TERRA_QA_CONTROLLERS':str(fifo),
                'DYLD_INSERT_LIBRARIES' if sys.platform == 'darwin' else 'LD_PRELOAD':str(copy),
@@ -51,7 +51,7 @@ def check(binary, media, arcade, root):
                 assert f'Bomb scoring rules: {old}' in status()
                 press(ESC,*([DOWN]*5),ENTER,*([DOWN]*(1 if arcade else 2)))
                 assert settings.read_text()==ini # No write for opening the game page.
-                press(RIGHT if old_profile else LEFT)
+                press(RIGHT)
                 wait_for(lambda:f'scoring_fixes = {flag}' in settings.read_text(),'serialized aggregate')
                 if old_profile:
                     assert 'enhanced_bonus_step = false' in settings.read_text()

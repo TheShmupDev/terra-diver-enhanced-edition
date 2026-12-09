@@ -44,7 +44,7 @@ static std::atomic<bool> permit_fake_rename{false};
 static std::atomic<unsigned> rename_attempts{};
 static std::string rename_fixture_name;
 static std::atomic<NativeReply> native_reply{NativeReply::Success};
-static std::atomic<unsigned> board_queries[2][2]{};
+static std::atomic<unsigned> board_queries[3][2]{};
 static const char* fixture_program=nullptr;
 static std::string native_fixture_name;
 namespace setup {
@@ -71,17 +71,23 @@ SDL_Process *start_curl(const char *const *args, bool) {
     }
     ++transport_calls;
     if (permit_fake_boards && endpoint.find("/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=")!=std::string::npos) {
-        for (int edition = 0; edition<2; ++edition) for (int fixed = 0; fixed<2; ++fixed) {
-            const std::string filter=std::string{"&edition="}+(edition?"saturn":"arcade")+
-                "&settings=all&scoring_fixes="+(fixed?"on":"off")+"&difficulty=all&page=1";
+        const char* keys[]={"all","arcade","saturn"};
+        const char* labels[]={"All","Arcade","Saturn"};
+        const char* levels[]={"4","4","5"};
+        for (int edition=0; edition<3; ++edition) for (int fixed=0; fixed<2; ++fixed) {
+            const std::string filter=std::string{"&edition="}+keys[edition]+
+                (edition ? "" : "&board=combined")+"&settings=all&scoring_fixes="+(fixed?"on":"off")+
+                "&difficulty="+levels[edition]+"&page=1";
             if (endpoint.find(filter)==std::string::npos) continue;
             ++board_queries[edition][fixed];
-            const std::string name=std::string{edition?"Saturn ":"Arcade "}+(fixed?"Fixed":"Original")+" QA";
-            const std::string response="TDS7\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
-                name+"\t1,234\tArcade · Scoring fixes on\n200";
+            const std::string name=std::string{labels[edition]}+(fixed?" Fixed":" Original")+" QA";
+            const std::string response=std::string(edition?"TDS7":"TDS8")+"\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
+                name+"\t1,234\t"+(edition?"":"arcade\t")+"Difficulty "+levels[edition]+" · Scoring fixes "+(fixed?"on":"off")+"\n200";
             const char* params[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
             return SDL_CreateProcess(params,true);
         }
+        const char* args[]={fixture_program,"--mock-native-http","400",nullptr};
+        return SDL_CreateProcess(args,true);
     }
     if (permit_fake_rename && endpoint.find("/api/pilot/device/rename")!=std::string::npos &&
         header && rename_body && rename_post && !browser_headers) {
@@ -393,7 +399,7 @@ int main(int argc,char** argv) {
             "[gamepad 123456789abcdef0123456789abcdef0]\r\na=start\r\nfuture = keep\r\n"
             "[touch]\r\nstyle=japanese\r\n[online]\r\nautomatic_scores = 12345\r\nscore_uploads = true\r\n"
             "replay_uploads = true\r\nboard_name = Existing Pilot\r\n[replays]\r\npilot = Existing Pilot\r\n"
-            "[game]\r\narcade_difficulty=6\r\n[custom]\r\nkept = exact";
+            "[game]\r\narcade_difficulty=6\r\nscoring_fixes=true\r\n[custom]\r\nkept = exact";
         const std::string launcher_before=
             "[interface]\nlanguage=ja\n[display]\nrenderer=opengl\noutput_resolution=1280x960\nfuture = preserve\n";
         const std::string launcher_after="[interface]\nlanguage=ja\n[display]\nfuture = preserve\n";
@@ -497,6 +503,8 @@ int main(int argc,char** argv) {
                 profile.preferences.get("gamepad","a",Wizard::pad_default(1))=="x" &&
                 profile.preferences.get("gamepad 123456789abcdef0123456789abcdef0","a","")=="",
                 "Launcher immediately reads normal modes, volume, HUD, and default keys after reset");
+            req(profile.preferences.get("game","scoring_fixes","").empty(),
+                "Explicit Gameplay Reset restores the unset Original scoring default");
             for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points"})
                 req(profile.preferences.get("display", key, "false") == "false",
                     "Reset disables each point HUD toggle without changing protected settings");
@@ -736,7 +744,8 @@ int main(int argc,char** argv) {
     };
     if (SDL_getenv("TERRA_PILOT_LINK_BUTTON_ONLY")) { verify_pilot_cta(); return 0; }
     const bool badge_test = SDL_getenv("TERRA_FILE_BADGES_ONLY") != nullptr;
-    if (!badge_test) verify_update_prompt();
+    const bool score_defaults_test = SDL_getenv("TERRA_SCORING_DEFAULTS_ONLY");
+    if (!badge_test && !score_defaults_test) verify_update_prompt();
     if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
     const auto scroll_to=[&](const char* label) {
         auto reachable=[&] {
@@ -1275,7 +1284,7 @@ int main(int argc,char** argv) {
         click("Files");simple_files(false);
         std::cout<<"PASS Files-first unnamed Pilot; typed name, pending, offline, duplicate, exact retry, no retroactive upload and existing device credentials.\n";
     };
-    if (!badge_test) verify_first_run();
+    if (!badge_test && !score_defaults_test) verify_first_run();
     if (SDL_getenv("TERRA_PILOT_FLOW_ONLY")) return 0;
     if (badge_test) {
         using namespace setup;
@@ -1679,21 +1688,25 @@ int main(int argc,char** argv) {
                     req(rect.Max.x<=content_window()->InnerRect.Max.x,"No horizontally clipped board filter control");
                 }
             };
-            unsigned requests=board_queries[0][1].load();
+            const unsigned requests=board_queries[0][0].load();
             click(jp?"ランキング":"Leaderboards");
-            wait_row("Arcade Fixed QA");
-            req(board_queries[0][1]>requests && profile.top_scoring_fixes[0]==1,"Fresh Arcade Top 10 fetches Fixed");
+            wait_row("All Original QA");
+            req(board_queries[0][0]>requests && profile.top_scoring_fixes[0]==0,"Fresh All editions Top 10 fetches Original");
             assert_controls();
             screenshot(jp?"leaderboards-top-ja":"leaderboards-top-en");
-            score_action(original);wait_row("Arcade Original QA");
-            score_action("Sega Saturn");wait_row("Saturn Fixed QA");
+            score_action(fixed);wait_row("All Fixed QA");
             score_action("Arcade");wait_row("Arcade Original QA");
-            req(profile.top_scoring_fixes[0]==0 && profile.top_scoring_fixes[1]==1,"Top 10 preserves independent edition selection");
-            click("Full leaderboard");wait_row("Arcade Fixed QA");
-            req(profile.board_scoring_fixes[0]==1,"Full leaderboard has its own Fixed starting view");
+            score_action(fixed);wait_row("Arcade Fixed QA");
+            score_action("Saturn");wait_row("Saturn Original QA");
+            score_action(fixed);wait_row("Saturn Fixed QA");
+            score_action("All editions");wait_row("All Fixed QA");
+            req(profile.top_scoring_fixes[0]==1 && profile.top_scoring_fixes[1]==1 && profile.top_scoring_fixes[2]==1,
+                "Top 10 remembers explicit Fixed per edition");
+            score_action("Full leaderboard");wait_row("All Original QA");
+            req(profile.board_scoring_fixes[0]==0,"Full leaderboard independently starts Original");
             assert_controls();
             screenshot(jp?"leaderboards-full-ja":"leaderboards-full-en");
-            score_action(original);wait_row("Arcade Original QA");
+            score_action(fixed);wait_row("All Fixed QA");
             auto pick_edition=[&](const char* name) {
                 ImGui::SetScrollY(content_window(),0.f);wait();
                 const auto id=ImHashStr("Edition",0,content_window()->ID);
@@ -1702,13 +1715,13 @@ int main(int argc,char** argv) {
                 click("Edition");
                 click(name);
             };
-            pick_edition("Sega Saturn");wait_row("Saturn Fixed QA");
-            score_action(original);wait_row("Saturn Original QA");
+            pick_edition("Saturn");wait_row("Saturn Original QA");
             pick_edition("Arcade");wait_row("Arcade Original QA");
-            pick_edition("Sega Saturn");wait_row("Saturn Original QA");
-            req(profile.board_scoring_fixes[0]==0 && profile.board_scoring_fixes[1]==0 &&
-                profile.top_scoring_fixes[1]==1, "Full board editions persist without modifying Top 10");
-            for (int ed=0; ed<2; ++ed) for (int fix=0; fix<2; ++fix)
+            pick_edition("All editions");wait_row("All Fixed QA");
+            req(profile.board_scoring_fixes[0]==1 && profile.board_scoring_fixes[1]==0 &&
+                profile.board_scoring_fixes[2]==0 && profile.top_scoring_fixes[2]==1,
+                "Each full board starts Original without modifying explicit Top 10");
+            for (int ed=0; ed<3; ++ed) for (int fix=0; fix<2; ++fix)
                 req(board_queries[ed][fix]>0,"All categories retain the canonical leaderboard routes");
             std::ifstream saved(profile_settings);
             const std::string actual{std::istreambuf_iterator<char>{saved},std::istreambuf_iterator<char>{}};
@@ -1716,9 +1729,69 @@ int main(int argc,char** argv) {
             permit_fake_boards=false;
             shown=&wizard;wait();
         }
-        std::cout<<"PASS EN/JA Arcade and Saturn Fixed defaults, explicit Original, mocked routes/rows and untouched game settings.\n";
+        std::cout<<"PASS EN/JA All editions, Arcade and Saturn Original defaults, explicit Fixed, mocked routes/rows and untouched game settings.\n";
     };
     verify_board_categories();
+    if (score_defaults_test) {
+        using namespace setup;
+        // The launch uses SDL's inherited environment as well as a hidden fixture parent.
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_VIDEO_DRIVER","dummy",true);
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_AUDIO_DRIVER","dummy",true);
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_RENDER_DRIVER","software",true);
+        for (const char* value : {"", "false", "true"}) {
+            auto paths=make_profile(value[0]?value:"unset-play");
+            const auto* stv=SDL_getenv("TERRA_SCORING_QA_STV_LIBRARY");
+            const auto* saturn=SDL_getenv("TERRA_SCORING_QA_SATURN_LIBRARY");
+            const auto* engines=SDL_getenv("TERRA_SCORING_QA_ENGINES");
+            const bool launch_native=stv && saturn && engines;
+            if (launch_native) {
+                fs::create_directory_symlink(fs::path(stv),paths.home/"stv");
+                fs::create_directory_symlink(fs::path(saturn),paths.home/"disc");
+                paths.engine=fs::path(engines)/"TerraDiver";
+            }
+            const auto file=paths.home/"settings.ini";
+            const std::string initial=std::string("[game]\n")+(value[0]?std::string("scoring_fixes = ")+value+"\n":"");
+            write_settings_file(file,initial);
+            Wizard profile(window,paths);
+            profile.has_arcade=true;profile.has_saturn=true;
+            profile.show_page(Page::Ready);
+            setup_fixture(profile,false);
+            for (const char* edition : {"Arcade (ST-V)", "Sega Saturn"}) {
+                click(edition);
+                const bool fixed=std::string_view(value)=="true";
+                click(fixed?"Fixed":"Original"); // Already selected: must not write a preference.
+                req(profile.preferences.get("game","scoring_fixes","")==value,
+                    "Play already displays the selected scoring treatment without saving it");
+                if (launch_native) {
+                    const bool arcade=std::string_view(edition)=="Arcade (ST-V)";
+                    click(arcade?"Launch Terra Diver (Arcade)":"Launch Terra Diver (Saturn)");
+                    req(profile.game_process!=nullptr,"Actual Play action starts the matching native engine");
+                    const auto log_file=paths.home/"last-game.log";
+                    const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(12);
+                    bool matched=false;
+                    while (std::chrono::steady_clock::now()<until) {
+                        std::ifstream log(log_file);
+                        const std::string lines{std::istreambuf_iterator<char>(log),{}};
+                        if (lines.find(fixed?"Bomb scoring rules: Fixed (7)":"Bomb scoring rules: Original (0)") != std::string::npos) {
+                            matched=true;break;
+                        }
+                        std::this_thread::sleep_for(std::chrono::milliseconds(18));
+                    }
+                    SDL_KillProcess(profile.game_process,true);
+                    SDL_WaitProcess(profile.game_process,true,nullptr);
+                    profile.poll_running_game();
+                    wait();
+                    req(matched,"Actual engine launch retained the launcher's scoring preference");
+                }
+            }
+            std::ifstream saved(file);
+            req(std::string(std::istreambuf_iterator<char>(saved), {})==initial,"Opening Play never seeds a rule");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS actual Play in both editions: unset Original, explicit Original/Fixed unchanged.\n";
+        return 0;
+    }
+
     auto verify_tab_order=[&] {
         // Keep a private unresolved request so tab activation makes no network call.
         std::promise<setup::ReplayBoard> offline_board;
@@ -1923,13 +1996,14 @@ int main(int argc,char** argv) {
         setup::fs::last_write_time(path/"settings.ini")==before_settings,
         "Change pilot opens the in-app Pilot area without browsing, network or settings writes");
     click("Back");
-    scoring_above_launch("Fixed","Launch Terra Diver (Arcade)");
-    req(scoring_selected("Fixed") && !scoring_selected("Original") &&
+    scoring_above_launch("Original","Launch Terra Diver (Arcade)");
+    req(scoring_selected("Original") && !scoring_selected("Fixed") &&
         setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
-        "Unset profile shows Fixed without writing it");
+        "Unset profile shows Original without writing it");
     screenshot("play-arcade-en");
     click("Sega Saturn");
-    req(scoring_selected("Fixed"),"Unset Saturn also shows Fixed");
+    req(scoring_selected("Original"),"Unset Saturn also shows Original");
+    click("Fixed");
     click("Original");
     click("Arcade (ST-V)");
     req(scoring_selected("Original") && setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="false",

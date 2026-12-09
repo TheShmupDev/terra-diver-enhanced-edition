@@ -69,7 +69,8 @@ esac
             until(lambda:has('/api/leaderboard'))
             time.sleep(.65) # mocked curl exited; poll and parse its bytes before selecting
             assert game.poll() is None
-            assert has('edition=all&board=combined') and has('difficulty=4')
+            assert any('edition=all&board=combined' in line and 'difficulty=4' in line and
+                       'scoring_fixes=off' in line for line in calls.read_text().splitlines())
             press(60) # F3 cycles All → Arcade → Saturn → All, retaining Standard intent.
             until(lambda:any('edition=arcade' in line and 'difficulty=4' in line for line in calls.read_text().splitlines()))
             press(60)
