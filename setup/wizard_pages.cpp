@@ -301,7 +301,7 @@ void Wizard::ready_page() {
 
     ImGui::Spacing();
     ImGui::AlignTextToFramePadding();
-    const auto* scoring_label = tr("Bomb scoring fixes", "ボムの得点修正");
+    const auto* scoring_label = tr(terra_scoring::label, terra_scoring::label_ja);
     ImGui::TextUnformatted(scoring_label);
     ImGui::SameLine(0, 16.f);
     const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),

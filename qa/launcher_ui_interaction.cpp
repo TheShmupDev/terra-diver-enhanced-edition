@@ -629,13 +629,16 @@ int main(int argc,char** argv) {
         log_controls=true; frame(); log_controls=false;
         const auto& check=boxes.at(byname.at(score).front());
         const auto& button=boxes.at(byname.at(launch).front());
+        const auto title=drawn_text.find(wizard.launcher_japanese
+            ? "ボムの得点バグ" : "Bomb scoring bugs");
         const auto context=drawn_text.find(wizard.launcher_japanese
             ? "発売時のアーケード/サターンのルール" : "released Arcade/Saturn rules");
         const auto detail=drawn_text.find(wizard.launcher_japanese
             ? "抜けていたボムボーナスが入り、1回の上限は32,000点です。"
             : "Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.");
-        req(context != std::string::npos && detail != std::string::npos && context < detail,
-            "Scoring rule choice precedes the separate factual fix details");
+        req(title != std::string::npos && context != std::string::npos && detail != std::string::npos &&
+            title < context && context < detail,
+            "Bomb scoring bugs precedes the scoring rules and separate factual fix details");
         req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 53 && button.Min.y-check.Max.y < 126,
             "Both scoring descriptions retain breathing room before the selected launch action");
     };
