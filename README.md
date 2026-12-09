@@ -14,6 +14,12 @@ Terra Diver Enhanced Edition is a native PC port and recompilation of Terra Dive
 
 ![A player ship fires at a broad-winged enemy aircraft in Terra Diver.](online/assets/terra-diver.webp)
 
+## Timing and scoring accuracy
+
+- **Arcade (ST-V):** Three complete runs with original scoring matched the cartridge's scoring awards, stage exits and credits timing. Some pictures still differ.
+- **Sega Saturn:** Three Stage 1 credits matched the disc's scores and gameplay timing. Longer tests still show timing or scoring differences.
+- Optional bomb scoring fixes deliberately change the original rules. [Test results and recordings](qa/FIDELITY.md#at-a-glance)
+
 ## Getting started
 
 Install the package for your platform and open the launcher. On **Files**, use your own game files:
