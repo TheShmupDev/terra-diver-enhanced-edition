@@ -112,8 +112,7 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool playable = has_arcade || has_saturn;
     const bool other_work = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool busy = other_work || update.busy();
-    const bool onboarding = page == Page::OnlineSetup;
-    const bool first_setup = onboarding || (page == Page::Files && !playable);
+    const bool first_setup = page == Page::Files && !playable;
     const bool entry = choosing_path;
     const bool navigation = !busy && !capturing_control() && !back_owned &&
         !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
@@ -241,7 +240,7 @@ void Wizard::draw(SDL_Texture* logo) {
     for (const auto& tab : tabs)
         if (playable || tab.page == Page::Files || tab.page == Page::Leaderboards || tab.page == page)
             available.push_back(tab.page);
-    if (navigation && !onboarding && !entry) {
+    if (navigation && !entry) {
         const int step = int(ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) -
                          int(ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false));
         if (step) {
@@ -256,7 +255,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 8});
     bool first = true;
     for (const auto &tab : tabs) {
-        if (onboarding || entry) break;
+        if (entry) break;
         if (std::find(available.begin(), available.end(), tab.page) == available.end()) continue;
         const auto tab_width = [&](const char* label) { return ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x; };
         // Move the pair together if the navigation wraps in a narrow window.
@@ -281,7 +280,7 @@ void Wizard::draw(SDL_Texture* logo) {
     }
     ImGui::PopStyleVar(2);
     if (destination != page && save_options()) show_page(destination);
-    if (!onboarding && !entry) ImGui::Separator();
+    if (!entry) ImGui::Separator();
     ImGui::PushID(choosing_path ? 101 : static_cast<int>(page));
     ImGui::BeginChild("content", {0, -ImGui::GetFrameHeightWithSpacing()}, ImGuiChildFlags_NavFlattened);
     if (focus_content) {
@@ -291,7 +290,6 @@ void Wizard::draw(SDL_Texture* logo) {
     }
     if (choosing_path) controller_files();
     else switch (page) {
-    case Page::OnlineSetup: online_setup(); break;
     case Page::Files: files_page(); break;
     case Page::Controls: controls_page(); break;
     case Page::Graphics: graphics_page(); break;
@@ -324,7 +322,7 @@ void Wizard::draw(SDL_Texture* logo) {
             if (entry || (!first_setup && page != (playable ? Page::Ready : Page::Files)))
                 hint += "    " + friendly_pad(pad, SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_EAST)) + " back";
         }
-        if (!onboarding && !entry && !busy) hint += "    Shoulders for tabs";
+        if (!entry && !busy) hint += "    Shoulders for tabs";
         body_text(hint, muted);
     } else body_text(entry || (!first_setup && page != (playable ? Page::Ready : Page::Files)) ?
                      tr("Arrows to move    Enter to select    Esc to go back", "矢印キー：移動　Enter：決定　Esc：戻る") : tr("Arrows to move    Enter to select", "矢印キー：移動　Enter：決定"), muted);

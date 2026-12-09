@@ -21,7 +21,7 @@ class Preferences {
     bool online_enabled(const char *key) const { return get("online", key, "false") == "true"; }
     std::filesystem::path score_queue() const;
     std::string leaderboard_name() const;
-    void initialize_leaderboard_defaults();
+    void initialize_leaderboard_defaults(bool generate_local_name = false);
     void save_leaderboard_profile(bool enabled, const std::string& name);
     void set(const std::string &section, const std::string &key, const std::string &value);
     void save();

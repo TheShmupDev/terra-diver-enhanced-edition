@@ -1,7 +1,6 @@
 #include "wizard.h"
 #include "../src/replay.h"
 #include "wizard_widgets.h"
-#include "../src/desktop/launcher_menu.h"
 #include <chrono>
 
 namespace setup {
@@ -23,16 +22,44 @@ bool Wizard::pilot_linked() const {
                                  pilot_profile.get("pilot", "device", ""));
 }
 
-void Wizard::score_setup() {
+void Wizard::begin_native_pilot(const std::string& name, bool enable_sharing) {
+    opening_pilot = false;
+    creating_pilot = true;
+    share_after_pilot_create = enable_sharing;
+    score_settings_error.clear();
+    pilot_link = std::async(std::launch::async, create_native_pilot, files.home, name);
+}
+
+void Wizard::share_scores_control(bool compact) {
     bool enabled = !preferences.score_queue().empty();
-    std::string name = preferences.leaderboard_name();
-    body_text(tr("Sharing posts eligible scores and replays publicly under your pilot name.",
-                 "共有すると、対象のスコアとリプレイがパイロット名で公開されます。"), muted);
+    const bool linked = pilot_linked();
+    const bool existing_owner = !pilot_profile.get("pilot", "id", "").empty();
+    const bool waiting = pilot_link.valid() && (opening_pilot || creating_pilot);
+    const auto current_name = preferences.leaderboard_name();
+    ImGui::BeginDisabled(waiting || (!enabled && !linked && (!pairing_code.empty() || existing_owner)));
     if (ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &enabled)) {
-        if (enabled && name.empty()) name = suggest_pilot();
-        if (!save_score_choice(enabled, name)) enabled = !enabled;
+        if (!enabled || linked) save_score_choice(enabled, current_name);
+        else {
+            const auto attempted = pilot_profile.get(native_pilot_section, "attempted_name", "");
+            begin_native_pilot(!attempted.empty() ? attempted :
+                current_name.empty() ? suggest_pilot() : current_name, true);
+        }
     }
-    if (preferences.score_queue().empty() &&
+    ImGui::EndDisabled();
+    body_text(tr("Publishes future eligible scores and replays under your pilot name.",
+                 "今後の対象スコアとリプレイがパイロット名で公開されます。"), muted);
+    if (share_after_pilot_create && creating_pilot)
+        body_text(tr("Connecting your pilot. Sharing stays off until connected.",
+                     "パイロットの接続中です。接続するまで公開されません。"), muted);
+    else if (!enabled && !linked && (!pairing_code.empty() || existing_owner))
+        body_text(tr("Link your existing pilot in Pilot settings to start sharing.",
+                     "公開するには設定で既存のパイロットを連携してください。"), muted);
+    if (compact && !score_settings_error.empty()) body_text(score_settings_error, error_color);
+}
+
+void Wizard::score_setup() {
+    share_scores_control();
+    if (pilot_linked() && preferences.score_queue().empty() &&
         ImGui::CollapsingHeader(tr("Upload options", "アップロード設定"))) {
         auto online_toggle = [&](const char *label, const char *key) {
             bool enabled = preferences.online_enabled(key);
@@ -55,99 +82,22 @@ void Wizard::score_setup() {
 }
 
 void Wizard::pilot_name_input() {
-    const bool setup = page == Page::OnlineSetup;
-    if (pilot_linked() || (!setup && !pairing_code.empty())) return;
-    const auto* label = setup ? tr("Name for a new pilot", "新しいパイロット名")
-                              : tr("Name for a new pilot (optional)", "新しいパイロット名（任意）");
-    const bool inline_name = setup &&
-        ImGui::GetContentRegionAvail().x >= ImGui::CalcTextSize(label).x + 205.f;
-    if (inline_name) ImGui::AlignTextToFramePadding();
-    body_text(label);
-    if (inline_name) ImGui::SameLine();
+    if (pilot_linked() || !pairing_code.empty() || !pilot_profile.get("pilot", "id", "").empty()) return;
+    const auto attempting = pilot_profile.get(native_pilot_section, "attempted_name", "");
+    ImGui::BeginDisabled(creating_pilot || !attempting.empty());
+    body_text(tr("Pilot name on this device", "この端末のパイロット名"));
     ImGui::SetNextItemWidth(std::min(330.f, ImGui::GetContentRegionAvail().x));
-    if (setup && onboarding_focus_name) {
-        ImGui::SetKeyboardFocusHere();
-        ImGui::SetNavCursorVisible(true);
-        onboarding_focus_name = false;
-    }
-    const bool highlight = setup && onboarding_name_required && !valid_board_name(trim(pilot_name_draft));
-    if (highlight) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.f);
-        ImGui::PushStyleColor(ImGuiCol_Border, error_color);
-    }
     ImGui::InputTextWithHint("##pilot-name", tr("Pilot name", "パイロット名"), pilot_name_draft, sizeof pilot_name_draft);
-    if (highlight) {
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
-    }
     const auto draft = trim(pilot_name_draft);
-    if (!draft.empty() && !valid_board_name(draft))
+    const bool valid = valid_board_name(draft);
+    if (!draft.empty() && !valid)
         body_text(tr("Use up to 20 letters, numbers, spaces, dots, underscores or hyphens.",
                      "英数字、空白、ピリオド、下線、ハイフンを20文字まで使えます。"), error_color);
-    else if (setup && onboarding_name_required && draft.empty())
-        body_text(tr("Enter a pilot name to turn on sharing.", "共有するにはパイロット名を入力してください。"), error_color);
-    else if (setup) onboarding_name_required = false;
-    else body_text(tr("Finish with a passkey and approve this launcher in your browser.",
-                      "ブラウザーでパスキーを使い、このランチャーを承認します。"), muted);
+    ImGui::BeginDisabled(!valid || draft == preferences.leaderboard_name());
+    if (button(tr("Save name", "名前を保存"))) save_score_choice(!preferences.score_queue().empty(), draft);
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
     ImGui::Spacing();
-}
-
-void Wizard::complete_online_setup(bool share) {
-    auto name = preferences.leaderboard_name();
-    if (share && name.empty()) name = trim(pilot_name_draft);
-    if (share && !valid_board_name(name)) {
-        onboarding_name_required = onboarding_focus_name = true;
-        return;
-    }
-    try {
-        auto next = preferences;
-        next.set("online", "launcher_setup", "complete");
-        if (share) {
-            next.save_leaderboard_profile(true, name);
-        } else next.save();
-        preferences = std::move(next);
-        submit_score = preferences.online_enabled("score_uploads");
-        next_score_check = retry_upload_at = 0;
-        score_settings_error.clear();
-    } catch (const std::exception& e) {
-        score_settings_error = e.what();
-        if (share) return;
-    }
-    onboarding_share = onboarding_name_required = onboarding_focus_name = false;
-    show_page(Page::Files);
-    if (!share) feedback = tr("You can set up a pilot later in Leaderboards → Pilot.",
-                             "パイロットはランキングの設定から後で連携できます。");
-    else if (!pilot_linked()) feedback = tr("You can play now. Eligible runs stay on this device until you link a pilot in Leaderboards → Pilot.",
-                                            "すぐに遊べます。ランキングでパイロットを連携するまで、対象のリプレイはこの端末に保存されます。");
-}
-
-void Wizard::online_setup() {
-    ImGui::SeparatorText(tr("Online leaderboards (optional)", "オンラインランキング（任意）"));
-    body_text(tr("Continuing with sharing on makes eligible scores and replays public under your pilot name after you link a pilot.",
-                 "共有をオンにして進むと、連携後に対象のスコアとリプレイがパイロット名で公開されます。"), muted);
-    if (terra_launcher::play_button(tr("Skip for now", "今はスキップ"), {0, 38.f})) {
-        complete_online_setup(false);
-        return;
-    }
-    ImGui::SameLine();
-    if (button(tr("Continue to Files", "ファイル設定へ進む"), false, {0, 38.f})) {
-        complete_online_setup(onboarding_share);
-        if (page == Page::Files) return;
-    }
-    ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &onboarding_share);
-    if (onboarding_share) {
-        ImGui::SameLine(0.f, 16.f);
-        ImGui::AlignTextToFramePadding();
-        pilot_status();
-        ImGui::Spacing();
-        pilot_name_input();
-        pilot_controls();
-        if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
-    } else {
-        onboarding_name_required = onboarding_focus_name = false;
-        body_text(tr("You can set up a pilot later in Leaderboards → Pilot.",
-                     "パイロットはランキングの設定から後で連携できます。"), muted);
-    }
 }
 
 static std::string pilot_url(const std::string& code, const std::string& name) {
@@ -177,12 +127,15 @@ void Wizard::pilot_controls() {
         const auto name = pilot_browser_name.empty() ? preferences.leaderboard_name() : pilot_browser_name;
         if (button(tr("Open pilot page", "パイロットのページを開く"))) SDL_OpenURL(pilot_url(pairing_code, name).c_str());
     } else if (pilot_linked()) {
-        if (pilot_profile.get("pilot", "device_owned", "") == "true")
+        if (pilot_profile.get("pilot", "device_owned", "") == "true") {
+            body_text(tr("This online name cannot be changed yet.",
+                         "オンライン名はまだ変更できません。"), muted);
             body_text(tr("Keep this profile. This pilot cannot be recovered by name if its device credential is lost.",
                          "このプロファイルを保管してください。端末の認証情報を失うと名前では復旧できません。"), muted);
+        }
         else if (button(tr("Manage pilot and devices", "パイロットと端末を管理"))) SDL_OpenURL("https://shmupdev.com/pilot");
     } else {
-        if (page != Page::OnlineSetup && preferences.online_enabled("score_uploads"))
+        if (preferences.online_enabled("score_uploads"))
             body_text(tr("Link a pilot to upload your eligible runs. They wait here while you play offline.",
                          "パイロットを連携すると送信できます。オフライン中はこの端末に保存されます。"), muted);
         const auto draft = trim(pilot_name_draft);
@@ -193,10 +146,7 @@ void Wizard::pilot_controls() {
             ImGui::BeginDisabled(pilot_link.valid() || !valid_board_name(name));
             if (button(!attempted.empty() ? tr("Retry create pilot", "パイロット作成を再試行") :
                                              tr("Create pilot", "パイロットを作成"), true)) {
-                opening_pilot = false;
-                creating_pilot = true;
-                score_settings_error.clear();
-                pilot_link = std::async(std::launch::async, create_native_pilot, files.home, name);
+                begin_native_pilot(name, false);
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
@@ -212,7 +162,7 @@ void Wizard::pilot_controls() {
         ImGui::EndDisabled();
         if (!attempted.empty())
             body_text(std::string(tr("Retry with the same name: ", "同じ名前で再試行：")) + attempted, muted);
-        else if (page == Page::OnlineSetup)
+        else
             body_text(tr("Create here without a browser. Linking an existing pilot uses browser approval.",
                          "新規作成はここでできます。既存のパイロットの連携にはブラウザーでの承認が必要です。"), muted);
     }
@@ -246,6 +196,7 @@ void Wizard::poll_pilot() {
                 pilot_profile = std::move(profile);
                 next_score_check = retry_upload_at = 0;
                 score_settings_error.clear();
+                if (share_after_pilot_create) save_score_choice(true, link.name);
             } else if (opening_pilot) {
                 pilot_profile.set("pilot", "pending", link.code);
                 pilot_profile.save();
@@ -288,7 +239,7 @@ void Wizard::poll_pilot() {
             score_settings_error = e.what();
             if (creating_pilot) pilot_profile = Preferences(files.home / "pilot.ini");
         }
-        opening_pilot = creating_pilot = false;
+        opening_pilot = creating_pilot = share_after_pilot_create = false;
         next_pilot_check = now + (pairing_code.empty() ? 60000 : 3000);
     }
     if (now < next_pilot_check) return;

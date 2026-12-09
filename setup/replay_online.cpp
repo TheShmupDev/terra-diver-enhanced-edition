@@ -98,8 +98,17 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
         throw std::runtime_error("That name is taken. Choose another name or link your existing pilot.");
     }
     if (reply.code == "429") throw RetryTransfer("Too many new pilots right now. Retry when online.");
-    if (reply.code == "404" || (reply.code == "503" && reply.body.rfind("Creating a pilot in this launcher is not available", 0) == 0))
-        throw RetryTransfer("In-launcher pilot creation is not available yet.");
+    if (reply.code == "404" || (reply.code == "503" && reply.body.rfind("Creating a pilot in this launcher is not available", 0) == 0)) {
+        // If this was the first attempt, a known unavailable endpoint didn't
+        // create an identity. Let the player still use the existing-account link.
+        // Keep the same grant after any earlier ambiguous response.
+        if (attempted.empty()) {
+            profile.set(native_pilot_section, "code", "");
+            profile.set(native_pilot_section, "attempted_name", "");
+            profile.save();
+        }
+        throw RetryTransfer("In-launcher pilot creation is not available yet. Sharing is still off.");
+    }
     throw RetryTransfer("Could not confirm pilot creation. Retry the same name when online.");
 }
 

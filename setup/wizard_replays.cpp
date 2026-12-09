@@ -124,7 +124,7 @@ void Wizard::export_replay(const fs::path& path) {
 
 void Wizard::poll_replay_transfer() {
     using namespace std::chrono_literals;
-    if (page != Page::OnlineSetup && !pending_watch_id.empty() && !replay_transfer.valid() && !game_process && !import_job.valid() &&
+    if (!pending_watch_id.empty() && !replay_transfer.valid() && !game_process && !import_job.valid() &&
         !dialog_open() && !choosing_path && !quit_requested) {
         show_page(Page::Replays);
         OnlineRun run{pending_watch_id, "Replay " + pending_watch_id.substr(0, 8)};

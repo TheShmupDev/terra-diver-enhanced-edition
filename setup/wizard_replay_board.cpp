@@ -97,6 +97,8 @@ void Wizard::leaderboards_page() {
             refresh_top_ten();
         }
     }
+    share_scores_control(true);
+    ImGui::Spacing();
     auto& mode = top_scoring_fixes[top_edition];
     if (scoring_control(mode, launcher_japanese)) refresh_top_ten();
     if (top_edition == 0 && mode) body_text(tr("Different combinations of fixes rank separately.",

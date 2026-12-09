@@ -40,7 +40,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud, OnlineSetup };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
 enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -70,7 +70,8 @@ struct Wizard {
     std::string pilot_browser_name; // Suggested browser form value, never saved or used as identity.
     bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
-    bool opening_pilot = false, creating_pilot = false;
+    bool opening_pilot = false, creating_pilot = false, share_after_pilot_create = false;
+    void begin_native_pilot(const std::string& name, bool enable_sharing);
     void pilot_status();
     void pilot_controls();
     void poll_pilot();
@@ -118,10 +119,7 @@ struct Wizard {
     Uint64 toast_until = 0;
     fs::path game_notice_file;
     void poll_score_notices();
-    bool onboarding_share = true; // UI draft only; never initializes score or replay permissions.
-    bool onboarding_name_required = false, onboarding_focus_name = false;
-    void online_setup();
-    void complete_online_setup(bool share);
+    void share_scores_control(bool compact = false);
     void pilot_name_input();
     void score_setup();
     bool save_score_choice(bool enabled, const std::string& name);

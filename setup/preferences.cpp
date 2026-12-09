@@ -43,11 +43,12 @@ std::string suggest_pilot() {
            craft[SDL_rand(std::size(craft))] + std::to_string(1000 + SDL_rand(9000));
 }
 
-void Preferences::initialize_leaderboard_defaults() {
+void Preferences::initialize_leaderboard_defaults(bool generate_local_name) {
     for (const char* key : {"automatic_scores", "score_uploads", "replay_uploads"})
         if (!get("online", key, "").empty()) return;
     set("online", "leaderboard_onboarding", "offer");
-    save_leaderboard_profile(false, leaderboard_name());
+    const auto name = leaderboard_name();
+    save_leaderboard_profile(false, generate_local_name && name.empty() ? suggest_pilot() : name);
 }
 
 void Preferences::save_leaderboard_profile(bool enabled, const std::string& name) {
