@@ -103,6 +103,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         }
     }
     auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
+        if (!has_visible_points(value)) return;
         char text[28];
         const int length = point_label(text, sizeof text, value, plus, num, den);
         if (length <= 0 || length >= int(sizeof text)) return;
@@ -140,7 +141,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         unsigned painted = 0;
         terra_points::live_enemies(collision_layout, [&](const auto& mark) {
             SDL_FPoint p;
-            if (painted < 64 && project(mark.world, p)) {
+            if (painted < 64 && has_visible_points(mark.points) && project(mark.world, p)) {
                 label(p, mark.points, false);
                 ++painted;
             }
@@ -150,7 +151,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         unsigned painted = 0;
         terra_pickup_points::visible(collision_layout, [&](const auto& mark) {
             SDL_FPoint p;
-            if (painted < 48 && project(mark.world, p)) {
+            if (painted < 48 && has_visible_points(mark.points) && project(mark.world, p)) {
                 label(p, mark.points, false);
                 ++painted;
             }
@@ -161,6 +162,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         terra_points::awards(collision_layout, [&](const auto& mark) {
             if (mark.serial <= already_observed) return;
             observed_serial = std::max(observed_serial, mark.serial);
+            if (!has_visible_points(mark.points)) return; // Don't reserve space for a hidden label.
             SDL_FPoint p;
             if (tick - mark.tick >= popup_ticks || !project(mark.world, p)) return;
             if (popup_count == popups.size()) {

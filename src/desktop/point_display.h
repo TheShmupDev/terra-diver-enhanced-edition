@@ -15,6 +15,7 @@ inline constexpr char pickup_help[] = "Show the points each bomb is worth right 
 inline constexpr char pickup_help_ja[] = "ボムを取ったときの得点を表示します。";
 inline constexpr char base_label[] = "Enemy base points";
 inline constexpr char awarded_label[] = "Points earned on defeat";
+inline constexpr bool has_visible_points(uint32_t value) { return value != 0; }
 // The numerator/denominator describe the verified native branch, not an
 // inferred ratio of displayed scores. Omitting a factor is intentional.
 inline int point_label(char* out, std::size_t size, uint32_t value, bool award,

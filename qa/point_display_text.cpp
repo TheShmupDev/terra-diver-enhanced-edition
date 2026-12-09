@@ -18,6 +18,8 @@ int main() {
     check(30000, true, 3, 1, "+30000 (3)");
     check(40000, true, 4, 1, "+40000 (4)");
     check(0, true, 1, 2, "+0 (1/2)");
+    static_assert(!terra_point_display::has_visible_points(0));
+    static_assert(terra_point_display::has_visible_points(1));
     check(1250, true, 0, 0, "+1250");
     check(1250, true, 3, 0, "+1250");
     using terra_point_display::award_ink;
