@@ -54,7 +54,7 @@ void visible(const terra_collision::Layout& l, Emit emit) {
     if (!collectors) return;
     // For co-op omit values that depend on which pilot gets there.
     const auto value = predict(q, bomb_kind, collectors & 1 ? 0 : 1);
-    if (!value || (collectors == 3 && predict(q, bomb_kind, 1) != value)) return;
+    if (!value || *value == 0 || (collectors == 3 && predict(q, bomb_kind, 1) != value)) return;
     for (unsigned n = 0; n < 384; ++n) {
         const auto a = q.pool + n*0xc0;
         if (!terra_collision::pickup_active(a) || ld32(a + 4) != q.item_callback) continue;

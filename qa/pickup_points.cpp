@@ -72,7 +72,7 @@ static void verify(const terra_collision::Layout& layout) {
     st8(q.bombs,6);
     found.clear();
     visible(layout,add);
-    assert(found.size()==2 && found[0].points==0 && found[1].points==0);
+    assert(found.empty());
     st8(q.bombs,7);
     st8(q.bomb_tier,0);
     st8(p+0xc0, 0x0c); st8(p+0xc0+0x91,0xa5); st16(p+0xc0+0x70,1);
@@ -82,7 +82,10 @@ static void verify(const terra_collision::Layout& layout) {
     assert(found.empty()); // Same item different award by collector: no guess.
     st8(p+0x91,0);
     visible(layout,add);
-    assert(found.size()==2 && found[0].points==0 && found[1].points==0); // P2 alone can still collect.
+    assert(found.empty()); // P2 can collect, but a genuine zero is hidden.
+    st8(q.bombs+1,7);
+    visible(layout,add);
+    assert(found.size()==2 && found[0].points==1000 && found[1].points==1000); // P2 alone can still show a nonzero award.
     configure(false);
     std::puts(layout.arcade ? "Arcade prediction passed" : "Saturn prediction passed");
 }
