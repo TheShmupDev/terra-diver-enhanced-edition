@@ -49,6 +49,7 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
         const auto& q = terra_preview_sprites || !previous_q.count ? active_queries() : previous_q;
         if (q.tick == tick || (q.tick && q.tick + 1 == tick))
             for (unsigned i = 0; i < q.count; ++i) draw(q.shapes[i]);
+        visible_pickups(collision_layout, draw);
     };
     const auto style = terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key));
     if (style != terra_hitboxes::Style::Wireframe) {
