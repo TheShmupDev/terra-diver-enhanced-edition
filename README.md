@@ -55,7 +55,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
 ## Play features
 
-- **Rank.** The current rank and graph appear at bottom left by default. In **HUD → Rank units**, **Percentage** (default) shows 0–100 with no percent sign; **Absolute** shows 0–255. `RANK 100` and `RANK 255` mean the same maximum. Only the digits change.
+- **Rank.** The current rank and graph appear at bottom left by default. In **HUD**, **Absolute** is the default for new or unset profiles and shows the raw rank from **0–255**. **Percentage** rounds the same rank to a whole number from **0–100**, with no percent sign. For example, raw ranks 127 and 128 both display as 50, so Absolute shows finer changes. This is a percentage of the rank scale, not of game difficulty. Only the number changes, not gameplay or the graph. Existing choices stay set.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
