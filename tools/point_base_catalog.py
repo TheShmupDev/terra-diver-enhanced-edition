@@ -72,8 +72,10 @@ print("};")
 # Only independently identified, lethal-only entries belong here. Match the
 # actor callback and caller PC together, not any award from the resident image.
 resident = (
+ (True, "p_stv_008.cpp", "06026F26", 0x0602A104, 0x0602AC64, 1000),
  (True, "p_stv_011.cpp", "06026F26", 0x060387E8, 0x06038A14, 1000),
  (True, "p_stv_011.cpp", "06026F26", 0x060398D0, 0x06039CB4, 1000),
+ (False, "p_soq_114.cpp", "0602A246", 0x0602D5E8, 0x0602E148, 1000),
  (False, "p_soq_149.cpp", "0602A246", 0x0603C2B4, 0x0603C4E0, 1000),
  (False, "p_soq_151.cpp", "0602A246", 0x0603D39C, 0x0603D780, 1000),
 )

@@ -187,8 +187,10 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
 int main() {
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
+    verify_resident(terra_collision::arcade, 0x0602a104, 0x0602ac64);
     verify_resident(terra_collision::arcade, 0x060387e8, 0x06038a14);
     verify_resident(terra_collision::arcade, 0x060398d0, 0x06039cb4);
+    verify_resident(terra_collision::saturn, 0x0602d5e8, 0x0602e148);
     verify_resident(terra_collision::saturn, 0x0603c2b4, 0x0603c4e0);
     verify_resident(terra_collision::saturn, 0x0603d39c, 0x0603d780);
     std::puts("Both editions: verified resident values, moving and independent web-award ownership.");
