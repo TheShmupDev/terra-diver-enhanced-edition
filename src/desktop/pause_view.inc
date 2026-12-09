@@ -29,6 +29,7 @@ static std::string menu_help(MenuId id) {
         "Original game difficulty. Level 4 is the default.";
     case M_NEXT_EXTEND: return "Show the score needed for the next extra life.";
     case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
+    case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_EARLY_SPRITES: return terra_input_delay::help;

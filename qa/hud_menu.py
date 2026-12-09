@@ -78,6 +78,12 @@ def check(binary, media, arcade):
                 assert values().getboolean('display', 'hitboxes')
                 press(LEFT)
                 assert not values().getboolean('display', 'hitboxes')
+                press(DOWN, RIGHT)
+                assert values().get('display', 'hitboxes_style') == 'thick-outline'
+                press(RIGHT)
+                assert values().get('display', 'hitboxes_style') == 'filled'
+                press(RIGHT)
+                assert values().get('display', 'hitboxes_style') == 'wireframe'
                 press(ESC, ENTER, LEFT)
                 press(DOWN, DOWN, LEFT)
                 assert not values().getboolean('display', 'next_extend')
