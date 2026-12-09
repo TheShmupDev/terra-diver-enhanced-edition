@@ -8,6 +8,7 @@ namespace terra_point_display {
 struct Popup {
     SDL_FPoint point;
     uint32_t value, start;
+    uint8_t numerator, denominator;
 };
 static std::array<Popup, 24> popups;
 static size_t popup_count;
@@ -87,18 +88,40 @@ static void draw(const SDL_FRect& dst, bool playing) {
         vertices.push_back({{left, bottom}, color, {}});
         for (const int i : {0, 1, 2, 0, 2, 3}) indices.push_back(start + i);
     };
-    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus) {
-        char text[12];
-        const int length = std::snprintf(text, sizeof text, plus ? "+%u" : "%u", value);
+    // Match the native HUD atlas signature used by hud_text.inc before
+    // caching punctuation. Never read an unrelated scene's tile as a glyph.
+    static std::array<std::array<uint8_t, 32>, 4> original_punctuation{};
+    static bool has_punctuation = false;
+    if (awarded_enabled && !has_punctuation) {
+        const auto* first_char = g_vdp2_vram + 0x74000 + unsigned(' ') * 32;
+        if (sh2_crc32(first_char, 95 * 32) == 0x17b62c08) {
+            for (unsigned i = 0; i < original_punctuation.size(); ++i)
+                std::copy_n(g_vdp2_vram + 0x74000 + unsigned(punctuation[i]) * 32, 32,
+                            original_punctuation[i].begin());
+            has_punctuation = true;
+        }
+    }
+    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0) {
+        char text[28];
+        const int length = point_label(text, sizeof text, value, plus, num, den);
         if (length <= 0 || length >= int(sizeof text)) return;
         const float x = std::floor(p.x) - length * 4, y = std::floor(p.y) - (plus ? 4 : 13);
         if (y + 8 <= 0) return;
         for (int i = 0; i < length; ++i) {
-            const auto* tile = g_vdp2_vram + 0x74000 + unsigned(text[i]) * 32;
-            const bool plus_missing = text[i] == '+' && std::all_of(tile, tile + 32, [](auto v) { return v == 0; });
+            const char ch = text[i];
+            if (ch == ' ') continue;
+            const auto punct = std::find(punctuation, punctuation + 4, ch) - punctuation;
+            const uint8_t* tile = nullptr;
+            if (punct == 4) {
+                if (ch < '0' || ch > '9') continue;
+                tile = g_vdp2_vram + 0x74000 + unsigned(ch) * 32;
+            } else if (has_punctuation) {
+                const auto& cached = original_punctuation[punct];
+                if (std::any_of(cached.begin(), cached.end(), [](auto v) { return v != 0; })) tile = cached.data();
+            }
             for (int yy = 0; yy < 8; ++yy) {
                 auto ink_at = [&](int xx) -> unsigned {
-                    if (plus_missing) return (yy == 3 && xx >= 1 && xx <= 5) || (xx == 3 && yy >= 1 && yy <= 5) ? 10 : 0;
+                    if (!tile) return (fallback[punct][yy] & (0x80u >> xx)) ? 10 : 0;
                     return (tile[yy * 4 + xx / 2] >> ((xx & 1) ? 0 : 4)) & 15;
                 };
                 for (int xx = 0; xx < 8;) {
@@ -143,9 +166,12 @@ static void draw(const SDL_FRect& dst, bool playing) {
                 std::move(popups.begin() + 1, popups.end(), popups.begin());
                 --popup_count;
             }
-            popups[popup_count++] = {p, mark.points, mark.tick};
+            popups[popup_count++] = {p, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
         });
-        for (size_t i = 0; i < popup_count; ++i) label(popups[i].point, popups[i].value, true);
+        for (size_t i = 0; i < popup_count; ++i) {
+            const auto& popup = popups[i];
+            label(popup.point, popup.value, true, popup.numerator, popup.denominator);
+        }
     }
     if (indices.empty()) return;
     SDL_Rect clip{int(std::ceil(dst.x)), int(std::ceil(dst.y)),
