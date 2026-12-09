@@ -112,7 +112,6 @@ struct Wizard {
     fs::path game_notice_file;
     void poll_score_notices();
     void score_setup();
-    void files_leaderboard_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
     std::string pending_watch_id;
@@ -217,6 +216,8 @@ struct Wizard {
     void game_settings_page();
     std::optional<Game> focus_file_edition;
     std::optional<Game> play_edition; // launcher-only choice; never changes game settings
+    bool play_edition_chosen = false;
+    void sync_play_edition();
     void draw(SDL_Texture* logo);
 };
 } // namespace setup

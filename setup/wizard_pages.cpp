@@ -109,19 +109,22 @@ void Wizard::hud_page() {
     const bool can_display[] = {true, !display_blocked || rank_display == terra_rank::Display::Number,
         !display_blocked || rank_display == terra_rank::Display::Graph, !display_blocked || rank_display == terra_rank::Display::Both};
     const char* displays[] = {tr("Off", "オフ"), tr("Number", "数値"), tr("Graph", "グラフ"), tr("Both", "両方")};
-    if (terra_menu::option_row(tr("Display", "表示"), rank, displays, nullptr, can_display, move_extend)) {
+    if (terra_menu::option_row(tr("Display", "表示"), rank, displays,
+                              tr("Shows Rank as a number, a graph, or both.", "ランクを数値、グラフ、または両方で表示します。"), can_display, move_extend)) {
         rank_display = terra_rank::Display(rank);
         refresh_next_extend_choice();
     }
     const char* units[] = {tr("Absolute", "実数"), tr("Percentage", "割合")};
     terra_menu::option_row(tr("Units", "単位"), rank_units, units,
-                           tr(terra_rank::units_help, "ゲームの難易度は変わりません。"));
+                           tr("Absolute shows 0–255. Percentage scales it to 0–100. The game's difficulty is unchanged.",
+                              "実数は0〜255、割合は0〜100で表示します。難易度は変わりません。"));
     const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top centre", "上中央")};
     bool can_place_rank[3]{};
     for (int i = 0; i < 3; ++i)
         can_place_rank[i] = !slot_blocked(next_extend_position, terra_rank::Display::Number, terra_rank::Location(i)) ||
                             (i == rank_location && rank_display != terra_rank::Display::Off);
-    if (terra_menu::option_row(tr("Position", "位置"), rank_location, positions, nullptr, can_place_rank, move_extend)) {
+    if (terra_menu::option_row(tr("Position", "位置"), rank_location, positions,
+                              tr("Place Rank inside the game picture.", "ゲーム画面の中でランクの位置を選びます。"), can_place_rank, move_extend)) {
         rank_position = terra_rank::Location(rank_location);
         refresh_next_extend_choice();
     }
@@ -139,7 +142,8 @@ void Wizard::hud_page() {
     // fallback without capturing a new preference until the player chooses one.
     int extend = existing_conflict ? -1 : int(next_extend_position);
     if (terra_menu::option_row(tr("Position", "位置"), extend, extend_positions,
-                               tr("Show the score needed for the next extra life.", "次のエクステンドに必要な得点を表示します。"),
+                               tr("Shows the score needed for the next extra life. Off hides it.",
+                                  "次のエクステンドに必要な得点を表示します。オフで非表示にします。"),
                                can_place_extend, move_rank)) {
         next_extend_position = Position(extend);
         next_extend_edited = true;
@@ -163,8 +167,8 @@ void Wizard::hud_page() {
                                      tr(terra_hitboxes::style_names[2], "塗りつぶし")};
         int style = static_cast<int>(terra_hitboxes::style_from_setting(preferences.get("display", terra_hitboxes::style_key, "")));
         if (terra_menu::option_row(tr("Style", "表示方法"), style, style_names,
-                                   tr("Change the overlay only. Filled shapes are translucent.",
-                                      "表示だけを変えます。塗りつぶしは半透明です。")))
+                                   tr("Choose thin lines, thick outlines, or translucent fill.",
+                                      "細い線、太い線、半透明の塗りつぶしから選べます。")))
             save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
     }
     ImGui::PopID();
@@ -212,14 +216,18 @@ static bool play_segment(const char* label, ImVec2 size, bool selected, bool ref
 // Edition selection is separate from launching, so arrow keys, Enter and
 // controller navigation can't accidentally start the other game.
 void Wizard::ready_page() {
-    if (!play_edition) play_edition = has_arcade ? Game::Arcade : Game::Saturn;
+    sync_play_edition();
+    if (!play_edition) return;
 
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float half = (ImGui::GetContentRegionAvail().x - gap) * .5f;
     auto edition_button = [&](Game edition, const char* label) {
         const bool active = *play_edition == edition;
         if (active) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
-        if (ImGui::Button(label, {half, 44})) play_edition = edition;
+        if (ImGui::Button(label, {half, 44})) {
+            play_edition = edition;
+            play_edition_chosen = true;
+        }
         if (active) {
             ImGui::PopStyleColor();
             const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
@@ -265,13 +273,9 @@ void Wizard::ready_page() {
                  "ボムの得点ボーナスの抜けを直し、1回32,000点を上限にして、8個以上持てるようにします。"), muted);
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
-        ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(106, 221, 167, 255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(145, 240, 192, 255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(79, 186, 143, 255));
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(11, 34, 31, 255));
-        const bool go = ImGui::Button(arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
-                                              : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
-        ImGui::PopStyleColor(4);
+        const bool go = terra_launcher::play_button(
+            arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
+                   : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
         if (go) launch(*play_edition, false);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")

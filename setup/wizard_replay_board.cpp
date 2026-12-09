@@ -72,9 +72,10 @@ void Wizard::leaderboards_page() {
     ImGui::TextUnformatted("Top 10");
     ImGui::SameLine();
     if (button("Full leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
-    const float pilot_width = ImGui::CalcTextSize("Pilot").x + 2 * ImGui::GetStyle().FramePadding.x;
+    const auto* pilot_label = tr("Pilot", "パイロット");
+    const float pilot_width = ImGui::CalcTextSize(pilot_label).x + 2 * ImGui::GetStyle().FramePadding.x;
     ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pilot_width);
-    if (button("Pilot", false, {pilot_width, 0})) show_page(Page::Pilot);
+    if (button(pilot_label, false, {pilot_width, 0})) show_page(Page::Pilot);
 
     for (int i = 0; i < IM_ARRAYSIZE(top_editions); ++i) {
         if (i) ImGui::SameLine();

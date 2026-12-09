@@ -128,6 +128,7 @@ void Wizard::draw(SDL_Texture* logo) {
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
 
+    sync_play_edition();
     const bool playable = has_arcade || has_saturn;
     const bool other_work = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool busy = other_work || update.busy();
@@ -146,13 +147,60 @@ void Wizard::draw(SDL_Texture* logo) {
     }
     const bool show_exit = !entry && !busy && !capturing_control() &&
         (first_setup || page == (playable ? Page::Ready : Page::Files));
-    if (terra_launcher::banner(logo, launcher_japanese ? ImGui::GetFont() : enhanced_font,
-                               first_setup ? tr("Game setup", "ゲームの準備") :
-                               page == Page::Ready && !entry ? tr("Select edition", "バージョンを選択") :
-                               tr("Launcher", "ランチャー"), show_exit,
-                               "https://shmupdev.com/games/terra-diver-enhanced-edition",
-                               tr("Exit", "終了"), tr("Official website", "公式サイト"), first_setup ? 80.f : 70.f))
-        quit_requested = true;
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float banner_width = ImGui::GetContentRegionAvail().x;
+    constexpr float quick_play_width = 74.f, quick_gap = 8.f;
+    const float edition_width = std::min(180.f, banner_width * .31f);
+    const float quick_width = edition_width + quick_gap + quick_play_width;
+    const float preferred_height = first_setup ? 80.f : 70.f;
+    terra_launcher::banner(logo, launcher_japanese ? ImGui::GetFont() : enhanced_font,
+                           first_setup ? tr("Game setup", "ゲームの準備") :
+                           page == Page::Ready && !entry ? tr("Select edition", "バージョンを選択") :
+                           tr("Launcher", "ランチャー"), false,
+                           "https://shmupdev.com/games/terra-diver-enhanced-edition",
+                           tr("Exit", "終了"), tr("Official website", "公式サイト"), preferred_height,
+                           quick_width + 14.f);
+    const auto below_banner = ImGui::GetCursorScreenPos();
+    const auto can_play = [&](Game edition) { return edition == Game::Arcade ? has_arcade : has_saturn; };
+    const bool ready_to_play = play_edition && can_play(*play_edition);
+    const bool play_locked = busy || entry || capturing_control() || game_process || !pending_watch_id.empty();
+    const char* chosen = !play_edition ? tr("No game files", "データ未登録") :
+        *play_edition == Game::Arcade ? (has_arcade ? tr("Arcade (ST-V)", "アーケード版") :
+                                                    tr("Arcade (missing)", "アーケード版なし")) :
+                                       (has_saturn ? tr("Sega Saturn", "セガサターン版") :
+                                                     tr("Saturn (missing)", "サターン版なし"));
+    const float row_height = ImGui::GetFrameHeight();
+    const float banner_height = viewport->WorkSize.y < 520.f ? 66.f : preferred_height;
+    const float row_y = origin.y + (banner_height - row_height) * .5f;
+    ImGui::SetCursorScreenPos({origin.x + banner_width - quick_width - 10.f, row_y});
+    ImGui::BeginDisabled(play_locked || !playable);
+    ImGui::SetNextItemWidth(edition_width);
+    if (ImGui::BeginCombo("##quick-edition", chosen)) {
+        for (auto edition : {Game::Arcade, Game::Saturn}) {
+            const auto* label = edition == Game::Arcade ? tr("Arcade (ST-V)", "アーケード版（ST-V）")
+                                                       : tr("Sega Saturn", "セガサターン版");
+            const bool enabled = can_play(edition);
+            const bool selected = play_edition == edition;
+            ImGui::BeginDisabled(!enabled);
+            if (ImGui::Selectable(label, selected)) {
+                play_edition = edition;
+                play_edition_chosen = true;
+            }
+            if (selected && enabled) ImGui::SetItemDefaultFocus();
+            if (!enabled) ImGui::SetItemTooltip("%s", tr("Add this edition's files first.", "先にこの版のデータを取り込んでください。"));
+            ImGui::EndDisabled();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.f, quick_gap);
+    ImGui::BeginDisabled(play_locked || !ready_to_play);
+    const bool quick_play = terra_launcher::play_button(tr("Play###quick-play", "プレイ###quick-play"), {quick_play_width, row_height});
+    if (!ready_to_play) ImGui::SetItemTooltip("%s", tr("Add game files on Files to play.", "ファイル画面でゲームデータを取り込んでください。"));
+    ImGui::EndDisabled();
+    ImGui::SetCursorScreenPos(below_banner);
+    if (quick_play && ready_to_play && save_options())
+        launch(*play_edition, false);
     ImGui::BeginDisabled(busy || entry);
     static const char* locales[] = {"English", "日本語"};
     int locale = launcher_japanese;
@@ -172,6 +220,10 @@ void Wizard::draw(SDL_Texture* logo) {
         }
     }
     ImGui::EndDisabled();
+    if (show_exit) {
+        ImGui::SameLine();
+        if (button(tr("Exit", "終了"))) quit_requested = true;
+    }
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
@@ -241,9 +293,9 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::Ready: ready_page(); break;
     case Page::GameSettings: game_settings_page(); break;
     case Page::Pilot:
-        ImGui::SeparatorText("Pilot");
+        ImGui::SeparatorText(tr("Pilot", "パイロット"));
         score_setup();
-        if (button("Back")) show_page(return_page);
+        if (button(tr("Back", "戻る"))) show_page(return_page);
         if (!feedback.empty()) body_text(feedback, accent);
         break;
     case Page::Leaderboards: leaderboards_page(); break;

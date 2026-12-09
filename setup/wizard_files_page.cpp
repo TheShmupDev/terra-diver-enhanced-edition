@@ -53,39 +53,12 @@ void Wizard::path_entry() {
     ImGui::EndDisabled();
 }
 
-void Wizard::files_leaderboard_setup() {
-    const auto choice = preferences.get("online", "leaderboard_onboarding", "");
-    const bool offer = choice == "offer";
-    const bool needs_link = choice == "joined" &&
-                            !preferences.score_queue().empty() &&
-                            pilot_profile.get("pilot", "device", "").empty();
-    if (!offer && !needs_link) return;
-
-    ImGui::Spacing();
-    if (!ImGui::CollapsingHeader(tr("Optional: Join the leaderboard", "任意：ランキングに参加"))) return;
-    if (offer) {
-        body_text(tr("Share eligible scores and replays publicly under your pilot name.", "名前、スコア、リプレイが公開されます。"), muted);
-        if (button(tr("Share scores and replays", "スコアとリプレイを公開する"))) {
-            const auto name = preferences.leaderboard_name();
-            save_score_choice(true, name.empty() ? suggest_pilot() : name);
-        }
-        ImGui::SameLine();
-        if (button(tr("Skip for now", "今はしない"))) {
-            save_preference("online", "leaderboard_onboarding", "skipped");
-        }
-    } else {
-        pilot_controls();
-    }
-    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
-}
-
 void Wizard::files_page() {
     // A rejected picker selection must be visible even when the page scrolls.
     if (!error_message.empty()) body_text(error_message, error_color);
-    if (!feedback.empty()) body_text(feedback, muted);
+    if (!feedback.empty()) body_text(feedback, accent);
     if (import_job.valid()) {
         transfer_progress();
-        files_leaderboard_setup();
         return;
     }
     ImGui::BeginDisabled(dialog_open());
@@ -165,27 +138,20 @@ void Wizard::files_page() {
         saturn_action();
     }
 
-    ImGui::Spacing();
-    const auto optional = tr("Optional: Unlock Ōbu", "任意：追加機体 Ōbu");
-    if (fresh) ImGui::SeparatorText(optional);
-    const bool show_extra = fresh || ImGui::CollapsingHeader(has_oubu ? tr("Optional: Ōbu is unlocked", "任意：追加機体 Ōbu は登録済み") : optional);
-    if (show_extra && !has_oubu) {
-        body_text(tr("Use a Japanese PlayStation disc dump (SLPS-01172). Not required to play.",
-                     "日本版PlayStationディスク（SLPS-01172）のデータを使います。なくても遊べます。"), muted);
-        if (button(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"), false, {0, 34}))
-            browse(true, FileDialog::PlayStationDisc);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-            ImGui::SetTooltip("%s", tr("Choose an ISO, CUE or data BIN file.", "ISO、CUE、データトラックのBINを選んでください。"));
-    } else if (show_extra) {
-        body_text(tr("Ōbu is unlocked.", "追加機体 Ōbu を取り込み済み。"), accent);
-    }
+    ImGui::Dummy({0.f, 12.f});
+    ImGui::SeparatorText(tr("Ōbu (optional)", "Ōbu（任意）"));
+    if (terra_launcher::action(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"),
+                               false, 36, has_oubu, std::min(360.f, ImGui::GetContentRegionAvail().x)))
+        browse(true, FileDialog::PlayStationDisc);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
+        ImGui::SetTooltip("%s", tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",
+                                   "日本版PlayStationディスク（SLPS-01172）で機体を追加します。ISO、CUE、BINを選びます。"));
     if (fresh) path_entry();
     else if (ImGui::CollapsingHeader(tr("More file options", "その他のファイル操作"))) {
         path_entry();
         if (button(tr("Open saves & logs", "セーブとログを開く"), false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
             error_message = tr("Your files are in ", "ファイルの場所：") + files.home.u8string();
     }
-    if (!fresh) files_leaderboard_setup();
     ImGui::EndDisabled();
 }
 } // namespace setup

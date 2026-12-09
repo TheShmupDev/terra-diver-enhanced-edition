@@ -46,7 +46,7 @@ inline bool option_row(const char* label, int& selected, int count, Label name, 
     ImGui::PushID(label);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    if (help && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", help);
+    if (help) ImGui::SetItemTooltip("%s", help);
     if (label_width + choices_width <= width) {
         ImGui::SameLine();
         ImGui::SetCursorScreenPos({left + label_width, ImGui::GetCursorScreenPos().y});
@@ -65,9 +65,9 @@ inline bool option_row(const char* label, int& selected, int count, Label name, 
             changed = true;
         }
         const char* tip = allowed ? help : unavailable;
-        if (tip && (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled) ||
-                    ImGui::IsItemFocused()))
-            ImGui::SetTooltip("%s", tip);
+        // ImGui arbitrates mouse versus navigation focus (plus its hover delay).
+        // A stale keyboard-focused row must not override another row's tooltip.
+        if (tip) ImGui::SetItemTooltip("%s", tip);
         ImGui::EndDisabled();
         if (!allowed) ImGui::PopStyleVar();
         ImGui::PopID();

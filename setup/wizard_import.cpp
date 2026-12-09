@@ -164,13 +164,11 @@ void Wizard::poll_import() {
         }
         if (quit_requested) return;
         focus_content = true;
-        if (result.installed && error_message.empty() && !progress.cancel && dropped_paths.empty()) {
-            if (importing == Game::PlayStation) {
-                show_page(has_saturn || has_arcade ? Page::GameSettings : Page::Files);
-                if (!has_saturn && !has_arcade) feedback = tr("Obu installed. Add an edition to play.", "Ōbuを取り込みました。プレイするにはゲームデータも取り込んでください。");
-            } else {
-                show_page(Page::Ready);
-            }
+        if (result.installed && !progress.cancel) {
+            feedback = importing == Game::Arcade ? tr("Arcade is ready to play.", "アーケード版で遊べます。")
+                     : importing == Game::Saturn ? tr("Sega Saturn is ready to play.", "セガサターン版で遊べます。")
+                                                : tr("Ōbu is unlocked.", "追加機体 Ōbu を取り込みました。");
+            // Stay on Files so players can see the result and explicitly choose to play.
         }
     }
     if (!import_job.valid() && !dropped_paths.empty()) {

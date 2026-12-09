@@ -20,11 +20,14 @@ bool Wizard::save_score_choice(bool enabled, const std::string& name) {
 void Wizard::score_setup() {
     bool enabled = !preferences.score_queue().empty();
     std::string name = preferences.leaderboard_name();
-    if (ImGui::Checkbox("Online highscores", &enabled)) {
+    body_text(tr("Sharing posts eligible scores and replays publicly under your pilot name.",
+                 "共有すると、対象のスコアとリプレイがパイロット名で公開されます。"), muted);
+    if (ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &enabled)) {
         if (enabled && name.empty()) name = suggest_pilot();
         if (!save_score_choice(enabled, name)) enabled = !enabled;
     }
-    if (preferences.score_queue().empty()) {
+    if (preferences.score_queue().empty() &&
+        ImGui::CollapsingHeader(tr("Upload options", "アップロード設定"))) {
         auto online_toggle = [&](const char *label, const char *key) {
             bool enabled = preferences.online_enabled(key);
             if (ImGui::Checkbox(label, &enabled)) {
@@ -32,10 +35,9 @@ void Wizard::score_setup() {
                 submit_score = preferences.online_enabled("score_uploads");
             }
         };
-        online_toggle("Allow replay uploads", "replay_uploads");
-        ImGui::SameLine(200);
-        ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
-        online_toggle("Allow score uploads", "score_uploads");
+        online_toggle(tr("Allow replay uploads", "リプレイの送信を許可"), "replay_uploads");
+            ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
+        online_toggle(tr("Allow score uploads", "スコアの送信を許可"), "score_uploads");
         ImGui::EndDisabled();
     }
     if (preferences.online_enabled("score_uploads") || !pilot_profile.get("pilot", "device", "").empty()) pilot_controls();
@@ -59,9 +61,10 @@ void Wizard::pilot_controls() {
         body_text("Playing as " + preferences.leaderboard_name(), accent);
         if (button("Manage pilot and devices")) SDL_OpenURL("https://shmupdev.com/pilot");
     } else {
-        body_text("Link once to upload your scores. You can play while your scores wait.", muted);
+        body_text(tr("Link a pilot to upload your eligible runs. They wait here while you play offline.",
+                     "パイロットを連携すると送信できます。オフライン中はこの端末に保存されます。"), muted);
         ImGui::BeginDisabled(pilot_link.valid());
-        if (button(opening_pilot ? "Connecting…" : "Create or link pilot", true)) {
+        if (button(opening_pilot ? tr("Connecting…", "接続中…") : tr("Create or link pilot", "パイロットを作成・連携"), true)) {
             opening_pilot = true;
             score_settings_error.clear();
             pilot_link = std::async(std::launch::async, begin_pilot_link, files.home);

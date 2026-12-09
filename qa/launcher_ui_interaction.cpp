@@ -15,14 +15,18 @@
 #include <stdexcept>
 #include <functional>
 #include <chrono>
+#include <thread>
 std::map<ImGuiID,ImRect> boxes;
 std::map<std::string,std::vector<ImGuiID>> byname;
-void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bb, const ImGuiLastItemData*) { if(id) boxes[id]=bb; }
+std::map<ImGuiID, ImGuiItemFlags> item_flags;
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bb, const ImGuiLastItemData* data) {
+    if(id) { boxes[id]=bb; if(data) item_flags[id]=data->ItemFlags; }
+}
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext*,ImGuiID id,const char* label,ImGuiItemStatusFlags){ if(id && label) byname[label].push_back(id); }
 void ImGuiTestEngineHook_Log(ImGuiContext*,const char*,...){}
 const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nullptr;}
 int main(int argc,char** argv) {
-    if(argc!=5) return 2;
+    if(argc!=5 && argc!=9 && argc!=10) return 2;
     const float scale=std::stof(argv[1]);
     const int ww=std::stoi(argv[2]), hh=std::stoi(argv[3]);
     // NEVER exercise the player's real profile or use a visible video driver.
@@ -62,17 +66,32 @@ int main(int argc,char** argv) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     GImGui->TestEngineHookItems=true;
     wizard.update.state=setup::LauncherUpdate::State::Current;wizard.update.installed_notes={"Test release"};
+    bool log_controls=false;
+    std::string drawn_text;
     auto frame=[&](std::function<void()> before=[]{}){
         ImGui_ImplSDLRenderer3_NewFrame(); ImGui_ImplSDL3_NewFrame();
         io.DisplaySize.x/=scale;io.DisplaySize.y/=scale;
         io.DisplayFramebufferScale.x*=scale;io.DisplayFramebufferScale.y*=scale;
-        before();ImGui::NewFrame();boxes.clear();byname.clear();wizard.draw(logo.get());ImGui::Render();
+        if (log_controls) io.DeltaTime=.1f;
+        before();ImGui::NewFrame();boxes.clear();byname.clear();item_flags.clear();
+        if (log_controls) ImGui::LogToBuffer();
+        wizard.draw(logo.get());
+        if (log_controls) {
+            drawn_text=GImGui->LogBuffer.c_str();
+            ImGui::LogFinish();
+        }
+        ImGui::Render();
         SDL_SetRenderDrawColor(renderer,20,27,32,255);SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),renderer);
     };
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
     auto target=[&](std::string s,int index){
+        if(!byname.count(s) && s=="##quick-edition") {
+            auto* main=ImGui::FindWindowByName("###setup");
+            auto id=ImHashStr(s.c_str(),0,main->ID);
+            if(boxes.count(id)) byname[s].push_back(id);
+        }
         if(!byname.count(s) && s=="##output-resolution")
             for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
                 auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
@@ -106,6 +125,101 @@ int main(int argc,char** argv) {
                     return true;
         return false;
     };
+    auto disabled=[&](const char* label,int idx=0) {
+        target(label,idx);
+        return (item_flags.at(byname.at(label)[idx]) & ImGuiItemFlags_Disabled)!=0;
+    };
+    auto check_quick_position=[&](bool jp) {
+        const auto button=target(jp ? "プレイ###quick-play" : "Play###quick-play",0);
+        const auto edition=target("##quick-edition",0);
+        const auto notes=target((std::string(jp ? "更新内容" : "What's new")+" · "+terra_version).c_str(),0);
+        req(edition.x < button.x && button.y == edition.y && button.y < notes.y,"Top-right Play above notes");
+    };
+    if (argc>=9) {
+        const bool saturn_first=std::string_view(argv[8])=="saturn-first";
+        using setup::Game;
+        wait();
+        check_quick_position(false);
+        req(disabled("Play###quick-play") && disabled("##quick-edition"),"Fresh quick play is visibly unavailable");
+        req(!byname.count("Play") && !byname.count("Leaderboards"),"No early tabs without installed game");
+        req(byname.count("Choose PlayStation disc") && !byname.count("Optional: Join the leaderboard"),
+            "Optional ship is visible, but no account disclosure is present");
+        auto import=[&](const char* media, Game edition, arcade::ZipKind kind) {
+            wizard.start_import(media,edition,kind);
+            req(wizard.import_job.valid(),"Fixture import started");
+            const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(45);
+            while(wizard.import_job.valid() && std::chrono::steady_clock::now()<until) {
+                wizard.poll_import();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            req(!wizard.import_job.valid() && wizard.error_message.empty(),"Import must complete successfully");
+            wait();
+            req(wizard.page==setup::Page::Files && !wizard.game_process && !wizard.pilot_link.valid() &&
+                !ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Import stays on Files with no launch or prompt");
+            req(byname.count("Play") && byname.count("Leaderboards") && byname.count("Choose PlayStation disc"),
+                "Successful import reveals tabs and keeps optional ship visible");
+            req(!byname.count("Optional: Join the leaderboard") && !byname.count("Create or link pilot"),
+                "Files has no sharing or account prompt");
+            req(disabled("Play###quick-play")==false,"Verify quick Play enabled by an imported edition");
+        };
+        auto arcade_import=[&]{ import(saturn_first ? argv[6] : argv[5], Game::Arcade,
+                                      saturn_first ? arcade::ZipKind::Bios : arcade::ZipKind::Game);
+            req(wizard.arcade_verified && has_tick("Choose BIOS ZIP") && has_tick("Choose Arcade Game ZIP"),
+                "Real verified pair produces both green ticks"); };
+        auto saturn_import=[&]{ import(argv[7], Game::Saturn, arcade::ZipKind::Auto);
+            req(wizard.has_saturn && wizard.feedback=="Sega Saturn is ready to play.","Saturn ready status"); };
+        if (saturn_first) {
+            saturn_import();
+            req(wizard.play_edition==Game::Saturn,"Saturn is the only possible first selection");
+            click("##quick-edition");
+            req(disabled("Arcade (ST-V)")&&!disabled("Sega Saturn"),"Unavailable Arcade cannot be selected through quick play");
+            press(ImGuiKey_Escape);
+            arcade_import();
+        } else {
+            arcade_import();
+            req(wizard.play_edition==Game::Arcade,"Arcade is the only possible first selection");
+            saturn_import();
+        }
+        req(wizard.play_edition==Game::Arcade && !wizard.play_edition_chosen,
+            "When both are installed Arcade is the first-use default");
+        if (argc==10) {
+            import(argv[9],Game::PlayStation,arcade::ZipKind::Auto);
+            req(wizard.has_oubu && has_tick("Choose PlayStation disc"),
+                "Optional ship verifies in-place without interrupting Play");
+        }
+        click("##quick-edition");
+        press(ImGuiKey_GamepadDpadDown);press(ImGuiKey_GamepadFaceDown);
+        req(wizard.play_edition==Game::Saturn && wizard.page==setup::Page::Files && !wizard.game_process,
+            "Controller changes the header edition without launching or leaving Files");
+        press(ImGuiKey_GamepadR1);
+        req(wizard.page==setup::Page::Ready && byname.count("Launch Terra Diver (Saturn)"),
+            "Play tab reflects the header selection");
+        click("Arcade (ST-V)");
+        req(wizard.play_edition==Game::Arcade && byname.count("Launch Terra Diver (Arcade)"),
+            "Play tab can change the shared selection");
+        click("Files");
+        req(has_tick("Choose BIOS ZIP")&&has_tick("Choose Arcade Game ZIP"),"Re-entering Files retains verified tick state");
+        req(!wizard.game_process,"Neither import nor edition selection launched gameplay");
+
+        std::promise<setup::ReplayBoard> offline_board;
+        wizard.top_tens[0].request=offline_board.get_future(); // deliberately bypass all network
+        click("Leaderboards");click("Pilot");
+        req(!byname.count("Create or link pilot") && wizard.preferences.score_queue().empty(),
+            "Link action does not imply consent");
+        click("Share scores and replays");
+        req(byname.count("Create or link pilot") && !wizard.pilot_link.valid() && !wizard.preferences.score_queue().empty(),
+            "Pilot consent enables the local offline queue without auto-linking");
+        screenshot("pilot-consent");
+        click("Back");click("Files");
+        req(!byname.count("Share scores and replays") && !byname.count("Create or link pilot"),
+            "No leaderboard disclosure reappears on Files");
+        screenshot("import-complete");
+        click("Play###quick-play");
+        req(!wizard.game_process && wizard.error_message=="Game program missing. Reinstall Terra Diver Enhanced Edition.",
+            "Only an explicit Play press tries to start the selected edition (no fixture executable)");
+        std::cout<<"PASS real Arcade and Saturn imports, verified checkmarks, stay on Files, unified quick Play, offline Pilot consent.\n";
+        return 0;
+    }
     auto eight_levels=[&] {
         const auto y=target("1",0).y;
         for(int i=2;i<=8;++i)
@@ -141,6 +255,39 @@ int main(int argc,char** argv) {
                 req(target(visible,0).y > target(right,1).y, "Hitboxes is a separate third group");
             }
             screenshot(jp ? "grouped-hud-ja" : "grouped-hud-en");
+            if (!compact) {
+                const auto hits=jp ? "攻撃やダメージの当たり判定を表示します。" : "Show attack and damage areas.";
+                auto hover_tip=[&](const char* label,int index,const char* expected) {
+                    const auto pos=target(label,index);
+                    log_controls=true;
+                    for(int i=0;i<8;++i) frame([&]{io.AddMousePosEvent(pos.x,pos.y);});
+                    log_controls=false;
+                    req(drawn_text.find(expected)!=std::string::npos,"Hovered HUD control owns the expected tooltip");
+                    if(std::string_view(expected)!=hits)
+                        req(drawn_text.find(hits)==std::string::npos,"An earlier focused Hitboxes row cannot override this tooltip");
+                };
+                hover_tip(visible,0,hits);
+                hover_tip(jp ? "数値" : "Number",0,jp ? "ランクを数値、グラフ、または両方" : "Shows Rank as a number");
+                hover_tip(jp ? "実数" : "Absolute",0,jp ? "実数は0〜255、割合は0〜100" : "Absolute shows 0–255");
+                hover_tip(left,0,jp ? "ゲーム画面の中でランクの位置" : "Place Rank inside the game picture");
+                hover_tip(top,1,jp ? "次のエクステンドに必要な得点" : "Shows the score needed for the next extra life");
+                hover_tip(jp ? "塗りつぶし" : "Filled",0,jp ? "細い線、太い線、半透明" : "Choose thin lines, thick outlines");
+                const auto id=byname.at(jp ? "数値" : "Number").front();
+                ImGuiWindow* content=nullptr;
+                for (auto* w : GImGui->Windows)
+                    if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) content=w;
+                req(content!=nullptr,"Focus HUD choice in the real controls child");
+                ImGui::FocusWindow(content);
+                auto rect=boxes.at(id);rect.Translate({-content->Pos.x,-content->Pos.y});
+                ImGui::SetNavID(id,ImGuiNavLayer_Main,content->NavRootFocusScopeId,rect);
+                ImGui::SetNavCursorVisible(true);
+                GImGui->NavHighlightItemUnderNav=true;
+                log_controls=true;
+                for(int i=0;i<8;++i) frame();
+                log_controls=false;
+                req(drawn_text.find(jp ? "ランクを数値、グラフ、または両方" : "Shows Rank as a number")!=std::string::npos
+                    && drawn_text.find(hits)==std::string::npos,"Focused Rank shows its own tooltip, not the hovered hitbox");
+            }
         }
         wizard.launcher_japanese=false;
         wizard.show_page(setup::Page::Ready);
@@ -241,6 +388,7 @@ int main(int argc,char** argv) {
         verify_tab_order();
         for (bool jp : {false,true}) {
             wizard.launcher_japanese=jp;wait();
+            check_quick_position(jp);
             eight_levels();
             screenshot(jp ? "compact-play-ja" : "compact-play-en");
             ImGuiWindow* content=nullptr;
@@ -268,6 +416,7 @@ int main(int argc,char** argv) {
         wizard.launcher_japanese=japanese;
         wizard.show_page(setup::Page::Files);
         wait();
+        check_quick_position(japanese);
         const char* bios=japanese ? "BIOSのZIPを選ぶ" : "Choose BIOS ZIP";
         const char* arcade=japanese ? "アーケードゲームのZIPを選ぶ" : "Choose Arcade Game ZIP";
         const char* saturn=japanese ? "サターン版のディスクフォルダーを選ぶ" : "Choose Saturn disc folder";

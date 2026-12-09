@@ -40,6 +40,13 @@ void Wizard::refresh_games() {
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
+void Wizard::sync_play_edition() {
+    if (play_edition_chosen) return;
+    if (has_arcade) play_edition = Game::Arcade;
+    else if (has_saturn) play_edition = Game::Saturn;
+    else play_edition.reset();
+}
+
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");

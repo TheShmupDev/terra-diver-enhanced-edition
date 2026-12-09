@@ -23,9 +23,9 @@ On **Files**, choose either edition. You only need files for one:
 - **Arcade (ST-V):** use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically.
 - **Sega Saturn:** use **Choose Saturn disc folder** and select your extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-On **Play**, select your edition, then press the green **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)** button. In Arcade, press **A** to insert a coin and **Enter** to start.
+After import, **Files** shows what’s ready. Select an edition and press the green **Play** button at the top right, or use the **Play** tab to choose difficulty and **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**. In Arcade, press **A** to insert a coin and **Enter** to start.
 
-For the optional Ōbu ship, go to **Files → Choose PlayStation disc** and select your Japanese SLPS-01172 ISO, CUE or data BIN. This is not required to play.
+For the optional Ōbu ship, go to **Files → Ōbu (optional) → Choose PlayStation disc** and select your Japanese SLPS-01172 ISO, CUE or data BIN. This is not required to play.
 
 The launcher never downloads the original game, BIOS or disc images. If a new version is available, choose **Download and install** at startup or **Later** to stay on your current version. If you defer, use the update banner when ready. **What’s new** shows the short changelog when notes are available. [Latest release notes](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest)
 

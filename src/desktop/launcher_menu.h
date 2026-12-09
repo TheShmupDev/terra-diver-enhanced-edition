@@ -35,7 +35,8 @@ inline void radar(ImDrawList* draw, ImVec2 center, float radius) {
 
 inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, bool show_exit = false,
                    const char* website = nullptr, const char* exit_label = "Exit",
-                   const char* website_label = "Official website", float preferred_height = 104.f) {
+                   const char* website_label = "Official website", float preferred_height = 104.f,
+                   float reserved_right = 0.f) {
     const auto p = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
     const float height = ImGui::GetMainViewport()->WorkSize.y < 520 ? 66.f : preferred_height;
@@ -54,7 +55,7 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
                                       title_font->CalcTextSizeA(13, FLT_MAX, 0, edition).x);
     const float radar_right = end.x - (show_exit ? 100.f : 14.f);
     const float radius = std::min(height * .68f, (radar_right - label_x - label_width - 20) / 2);
-    if (radius >= 24)
+    if (reserved_right <= 0.f && radius >= 24)
         radar(draw, {radar_right - radius, p.y + height * .55f}, radius);
 
     if (logo)
@@ -62,9 +63,11 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     const float fallback_height = logo ? 0.f : 16.f;
     const float link_height = website ? ImGui::GetTextLineHeight() + 4.f : 0.f;
     const float text_y = p.y + (height - fallback_height - font_size - link_height) / 2;
+    draw->PushClipRect(p, {end.x - reserved_right, end.y}, true);
     if (!logo)
         draw->AddText(title_font, 13, {label_x, text_y}, IM_COL32(255, 195, 90, 255), edition);
     draw->AddText(title_font, font_size, {label_x, text_y + fallback_height}, ImGui::GetColorU32(ImGuiCol_Text), title);
+    draw->PopClipRect();
     draw->AddLine({p.x, end.y - 1}, {end.x, end.y - 1}, IM_COL32(59, 80, 110, 255), 2);
     draw->AddLine({p.x, end.y - 1}, {label_x - 16, end.y - 1}, IM_COL32(255, 166, 65, 255), 2);
     draw->PopClipRect();
@@ -83,15 +86,25 @@ inline bool banner(SDL_Texture* logo, ImFont* title_font, const char* title, boo
     return exit;
 }
 
+inline bool play_button(const char* label, ImVec2 size) {
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(106, 221, 167, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(145, 240, 192, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(79, 186, 143, 255));
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(11, 34, 31, 255));
+    const bool click = ImGui::Button(label, size);
+    ImGui::PopStyleColor(4);
+    return click;
+}
+
 // Keep the whole row a standard button so keyboard and gamepad activation share the mouse target.
-inline bool action(const char* label, bool primary, float height, bool verified = false) {
+inline bool action(const char* label, bool primary, float height, bool verified = false, float width = -1.f) {
     ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0, .5f});
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {28, 8});
     if (primary) {
         ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(47, 62, 105, 255));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(60, 77, 126, 255));
     }
-    const bool chosen = ImGui::Button(label, {-1, height});
+    const bool chosen = ImGui::Button(label, {width, height});
     if (primary) ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(2);
     const auto p = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
