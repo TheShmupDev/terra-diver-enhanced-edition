@@ -96,3 +96,9 @@ endif()
 
 add_executable(terra_check_arcade_local_import EXCLUDE_FROM_ALL ../qa/arcade_local_import.cpp)
 target_link_libraries(terra_check_arcade_local_import PRIVATE terra_disc)
+
+add_executable(terra_check_launcher_renderer_choice EXCLUDE_FROM_ALL ../qa/launcher_renderer_choice.cpp preferences.cpp)
+target_link_libraries(terra_check_launcher_renderer_choice PRIVATE SDL3::SDL3)
+if(MINGW)
+    target_link_options(terra_check_launcher_renderer_choice PRIVATE -static -static-libgcc -static-libstdc++)
+endif()

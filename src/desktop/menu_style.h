@@ -31,7 +31,7 @@ inline void style() {
 // Keep the setting and all its choices together. On narrow windows the
 // choices move below the label and wrap at option boundaries.
 template<class Label>
-inline bool option_row(const char* label, int& selected, int count, Label name) {
+inline bool option_row(const char* label, int& selected, int count, Label name, const char* help = nullptr) {
     const auto& style = ImGui::GetStyle();
     const float spacing = style.ItemSpacing.x;
     const float radio = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x;
@@ -45,6 +45,7 @@ inline bool option_row(const char* label, int& selected, int count, Label name) 
     ImGui::PushID(label);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
+    if (help && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", help);
     if (label_width + choices_width <= width) {
         ImGui::SameLine();
         ImGui::SetCursorScreenPos({left + label_width, ImGui::GetCursorScreenPos().y});
@@ -59,6 +60,8 @@ inline bool option_row(const char* label, int& selected, int count, Label name) 
             selected = i;
             changed = true;
         }
+        if (help && (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused()))
+            ImGui::SetTooltip("%s", help);
         ImGui::PopID();
     }
     ImGui::PopID();
@@ -66,8 +69,8 @@ inline bool option_row(const char* label, int& selected, int count, Label name) 
 }
 
 template<size_t N>
-inline bool option_row(const char* label, int& selected, const char* const (&names)[N]) {
-    return option_row(label, selected, int(N), [&](int i) { return names[i]; });
+inline bool option_row(const char* label, int& selected, const char* const (&names)[N], const char* help = nullptr) {
+    return option_row(label, selected, int(N), [&](int i) { return names[i]; }, help);
 }
 
 inline void heading(const char* title) {

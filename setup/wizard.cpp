@@ -1,6 +1,9 @@
 #include "release_version.h"
 #include "wizard.h"
 #include "oubu.h"
+#ifdef _WIN32
+#include "renderer_preference.h"
+#endif
 #include <fstream>
 #include <vector>
 #include <algorithm>
@@ -47,6 +50,9 @@ void Wizard::load_choices() {
     next_extend = preferences.get("display", "next_extend", "false") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
+#ifdef _WIN32
+    renderer = renderer_preference::load(files.home);
+#endif
     for (int i = 0; i < 3; ++i) {
         if (preferences.get("display", "vsync", "off") == sync_ids[i])
             vsync = i;
@@ -252,6 +258,10 @@ bool Wizard::poll_running_game() {
     }
     if (exit_code != 0) {
         error_message = "Game closed unexpectedly. Open saves & logs on the Files tab.";
+#ifdef _WIN32
+        if (renderer_preference::driver(renderer))
+            error_message = "Game closed unexpectedly. Try Auto in Graphics, or open saves & logs on the Files tab.";
+#endif
         std::ifstream log(files.home / "last-game.log");
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
@@ -330,17 +340,28 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     }
     game_notice_file = files.home / ("score-toast-" + std::to_string(SDL_GetPerformanceCounter()) + ".txt");
     auto environment = SDL_CreateEnvironment(true);
-    if (environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
-            game_notice_file.filename().string().c_str(), true))
-        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    const bool toast_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
+            game_notice_file.filename().string().c_str(), true);
     if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
-    game_process = SDL_CreateProcessWithProperties(props);
+#ifdef _WIN32
+    const bool renderer_selected = renderer_preference::driver(renderer) != nullptr;
+    const bool renderer_set = renderer_preference::configure_child(environment, renderer);
+    const bool attach_environment = toast_set || (renderer_selected && renderer_set);
+    const bool environment_attached = attach_environment &&
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    const bool can_start_game = !renderer_selected || (renderer_set && environment_attached);
+#else
+    if (toast_set) SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    const bool can_start_game = true;
+#endif
+    if (can_start_game) game_process = SDL_CreateProcessWithProperties(props);
     if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
     if (log)
         SDL_CloseIO(log);
     if (!game_process) {
-        error_message = "Cannot start the game. Reinstall Terra Diver Enhanced Edition.";
+        error_message = can_start_game ? "Cannot start the game. Reinstall Terra Diver Enhanced Edition." :
+            "Could not apply the renderer choice. Try again or select Auto in Graphics.";
         return;
     }
     active_replay = replay;

@@ -1,4 +1,8 @@
 #include "wizard.h"
+#ifdef _WIN32
+#include "renderer_preference.h"
+#include <exception>
+#endif
 #include "../src/game_language.h"
 #include "../src/gameplay_speed.h"
 #include "../src/scoring_fixes.h"
@@ -25,6 +29,16 @@ void Wizard::graphics_page() {
     const char *sync[] = {"Off", "On", "Adaptive"};
     terra_menu::option_row("VSync", vsync, sync);
 #ifdef _WIN32
+    int selected_renderer = renderer;
+    if (terra_menu::option_row("Renderer", selected_renderer, renderer_preference::names, renderer_preference::help)) {
+        try {
+            renderer_preference::save(files.home, selected_renderer);
+            renderer = selected_renderer;
+            error_message.clear();
+        } catch (const std::exception& e) {
+            error_message = e.what();
+        }
+    }
     const char *reflex_options[] = {"Off", "On", "Boost"};
     terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
