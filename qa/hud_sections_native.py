@@ -72,11 +72,11 @@ def check(binary, media, arcade, size, work, slowdown=False):
         try:
             wait_for(lambda: 'resumed at VBlank' in log.read_text(errors='replace'), 'game startup', 75)
             if slowdown:
-                # Gameplay is three rows above HUD. Fast Saturn loading
-                # adds one choice before scoring and slowdown.
+                # Gameplay is three rows above HUD. This native fixture has
+                # another choice between Language and Bomb scoring bugs.
                 keyboard(ESC, *([DOWN] * 5), ENTER)
                 capture('gameplay-original')
-                keyboard(*([DOWN] * (2 if arcade else 3)), RIGHT)
+                keyboard(DOWN, DOWN, DOWN, RIGHT)
                 def saved():
                     p = configparser.ConfigParser()
                     p.read(ini)
