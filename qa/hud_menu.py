@@ -66,6 +66,8 @@ def check(binary, media, arcade):
                 assert values().getint('audio', 'volume') == 84
                 press(ESC, DOWN, ENTER, RIGHT)
                 assert display() == ('graph', 'bottom-right', 'lottes-fast'), display()
+                press(DOWN, LEFT)
+                assert values().get('display', 'rank_units') == 'absolute'
                 press(DOWN, RIGHT)
                 assert display() == ('graph', 'top-center', 'lottes-fast'), display()
                 press(DOWN, RIGHT)
@@ -85,7 +87,7 @@ def check(binary, media, arcade):
                 press(RIGHT)
                 assert values().get('display', 'hitboxes_style') == 'wireframe'
                 press(ESC, ENTER, LEFT)
-                press(DOWN, DOWN, LEFT)
+                press(DOWN, DOWN, DOWN, LEFT)
                 assert not values().getboolean('display', 'next_extend')
                 assert display() == ('number', 'top-center', 'lottes-fast'), display()
                 assert values().getint('audio', 'volume') == 84

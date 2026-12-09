@@ -111,8 +111,14 @@ int main(int argc,char** argv) {
     req(wizard.rank_units==int(terra_rank::Units::Percentage),"Fresh profile should display percentage");
     click("Absolute");click("Play");click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Absolute),"Explicit Absolute survives re-entry");
+    req(!byname.count("Wireframe"),"Style hidden while hitboxes off");
     click("On",1);
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes","")=="true","Hitboxes persists same host setting");
+    click("Thick outline");
+    req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="thick-outline","Thick style");
+    click("Filled");click("Off",2);
+    req(!byname.count("Filled"),"Disabled overlay hides style without erasing it");
+    click("On",1);req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="filled","Filled style retained");
     click("On",0);click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","next_extend","")=="true","Next extend saves on leaving HUD");
     click("Graphics");click("Lottes Lite");click("Play");

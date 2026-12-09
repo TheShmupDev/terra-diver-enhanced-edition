@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
         launched.read(settings_load(argv[1], found), warnings);
         assert(found);
         assert(launched.flag("display", "hitboxes") && launched.flag("display", "next_extend"));
+        assert(launched.get("display", "hitboxes_style") == "filled");
         assert(launched.get("display", "rank_units") == "absolute");
         assert(launched.get("display", "crt_filter") == "royale");
         assert(launched.flag("game", "scoring_fixes"));

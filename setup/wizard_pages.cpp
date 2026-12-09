@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "../src/desktop/crt_modes.h"
+#include "../src/desktop/hitbox_style.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #include "output_resolution.h"
 #include <exception>
@@ -88,6 +89,14 @@ void Wizard::hud_page() {
                                tr("Show attack and damage areas. F10 switches this on or off during play.",
                                   "攻撃やダメージの当たり判定を表示します。プレイ中はF10で切り替えます。")))
         save_preference("display", "hitboxes", boxes ? "true" : "false");
+    if (preferences.get("display", "hitboxes", "false") == "true") {
+        const char* style_names[] = {tr(terra_hitboxes::style_names[0], "細い線"), tr(terra_hitboxes::style_names[1], "太い線"),
+                                     tr(terra_hitboxes::style_names[2], "塗りつぶし")};
+        int style = static_cast<int>(terra_hitboxes::style_from_setting(preferences.get("display", terra_hitboxes::style_key, "")));
+        if (terra_menu::option_row(tr("Hitbox style", "判定の表示方法"), style, style_names,
+                                   tr("Change the overlay only. Filled shapes are translucent.", "表示だけを変えます。塗りつぶしは半透明です。")))
+            save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
+    }
 }
 
 void Wizard::sound_page() {
