@@ -376,6 +376,117 @@ int main(int argc,char** argv) {
         setup::fs::create_directories(home);
         return setup::Paths{home,home/"engine",home/"no-font"};
     };
+    if (SDL_getenv("TERRA_LAST_EDITION_ONLY")) {
+        using namespace setup;
+        // Child SDL uses an inherited environment, separately from the hidden parent.
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_VIDEO_DRIVER","dummy",true);
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_AUDIO_DRIVER","dummy",true);
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_RENDER_DRIVER","software",true);
+        const auto* stv=SDL_getenv("TERRA_LAST_EDITION_STV");
+        const auto* saturn=SDL_getenv("TERRA_LAST_EDITION_SATURN");
+        const auto* engines=SDL_getenv("TERRA_LAST_EDITION_ENGINES");
+        req(stv && saturn && engines, "Use strictly private installed Arc/Saturn media and native binaries");
+        auto paths=make_profile("remember-last-native");
+        const auto ini=paths.home/"launcher.ini", game=paths.home/"settings.ini";
+        const auto engine_dir=paths.home/"native";
+        fs::create_directories(engine_dir);
+        paths.engine=engine_dir/"TerraDiver";
+        fs::create_symlink(fs::path(engines)/"TerraDiver",paths.engine);
+        fs::create_symlink(fs::path(engines)/"TerraDiverSTV",engine_dir/"TerraDiverSTV");
+        auto install=[&](bool arcade) {
+            fs::create_directory_symlink(fs::path(arcade?stv:saturn),paths.home/(arcade?"stv":"disc"));
+        };
+        auto uninstall=[&](bool arcade) { fs::remove(paths.home/(arcade?"stv":"disc")); };
+        auto saved=[&] { return Preferences(ini).get("interface","last_play_edition",""); };
+        auto default_is=[&](std::optional<Game> wanted) {
+            Wizard opened(window,paths);
+            req(opened.play_edition==wanted, "Cold launcher chooses the correct configured edition");
+        };
+        default_is(std::nullopt);
+        install(false);
+        default_is(Game::Saturn);
+        uninstall(false); install(true);
+        default_is(Game::Arcade);
+        install(false);
+        default_is(Game::Arcade); // Fresh with both editions retains Arcade fallback.
+        req(saved().empty(), "Opening any fresh profile never writes the edition");
+        write_settings_file(ini,"[interface]\nlanguage = en\nfuture_option = keep\nlast_play_edition = invalid\n");
+        default_is(Game::Arcade);
+        req(saved()=="invalid", "Bad saved value is ignored but not overwritten by opening");
+        write_settings_file(game,"[game]\narcade_difficulty = 2\nsaturn_difficulty = 4\nscoring_fixes = false\n");
+        auto check_game_settings=[&] {
+            Preferences cfg(game);
+            req(cfg.get("game","arcade_difficulty","")=="2" && cfg.get("game","saturn_difficulty","")=="4" &&
+                cfg.get("game","scoring_fixes","")=="false", "No changes to gameplay preferences");
+        };
+        auto close_game=[&](Wizard& view) {
+            req(view.game_process!=nullptr,"Actual native process exists");
+            SDL_KillProcess(view.game_process,true);
+            SDL_WaitProcess(view.game_process,true,nullptr);
+            view.poll_running_game();
+            req(!view.game_process,"Only the fixture child was closed");
+            wait();
+        };
+        auto booted=[&](Wizard& view,const char* expected,const char* boot) {
+            req(view.game_process && saved()==expected,"Remembered before game exits");
+            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+            while (std::chrono::steady_clock::now()<deadline) {
+                std::ifstream in(paths.home/"last-game.log");
+                const std::string captured{std::istreambuf_iterator<char>{in}, {}};
+                if (captured.find(boot)!=std::string::npos) return;
+                std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            }
+            throw std::runtime_error("Missing actual native entry point");
+        };
+        {
+            Wizard view(window,paths);
+            setup_fixture(view,false);
+            click("##quick-edition"); click("Sega Saturn"); // Browsing is not remembering.
+            req(view.play_edition==Game::Saturn && saved()=="invalid","Select does not persist");
+            click("Play###quick-play");
+            booted(view,"saturn","boot: SOQ");
+            default_is(Game::Saturn); // Startup proof while the first child is alive.
+            close_game(view);
+            req(saved()=="saturn","Later forced close keeps the launched edition");
+            check_game_settings();
+            const auto replay=paths.home/"temporary.tdr";
+            view.launch(Game::Arcade,false,replay,false);
+            close_game(view);
+            req(saved()=="saturn","Watching a replay never overwrites the last played edition");
+            view.launch(Game::Arcade,false,replay,true);
+            close_game(view);
+            req(saved()=="saturn","Recording independently doesn't overwrite the last played edition");
+            const auto arcade_exe=engine_dir/"TerraDiverSTV";
+            fs::remove(arcade_exe);
+            write_settings_file(arcade_exe,"An ordinary non-executable file.");
+            view.launch(Game::Arcade,false);
+            if (view.game_process) close_game(view);
+            req(saved()=="saturn","Failed native spawn preserves last successful edition");
+            fs::remove(arcade_exe);
+            fs::create_symlink(fs::path(engines)/"TerraDiverSTV",arcade_exe);
+            view.show_page(Page::Ready);
+            wait();
+            click("Arcade (ST-V)");
+            req(saved()=="saturn","Main Play edition selector does not persist");
+            click("Launch Terra Diver (Arcade)");
+            booted(view,"arcade","boot: FIRMWARE");
+            close_game(view);
+            check_game_settings();
+            shown=&wizard;
+        }
+        default_is(Game::Arcade);
+        uninstall(true);
+        default_is(Game::Saturn);
+        req(saved()=="arcade","Fallback when remembered files disappear is not a new choice");
+        uninstall(false);
+        default_is(std::nullopt);
+        install(true); install(false);
+        default_is(Game::Arcade);
+        req(Preferences(ini).get("interface","future_option","")=="keep",
+            "Launch writes only its launcher preference and preserves unrelated keys");
+        std::cout<<"PASS last edition: native header/Play, alive and restarted, missing/invalid media, failure/replay/record unchanged.\n";
+        return 0;
+    }
     const auto logged_text=[&] {
         log_controls=true;frame();log_controls=false;return drawn_text;
     };
