@@ -152,6 +152,15 @@ void Wizard::files_page() {
         if (button(tr("Open saves & logs", "セーブとログを開く"), false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
             error_message = tr("Your files are in ", "ファイルの場所：") + files.home.u8string();
     }
+    if (arcade_verified || has_saturn) {
+        ImGui::Spacing();
+        const bool linked = !pilot_profile.get("pilot", "device", "").empty();
+        if (button(linked ? tr("Pilot settings", "パイロット設定")
+                          : tr("Set up pilot", "パイロットを設定")))
+            show_page(Page::Pilot);
+        ImGui::SetItemTooltip("%s", tr("Optional. Opens Pilot settings without turning on sharing.",
+                                      "任意です。共有を有効にせず、パイロット設定を開きます。"));
+    }
     ImGui::EndDisabled();
 }
 } // namespace setup

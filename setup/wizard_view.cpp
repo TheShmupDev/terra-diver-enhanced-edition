@@ -240,7 +240,8 @@ void Wizard::draw(SDL_Texture* logo) {
         const int step = int(ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) -
                          int(ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false));
         if (step) {
-            const auto group = page == Page::OnlineReplays || page == Page::Pilot ? return_page : page;
+            const auto group = page == Page::Pilot ? Page::Leaderboards :
+                               page == Page::OnlineReplays ? return_page : page;
             const int at = int(std::find(available.begin(), available.end(), group) - available.begin());
             const int count = int(available.size());
             destination = available[(at + step + count) % count];
@@ -258,7 +259,9 @@ void Wizard::draw(SDL_Texture* logo) {
         if (!first && ImGui::GetItemRectMax().x + 2 + width <= viewport->WorkPos.x + viewport->WorkSize.x - margin)
             ImGui::SameLine();
         first = false;
-        const bool selected = page == tab.page || (tab.page == return_page && (page == Page::OnlineReplays || page == Page::Pilot));
+        const auto group = page == Page::Pilot ? Page::Leaderboards :
+                           page == Page::OnlineReplays ? return_page : page;
+        const bool selected = group == tab.page;
         ImGui::BeginDisabled(busy && tab.page != page);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);

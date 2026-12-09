@@ -136,6 +136,58 @@ int main(int argc,char** argv) {
         const auto notes=target((std::string(jp ? "更新内容" : "What's new")+" · "+terra_version).c_str(),0);
         req(edition.x < button.x && button.y == edition.y && button.y < notes.y,"Top-right Play above notes");
     };
+    auto focus_content_item=[&](const char* label) {
+        target(label,0);
+        const auto id=byname.at(label).front();
+        ImGuiWindow* content=nullptr;
+        for (auto* w : GImGui->Windows)
+            if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) content=w;
+        req(content!=nullptr,"The shortcut is a focusable Files control");
+        ImGui::FocusWindow(content);
+        auto rect=boxes.at(id);rect.Translate({-content->Pos.x,-content->Pos.y});
+        ImGui::SetNavID(id,ImGuiNavLayer_Main,content->NavRootFocusScopeId,rect);
+        ImGui::SetNavCursorVisible(true);
+        return id;
+    };
+    auto verify_pilot_shortcut=[&] {
+        wizard.show_page(setup::Page::Files);wait();
+        req(byname.count("Set up pilot") && !byname.count("Share scores and replays"),"Files only shows the optional navigation shortcut");
+        const auto settings=path/"settings.ini";
+        const auto touch=setup::fs::last_write_time(settings);
+        focus_content_item("More file options");
+        press(ImGuiKey_Tab);
+        req(GImGui->NavId==byname.at("Set up pilot").front(),"Tab reaches the Files pilot shortcut");
+        press(ImGuiKey_Enter);
+        req(wizard.page==setup::Page::Pilot && wizard.return_page==setup::Page::Files &&
+            !wizard.pilot_link.valid() && !wizard.top_tens[0].request.valid() &&
+            setup::fs::last_write_time(settings)==touch && wizard.preferences.score_queue().empty(),
+            "Enter links no account, fetches nothing, enables no sharing and keeps Files as the back destination");
+        req(byname.count("Share scores and replays"),"Consent stays on the Pilot screen");
+        press(ImGuiKey_GamepadFaceRight);
+        req(wizard.page==setup::Page::Files,"Controller back returns to Files");
+        focus_content_item("Set up pilot");
+        press(ImGuiKey_GamepadFaceDown);
+        req(wizard.page==setup::Page::Pilot && !wizard.pilot_link.valid(),"Controller opens only Pilot settings");
+        click("Share scores and replays");
+        const auto queue=wizard.preferences.score_queue();
+        req(!queue.empty() && byname.count("Create or link pilot") ,"Eligible runs queue locally after explicit consent");
+        std::ofstream(queue/"offline-fixture.txt") << "queued local fixture";
+        click("Back");wait();
+        click("Set up pilot");
+        req(byname.count("Create or link pilot") && !wizard.pilot_link.valid()
+            && setup::fs::exists(queue/"offline-fixture.txt"),"Returning to Pilot preserves the offline queue without linking");
+        click("Back");wait();
+        wizard.pilot_profile.set("pilot","device","isolated-linked-fixture");
+        wizard.launcher_japanese=true;wait();
+        req(byname.count("パイロット設定") && !byname.count("パイロットを設定"),"Linked pilot gets the localized settings action");
+        click("パイロット設定");
+        req(wizard.page==setup::Page::Pilot && byname.count("Manage pilot and devices") && !wizard.pilot_link.valid(),
+            "Linked Pilot settings remain accessible without changing the account");
+        click("戻る");
+        req(wizard.page==setup::Page::Files,"Back button still returns to Files");
+        wizard.launcher_japanese=false;wait();
+        screenshot("files-pilot-shortcut");
+    };
     if (argc>=9) {
         const bool saturn_first=std::string_view(argv[8])=="saturn-first";
         using setup::Game;
@@ -143,8 +195,9 @@ int main(int argc,char** argv) {
         check_quick_position(false);
         req(disabled("Play###quick-play") && disabled("##quick-edition"),"Fresh quick play is visibly unavailable");
         req(!byname.count("Play") && !byname.count("Leaderboards"),"No early tabs without installed game");
-        req(byname.count("Choose PlayStation disc") && !byname.count("Optional: Join the leaderboard"),
-            "Optional ship is visible, but no account disclosure is present");
+        req(byname.count("Choose PlayStation disc") && !byname.count("Optional: Join the leaderboard") &&
+            !byname.count("Set up pilot"),
+            "Optional ship is visible, but no premature account shortcut is present");
         auto import=[&](const char* media, Game edition, arcade::ZipKind kind) {
             wizard.start_import(media,edition,kind);
             req(wizard.import_job.valid(),"Fixture import started");
@@ -202,16 +255,7 @@ int main(int argc,char** argv) {
         req(has_tick("Choose BIOS ZIP")&&has_tick("Choose Arcade Game ZIP"),"Re-entering Files retains verified tick state");
         req(!wizard.game_process,"Neither import nor edition selection launched gameplay");
 
-        std::promise<setup::ReplayBoard> offline_board;
-        wizard.top_tens[0].request=offline_board.get_future(); // deliberately bypass all network
-        click("Leaderboards");click("Pilot");
-        req(!byname.count("Create or link pilot") && wizard.preferences.score_queue().empty(),
-            "Link action does not imply consent");
-        click("Share scores and replays");
-        req(byname.count("Create or link pilot") && !wizard.pilot_link.valid() && !wizard.preferences.score_queue().empty(),
-            "Pilot consent enables the local offline queue without auto-linking");
-        screenshot("pilot-consent");
-        click("Back");click("Files");
+        verify_pilot_shortcut();
         req(!byname.count("Share scores and replays") && !byname.count("Create or link pilot"),
             "No leaderboard disclosure reappears on Files");
         screenshot("import-complete");
