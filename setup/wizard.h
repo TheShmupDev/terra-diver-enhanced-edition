@@ -69,6 +69,7 @@ struct Wizard {
     bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
     bool creating_pilot = false, pilot_create_failed = false, pilot_device_unavailable = false;
+    bool pilot_share_draft = false, creating_pilot_share = false;
     std::string rejected_pilot_name;
     void begin_native_pilot(const std::string& name);
     void pilot_status();

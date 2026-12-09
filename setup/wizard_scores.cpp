@@ -32,8 +32,9 @@ static bool valid_new_pilot_name(const std::string& name) {
 }
 
 void Wizard::begin_native_pilot(const std::string& name) {
-    if (pilot_link.valid() || !valid_new_pilot_name(name)) return;
+    if (game_process || pilot_link.valid() || !valid_new_pilot_name(name)) return;
     creating_pilot = true;
+    creating_pilot_share = pilot_share_draft;
     pilot_create_failed = false;
     rejected_pilot_name.clear();
     score_settings_error.clear();
@@ -100,9 +101,6 @@ void Wizard::pilot_name_input() {
                      "英数字、空白、ピリオド、下線、ハイフンを20文字まで使えます。"), error_color);
     if (!attempted.empty())
         body_text(std::string(tr("Retry with the same name: ", "同じ名前で再試行：")) + attempted, muted);
-    else
-        body_text(tr("This name, and eligible scores and replays from future runs, will be public.",
-                     "入力した名前と、今後の対象スコア・リプレイが公開されます。"), muted);
 }
 
 void Wizard::pilot_status() {
@@ -113,7 +111,7 @@ void Wizard::pilot_status() {
     if (!pilot_profile.get("pilot", "id", "").empty())
         body_text(tr("This pilot cannot be verified on this device. Sharing is off.",
                      "この端末でパイロットを確認できません。公開はオフです。"), muted);
-    else body_text(tr("No pilot set up · Sharing is off", "パイロット未設定・公開はオフです"), muted);
+    else body_text(tr("No pilot set up", "パイロット未設定"), muted);
     if (local_pilot_runs && *local_pilot_runs && !preferences.score_queue().empty())
         body_text(std::to_string(*local_pilot_runs) +
                   tr(*local_pilot_runs == 1 ? " eligible run saved on this device." : " eligible runs saved on this device.",
@@ -121,26 +119,22 @@ void Wizard::pilot_status() {
 }
 
 void Wizard::pilot_controls() {
-    if (pilot_linked()) {
-        if (pilot_profile.get("pilot", "device_owned", "") == "true") {
-            body_text(tr("This online name cannot be changed yet.",
-                         "オンライン名はまだ変更できません。"), muted);
-            body_text(tr("Back up this profile. Your name alone cannot recover it.",
-                         "名前だけでは復旧できません。このプロファイルを保管してください。"), muted);
-        }
-        return;
-    }
-    if (!pilot_profile.get("pilot", "id", "").empty()) return;
+    if (pilot_linked() || !pilot_profile.get("pilot", "id", "").empty()) return;
+    ImGui::BeginDisabled(creating_pilot || game_process);
+    ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &pilot_share_draft);
+    ImGui::EndDisabled();
+    body_text(tr("If selected, future eligible scores and replays will be public under your pilot name.",
+                 "オンにすると、今後の対象スコアとリプレイがパイロット名で公開されます。"), muted);
     const auto draft = trim(pilot_name_draft);
     const auto attempted = pilot_profile.get(native_pilot_section, "attempted_name", "");
-    const auto* create = tr("Create pilot and share", "パイロットを作成して公開");
-    const auto* retry = tr("Retry create and share", "作成と公開を再試行");
+    const auto* create = tr("Create pilot", "パイロットを作成");
+    const auto* retry = tr("Retry creating pilot", "作成を再試行");
     const auto* working = tr("Creating pilot…", "パイロットを作成中…");
     const auto* label = creating_pilot ? working :
         (!attempted.empty() || pilot_create_failed) && rejected_pilot_name.empty() ? retry : create;
     const auto width = std::max({ImGui::CalcTextSize(create).x, ImGui::CalcTextSize(retry).x,
         ImGui::CalcTextSize(working).x}) + 2.f * ImGui::GetStyle().FramePadding.x;
-    ImGui::BeginDisabled(pilot_link.valid() || !valid_new_pilot_name(draft) ||
+    ImGui::BeginDisabled(game_process || pilot_link.valid() || !valid_new_pilot_name(draft) ||
         (!attempted.empty() && attempted != draft) || draft == rejected_pilot_name);
     if (button(label, true, {width, 40})) begin_native_pilot(draft);
     ImGui::EndDisabled();
@@ -150,7 +144,9 @@ void Wizard::poll_pilot() {
     using namespace std::chrono_literals;
     const auto now = SDL_GetTicks();
     if (pilot_link.valid()) {
-        if (pilot_link.wait_for(0ms) != std::future_status::ready) return;
+        // A result can arrive while playing. Don't change effective settings
+        // or record a new grant until that game closes.
+        if ((creating_pilot && game_process) || pilot_link.wait_for(0ms) != std::future_status::ready) return;
         try {
             const auto link = pilot_link.get();
             if (creating_pilot) {
@@ -160,21 +156,38 @@ void Wizard::poll_pilot() {
                     throw std::runtime_error("This profile already belongs to another pilot.");
                 if (link.id.empty() || !has_local_pilot_link(files.home, link.id, link.code))
                     throw std::runtime_error("The new pilot could not be verified. Retry the same name.");
-                auto next = preferences;
-                next.set("online", "board_name", link.name);
-                next.set("replays", "pilot", link.name);
-                next.save();
-                profile.set("pilot", "id", link.id);
-                profile.set("pilot", "device", link.code);
-                profile.set("pilot", "device_owned", "true");
-                profile.set(native_pilot_section, "code", "");
-                profile.set(native_pilot_section, "attempted_name", "");
-                profile.save();
-                preferences = std::move(next);
-                pilot_profile = std::move(profile);
-                next_score_check = retry_upload_at = 0;
-                score_settings_error.clear();
-                save_score_choice(true, link.name);
+                if (owner.empty()) {
+                    // A new identity never adopts earlier unlinked uploads. Retain
+                    // old runs on disk but only bind a fresh queue on explicit consent.
+                    auto next = Preferences(files.home / "settings.ini");
+                    next.set("online", "automatic_scores", "off");
+                    next.set("online", "score_uploads", "false");
+                    next.set("online", "replay_uploads", "false");
+                    next.set("online", "board_name", link.name);
+                    next.set("replays", "pilot", link.name);
+                    next.save();
+                    preferences = std::move(next);
+                    submit_score = false;
+
+                    profile.set("pilot", "id", link.id);
+                    profile.set("pilot", "device", link.code);
+                    profile.set("pilot", "device_owned", "true");
+                    profile.set(native_pilot_section, "code", "");
+                    profile.set(native_pilot_section, "attempted_name", "");
+                    profile.save();
+                    pilot_profile = std::move(profile);
+                    next_score_check = retry_upload_at = 0;
+                    score_settings_error.clear();
+                    if (creating_pilot_share) save_score_choice(true, link.name);
+                } else {
+                    // Another copy finished the same verified enrollment. Its
+                    // saved upload choice supersedes this old draft.
+                    pilot_profile = std::move(profile);
+                    preferences = Preferences(files.home / "settings.ini");
+                    submit_score = preferences.online_enabled("score_uploads");
+                    score_settings_error.clear();
+                }
+                pilot_share_draft = false;
             } else {
                 // Refresh only an already stored device/owner pair. A revoked
                 // or mismatched response suspends sharing but never rewrites
@@ -222,6 +235,7 @@ void Wizard::poll_pilot() {
             }
         }
         creating_pilot = false;
+        creating_pilot_share = false;
         next_pilot_check = now + 60000;
     }
     if (now < next_pilot_check) return;

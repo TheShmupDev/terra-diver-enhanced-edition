@@ -136,13 +136,15 @@ void Preferences::save() {
             section = header;
         }
         auto separator = line_text.find('=');
-        auto section_it = pending.find(section);
-        if (separator != line_text.npos && section_it != pending.end()) {
-            auto key = trim(line_text.substr(0, separator));
-            auto value = section_it->second.find(key);
-            if (value != section_it->second.end()) {
+        const auto saved_section = changes.find(section);
+        if (separator != line_text.npos && saved_section != changes.end()) {
+            const auto key = trim(line_text.substr(0, separator));
+            const auto value = saved_section->second.find(key);
+            if (value != saved_section->second.end()) {
                 line = key + " = " + value->second;
-                section_it->second.erase(value);
+                // A later duplicate must not override an explicit choice,
+                // especially Off for score and replay uploads.
+                if (auto next = pending.find(section); next != pending.end()) next->second.erase(key);
             }
         }
         output << line << "\n";

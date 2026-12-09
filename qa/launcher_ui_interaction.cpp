@@ -675,8 +675,8 @@ int main(int argc,char** argv) {
         }
         wizard.launcher_japanese=false;wait();
         const char* share="Share scores and replays";
-        const char* create="Create pilot and share";
-        const char* retry="Retry create and share";
+        const char* create="Create pilot";
+        const char* retry="Retry creating pilot";
         click("Leaderboards");
         req(wizard.page==Page::Leaderboards && !byname.count(share) && !read_flags(wizard) && !wizard.pilot_link.valid(),
             "Leaderboards is browsable without an unverified share switch");
@@ -694,12 +694,13 @@ int main(int argc,char** argv) {
         type_pilot("Fresh Manual");
         scroll_to(create);
         req(std::string_view(wizard.pilot_name_draft)=="Fresh Manual" && !disabled(create) &&
-            wizard.preferences.leaderboard_name().empty() && transport_calls==before_form,
-            "Merely typing a valid name neither persists a name nor makes a request");
+            wizard.preferences.leaderboard_name().empty() && transport_calls==before_form && byname.count(share) &&
+            !wizard.pilot_share_draft && logged_text().find("future eligible scores and replays will be public")!=std::string::npos,
+            "Typing does not persist an identity or make a request; sharing is a separate unchecked choice");
         click(create);
         scroll_to("Creating pilot…");
-        req(wizard.pilot_link.valid() && disabled("Creating pilot…") && !read_flags(wizard) && !byname.count(share),
-            "The pending create has one disabled stable activity state, with no optimistic checkbox");
+        req(wizard.pilot_link.valid() && disabled("Creating pilot…") && !read_flags(wizard) && disabled(share) && !wizard.creating_pilot_share,
+            "The pending create has one disabled stable activity state and freezes the separate unchecked choice");
         wizard.pilot_link.wait();wizard.poll_scores();wait();
         req(!read_flags(wizard) && wizard.preferences.leaderboard_name().empty() && !wizard.pilot_linked() && upload_calls==0 &&
             wizard.score_settings_error.find("Could not connect")!=std::string::npos,
@@ -725,16 +726,22 @@ int main(int argc,char** argv) {
         fs::create_directories(local_replay.parent_path());
         terra_replay::Tape tape;tape.fields=60;terra_replay::write(local_replay,tape);
         click("ランキング");click("パイロットを設定###leaderboards-pilot");
-        const char* create_ja="パイロットを作成して公開";
-        const char* retry_ja="作成と公開を再試行";
+        const char* create_ja="パイロットを作成";
+        const char* retry_ja="作成を再試行";
         const char* share_ja="スコアとリプレイを公開する";
         const auto start_baseline=native_starts.load();
         const auto create_baseline=native_create_attempts.load();
         type_pilot("Reserved Fixture");
+        req(!native.pilot_share_draft,"Japanese sharing draft is unchecked by default too");
+        scroll_to(share_ja);click(share_ja);
+        req(native.pilot_share_draft && !read_flags(native) && !native.pilot_link.valid() &&
+            native_create_attempts==create_baseline,
+            "Explicitly checking sharing sets only a draft; it never makes a request or persists uploads");
         native_fixture_name="Reserved Fixture";permit_fake_native=true;native_reply=NativeReply::Reserved;
         scroll_to(create_ja);click(create_ja);
-        req(native.pilot_link.valid() && native.creating_pilot && !read_flags(native) && disabled("パイロットを作成中…"),
-            "Japanese pending create shows stable working state and sharing Off");
+        req(native.pilot_link.valid() && native.creating_pilot && !read_flags(native) && disabled("パイロットを作成中…") &&
+            disabled(share_ja) && native.creating_pilot_share,
+            "Opt-in is captured but can neither be changed nor publish while creating");
         screenshot("explicit-pilot-creating-ja");
         native.pilot_link.wait();native.poll_scores();wait();
         req(native.score_settings_error.find("この名前は使われています")!=std::string::npos && disabled(create_ja) &&
@@ -752,7 +759,16 @@ int main(int argc,char** argv) {
             "Lost response preserves the explicitly typed name and exact original credential for a retry");
         native_reply=NativeReply::Success;
         scroll_to(retry_ja);click(retry_ja);
-        native.pilot_link.wait();native.poll_scores();wait();
+        native.pilot_link.wait();
+        const char* active_args[]={fixture_program,"--mock-native-http","",nullptr};
+        native.game_process=SDL_CreateProcess(active_args,true);
+        req(native.game_process!=nullptr,"Active-child fixture starts a harmless process");
+        native.poll_scores();
+        req(native.pilot_link.valid() && native.creating_pilot && !read_flags(native) && !native.pilot_linked(),
+            "A ready grant cannot activate sharing or identity while the game child is active");
+        SDL_DestroyProcess(native.game_process);
+        native.game_process=nullptr;
+        native.poll_scores();wait();
         permit_fake_native=false;
         const auto new_queue=native.preferences.score_queue();
         req(native_creates==1 && native_starts==start_baseline+1 && native_create_attempts==create_baseline+3 &&
@@ -773,8 +789,10 @@ int main(int argc,char** argv) {
         req(native.pilot_linked() && !read_flags(native),"Turning sharing off does not unlink a verified pilot");
         click(share_ja);
         req(native.sharing_scores() && native_creates==1,"Linked pilot can turn sharing on with no second account");
-        req(logged_text().find("オンライン名はまだ変更できません。")!=std::string::npos,
-            "Device-owned online name limitation stays in Pilot only");
+        const auto linked_copy=logged_text();
+        req(linked_copy.find("オンライン名はまだ変更できません。")==std::string::npos &&
+            linked_copy.find("名前だけでは復旧できません。")==std::string::npos,
+            "Japanese Pilot no longer shows the restriction and backup warnings");
 
         auto link_files=make_profile("link-only-profile");
         Wizard link_only(window,link_files);
@@ -805,7 +823,7 @@ int main(int argc,char** argv) {
             req(pilot_copy.find("passkey")==std::string::npos && pilot_copy.find("shmupdev.com/pilot")==std::string::npos &&
                 pilot_copy.find("承認待ち")==std::string::npos && !byname.count("Open pilot page") &&
                 !byname.count(jp?"既存のパイロットを連携":"Link an existing pilot") &&
-                disabled(jp?"パイロットを作成して公開":"Create pilot and share") && transport_calls==before,
+                disabled(jp?"パイロットを作成":"Create pilot") && transport_calls==before,
                 "Old pending browser records stay inert; only explicit native setup is offered");
             std::ifstream disk(legacy);
             const std::string after{std::istreambuf_iterator<char>{disk},std::istreambuf_iterator<char>{}};
@@ -852,6 +870,53 @@ int main(int argc,char** argv) {
               fs::exists(keep/"run.tdr") && logged_text().find("This pilot cannot be verified")!=std::string::npos,
               "Revoked legacy device stops sharing without changing credential, display name or queued replay"); }
 
+        // Create succeeds without consent. Verify both a genuinely fresh profile
+        // and an older unlinked profile whose prior queue must not be reused.
+        for(bool jp : {false,true}) {
+            auto unshared_files=make_profile(jp ? "native-older-no-share" : "native-fresh-no-share");
+            fs::path old_run;
+            if (jp) {
+                Preferences opted_in(unshared_files.home/"settings.ini");
+                opted_in.save_leaderboard_profile(true,"Earlier Pilot");
+                old_run=opted_in.score_queue()/"older"/"run.tdr";
+                fs::create_directories(old_run.parent_path());terra_replay::write(old_run,tape);
+                // Previously duplicated keys must not override the new Off selection.
+                std::ofstream duplicate(unshared_files.home/"settings.ini",std::ios::app);
+                duplicate << "\n[online]\nscore_uploads = true\nreplay_uploads = true\n";
+            }
+            Wizard unshared(window,unshared_files);setup_fixture(unshared,jp);unshared.show_page(Page::Pilot);wait();
+            const auto current_uploads=upload_calls.load();
+            const auto current_creates=native_creates.load();
+            native_fixture_name=jp ? "New Identity" : "Private Runs";
+            type_pilot(native_fixture_name.c_str());
+            req(!unshared.pilot_share_draft,"No inherited share checkbox on a new identity");
+            const char* create_label=jp?"パイロットを作成":"Create pilot";
+            permit_fake_native=true;native_reply=NativeReply::Success;
+            scroll_to(create_label);
+            if (jp) { ImGui::ClearActiveID();focus_in(create_label,content_window());press(ImGuiKey_GamepadFaceDown); }
+            else click(create_label);
+            req(unshared.pilot_link.valid(),"Create pilot is available without opting in");
+            unshared.pilot_link.wait();unshared.poll_scores();wait();permit_fake_native=false;
+            const auto copy=logged_text();
+            req(native_creates==current_creates+1 && unshared.pilot_linked() && !read_flags(unshared) &&
+                !unshared.sharing_scores() && unshared.preferences.leaderboard_name()==native_fixture_name &&
+                upload_calls==current_uploads && (old_run.empty() || fs::is_regular_file(old_run)),
+                "Creating without consent leaves current or old runs local, even with an earlier eligible queue");
+            req(copy.find("This online name cannot be changed yet")==std::string::npos &&
+                copy.find("Back up this profile")==std::string::npos &&
+                copy.find("オンライン名はまだ変更できません")==std::string::npos &&
+                copy.find("名前だけでは復旧できません")==std::string::npos,
+                "Neither language shows the removed warning paragraphs");
+            screenshot(jp?"pilot-created-without-sharing-ja":"pilot-created-without-sharing-en");
+            {
+                Wizard reopened(window,unshared_files);
+                reopened.poll_scores();
+                req(reopened.pilot_linked() && reopened.preferences.score_queue().empty() &&
+                    !reopened.preferences.online_enabled("score_uploads") && !reopened.preferences.online_enabled("replay_uploads") &&
+                    !reopened.pilot_link.valid() && upload_calls==current_uploads,
+                    "Verified identity reopens private with no stale consent or upload");
+            }
+        }
         setup_fixture(wizard,false);
         wizard.has_arcade=true;
         wizard.show_page(Page::Ready);wait();
