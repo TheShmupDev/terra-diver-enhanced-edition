@@ -95,7 +95,6 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     refresh_games();
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
-    pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
         auto next = preferences;
         next.initialize_leaderboard_defaults();

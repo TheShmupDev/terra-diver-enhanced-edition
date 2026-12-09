@@ -65,12 +65,10 @@ struct Wizard {
     Page page, return_page = Page::Replays;
     bool pad_mode = false, back_owned = false;
     std::future<PilotLink> pilot_link;
-    std::string pairing_code;
     char pilot_name_draft[64]{};
-    std::string pilot_browser_name; // Suggested browser form value, never saved or used as identity.
     bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
-    bool opening_pilot = false, creating_pilot = false, pilot_create_failed = false;
+    bool creating_pilot = false, pilot_create_failed = false, pilot_device_unavailable = false;
     std::string rejected_pilot_name;
     void begin_native_pilot(const std::string& name);
     void pilot_status();

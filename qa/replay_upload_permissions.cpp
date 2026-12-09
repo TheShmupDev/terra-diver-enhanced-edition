@@ -95,6 +95,15 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Retry did not preserve the original grant or the native request contract");
         for (const auto& arg : curl_args) if (arg.find(std::string(64,'c'))!=arg.npos || arg.find("Origin:")!=arg.npos)
             throw std::runtime_error("Native request leaked a secret or looked like browser traffic");
+        const auto pending_legacy=dir/"legacy-inert";
+        fs::create_directories(pending_legacy);
+        setup::write_settings_file(pending_legacy/"pilot.ini","[pilot]\npending=ABCD2348\n");
+        scripted_replies={token_for("ABCD2349"),reply_for("New Native")};
+        const auto new_native=setup::create_native_pilot(pending_legacy,"New Native");
+        if (new_native.code!="ABCD2349" || new_native.id!=native_id ||
+            setup::Preferences(pending_legacy/"pilot.ini").get("pilot","pending","")!="ABCD2348" ||
+            fs::exists(pending_legacy/"settings.ini"))
+            throw std::runtime_error("Old pending link prevented isolated native creation or was changed");
         const auto reserve=dir/"native-reserved";
         fs::create_directories(reserve);
         scripted_replies={token_for("ABCD2346"),"That name is reserved. Sign in to your pilot or choose another name.409"};
@@ -223,7 +232,7 @@ int main(int argc, char** argv) {
         const std::string token(64, 'e');
         const auto pairing = "ABCDEFGH\n" + token + "200";
         mock_response = pairing.c_str();
-        const auto link = setup::begin_pilot_link(dir);
+        const auto link = setup::start_pilot_device(dir);
         if (link.code != "ABCDEFGH") throw std::runtime_error("Missing launcher code");
         mock_response = "pending200";
         if (!setup::check_pilot_link(dir, link.code).id.empty()) throw std::runtime_error("Unapproved device linked");

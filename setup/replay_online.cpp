@@ -15,7 +15,7 @@ bool valid_id(const std::string& id) {
 }
 fs::path device_header(const fs::path& home, const std::string& code) {
     if (code.size() != 8 || code.find_first_not_of("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") != code.npos)
-        throw LinkRequired("Link your pilot to upload your saved scores.");
+        throw LinkRequired("A verified pilot on this device is needed to upload saved scores.");
     return home / "pilot-devices" / code / "authorization";
 }
 }
@@ -36,7 +36,7 @@ std::string watch_replay_id(const std::string& uri) {
     return valid_id(id) ? id : std::string{};
 }
 
-PilotLink begin_pilot_link(fs::path home) {
+PilotLink start_pilot_device(fs::path home) {
     const auto body = transfer({"--request", "POST", "--header", std::string("X-Terra-Platform: ") + SDL_GetPlatform(),
                                 std::string(replay_server) + "/api/pilot/device/start"}, 96);
     const auto code = body.substr(0, 8);
@@ -56,14 +56,16 @@ PilotLink begin_pilot_link(fs::path home) {
 PilotLink create_native_pilot(fs::path home, std::string name) {
     if (!valid_board_name(name)) throw std::runtime_error("Enter a valid pilot name first.");
     Preferences profile(home / "pilot.ini");
-    if (!profile.get("pilot", "id", "").empty() || !profile.get("pilot", "pending", "").empty())
-        throw std::runtime_error("An existing pilot or browser link is already attached to this profile.");
+    // Never replace an established owner. Old browser-pending codes are inert:
+    // create uses a separate, new device grant and does not delete legacy data.
+    if (!profile.get("pilot", "id", "").empty())
+        throw std::runtime_error("An existing pilot is already attached to this profile.");
     auto code = profile.get(native_pilot_section, "code", "");
     const auto attempted = profile.get(native_pilot_section, "attempted_name", "");
     if (!attempted.empty() && attempted != name)
         throw std::runtime_error("Retry the same name to resolve the previous pilot creation.");
     if (code.empty()) {
-        try { code = begin_pilot_link(home).code; }
+        try { code = start_pilot_device(home).code; }
         catch (const RetryTransfer&) {
             throw PilotCreateError(PilotCreateIssue::Connection, "Could not connect. Check your connection and try again.");
         }
@@ -103,12 +105,12 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
     if (reply.code == "409" && reply.body.rfind("That name is reserved.", 0) == 0) {
         profile.set(native_pilot_section, "attempted_name", "");
         profile.save();
-        throw PilotCreateError(PilotCreateIssue::NameTaken, "That name is taken. Choose another name or link your existing pilot.");
+        throw PilotCreateError(PilotCreateIssue::NameTaken, "That name is taken. Choose another name.");
     }
     if (reply.code == "429") throw PilotCreateError(PilotCreateIssue::Limit, "Too many new pilots right now. Retry when online.");
     if (reply.code == "404" || (reply.code == "503" && reply.body.rfind("Creating a pilot in this launcher is not available", 0) == 0)) {
         // If this was the first attempt, a known unavailable endpoint didn't
-        // create an identity. Let the player still use the existing-account link.
+        // create an identity. Allow a fresh retry without reusing the grant.
         // Keep the same grant after any earlier ambiguous response.
         if (attempted.empty()) {
             profile.set(native_pilot_section, "code", "");
@@ -152,9 +154,9 @@ static ReplayTransfer upload(fs::path path, std::string pilot, fs::path settings
         if (!pilot.empty()) {
             const Preferences identity(settings_file.parent_path() / "pilot.ini");
             const auto owner = identity.get("pilot", "id", "");
-            if (!valid_id(owner)) throw LinkRequired("Link your pilot to upload your saved scores.");
+            if (!valid_id(owner)) throw LinkRequired("A verified pilot on this device is needed to upload saved scores.");
             const auto header = device_header(settings_file.parent_path(), identity.get("pilot", "device", ""));
-            if (!fs::is_regular_file(header)) throw LinkRequired("Link your pilot to upload your saved scores.");
+            if (!fs::is_regular_file(header)) throw LinkRequired("A verified pilot on this device is needed to upload saved scores.");
             args.insert(args.end(), {"--header", "@" + header.u8string(), "--header", "X-Terra-Account: 1",
                                      "--header", "X-Terra-Owner: " + owner,
                                      "--header", std::string("X-Terra-Upload-Version: ") + terra_version});

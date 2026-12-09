@@ -258,20 +258,21 @@ int main(int argc,char** argv) {
         for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) return w;
         return nullptr;
     };
-    auto fake_approved=[&](setup::Wizard& profile,const char* name) {
+    auto fixture_existing_pilot=[&](setup::Wizard& profile,const char* name) {
         const std::string code="ABCD2345";
         const auto folder=profile.files.home/"pilot-devices"/code;
         setup::fs::create_directories(folder);
         setup::write_settings_file(folder/"authorization", "Authorization: Bearer " + std::string(64,'a') + "\n");
-        profile.pairing_code=code;
-        std::promise<setup::PilotLink> approved;
-        approved.set_value({code,std::string(32,'a'),name});
-        profile.pilot_link=approved.get_future();
-        profile.opening_pilot=false;
-        profile.next_pilot_check=0;
+        profile.pilot_profile.set("pilot","id",std::string(32,'a'));
+        profile.pilot_profile.set("pilot","device",code);
+        profile.pilot_profile.save();
+        profile.preferences.set("online","board_name",name);
+        profile.preferences.set("replays","pilot",name);
+        profile.preferences.save();
+        profile.next_pilot_check=SDL_GetTicks()+60000;
         profile.poll_scores();
-        req(profile.pilot_linked() && profile.pairing_code.empty() && profile.preferences.leaderboard_name()==name,
-            "Approved test identity is adopted only after the mocked verification completes");
+        req(profile.pilot_linked() && profile.preferences.leaderboard_name()==name,
+            "The fixture is an already verified profile, not a new browser flow");
     };
     auto setup_fixture=[&](setup::Wizard& fixture,bool jp) {
         shown=&fixture;
@@ -395,7 +396,7 @@ int main(int argc,char** argv) {
             press(jp?ImGuiKey_GamepadFaceDown:ImGuiKey_Enter);
             req(profile.page==Page::Pilot && !profile.pilot_link.valid() && !profile.sharing_scores() &&
                 transport_calls==before, "Keyboard/controller opens the same in-app Pilot without consent or network");
-            fake_approved(profile,"Linked Pilot");
+            fixture_existing_pilot(profile,"Linked Pilot");
             profile.show_page(Page::Leaderboards);
             settle_board();
             req(profile.page==Page::Leaderboards && !profile.sharing_scores() && profile.pilot_linked() &&
@@ -507,8 +508,8 @@ int main(int argc,char** argv) {
         req(!read_flags(wizard) && !wizard.pilot_linked() && upload_calls==0 &&
             wizard.score_settings_error.find("not available yet")!=std::string::npos,
             "Known unavailable creation leaves sharing off and does not assign the name");
-        scroll_to("Link an existing pilot");
-        req(!disabled("Link an existing pilot"),"Unavailable attempt leaves the separate existing-account path usable");
+        req(!byname.count("Link an existing pilot") && !byname.count("Manage pilot and devices"),
+            "Unavailable new-pilot creation does not expose a browser fallback");
         press(ImGuiKey_GamepadFaceRight);
         req(wizard.page==Page::Leaderboards,"Controller Back returns to the accessible leaderboards");
         click("Files");simple_files(false);
@@ -551,7 +552,7 @@ int main(int argc,char** argv) {
         permit_fake_native=false;
         const auto new_queue=native.preferences.score_queue();
         req(native_creates==1 && native_starts==start_baseline+1 && native_create_attempts==create_baseline+3 &&
-            native.pilot_linked() && !native.opening_pilot && !native.creating_pilot &&
+            native.pilot_linked() && !native.creating_pilot &&
             native.preferences.leaderboard_name()=="Chosen Pilot" && native.sharing_scores() &&
             read_flags(native) && !new_queue.empty() && fs::is_empty(new_queue) &&
             fs::is_regular_file(local_replay) && upload_calls==0,
@@ -575,13 +576,37 @@ int main(int argc,char** argv) {
         Wizard link_only(window,link_files);
         setup_fixture(link_only,false);
         link_only.show_page(Page::Leaderboards);wait();click("Set up pilot###leaderboards-pilot");
-        fake_approved(link_only,"Linked Pilot");wait();
+        fixture_existing_pilot(link_only,"Linked Pilot");wait();
         req(link_only.pilot_linked() && !read_flags(link_only) && upload_calls==0 &&
-            logged_text().find("Linked as Linked Pilot")!=std::string::npos,
-            "Existing-pilot browser approval alone leaves sharing off");
+            logged_text().find("Pilot: Linked Pilot")!=std::string::npos,
+            "An existing verified pilot is preserved and does not enable sharing");
         click(share);
         req(link_only.sharing_scores() && native_creates==1,"A verified manually linked pilot can toggle directly");
 
+        for (bool jp : {false,true}) {
+            auto abandoned_files=make_profile(jp?"old-pending-ja":"old-pending-en");
+            const auto legacy=abandoned_files.home/"pilot.ini";
+            const std::string saved="[pilot]\npending = ABCD2348\n";
+            write_settings_file(legacy,saved);
+            const auto legacy_header=abandoned_files.home/"pilot-devices"/"ABCD2348"/"authorization";
+            fs::create_directories(legacy_header.parent_path());
+            write_settings_file(legacy_header,"Authorization: Bearer " + std::string(64,'c') + "\n");
+            const auto before=transport_calls.load();
+            Wizard abandoned(window,abandoned_files);
+            setup_fixture(abandoned,jp);abandoned.poll_scores();
+            req(abandoned.page==Page::Files && !abandoned.pilot_link.valid() && transport_calls==before,
+                "Legacy pending browser state does not initiate a connection");
+            abandoned.show_page(Page::Pilot);wait();
+            const auto pilot_copy=logged_text();
+            req(pilot_copy.find("passkey")==std::string::npos && pilot_copy.find("shmupdev.com/pilot")==std::string::npos &&
+                pilot_copy.find("承認待ち")==std::string::npos && !byname.count("Open pilot page") &&
+                !byname.count(jp?"既存のパイロットを連携":"Link an existing pilot") &&
+                disabled(jp?"パイロットを作成して公開":"Create pilot and share") && transport_calls==before,
+                "Old pending browser records stay inert; only explicit native setup is offered");
+            std::ifstream disk(legacy);
+            const std::string after{std::istreambuf_iterator<char>{disk},std::istreambuf_iterator<char>{}};
+            req(after==saved && fs::is_regular_file(legacy_header),"Removing old browser UI preserves pending data and credentials");
+        }
         auto old_files=make_profile("old-disabled-profile");
         Preferences old(old_files.home/"settings.ini");old.initialize_leaderboard_defaults();
         old.set("online","launcher_setup","pending");old.save();
@@ -603,11 +628,25 @@ int main(int argc,char** argv) {
           setup_fixture(older,false);older.show_page(Page::Pilot);wait();
           req(logged_text().find("1 eligible run saved")!=std::string::npos,"Pilot shows the actual opted-in local queue count");
           older.next_score_check=0;
-          fake_approved(older,"Approved Pilot");
-          req(older.score_upload.valid(),"Verified browser credential allows the previously opted-in queue");
+          fixture_existing_pilot(older,"Approved Pilot");
+          req(older.score_upload.valid(),"Existing verified credential allows the previously opted-in queue");
           older.score_upload.wait();older.poll_scores();
           req(upload_calls==1 && authenticated_uploads==1 && fs::exists(keep/"run.tdr") && older.preferences.score_queue()==queue,
-              "Only an authenticated consented run attempts transfer; offline failure preserves it"); }
+              "Only an authenticated consented run attempts transfer; offline failure preserves it");
+          auto snapshot=[](const fs::path& path) {
+              std::ifstream file(path,std::ios::binary);
+              return std::string{std::istreambuf_iterator<char>{file},std::istreambuf_iterator<char>{}};
+          };
+          const auto profile=old_queue_files.home/"pilot.ini";
+          const auto header=old_queue_files.home/"pilot-devices"/"ABCD2345"/"authorization";
+          const auto saved_profile=snapshot(profile),saved_auth=snapshot(header);
+          std::promise<PilotLink> expired;expired.set_value({"ABCD2345",{},{},true});
+          older.pilot_link=expired.get_future();
+          older.next_score_check=0;older.poll_scores();wait();
+          req(!older.pilot_linked() && !older.sharing_scores() && upload_calls==1 && !older.score_upload.valid() &&
+              snapshot(profile)==saved_profile && snapshot(header)==saved_auth && older.preferences.score_queue()==queue &&
+              fs::exists(keep/"run.tdr") && logged_text().find("This pilot cannot be verified")!=std::string::npos,
+              "Revoked legacy device stops sharing without changing credential, display name or queued replay"); }
 
         setup_fixture(wizard,false);
         wizard.has_arcade=true;
@@ -622,7 +661,7 @@ int main(int argc,char** argv) {
             "English Play links directly to Pilot without opening a browser or account");
         wizard.has_arcade=false;wait();
         click("Files");simple_files(false);
-        std::cout<<"PASS Files-first unnamed Pilot; typed name, pending, offline, duplicate, exact retry, no retroactive upload and existing link routes.\n";
+        std::cout<<"PASS Files-first unnamed Pilot; typed name, pending, offline, duplicate, exact retry, no retroactive upload and existing device credentials.\n";
     };
     if (!badge_test) verify_first_run();
     if (SDL_getenv("TERRA_PILOT_FLOW_ONLY")) return 0;
@@ -1368,7 +1407,7 @@ int main(int argc,char** argv) {
     click("アーケード版（ST-V）");
     scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
-    fake_approved(wizard,"Linked Pilot");
+    fixture_existing_pilot(wizard,"Linked Pilot");
     pilot_caption("（パイロット：Linked Pilot、","変更する");
     focus_in("変更する",content_window());
     press(ImGuiKey_GamepadFaceDown);

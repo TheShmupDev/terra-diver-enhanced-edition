@@ -209,10 +209,10 @@ void Wizard::share_replay_controls() {
     if (scores_allowed) ImGui::Checkbox("Include my score on the leaderboard", &submit_score);
     const bool ranked = scores_allowed && submit_score;
     const auto name = preferences.leaderboard_name();
-    if (ranked && pilot_profile.get("pilot", "device", "").empty())
-        body_text(tr("Link your pilot under Leaderboards → Pilot to include your score.",
-                     "スコアを送信するには、ランキングのパイロット設定で連携してください。"), muted);
-    ImGui::BeginDisabled(ranked && pilot_profile.get("pilot", "device", "").empty());
+    if (ranked && !pilot_linked())
+        body_text(tr("Set up a pilot on this device in Leaderboards to include your score.",
+                     "スコアを送信するには、ランキングでこの端末のパイロットを設定してください。"), muted);
+    ImGui::BeginDisabled(ranked && !pilot_linked());
     if (button("Share & copy link", true)) {
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
                                      ranked ? name : std::string(), files.home / "settings.ini");

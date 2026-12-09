@@ -26,7 +26,7 @@ struct PilotCreateError : std::runtime_error {
     PilotCreateError(PilotCreateIssue kind, const char* message) : std::runtime_error(message), issue(kind) {}
 };
 PilotLink create_native_pilot(std::filesystem::path home, std::string name);
-PilotLink begin_pilot_link(std::filesystem::path home);
+PilotLink start_pilot_device(std::filesystem::path home);
 PilotLink check_pilot_link(std::filesystem::path home, std::string code);
 ReplayTransfer share_online(std::filesystem::path path, std::string pilot, std::filesystem::path settings_file);
 ReplayTransfer submit_pending_score(std::filesystem::path path, std::filesystem::path settings_file);
