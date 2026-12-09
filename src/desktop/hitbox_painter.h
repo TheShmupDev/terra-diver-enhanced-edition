@@ -110,9 +110,9 @@ inline ConvexPolygon silhouette(const terra_collision::Shape& shape, const Proje
         result.hull();
     } else if (shape.kind == Kind::Sphere && shape.high[0] > 0) {
         const double r = double(shape.high[0]), d = double(p.camera[2] - shape.low[2]);
-        const double near = double(16 * unit);
-        if (d + r < near) return result;
-        if (d - r >= near) {
+        const double near_clip = double(16 * unit);
+        if (d + r < near_clip) return result;
+        if (d - r >= near_clip) {
             // Tangent circle of the sphere's viewing cone: the projected
             // silhouette is an ellipse, including when the sphere is off-axis.
             const double x = double(shape.low[0] - p.camera[0]), y = double(shape.low[1] - p.camera[1]);
