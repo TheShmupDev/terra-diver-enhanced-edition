@@ -35,14 +35,14 @@ def guide(platform=None):
     return (f'{TITLE}\n\n1. Install\n{install}\n\n'
             f'2. Open {TITLE}\nOn Files, choose either edition. The launcher does not download game files.\nArcade (ST-V): Choose BIOS ZIP for stvbios.zip (Japanese BIOS) and Choose Arcade Game ZIP for sokyugrt.zip. Keep them zipped. If both are together, choose either ZIP to find the other.\nSega Saturn: Choose Saturn disc folder for your Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.\nOptional Ōbu ship: Choose PlayStation disc for your Japanese SLPS-01172 ISO, CUE or data BIN.\n'
             'Choose Japanese, Raizing English, or Full English under Gameplay.\n\n'
-            '3. Play\nIn the top-right dropdown, choose an installed edition, then press the green Play button. Use the Play tab for difficulty and bomb scoring. Fresh profiles default to Fixed; choose Original for the released rules. Score and replay sharing is optional: enable Share scores and replays in Leaderboards > Pilot, then choose Create or link pilot. Eligible runs wait on this device while offline or not linked.\n'
-            'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
+            '3. Play\nIn the top-right dropdown, choose an installed edition, then press the green Play button. Use the Play tab for difficulty and bomb scoring. Fresh profiles default to Fixed; choose Original for the released rules. In Leaderboards > Pilot, enter your name and choose Create. Sharing scores and replays is optional and applies to future eligible runs. Change pilot name keeps your scores on the same pilot.\n'
+            'Choose Original or Fixed on the leaderboards to compare runs using the same rules. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
             'Install Ōbu on Files and enable it for the editions you play under Gameplay > Enable Ōbu.\n'
             'Arcade controls: press LB/L1 (left shoulder), then Start / Menu. On a keyboard, press A then Enter. Change Coin (arcade) in Controls if needed.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads under Leaderboards > Pilot, then choose Share & copy link in Replays.\n'
             'Select Watch on the website to open a replay in the installed launcher. On Linux, install the .deb for website replay links.\n'
-            'Under Replays > Online leaderboard, choose Watch beside a high score or the Stage 1 sample. Watched runs stay in your library. Use Import copied link for a private share link.\n')
+            'In the launcher, open Leaderboards > Full leaderboard and choose Watch. In game, press Esc > Online leaderboard and choose View Replay when it is available; confirm before leaving your run. Use Import copied link in Replays for a private share link.\n')
 
 
 PORTABLE_DOWNLOADS = ('Terra-Diver-Enhanced-Edition-Windows-x64.zip',
