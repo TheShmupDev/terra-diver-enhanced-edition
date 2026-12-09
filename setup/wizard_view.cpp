@@ -207,7 +207,7 @@ void Wizard::draw(SDL_Texture* logo) {
                 play_edition_chosen = true;
             }
             if (selected && enabled) ImGui::SetItemDefaultFocus();
-            if (!enabled) ImGui::SetItemTooltip("%s", tr("Add this edition's files first.", "先にこの版のデータを取り込んでください。"));
+            if (!enabled) item_tooltip(tr("Add this edition's files first.", "先にこの版のデータを取り込んでください。"), true);
             ImGui::EndDisabled();
         }
         ImGui::EndCombo();
@@ -216,7 +216,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::SameLine(0.f, gap);
     ImGui::BeginDisabled(play_locked || !ready_to_play);
     const bool quick_play = terra_launcher::play_button(tr("Play###quick-play", "プレイ###quick-play"), {quick_play_width, row_height});
-    if (!ready_to_play) ImGui::SetItemTooltip("%s", tr("Add game files on Files to play.", "ファイル画面でゲームデータを取り込んでください。"));
+    if (!ready_to_play) item_tooltip(tr("Add game files on Files to play.", "ファイル画面でゲームデータを取り込んでください。"));
     ImGui::EndDisabled();
     ImGui::SetCursorScreenPos({origin.x + banner_width - secondary_width - inset,
         origin.y + (compact_header ? banner_height + 6.f : row_height + 12.f)});
@@ -244,8 +244,8 @@ void Wizard::draw(SDL_Texture* logo) {
         if (offer) {
             if (button(notes_label.c_str(), false, {0, 0})) open_update_notes();
         } else changelog(notes_label.c_str(), notes);
-        if (update.state == LauncherUpdate::State::Current && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-            ImGui::SetTooltip("%s", tr("You're up to date.", "最新版です。"));
+        if (update.state == LauncherUpdate::State::Current)
+            item_tooltip(tr("You're up to date.", "最新版です。"));
     }
     ImGui::SetCursorScreenPos(below_banner);
     if (quick_play && ready_to_play && save_options())

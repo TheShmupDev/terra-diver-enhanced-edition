@@ -107,15 +107,13 @@ void Wizard::files_page() {
         const bool needs_game = !arcade_verified && !arcade_files.game_verified();
         if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42, !needs_bios))
             browse(true, FileDialog::ArcadeBiosZip);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
-            ImGui::SetTooltip("%s", needs_bios ? tr("Choose the Japanese BIOS: stvbios.zip.", "日本版BIOSの stvbios.zip を選びます。")
-                                              : tr("BIOS verified. Select to choose another ZIP.", "BIOSを確認済み。別のZIPも選べます。"));
+        item_tooltip(needs_bios ? tr("Choose the Japanese BIOS: stvbios.zip.", "日本版BIOSの stvbios.zip を選びます。")
+                                              : tr("BIOS verified. Select to choose another ZIP.", "BIOSを確認済み。別のZIPも選べます。"), false, ImGuiHoveredFlags_NoNavOverride);
         if (terra_launcher::action(tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ"),
                                    fresh && !needs_bios && needs_game, 42, !needs_game))
             browse(true, FileDialog::ArcadeGameZip);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
-            ImGui::SetTooltip("%s", needs_game ? tr("Choose the game: sokyugrt.zip.", "ゲームの sokyugrt.zip を選びます。")
-                                              : tr("Arcade game verified. Select to choose another ZIP.", "ゲームを確認済み。別のZIPも選べます。"));
+        item_tooltip(needs_game ? tr("Choose the game: sokyugrt.zip.", "ゲームの sokyugrt.zip を選びます。")
+                                              : tr("Arcade game verified. Select to choose another ZIP.", "ゲームを確認済み。別のZIPも選べます。"), false, ImGuiHoveredFlags_NoNavOverride);
         if (has_arcade && !arcade_verified)
             body_text(tr("Arcade files did not pass verification. Choose both ZIPs again.",
                          "アーケード版のデータを確認できません。ZIPを選び直してください。"), error_color);
@@ -128,9 +126,8 @@ void Wizard::files_page() {
         if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"),
                                    fresh && !saturn_verified, 42, saturn_verified))
             browse(false, FileDialog::SaturnFolder);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
-            ImGui::SetTooltip("%s", tr("Choose the Japanese Rev A disc folder. No Arcade files needed.",
-                                       "日本版 Rev A のディスクフォルダーを選びます。アーケード版のデータは不要です。"));
+        item_tooltip(tr("Choose the Japanese Rev A disc folder. No Arcade files needed.",
+                                       "日本版 Rev A のディスクフォルダーを選びます。アーケード版のデータは不要です。"), false, ImGuiHoveredFlags_NoNavOverride);
         if (saturn_verified) body_text(tr("Ready to play.", "遊べます。"), accent);
         else if (saturn_badge_check.valid()) body_text(tr("Checking imported disc…", "ディスクを確認中…"), muted);
         else if (saturn_badge_stamp || has_saturn)
@@ -162,9 +159,8 @@ void Wizard::files_page() {
     if (terra_launcher::action(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"),
                                false, 36, oubu_verified, std::min(360.f, ImGui::GetContentRegionAvail().x)))
         browse(true, FileDialog::PlayStationDisc);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
-        ImGui::SetTooltip("%s", tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",
-                                   "日本版PlayStationディスク（SLPS-01172）で機体を追加します。ISO、CUE、BINを選びます。"));
+    item_tooltip(tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",
+                                   "日本版PlayStationディスク（SLPS-01172）で機体を追加します。ISO、CUE、BINを選びます。"), false, ImGuiHoveredFlags_NoNavOverride);
     ImGui::EndDisabled();
 }
 } // namespace setup

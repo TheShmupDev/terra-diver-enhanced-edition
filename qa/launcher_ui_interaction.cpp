@@ -251,13 +251,18 @@ int main(int argc,char** argv) {
         std::cout<<"PASS launcher immediate keyboard/controller conflicts, alternate/no-op/cancel and edition/device isolation.\n";
     }
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
+    const auto child_combo=[](std::string_view label) {
+        for (const auto* name : {"##output-resolution","##game-window-size","##recording","Edition","Settings","Difficulty"})
+            if (label==name) return true;
+        return false;
+    };
     auto target=[&](std::string s,int index){
         if(!byname.count(s) && (s=="##quick-edition" || s=="##launcher-language")) {
             auto* main=ImGui::FindWindowByName("###setup");
             auto id=ImHashStr(s.c_str(),0,main->ID);
             if(boxes.count(id)) byname[s].push_back(id);
         }
-        if(!byname.count(s) && (s=="##output-resolution" || s=="##game-window-size"))
+        if(!byname.count(s) && child_combo(s))
             for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
                 auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
             }
@@ -690,7 +695,7 @@ int main(int argc,char** argv) {
     if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
     const auto scroll_to=[&](const char* label) {
         auto reachable=[&] {
-            return byname.count(label) && content_window()->InnerRect.Contains(target(label,0));
+            return (byname.count(label) || (child_combo(label) && boxes.count(ImHashStr(label,0,content_window()->ID)))) && content_window()->InnerRect.Contains(target(label,0));
         };
         for (int i=0; !reachable() && i<12; ++i) {
             const auto region=content_window()->InnerRect;
@@ -719,6 +724,113 @@ int main(int argc,char** argv) {
         frame([&]{io.AddKeyEvent(ImGuiKey_A,false);io.AddKeyEvent(modifier,false);});
         frame([&]{io.AddInputCharactersUTF8(value);});wait();
     };
+    if (SDL_getenv("TERRA_TOOLTIP_MENU_ONLY")) {
+        using namespace setup;
+        const auto open_popup=[] {
+            return ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup);
+        };
+        const auto dwell=[&](std::function<void()> before=[]{}) {
+            log_controls=true;
+            for(int i=0;i<9;++i) frame(i==0?before:std::function<void()>{[]{}});
+            log_controls=false;
+            return drawn_text;
+        };
+        const auto hover=[&](const char* label,int index=0) {
+            auto pos=target(label,index);
+            return dwell([&]{io.AddMousePosEvent(pos.x,pos.y);});
+        };
+        const auto away=[&] { return dwell([&]{io.AddMousePosEvent(3,3);}); };
+        for(bool jp : {false,true}) {
+            Wizard profile(window,make_profile(jp?"tooltip-menu-ja":"tooltip-menu-en"));
+            profile.has_arcade=profile.has_saturn=true;
+            setup_fixture(profile,jp);
+            const std::string fullscreen=jp?"ゲームの描画だけを変えます":"Changes the game's fullscreen render size";
+            const std::string sizing=jp?"ゲームのウィンドウだけを変えます":"Game window only.";
+            const auto clear_help=[&](const std::string& text) {
+                return text.find(fullscreen)==std::string::npos && text.find(sizing)==std::string::npos &&
+                       text.find(terra_input_delay::help)==std::string::npos;
+            };
+            click(jp?"画面":"Graphics");
+            click("Borderless");
+            profile.output_modes.id=SDL_GetDisplayForWindow(window);
+            profile.output_modes_refresh=Uint64(-1);
+            profile.output_modes.modes={{1920,1080},{1280,720}};
+            wait();
+            req(hover("##output-resolution").find(fullscreen)!=std::string::npos,"Normal fullscreen help still works after a deliberate mouse hover");
+            click("##output-resolution");
+            req(open_popup() && clear_help(dwell()),"Fullscreen dropdown never displays the underlying tip");
+            click("1280x720");
+            req(!open_popup() && profile.output_size==output_resolution::Mode{1280,720},"The fullscreen dropdown still selects its value");
+            req(clear_help(away()),"Fullscreen tooltip closes even though its last keyboard focus survives mouse movement");
+            req(hover("##output-resolution").find(fullscreen)!=std::string::npos,"A new mouse hover rearms fullscreen help");
+            click("##output-resolution");
+            press(ImGuiKey_Escape);
+            req(!open_popup() && clear_help(dwell()),"Stationary pointer does not immediately bring the old tooltip back after closing the menu");
+            click("##output-resolution");
+            req(open_popup() && clear_help(dwell()),"Reopening at the same mouse position has no obstructive tip");
+            press(ImGuiKey_Escape);
+            away();focus_in("##output-resolution",content_window());
+            GImGui->NavHighlightItemUnderNav=true;
+            req(dwell().find(fullscreen)!=std::string::npos,"Deliberate keyboard focus still gives useful fullscreen help");
+            press(ImGuiKey_Enter);
+            req(open_popup() && clear_help(dwell()),"Keyboard activation dismisses the anchor tooltip");
+            press(ImGuiKey_DownArrow);press(ImGuiKey_Enter);
+            req(!open_popup() && clear_help(dwell()),"Keyboard selection does not resurrect the tooltip while focus returns to the anchor");
+            press(ImGuiKey_GamepadFaceDown);
+            req(open_popup() && clear_help(dwell()),"Controller can reopen the same dropdown without stale help");
+            press(ImGuiKey_GamepadFaceRight);
+            req(!open_popup() && clear_help(dwell()),"Controller back keeps old help dismissed");
+
+            click("Windowed");
+            req(hover("##game-window-size").find(sizing)!=std::string::npos,"Window size keeps its own mouse help");
+            click("##game-window-size");
+            req(open_popup() && clear_help(dwell()),"Window size dropdown blocks closed-control help");
+            click(jp?"カスタム":"Custom");
+            req(!open_popup() && clear_help(away()),"Window size never competes with another setting");
+            hover("##game-window-size");click("##game-window-size");press(ImGuiKey_Escape);
+            req(clear_help(dwell()),"Window size uses the same post-popup stationary policy");
+
+            scroll_to(terra_input_delay::label);
+            req(hover(terra_input_delay::label).find(terra_input_delay::help)!=std::string::npos,
+                "Reduce input delay retains deliberate mouse help");
+            focus_in(terra_input_delay::label,content_window());
+            GImGui->NavHighlightItemUnderNav=true;
+            req(dwell().find(terra_input_delay::help)!=std::string::npos,"Reduce input delay retains real keyboard/controller help");
+            req(clear_help(away()),"The adjacent input delay hint also stops once the mouse takes over");
+            ImGui::SetScrollY(content_window(),0.f);wait();
+            click("HUD");
+            req(clear_help(dwell()),"Changing panels clears old Graphics help");
+            click("##quick-edition");
+            req(open_popup() && clear_help(dwell()),"Header edition popup never displays previous panel help");
+            click(jp?"セガサターン版":"Sega Saturn");
+            req(profile.play_edition==Game::Saturn && clear_help(away()),"Changing the header edition has no leftover tooltip");
+            click("##launcher-language");
+            req(open_popup() && clear_help(dwell()),"Language popup does not borrow any previous tooltip");
+            click(jp?"English":"日本語");
+            req(profile.launcher_japanese!=jp && clear_help(away()),"Changing the interface language cannot leave the old help in place");
+            click("##launcher-language");click(jp?"日本語":"English");
+
+            click(jp?"ランキング":"Leaderboards");click("Full leaderboard");
+            for(const char* label : {"Edition","Settings","Difficulty"}) {
+                scroll_to(label);
+                click(label);
+                req(open_popup() && clear_help(dwell()),"Leaderboard selectors have no background tooltip");
+                press(ImGuiKey_Escape);
+                req(!open_popup() && clear_help(dwell()),"Leaderboard selectors safely release popup focus");
+            }
+            const auto sample=profile.files.home/"replays"/"tooltip"/"tooltip.tdr";
+            fs::create_directories(sample.parent_path());
+            terra_replay::Tape tape;tape.fields=60;terra_replay::write(sample,tape);
+            click(jp?"リプレイ":"Replays");
+            scroll_to("##recording");click("##recording");
+            req(open_popup() && clear_help(dwell()),"Replay selector never displays abandoned Graphics help");
+            press(ImGuiKey_Escape);
+            req(!open_popup() && clear_help(dwell()),"Replay selector closes cleanly");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS launcher tooltip lifetime, stationary mouse, keyboard/controller, and every dropdown per locale.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_PILOT_RENAME_ONLY")) {
         using namespace setup;
         const auto read=[](const fs::path& file) {

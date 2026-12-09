@@ -39,7 +39,10 @@ void Wizard::graphics_page() {
             return valid(choice.custom) ? std::string(custom) + " (" + size_label(choice.custom) + ")" : std::string(custom);
         };
         setting_label(tr("Window size", "ウィンドウの大きさ"));
-        if (ImGui::BeginCombo("##game-window-size", display_name(saved).c_str(), ImGuiComboFlags_HeightRegular)) {
+        if (combo_with_tooltip("##game-window-size", display_name(saved).c_str(),
+                tr("Game window only. Choose Custom to resize it by dragging.",
+                   "ゲームのウィンドウだけを変えます。カスタムはドラッグで調整できます。"),
+                ImGuiComboFlags_HeightRegular)) {
             auto option = [&](Choice proposed) {
                 const bool enabled = !proposed.multiplier || fits(client_for(proposed), usable);
                 const bool selected = proposed == saved;
@@ -47,17 +50,14 @@ void Wizard::graphics_page() {
                 if (ImGui::Selectable(display_name(proposed).c_str(), selected) && !selected)
                     save_preference("display", key, encode(proposed).c_str());
                 if (selected && enabled) ImGui::SetItemDefaultFocus();
-                if (!enabled) ImGui::SetItemTooltip("%s", tr("This size does not fit the current display.",
-                                                            "この画面には収まらない大きさです。"));
+                if (!enabled) item_tooltip(tr("This size does not fit the current display.",
+                                             "この画面には収まらない大きさです。"), true);
                 ImGui::EndDisabled();
             };
             option({0, saved.multiplier ? Size{} : saved.custom});
             for (int multiplier = 1; multiplier <= max_multiplier; ++multiplier)
                 option({multiplier, {}});
             ImGui::EndCombo();
-        } else {
-            ImGui::SetItemTooltip("%s", tr("Game window only. Choose Custom to resize it by dragging.",
-                                           "ゲームのウィンドウだけを変えます。カスタムはドラッグで調整できます。"));
         }
         if (valid(usable) && valid(size) && !fits(size, usable))
             body_text(tr("Saved size is too large for this display. The game uses a smaller window.",
@@ -74,9 +74,10 @@ void Wizard::graphics_page() {
         const auto current = fallback ? native : output_size;
         const auto preview = current == native ? std::string(native_name) : output_resolution::label(current);
         setting_label(tr("Fullscreen resolution", "全画面の解像度"));
-        const bool choosing = ImGui::BeginCombo("##output-resolution", preview.c_str(), ImGuiComboFlags_HeightRegular);
-        const bool tooltip = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused();
-        if (choosing) {
+        if (combo_with_tooltip("##output-resolution", preview.c_str(),
+                tr("Changes the game's fullscreen render size, not the display or CRT signal.",
+                   "この画面が対応する解像度です。ゲームの描画だけを変えます。画面やCRTの信号は変わりません。"),
+                ImGuiComboFlags_HeightRegular)) {
             auto option = [&](output_resolution::Mode mode, const char* name) {
                 const bool selected = mode == current;
                 if (ImGui::Selectable(name, selected) && !(mode == output_size)) {
@@ -94,9 +95,6 @@ void Wizard::graphics_page() {
             for (const auto mode : output_modes.modes)
                 option(mode, output_resolution::label(mode).c_str());
             ImGui::EndCombo();
-        } else if (tooltip) {
-            ImGui::SetTooltip("%s", tr("Changes the game's fullscreen render size, not the display or CRT signal.",
-                                       "この画面が対応する解像度です。ゲームの描画だけを変えます。画面やCRTの信号は変わりません。"));
         }
         if (fallback)
             body_text(tr("Saved resolution is unavailable on this display. Using Native.",
@@ -126,8 +124,7 @@ void Wizard::graphics_page() {
     if (has_saturn || has_arcade) {
         if (ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay))
             input_delay_edited = true;
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-            ImGui::SetTooltip("%s", terra_input_delay::help);
+        item_tooltip(terra_input_delay::help);
     }
 }
 
