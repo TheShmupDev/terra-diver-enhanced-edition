@@ -79,6 +79,11 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             args.remove('--enhanced')
             args.append('--unified-arcade')
         if action == 'record':
+            if arcade and not enhanced and not stv_media:
+                # Keep these explicit legacy-format/stock fixtures off. The
+                # missing preference now selects Saturn mix in fresh installs.
+                text = settings.read_text()
+                settings.write_text(text.replace('[display]', 'arcade_saturn_music = false\n[display]'))
             if stv_media:
                 text = settings.read_text()
                 settings.write_text(text.replace('[display]', f'arcade_saturn_music = {str(bool(stv_media & 8)).lower()}\n'

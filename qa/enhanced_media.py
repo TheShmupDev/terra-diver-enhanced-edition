@@ -20,7 +20,13 @@ def verify(saturn, cue, stv, cart, track, work, arcade_options=False):
         saturn_table = sound_records(game, 0x060d82c8)
     with agent.start(str(stv), [*common, '--settings', '-', '--cartridge', str(cart)], str(work / 'stv')) as game:
         game.step(2000)
+        default_table = sound_records(game, 0x060d0768)
+    original = work / 'arcade-original.ini'
+    original.write_text('[game]\narcade_saturn_music = false\n')
+    with agent.start(str(stv), [*common, '--settings', str(original), '--cartridge', str(cart)], str(work / 'original')) as game:
+        game.step(2000)
         arcade_table = sound_records(game, 0x060d0768)
+    assert default_table == arcade_table[:12 * 0x5a] + saturn_table[12 * 0x5a:]
 
     music_start = 12 * 0x5a
     assert saturn_table[music_start:] != arcade_table[music_start:]
@@ -32,6 +38,11 @@ def verify(saturn, cue, stv, cart, track, work, arcade_options=False):
     copyfile(cart, imported / 'cartridge.bin')
     copyfile(cart.parent / 'firmware.bin', imported / 'firmware.bin')
     track_name = r'Tracks\Saturn Stage One.bin'
+    # Use a different root for cases that must not resolve any Saturn assets.
+    arcade_only = work / 'arcade-only' / 'stv'
+    arcade_only.mkdir(parents=True)
+    copyfile(cart, arcade_only / 'cartridge.bin')
+    copyfile(cart.parent / 'firmware.bin', arcade_only / 'firmware.bin')
     track_copy = work / track_name
     track_copy.parent.mkdir(exist_ok=True)
     copyfile(track, track_copy)
@@ -46,7 +57,8 @@ def verify(saturn, cue, stv, cart, track, work, arcade_options=False):
         config.write_text(f'[game]\n{music_setting}'
                           f'{option_prefix}_saturn_bullets = {str(bullets).lower()}\n')
         wav = folder / 'sound.wav'
-        media = ['--cartridge', str(cart), '--saturn-data', str(track)]
+        media = ['--cartridge', str(arcade_only / 'cartridge.bin')] if not bullets else [
+            '--cartridge', str(cart), '--saturn-data', str(track)]
         if bullets and not music:
             media = ['--cartridge', str(imported / 'cartridge.bin')]
         args = [*common, *([] if arcade_options else ['--enhanced']), '--settings', str(config), *media, '--input', MENU, '--wav', str(wav)]
@@ -54,13 +66,13 @@ def verify(saturn, cue, stv, cart, track, work, arcade_options=False):
             game.step(3200)
             records = sound_records(game, 0x060d0768)
             assert records[:music_start] == arcade_table[:music_start]
-            assert records[music_start:] == (saturn_table if (music if music is not None else not arcade_options) else arcade_table)[music_start:]
+            assert records[music_start:] == (saturn_table if (music if music is not None else True) else arcade_table)[music_start:]
             # Inspect the actual texture source used by the enemy-shot descriptor.
             assert game.read32(0x22d7b0dc) == (0x2325c1b0 if bullets else 0x22d7b158)
             pictures.add(game.frame().rgb)
         with wave.open(str(wav), 'rb') as recording:
             audio[music, bullets] = recording.readframes(recording.getnframes())
-    assert audio[None, False] == audio[not arcade_options, False]
+    assert audio[None, False] == audio[True, False]
     assert len(pictures) == 1
     assert audio[False, False] and audio[True, False] != audio[False, False]
     for music in (False, True):

@@ -103,7 +103,7 @@
 +scoring_fixes = false
 +enhanced_saturn_music = true
 +enhanced_saturn_bullets = false
-+arcade_saturn_music = false
++arcade_saturn_music = true
 +arcade_saturn_bullets = false
  language = japanese
  saturn_oubu = auto

@@ -192,8 +192,10 @@ void Wizard::sound_page() {
         save_preference("audio", "menu_music", music ? "true" : "false");
     if (has_arcade) {
         const auto& track = enhanced::arcade_soundtrack;
-        int mix = preferences.get("game", track.key, "false") == "true";
-        if (terra_menu::option_row(track.label, mix, enhanced::music_mixes))
+        int mix = preferences.get("game", track.key, track.initial ? "true" : "false") == "true";
+        const char* mixes[] = {tr(enhanced::music_mixes[0], "アーケード版"), tr(enhanced::music_mixes[1], "サターン版")};
+        if (terra_menu::option_row(tr(track.label, "アーケード版のBGMバランス"), mix, mixes,
+                                   tr(enhanced::arcade_soundtrack_help, "アーケード版のBGMの音量バランスを変えます。サターン版のディスクは不要です。")))
             save_preference("game", track.key, mix ? "true" : "false");
     }
     if (!feedback.empty())
