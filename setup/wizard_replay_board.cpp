@@ -72,7 +72,16 @@ void Wizard::refresh_top_ten() {
     auto& board = top_tens[top_edition * 2 + mode];
     if (board.request.valid()) return;
     board.error.clear();
-    board.request = std::async(std::launch::async, fetch_top_ten, files.home, board_edition_filters[top_edition], scoring_fixes_keys[mode]);
+    // Top 10 is the compact Standard preview. Apply the same comparison
+    // to explicit edition filters; the full board has the level picker.
+    const int level = difficulty_for_request(transfer_difficulty_choice(standard_difficulty_choice, 0, top_edition),
+                                             top_edition);
+    board.request = std::async(std::launch::async, [home=files.home, key=board_edition_filters[top_edition],
+                              rules=scoring_fixes_keys[mode], level] {
+        auto result = fetch_replay_board(1, home, key, "all", level, rules);
+        if (result.runs.size() > 10) result.runs.resize(10);
+        return result;
+    });
 }
 
 void Wizard::leaderboards_page() {
@@ -109,7 +118,8 @@ void Wizard::leaderboards_page() {
     ImGui::Spacing();
     auto& mode = top_scoring_fixes[top_edition];
     if (scoring_control(mode, launcher_japanese)) refresh_top_ten();
-    if (top_edition == 0) body_text("Standard (Arcade 4 / Saturn 5). Choose Full leaderboard for any level.", muted);
+    const char* standard_labels[] = {"Standard (Arcade 4 / Saturn 5)", "Standard (Arcade 4)", "Standard (Saturn 5)"};
+    body_text(std::string(standard_labels[top_edition]) + ". Choose Full leaderboard for any level.", muted);
     if (top_edition == 1 && mode) body_text(tr("Different combinations of fixes rank separately.",
         "修正の組み合わせごとにランキングが分かれます。"), muted);
     auto& board = top_tens[top_edition * 2 + mode];

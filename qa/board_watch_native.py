@@ -16,16 +16,30 @@ def run(binary, media, arcade, work):
     records=work/'routes'; records.mkdir()
     delay=work/'delay'; complete=work/'complete'; delay.touch()
     # This synthetic native replay format exercise is not a score or a claim of authentic inputs.
-    stored=b'TDRP'+struct.pack('<BBI',1,int(arcade),450)
+    raw_level = 4 if arcade else 5
+    local, other = ("arcade", "saturn") if arcade else ("saturn", "arcade")
+    stored=b'TDRP'+struct.pack('<BBIBB',5,int(arcade),450,0,raw_level)
     digest=2166136261
     for b in stored: digest=((digest^b)*16777619)&0xffffffff
     stored+=struct.pack('<I',digest)
     (records/'valid').write_bytes(stored)
-    (records/'feed').write_text('TDC6\n1000\t1\t1\t1\t4\t0\t1\t0\t'+'a'*32+'\tSame Pilot\n1000\t2\t1\t2\t4\t1\t1\t0\t-\tSame Pilot\n1000\t2\t1\t3\t4\t0\t1\t0\t-\tSame Pilot\n1000\t2\t1\t4\t4\t0\t1\t0\t'+'b'*32+'\tSame Pilot\n')
+    rows = [(1, 'a'*32, local, raw_level, 0), (2, '-', local, raw_level, 1),
+            (3, '-', local, raw_level, 0), (4, 'c'*32, other, 5 if arcade else 4, 0),
+            (5, 'b'*32, local, raw_level, 0)]
+    (records/'feed').write_text('TDC7\n' + ''.join(
+        f'1000\t1\t1\t{rank}\t{level}\t{pending}\t1\t0\t{id}\t{edition}\tSame Pilot\n'
+        for rank,id,edition,level,pending in rows))
+    for edition in ('arcade','saturn'):
+        hits = [row for row in rows if row[2] == edition]
+        (records/edition).write_text('TDC6\n' + ''.join(
+            f'1000\t1\t1\t{rank}\t{level}\t{pending}\t1\t0\t{id}\tSame Pilot\n'
+            for rank,(_,id,_,level,pending) in enumerate(hits,1)))
     route.write_text(f'''#!/bin/sh
 echo "$1" >> "{calls}"
 case "$1" in
-  https://shmupdev.com/api/leaderboard[?]*) /bin/cat "{records}/feed";;
+  https://shmupdev.com/api/leaderboard[?]*edition=all*) /bin/cat "{records}/feed";;
+  https://shmupdev.com/api/leaderboard[?]*edition=arcade*) /bin/cat "{records}/arcade";;
+  https://shmupdev.com/api/leaderboard[?]*edition=saturn*) /bin/cat "{records}/saturn";;
   https://shmupdev.com/r/{'a'*32}.tdr) printf 'not a replay200';;
   https://shmupdev.com/r/{'b'*32}.tdr)
     if test -f "{delay}"; then /bin/sleep 0.85; fi
@@ -55,11 +69,12 @@ esac
             until(lambda:has('/api/leaderboard'))
             time.sleep(.65) # mocked curl exited; poll and parse its bytes before selecting
             assert game.poll() is None
-            press(60) # F3: the other edition is browseable, never launches from this session.
-            until(lambda:calls.read_text().count('/api/leaderboard') >= 2)
-            time.sleep(.25)
-            press(40,40,60)
-            assert not has('/r/')
+            assert has('edition=all&board=combined') and has('difficulty=4')
+            press(60) # F3 cycles All → Arcade → Saturn → All, retaining Standard intent.
+            until(lambda:any('edition=arcade' in line and 'difficulty=4' in line for line in calls.read_text().splitlines()))
+            press(60)
+            until(lambda:any('edition=saturn' in line and 'difficulty=5' in line for line in calls.read_text().splitlines()))
+            press(60)
             pad.write(bytes([ord('m'),127,107])) # Mouse opens an available first row.
             time.sleep(.25)
             press(41) # Back dismisses the row, not the board. No request.
@@ -69,6 +84,8 @@ esac
             time.sleep(.25); assert game.poll() is None
             press(41,81,40,40,81,40,40) # Pending and no-replay rows do not open modals/download.
             assert calls.read_text().count('/r/')==1
+            press(81,40,40) # Valid but other-edition ID must not download or exit.
+            assert calls.read_text().count('/r/')==1 and game.poll() is None
             pad.write(bytes([ord('+'),0,0])); time.sleep(.35)
             controller(12); controller(0); controller(0) # D-pad Down, A to select, A to confirm
             until(lambda:has('/r/'+'b'*32))
