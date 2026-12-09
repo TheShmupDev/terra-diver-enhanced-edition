@@ -1,5 +1,6 @@
 // Build terra_check_launcher_ui and run: <exe> 1 840 660 <empty scratch directory>.
 #include "../setup/wizard.h"
+#include "../src/desktop/window_size_sdl.h"
 #include "../src/desktop/launcher_menu.h"
 #include "../src/desktop/edition_font.h"
 #include "inter_regular.h"
@@ -92,7 +93,7 @@ int main(int argc,char** argv) {
             auto id=ImHashStr(s.c_str(),0,main->ID);
             if(boxes.count(id)) byname[s].push_back(id);
         }
-        if(!byname.count(s) && s=="##output-resolution")
+        if(!byname.count(s) && (s=="##output-resolution" || s=="##game-window-size"))
             for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
                 auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
             }
@@ -292,6 +293,49 @@ int main(int argc,char** argv) {
         wizard.launcher_japanese=false;
         wizard.show_page(setup::Page::Ready);
         wait();
+    };
+    auto verify_window_size=[&] {
+        using namespace terra_window_size;
+        int before_w=0,before_h=0,after_w=0,after_h=0;
+        SDL_GetWindowSize(window,&before_w,&before_h);
+        const auto available=usable_client(window);
+        req(fits({320,240},available) && !fits({3200,2400},available),"Dummy display gives both fitting and too-large presets");
+        const auto settings=path/"settings.ini";
+        for (bool jp : {false,true}) {
+            wizard.launcher_japanese=jp;
+            wizard.show_page(setup::Page::Graphics);wait();
+            click("Windowed");
+            click("##game-window-size");
+            req(!disabled("1x (320x240)"),"1x fits active work area");
+            click("1x (320x240)");
+            req(setup::Preferences(settings).get("display",key,"")=="1x","Save a windowed-only preset");
+            click("Full screen");
+            bool showed_size = false;
+            for (auto* w : GImGui->Windows)
+                if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
+                    showed_size = showed_size || boxes.count(ImHashStr("##game-window-size",0,w->ID));
+            req(!showed_size,"Full screen hides the window-size selector");
+            click(jp ? "プレイ" : "Play");
+            req(setup::Preferences(settings).get("display",key,"")=="1x","Full-screen choices did not rewrite window size");
+            wizard.show_page(setup::Page::Graphics);wait();
+            click("Windowed");
+            click("##game-window-size");
+            auto* popup=GImGui->OpenPopupStack.back().Window;
+            const auto pt=popup->InnerRect.GetCenter();
+            for(int i=0;i<8;++i) frame([&]{io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1);});
+            wait();
+            req(disabled("10x (3200x2400)"),"Oversize preset is greyed out on this display");
+            screenshot(jp ? "window-size-ja" : "window-size-en");
+            press(ImGuiKey_Escape);
+            click("##game-window-size");
+            click(jp ? "カスタム" : "Custom");
+            req(setup::Preferences(settings).get("display",key,"")=="custom","Custom remains reachable");
+            click(jp ? "プレイ" : "Play");
+        }
+        wizard.launcher_japanese=false;
+        wizard.show_page(setup::Page::Ready);wait();
+        SDL_GetWindowSize(window,&after_w,&after_h);
+        req(before_w==after_w && before_h==after_h,"Launcher window isn't resized by the game setting");
     };
     auto verify_output_modes=[&] {
         using namespace setup::output_resolution;
@@ -587,6 +631,7 @@ int main(int argc,char** argv) {
     scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
     verify_output_modes();
+    verify_window_size();
     verify_tab_order();
     click(std::string("What's new · ")+terra_version);
     req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");

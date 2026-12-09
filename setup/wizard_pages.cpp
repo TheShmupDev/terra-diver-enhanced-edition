@@ -13,6 +13,7 @@
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
+#include "../src/desktop/window_size_sdl.h"
 
 namespace setup {
 // Keep values in a single column, including when the window is narrow.
@@ -25,6 +26,42 @@ static void setting_label(const char *name) {
 
 void Wizard::graphics_page() {
     terra_menu::option_row("Window", window_mode, terra_window::names);
+    if (window_mode == terra_window::Windowed) {
+        using namespace terra_window_size;
+        const auto raw = preferences.get("display", key, legacy);
+        const auto saved = parse(raw, number(preferences.get("display", "scale", "3")));
+        const auto usable = usable_client(window);
+        const auto size = client_for(saved);
+        const auto display_name = [&](Choice choice) {
+            if (choice.multiplier) return label(choice);
+            const auto* custom = tr("Custom", "カスタム");
+            return valid(choice.custom) ? std::string(custom) + " (" + size_label(choice.custom) + ")" : std::string(custom);
+        };
+        setting_label(tr("Window size", "ウィンドウの大きさ"));
+        if (ImGui::BeginCombo("##game-window-size", display_name(saved).c_str(), ImGuiComboFlags_HeightRegular)) {
+            auto option = [&](Choice proposed) {
+                const bool enabled = !proposed.multiplier || fits(client_for(proposed), usable);
+                const bool selected = proposed == saved;
+                ImGui::BeginDisabled(!enabled);
+                if (ImGui::Selectable(display_name(proposed).c_str(), selected) && !selected)
+                    save_preference("display", key, encode(proposed).c_str());
+                if (selected && enabled) ImGui::SetItemDefaultFocus();
+                if (!enabled) ImGui::SetItemTooltip("%s", tr("This size does not fit the current display.",
+                                                            "この画面には収まらない大きさです。"));
+                ImGui::EndDisabled();
+            };
+            option({0, saved.multiplier ? Size{} : saved.custom});
+            for (int multiplier = 1; multiplier <= max_multiplier; ++multiplier)
+                option({multiplier, {}});
+            ImGui::EndCombo();
+        } else {
+            ImGui::SetItemTooltip("%s", tr("Game window only. Choose Custom to resize it by dragging.",
+                                           "ゲームのウィンドウだけを変えます。カスタムはドラッグで調整できます。"));
+        }
+        if (valid(usable) && valid(size) && !fits(size, usable))
+            body_text(tr("Saved size is too large for this display. The game uses a smaller window.",
+                         "保存した大きさはこの画面に収まらないため、小さいウィンドウで表示します。"), muted);
+    }
     terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     const auto now = SDL_GetTicks();
     if (now >= output_modes_refresh || SDL_GetDisplayForWindow(window) != output_modes.id) {

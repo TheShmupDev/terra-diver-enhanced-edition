@@ -50,6 +50,8 @@ Fresh profiles use **Fixed** bomb scoring in both Arcade and Sega Saturn. On the
 
 ## Play features
 
+- **Window size.** In **Graphics**, **Window size** offers **Custom** and **1x–10x** for windowed play. Presets that don’t fit the current display are greyed out. This is separate from **Output resolution**, which controls rendering.
+
 - **Difficulty.** Choose a level from 1–8 on the launcher’s **Play** page, separately for Arcade and Saturn (normal is 4). The top-level Esc menu has Difficulty for the edition you're playing. Choose Restart to apply changes when you're ready to end the current run. Changes made in the original ST-V Game Assignments or Saturn Options appear in the new selector too.
 
 - **ST-V Arcade presentation.** ST-V Arcade uses the Saturn music balance by default unless you’ve saved another mix. It adjusts music volumes in the Arcade ROM; no Saturn disc is needed. Change the mix in **Esc → Sound**. Arcade bullet art is still the default; Saturn bullet graphics require the imported Saturn disc. Restart to apply. Neither option changes the ST-V scoring rules or leaderboard.
