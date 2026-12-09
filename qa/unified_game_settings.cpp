@@ -72,13 +72,25 @@ int main(int argc, char** argv) {
     check("[game]\nenhanced_oubu = true\narcade_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false);
     check("[game]\nenable_oubu = true\nsaturn_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false, true);
 
-    static_assert(terra_scoring::from_settings("", "", "", "").fixed);
-    static_assert(terra_scoring::from_settings("auto", "true", "true", "true").fixed);
+    static_assert(!terra_scoring::from_settings("", "", "", "").fixed);
+    static_assert(!terra_scoring::from_settings("auto", "true", "true", "true").fixed);
     static_assert(!terra_scoring::from_settings("auto", "false", "true", "true").fixed);
     static_assert(terra_scoring::from_settings("", "false", "", "").legacy_partial);
     static_assert(!terra_scoring::from_settings("", "false", "false", "false").legacy_partial);
     static_assert(terra_scoring::from_settings("true", "false", "false", "false").fixed);
     static_assert(!terra_scoring::from_settings("false", "true", "true", "true").fixed);
+    {
+        Settings untouched;
+        std::vector<std::string> warnings;
+        const std::string auto_profile = "[game]\nscoring_fixes = auto\nenhanced_bonus_step = true\n"
+                                         "enhanced_bonus_cap = true\nenhanced_bomb_stock = true\n";
+        untouched.read(auto_profile, warnings);
+        assert(warnings.empty() && !terra_scoring::configured(untouched).fixed);
+        untouched.set("display", "rank_units", "percentage");
+        const auto save = untouched.write_over(auto_profile);
+        assert(save.find(auto_profile) != std::string::npos);
+        assert(save.find("scoring_fixes = false") == std::string::npos);
+    }
     {
         Settings old_scoring;
         std::vector<std::string> warnings;
