@@ -260,6 +260,12 @@ fs::path online_replay_path(const OnlineRun& run, const fs::path& home) {
 
 ReplayTransfer save_online_run(OnlineRun run, fs::path home) {
     fs::path staging;
+    const auto check_edition = [&](const fs::path& path) {
+        const auto tape = terra_replay::read(path);
+        if (run.edition != BoardEdition::Unknown &&
+            tape.arcade != (run.edition == BoardEdition::Arcade))
+            throw std::runtime_error("The replay edition does not match this score.");
+    };
     try {
         if (!valid_id(run.id)) throw std::runtime_error("Invalid online replay ID.");
         auto path = online_replay_path(run, home);
@@ -268,7 +274,7 @@ ReplayTransfer save_online_run(OnlineRun run, fs::path home) {
             for (const auto& file : fs::directory_iterator(path.parent_path())) {
                 if (file.path().extension() != ".tdr" || !file.is_regular_file()) continue;
                 try {
-                    terra_replay::read(file.path());
+                    check_edition(file.path());
                     return {{}, {}, {}, file.path()};
                 } catch (const std::runtime_error&) {
                     // Fetch a fresh copy if the cached recording is damaged.
@@ -278,6 +284,7 @@ ReplayTransfer save_online_run(OnlineRun run, fs::path home) {
         auto result = fetch_online(prefix + run.id, home);
         if (result.download.empty()) return result;
         staging = result.download.parent_path();
+        check_edition(result.download);
         fs::create_directories(path.parent_path());
         fs::rename(result.download, path);
         std::error_code ignored;

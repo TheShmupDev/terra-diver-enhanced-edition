@@ -101,14 +101,14 @@ struct Wizard {
         std::optional<ReplayBoard> scores;
         std::string error;
     };
-    TopTen top_tens[4]; // Arcade and Saturn, one cache per scoring mode.
+    TopTen top_tens[6]; // All editions, Arcade and Saturn; one cache per scoring mode.
     int top_edition = 0;
     // Keep an explicit choice per edition and view for this launcher session.
-    int top_scoring_fixes[2] = {1, 1}, board_scoring_fixes[2] = {1, 1};
+    int top_scoring_fixes[3] = {1, 1, 1}, board_scoring_fixes[3] = {1, 1, 1};
     void refresh_top_ten();
     void leaderboards_page();
     unsigned board_page = 1;
-    int board_edition = 0, board_settings = 0, board_difficulty = 0;
+    int board_edition = 0, board_settings = 0, board_difficulty = standard_difficulty_choice;
     std::string board_error;
     void request_board(unsigned number);
     void online_replays_page();

@@ -1,6 +1,7 @@
 #include "release_version.h"
 // Exercise the launcher's real upload boundary without opening a network connection.
 #include "../setup/preferences.h"
+#include "../setup/leaderboard_compact.h"
 #include "../setup/replay_online.h"
 #include "../setup/replay_transport.h"
 #include "../setup/system_curl.h"
@@ -144,6 +145,66 @@ int main(int argc, char** argv) {
         if (stage_board.runs.size() != 1 || stage_board.runs.front().stage != 6 ||
             pending_board.runs.front().stage != 0 || stage_board.runs.front().score != "1,234")
             throw std::runtime_error("Stage-aware and older leaderboard formats must both work");
+
+        using setup::BoardEdition;
+        static_assert(setup::difficulty_for_request(setup::standard_difficulty_choice,0)==4);
+        static_assert(setup::difficulty_for_request(1,0)==0);
+        static_assert(setup::difficulty_for_request(0,0)==-1);
+        static_assert(setup::transfer_difficulty_choice(5,0,2)==5);
+        static_assert(setup::transfer_difficulty_choice(5,2,0)==5);
+        static_assert(setup::transfer_difficulty_choice(4,1,2)==5);
+        static_assert(setup::transfer_difficulty_choice(1,2,0)==1);
+        static_assert(setup::transfer_difficulty_choice(8,1,0)==9);
+        static_assert(setup::transfer_difficulty_choice(9,0,2)==0); // Arcade 8 doesn't become Saturn 8.
+        static_assert(setup::transfer_difficulty_choice(1,0,1)==0); // Saturn 1 doesn't become Arcade 1.
+        static constexpr auto merged =
+            "TDS8\t1\n"
+            "1\t2\t0\t3\t0123456789abcdef0123456789abcdef\tSame pilot\t1,234\tsaturn\tDifficulty 5 - Slowdown off\n"
+            "2\t1\t0\t2\t1123456789abcdef0123456789abcdef\tSame pilot\t1,234\tarcade\tDifficulty 4 - Slowdown on\n"
+            "3\t1\t1\t0\t-\tProvisional\t600\tarcade\tDifficulty 4\n200";
+        const auto merged_home = dir / "merged";
+        mock_response = merged;
+        curl_args.clear();
+        const auto standard = setup::fetch_top_ten(merged_home, "all", "on");
+        if (curl_args.back().find("&edition=all&board=combined&settings=all&scoring_fixes=on&difficulty=4&page=1")==std::string::npos ||
+            standard.runs.size()!=3 || !standard.more ||
+            standard.runs[0].edition!=BoardEdition::Saturn || standard.runs[1].edition!=BoardEdition::Arcade ||
+            standard.runs[0].id==standard.runs[1].id || !standard.runs[2].unverified || !standard.runs[2].id.empty())
+            throw std::runtime_error("Combined standard board lost wire contract or stable row identity");
+        auto reject_combined = [&](int difficulty) {
+            try { setup::fetch_replay_board(1,merged_home,"all","all",difficulty,"off"); }
+            catch (const std::runtime_error& e) {
+                if (std::string(e.what()).find("All editions is unavailable")!=std::string::npos) return;
+            }
+            throw std::runtime_error("All accepted an unsupported/incorrect edition payload");
+        };
+        mock_response = "TDS7\t0\n200";
+        reject_combined(-1);
+        mock_response = "TDS8\t0\n1\t2\t0\t3\t0123456789abcdef0123456789abcdef\tSame pilot\t1,234\tunknown\tDifficulty 5\n200";
+        reject_combined(0);
+        mock_response = merged;
+        setup::fetch_replay_board(2,merged_home,"all","no-slowdown",0,"off");
+        if (curl_args.back().find("difficulty=0&page=2")==std::string::npos)
+            throw std::runtime_error("Saturn-only low bucket was changed into Any");
+        setup::fetch_replay_board(1,merged_home,"all","all",-1,"off");
+        if (curl_args.back().find("difficulty=all&page=1")==std::string::npos)
+            throw std::runtime_error("Explicit Any was changed into Standard");
+        mock_response = nullptr;
+        if (!setup::fetch_top_ten(merged_home,"all","on").from_cache)
+            throw std::runtime_error("Lost last genuine merged board cache");
+        std::vector<setup::CompactScore> rows;
+        const std::string compact = "TDC7\n1234\t2\t0\t1\t5\t0\t3\t0\t0123456789abcdef0123456789abcdef\tsaturn\tSame pilot\n"
+                                    "1234\t1\t1\t2\t4\t0\t2\t0\t1123456789abcdef0123456789abcdef\tarcade\tSame pilot\n"
+                                    "600\t1\t1\t3\t4\t1\t0\t0\t-\tarcade\tProvisional\n";
+        if (!setup::read_compact_board(compact, rows,0) || rows.size()!=3 ||
+            rows[0].edition!=BoardEdition::Saturn || rows[0].level!=5 ||
+            rows[1].edition!=BoardEdition::Arcade || rows[1].level!=4 ||
+            rows[0].replay==rows[1].replay || !rows[2].replay.empty() || !rows[2].pending ||
+            setup::read_compact_board("TDC6\n",rows,0) || rows.size()!=3)
+            throw std::runtime_error("In-game merged board lost raw levels/stable replay identity or allowed old-format substitution");
+        if (!setup::read_compact_board("TDC6\n1234\t2\t0\t1\t5\t0\t3\t0\t0123456789abcdef0123456789abcdef\tPilot\n",rows,2) ||
+            rows.size()!=1 || rows.front().edition!=BoardEdition::Saturn)
+            throw std::runtime_error("Legacy Saturn direct board no longer supplies correct replay edition");
         std::string scores = "TDS6\t0\n";
         for (int rank = 1; rank <= 12; ++rank)
             scores += std::to_string(rank) + "\t1\t0\t0123456789abcdef0123456789abcdef\tPilot " +

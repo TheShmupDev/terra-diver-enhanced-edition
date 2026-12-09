@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/desktop/score_notice.h"
+#include "leaderboard_edition.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -11,9 +12,10 @@ struct OnlineRun {
     unsigned ship = 0;
     bool unverified = false;
     unsigned stage = 0; // Zero when unknown or not verified yet.
+    BoardEdition edition = BoardEdition::Unknown;
     std::string title() const { return score.empty() ? pilot : pilot + " - " + score; }
 };
-inline const OnlineRun sample_run{"e3b7d71bafeb6f34aedfb9797fb44730", "Stage 1 sample", "", "ST-V Arcade · 90 seconds"};
+inline const OnlineRun sample_run{"e3b7d71bafeb6f34aedfb9797fb44730", "Stage 1 sample", "", "ST-V Arcade · 90 seconds", {}, 0, false, 1, BoardEdition::Arcade};
 
 struct ReplayBoard {
     std::vector<OnlineRun> runs;
