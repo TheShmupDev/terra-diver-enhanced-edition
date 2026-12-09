@@ -300,24 +300,7 @@ void Wizard::ready_page() {
 
     const bool arcade = *play_edition == Game::Arcade;
     const bool installed = arcade ? has_arcade : has_saturn;
-    const auto key = terra_difficulty::key(arcade);
-    const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
-    const unsigned level = saved ? saved : terra_difficulty::normal;
-    const unsigned reference = arcade ? 4u : 5u;
-    ImGui::Spacing();
-    ImGui::TextUnformatted(tr("Difficulty", "難易度"));
-    ImGui::SameLine(0, 16.f);
-    ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
-                                           : tr("5 · Arcade equivalent", "5：アーケードの標準に相当"));
     constexpr float segment_gap = 4.f;
-    const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
-                  segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);
-    for (unsigned i = 1; i <= terra_difficulty::count; ++i) {
-        if (i > 1) ImGui::SameLine(0, segment_gap);
-        if (play_segment(terra_difficulty::compact_names[i-1], {cell, 38.f}, level == i, i == reference) && i != level)
-            save_preference("game", key, terra_difficulty::compact_names[i-1]);
-    }
-
     ImGui::Spacing();
     ImGui::AlignTextToFramePadding();
     const auto* scoring_label = tr(terra_scoring::label, terra_scoring::label_ja);
@@ -416,6 +399,31 @@ void Wizard::ready_page() {
 }
 
 void Wizard::game_settings_page() {
+    sync_play_edition();
+    if (play_edition) {
+        const bool arcade = *play_edition == Game::Arcade;
+        const auto key = terra_difficulty::key(arcade);
+        const auto saved = terra_difficulty::parse(preferences.get("game", key, ""));
+        const unsigned level = saved ? saved : terra_difficulty::normal;
+        const unsigned reference = arcade ? 4u : 5u;
+        ImGui::TextUnformatted(arcade ? tr("Difficulty · Arcade (ST-V)", "難易度：アーケード版")
+                                     : tr("Difficulty · Sega Saturn", "難易度：セガサターン版"));
+        ImGui::SameLine(0, 16.f);
+        ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
+                                               : tr("5 · Arcade equivalent", "5：アーケードの標準に相当"));
+        constexpr float segment_gap = 4.f;
+        const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
+                      segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);
+        for (unsigned i = 1; i <= terra_difficulty::count; ++i) {
+            if (i > 1) ImGui::SameLine(0, segment_gap);
+            if (play_segment(terra_difficulty::compact_names[i-1], {cell, 38.f}, level == i, i == reference) && i != level)
+                save_preference("game", key, terra_difficulty::compact_names[i-1]);
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+    }
+
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
     if (terra_menu::option_row("Language", language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);

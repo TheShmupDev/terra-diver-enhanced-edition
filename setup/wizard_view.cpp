@@ -254,7 +254,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
     const auto files_label = tr("Files", "ファイル");
-    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Gameplay", "ゲーム設定")},
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Game", "ゲーム")},
                         {Page::Controls, tr("Controls", "操作")}, {Page::Graphics, tr("Graphics", "画面")},
                         {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"}, {Page::Replays, tr("Replays", "リプレイ")},
                         {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::Files, files_label}};

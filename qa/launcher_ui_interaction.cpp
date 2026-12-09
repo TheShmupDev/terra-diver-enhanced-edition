@@ -424,7 +424,7 @@ int main(int argc,char** argv) {
             Wizard profile(window,dst);
             profile.has_saturn=profile.has_arcade=true;
             setup_fixture(profile,jp);
-            click(jp?"ゲーム設定":"Gameplay");
+            click(jp?"ゲーム":"Game");
             req(profile.page==Page::GameSettings,"Gameplay names the actual Reset entry point");
             const char* open=jp?"設定をリセット":"Reset settings";
             const char* cancel=jp?"キャンセル":"Cancel";
@@ -542,14 +542,31 @@ int main(int argc,char** argv) {
                 old.save();
             }
             Wizard profile(window, paths);
-            setup_fixture(profile, jp);
             profile.has_arcade = profile.has_saturn = true;
-            click(jp ? "ゲーム設定" : "Gameplay");
-            req(profile.page == Page::GameSettings, "Gameplay opens normally");
+            profile.show_page(Page::Ready);
+            setup_fixture(profile, jp);
+            click(jp ? "ゲーム" : "Game");
+            req(profile.page == Page::GameSettings, "Game opens normally");
             req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
-                "Gameplay no longer shows the launcher slowdown setting");
+                "Game no longer shows the launcher slowdown setting");
+            auto level_saved = [&](const char* key) { return Preferences(ini).get("game", key, ""); };
+            req(level_saved("arcade_difficulty").empty() && level_saved("saturn_difficulty").empty(),
+                "Opening Game preserves both native difficulty defaults");
+            for (int level = 2; level <= 8; ++level)
+                req(target(std::to_string(level), 0).y == target("1", 0).y, "All eight difficulty choices fit one row");
+            req(logged_text().find(jp ? "4：アーケードの標準" : "4 · Arcade default") != std::string::npos,
+                "Game labels the selected Arcade edition and reference");
+            click("6"); press(ImGuiKey_RightArrow); press(ImGuiKey_Enter);
+            req(level_saved("arcade_difficulty") == "7", "Keyboard selects independent Arcade difficulty");
+            click("##quick-edition"); click(jp ? "セガサターン版" : "Sega Saturn");
+            req(logged_text().find(jp ? "5：アーケードの標準に相当" : "5 · Arcade equivalent") != std::string::npos,
+                "Game updates to Saturn's Arcade-equivalent tip");
+            click("5"); press(ImGuiKey_GamepadDpadRight); press(ImGuiKey_GamepadFaceDown);
+            req(level_saved("saturn_difficulty") == "6" && level_saved("arcade_difficulty") == "7",
+                "Gamepad can change Saturn difficulty without affecting Arcade");
+            click("##quick-edition"); click(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)");
             click(jp ? "プレイ" : "Play");
-            req(profile.page == Page::Ready, "Play is the launcher entry point");
+            req(profile.page == Page::Ready && !byname.count("1"), "Play is the entry point without duplicate difficulty");
             const auto rows = logged_text();
             const auto* original = jp ? "オリジナル" : "Original";
             const auto* none = jp ? "なし" : "None";
@@ -1992,13 +2009,16 @@ int main(int argc,char** argv) {
     req(GImGui->NavId==byname.at("Choose Saturn disc folder").front(),"Must focus selected missing edition");
     click("Play");req(wizard.play_edition==setup::Game::Saturn,"Selection survives Files to Play");
     wizard.has_saturn=true;wait();
-    eight_levels();
+    req(!byname.count("1"), "Play no longer has difficulty segments");
+    click("Game");eight_levels();
+    req(logged_text().find("5 · Arcade equivalent") != std::string::npos, "Saturn equivalence is visible");
     click("5");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Saturn value persisted");
-    click("Arcade (ST-V)");eight_levels();click("6");
+    click("##quick-edition");click("Arcade (ST-V)");eight_levels();click("6");
     press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
+    click("Play");
     auto scoring_selected=[&](const char* label) {
         const auto rect=boxes.at(byname.at(label).front());
         for (auto* list : ImGui::GetDrawData()->CmdLists)

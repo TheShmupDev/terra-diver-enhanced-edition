@@ -28,7 +28,7 @@ Install and open the launcher. On Windows, keep the default **Games** folder or 
 - **Sega Saturn:** Use **Choose Saturn disc folder** for your extracted Japanese Rev A disc with all tracks. You don't need Arcade files.
 - **Optional Ōbu ship:** Use **Choose PlayStation disc** for your Japanese SLPS-01172 ISO, CUE or data BIN. It isn't needed to play.
 
-Select your edition and press the green **Play** button. The **Play** tab lets you choose that edition's difficulty and scoring rules first. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
+Select your edition and press the green **Play** button. Choose **Difficulty** for the selected edition in **Game**, then set scoring and slowdown in **Play**. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
 
 **Language → 日本語** changes the launcher, not the game. Some advanced screens remain in English. In the game, choose **Japanese**, **Raizing English** or **Full English** separately.
 
