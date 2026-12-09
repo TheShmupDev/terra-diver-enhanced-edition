@@ -5,7 +5,7 @@
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 #include "crt_lottes_gl.h"
 #define TERRA_CRT_DESKTOP_GL 1
-static crt::LottesGL crt_lottes_gl;
+static crt::OpenGlCrt crt_lottes_gl;
 static bool crt_gl_active;
 #endif
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
@@ -26,6 +26,8 @@ static void set_crt(int index) {
 #endif
 #if defined(TERRA_CRT_DESKTOP_GL)
     crt_gl_active = false;
+    // Don't retain Royale's full-size float intermediates after switching away.
+    if (active_crt == terra_crt::Royale && index != active_crt) crt_lottes_gl.close();
 #endif
     active_crt = index;
     crt_dirty = true;
@@ -59,8 +61,9 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
 #if defined(TERRA_CRT_DESKTOP_GL)
     const char* gpu_override = SDL_getenv("TERRA_CRT_GPU");
     const bool lite = active_crt == terra_crt::LottesLite;
-    if ((lite || active_crt == terra_crt::Lottes) && (!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
-        crt_lottes_gl.draw(g_ren, g_last->px.data(), g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, lite)) {
+    const bool royale = active_crt == terra_crt::Royale;
+    if ((lite || royale || active_crt == terra_crt::Lottes) && (!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
+        crt_lottes_gl.draw(g_ren, g_last->px.data(), g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, lite, royale, work.y)) {
         if (!crt_gl_active) sat_note("CRT: full-quality %s on OpenGL GPU", crt_names[active_crt]);
         crt_gl_active = true;
         crt_dirty = false;

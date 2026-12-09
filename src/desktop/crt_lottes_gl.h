@@ -3,23 +3,27 @@
 #include <SDL3/SDL_opengl.h>
 #include <cstring>
 #include <cmath>
+#include <new>
+#include <string>
+#include "crt_royale_gl_data.h"
 
 namespace crt {
 // Compatibility OpenGL (SDL desktop renderer). SDL owns both the context and
 // final texture. Never change the window/context, swap, or read back gameplay.
-class LottesGL {
+class OpenGlCrt {
 public:
     bool draw(SDL_Renderer* ren, const Uint32* pixels, int sw, int sh, int w, int h,
-              int x, const SDL_FRect& dest, bool dirty, bool lite = true) {
+              int x, const SDL_FRect& dest, bool dirty, bool lite = true, bool royale = false, int y = 0) {
         const char* driver = SDL_GetRendererName(ren);
-        const unsigned mode = lite ? 1 : 2;
+        const unsigned mode = royale ? 4 : lite ? 1 : 2;
         if (!driver || std::strcmp(driver, "opengl") || (failed_ & mode) || w <= 0 || h <= 0 ||
             sw <= 0 || sh <= 0) return false;
         const int taps = h < 3 * sh ? 8 * int(std::ceil(double(sh) / h)) : 1;
-        if (!lite && taps > 32) return false;
+        if ((!lite || royale) && taps > 32) return false;
         const auto fail = [&] { failed_ |= mode; return false; };
         if (renderer_ && renderer_ != ren) return false;
-        if (out_ && (w != width_ || h != height_)) { SDL_DestroyTexture(out_); out_ = nullptr; }
+        const bool output_changed = !out_ || w != width_ || h != height_;
+        if (out_ && output_changed) { SDL_DestroyTexture(out_); out_ = nullptr; }
         if (!out_) {
             out_ = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
             if (!out_ || !SDL_SetTextureBlendMode(out_, SDL_BLENDMODE_NONE) ||
@@ -32,15 +36,16 @@ public:
             width_ = w; height_ = h;
             dirty = true;
         }
-        if (dirty || rendered_mode_ != mode || sw != source_w_ || sh != source_h_ || x != x_) {
+        if (dirty || rendered_mode_ != mode || sw != source_w_ || sh != source_h_ || x != x_ || (royale && y != y_)) {
             if (!SDL_FlushRenderer(ren)) return fail();
             const auto current = SDL_GL_GetCurrentContext();
             if (!current || SDL_GL_GetCurrentWindow() != SDL_GetRenderWindow(ren) ||
                 (context_ && context_ != current)) return fail();
             context_ = current;
-            const bool starting = !program_ || sw != source_w_ || sh != source_h_ || rendered_mode_ != mode;
-            if (!program_ && !init()) { failed_ = 3; return false; }
-            if (!lite && !full_program_) {
+            const bool starting = output_changed || !program_ || sw != source_w_ || sh != source_h_ || rendered_mode_ != mode ||
+                                  (royale && royale_.key!=std::array<int,6>{sw,sh,w,h,x,y});
+            if (!program_ && !init()) { failed_ = 7; return false; }
+            if (!lite && !royale && !full_program_) {
                 if (!SDL_GL_ExtensionSupported("GL_ARB_texture_float")) return fail();
                 horizontal_program_ = link(full_horizontal);
                 full_program_ = link(full_vertical);
@@ -51,6 +56,10 @@ public:
                 full_phase_ = GetUniformLocation(full_program_, "phase");
                 full_taps_ = GetUniformLocation(full_program_, "taps");
                 if (horizontal_dims_ < 0 || full_dims_ < 0 || full_phase_ < 0 || full_taps_ < 0) return fail();
+            }
+            if (royale && !royale_.passes[0].program) {
+                try { if (!setup_royale()) return fail(); }
+                catch (const std::bad_alloc&) { return fail(); }
             }
             if (starting) for (int n = 0; n < 8 && GetError() != GL_NO_ERROR; ++n) {}
             GLint previous_fbo, previous_program, previous_unit;
@@ -64,15 +73,16 @@ public:
             BindTexture(GL_TEXTURE_2D, source_);
             PixelStorei(GL_UNPACK_ALIGNMENT, 4); PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
             PixelStorei(GL_UNPACK_SKIP_PIXELS, 0); PixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-            if (sw != source_w_ || sh != source_h_) {
-                TexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, sw, sh, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+            if (sw != source_w_ || sh != source_h_ || source_raw_ != royale) {
+                TexImage2D(GL_TEXTURE_2D, 0, royale ? GL_RGBA8 : GL_SRGB8_ALPHA8, sw, sh, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
 
                 TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                source_raw_ = royale;
             }
             if (starting) {
-                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, lite ? GL_LINEAR : GL_NEAREST);
-                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, lite ? GL_LINEAR : GL_NEAREST);
+                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, lite && !royale ? GL_LINEAR : GL_NEAREST);
+                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, lite && !royale ? GL_LINEAR : GL_NEAREST);
             }
             TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, sw, sh, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
             Disable(GL_SCISSOR_TEST); Disable(GL_BLEND); Disable(GL_DEPTH_TEST); Disable(GL_STENCIL_TEST);
@@ -80,43 +90,55 @@ public:
             if (srgb_target_) Disable(GL_FRAMEBUFFER_SRGB_EXT);
             ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
             bool ready = true;
-            if (!lite) {
-                if (w != horizontal_w_ || sh != horizontal_h_) {
-                    BindTexture(GL_TEXTURE_2D, horizontal_);
-                    TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, w, 2 * sh, 0, GL_RGBA, GL_FLOAT, nullptr);
-                    TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                    TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                    TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                    TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                    horizontal_w_ = w; horizontal_h_ = sh;
+            if (royale) {
+                try { ready = draw_royale(sw,sh,w,h,x,y,taps); }
+                catch (const std::bad_alloc&) { ready = false; }
+                // A failed Bright/Compose pass may leave this FBO in MRT
+                // mode. Do not poison subsequent Lottes draws or SDL state.
+                constexpr GLenum final_attachment = GL_COLOR_ATTACHMENT0_EXT;
+                FramebufferTexture2D(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT1_EXT,GL_TEXTURE_2D,0,0);
+                DrawBuffers(1,&final_attachment);
+            } else {
+                if (!lite) {
+                    if (w != horizontal_w_ || sh != horizontal_h_) {
+                        BindTexture(GL_TEXTURE_2D, horizontal_);
+                        TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, w, 2 * sh, 0, GL_RGBA, GL_FLOAT, nullptr);
+                        TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                        TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                        TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                        TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                    source_raw_ = royale;
+                        horizontal_w_ = w; horizontal_h_ = sh;
+                    }
+                    FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, horizontal_, 0);
+                    ready = CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
+                    if (ready) {
+                        BindTexture(GL_TEXTURE_2D, source_);
+                        Viewport(0, 0, w, sh * 2);
+                        UseProgram(horizontal_program_);
+                        Uniform4f(horizontal_dims_, float(sw), float(sh), float(w), float(h));
+                        triangle();
+                        BindTexture(GL_TEXTURE_2D, horizontal_);
+                    }
                 }
-                FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, horizontal_, 0);
-                ready = CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
+                FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, target_, output_, 0);
+                ready = ready && CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
                 if (ready) {
-                    BindTexture(GL_TEXTURE_2D, source_);
-                    Viewport(0, 0, w, sh * 2);
-                    UseProgram(horizontal_program_);
-                    Uniform4f(horizontal_dims_, float(sw), float(sh), float(w), float(h));
+                    Viewport(0, 0, w, h);
+                    UseProgram(lite ? program_ : full_program_);
+                    Uniform4f(lite ? dims_ : full_dims_, float(sw), float(sh), float(w), float(h));
+                    Uniform1f(lite ? phase_ : full_phase_, float((x % 3 + 3) % 3));
+                    if (!lite) Uniform1f(full_taps_, float(taps));
                     triangle();
-                    BindTexture(GL_TEXTURE_2D, horizontal_);
                 }
             }
-            FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, target_, output_, 0);
-            ready = ready && CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
-            if (ready) {
-                Viewport(0, 0, w, h);
-                UseProgram(lite ? program_ : full_program_);
-                Uniform4f(lite ? dims_ : full_dims_, float(sw), float(sh), float(w), float(h));
-                Uniform1f(lite ? phase_ : full_phase_, float((x % 3 + 3) % 3));
-                if (!lite) Uniform1f(full_taps_, float(taps));
-                triangle();
-            }
+            FramebufferTexture2D(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT0_EXT,GL_TEXTURE_2D,0,0);
             UseProgram(GLuint(previous_program));
             BindFramebuffer(GL_FRAMEBUFFER_EXT, GLuint(previous_fbo));
             PopClientAttrib(); PopAttrib();
             active_texture_(GLenum(previous_unit));
             if (!ready || (starting && GetError() != GL_NO_ERROR)) return fail();
-            source_w_ = sw; source_h_ = sh; x_ = x; rendered_mode_ = mode;
+            source_w_ = sw; source_h_ = sh; x_ = x; y_ = y; rendered_mode_ = mode;
         }
         return SDL_RenderTexture(ren, out_, nullptr, &dest) || fail();
     }
@@ -132,6 +154,8 @@ public:
             if (program_ && DeleteProgram) DeleteProgram(program_);
             if (full_program_ && DeleteProgram) DeleteProgram(full_program_);
             if (horizontal_program_ && DeleteProgram) DeleteProgram(horizontal_program_);
+            if (DeleteTextures) DeleteTextures(int(royale_.tex.size()), royale_.tex.data());
+            if (DeleteProgram) for (auto& pass : royale_.passes) if (pass.program) DeleteProgram(pass.program);
         }
         if (out_) SDL_DestroyTexture(out_);
         renderer_ = nullptr;
@@ -142,6 +166,8 @@ public:
         full_program_ = horizontal_program_ = horizontal_ = 0;
         horizontal_w_ = horizontal_h_ = 0;
         failed_ = rendered_mode_ = 0;
+        source_raw_ = false;
+        royale_ = {};
     }
 
 private:
@@ -173,6 +199,7 @@ void main() {
 }
 )GLSL";
 #include "crt_lottes_gl_shader.inc"
+#include "crt_royale_gl.inc"
     void triangle() {
         Begin(GL_TRIANGLES);
         Vertex2f(-1.f, -1.f); Vertex2f(3.f, -1.f); Vertex2f(-1.f, 3.f);
@@ -253,11 +280,11 @@ void main() {
     GLuint program_ = 0, source_ = 0, fbo_ = 0, output_ = 0;
     GLenum target_ = 0;
     GLint dims_ = -1, phase_ = -1;
-    int width_ = 0, height_ = 0, source_w_ = 0, source_h_ = 0, x_ = 0;
+    int width_ = 0, height_ = 0, source_w_ = 0, source_h_ = 0, x_ = 0, y_ = 0;
     GLuint full_program_ = 0, horizontal_program_ = 0, horizontal_ = 0;
     GLint horizontal_dims_ = -1, full_dims_ = -1, full_phase_ = -1, full_taps_ = -1;
     int horizontal_w_ = 0, horizontal_h_ = 0;
     unsigned failed_ = 0, rendered_mode_ = 0;
-    bool srgb_target_ = false;
+    bool srgb_target_ = false, source_raw_ = false;
 };
 } // namespace crt
