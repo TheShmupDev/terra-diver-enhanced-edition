@@ -22,6 +22,7 @@ static std::string menu_help(MenuId id) {
         "Older individual settings were mixed. Using Original until you choose Fixed." :
         std::string(terra_scoring::help) + " Restart to apply.";
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
+    case M_SLOWDOWN: return "Original keeps the game's slowdown. None removes it during combat. Restart to apply.";
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
     case M_DIFFICULTY: return terra_difficulty::pending_level ?
         "Restart to apply. The current run keeps its difficulty." :

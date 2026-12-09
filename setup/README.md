@@ -16,7 +16,7 @@ Choose **Japanese**, **Raizing English**, or **Full English** under **Gameplay**
 
 Browsing **Leaderboards** doesn't require an account. To share future eligible scores and replays, choose **Set up pilot**, enter a name and select **Create pilot and share** in the launcher. No browser or passkey is needed. You can turn **Share scores and replays** off under **Pilot** at any time. New pilots are tied to this launcher profile. Keep a backup; the name alone cannot recover it.
 
-**Reduce input delay**, **Prevent arcade slowdown** and **Enable Ōbu** are shared across the three editions. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
+**Reduce input delay**, **Slowdown** and **Enable Ōbu** are shared across editions. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
 
 ## Build
 

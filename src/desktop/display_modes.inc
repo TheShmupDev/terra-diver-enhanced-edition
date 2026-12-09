@@ -119,11 +119,16 @@ static bool configured_input_delay(const Settings& settings) {
                                             settings.get("display", "early_sprites"),
                                             settings.get("display", "arcade_early_sprites"));
 }
-static void load_gameplay_speed(const Settings& settings) {
-    using namespace terra_replay;
-    const bool configured = terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
+static bool configured_gameplay_speed(const Settings& settings) {
+    return terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
                                                               settings.get("game", "no_slowdown"),
                                                               settings.get("game", "enhanced_no_slowdown"));
+}
+static bool boot_no_slowdown;
+static void load_gameplay_speed(const Settings& settings) {
+    using namespace terra_replay;
+    const bool configured = configured_gameplay_speed(settings);
+    boot_no_slowdown = configured;
     if (mode == Mode::Record) tape.no_slowdown = configured;
     terra_timing::no_slowdown = mode == Mode::Play ? tape.no_slowdown : configured;
 }

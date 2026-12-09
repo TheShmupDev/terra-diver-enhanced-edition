@@ -1,0 +1,66 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -694,5 +694,5 @@
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_RESTART_SAVE_LATER, M_RESTART_SAVE_NOW, M_RESTART_CANCEL, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_RESTART_SAVE_LATER, M_RESTART_SAVE_NOW, M_RESTART_CANCEL, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+@@ -785,4 +785,5 @@
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_SLOWDOWN) return terra_speed_setting::names[i];
+     if (id == M_SCORING_FIXES) return terra_scoring::names[i];
+     if (id == M_RENDERER) return setup::renderer_preference::names[i];
+@@ -811,4 +812,5 @@
+ 
+ static int choice_at(MenuId id) {
++    if (id == M_SLOWDOWN) return configured_gameplay_speed(g_settings);
+     if (id == M_SCORING_FIXES) return terra_scoring::configured(g_settings).fixed;
+     if (id == M_RENDERER) return renderer_choice;
+@@ -875,4 +877,15 @@
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_SLOWDOWN) {
++        if (terra_replay::mode == terra_replay::Mode::Play || (i != 0) == configured_gameplay_speed(g_settings)) return;
++        const auto previous = g_settings.get("game", terra_speed_setting::key);
++        g_settings.set("game", terra_speed_setting::key, i ? "true" : "false");
++        if (!host_settings_save()) {
++            g_settings.set("game", terra_speed_setting::key, previous);
++            host_notify("Could not save Slowdown", "Check write access to the settings file.");
++        }
++        // Applied at boot, never alter the active credit or its replay tape.
++        return;
++    }
+     if (id == M_SCORING_FIXES) { choose_bomb_fixes(i != 0); return; }
+     if (id == M_RENDERER) { save_game_renderer(i); return; }
+@@ -966,4 +979,5 @@
+     case M_MASTER_VOLUME: case M_MUSIC_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return volume_control(id)->label;
+     case M_FAST_SATURN_LOADING: return "Fast Saturn loading";
++    case M_SLOWDOWN: return terra_speed_setting::label;
+     case M_SCORING_FIXES: return terra_scoring::label;
+     case M_SWITCH_EDITION: return roster::arcade ? "Switch to Sega Saturn" : "Switch to Arcade";
+@@ -1020,4 +1034,5 @@
+     return settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION && settings_page != M_WINDOW_SIZE &&
+            (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
++            (terra_replay::mode != terra_replay::Mode::Play && configured_gameplay_speed(g_settings) != boot_no_slowdown) ||
+             terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
+ }
+@@ -1040,6 +1055,8 @@
+         if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
+         if (roster::arcade && enhanced::saturn_bullet_art_available) items.push_back({M_SATURN_BULLETS, Control::Switch});
+-        if (terra_replay::mode != terra_replay::Mode::Play)
++        if (terra_replay::mode != terra_replay::Mode::Play) {
+             items.push_back({M_SCORING_FIXES, Control::Choice});
++            items.push_back({M_SLOWDOWN, Control::Choice});
++        }
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+@@ -1288,5 +1305,5 @@
+     case M_SCORE_BOARD: pause_board_open = true; break;
+     case M_FAST_SATURN_LOADING: set_fast_saturn_loading(!saturn_loading::enabled); break;
+-    case M_SCORING_FIXES: choose_adjacent(id, 1); break;
++    case M_SCORING_FIXES: case M_SLOWDOWN: choose_adjacent(id, 1); break;
+     case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
+     case M_PRACTISE_SETUP: open_practise(); break;

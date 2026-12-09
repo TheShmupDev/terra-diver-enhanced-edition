@@ -458,11 +458,11 @@ void Wizard::game_settings_page() {
     if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
 
     if (has_saturn || has_arcade) {
-        bool no_slowdown = terra_speed_setting::from_settings(preferences.get("game", terra_speed_setting::key, ""),
-                                                             preferences.get("game", "no_slowdown", ""),
-                                                             preferences.get("game", "enhanced_no_slowdown", ""));
-        if (ImGui::Checkbox(terra_speed_setting::label, &no_slowdown))
-            save_preference("game", terra_speed_setting::key, no_slowdown ? "true" : "false");
+        using namespace terra_speed_setting;
+        int slowdown = from_settings(preferences.get("game", key, ""), preferences.get("game", "no_slowdown", ""),
+                                     preferences.get("game", "enhanced_no_slowdown", ""));
+        if (terra_menu::option_row(tr(label, label_ja), slowdown, launcher_japanese ? names_ja : names, tr(help, help_ja)))
+            save_preference("game", key, slowdown ? "true" : "false");
     }
 
     ImGui::SeparatorText(terra_oubu::heading);
