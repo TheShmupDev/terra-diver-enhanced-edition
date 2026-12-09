@@ -23,7 +23,7 @@ bool SDL_PollEvent(SDL_Event* event) {
     unsigned char msg[3];
     while (commands >= 0 && read(commands, msg, sizeof(msg)) == sizeof(msg)) {
         unsigned slot = msg[1], control = msg[2];
-        if (slot > 1) abort();
+        if (slot > 1 && msg[0] != 'm') abort();
         switch (msg[0]) {
         case '+': {
             SDL_VirtualJoystickDesc d;
@@ -58,6 +58,23 @@ bool SDL_PollEvent(SDL_Event* event) {
             SDL_Event display = {0};
             display.type = SDL_EVENT_WINDOW_DISPLAY_CHANGED;
             SDL_PushEvent(&display);
+            break;
+        }
+        case 'm': {
+            // Test-only pointer click at a normalized position in the one game window.
+            int count = 0, w = 0, h = 0;
+            SDL_Window** windows = SDL_GetWindows(&count);
+            if (count > 0 && SDL_GetWindowSize(windows[0], &w, &h)) {
+                SDL_Event click = {0};
+                click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                click.button.windowID = SDL_GetWindowID(windows[0]);
+                click.button.button = SDL_BUTTON_LEFT;
+                click.button.down = true;
+                click.button.x = w * slot / 255.f;
+                click.button.y = h * control / 255.f;
+                SDL_PushEvent(&click);
+            }
+            SDL_free(windows);
             break;
         }
         case 'k': {

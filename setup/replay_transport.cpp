@@ -3,9 +3,9 @@
 #include <memory>
 
 namespace setup {
-HttpReply transfer_http(std::vector<std::string> options, size_t limit) {
+HttpReply transfer_http(std::vector<std::string> options, size_t limit, unsigned timeout_seconds) {
     std::vector<std::string> arguments{system_curl(), "--disable", "--silent", "--proto", "=https",
-        "--connect-timeout", "8", "--max-time", "90", "--max-filesize", std::to_string(limit),
+        "--connect-timeout", "8", "--max-time", std::to_string(timeout_seconds), "--max-filesize", std::to_string(limit),
         "--write-out", "%{http_code}"};
     arguments.insert(arguments.end(), options.begin(), options.end());
     std::vector<const char*> argv;

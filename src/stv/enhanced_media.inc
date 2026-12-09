@@ -1,22 +1,4 @@
-static fs::path imported_bullet_track(const fs::path& cart_directory) {
-    const auto root = cart_directory.parent_path();
-    const auto portable = root / "disc" / "track01.bin";
-    if (fs::is_regular_file(portable)) return portable;
-    // The source importer retains the split-track CUE at its original path.
-    std::ifstream location(root.parent_path() / "disc-location.txt");
-    std::string line;
-    if (!std::getline(location, line)) return {};
-    const auto cue = fs::u8path(line);
-    std::ifstream tracks(cue);
-    while (std::getline(tracks, line)) {
-        std::istringstream record(line);
-        std::string field, file;
-        // CUE paths contain literal backslashes on Windows, including inside quotes.
-        if (record >> field && field == "FILE" && record >> std::quoted(file, '"', '\0'))
-            return cue.parent_path() / fs::u8path(file);
-    }
-    return {};
-}
+#include "media_probe.h"
 
 // The Rev A and JUET shared music cues have identical SCSP tone and sequence
 // banks. The volume at offset four in each 12-byte cue record sets its mix.
@@ -36,13 +18,8 @@ void stv_media(bool music, bool bullets) {
     // The verified split-track Rev A image stores PREB_DAT.BIN at sector 3624.
     // Its common weapon and enemy-shot sprite directories are reused by later
     // stages. Read the original texture records, including raw and packed art.
-    std::ifstream track(enhanced_data_track, std::ios::binary);
-    std::vector<uint8_t> pack(523528);
-    for (size_t at = 0; track && at < pack.size(); at += 2048) {
-        track.seekg((3624 + at / 2048) * 2352 + 16);
-        track.read(reinterpret_cast<char*>(pack.data() + at), std::min<size_t>(2048, pack.size() - at));
-    }
-    enhanced::saturn_bullet_art_available = track && sh2_crc32(pack.data(), pack.size()) == 0xee8c6c8b;
+    std::vector<uint8_t> pack;
+    enhanced::saturn_bullet_art_available = terra_stv_media::read_rev_a_bullets(enhanced_data_track, pack);
     if (!bullets) return;
     if (!enhanced::saturn_bullet_art_available) {
         sat_note("Saturn bullet graphics need the imported Rev A data track. Using ST-V graphics.");

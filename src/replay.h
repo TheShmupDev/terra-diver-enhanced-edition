@@ -289,8 +289,10 @@ inline void observe_score(uint32_t field, uint16_t scene, uint32_t points, uint8
     }
 }
 
+// Watching from the pause board abandons this credit rather than queuing it on shutdown.
+inline bool abandon_score_on_exit = false;
 inline void finish_recording() {
     if (score_queue.empty()) write(destination, tape);
-    else queue_score(tape.fields, true);
+    else if (!abandon_score_on_exit) queue_score(tape.fields, true);
 }
 }
