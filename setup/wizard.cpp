@@ -391,8 +391,6 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (!game_process) {
         if (!output_ready)
             error_message = "Could not apply the output resolution. Try again or select Native in Graphics.";
-        else if (!renderer_ready)
-            error_message = "Could not apply the renderer choice. Try again or select Auto in Graphics.";
         else
             error_message = tr("Cannot start the game. Reinstall Terra Diver Enhanced Edition.", "ゲームを起動できません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
