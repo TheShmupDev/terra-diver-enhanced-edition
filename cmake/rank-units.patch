@@ -1,50 +1,50 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -679,5 +679,5 @@
+@@ -680,5 +680,5 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND };
-+enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_RANK_UNITS };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND };
  #include "stv/enhanced_options.h"
  #include <bitset>
-@@ -724,4 +724,5 @@
+@@ -727,4 +727,5 @@
      if (id == M_RANK_LOCATION) return terra_rank::location_names[i];
      if (id == M_RANK) return rank_names[i];
 +    if (id == M_RANK_UNITS) return terra_rank::units_names[i];
-     if (id == M_CRT) return crt_names[i];
+     if (id == M_CRT) return terra_crt::menu_names[i];
      if (id == M_PICTURE_SCALE) return terra_picture::names[i];
-@@ -741,4 +742,5 @@
+@@ -746,4 +747,5 @@
      if (id == M_RANK_LOCATION) return int(rank_location);
      if (id == M_RANK) return int(rank_display);
 +    if (id == M_RANK_UNITS) return int(rank_units);
-     if (id == M_CRT) return active_crt;
+     if (id == M_CRT) return terra_crt::menu_index(static_cast<terra_crt::Choice>(active_crt));
      if (id == M_PICTURE_SCALE) return picture_scale;
-@@ -772,4 +774,5 @@
+@@ -781,4 +783,5 @@
      if (id == M_RANK_LOCATION) { set_rank_location(i); return; }
      if (id == M_RANK) { set_rank_display(i); return; }
 +    if (id == M_RANK_UNITS) { set_rank_units(i); return; }
      if (id == M_CRT) {
-         set_crt(i);
-@@ -836,4 +839,5 @@
+         set_crt(terra_crt::menu_order[i]);
+@@ -845,4 +848,5 @@
      case M_RANK: return "Rank HUD";
      case M_RANK_LOCATION: return "Rank HUD position";
 +    case M_RANK_UNITS: return "Rank units";
      case M_OUBU: return terra_oubu::label;
      case M_LANGUAGE: return "Game language";
-@@ -883,5 +887,5 @@
+@@ -892,5 +896,5 @@
          items.push_back({M_EARLY_SPRITES, Control::Switch});
      } else if (settings_page == M_HUD) {
 -        items = {{M_RANK, Control::Choice}, {M_RANK_LOCATION, Control::Choice},
 +        items = {{M_RANK, Control::Choice}, {M_RANK_UNITS, Control::Choice}, {M_RANK_LOCATION, Control::Choice},
-                  {M_NEXT_EXTEND, Control::Switch}, {M_HITBOXES, Control::Switch}};
+                  {M_NEXT_EXTEND, Control::Choice}, {M_HITBOXES, Control::Choice}};
      } else if (settings_page == M_SOUND) {
-@@ -1089,5 +1093,5 @@
+@@ -1110,5 +1114,5 @@
          break;
      case M_QUIT: menu_quit(false); break;
 -    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
-+    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_RANK_UNITS: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
      case M_OUBU: set_oubu(!roster::enabled); break;
-     case M_NEXT_EXTEND: set_next_extend(!g_settings.flag("display", "next_extend")); break;
+     case M_NEXT_EXTEND: choose(id, choice_at(id) + 1); break;
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -44,4 +44,5 @@
@@ -53,7 +53,7 @@
 +rank_units = percentage
  rank_hud_location = bottom-left
  next_extend = false
-@@ -148,4 +149,5 @@
+@@ -149,4 +150,5 @@
      {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
      {"language", {"japanese", "raizing", "english"}},
 +    {"rank_units", {"absolute", "percentage"}},
