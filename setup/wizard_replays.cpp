@@ -153,7 +153,6 @@ void Wizard::poll_replay_transfer() {
 
 void Wizard::replays_page() {
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
-    if (button("Online leaderboard", true)) show_page(Page::OnlineReplays);
     if (has_arcade || has_saturn)
         body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     if (has_arcade && button("Record Arcade", true)) record_game(Game::Arcade);

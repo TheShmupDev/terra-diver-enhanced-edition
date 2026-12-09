@@ -494,6 +494,51 @@ int main(int argc,char** argv) {
         verify_settings_reset();
         return 0;
     }
+    if (SDL_getenv("TERRA_REPLAYS_NAV_ONLY")) {
+        using namespace setup;
+        for(bool jp : {false,true}) {
+            const auto dst=make_profile(jp?"replay-navigation-ja":"replay-navigation-en");
+            Wizard profile(window,dst);
+            profile.has_arcade=profile.has_saturn=true;
+            setup_fixture(profile,jp);
+            const auto replay=dst.home/"replays"/"navigation-fixture"/"navigation-fixture.tdr";
+            fs::create_directories(replay.parent_path());
+            terra_replay::Tape tape;tape.fields=60;terra_replay::write(replay,tape);
+            profile.save_score_choice(true,"QA Pilot");
+            click(jp?"リプレイ":"Replays");
+            req(profile.page==Page::Replays && !byname.count("Online leaderboard"),"No duplicate board button or focus target");
+            req(byname.count("Record Arcade") && byname.count("Record Saturn") &&
+                byname.count("Import replay...") && byname.count("Import copied link"),
+                "Both fresh record options and both import options remain");
+            req(std::find(profile.replay_library.begin(),profile.replay_library.end(),replay)!=profile.replay_library.end(),
+                "Local replay library is loaded as before");
+            profile.selected_replay=replay;wait();
+            for(int n=0;n<6 && !byname.count("Share & copy link");++n) {
+                const auto centre=content_window()->InnerRect.GetCenter();
+                frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,-1);});
+                wait();
+            }
+            req(byname.count("Play replay") && byname.count("Export replay...") && byname.count("Share & copy link"),
+                "An existing recording can still play, export and share");
+            ImGui::SetScrollY(content_window(),0.f);wait();
+            const auto first=focus_in("Record Arcade",content_window());
+            press(ImGuiKey_GamepadDpadDown);
+            req(GImGui->NavId!=first && GImGui->NavId==byname.at("Record Saturn").front(),
+                "Controller travels directly between the two record actions");
+            // Keyboard navigation starts on real controls without a ghost board action.
+            focus_in("Record Arcade",content_window());press(ImGuiKey_Tab);
+            req(GImGui->NavId==byname.at("Record Saturn").front(),"Tab goes to the visible next replay action");
+            press(ImGuiKey_GamepadR1);
+            req(profile.page==Page::Leaderboards && byname.count("Full leaderboard"),
+                "Dedicated Leaderboards and its full online board still work");
+            click("Full leaderboard");
+            req(profile.page==Page::OnlineReplays && profile.return_page==Page::Leaderboards,
+                "Only the separate, existing Leaderboards route opens the online board");
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS Replays record/library, no duplicate focus target, keyboard/controller and dedicated leaderboard.\n";
+        return 0;
+    }
     auto verify_update_prompt=[&] {
         using State=setup::LauncherUpdate::State;
         auto capture_bounds=[&](const char* action) -> const ImRect& {
