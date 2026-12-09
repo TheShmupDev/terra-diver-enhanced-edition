@@ -175,9 +175,11 @@ void Wizard::draw(SDL_Texture* logo) {
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
-    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::GameSettings, tr("Gameplay", "ゲーム設定")}, {Page::Controls, tr("Controls", "操作")},
-                            {Page::Graphics, tr("Graphics", "画面")}, {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"},
-                            {Page::Replays, tr("Replays", "リプレイ")}, {Page::Files, tr("Files", "ファイル")}};
+    const auto files_label = tr("Files", "ファイル");
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Gameplay", "ゲーム設定")},
+                        {Page::Controls, tr("Controls", "操作")}, {Page::Graphics, tr("Graphics", "画面")},
+                        {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"}, {Page::Replays, tr("Replays", "リプレイ")},
+                        {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::Files, files_label}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
         if (playable || tab.page == Page::Files || tab.page == Page::Replays || tab.page == Page::Leaderboards)
@@ -198,8 +200,10 @@ void Wizard::draw(SDL_Texture* logo) {
     for (const auto &tab : tabs) {
         if (first_setup || entry) break;
         if (std::find(available.begin(), available.end(), tab.page) == available.end()) continue;
-        const float button_width = ImGui::CalcTextSize(tab.label).x + 2 * ImGui::GetStyle().FramePadding.x;
-        if (!first && ImGui::GetItemRectMax().x + 2 + button_width <= viewport->WorkPos.x + viewport->WorkSize.x - margin)
+        const auto tab_width = [&](const char* label) { return ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x; };
+        // Move the pair together if the navigation wraps in a narrow window.
+        const float width = tab_width(tab.label) + (tab.page == Page::Leaderboards ? 2 + tab_width(files_label) : 0);
+        if (!first && ImGui::GetItemRectMax().x + 2 + width <= viewport->WorkPos.x + viewport->WorkSize.x - margin)
             ImGui::SameLine();
         first = false;
         const bool selected = page == tab.page || (tab.page == return_page && (page == Page::OnlineReplays || page == Page::Pilot));

@@ -94,6 +94,45 @@ int main(int argc,char** argv) {
         req(SDL_SaveBMP(pixels, (path/(std::string(stem)+".bmp")).string().c_str()), "Save launcher screenshot");
         SDL_DestroySurface(pixels);
     };
+    auto verify_tab_order=[&] {
+        // Keep a private unresolved request so tab activation makes no network call.
+        std::promise<setup::ReplayBoard> offline_board;
+        wizard.top_tens[0].request=offline_board.get_future();
+        for (bool japanese : {false,true}) {
+            wizard.launcher_japanese=japanese;wait();
+            const char* board=japanese ? "ランキング" : "Leaderboards";
+            const char* files=japanese ? "ファイル" : "Files";
+            const auto& left=boxes.at(byname.at(board).front());
+            const auto& right=boxes.at(byname.at(files).front());
+            req(left.Min.y==right.Min.y && right.Min.x-left.Max.x>=0 && right.Min.x-left.Max.x<=3,
+                "Leaderboards immediately left of Files");
+            screenshot(japanese ? "navigation-tabs-ja" : "navigation-tabs-en");
+            click(board);
+            req(wizard.page==setup::Page::Leaderboards,"Leaderboard tab reachable by mouse");
+            press(ImGuiKey_GamepadR1);
+            req(wizard.page==setup::Page::Files,"Right shoulder moves from Leaderboards to Files");
+            press(ImGuiKey_GamepadL1);
+            req(wizard.page==setup::Page::Leaderboards,"Left shoulder moves from Files to Leaderboards");
+            // Give the visible Files tab keyboard focus, without changing the page.
+            auto* nav=ImGui::FindWindowByName("###setup");
+            ImGui::FocusWindow(nav);
+            auto id=byname.at(files).front();
+            auto rect=boxes.at(id);
+            rect.Translate({-nav->Pos.x,-nav->Pos.y});
+            ImGui::SetNavID(id, ImGuiNavLayer_Main, nav->NavRootFocusScopeId, rect);
+            ImGui::SetNavCursorVisible(true);
+            press(ImGuiKey_Enter);
+            req(wizard.page==setup::Page::Files,"Keyboard activates Files next to Leaderboards");
+            click(japanese ? "プレイ" : "Play");
+        }
+        wizard.launcher_japanese=false;wait();
+    };
+    if (ww/scale<700) {
+        wizard.has_arcade=true;wizard.show_page(setup::Page::Ready);wait();
+        verify_tab_order();
+        std::cout<<"PASS EN/JA wrapped navigation and tab activation.\n";
+        return 0;
+    }
     for (bool japanese : {false,true}) {
         wizard.launcher_japanese=japanese;
         wizard.show_page(setup::Page::Files);
@@ -177,7 +216,7 @@ int main(int argc,char** argv) {
     click("アーケード版（ST-V）");
     scoring_above_launch("ボムの得点修正","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
-    wizard.launcher_japanese=false;wait();
+    verify_tab_order();
     click(std::string("What's new · ")+terra_version);
     req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");
     std::cout<<"PASS independent difficulties; missing-edition focus; no incidental launch; shared hitboxes/extend/scoring; stable CRT IDs; release notes.\n";
