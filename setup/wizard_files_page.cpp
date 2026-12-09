@@ -20,6 +20,57 @@ void Wizard::transfer_progress() {
     ImGui::EndDisabled();
 }
 
+void Wizard::cancel_saturn_badge_check() {
+    if (!saturn_badge_check.valid()) return;
+    saturn_badge_progress.cancel = true;
+    saturn_badge_checked = saturn_verified;
+}
+
+void Wizard::refresh_file_badges(Uint64 now) {
+    using namespace std::chrono_literals;
+    if (now >= files_badges_checked) {
+        files_badges_checked = now + 250;
+        const auto arcade_now = arcade::installed_stamp(files.home / "stv");
+        if (arcade_now != arcade_badge_stamp) {
+            arcade_badge_stamp = arcade_now;
+            arcade_verified = arcade_now && arcade::verified(files.home / "stv") &&
+                arcade::installed_stamp(files.home / "stv") == arcade_now;
+        }
+        const auto saturn_now = disc::installed_stamp(files.home / "disc");
+        if (saturn_now != saturn_badge_stamp) {
+            cancel_saturn_badge_check();
+            saturn_badge_stamp = saturn_now;
+            saturn_verified = saturn_badge_checked = false;
+        }
+        // The three extracted ship files are small and already content-checked.
+        oubu_verified = ps_disc::installed(files.home / "ps1-oubu");
+    }
+    if (saturn_badge_check.valid() &&
+        saturn_badge_check.wait_for(0ms) == std::future_status::ready) {
+        const auto checked = saturn_badge_check.get();
+        if (!saturn_badge_progress.cancel && saturn_badge_stamp == checked.stamp)
+            saturn_verified = checked.verified && disc::installed_stamp(files.home / "disc") == checked.stamp;
+    }
+    if (saturn_badge_stamp && !saturn_badge_checked && !saturn_badge_check.valid()) {
+        saturn_badge_checked = true;
+        saturn_badge_progress.cancel = false;
+        saturn_badge_progress.begin_bytes(0);
+        try {
+            saturn_badge_check = std::async(std::launch::async, [this, stamp = *saturn_badge_stamp] {
+                try {
+                    const auto path = files.home / "disc";
+                    const bool valid = disc::verified(path, saturn_badge_progress) && disc::installed_stamp(path) == stamp;
+                    return SaturnBadgeResult{stamp, valid};
+                } catch (const std::exception&) {
+                    return SaturnBadgeResult{stamp, false};
+                }
+            });
+        } catch (const std::system_error&) {
+            // A manual import still validates media if the background check cannot start.
+        }
+    }
+}
+
 void Wizard::files_page() {
     // A rejected picker selection must be visible even when the page scrolls.
     if (!error_message.empty()) body_text(error_message, error_color);
@@ -28,6 +79,7 @@ void Wizard::files_page() {
         transfer_progress();
         return;
     }
+    refresh_file_badges();
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
     if (fresh) {
@@ -51,12 +103,8 @@ void Wizard::files_page() {
     };
     auto arcade_action = [&] {
         focus_route(Game::Arcade);
-        auto present = [](const fs::path& path) {
-            std::error_code ec;
-            return !path.empty() && fs::is_regular_file(path, ec);
-        };
-        const bool needs_bios = !arcade_verified && !present(arcade_files.bios);
-        const bool needs_game = !arcade_verified && !present(arcade_files.game);
+        const bool needs_bios = !arcade_verified && !arcade_files.bios_verified();
+        const bool needs_game = !arcade_verified && !arcade_files.game_verified();
         if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42, !needs_bios))
             browse(true, FileDialog::ArcadeBiosZip);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
@@ -77,12 +125,16 @@ void Wizard::files_page() {
     };
     auto saturn_action = [&] {
         focus_route(Game::Saturn);
-        if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"), fresh, 42))
+        if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"),
+                                   fresh && !saturn_verified, 42, saturn_verified))
             browse(false, FileDialog::SaturnFolder);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
             ImGui::SetTooltip("%s", tr("Choose the Japanese Rev A disc folder. No Arcade files needed.",
                                        "日本版 Rev A のディスクフォルダーを選びます。アーケード版のデータは不要です。"));
-        if (has_saturn) body_text(tr("Ready to play.", "遊べます。"), accent);
+        if (saturn_verified) body_text(tr("Ready to play.", "遊べます。"), accent);
+        else if (saturn_badge_check.valid()) body_text(tr("Checking imported disc…", "ディスクを確認中…"), muted);
+        else if (saturn_badge_stamp || has_saturn)
+            body_text(tr("Disc files could not be verified. Choose the folder again.", "確認できません。フォルダーを選び直してください。"), error_color);
     };
 
     // Align the main routes; the scrollable page stacks them on narrow windows.
@@ -108,7 +160,7 @@ void Wizard::files_page() {
     ImGui::Dummy({0.f, 12.f});
     ImGui::SeparatorText(tr("Ōbu (optional)", "Ōbu（任意）"));
     if (terra_launcher::action(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"),
-                               false, 36, has_oubu, std::min(360.f, ImGui::GetContentRegionAvail().x)))
+                               false, 36, oubu_verified, std::min(360.f, ImGui::GetContentRegionAvail().x)))
         browse(true, FileDialog::PlayStationDisc);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
         ImGui::SetTooltip("%s", tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",

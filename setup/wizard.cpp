@@ -36,7 +36,10 @@ Paths setup_paths() {
 void Wizard::refresh_games() {
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
-    if (!has_arcade) arcade_verified = false;
+    if (!has_arcade) {
+        arcade_verified = false;
+        arcade_badge_stamp.reset();
+    }
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
@@ -110,6 +113,8 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
 }
 
 Wizard::~Wizard() {
+    cancel_saturn_badge_check();
+    if (saturn_badge_check.valid()) saturn_badge_check.wait();
     if (score_upload.valid()) score_upload.wait();
     std::error_code ignored_notice;
     fs::remove(game_notice_file, ignored_notice);
@@ -149,6 +154,7 @@ void Wizard::use_controller(SDL_JoystickID id) {
 void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
+    if (page == Page::Files && next_page != Page::Files) cancel_saturn_badge_check();
     page = next_page;
     feedback.clear();
     error_message.clear();
@@ -157,7 +163,7 @@ void Wizard::show_page(Page next_page) {
         load_choices();
     }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
-    if (page == Page::Files) arcade_verified = has_arcade && arcade::verified(files.home / "stv");
+    if (page == Page::Files) files_badges_checked = 0;
     if (page == Page::Leaderboards) refresh_top_ten();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;
@@ -315,6 +321,7 @@ bool Wizard::poll_running_game() {
 }
 
 void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record, bool enhanced) {
+    cancel_saturn_badge_check();
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {

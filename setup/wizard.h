@@ -129,7 +129,18 @@ struct Wizard {
     std::string pending_watch_id;
     void poll_replay_transfer();
     arcade::Files arcade_files;
-    bool arcade_verified = false;
+    bool arcade_verified = false, saturn_verified = false, oubu_verified = false;
+    bool saturn_badge_checked = false;
+    std::optional<media::LibraryStamp> arcade_badge_stamp, saturn_badge_stamp;
+    struct SaturnBadgeResult {
+        media::LibraryStamp stamp;
+        bool verified;
+    };
+    disc::Progress saturn_badge_progress;
+    std::future<SaturnBadgeResult> saturn_badge_check;
+    Uint64 files_badges_checked = 0;
+    void refresh_file_badges(Uint64 now = SDL_GetTicks());
+    void cancel_saturn_badge_check();
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
     bool has_saturn = false, has_arcade = false, has_oubu = false;

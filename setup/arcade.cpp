@@ -134,10 +134,19 @@ void verify_zip(const fs::path &path, arcade::ZipKind kind) {
 }
 
 }
+static setup::media::FileStamp stamped_zip(const fs::path& path, arcade::ZipKind kind) {
+    const auto before = setup::media::stamp(path);
+    verify_zip(path, kind);
+    if (!before || setup::media::stamp(path) != before)
+        throw std::runtime_error("The ZIP changed during verification. Choose it again.");
+    return *before;
+}
+
 void arcade::Files::select(const fs::path &source, ZipKind kind) {
     if (!fs::exists(source)) throw std::runtime_error("Location not found.");
     const bool selected_folder = fs::is_directory(source);
     const auto selected_name = lower(source.filename().u8string());
+    std::optional<setup::media::FileStamp> explicit_stamp;
     if (kind == ZipKind::Bios && selected_name != "stvbios.zip")
         throw std::runtime_error("Choose stvbios.zip (Japanese ST-V BIOS).");
     if (kind == ZipKind::Game && selected_name != "sokyugrt.zip")
@@ -146,7 +155,7 @@ void arcade::Files::select(const fs::path &source, ZipKind kind) {
         if (!fs::is_regular_file(source) || (selected_name != "sokyugrt.zip" && selected_name != "stvbios.zip"))
             throw std::runtime_error("Choose sokyugrt.zip (game ROM) or stvbios.zip (Japanese BIOS).");
         kind = selected_name == "stvbios.zip" ? ZipKind::Bios : ZipKind::Game;
-        verify_zip(source, kind);
+        explicit_stamp = stamped_zip(source, kind);
     } else if (arcade::installed(source)) {
         prepared = source;
         return;
@@ -156,8 +165,8 @@ void arcade::Files::select(const fs::path &source, ZipKind kind) {
     // report a sibling as selected, until the sibling passes full validation.
     auto selected = *this;
     selected.prepared.clear();
-    if (kind == ZipKind::Bios) selected.bios = source;
-    if (kind == ZipKind::Game) selected.game = source;
+    if (kind == ZipKind::Bios) { selected.bios = source; selected.bios_stamp = explicit_stamp; }
+    if (kind == ZipKind::Game) { selected.game = source; selected.game_stamp = explicit_stamp; }
     if (!selected.complete()) {
         auto folder = selected_folder ? source : source.parent_path();
         if (folder.empty()) folder = ".";
@@ -171,8 +180,9 @@ void arcade::Files::select(const fs::path &source, ZipKind kind) {
             std::error_code status;
             if (!slot.empty() || !it->is_regular_file(status)) continue;
             try {
-                verify_zip(it->path(), sibling);
+                const auto verified = stamped_zip(it->path(), sibling);
                 slot = it->path();
+                (sibling == ZipKind::Bios ? selected.bios_stamp : selected.game_stamp) = verified;
             } catch (const std::runtime_error &) {
                 // A wrong-region, renamed or damaged sibling is not selected.
             }
@@ -188,6 +198,15 @@ bool arcade::installed(const fs::path &folder) {
     for (const auto &im : images)
         if (fs::file_size(folder / im.name, ec) != im.size || ec) return false;
     return true;
+}
+std::optional<setup::media::LibraryStamp> arcade::installed_stamp(const fs::path& library) {
+    setup::media::LibraryStamp files;
+    for (const auto& im : images) {
+        const auto s = setup::media::stamp(library / im.name);
+        if (!s || s->first != im.size) return {};
+        files.push_back(*s);
+    }
+    return files;
 }
 bool arcade::verified(const fs::path &folder) {
     if (!installed(folder)) return false;

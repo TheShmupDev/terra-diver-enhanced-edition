@@ -182,6 +182,30 @@ bool disc::installed(const fs::path &library) {
     std::ifstream in(library / "game.cue", std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(in), {}) == cue;
 }
+std::optional<setup::media::LibraryStamp> disc::installed_stamp(const fs::path& library) {
+    setup::media::LibraryStamp files;
+    for (const auto& track : tracks) {
+        const auto s = setup::media::stamp(library / name(track.number));
+        if (!s || s->first != track.size) return {};
+        files.push_back(*s);
+    }
+    const auto cue = setup::media::stamp(library / "game.cue");
+    if (!cue) return {};
+    files.push_back(*cue);
+    return files;
+}
+
+bool disc::verified(const fs::path& library, Progress& progress) {
+    if (!installed(library)) return false;
+    try {
+        for (const auto& track : tracks)
+            if (file_sha1(library / name(track.number), progress) != track.sha1) return false;
+    } catch (const std::runtime_error&) {
+        return false;
+    }
+    return !progress.cancel.load();
+}
+
 void disc::import(const fs::path &selected, const fs::path &library, Progress &progress) {
     fs::path source = selected;
     if (!fs::exists(source))

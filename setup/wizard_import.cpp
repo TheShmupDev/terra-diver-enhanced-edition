@@ -94,6 +94,7 @@ void Wizard::start_import(std::string path, std::optional<Game> edition,
         error_message = launcher_japanese ? std::string("取り込みを開始できません。ファイルを確認してください。\n") + e.what() : e.what();
         return;
     }
+    cancel_saturn_badge_check();
     progress.cancel = false;
     progress.tracks = 0;
     progress.begin_bytes(0);
@@ -146,10 +147,16 @@ void Wizard::poll_import() {
         const auto &failure = result.failure;
         if (!progress.cancel && result.selection) arcade_files = std::move(*result.selection);
         refresh_games();
+        files_badges_checked = 0;
         if (result.installed) {
             if (importing == Game::Arcade) {
                 arcade_files = {};
-                arcade_verified = true;
+                arcade_badge_stamp = arcade::installed_stamp(files.home / "stv");
+                arcade_verified = arcade_badge_stamp.has_value();
+            }
+            if (importing == Game::Saturn) {
+                saturn_badge_stamp = disc::installed_stamp(files.home / "disc");
+                saturn_verified = saturn_badge_checked = saturn_badge_stamp.has_value();
             }
             if (importing != Game::PlayStation) {
                 try {

@@ -356,7 +356,8 @@ int main(int argc,char** argv) {
         wizard.launcher_japanese=false;wait();
         std::cout<<"PASS localized startup/late update controls, safe Enter/Esc/controller Back, official notes link and large green action.\n";
     };
-    verify_update_prompt();
+    const bool badge_test = SDL_getenv("TERRA_FILE_BADGES_ONLY") != nullptr;
+    if (!badge_test) verify_update_prompt();
     if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
     const auto scroll_to=[&](const char* label) {
         auto reachable=[&] {
@@ -568,8 +569,96 @@ int main(int argc,char** argv) {
         click("Files");simple_files(false);
         std::cout<<"PASS Files-first unnamed Pilot; typed name, pending, offline, duplicate, exact retry, no retroactive upload and existing link routes.\n";
     };
-    verify_first_run();
+    if (!badge_test) verify_first_run();
     if (SDL_getenv("TERRA_PILOT_FLOW_ONLY")) return 0;
+    if (badge_test) {
+        using namespace setup;
+        req(argc==10,"File badges fixture expects the four read-only game inputs");
+        setup_fixture(wizard,false);
+        wizard.show_page(Page::Files);wait();
+        const char* en[]={"Choose BIOS ZIP","Choose Arcade Game ZIP","Choose Saturn disc folder","Choose PlayStation disc"};
+        const char* ja[]={"BIOSのZIPを選ぶ","アーケードゲームのZIPを選ぶ","サターン版のディスクフォルダーを選ぶ","PlayStation版のディスクを選ぶ"};
+        auto tick=[&](int i,bool expected,bool japanese=false) {
+            const auto label=(japanese?ja:en)[i];
+            scroll_to(label);
+            req(!disabled(label) && has_tick(label)==expected,"Badge state and picker usability match the actual verification");
+        };
+        auto import=[&](const fs::path& source,Game which,bool good,arcade::ZipKind kind=arcade::ZipKind::Auto) {
+            wizard.start_import(source.u8string(),which,kind);
+            req(wizard.import_job.valid(),"Import starts using the existing picker path");
+            wait();
+            const auto pending=logged_text();
+            req(!byname.count(en[0]) && !byname.count(en[1]) && !byname.count(en[2]) &&
+                !byname.count(en[3]) && (pending.find("Importing")!=std::string::npos ||
+                pending.find("Checking")!=std::string::npos),
+                "Pending import shows progress, not a misleading checkmark");
+            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(50);
+            while (wizard.import_job.valid() && std::chrono::steady_clock::now()<deadline) {
+                wizard.poll_import();std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            req(!wizard.import_job.valid() && wizard.error_message.empty()==good && wizard.page==Page::Files,
+                "Import success or actionable failure is shown on Files");
+            ImGui::SetScrollY(content_window(),0.f);wait();
+        };
+        for(int i=0;i<4;++i)tick(i,false);
+        const auto bad=path/"bad-input";
+        fs::create_directory(bad);
+        std::ofstream(bad/"bad.iso")<<"not a disc";
+        std::ofstream(bad/"stvbios.zip")<<"not a ZIP";
+        import(bad,Game::Saturn,false);tick(2,false);
+        import(bad/"bad.iso",Game::PlayStation,false);tick(3,false);
+        import(bad/"stvbios.zip",Game::Arcade,false,arcade::ZipKind::Bios);tick(0,false);tick(1,false);
+        import(fs::u8path(argv[5]),Game::Arcade,true,arcade::ZipKind::Game);tick(0,true);tick(1,true);
+        import(fs::u8path(argv[7]),Game::Saturn,true);tick(2,true);tick(3,false);
+        import(fs::u8path(argv[9]),Game::PlayStation,true);tick(3,true);
+        import(bad/"bad.iso",Game::PlayStation,false);tick(3,true); // An intact earlier import stays valid.
+        import(bad,Game::Saturn,false);tick(2,true);
+
+        for (bool japanese : {false,true}) {
+            wizard.launcher_japanese=japanese;wizard.show_page(Page::Files);
+            ImGui::SetScrollY(content_window(),0.f);wait();
+            const FileDialog pickups[]={FileDialog::ArcadeBiosZip,FileDialog::ArcadeGameZip,FileDialog::SaturnFolder,FileDialog::PlayStationDisc};
+            for (int i=0;i<4;++i) {
+                tick(i,true,japanese);
+                wizard.pad_mode=true;wizard.browse_folder=path;
+                click((japanese?ja:en)[i]);
+                req(wizard.choosing_path && wizard.file_dialog==pickups[i],
+                    "A checked action keeps its existing, correctly typed picker");
+                wizard.close_picker();wizard.pad_mode=false;wait();
+            }
+            screenshot(japanese?"validated-four-ja":"validated-four-en");
+        }
+        wizard.launcher_japanese=false;wait();
+        // Reopening an existing library rechecks it asynchronously; a merely
+        // same-size replacement should never earn the green tick.
+        auto bytes=[&](const fs::path& where,bool restore,char prior=0) {
+            std::fstream file(where,std::ios::binary|std::ios::in|std::ios::out);
+            char value=0;file.get(value);req(file.good(),"Fixture data byte exists");
+            file.seekp(0);file.put(restore?prior:static_cast<char>(value^0x40));file.close();
+            fs::last_write_time(where,fs::last_write_time(where)+std::chrono::seconds(2));
+            return value;
+        };
+        auto check_now=[&] { wizard.files_badges_checked=0;wizard.refresh_file_badges();wait(); };
+        auto await_saturn=[&] {
+            if (wizard.saturn_badge_check.valid()) wizard.saturn_badge_check.wait();
+            check_now();
+        };
+        const auto track=path/"disc"/"track01.bin";
+        const auto original=bytes(track,false);
+        check_now();tick(2,false);
+        await_saturn();tick(2,false);
+        bytes(track,true,original);
+        check_now();await_saturn();tick(2,true);
+        const auto ship=path/"ps1-oubu"/"oubu.bin";
+        const auto donor=bytes(ship,false);
+        check_now();tick(3,false);
+        bytes(ship,true,donor);
+        check_now();tick(3,true);
+        fs::rename(ship,path/"removed-oubu.bin");check_now();tick(3,false);tick(2,true);
+        fs::rename(track,path/"removed-track01.bin");check_now();tick(2,false);
+        std::cout<<"PASS real four imports, pending/invalid state, available pickers EN/JA, same-size corruption, revalidation and removal.\n";
+        return 0;
+    }
     if (argc>=9) {
         const bool saturn_first=std::string_view(argv[8])=="saturn-first";
         using setup::Game;
@@ -1035,6 +1124,7 @@ int main(int argc,char** argv) {
         std::ofstream(bios_fixture) << "fake UI verified-path fixture";
         std::ofstream(game_fixture) << "fake UI verified-path fixture";
         wizard.arcade_files.bios=bios_fixture; // Existing backend selection QA covers actual hashes.
+        wizard.arcade_files.bios_stamp=setup::media::stamp(bios_fixture);
         wait();
         req(has_tick(bios) && !has_tick(arcade),"Only the already validated BIOS path gets a tick");
         screenshot(japanese ? "files-bios-ready-ja" : "files-bios-ready-en");
@@ -1044,10 +1134,14 @@ int main(int argc,char** argv) {
             "Checked BIOS remains reselectable");
         wizard.close_picker();wizard.pad_mode=false;
         wizard.arcade_files.game=game_fixture;
+        wizard.arcade_files.game_stamp=setup::media::stamp(game_fixture);
         frame([&] { io.AddMousePosEvent(5,5); });
         wait();
         req(has_tick(bios) && has_tick(arcade),"Both validated paths have ticks");
         screenshot(japanese ? "files-both-ready-ja" : "files-both-ready-en");
+        std::ofstream(game_fixture) << "replaced after the first validation";
+        wait();
+        req(has_tick(bios) && !has_tick(arcade),"A replaced ZIP loses its tick even at the same path");
         setup::fs::remove(game_fixture);
         wait();
         req(has_tick(bios) && !has_tick(arcade),"A disappeared file loses its tick");
