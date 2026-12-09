@@ -242,6 +242,7 @@ struct Wizard {
     void game_settings_page();
     std::optional<Game> focus_file_edition;
     std::optional<Game> play_edition; // launcher-only choice; never changes game settings
+    std::optional<Game> last_play_edition; // last successful normal process handoff
     bool play_edition_chosen = false;
     void sync_play_edition();
     enum class StartupUpdateAction { Wait, Later, Install, ReadNotes };

@@ -43,9 +43,22 @@ void Wizard::refresh_games() {
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
 }
 
+namespace {
+constexpr const char* last_play_key = "last_play_edition";
+
+std::optional<Game> remembered_play_edition(const Preferences& launcher) {
+    const auto edition = launcher.get("interface", last_play_key, "");
+    if (edition == "arcade") return Game::Arcade;
+    if (edition == "saturn") return Game::Saturn;
+    return std::nullopt;
+}
+}
+
 void Wizard::sync_play_edition() {
     if (play_edition_chosen) return;
-    if (has_arcade) play_edition = Game::Arcade;
+    if ((last_play_edition == Game::Arcade && has_arcade) ||
+        (last_play_edition == Game::Saturn && has_saturn)) play_edition = last_play_edition;
+    else if (has_arcade) play_edition = Game::Arcade;
     else if (has_saturn) play_edition = Game::Saturn;
     else play_edition.reset();
 }
@@ -91,8 +104,11 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), update(files.home, files.font.parent_path()), preferences(files.home / "settings.ini"),
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
-    launcher_japanese = Preferences(files.home / "launcher.ini").get("interface", "language", "en") == "ja";
+    const Preferences launcher(files.home / "launcher.ini");
+    launcher_japanese = launcher.get("interface", "language", "en") == "ja";
+    last_play_edition = remembered_play_edition(launcher);
     refresh_games();
+    sync_play_edition();
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
     try {
@@ -413,6 +429,22 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         else
             error_message = tr("Cannot start the game. Reinstall Terra Diver Enhanced Edition.", "ゲームを起動できません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
+    }
+    // Both Play buttons share this successful process handoff. The launcher
+    // has no engine-ready signal; don't wait for a clean exit from a long session.
+    int immediate_exit = 0;
+    if (replay.empty() && !record && !enhanced &&
+        (!SDL_WaitProcess(game_process, false, &immediate_exit) || immediate_exit == 0)) {
+        try {
+            Preferences launcher(files.home / "launcher.ini");
+            if (remembered_play_edition(launcher) != edition) {
+                launcher.set("interface", last_play_key, arcade ? "arcade" : "saturn");
+                launcher.save();
+            }
+            last_play_edition = edition;
+        } catch (const std::exception&) {
+            // An unwritable launcher preference must not stop a launched game.
+        }
     }
     active_replay = replay;
     recording_replay = record;
