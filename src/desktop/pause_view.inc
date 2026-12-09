@@ -27,7 +27,9 @@ static std::string menu_help(MenuId id) {
     case M_DIFFICULTY: return terra_difficulty::pending_level ?
         "Restart to apply. The current run keeps its difficulty." :
         "Original game difficulty. Level 4 is the default.";
-    case M_NEXT_EXTEND: return "Show the score needed for the next extra life.";
+    case M_NEXT_EXTEND: return extend_conflict() ?
+        "Hidden: move Rank or choose another spot." : "Show the score for the next extra life. Active slots can't be shared.";
+    case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";
     case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
     case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
@@ -171,10 +173,12 @@ static void draw_menu() {
                 auto cell = segment(l, r, k);
                 cell.x += u;
                 cell.w -= 2 * u;
-                fill(cell, k == current ? gold : well);
+                const bool blocked = hud_conflicting_choice(r.id, k);
+                const bool active = k == current && !blocked;
+                fill(cell, active ? gold : well);
                 cell.x += 3 * u;
                 cell.w -= 6 * u;
-                menu_text(cell, choice_name(r.id, k), 16 * u, k == current ? panel : ink, k == current);
+                menu_text(cell, choice_name(r.id, k), 16 * u, active ? panel : blocked ? muted : ink, active);
             }
         } else {
             const auto* field = practise_row(r.id);
