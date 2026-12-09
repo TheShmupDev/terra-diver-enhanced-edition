@@ -22,6 +22,27 @@ inline int point_label(char* out, std::size_t size, uint32_t value, bool award,
     return std::snprintf(out, size, "+%u (%u/%u)", value, numerator, denominator);
 }
 
+// One gentle, local highlight at birth. The glyph is always opaque and
+// readable; there is no repeated flashing or guest palette change.
+inline constexpr float award_pulse(uint32_t age) {
+    constexpr uint32_t peak = 3, steady = 14;
+    if (age < peak) return .35f + .65f * float(age) / float(peak);
+    if (age >= steady) return 0.f;
+    const float tail = float(steady - age) / float(steady - peak);
+    return tail * tail;
+}
+
+struct InkRGB { float r, g, b; };
+inline constexpr InkRGB award_ink(uint32_t rgb, float pulse) {
+    // Keep the native tile's tonal detail and dark outline, but give only
+    // earned points a seafoam accent, distinct from other native HUD text.
+    const float tone = (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255)
+                       + 19 * (rgb & 255)) / (256.f * 255.f);
+    return {tone * (.40f + .18f * pulse),
+            tone * (.87f + .13f * pulse),
+            tone * (.77f + .18f * pulse)};
+}
+
 // Four compact 8x8 fallback glyphs. Only punctuation can use these marks;
 // the score digits always come from the active native HUD.
 inline constexpr char punctuation[] = "+()/";

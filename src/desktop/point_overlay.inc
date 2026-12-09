@@ -76,9 +76,11 @@ static void draw(const SDL_FRect& dst, bool playing) {
     static std::vector<int> indices;
     vertices.clear();
     indices.clear();
-    auto rect = [&](float x, float y, float len, unsigned ink) {
+    auto rect = [&](float x, float y, float len, unsigned ink, float pulse) {
         const uint32_t rgb = palette[ink];
-        const SDL_FColor color{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f, 1};
+        const auto tinted = pulse >= 0 ? award_ink(rgb, pulse)
+                                       : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
+        const SDL_FColor color{tinted.r, tinted.g, tinted.b, 1};
         const float left = dst.x + x * sx, top = dst.y + y * sy;
         const float right = left + len * sx, bottom = top + sy;
         const int start = int(vertices.size());
@@ -101,7 +103,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
             has_punctuation = true;
         }
     }
-    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0) {
+    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f) {
         char text[28];
         const int length = point_label(text, sizeof text, value, plus, num, den);
         if (length <= 0 || length >= int(sizeof text)) return;
@@ -128,7 +130,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
                     const unsigned ink = ink_at(xx);
                     int end = xx + 1;
                     while (end < 8 && ink_at(end) == ink) ++end;
-                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink);
+                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink, pulse);
                     xx = end;
                 }
             }
@@ -170,7 +172,8 @@ static void draw(const SDL_FRect& dst, bool playing) {
         });
         for (size_t i = 0; i < popup_count; ++i) {
             const auto& popup = popups[i];
-            label(popup.point, popup.value, true, popup.numerator, popup.denominator);
+            label(popup.point, popup.value, true, popup.numerator, popup.denominator,
+                  award_pulse(tick - popup.start));
         }
     }
     if (indices.empty()) return;
