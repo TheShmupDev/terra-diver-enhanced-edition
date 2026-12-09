@@ -172,6 +172,60 @@ int main(int argc,char** argv) {
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),renderer);
     };
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
+    {
+        namespace fs = setup::fs;
+        auto root = path / "controls-reassign";
+        fs::create_directories(root);
+        const auto settings = root / "settings.ini";
+        std::ofstream(settings) << "[keyboard]\na = Z, V\nb = X\nc = X, C\n[gamepad]\na = x\nb = a\n";
+        SDL_VirtualJoystickDesc d{};
+        SDL_INIT_INTERFACE(&d);
+        d.name = "Assignment QA";
+        d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        d.vendor_id = 0xf01d;
+        d.product_id = 0x704;
+        const auto first = SDL_AttachVirtualJoystick(&d);
+        ++d.product_id;
+        const auto second = SDL_AttachVirtualJoystick(&d);
+        req(first && second,"Virtual controllers attached");
+        {
+            setup::Wizard controls(window,{root,root/"engine",root/"no-font"});
+            controls.has_arcade = controls.has_saturn = true;
+            controls.select_control(1,false);
+            controls.assign_control(false,0,SDL_SCANCODE_V);
+            req(controls.feedback=="Already assigned." &&
+                controls.preferences.get("keyboard","a","")=="Z, V","Same-slot alternate is not reordered");
+            controls.select_control(1,false);
+            controls.assign_control(false,0,SDL_SCANCODE_X);
+            req(controls.preferences.get("keyboard","a","")=="X, V" &&
+                controls.preferences.get("keyboard","b","missing").empty() &&
+                controls.preferences.get("keyboard","c","")=="C" &&
+                controls.feedback.find("now unassigned")!=std::string::npos,
+                "One save clears both conflicting owners, retaining alternates");
+            controls.select_control(setup::Wizard::coin_binding,true);
+            controls.assign_control(true,first,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+            const auto section=controls.pad_section(first);
+            req(controls.gamepad_binding(first,setup::Wizard::coin_binding)=="rightshoulder" &&
+                controls.gamepad_binding(first,setup::Wizard::saturn_r)=="rightshoulder" &&
+                controls.gamepad_binding(second,setup::Wizard::coin_binding)=="leftshoulder",
+                "Arcade Coin does not unset Saturn R or edit another pad profile");
+            controls.select_control(1,true);
+            controls.assign_control(true,first,SDL_GAMEPAD_BUTTON_SOUTH);
+            req(controls.preferences.get(section,"a","")=="a" &&
+                controls.preferences.get(section,"b","missing").empty() &&
+                controls.gamepad_binding(second,2)=="a" &&
+                controls.preferences.get("gamepad","b","")=="a",
+                "Controller conflict is removed only on the selected pad");
+            controls.select_control(2,true);
+            controls.select_control(-1,false);
+            controls.assign_control(true,first,SDL_GAMEPAD_BUTTON_EAST);
+            req(controls.preferences.get(section,"b","missing").empty(),"Cancelled capture cannot bind");
+        }
+        SDL_DetachVirtualJoystick(second);
+        SDL_DetachVirtualJoystick(first);
+        std::cout<<"PASS launcher immediate keyboard/controller conflicts, alternate/no-op/cancel and edition/device isolation.\n";
+    }
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
     auto target=[&](std::string s,int index){
         if(!byname.count(s) && (s=="##quick-edition" || s=="##launcher-language")) {

@@ -55,7 +55,8 @@ static bool hits(SDL_FRect r, float x, float y) {
 
 static void back() {
     if (mode == Mode::Browse && !quick.active()) {
-        menu_close();
+        // The pause menu owns the paused session. Close only its Controls page.
+        active = false;
         return;
     }
     mode = Mode::Browse;
@@ -66,7 +67,7 @@ static void back() {
 static void activate() {
     notice.clear();
     if (selected_row == quick_row) quick.begin();
-    else if (selected_row == back_row) menu_close();
+    else if (selected_row == back_row) back();
     else if (selected_row == -1) cycle_device(1);
     else if (selected_row == count) {
         mode = Mode::Reset;
@@ -80,12 +81,11 @@ static void activate() {
 static void confirm() {
     if (!confirm_change) back();
     else if (mode == Mode::Reset) reset_device();
-    else if (!save_assignment(proposed_input, controller)) mode = Mode::Listen;
 }
 
 static void click(float x, float y) {
     Layout layout;
-    if (mode == Mode::Reset || mode == Mode::Swap) {
+    if (mode == Mode::Reset) {
         if (hits(layout.confirm(true), x, y)) { confirm_change = true; confirm(); }
         else if (hits(layout.confirm(false), x, y)) back();
         return;
@@ -132,7 +132,7 @@ static void navigate(int dy, int dx, bool ok) {
         return;
     }
     if (mode == Mode::Listen) return;
-    if (mode == Mode::Reset || mode == Mode::Swap) {
+    if (mode == Mode::Reset) {
         if (dx) confirm_change = dx > 0;
         if (ok) confirm();
         return;

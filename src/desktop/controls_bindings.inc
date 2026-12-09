@@ -125,13 +125,14 @@ static bool save_assignment(int value, bool pad) {
     for (int i = 0; i < count; ++i)
         before.push_back(bindings(i, pad));
     auto after = before;
+    std::vector<int> cleared;
     if (quick.active()) {
         if (!quick.apply(after, actions, arcade_layout)) {
             notice = "This edition is missing a control.";
             return false;
         }
     } else {
-        terra_controls::assign(after, selected_row, value);
+        cleared = terra_controls::assign(after, selected_row, value);
     }
     if (after != before) {
         Settings next = g_settings;
@@ -143,7 +144,8 @@ static bool save_assignment(int value, bool pad) {
     }
     mode = Mode::Browse;
     quick.cancel();
-    notice = g_settings_path.empty() ? "Applied for this session." : "Controls saved.";
+    notice = terra_controls::assignment_feedback(name_of(value, pad, true), after, cleared, action_label);
+    if (notice.empty()) notice = g_settings_path.empty() ? "Applied for this session." : "Controls saved.";
     return true;
 }
 
@@ -159,22 +161,5 @@ static void accept_input(int value, bool pad) {
         notice = "Already assigned.";
         return;
     }
-    conflict_row = -1;
-    for (int i = 0; i < count; ++i) {
-        if (i == selected_row) continue;
-        const auto inputs = bindings(i, pad);
-        if (std::find(inputs.begin(), inputs.end(), value) != inputs.end()) {
-            if (conflict_row >= 0) {
-                notice = "Several actions use that input. Choose another.";
-                return;
-            }
-            conflict_row = i;
-        }
-    }
-    if (conflict_row < 0) save_assignment(value, pad);
-    else {
-        proposed_input = value;
-        confirm_change = false;
-        mode = Mode::Swap;
-    }
+    save_assignment(value, pad);
 }

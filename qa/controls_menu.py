@@ -72,7 +72,8 @@ def check(binary, cue, screenshot=None):
                 key('Return')
 
             def resume():
-                key('Escape')
+                key('Escape')  # Controls -> Pause.
+                key('Escape')  # Pause -> live game.
 
             fixture = {
                 **os.environ,
@@ -235,7 +236,7 @@ def check(binary, cue, screenshot=None):
                             key('z', X.KeyRelease)
                             received('START', lambda: pad('t', 1))
                             pad('t', 0)
-                            # Change one binding using only the pad. Swap with Move down.
+                            # Change one binding using only the pad. Move down becomes unassigned.
                             press(4)
                             for _ in range(5):
                                 pad('v', 120)
@@ -245,10 +246,10 @@ def check(binary, cue, screenshot=None):
                                 press(12)
                             press(0)
                             press(12)
-                            press(14)
-                            press(0)
                             profile, = pad_profile()
                             assert ini()[profile]['b'] in ('dpdown', 'dpad_down')
+                            assert ini()[profile]['down'] == ''
+                            press(4)
                             press(4)
                             received('B', lambda: pad('b', 12))
                             pad('u', 12)
@@ -260,12 +261,11 @@ def check(binary, cue, screenshot=None):
                             controls_click(550, 68)
                             cell(0, True)
                             press(8, slot=1)
-                            key('Right')  # Confirm the swap with Practise.
-                            key('Return')
                             assert len(pad_profile()) == 2
                             pad('-', slot=1)
                             pad('+', slot=1)
-                            controls_click(588, 33)  # Back to game resumes immediately.
+                            controls_click(588, 33)  # Controls -> Pause only.
+                            key('Escape')  # Pause -> live game.
                             received('DOWN', lambda: key('comma', X.KeyPress))
                             key('comma', X.KeyRelease)
                             menu()
@@ -276,9 +276,7 @@ def check(binary, cue, screenshot=None):
                             cell(13, True)
                             press(7)  # Left stick click.
                             cell(14, True)
-                            press(8)  # Swap with Move up.
-                            key('Right')
-                            key('Return')
+                            press(8)  # Moves that input away from Move up.
                             assert ini()['keyboard']['save_state'] == 'I'
                             assert ini()['keyboard']['load_state'] == 'O'
                             resume()

@@ -9,31 +9,44 @@
 namespace terra_controls {
 using Bindings = std::vector<std::vector<int>>;
 
-// Move an input to the selected action. A displaced action takes the old primary
-// input when possible. Keep unrelated alternate bindings in their original order.
-inline void assign(Bindings& rows, int selected, int input) {
-    auto& target = rows[selected];
-    const auto current = std::find(target.begin(), target.end(), input);
-    const int displaced = current == target.end() && !target.empty() ? target.front() : -1;
-    if (current != target.end())
-        std::iter_swap(target.begin(), current);
-    else if (target.empty())
-        target.push_back(input);
-    else
-        target.front() = input;
+struct SameContext {
+    constexpr bool operator()(int, int) const { return true; }
+};
 
-    bool swapped = false;
-    for (auto& row : rows) {
-        if (&row == &target) continue;
-        auto found = std::find(row.begin(), row.end(), input);
-        if (found == row.end()) continue;
-        if (!swapped && displaced >= 0) {
-            if (std::find(row.begin(), row.end(), displaced) == row.end())
-                *found = displaced;
-            swapped = true;
-        }
-        row.erase(std::remove(row.begin(), row.end(), input), row.end());
+// Move only this input. Replacing the target's primary never silently assigns
+// the displaced primary to a different action.
+template<typename Same = SameContext>
+std::vector<int> assign(Bindings& rows, int selected, int input, Same same = {}) {
+    auto& target = rows[selected];
+    if (std::find(target.begin(), target.end(), input) != target.end()) return {};
+    if (target.empty()) target.push_back(input);
+    else target.front() = input;
+
+    std::vector<int> cleared;
+    for (int i = 0; i < int(rows.size()); ++i) {
+        if (i == selected || !same(selected, i)) continue;
+        auto& row = rows[i];
+        const auto keep = std::remove(row.begin(), row.end(), input);
+        if (keep == row.end()) continue;
+        row.erase(keep, row.end());
+        cleared.push_back(i);
     }
+    return cleared;
+}
+
+template<typename Name>
+std::string assignment_feedback(std::string input, const Bindings& rows,
+                                const std::vector<int>& cleared, Name label) {
+    if (cleared.empty()) return {};
+    std::string result = "Moved " + input + " from ";
+    for (size_t i = 0; i < std::min<size_t>(2, cleared.size()); ++i) {
+        if (i) result += ", ";
+        const auto row = cleared[i];
+        result += label(row);
+        if (rows[row].empty()) result += " (now unassigned)";
+    }
+    if (cleared.size() > 2) result += " and " + std::to_string(cleared.size()-2) + " more";
+    return result + ".";
 }
 
 // Both controls panels use the same prompts. Rapid fire uses a different guest
@@ -64,15 +77,15 @@ struct QuickSetup {
     const char *key(int i, bool arcade) const {
         return steps[i].key ? steps[i].key : arcade ? "z" : "l";
     }
-    template<typename Action, std::size_t N>
-    bool apply(Bindings &rows, const Action (&actions)[N], bool arcade) const {
+    template<typename Action, std::size_t N, typename Same = SameContext>
+    bool apply(Bindings &rows, const Action (&actions)[N], bool arcade, Same same = {}) const {
         for (int i = 0; i < count; ++i) {
             if (inputs[i] == fixed_stick) continue;
             const std::string_view binding = key(i, arcade);
             auto action = std::find_if(std::begin(actions), std::end(actions),
                                        [&](const Action &a) { return a.key == binding; });
             if (action == std::end(actions)) return false;
-            assign(rows, int(action - actions), inputs[i]);
+            assign(rows, int(action - actions), inputs[i], same);
         }
         return true;
     }

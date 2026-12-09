@@ -97,9 +97,6 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
     terra_controls::Bindings before(binding_count);
     for (int i = 0; i < binding_count; ++i) {
         if (!pad && i == coin_binding) continue;
-        // Saturn X and shoulder actions are independent of the arcade coin switch.
-        if (pad && target == coin_binding && (i == saturn_x || i == saturn_l || i == saturn_r)) continue;
-        if (pad && target == saturn_l && i == coin_binding) continue;
         std::istringstream names(pad ? gamepad_binding(id, i)
                                      : preferences.get(section, binding_key(i), keyboard_default(i)));
         for (std::string name; std::getline(names, name, ',');) {
@@ -111,19 +108,29 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
         }
     }
     auto after = before;
+    auto context = [&](int row) {
+        if (!pad) return 3;
+        if (row == coin_binding) return 1; // Arcade only.
+        if (row == saturn_x || row == saturn_l || row == saturn_r) return 2; // Saturn only.
+        return 3;
+    };
+    auto same_context = [&](int requested, int prior) {
+        return (context(requested) & context(prior)) != 0;
+    };
+    std::vector<int> cleared;
     if (guided) {
-        if (!quick_controls.apply(after, guest, quick_arcade)) {
+        if (!quick_controls.apply(after, guest, quick_arcade, same_context)) {
             error_message = "This edition is missing a control.";
             return;
         }
     } else {
-        for (int i = 0; i < binding_count; ++i) {
-            if (i != target && std::find(before[i].begin(), before[i].end(), input) != before[i].end()) {
-                feedback = "That input is already assigned. Choose another.";
-                return;
-            }
+        const auto& current = before[target];
+        if (std::find(current.begin(), current.end(), input) != current.end()) {
+            select_control(-1, pad);
+            feedback = "Already assigned.";
+            return;
         }
-        terra_controls::assign(after, target, input);
+        cleared = terra_controls::assign(after, target, input, same_context);
     }
     if (before != after) {
         auto next = preferences;
@@ -148,7 +155,26 @@ void Wizard::assign_control(bool pad, SDL_JoystickID id, int input) {
         }
     }
     select_control(-1, pad);
-    feedback = guided ? "Quick Setup complete." : "Binding saved.";
+    if (guided) { feedback = "Quick Setup complete."; return; }
+    const auto rows = control_rows();
+    const auto label = [&](int row) -> std::string {
+        if (!pad && row == saturn_x && has_arcade) return "Coin (arcade)";
+        for (const auto& item : rows) if (item.binding == row) return item.name;
+        if (row == saturn_x) return "Saturn X";
+        if (row == saturn_l) return "Autofire (Saturn)";
+        if (row == saturn_r) return "Saturn R";
+        if (row == 9) return "Saturn Y";
+        return binding_key(row);
+    };
+    const std::string name = pad ?
+        (input == SDL_GAMEPAD_BUTTON_COUNT ? "lefttrigger" :
+         input == SDL_GAMEPAD_BUTTON_COUNT + 1 ? "righttrigger" : SDL_GetGamepadStringForButton(SDL_GamepadButton(input))) :
+        input == SDL_SCANCODE_COMMA ? "," : SDL_GetScancodeName(SDL_Scancode(input));
+    auto controller = controllers.find(id);
+    feedback = terra_controls::assignment_feedback(
+        pad ? friendly_pad(controller == controllers.end() ? nullptr : controller->second, name) : name,
+        after, cleared, label);
+    if (feedback.empty()) feedback = "Binding saved.";
 }
 
 void Wizard::handle_event(const SDL_Event &e) {
