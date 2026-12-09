@@ -52,11 +52,15 @@ terra_patch_runtime(window-client-size
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-hud-menu-sections/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-next-extend-position/settings.cpp")
 
+terra_patch_runtime(aggregate-bomb-fixes
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/settings.cpp")
+
 terra_patch_runtime(restart-confirmation
-    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/host.cpp")
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-aggregate-bomb-fixes/host.cpp")
 
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/settings.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-aggregate-bomb-fixes/settings.cpp")
 target_include_directories(terra_check_settings PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/../src" "${SATURN_RUNTIME}/src/host")

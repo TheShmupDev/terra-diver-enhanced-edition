@@ -304,8 +304,10 @@ void Wizard::ready_page() {
     const auto* scoring_label = tr("Bomb scoring fixes", "ボムの得点修正");
     ImGui::TextUnformatted(scoring_label);
     ImGui::SameLine(0, 16.f);
-    const auto stored_fixes = preferences.get("game", terra_scoring::key, "");
-    const bool fixes = stored_fixes == "true" || (stored_fixes != "false" && terra_scoring::initial);
+    const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
+        preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
+        preferences.get("game", "enhanced_bomb_stock", ""));
+    const bool fixes = scoring.fixed;
     const auto* original = tr("Original", "オリジナル");
     const auto* fixed = tr("Fixed", "修正版");
     const float score_width = std::max(ImGui::CalcTextSize(original).x, ImGui::CalcTextSize(fixed).x) + 24.f;
@@ -318,6 +320,9 @@ void Wizard::ready_page() {
                  "オリジナルは発売時のアーケード/サターンのルールです。修正版は本来のボムの得点に直します。"), muted);
     body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
                  "抜けていたボムボーナスが入り、1回の上限は32,000点です。ボムを8個以上持てます。"), muted);
+    if (scoring.legacy_partial)
+        body_text(tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
+                     "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。"), muted);
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(
@@ -376,13 +381,6 @@ void Wizard::game_settings_page() {
         else
             body_text("Import the Saturn disc to select its bullet graphics.", muted);
 
-        if (preferences.get("game", terra_scoring::key, "false") == "true" &&
-            ImGui::TreeNode("Advanced Arcade bomb fixes")) {
-            for (const auto& item : enhanced::options) {
-                if (item.section == enhanced::Section::BugFixes) option(item.label, item.key, item.initial);
-            }
-            ImGui::TreePop();
-        }
     }
 }
 

@@ -49,6 +49,8 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action != 'record':
             settings.write_text('[game]\nlanguage = japanese\n[display]\nearly_sprites = true\n')
+        if enhanced and action == 'record':
+            settings.write_text(settings.read_text().replace('[display]', 'scoring_fixes = true\n[display]'))
         if unified_arcade is not None:
             if action == 'record':
                 settings.write_text('[game]\nlanguage = english\nno_slowdown = true\n'
@@ -114,7 +116,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
         assert data[11] == difficulty
     assert bool(data[5] & 64) == stored_enhanced
     if unified_arcade:
-        assert data[10] == (unified_arcade | stv_media)
+        assert data[10] == (7 | stv_media)
     elif stv_media:
         assert data[10] == stv_media
     if saturn_fixes:
@@ -133,7 +135,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             rejected = subprocess.run([*command, '--play-replay', invalid], cwd=work, capture_output=True)
             assert rejected.returncode == 2 and b'Invalid replay options' in rejected.stderr
     if enhanced:
-        assert data[10] == 14, 'Enhanced recording must store the effective rules and media options'
+        assert data[10] == 15, 'The authoritative aggregate records all bomb fixes and the original media choice'
     assert any(data[i + 6:i + 8] != b'\0\0' for i in range(12 if difficulty else 11 if stored_enhanced or stv_media or saturn_fixes else 10, len(data) - 4, 9)), 'P2 was not recorded'
     assert save.read_bytes() == b'preserve existing save'
     assert not list(work.glob('personal-save.*'))
@@ -154,7 +156,7 @@ if __name__ == '__main__':
     parser.add_argument('--saturn-only', action='store_true',
                         help='Test stock and bomb-fixed Saturn without running ST-V scenarios')
     parser.add_argument('--unified-arcade', action='store_true',
-                        help='Also verify shared-off, full and partial Arcade scoring settings')
+                        help='Also verify Original/Fixed and that an explicit aggregate overrides old partial settings')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)

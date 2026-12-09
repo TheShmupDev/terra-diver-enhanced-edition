@@ -2,6 +2,7 @@
 #include "desktop/rank_location.h"
 #include "gameplay_speed.h"
 #include "oubu_setting.h"
+#include "scoring_fixes.h"
 #include "settings.h"
 
 #ifdef NDEBUG
@@ -70,6 +71,32 @@ int main(int argc, char** argv) {
     check("[game]\nenhanced_oubu = true\n", Display::Both, terra_rank::BottomLeft, true, false, true);
     check("[game]\nenhanced_oubu = true\narcade_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false);
     check("[game]\nenable_oubu = true\nsaturn_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false, true);
+
+    static_assert(terra_scoring::from_settings("", "", "", "").fixed);
+    static_assert(terra_scoring::from_settings("auto", "true", "true", "true").fixed);
+    static_assert(!terra_scoring::from_settings("auto", "false", "true", "true").fixed);
+    static_assert(terra_scoring::from_settings("", "false", "", "").legacy_partial);
+    static_assert(!terra_scoring::from_settings("", "false", "false", "false").legacy_partial);
+    static_assert(terra_scoring::from_settings("true", "false", "false", "false").fixed);
+    static_assert(!terra_scoring::from_settings("false", "true", "true", "true").fixed);
+    {
+        Settings old_scoring;
+        std::vector<std::string> warnings;
+        const std::string source = "[game]\nenhanced_bonus_step = false\nenhanced_bonus_cap = true\n";
+        old_scoring.read(source, warnings);
+        assert(warnings.empty() && terra_scoring::configured(old_scoring).legacy_partial);
+        old_scoring.set("display", "rank_units", "absolute");
+        const auto unrelated = old_scoring.write_over(source);
+        assert(unrelated.find("scoring_fixes") == std::string::npos);
+        assert(unrelated.find("enhanced_bonus_step = false") != std::string::npos);
+        old_scoring.set("game", terra_scoring::key, "true");
+        auto chosen = old_scoring.write_over(source);
+        assert(chosen.find("scoring_fixes = true") != std::string::npos);
+        Settings readback;
+        readback.read(chosen, warnings);
+        assert(warnings.empty() && terra_scoring::configured(readback).fixed &&
+               !terra_scoring::configured(readback).legacy_partial);
+    }
 
     // Saving only the shared choices must be recognised by a clean parser.
     const std::string old = "[display]\nrank_hud = off\nrank_hud_location = bottom-right\nearly_sprites = false\n"

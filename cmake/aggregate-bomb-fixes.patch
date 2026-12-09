@@ -1,0 +1,123 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -775,6 +775,7 @@
+     return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_SCORING_FIXES) return terra_scoring::names[i];
+     if (id == M_RENDERER) return setup::renderer_preference::names[i];
+     if (id == M_NEXT_EXTEND) return terra_extend::position_names[i];
+     if (id == M_HITBOXES) return i ? "On" : "Off";
+@@ -800,6 +801,7 @@
+ }
+
+ static int choice_at(MenuId id) {
++    if (id == M_SCORING_FIXES) return terra_scoring::configured(g_settings).fixed;
+     if (id == M_RENDERER) return renderer_choice;
+     if (id == M_NEXT_EXTEND) return int(next_extend_position);
+     if (id == M_HITBOXES) return terra_collision::enabled;
+@@ -824,8 +826,11 @@
+ static void save_enhancement(MenuId id, bool enabled);
+ static void set_hitboxes(bool enabled);
+
++static void choose_bomb_fixes(bool enabled);
++
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_SCORING_FIXES) { choose_bomb_fixes(i != 0); return; }
+     if (id == M_RENDERER) { select_game_renderer(i); return; }
+     if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
+     if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
+@@ -981,13 +986,8 @@
+         items = {{M_LANGUAGE, Control::Choice}};
+         if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
+         if (roster::arcade && enhanced::saturn_bullet_art_available) items.push_back({M_SATURN_BULLETS, Control::Switch});
+-        if ((!roster::arcade || enhanced::unified_arcade) && terra_replay::mode != terra_replay::Mode::Play)
+-            items.push_back({M_SCORING_FIXES, Control::Switch});
+-        const bool show_arcade_fixes = roster::arcade && terra_replay::mode != terra_replay::Mode::Play &&
+-            (enhanced::unified_arcade ? g_settings.flag("game", terra_scoring::key) : enhanced::active);
+-        if (show_arcade_fixes) for (MenuId id : {M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK}) {
+-            items.push_back({id, Control::Switch});
+-        }
++        if (terra_replay::mode != terra_replay::Mode::Play)
++            items.push_back({M_SCORING_FIXES, Control::Choice});
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (settings_page == M_VIDEO) {
+@@ -1166,17 +1166,21 @@
+     // Only successful changes flip the bit. A second change restores the boot setting.
+     pending_enhancements.flip(index);
+ }
+-static void set_bomb_fixes(const char* key, bool enabled, bool& pending) {
+-    const auto old = g_settings.get("game", key);
+-    if ((old == "true") == enabled) return;
+-    g_settings.set("game", key, enabled ? "true" : "false");
++static void choose_bomb_fixes(bool enabled) {
++    if (terra_replay::mode == terra_replay::Mode::Play) return;
++    const auto old = g_settings.get("game", terra_scoring::key);
++    if (terra_scoring::configured(g_settings).fixed == enabled) return;
++    g_settings.set("game", terra_scoring::key, enabled ? "true" : "false");
+     if (!host_settings_save()) {
+-        g_settings.set("game", key, old);
++        g_settings.set("game", terra_scoring::key, old);
+         host_notify("Could not save bomb fixes", "Check write access to the settings file.");
+         return;
+     }
+-    pending = !pending;
+-}
++    // This only queues the existing Restart to apply action. The active guest
++    // and tape header retain their boot configuration through the entire credit.
++    pending_scoring_fixes = enabled != boot_scoring_fixed;
++}
++
+ static void set_hitboxes(bool enabled) {
+     if (enabled == terra_collision::enabled) return;
+     const auto previous = g_settings.get("display", "hitboxes");
+@@ -1211,7 +1215,7 @@
+         break;
+     case M_SCORE_BOARD: pause_board_open = true; break;
+     case M_FAST_SATURN_LOADING: set_fast_saturn_loading(!saturn_loading::enabled); break;
+-    case M_SCORING_FIXES: set_bomb_fixes(terra_scoring::key, !g_settings.flag("game", terra_scoring::key), pending_scoring_fixes); break;
++    case M_SCORING_FIXES: choose_adjacent(id, 1); break;
+     case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
+     case M_PRACTISE_SETUP: open_practise(); break;
+     case M_BEGIN_STAGE:
+@@ -1258,7 +1262,7 @@
+         terra_session::action = terra_session::Action::Restart;
+         menu_quit(false);
+         break;
+-    case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
++    case M_SATURN_MUSIC: case M_SATURN_BULLETS:
+         save_enhancement(id, !g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active)));
+         break;
+     case M_QUIT: menu_quit(false); break;
+@@ -1360,9 +1364,8 @@
+     if (activate || (dx > 0 && (r.id == M_OUTPUT_RESOLUTION || r.id == M_WINDOW_SIZE))) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
+-    else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
++    else if (dx && r.id == M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
+     else if (dx && r.id == M_FAST_SATURN_LOADING) set_fast_saturn_loading(dx > 0);
+-    else if (dx && r.id == M_SCORING_FIXES) set_bomb_fixes(terra_scoring::key, dx > 0, pending_scoring_fixes);
+     else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -25,7 +25,7 @@
+ enhanced_oubu = auto
+ arcade_quick_boot = true
+ saturn_fast_loading = false
+-scoring_fixes = true
++scoring_fixes = auto
+ arcade_difficulty = 0
+ saturn_difficulty = 0
+ enhanced_saturn_music = true
+@@ -155,6 +155,7 @@
+     {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
+     {"language", {"japanese", "raizing", "english"}},
+     {"next_extend_location", {"legacy", "off", "top-center", "bottom-left", "bottom-right"}},
++    {"scoring_fixes", {"auto", "true", "false"}},
+     {"rank_units", {"absolute", "percentage"}},
+     {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
+     {"rank_hud", {"off", "number", "graph", "both"}}, {"reduce_input_delay", {"auto", "true", "false"}}, {"prevent_arcade_slowdown", {"auto", "true", "false"}}, {"enable_oubu", {"auto", "true", "false"}},
