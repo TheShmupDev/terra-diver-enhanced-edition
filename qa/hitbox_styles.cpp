@@ -98,6 +98,29 @@ static void verify(int height, const char* output) {
         }
         return im;
     };
+    // An observed live collectible must actually reach the post-CRT painter
+    // (not turn the green player hurtbox into a larger pickup radius).
+    constexpr uint32_t item = 0x06075000;
+    const auto count = queries.count;
+    queries.count = 0;
+    st8(item, 0x0b); st8(item+2,1);
+    st32(item+0x34,0); st32(item+0x38,0); st32(item+0x3c,0);
+    capture_pickup(item,12*unit,ld32(collision_layout.tick));
+    for (auto mode : {"wireframe","thick-outline","filled"}) {
+        const auto picture=draw(mode,nullptr);
+        bool violet=false;
+        for (size_t i=0; i<picture.size() && !violet; ++i) {
+            if (picture[i]==background[i]) continue;
+            uint8_t r,g,b,a;
+            SDL_GetRGBA(picture[i],SDL_GetPixelFormatDetails(s->format),nullptr,&r,&g,&b,&a);
+            violet=b>r && r>g;
+        }
+        assert(violet);
+        st8(item+2,2); // pickup already collected during this update
+        assert(draw(mode,nullptr)==background);
+        st8(item+2,1);
+    }
+    st8(item,0); pickups.count=0; queries.count=count;
     const auto wire = draw("", "wireframe");
     assert(wire != background && lines >= 98 && draws == 0);
     assert(draw("wireframe",nullptr) == wire); // Explicit/default modes, exact pixels.

@@ -103,4 +103,4 @@ if __name__ == '__main__':
     parser.add_argument('--arcade', action='store_true')
     args = parser.parse_args()
     check(args.binary.resolve(), args.media.resolve(), args.arcade)
-    print('HUD navigation, persisted rank and next-extend preferences, graphics and sound passed.')
+    print('HUD navigation, rank units, Next Extend, hitbox enable/style/F10, CRT order and sound passed.')
