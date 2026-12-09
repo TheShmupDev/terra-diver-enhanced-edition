@@ -15,6 +15,12 @@ const SH2Module* sh2_active_slot(int i) { return i == 0 ? &module : nullptr; }
 
 void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, uint32_t site) {
     using namespace terra_points;
+    static_assert(native_factor(0)==Factor{1,1} && native_factor(0x82)==Factor{1,2});
+    static_assert(native_factor(0x84)==Factor{1,4});
+    static_assert(native_factor(0x101)==Factor{1,1} && native_factor(0x102)==Factor{2,1});
+    static_assert(native_factor(0x103)==Factor{3,1} && native_factor(0x104)==Factor{4,1});
+    static_assert(native_factor(0x17d)==Factor{125,1});
+    static_assert(native_factor(0x81)==Factor{} && native_factor(0x1050)==Factor{});
     clear();
     configure(false, false);
     module = {"stage", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
@@ -49,6 +55,8 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     st32(ctx.r[4], 36512);
     // Exact score-store before/after contract: a larger native award than
     // the 5000 base (web multiplier), checked without affecting rank or score.
+    ctx.r[12] = 20000;
+    ctx.r[14] = 0x104;
     auto before = before_store(ctx, l);
     assert(before.total_address == ctx.r[4] && before.original==36512);
     st32(ctx.r[4], 36512+20000);
@@ -56,7 +64,8 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     after_store(before,l);
     awards(l,record);
     assert(visits.size()==1 && visits[0].points==20000 && visits[0].tick==456 &&
-           visits[0].serial!=0 && visits[0].owner==actor);
+           visits[0].serial!=0 && visits[0].owner==actor &&
+           visits[0].multiplier_numerator==4 && visits[0].multiplier_denominator==1);
     assert(ld32(ctx.r[4])==56512);
     // A same-update pickup can change the aggregate player score between
     // two genuine deaths. Independent owner addresses preserve both events,
@@ -65,6 +74,8 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     ctx.r[13] = actor + actor_size;
     st8(ctx.r[13], 1);
     st32(ctx.r[13] + 0x34, 8*65536);
+    ctx.r[12] = 2500;
+    ctx.r[14] = 0x84;
     before = before_store(ctx,l);
     st32(ctx.r[4], 59112);
     after_store(before,l);
@@ -72,7 +83,8 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     awards(l,record);
     assert(visits.size()==2 && visits[0].points==20000 && visits[1].points==2500 &&
            visits[0].owner==actor && visits[1].owner==ctx.r[13] &&
-           visits[0].tick==visits[1].tick && visits[1].world[0]==8*65536);
+           visits[0].tick==visits[1].tick && visits[1].world[0]==8*65536 &&
+           visits[1].multiplier_numerator==1 && visits[1].multiplier_denominator==4);
     ctx.r[13] = actor;
     ++ctx.r[13]; // Interior pointer does not identify a separately owned actor.
     assert(!before_store(ctx,l).total_address);
@@ -82,10 +94,20 @@ void verify(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, u
     st32(ctx.r[15]+4, site);
     st32(l.tick, 457);
     visits.clear();
+    ctx.r[12] = 0; ctx.r[14] = 0x82;
     before = before_store(ctx,l);
     after_store(before,l);
     awards(l,record);
-    assert(visits.size()==3 && visits[2].points==0 && visits[2].serial>visits[1].serial);
+    assert(visits.size()==3 && visits[2].points==0 && visits[2].serial>visits[1].serial &&
+           visits[2].multiplier_numerator==1 && visits[2].multiplier_denominator==2);
+    st32(l.tick,458);
+    ctx.r[12] = 4321; ctx.r[14] = 0x82;
+    before = before_store(ctx,l);
+    st32(ctx.r[4],60000);
+    after_store(before,l);
+    visits.clear();
+    awards(l,record);
+    assert(visits.size()==4 && visits[3].points==888 && !visits[3].multiplier_denominator);
     // Timeline rewind and then stage exit must never show stale awards.
     st32(l.tick,43);
     visits.clear();

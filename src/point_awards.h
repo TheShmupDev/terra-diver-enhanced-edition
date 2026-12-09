@@ -11,6 +11,7 @@ struct Mark {
     uint32_t points{};
     uint64_t serial{}; // 0 for a live label; monotonically increasing for awards.
     uint32_t tick{}, owner{};
+    uint8_t multiplier_numerator{}, multiplier_denominator{};
 };
 struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
@@ -75,7 +76,27 @@ void live_enemies(const terra_collision::Layout& l, Emit emit) {
     }
 }
 
-struct BeforeStore { Mark mark{}; uint32_t total_address{}, original{}; };
+struct Factor {
+    uint8_t numerator{}, denominator{};
+    constexpr bool operator==(const Factor&) const = default;
+};
+constexpr Factor native_factor(uint32_t tag) {
+    // Native actor scoring routines:
+    //   JUET 06026F26 (resolved at 06026F9E), Rev A 0602A246 (0602A2BE).
+    // r14 is callee-saved: 0 = ordinary, 0x82 = one arithmetic shift,
+    // 0x84 = two shifts. For the web-counter branch (signed 3..127),
+    // the original adds 0xfe, then uses the low byte as the factor.
+    // This preserves the exact rule for truncated or zero awards too.
+    if (tag == 0) return {1, 1};
+    if (tag == 0x82) return {1, 2};
+    if (tag == 0x84) return {1, 4};
+    if (tag >= 0x101 && tag <= 0x17d) return {static_cast<uint8_t>(tag), 1};
+    return {};
+}
+struct BeforeStore {
+    Mark mark{};
+    uint32_t total_address{}, original{}, native_amount{};
+};
 inline BeforeStore before_store(const SH2Context& c, const terra_collision::Layout& l) {
     if (!show_awards || c.cpu || !terra_collision::combat(l)) return {};
     const auto actor = c.r[13];
@@ -89,7 +110,9 @@ inline BeforeStore before_store(const SH2Context& c, const terra_collision::Layo
     if (!module || !death_site(module, ld32(c.r[15] + 4))) return {};
     const auto tick = ld32(l.tick);
     on_combat_tick(module, tick);
-    return {{terra_collision::read_vec(actor + 0x34), 0, 0, tick, actor}, score, ld32(score)};
+    const auto factor = native_factor(c.r[14]);
+    return {{terra_collision::read_vec(actor + 0x34), 0, 0, tick, actor,
+             factor.numerator, factor.denominator}, score, ld32(score), c.r[12]};
 }
 inline void after_store(const BeforeStore& before, const terra_collision::Layout&) {
     if (!before.total_address) return;
@@ -104,6 +127,10 @@ inline void after_store(const BeforeStore& before, const terra_collision::Layout
     }
     auto event = before.mark;
     event.points = delta;
+    if (delta != before.native_amount) {
+        event.multiplier_numerator = 0;
+        event.multiplier_denominator = 0;
+    }
     event.serial = ++serial;
     ring[received++%ring.size()] = event;
 }
