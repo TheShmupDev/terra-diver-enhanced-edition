@@ -222,3 +222,5 @@ static void set_rank_location(int choice) {
     }
     refresh_rank();
 }
+
+#include "next_extend.inc"
