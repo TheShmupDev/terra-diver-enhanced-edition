@@ -54,6 +54,8 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
 - **Language options.** Both editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
 - **Live rank graph.** The Rank HUD defaults to Both (current rank and graph) at the bottom left. Change the mode or position in the launcher’s **HUD** tab or under **Esc → HUD**. Turn on **Next extend** in either HUD menu to see the score needed for the next extra life.
 
+  Under **Rank units**, **Percentage** is the default if you haven’t chosen a unit. It displays the raw rank (0–255) on a 0–100 scale, without a percent sign. **Absolute** displays the raw 0–255 value; if you’ve already selected Absolute, it stays selected. `RANK 100` in Percentage and `RANK 255` in Absolute mean the same maximum rank. Only the digits change, not game difficulty or the graph.
+
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
 - **One-frame input response.** With lag reduction and sprite preview enabled, movement and fire appeared on the next rendered frame in Stage 1 tests on Mac. Controller and display latency add to what you feel.
