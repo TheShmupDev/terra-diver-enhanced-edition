@@ -52,8 +52,8 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
         visible_pickups(collision_layout, draw);
     };
     const auto style = terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key));
+    static terra_hitboxes::Painter painter;
     if (style != terra_hitboxes::Style::Wireframe) {
-        static terra_hitboxes::Painter painter;
         painter.begin(g_ren, {cam, dst, sx, sy}, style);
         draw_shapes([&](const Shape& v) { painter.paint(v); });
         painter.flush();
@@ -61,8 +61,18 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
         return;
     }
 
-    // The default keeps the original line rasterization and blending order.
+    // Preserve the original line rasterization and order for volume shapes.
+    // Collect projectile points into one small geometry batch above the lines.
+    bool points = false;
     auto paint = [&](const Shape& v) {
+        if (terra_hitboxes::projectile_point(v)) {
+            if (!points) {
+                painter.begin(g_ren, {cam, dst, sx, sy}, style);
+                points = true;
+            }
+            painter.paint(v);
+            return;
+        }
         const auto color = terra_hitboxes::colors[static_cast<unsigned>(v.role)];
         SDL_SetRenderDrawColor(g_ren, color.r, color.g, color.b, color.a);
         if (v.kind == Kind::Box) {
@@ -110,5 +120,6 @@ static void draw_collision_overlay(const SDL_FRect& dst) {
         }
     };
     draw_shapes(paint);
+    if (points) painter.flush();
     SDL_SetRenderClipRect(g_ren, was_clipped ? &previous : nullptr);
 }

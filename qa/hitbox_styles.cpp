@@ -122,7 +122,7 @@ static void verify(int height, const char* output) {
     }
     st8(item,0); pickups.count=0; queries.count=count;
     const auto wire = draw("", "wireframe");
-    assert(wire != background && lines >= 98 && draws == 0);
+    assert(wire != background && lines == 96 && draws == 1);
     assert(draw("wireframe",nullptr) == wire); // Explicit/default modes, exact pixels.
     const auto thick = draw("thick-outline", "thick");
     assert(thick != wire && lines == 0 && draws == 1);
@@ -178,6 +178,74 @@ static void verify(int height, const char* output) {
     SDL_DestroyRenderer(g_ren);
     SDL_DestroySurface(s);
 }
+static void verify_point_contrast(int height, const char* output) {
+    const int width = height * 16 / 9, picture_width = height * 4 / 3;
+    const int left = (width - picture_width) / 2;
+    const SDL_FRect picture{float(left), 0.f, float(picture_width), float(height)};
+    auto* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+    assert(surface && (g_ren = SDL_CreateSoftwareRenderer(surface)));
+    auto& queries = active_queries();
+    queries.count = 6;
+    queries.shapes[0] = sphere(world(-55,-40,0), 0, Role::PlayerShot, 1);
+    queries.shapes[1] = sphere(world(55,-40,0), 0, Role::EnemyShot, 2);
+    queries.shapes[2] = sphere(world(-55,40,0), 0, Role::PlayerShot, 3);
+    queries.shapes[3] = sphere(world(55,40,0), 0, Role::EnemyShot, 4);
+    // Left marker straddles the game edge; near-plane point must not draw.
+    queries.shapes[4] = sphere(world(-176,10,0), 0, Role::EnemyShot, 5);
+    queries.shapes[5] = sphere(world(0,0,240), 0, Role::EnemyShot, 6);
+    const terra_hitboxes::Projection projection{{0,0,256*unit}, picture,
+        picture.w/g_tex_w, picture.h/g_tex_h};
+    const auto* format = SDL_GetPixelFormatDetails(surface->format);
+    const auto dark = SDL_MapRGBA(format,nullptr,19,29,43,255);
+    const auto light = SDL_MapRGBA(format,nullptr,239,235,219,255);
+    const auto outline = SDL_MapRGBA(format,nullptr,16,12,25,255);
+    const std::vector<uint8_t> guest_before(std::begin(g_wram_h), std::end(g_wram_h));
+    std::vector<uint32_t> previous;
+    for (auto mode : {"wireframe","thick-outline","filled"}) {
+        clear();
+        SDL_SetRenderDrawColor(g_ren,239,235,219,255);
+        const SDL_FRect half{0,float(height/2), float(width),float(height-height/2)};
+        assert(SDL_RenderFillRect(g_ren,&half));
+        g_settings.value=mode;
+        lines=draws=0;
+        draw_collision_overlay(picture);
+        const auto frame=snapshot(surface);
+        assert(lines==0 && draws==1);
+        assert(std::equal(guest_before.begin(), guest_before.end(), std::begin(g_wram_h)));
+        if (!previous.empty()) assert(frame == previous);
+        previous=frame;
+        if (output && std::string_view(mode)=="wireframe") {
+            const auto path=std::string(output)+"-"+std::to_string(height)+"-contrast.bmp";
+            assert(SDL_SaveBMP(surface,path.c_str()));
+        }
+        const auto center = frame[size_t(height/2)*width+width/2];
+        assert(center==light);
+        for (unsigned i=0; i<4; ++i) {
+            const auto point=projection.screen(queries.shapes[i].low);
+            const int x=int(std::floor(point.x)), y=int(std::floor(point.y));
+            const auto rgb=terra_hitboxes::colors[unsigned(queries.shapes[i].role)];
+            const auto core=SDL_MapRGBA(format,nullptr,rgb.r,rgb.g,rgb.b,255);
+            assert(frame[size_t(y)*width+x] == core); // the projected collision center stays put.
+            int outline_pixels=0;
+            const auto background=i<2 ? dark : light;
+            for (int xx=x-10; xx<=x+10; ++xx) {
+                const auto pixel=frame[size_t(y)*width+xx];
+                outline_pixels += pixel==outline;
+                assert(pixel == core || pixel == outline || pixel == background);
+            }
+            assert(outline_pixels >= 2); // outline is distinguishable on both backgrounds.
+        }
+        for (int y=0; y<height; ++y) {
+            const auto bg=y<height/2 ? dark : light;
+            assert(frame[size_t(y)*width+left-1] == bg);
+            assert(frame[size_t(y)*width+left+picture_width] == bg);
+        }
+    }
+    std::printf("%d: role colors and outline visible over dark/light, three styles, one draw\n",height);
+    SDL_DestroyRenderer(g_ren);
+    SDL_DestroySurface(surface);
+}
+
 int main(int argc,char** argv) {
     using terra_hitboxes::style_from_setting;
     static_assert(style_from_setting("") == Style::Wireframe);
@@ -188,4 +256,5 @@ int main(int argc,char** argv) {
     prime();
     verify(1080, argc>1 ? argv[1] : nullptr);
     verify(2160, argc>1 ? argv[1] : nullptr);
+    for (int height : {360,1080,2160}) verify_point_contrast(height, argc>1 ? argv[1] : nullptr);
 }

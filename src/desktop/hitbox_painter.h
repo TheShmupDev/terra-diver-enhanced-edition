@@ -17,6 +17,20 @@ inline constexpr float outline_width(float height) {
     return std::clamp(2.25f * height / 1080.f, 2.f, 6.f);
 }
 
+inline constexpr bool projectile_point(const terra_collision::Shape& shape) {
+    using namespace terra_collision;
+    return shape.kind == Kind::Point &&
+        (shape.role == Role::PlayerShot || shape.role == Role::EnemyShot);
+}
+
+inline constexpr float point_core(float physical_height) {
+    return std::clamp(2.25f * physical_height / 1080.f, 1.75f, 4.50f);
+}
+
+inline constexpr float point_outline(float physical_height) {
+    return std::clamp(1.5f * physical_height / 1080.f, 1.25f, 3.f);
+}
+
 struct Projection {
     terra_collision::Vec camera;
     SDL_FRect destination;
@@ -231,6 +245,19 @@ class Painter {
         }
     }
 
+    void point_marker(SDL_FPoint p, SDL_Color c) {
+        // A screen-space diamond marks one projected coordinate. It is not
+        // a collision radius and deliberately does not scale with world depth
+        // or with the internal game/CRT render target.
+        const float height = project.destination.h;
+        const float center = point_core(height);
+        auto diamond = [&](float radius, SDL_FColor tone) {
+            quad({p.x,p.y-radius}, {p.x+radius,p.y}, {p.x,p.y+radius}, {p.x-radius,p.y}, tone);
+        };
+        diamond(center + point_outline(height), {16/255.f, 12/255.f, 25/255.f, 1.f});
+        diamond(center, {c.r/255.f, c.g/255.f, c.b/255.f, 1.f});
+    }
+
     void cross(SDL_FPoint p, float sx, float half, SDL_FColor color) {
         const float arm = std::max(half * 2, std::max(2.f, sx * 1.5f));
         auto rect = [&](float x0, float y0, float x1, float y1) {
@@ -300,9 +327,13 @@ class Painter {
 
     void paint(const terra_collision::Shape& shape) {
         if (!unique.first(shape)) return;
+        const auto c = colors[static_cast<unsigned>(shape.role)];
+        if (projectile_point(shape)) {
+            if (shape.low[2] < project.near_plane()) point_marker(project.screen(shape.low), c);
+            return;
+        }
         const auto poly = silhouette(shape, project);
         if (!poly.count) return;
-        const auto c = colors[static_cast<unsigned>(shape.role)];
         const bool filled = style == Style::Filled;
         const SDL_FColor color{c.r/255.f,c.g/255.f,c.b/255.f,filled ? .40f : c.a/255.f};
         const float half = outline_width(project.destination.h) / 2;
