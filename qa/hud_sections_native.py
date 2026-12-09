@@ -13,7 +13,7 @@ from pad_fixture import build_pad
 ESC, ENTER, DOWN, RIGHT = 41, 40, 81, 79
 
 
-def check(binary, media, arcade, size, work):
+def check(binary, media, arcade, size, work, slowdown=False):
     keys = work / 'keys'
     os.mkfifo(keys)
     ini = work / 'settings.ini'
@@ -71,6 +71,25 @@ def check(binary, media, arcade, size, work):
 
         try:
             wait_for(lambda: 'resumed at VBlank' in log.read_text(errors='replace'), 'game startup', 75)
+            if slowdown:
+                # Gameplay is three rows above HUD. Fast Saturn loading
+                # adds one choice before scoring and slowdown.
+                keyboard(ESC, *([DOWN] * 5), ENTER)
+                capture('gameplay-original')
+                keyboard(*([DOWN] * (2 if arcade else 3)), RIGHT)
+                def saved():
+                    p = configparser.ConfigParser()
+                    p.read(ini)
+                    return p.get('game', 'prevent_arcade_slowdown', fallback=None)
+                wait_for(lambda: saved() == 'true', 'None must persist')
+                capture('gameplay-pending')
+                keyboard(RIGHT)
+                wait_for(lambda: saved() == 'false', 'Original must persist')
+                capture('gameplay-back-to-original')
+                controller(1); controller(0)
+                assert game.poll() is None, 'selecting must not restart the game'
+                print(f'{binary.name}: actual Gameplay Slowdown saves None and Original without restarting')
+                return
             keyboard(ESC, *([DOWN] * 8), ENTER)
             capture('hud-first')
             keyboard(RIGHT)
@@ -122,8 +141,9 @@ if __name__ == '__main__':
     parser.add_argument('--arcade', action='store_true')
     parser.add_argument('--size', default='1920x1080')
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--slowdown', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='terra-hud-sections-') as temp:
         work = args.out.resolve() if args.out else Path(temp)
         work.mkdir(exist_ok=True, parents=True)
-        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work)
+        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work, args.slowdown)

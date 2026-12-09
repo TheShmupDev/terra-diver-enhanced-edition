@@ -531,6 +531,37 @@ int main(int argc,char** argv) {
         }
         std::cout<<"PASS localized Gameplay Reset, keyboard/controller confirmation and cancel, safe failure, both editions and profile preservation.\n";
     };
+    if (SDL_getenv("TERRA_SLOWDOWN_ONLY")) {
+        using namespace setup;
+        for (bool jp : {false, true}) {
+            const auto paths = make_profile(jp ? "slowdown-ja" : "slowdown-en");
+            const auto ini = paths.home / "settings.ini";
+            if (jp) {
+                Preferences old(ini);
+                old.set("game", "no_slowdown", "true");
+                old.save();
+            }
+            Wizard profile(window, paths);
+            setup_fixture(profile, jp);
+            profile.has_arcade = profile.has_saturn = true;
+            click(jp ? "ゲーム設定" : "Gameplay");
+            req(profile.page == Page::GameSettings, "Gameplay is the launcher entry point");
+            const auto rows = logged_text();
+            req(rows.find(jp ? "処理落ち" : "Slowdown") != std::string::npos &&
+                rows.find(jp ? "オリジナル" : "Original") != std::string::npos &&
+                rows.find(jp ? "なし" : "None") != std::string::npos &&
+                rows.find("Prevent arcade slowdown") == std::string::npos, "Slowdown menu copy");
+            auto saved = [&] { return Preferences(ini).get("game", "prevent_arcade_slowdown", ""); };
+            req(saved().empty(), "Opening Gameplay does not write the setting");
+            click(jp ? "なし" : "None");
+            req(saved() == (jp ? "" : "true"), "None persists only if not already selected by legacy settings");
+            click(jp ? "オリジナル" : "Original");
+            req(saved() == "false", "Original persists as the existing explicit false");
+            if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
+        }
+        std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_POINT_DISPLAY_ONLY")) {
         using namespace setup;
         for (bool jp : {false, true}) {
