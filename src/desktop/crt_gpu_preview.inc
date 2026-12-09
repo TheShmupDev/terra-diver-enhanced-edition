@@ -36,13 +36,13 @@ struct CrtGpuPreview {
     }
 
     bool draw(SDL_Renderer* renderer, int requested, const uint32_t* source, int source_w, int source_h,
-              const SDL_FRect& rect, bool dirty) {
+              const terra_output::Rect& work, const SDL_FRect& dest, bool dirty) {
         const char* gpu_override = SDL_getenv("TERRA_CRT_GPU");
         if (gpu_override && std::strcmp(gpu_override, "0") == 0) return false;
         auto* current = static_cast<ID3D11Device*>(crt::GpuPresentation::d3d11_device(renderer));
         if (!current) return false;
         if (device != current) { clear(); device = current; }
-        const int w = int(rect.w), h = int(rect.h), px = int(rect.x), py = int(rect.y);
+        const int w = work.w, h = work.h, px = work.x, py = work.y;
         const bool changed = requested != effect || w != width || h != height ||
                              px != x || py != y || source_w != sw || source_h != sh;
         if (changed) {
@@ -70,7 +70,7 @@ struct CrtGpuPreview {
                 output = nullptr;
             }
         }
-        if (output && presentation.draw(renderer, output, w, h, rect)) return true;
+        if (output && presentation.draw(renderer, output, w, h, dest)) return true;
         // Fall through to the reference implementation at the identical size.
         // No other effect, filtering mode or lower-quality target is substituted.
         unavailable = true;

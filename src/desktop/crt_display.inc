@@ -30,11 +30,11 @@ static void set_crt(int index) {
     host_settings_save();
 }
 
-static bool draw_crt(const SDL_FRect& dest) {
-    if (!active_crt || !g_last || g_tex_w != g_last->w || g_tex_h != g_last->h || dest.w < 1 || dest.h < 1)
+static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
+    if (!active_crt || !g_last || g_tex_w != g_last->w || g_tex_h != g_last->h || work.w < 1 || work.h < 1)
         return false;
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
-    if (crt_gpu_preview.draw(g_ren, active_crt, g_last->px.data(), g_last->w, g_last->h, dest, crt_dirty)) {
+    if (crt_gpu_preview.draw(g_ren, active_crt, g_last->px.data(), g_last->w, g_last->h, work, dest, crt_dirty)) {
         if (!crt_was_drawing_gpu) sat_note("CRT: full-quality %s on Direct3D 11 GPU", crt_names[active_crt]);
         crt_was_drawing_gpu = true;
         crt_dirty = false;
@@ -46,7 +46,7 @@ static bool draw_crt(const SDL_FRect& dest) {
         sat_note("CRT: returning to full-quality %s on CPU", crt_names[active_crt]);
     }
 #endif
-    const int w = int(dest.w), h = int(dest.h);
+    const int w = work.w, h = work.h;
     if (w != crt_width || h != crt_height)
         crt_unavailable = false;
     if (crt_unavailable) {
@@ -63,7 +63,7 @@ static bool draw_crt(const SDL_FRect& dest) {
         if (crt_texture)
             SDL_SetTextureScaleMode(crt_texture, SDL_SCALEMODE_NEAREST);
     }
-    if (crt_texture && (crt_dirty || int(dest.x) != crt_x || int(dest.y) != crt_y)) {
+    if (crt_texture && (crt_dirty || work.x != crt_x || work.y != crt_y)) {
         crt_dirty = true;
         void* pixels;
         int pitch;
@@ -73,9 +73,9 @@ static bool draw_crt(const SDL_FRect& dest) {
                     crt_filter = std::make_unique<crt::Filter>();
                 crt_filter->render(active_crt == 1 ? crt::Mode::Lottes : crt::Mode::Royale, g_last->px.data(),
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
-                                   picture_scale != terra_picture::Fit, int(dest.x), int(dest.y));
-                crt_x = int(dest.x);
-                crt_y = int(dest.y);
+                                   picture_scale != terra_picture::Fit, work.x, work.y);
+                crt_x = work.x;
+                crt_y = work.y;
                 crt_dirty = false;
             } catch (const std::bad_alloc&) {
                 SDL_SetError("Not enough memory for the CRT picture");

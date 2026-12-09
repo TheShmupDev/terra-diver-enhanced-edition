@@ -1,0 +1,24 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -1455,8 +1455,19 @@
+     SDL_RenderClear(g_ren);
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
+     if (g_tex) {
+-        SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
+-        if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++        const auto view = picture_layout(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
++        const SDL_FRect destination = picture_rect(view.display);
++        if (view.work_width != g_out_w || view.work_height != g_out_h) {
++            static int prev_output_w, prev_output_h, prev_picture_w, prev_picture_h;
++            if (prev_output_w != g_out_w || prev_output_h != g_out_h ||
++                prev_picture_w != view.work.w || prev_picture_h != view.work.h) {
++                sat_note("Render resolution: %dx%d work canvas, %dx%d picture on %dx%d drawable",
++                         view.work_width, view.work_height, view.work.w, view.work.h, g_out_w, g_out_h);
++                prev_output_w = g_out_w; prev_output_h = g_out_h;
++                prev_picture_w = view.work.w; prev_picture_h = view.work.h;
++            }
++        }
++        if (!draw_crt(view.work, destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
+         draw_collision_overlay(destination);
+     }
+     terra_scores::draw();

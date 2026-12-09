@@ -6,6 +6,7 @@
 #include "../session_action.h"
 #include "window_mode.h"
 #include "picture_scale.h"
+#include "output_resolution.h"
 #include "input_delay.h"
 
 namespace terra_window {
@@ -113,9 +114,18 @@ static void set_picture_filter(SDL_Texture* texture) {
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }
 
-static SDL_FRect picture_rect(int width, int height, int dots, int lines, bool pal, terra_picture::Mode mode) {
-    auto [w, h] = terra_picture::size(width, height, dots, lines, pal, mode);
-    return {float((width - w) / 2), float((height - h) / 2), float(w), float(h)};
+static terra_output::Picture picture_layout(int width, int height, int dots, int lines, bool pal,
+                                           terra_picture::Mode mode) {
+    // Read just this process's environment; never touch SDL display modes.
+    static const auto resolution = [] {
+        const auto* value = SDL_getenv("TERRA_OUTPUT_RESOLUTION");
+        return terra_output::parse(value ? value : "");
+    }();
+    return terra_output::picture(width, height, dots, lines, pal, mode, resolution);
+}
+
+static SDL_FRect picture_rect(const terra_output::Rect& rect) {
+    return {float(rect.x), float(rect.y), float(rect.w), float(rect.h)};
 }
 
 static int active_vsync;
