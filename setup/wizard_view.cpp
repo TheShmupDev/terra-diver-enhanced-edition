@@ -24,31 +24,51 @@ bool button(const char *text, bool primary, ImVec2 size) {
     return clicked;
 }
 
-static bool upgrade_button(const char* label) {
-    const auto& style = ImGui::GetStyle();
-    const float icon = ImGui::GetFontSize();
-    const float width = style.FramePadding.x * 2 + icon + style.ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
-    ImGui::PushStyleColor(ImGuiCol_Button, terra_menu::color(pause_theme::highlight));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(159, 255, 234, 255));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(68, 214, 185, 255));
-    ImGui::PushStyleColor(ImGuiCol_Text, terra_menu::color(pause_theme::panel));
-    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {1.f, .5f});
-    const bool clicked = button(label, false, {width, std::max(40.f, ImGui::GetFrameHeight())});
+static bool upgrade_button(const char* label, bool full_width = false) {
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {22, 12});
+    const float width = full_width ? -1.f : std::max(220.f, ImGui::CalcTextSize(label).x + 44.f);
+    const bool clicked = terra_launcher::play_button(label, {width, std::max(48.f, ImGui::GetFrameHeight())});
     ImGui::PopStyleVar();
-
-    const auto min = ImGui::GetItemRectMin();
-    const float x = min.x + style.FramePadding.x + icon * .5f;
-    const float y = (min.y + ImGui::GetItemRectMax().y) * .5f;
-    const float stroke = icon * .12f;
-    const auto ink = ImGui::GetColorU32(ImGuiCol_Text);
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddLine({x, y - icon * .40f}, {x, y + icon * .13f}, ink, stroke);
-    const ImVec2 arrow[] = {{x - icon * .25f, y - icon * .08f}, {x, y + icon * .17f},
-                            {x + icon * .25f, y - icon * .08f}};
-    draw->AddPolyline(arrow, 3, ink, ImDrawFlags_None, stroke);
-    draw->AddLine({x - icon * .36f, y + icon * .38f}, {x + icon * .36f, y + icon * .38f}, ink, stroke);
-    ImGui::PopStyleColor(4);
     return clicked;
+}
+
+void Wizard::open_update_notes() {
+    if (!update.package) return;
+    const auto url = release_notes_url(update.package->version, !update.notes.empty());
+    if (!url.empty()) SDL_OpenURL(url.c_str());
+}
+
+Wizard::StartupUpdateAction Wizard::draw_startup_update() {
+    using Action = StartupUpdateAction;
+    if (!update.package) return Action::Later;
+    const auto* viewport = ImGui::GetMainViewport();
+    const float width = std::min(476.f, viewport->WorkSize.x - 32.f);
+    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, {.5f, .5f});
+    ImGui::SetNextWindowSize({width, 0}, ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {24, 24});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {12, 13});
+    ImGui::Begin("###startup-update", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
+    const bool opening = ImGui::IsWindowAppearing();
+    if (opening) ImGui::SetWindowFocus();
+    Action action = Action::Wait;
+    ImGui::PushFont(nullptr, 26.f);
+    body_text(tr("Update available", "更新できます"));
+    ImGui::PopFont();
+    body_text("Terra Diver Enhanced Edition " + update.package->version, muted);
+    ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
+    if (ImGui::TextLink(tr("What's new", "更新内容"))) action = Action::ReadNotes;
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+    if (upgrade_button(tr("Download and install", "更新する"), true)) action = Action::Install;
+    if (opening) ImGui::SetKeyboardFocusHere();
+    if (button(tr("Later", "あとで"), false, {0, 40}) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+        action = Action::Later;
+    ImGui::SetItemDefaultFocus();
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    return action;
 }
 
 static void changelog(const char* label, const std::vector<std::string>& notes) {
@@ -78,10 +98,10 @@ void Wizard::update_controls(bool other_work) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {14, 10});
         ImGui::BeginChild("Update available", {0, 0},
             ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
-        body_text("UPDATE AVAILABLE  ·  " + update.package->version, accent);
+        body_text(std::string(tr("Update available", "更新できます")) + "  ·  " + update.package->version, accent);
         if (update.state == State::Failed) body_text(update.message, error_color);
         ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
-        if (upgrade_button(update.state == State::Available ? "Download and install" : "Retry update") &&
+        if (upgrade_button(update.state == State::Available ? tr("Download and install", "更新する") : tr("Retry update", "再試行")) &&
             save_options()) update.upgrade();
         ImGui::EndDisabled();
         ImGui::EndChild();
@@ -137,9 +157,9 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool offer = update.package && (update.state == LauncherUpdate::State::Available ||
                                           update.state == LauncherUpdate::State::Failed);
     const auto& notes = offer && !update.notes.empty() ? update.notes : update.installed_notes;
-    const bool has_notes = !entry && !notes.empty();
+    const bool has_notes = !entry && (offer || !notes.empty());
     const auto notes_label = std::string(tr("What's new", "更新内容")) + " · " +
-        (offer && !update.notes.empty() ? update.package->version : std::string(terra_version));
+        (offer ? update.package->version : std::string(terra_version));
     const float notes_width = has_notes ? gap + ImGui::CalcTextSize(notes_label.c_str()).x +
                                                   ImGui::GetStyle().FramePadding.x * 2 : 0.f;
     const float secondary_width = language_label_width + gap + locale_width + notes_width;
@@ -221,7 +241,9 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::EndDisabled();
     if (has_notes) {
         ImGui::SameLine(0.f, gap);
-        changelog(notes_label.c_str(), notes);
+        if (offer) {
+            if (button(notes_label.c_str(), false, {0, 0})) open_update_notes();
+        } else changelog(notes_label.c_str(), notes);
         if (update.state == LauncherUpdate::State::Current && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
             ImGui::SetTooltip("%s", tr("You're up to date.", "最新版です。"));
     }

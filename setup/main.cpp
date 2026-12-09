@@ -92,19 +92,7 @@ int main(int argc, char **argv) {
                 SDL_PumpEvents();
                 SDL_Delay(15);
             }
-            if (wizard.update.state == LauncherUpdate::State::Available) {
-                std::string message = "Terra Diver Enhanced Edition " + wizard.update.package->version +
-                    wizard.tr(" is available. Download and install it now?", " が利用できます。今すぐ更新しますか？");
-                for (const auto& line : wizard.update.notes) message += "\n• " + line;
-                const SDL_MessageBoxButtonData buttons[] = {
-                    {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, wizard.tr("Later", "あとで")},
-                    {0, 1, wizard.tr("Download and install", "更新する")}
-                };
-                const SDL_MessageBoxData prompt{SDL_MESSAGEBOX_INFORMATION, nullptr, wizard.tr("Terra Diver update", "Terra Diver の更新"),
-                    message.c_str(), 2, buttons, nullptr};
-                int chosen = 0;
-                if (SDL_ShowMessageBox(&prompt, &chosen) && chosen == 1) wizard.update.upgrade();
-            }
+            bool startup_update = wizard.update.state == LauncherUpdate::State::Available && wizard.update.package;
             SDL_ShowWindow(window);
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
@@ -118,7 +106,8 @@ int main(int argc, char **argv) {
                     const bool capturing_binding =
                         wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
-                    wizard.handle_event(event);
+                    if (!startup_update || event.type == SDL_EVENT_QUIT ||
+                        event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) wizard.handle_event(event);
                     if (capturing_binding && !wizard.capturing_control() && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                         settling_pad = event.gbutton.which;
                         settling_button = SDL_GamepadButton(event.gbutton.button);
@@ -131,12 +120,14 @@ int main(int argc, char **argv) {
                     upgraded = true;
                     break;
                 }
-                wizard.poll_scores();
-                if (wizard.poll_running_game()) {
-                    SDL_Delay(80);
-                    continue;
+                if (!startup_update) {
+                    wizard.poll_scores();
+                    if (wizard.poll_running_game()) {
+                        SDL_Delay(80);
+                        continue;
+                    }
+                    if (!wizard.update.busy()) wizard.poll_import();
                 }
-                if (!wizard.update.busy()) wizard.poll_import();
                 const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
                 if (settling_pad) {
                     auto* pad = SDL_GetGamepadFromID(settling_pad);
@@ -151,7 +142,18 @@ int main(int argc, char **argv) {
                 launcher_dpi.frame(io);
 #endif
                 ImGui::NewFrame();
-                wizard.draw(logo.get());
+                if (startup_update) {
+                    using Action = Wizard::StartupUpdateAction;
+                    switch (wizard.draw_startup_update()) {
+                    case Action::Later: startup_update = false; break;
+                    case Action::Install:
+                        wizard.update.upgrade();
+                        startup_update = false;
+                        break;
+                    case Action::ReadNotes: wizard.open_update_notes(); break;
+                    case Action::Wait: break;
+                    }
+                } else wizard.draw(logo.get());
                 ImGui::Render();
                 SDL_SetRenderDrawColor(renderer, 20, 27, 32, 255);
                 SDL_RenderClear(renderer);

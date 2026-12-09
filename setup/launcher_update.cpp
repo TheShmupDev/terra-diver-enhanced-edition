@@ -74,6 +74,13 @@ std::vector<std::string> parse_release_notes(const std::string& text) {
     return notes.size() >= 2 ? notes : std::vector<std::string>{};
 }
 
+std::string release_notes_url(const std::string& installed_or_offered, bool has_hosted_notes) {
+    if (!version(installed_or_offered)) return {};
+    if (has_hosted_notes)
+        return std::string(origin) + "v" + installed_or_offered + "/terra-diver-release-notes.txt";
+    return "https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v" + installed_or_offered;
+}
+
 LauncherUpdate::LauncherUpdate(const fs::path& profile, const fs::path& assets)
     : home(profile), resources(assets) {
     const auto changelog = resources / "terra-diver-release-notes.txt";
@@ -228,7 +235,7 @@ void LauncherUpdate::poll(Uint64 now) {
             state = package ? State::Available : State::Current;
             if (package) {
                 try {
-                    download(std::string(origin) + "v" + package->version + "/terra-diver-release-notes.txt",
+                    download(release_notes_url(package->version, true),
                              scratch / "notes.txt", notes_limit, 3);
                     fetching_notes = true;
                     return;

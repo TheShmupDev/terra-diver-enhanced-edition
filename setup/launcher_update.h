@@ -15,6 +15,7 @@ struct ReleasePackage {
 std::optional<ReleasePackage> newer_package(const std::string& manifest, const std::string& installed,
                                           const std::string& name);
 std::vector<std::string> parse_release_notes(const std::string& text);
+std::string release_notes_url(const std::string& installed_or_offered, bool has_hosted_notes);
 std::string update_package_name(const std::filesystem::path& root);
 void install_update(const ReleasePackage& package, const std::filesystem::path& scratch,
                     const std::filesystem::path& root);

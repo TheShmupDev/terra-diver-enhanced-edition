@@ -226,6 +226,9 @@ struct Wizard {
     std::optional<Game> play_edition; // launcher-only choice; never changes game settings
     bool play_edition_chosen = false;
     void sync_play_edition();
+    enum class StartupUpdateAction { Wait, Later, Install, ReadNotes };
+    StartupUpdateAction draw_startup_update();
+    void open_update_notes();
     void draw(SDL_Texture* logo);
 };
 } // namespace setup

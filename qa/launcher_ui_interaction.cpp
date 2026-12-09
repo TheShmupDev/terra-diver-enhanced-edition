@@ -139,7 +139,9 @@ int main(int argc,char** argv) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     GImGui->TestEngineHookItems=true;
     wizard.update.state=setup::LauncherUpdate::State::Current;wizard.update.installed_notes={"Test release"};
-    bool log_controls=false;
+    bool log_controls=false, startup_display=false;
+    using StartupAction=setup::Wizard::StartupUpdateAction;
+    auto startup_action=StartupAction::Wait;
     std::string drawn_text;
     auto frame=[&](std::function<void()> before=[]{}){
         ImGui_ImplSDLRenderer3_NewFrame(); ImGui_ImplSDL3_NewFrame();
@@ -148,7 +150,10 @@ int main(int argc,char** argv) {
         if (log_controls) io.DeltaTime=.1f;
         before();ImGui::NewFrame();boxes.clear();byname.clear();item_flags.clear();
         if (log_controls) ImGui::LogToBuffer();
-        shown->draw(logo.get());
+        if (startup_display) {
+            const auto action=shown->draw_startup_update();
+            if (action!=StartupAction::Wait) startup_action=action;
+        } else shown->draw(logo.get());
         if (log_controls) {
             drawn_text=GImGui->LogBuffer.c_str();
             ImGui::LogFinish();
@@ -275,6 +280,75 @@ int main(int argc,char** argv) {
     const auto logged_text=[&] {
         log_controls=true;frame();log_controls=false;return drawn_text;
     };
+    auto verify_update_prompt=[&] {
+        using State=setup::LauncherUpdate::State;
+        auto capture_bounds=[&](const char* action) -> const ImRect& {
+            target(action,0);
+            return boxes.at(byname.at(action).front());
+        };
+        for (bool jp : {false,true}) {
+            const char* install=jp?"更新する":"Download and install";
+            const char* later=jp?"あとで":"Later";
+            const char* notes=jp?"更新内容":"What's new";
+            wizard.launcher_japanese=jp;
+            wizard.update.state=State::Available;
+            wizard.update.package=setup::ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
+            wizard.update.notes={"Fixture first note that must never be drawn", "Fixture second note that must never be drawn"};
+            auto begin=[&] {
+                startup_display=false;wait();
+                startup_action=StartupAction::Wait;
+                startup_display=true;wait();
+            };
+            begin();
+            const auto summary=logged_text();
+            req(summary.find("99.0.0")!=std::string::npos && summary.find("must never be drawn")==std::string::npos,
+                "Startup displays only version and a link, not full notes");
+            const auto& large=capture_bounds(install);
+            const auto& safe=capture_bounds(later);
+            auto* modal=ImGui::FindWindowByName("###startup-update");
+            req(modal && large.GetWidth()>=ImGui::CalcTextSize(install).x+44 && large.GetHeight()>=48 &&
+                large.GetWidth()>safe.GetWidth() && large.Min.x>=modal->InnerRect.Min.x &&
+                large.Max.x<=modal->InnerRect.Max.x && safe.Max.y<=modal->InnerRect.Max.y,
+                "Large green startup action and safe Later fit, including Japanese and compact layouts");
+            bool green=false;
+            for(auto* list : ImGui::GetDrawData()->CmdLists)
+                for(const auto& vertex : list->VtxBuffer)
+                    if (large.Contains(vertex.pos) &&
+                        (vertex.col==IM_COL32(106,221,167,255) || vertex.col==IM_COL32(145,240,192,255))) green=true;
+            req(green,"Actual rendered update primary uses the high-contrast Launch green");
+            screenshot(jp?"startup-update-ja":"startup-update-en");
+            const auto requests=transport_calls.load();
+            press(ImGuiKey_Enter);
+            req(startup_action==StartupAction::Later && transport_calls==requests,"Initial Enter safely chooses Later");
+            begin();press(ImGuiKey_Escape);
+            req(startup_action==StartupAction::Later,"Escape safely defers");
+            begin();press(ImGuiKey_GamepadFaceRight);
+            req(startup_action==StartupAction::Later,"Controller Back safely defers");
+            begin();click(notes);
+            req(startup_action==StartupAction::ReadNotes && transport_calls==requests,
+                "What's new dispatches only the external-link action");
+            begin();click(install);
+            req(startup_action==StartupAction::Install && transport_calls==requests,
+                "Only clicking Download and install selects installation");
+            startup_display=false;wait();
+            check_quick_position(jp,"99.0.0");
+            req(capture_bounds(install).GetWidth()>=ImGui::CalcTextSize(install).x+44,
+                "Regular in-launcher update action localizes and does not clip too");
+            wizard.update.notes.clear();wait();
+            req(byname.count(notes_label(jp,"99.0.0")) && !ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),
+                "Offered version's changelog link remains visible when optional notes could not be fetched");
+            wizard.update.package.reset();
+            wizard.update.state=State::Current;wait();
+        }
+        req(setup::release_notes_url("0.4.31",true)=="https://shmupdev.com/downloads/v0.4.31/terra-diver-release-notes.txt" &&
+            setup::release_notes_url("0.4.31",false)=="https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/tag/v0.4.31" &&
+            setup::release_notes_url("0.4.31/../../other",true).empty(),
+            "Exact first-party notes and official per-version fallback never take arbitrary feed paths");
+        wizard.launcher_japanese=false;wait();
+        std::cout<<"PASS localized startup/late update controls, safe Enter/Esc/controller Back, official notes link and large green action.\n";
+    };
+    verify_update_prompt();
+    if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
     const auto scroll_to=[&](const char* label) {
         auto reachable=[&] {
             return byname.count(label) && content_window()->InnerRect.Contains(target(label,0));
@@ -323,7 +397,7 @@ int main(int argc,char** argv) {
             wizard.update.package=ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
             wizard.update.notes={"Update fixture, never downloaded"};wizard.update.state=LauncherUpdate::State::Available;wait();
             check_quick_position(jp,"99.0.0");
-            req(target(notes_label(jp,"99.0.0"),0).y < target("Download and install",0).y,
+            req(target(notes_label(jp,"99.0.0"),0).y < target(jp?"更新する":"Download and install",0).y,
                 "Offered notes stay in header with a separate download action");
             wizard.update.state=LauncherUpdate::State::Current;wizard.update.package.reset();wizard.update.notes.clear();wait();
         }
