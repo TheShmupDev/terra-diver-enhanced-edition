@@ -151,9 +151,8 @@ void Wizard::draw(SDL_Texture* logo) {
     const float edition_width = std::min(180.f, banner_width * .31f);
     const float quick_width = edition_width + gap + quick_play_width;
     const float row_height = ImGui::GetFrameHeight();
-    const auto* language_label = tr("Language", "表示言語");
+    const auto* language_label = tr("Launcher language", "ランチャーの言語");
     const float language_label_width = ImGui::CalcTextSize(language_label).x;
-    constexpr float locale_width = 108.f;
     const bool offer = update.package && (update.state == LauncherUpdate::State::Available ||
                                           update.state == LauncherUpdate::State::Failed);
     const auto& notes = offer && !update.notes.empty() ? update.notes : update.installed_notes;
@@ -162,6 +161,8 @@ void Wizard::draw(SDL_Texture* logo) {
         (offer ? update.package->version : std::string(terra_version));
     const float notes_width = has_notes ? gap + ImGui::CalcTextSize(notes_label.c_str()).x +
                                                   ImGui::GetStyle().FramePadding.x * 2 : 0.f;
+    const float locale_width = std::clamp(banner_width - 2.f * inset - language_label_width - gap - notes_width,
+                                          84.f, 108.f);
     const float secondary_width = language_label_width + gap + locale_width + notes_width;
     const bool compact_header = banner_width < 670.f || viewport->WorkSize.y < 520.f;
     const float preferred_height = compact_header ? (first_setup ? 80.f : 70.f) : row_height * 2 + 20.f;
@@ -218,7 +219,7 @@ void Wizard::draw(SDL_Texture* logo) {
     const bool quick_play = terra_launcher::play_button(tr("Play###quick-play", "プレイ###quick-play"), {quick_play_width, row_height});
     if (!ready_to_play) item_tooltip(tr("Add game files on Files to play.", "ファイル画面でゲームデータを取り込んでください。"));
     ImGui::EndDisabled();
-    ImGui::SetCursorScreenPos({origin.x + banner_width - secondary_width - inset,
+    ImGui::SetCursorScreenPos({origin.x + std::max(inset, banner_width - secondary_width - inset),
         origin.y + (compact_header ? banner_height + 6.f : row_height + 12.f)});
     ImGui::BeginDisabled(busy || entry);
     static const char* locales[] = {"English", "日本語"};

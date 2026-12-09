@@ -531,6 +531,38 @@ int main(int argc,char** argv) {
         }
         std::cout<<"PASS localized Gameplay Reset, keyboard/controller confirmation and cancel, safe failure, both editions and profile preservation.\n";
     };
+    if (SDL_getenv("TERRA_LANGUAGE_LABELS_ONLY")) {
+        using namespace setup;
+        const auto paths = make_profile("separate-language-labels");
+        Wizard profile(window, paths);
+        profile.has_arcade = profile.has_saturn = true;
+        profile.show_page(Page::Ready);
+        setup_fixture(profile, false);
+        for (bool jp : {false, true}) {
+            const auto* header = jp ? "ランチャーの言語" : "Launcher language";
+            const auto* game = jp ? "ゲーム内の言語" : "Game language";
+            const auto* notes = jp ? "更新内容" : "What's new";
+            auto report = logged_text();
+            req(report.find(header) != std::string::npos && report.find(game) == std::string::npos &&
+                report.find(notes) != std::string::npos, "Play labels only the launcher language");
+            target("##launcher-language",0);
+            const auto* pane = ImGui::FindWindowByName("###setup");
+            const auto rect = boxes.at(byname.at("##launcher-language").front());
+            req(rect.Min.x >= pane->InnerRect.Min.x && rect.Max.x <= pane->InnerRect.Max.x,
+                "Launcher language combo fits the narrow window");
+            click(jp ? "ゲーム" : "Game");
+            req(logged_text().find(game) != std::string::npos, "Game tab explicitly labels game language");
+            click("##launcher-language");
+            click(jp ? "English" : "日本語");
+            req(profile.launcher_japanese != jp, "The dropdown still changes interface language");
+            req(Preferences(paths.home/"launcher.ini").get("interface","language","") == (jp ? "en" : "ja") &&
+                Preferences(paths.home/"settings.ini").get("game","language","").empty(),
+                "The two stored language preferences remain independent");
+            click(jp ? "Play" : "プレイ");
+        }
+        std::cout << "PASS distinct launcher/game language labels, layout, and independent preferences.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_SLOWDOWN_ONLY")) {
         using namespace setup;
         for (bool jp : {false, true}) {
