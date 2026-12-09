@@ -376,22 +376,14 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const bool toast_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
             game_notice_file.filename().string().c_str(), true);
     if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
-#ifdef _WIN32
-    const bool renderer_selected = renderer_preference::driver(renderer) != nullptr;
-    const bool renderer_set = renderer_preference::configure_child(environment, renderer);
-#else
-    const bool renderer_selected = false, renderer_set = true;
-#endif
     // The child validates the requested size against its own active display.
     const bool output_selected = output_resolution::use_child_mode_environment(environment, output_size);
     const bool output_set = output_resolution::configure_child_mode(environment, output_size);
-    const bool attach_environment = toast_set || (renderer_selected && renderer_set) || (output_selected && output_set);
+    const bool attach_environment = toast_set || (output_selected && output_set);
     const bool environment_attached = attach_environment &&
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
-    const bool renderer_ready = !renderer_selected || (renderer_set && environment_attached);
     const bool output_ready = !output_selected || (output_set && environment_attached);
-    const bool can_start_game = renderer_ready && output_ready;
-    if (can_start_game) game_process = SDL_CreateProcessWithProperties(props);
+    if (output_ready) game_process = SDL_CreateProcessWithProperties(props);
     if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
     if (log)

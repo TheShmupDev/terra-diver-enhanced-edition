@@ -22,7 +22,7 @@ inline int parse(std::string_view value) {
     return 0;
 }
 
-// The game reads settings.ini. Keep this launcher-only choice out of it.
+// Shared by the launcher and both game editions. This is not a replay setting.
 inline int load(const std::filesystem::path& home) {
     return parse(Preferences(home / "launcher.ini").get("display", "renderer", keys[0]));
 }
@@ -33,10 +33,25 @@ inline void save(const std::filesystem::path& home, int choice) {
     settings.save();
 }
 
-inline bool configure_child(SDL_Environment* environment, int choice) {
-    const char* selected = driver(choice);
-    // Every launch starts with a fresh inherited environment. Do not touch an
-    // external SDL_RENDER_DRIVER in Auto, or set it in the launcher itself.
-    return !selected || (environment && SDL_SetEnvironmentVariable(environment, SDL_HINT_RENDER_DRIVER, selected, true));
+inline bool external_override() {
+    const auto* value = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+    return value && *value;
+}
+
+inline const char* startup_driver(int choice, bool override_present) {
+    return override_present ? nullptr : driver(choice);
+}
+
+inline std::string active_label(const char* driver_name) {
+    const std::string_view value = driver_name ? driver_name : "";
+    if (value == keys[1]) return names[1];
+    if (value == keys[2]) return names[2];
+    if (value == "direct3d12") return "Direct3D 12";
+    if (value == "direct3d") return "Direct3D 9";
+    if (value == "metal") return "Metal";
+    if (value == "software") return "Software";
+    if (value == "gpu") return "SDL GPU";
+    if (value == "vulkan") return "Vulkan";
+    return value.empty() ? "Unknown" : std::string(value);
 }
 } // namespace setup::renderer_preference

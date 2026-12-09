@@ -117,7 +117,7 @@ static void set_picture_filter(SDL_Texture* texture) {
 
 static setup::output_resolution::Mode output_preference, active_output_resolution;
 static setup::output_resolution::DisplayModes output_display;
-static std::filesystem::path output_profile_home() {
+static std::filesystem::path launcher_profile_home() {
     // The launcher starts both games in the active profile, with --settings settings.ini.
     // A standalone game may opt in via its own existing launcher.ini but must not create
     // a second, unrelated profile just because its global fallback uses settings.ini too.
@@ -133,7 +133,7 @@ static std::filesystem::path output_profile_home() {
 
 static setup::output_resolution::Mode configured_output_resolution() {
     using namespace setup::output_resolution;
-    if (const auto home = output_profile_home(); !home.empty()) {
+    if (const auto home = launcher_profile_home(); !home.empty()) {
         // A saved setting wins when a restarted engine inherits an earlier environment.
         const auto stored = setup::Preferences(home / "launcher.ini").get("display", "output_resolution", "");
         if (!stored.empty()) return terra_output::parse_mode(stored);
@@ -198,7 +198,7 @@ static bool set_output_choice(setup::output_resolution::Mode choice) {
     using namespace setup::output_resolution;
     if (!available(output_display, choice)) return false;
     if (choice == output_preference) return true;
-    const auto home = output_profile_home();
+    const auto home = launcher_profile_home();
     if (!home.empty()) {
         try { save_mode(home, choice); }
         catch (const std::exception& error) {

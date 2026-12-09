@@ -1,0 +1,75 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -131,6 +131,7 @@
+ SDL_Renderer* host_sdl_renderer() { return g_ren; }
+
+ #include "display_modes.inc"
++#include "renderer_settings.inc"
+ #include "rank_hud.inc"
+ #include "hitbox_style.h"
+ #include "collision_overlay.inc"
+@@ -152,6 +153,7 @@
+     std::string title = terra_game_title;
+     if (terra_replay::mode == terra_replay::Mode::Record) title += " - Recording replay";
+     if (terra_replay::mode == terra_replay::Mode::Play) title += " - Replay playback";
++    configure_game_renderer();
+     if (!SDL_CreateWindowAndRenderer(title.c_str(), 320 * s, 240 * s, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                      (full ? SDL_WINDOW_FULLSCREEN : 0), &g_win, &g_ren)) {
+         sat_note("SDL: %s", SDL_GetError());
+@@ -683,7 +685,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -725,6 +727,7 @@
+ }
+
+ static int choice_count(MenuId id) {
++    if (id == M_RENDERER) return int(std::size(setup::renderer_preference::names));
+     if (id == M_NEXT_EXTEND) return 2;
+     if (id == M_HITBOX_STYLE) return int(std::size(terra_hitboxes::style_values));
+     if (id == M_DIFFICULTY) return terra_difficulty::count;
+@@ -736,6 +739,7 @@
+     return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_RENDERER) return setup::renderer_preference::names[i];
+     if (id == M_NEXT_EXTEND || id == M_HITBOXES) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+     if (id == M_SHIP) {
+@@ -759,6 +763,7 @@
+ }
+
+ static int choice_at(MenuId id) {
++    if (id == M_RENDERER) return renderer_choice;
+     if (id == M_NEXT_EXTEND) return g_settings.flag("display", "next_extend");
+     if (id == M_HITBOXES) return terra_collision::enabled;
+     if (id == M_HITBOX_STYLE) return int(terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key)));
+@@ -785,6 +790,7 @@
+
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_RENDERER) { select_game_renderer(i); return; }
+     if (id == M_NEXT_EXTEND) { set_next_extend(i != 0); return; }
+     if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
+     if (id == M_HITBOX_STYLE) {
+@@ -886,6 +892,7 @@
+     case M_OUBU: return terra_oubu::label;
+     case M_LANGUAGE: return "Game language";
+     case M_PICTURE_SCALE: return "Picture size";
++    case M_RENDERER: return "Renderer";
+     case M_OUTPUT_RESOLUTION: return "Output resolution";
+     case M_OUTPUT_MODE_ROW: return "Output resolution";
+     case M_VSYNC: return "VSync";
+@@ -929,6 +936,7 @@
+     } else if (settings_page == M_VIDEO) {
+         items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+                  {M_OUTPUT_RESOLUTION, Control::Action}, {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
++        if (renderer_can_select()) items.push_back({M_RENDERER, Control::Choice});
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+         items.push_back({M_EARLY_SPRITES, Control::Switch});
+     } else if (settings_page == M_OUTPUT_RESOLUTION) {
