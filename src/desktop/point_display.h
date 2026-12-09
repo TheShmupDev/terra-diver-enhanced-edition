@@ -9,7 +9,10 @@ namespace terra_point_display {
 inline constexpr char base_key[] = "show_enemy_base_points";
 inline constexpr char awarded_key[] = "show_enemy_awarded_points";
 inline constexpr char pickup_key[] = "show_pickup_points";
-inline constexpr char pickup_label[] = "Pickup points";
+inline constexpr char pickup_label[] = "Show bomb points";
+inline constexpr char pickup_label_ja[] = "ボムの得点を表示";
+inline constexpr char pickup_help[] = "Show the points each bomb is worth right now.";
+inline constexpr char pickup_help_ja[] = "ボムを取ったときの得点を表示します。";
 inline constexpr char base_label[] = "Enemy base points";
 inline constexpr char awarded_label[] = "Points earned on defeat";
 // The numerator/denominator describe the verified native branch, not an

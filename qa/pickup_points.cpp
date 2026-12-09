@@ -15,20 +15,11 @@ static void verify(const terra_collision::Layout& layout) {
     st16(layout.scene, 0x0602);
     st32(layout.tick, 123);
     constexpr unsigned bombs[] = {1000, 2000, 4000, 8000, 16000, 32000, 655371};
-    constexpr unsigned power[] = {100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
-                                  2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000};
     for (unsigned i=0; i<std::size(bombs); ++i) st32(q.bomb_table+4*i,bombs[i]);
-    for (unsigned i=0; i<std::size(power); ++i) st32(q.power_table+4*i,power[i]);
     st16(q.score_flags,0);
-    for (unsigned kind:{0u,1u}) {
-        st8(q.power,3);
-        st8(q.power_tier,18);
-        assert(predict(q,kind,0)==0u);
-        st8(q.power,4);
-        assert(predict(q,kind,0)==10000u);
-        st8(q.power_tier,0);
-        assert(predict(q,kind,0)==100u);
-    }
+    // A power-up (kind 0 or 1) and extra life (kind 2) are not bomb labels,
+    // even when scores would be credited by the original pickup routine.
+    for (unsigned kind : {0u, 1u, 2u}) assert(!predict(q,kind,0));
     st8(q.bombs,6);
     st8(q.bomb_tier,6);
     assert(predict(q,3,0)==0u);
@@ -59,6 +50,9 @@ static void verify(const terra_collision::Layout& layout) {
     item(q.pool+0xc0,3,1,q.item_callback);
     item(q.pool+0x180,3,2,q.item_callback);
     item(q.pool+0x240,3,1,0x06001234);
+    item(q.pool+0x300,0,1,q.item_callback);
+    item(q.pool+0x3c0,1,1,q.item_callback);
+    item(q.pool+0x480,2,1,q.item_callback);
     const auto p=q.pool+14*0xc0;
     st8(p, 0x0c); st8(p+0x91,0xa5); st16(p+0x70,0);
     std::vector<Mark> found;
@@ -68,6 +62,7 @@ static void verify(const terra_collision::Layout& layout) {
     assert(found.empty());
     configure(true);
     visible(layout,add);
+    assert(found.size()==2 && found[0].owner==q.pool && found[1].owner==q.pool+0xc0);
     assert(found.size()==2 && found[0].points==1000 && found[1].points==1000 && found[0].world[0]==65536);
     // Existing actors stay visible while stock and tier change elsewhere.
     st8(q.bomb_tier,6);

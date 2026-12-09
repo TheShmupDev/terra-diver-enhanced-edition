@@ -226,9 +226,8 @@ void Wizard::hud_page() {
                                   "敵を倒した場所に獲得点を表示します。")))
         save_preference("display", awarded_key, awarded_points ? "true" : "false");
     int pickup_points = preferences.get("display", pickup_key, "false") == "true";
-    if (terra_menu::option_row(tr(pickup_label, "アイテムの得点"), pickup_points, off_on,
-                               tr("Show the points available from each power-up or bomb.",
-                                  "パワーアップやボムを取ったときの得点を表示します。")))
+    if (terra_menu::option_row(tr(pickup_label, pickup_label_ja), pickup_points, off_on,
+                               tr(pickup_help, pickup_help_ja)))
         save_preference("display", pickup_key, pickup_points ? "true" : "false");
     ImGui::PopID();
 }
