@@ -50,7 +50,7 @@ static const Sprite& sprite(MenuId id) {
     case M_START_RANK: case M_RANK: case M_HUD: case M_DIFFICULTY: return chart;
     case M_POWER: case M_REFLEX: case M_SATURN_BULLETS: return bolt;
     case M_BOMBS: case M_BOMB_STOCK: return bomb;
-    case M_BONUS_STEP: case M_BONUS_CAP: return star;
+    case M_BONUS_STEP: case M_BONUS_CAP: case M_NEXT_EXTEND: return star;
     case M_CANCEL_WAIT: return stop;
     case M_LANGUAGE: return globe;
     case M_MENU_MUSIC: case M_SATURN_MUSIC: case M_MUSIC_VOLUME: return note;

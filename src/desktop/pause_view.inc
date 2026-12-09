@@ -27,6 +27,7 @@ static std::string menu_help(MenuId id) {
     case M_DIFFICULTY: return terra_difficulty::pending_level ?
         "Restart to apply. The current run keeps its difficulty." :
         "Original game difficulty. Level 4 is the default.";
+    case M_NEXT_EXTEND: return "Show the score needed for the next extra life.";
     case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
     case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
@@ -56,6 +57,7 @@ static bool menu_switch_on(MenuId id) {
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_OUBU: return roster::enabled;
+    case M_NEXT_EXTEND: return g_settings.flag("display", "next_extend");
     case M_HITBOXES: return terra_collision::enabled;
     case M_EARLY_SPRITES: return input_delay_on();
     default: return false;

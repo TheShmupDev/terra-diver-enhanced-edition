@@ -44,6 +44,7 @@ void Wizard::load_choices() {
     reduce_input_delay = terra_input_delay::combined_on(early,
         preferences.get("display", terra_input_delay::preview_key, "true") == "true");
     input_delay_edited = false;
+    next_extend = preferences.get("display", "next_extend", "false") == "true";
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
     for (int i = 0; i < 3; ++i) {
@@ -195,6 +196,8 @@ bool Wizard::save_options() {
             preferences.set("display", "rank_hud", terra_rank::displays[rank]);
         if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
             preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
+        if ((preferences.get("display", "next_extend", "false") == "true") != next_extend)
+            preferences.set("display", "next_extend", next_extend ? "true" : "false");
     } else if (page == Page::Sound) {
         preferences.set("audio", terra_audio::master.key, std::to_string(volume));
         for (int i = 0; i < terra_audio::Count; ++i)

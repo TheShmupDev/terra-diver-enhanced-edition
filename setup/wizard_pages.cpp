@@ -39,6 +39,9 @@ void Wizard::graphics_page() {
 void Wizard::hud_page() {
     terra_menu::option_row("Rank HUD", rank, terra_rank::display_names);
     terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
+    ImGui::Checkbox("Next extend", &next_extend);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
+        ImGui::SetTooltip("Show the score needed for the next extra life.");
 }
 
 void Wizard::sound_page() {

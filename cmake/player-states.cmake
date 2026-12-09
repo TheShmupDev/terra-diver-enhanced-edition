@@ -27,10 +27,12 @@ terra_patch_runtime(difficulty-menu
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-pause-menu/settings.cpp")
 terra_patch_runtime(input-delay-ui "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-difficulty-menu/host.cpp")
 terra_patch_runtime(collision-overlay "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-input-delay-ui/host.cpp")
-terra_patch_runtime(hud-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-collision-overlay/host.cpp")
+terra_patch_runtime(hud-menu
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-collision-overlay/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-difficulty-menu/settings.cpp")
 
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-difficulty-menu/settings.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-hud-menu/settings.cpp")
 target_include_directories(terra_check_settings PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/../src" "${SATURN_RUNTIME}/src/host")

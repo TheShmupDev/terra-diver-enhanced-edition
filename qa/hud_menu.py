@@ -60,7 +60,11 @@ def check(binary, media, arcade):
                 assert display() == ('graph', 'bottom-right', 'lottes-fast'), display()
                 press(DOWN, RIGHT)
                 assert display() == ('graph', 'top-center', 'lottes-fast'), display()
+                press(DOWN, RIGHT)
+                assert values().getboolean('display', 'next_extend')
                 press(DOWN, RIGHT, F10, LEFT, ESC, ENTER, LEFT)
+                press(DOWN, DOWN, LEFT)
+                assert not values().getboolean('display', 'next_extend')
                 assert display() == ('number', 'top-center', 'lottes-fast'), display()
                 assert values().getint('audio', 'volume') == 84
             finally:
@@ -75,4 +79,4 @@ if __name__ == '__main__':
     parser.add_argument('--arcade', action='store_true')
     args = parser.parse_args()
     check(args.binary.resolve(), args.media.resolve(), args.arcade)
-    print('HUD navigation, persisted rank preferences, graphics and sound passed.')
+    print('HUD navigation, persisted rank and next-extend preferences, graphics and sound passed.')
