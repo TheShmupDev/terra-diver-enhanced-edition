@@ -1,5 +1,6 @@
 // Host-only window controls. This does not change emulated or fullscreen resolution.
 #include "window_size_sdl.h"
+#include <limits>
 
 namespace terra_window_size {
 static Choice preference;
@@ -57,9 +58,16 @@ static bool place_window(Size requested, WorkArea work) {
 }
 
 static Size initial_window_size(int scale, bool explicit_scale, bool fullscreen) {
-    preference = explicit_scale ? parse(legacy, scale) : parse(g_settings.get("display", key), scale);
+    if (explicit_scale && scale <= std::numeric_limits<int>::max() / base_client.w) {
+        const Size override_size{base_client.w * scale, base_client.h * scale};
+        // The shipped selector is 1x–10x; existing explicit CLI drives remain usable
+        // for diagnostic/nonstandard windows rather than silently falling back to 3x.
+        preference = scale <= max_multiplier ? Choice{scale,{}} : Choice{0,override_size};
+        return override_size;
+    }
+    preference = parse(g_settings.get("display", key), scale);
     auto requested = client_for(preference);
-    if (fullscreen || explicit_scale) return valid(requested) ? requested : client_for({scale,{}});
+    if (fullscreen) return valid(requested) ? requested : base_client;
     const auto work = usable_client(nullptr);
     if (!valid(requested)) requested = client_for({scale,{}});
     return fits(requested, work) ? requested : safe_fallback(work, scale);

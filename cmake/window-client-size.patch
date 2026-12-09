@@ -103,7 +103,15 @@
      if (settings_page == M_OUTPUT_RESOLUTION) {
          settings_page = M_VIDEO;
          g_menu_at = output_graphics_row;
-@@ -1202,6 +1237,8 @@
+@@ -1104,6 +1139,7 @@
+ }
+
+ static void menu_quit(bool to_saves) {
++    terra_window_size::tick_resize(true);
+     if (to_saves) {
+         if (FILE* f = std::fopen(g_cfg.after.c_str(), "w")) {
+             std::fputs("saves\n", f);
+@@ -1202,6 +1238,8 @@
          break;
      case M_CONTROLS: controls::open(); break;
      case M_RESUME: menu_close(); break;
@@ -112,7 +120,7 @@
      case M_OUTPUT_RESOLUTION: open_output_menu(); break;
      case M_OUTPUT_MODE_ROW:
          if (g_menu_at >= 0 && g_menu_at + output_first < output_count())
-@@ -1274,6 +1311,10 @@
+@@ -1274,6 +1312,10 @@
  }
 
  static void step_focused_range(int delta) {
@@ -123,7 +131,7 @@
      if (settings_page == M_HUD) {
          const auto layout = menu_layout();
          if (layout.rows.empty()) return;
-@@ -1305,13 +1346,17 @@
+@@ -1305,13 +1347,17 @@
      int n = (int)l.rows.size();
      if (back) { menu_back(); return; }
      if (!n) return;
@@ -142,7 +150,7 @@
      else if (dx && r.control == Control::Number) step_number(r.id, dx);
      else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
      else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
-@@ -1339,7 +1384,29 @@
+@@ -1339,7 +1385,29 @@
      }
      if (g_menu_open && controls::active && controls::event(e)) return;
      switch (e.type) {
@@ -172,7 +180,7 @@
      case SDL_EVENT_DISPLAY_ADDED:
      case SDL_EVENT_DISPLAY_REMOVED:
      case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
-@@ -1348,6 +1415,7 @@
+@@ -1348,6 +1416,7 @@
          if (settings_page == M_OUTPUT_RESOLUTION) output_focus(output_choice());
          break;
      case SDL_EVENT_QUIT:
@@ -180,7 +188,7 @@
          menu_close();
          state_stop("the window was closed");
          break;
-@@ -1607,6 +1675,7 @@
+@@ -1607,6 +1676,7 @@
  // The last picture and what goes over it.
  static void draw(bool playing = false) {
      if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) return;
