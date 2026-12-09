@@ -1,10 +1,10 @@
 # Desktop OpenGL CRT qualification
 
-SDL owns the compatibility OpenGL context, the destination texture, composition, and present. Lottes Lite uploads the guest-sized picture and runs one fragment pass in that context. The final texture is reused by SDL, without CPU readback, at the existing working-raster dimensions. This change does not alter output layout, game timing, renderer selection, or Direct3D. Set `TERRA_CRT_GPU=0` locally to compare the same filter using the existing reference CPU path. Full Lottes and Royale still use that reference path on OpenGL; Direct3D keeps its existing shader backends.
+SDL owns the compatibility OpenGL context, the destination texture, composition, and present. Both Lottes filters upload only the guest-sized picture. Lite runs one fragment pass; full Lottes runs separate horizontal and vertical passes, with a floating-point intermediate. The final texture is reused by SDL, without CPU readback, at the existing working-raster dimensions. This change does not alter output layout, game timing, renderer selection, or Direct3D. Set `TERRA_CRT_GPU=0` locally to compare the same filter using the existing reference CPU path. Royale still uses that reference path on OpenGL; Direct3D keeps its existing shader backends.
 
 ## Hidden correctness fixture
 
-Compile `qa/crt_lite_gl.cpp` with the release SDL headers/library and `src/desktop/crt_{filters,lottes,lottes_lite,royale}.cpp`, adding `-Isrc/desktop` and the configured build directory (the generated Royale preset header). Use a video backend with native OpenGL, such as Cocoa on macOS. The fixture creates only an SDL hidden window. It compares an asymmetric image to the reference CPU filter, resizes the texture, checks unchanged-frame reuse, and ensures SDL clearing and subsequent overlay drawing still work.
+Compile `qa/crt_lottes_gl.cpp` with the release SDL headers/library and `src/desktop/crt_{filters,lottes,lottes_lite,royale}.cpp`, adding `-Isrc/desktop` and the configured build directory (the generated Royale preset header). Use a video backend with native OpenGL, such as Cocoa on macOS. The fixture creates only an SDL hidden window. It compares an asymmetric image to the reference CPU filter, resizes the texture, checks unchanged-frame reuse, and ensures SDL clearing and subsequent overlay drawing still work.
 
 ## Gameplay checks
 

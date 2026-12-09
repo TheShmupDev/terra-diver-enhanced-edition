@@ -545,7 +545,7 @@
  void host_audio_report() {
 +    reflex::close();
 +#if defined(TERRA_CRT_DESKTOP_GL)
-+    crt_lite_gl.close();
++    crt_lottes_gl.close();
 +#endif
      if (g_audio) std::fprintf(stderr, "  audio stream: %d times empty, %d chunks dropped\n", g_underruns, g_dropped);
  }
