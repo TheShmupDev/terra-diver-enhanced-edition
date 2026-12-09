@@ -199,6 +199,8 @@ static void verify_point_contrast(int height, const char* output) {
     const auto dark = SDL_MapRGBA(format,nullptr,19,29,43,255);
     const auto light = SDL_MapRGBA(format,nullptr,239,235,219,255);
     const auto outline = SDL_MapRGBA(format,nullptr,16,12,25,255);
+    const auto highlight = SDL_MapRGBA(format,nullptr,255,247,230,255);
+    const auto locator = terra_hitboxes::point_locator(picture.h);
     const std::vector<uint8_t> guest_before(std::begin(g_wram_h), std::end(g_wram_h));
     std::vector<uint32_t> previous;
     for (auto mode : {"wireframe","thick-outline","filled"}) {
@@ -226,14 +228,21 @@ static void verify_point_contrast(int height, const char* output) {
             const auto rgb=terra_hitboxes::colors[unsigned(queries.shapes[i].role)];
             const auto core=SDL_MapRGBA(format,nullptr,rgb.r,rgb.g,rgb.b,255);
             assert(frame[size_t(y)*width+x] == core); // the projected collision center stays put.
-            int outline_pixels=0;
             const auto background=i<2 ? dark : light;
-            for (int xx=x-10; xx<=x+10; ++xx) {
-                const auto pixel=frame[size_t(y)*width+xx];
-                outline_pixels += pixel==outline;
-                assert(pixel == core || pixel == outline || pixel == background);
+            const float reach=(locator.inner + locator.outer)/2;
+            auto pixel = [&](float xx, float yy) { return frame[size_t(std::floor(yy))*width+size_t(std::floor(xx))]; };
+            for (float side : {-1.f,1.f}) {
+                bool dark_tick=false, bright_tick=false;
+                for (int radial=-2;radial<=2;++radial) for (int cross=-1;cross<=1;++cross) {
+                    dark_tick |= pixel(point.x+side*(reach+radial),point.y+cross)==outline;
+                    bright_tick |= pixel(point.x+cross,point.y+side*(reach+radial))==highlight;
+                }
+                assert(dark_tick && bright_tick);
             }
-            assert(outline_pixels >= 2); // outline is distinguishable on both backgrounds.
+            assert(pixel(point.x+reach,point.y+reach)==background); // no closed contour.
+            const float gap=(terra_hitboxes::point_core(picture.h)+terra_hitboxes::point_outline(picture.h)+locator.inner)/2;
+            assert(pixel(point.x+gap,point.y)==background);
+            assert(pixel(point.x,point.y-gap)==background);
         }
         for (int y=0; y<height; ++y) {
             const auto bg=y<height/2 ? dark : light;

@@ -31,6 +31,13 @@ inline constexpr float point_outline(float physical_height) {
     return std::clamp(1.5f * physical_height / 1080.f, 1.25f, 3.f);
 }
 
+struct PointLocator { float inner, outer, half_width; };
+inline constexpr PointLocator point_locator(float physical_height) {
+    const float scale = std::clamp(physical_height / 1080.f, 0.6f, 2.f);
+    const float inner = point_core(physical_height) + point_outline(physical_height) + 2.75f * scale;
+    return {inner, inner + 4.5f * scale, std::max(1.25f, 1.5f * scale)};
+}
+
 struct Projection {
     terra_collision::Vec camera;
     SDL_FRect destination;
@@ -254,8 +261,20 @@ class Painter {
         auto diamond = [&](float radius, SDL_FColor tone) {
             quad({p.x,p.y-radius}, {p.x+radius,p.y}, {p.x,p.y+radius}, {p.x-radius,p.y}, tone);
         };
-        diamond(center + point_outline(height), {16/255.f, 12/255.f, 25/255.f, 1.f});
+        constexpr SDL_FColor shadow{16/255.f, 12/255.f, 25/255.f, 1.f};
+        constexpr SDL_FColor highlight{1.f, 247/255.f, 230/255.f, 1.f};
+        diamond(center + point_outline(height), shadow);
         diamond(center, {c.r/255.f, c.g/255.f, c.b/255.f, 1.f});
+        // Detached axial ticks locate the point across busy footage. The
+        // surrounding gap and missing corners intentionally indicate no area.
+        const auto [inner, outer, w] = point_locator(height);
+        auto tick = [&](float x0, float y0, float x1, float y1, SDL_FColor tone) {
+            quad({p.x+x0,p.y+y0}, {p.x+x1,p.y+y0}, {p.x+x1,p.y+y1}, {p.x+x0,p.y+y1}, tone);
+        };
+        tick(-w, -outer, w, -inner, highlight);
+        tick(-w, inner, w, outer, highlight);
+        tick(-outer, -w, -inner, w, shadow);
+        tick(inner, -w, outer, w, shadow);
     }
 
     void cross(SDL_FPoint p, float sx, float half, SDL_FColor color) {
