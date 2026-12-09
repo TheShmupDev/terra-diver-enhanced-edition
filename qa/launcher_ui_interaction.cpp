@@ -385,7 +385,7 @@ int main(int argc,char** argv) {
             "future_option = keep\r\nsave_slot=32\r\n[display]\r\nfullscreen=true\r\n"
             "reduce_input_delay=false\r\nearly_sprites=false\r\narcade_early_sprites=false\r\npreview_sprites=false\r\n"
             "exclusive_fullscreen=true\r\nwindow_size=custom:1234x789\r\nvsync=adaptive\r\ncrt_filter=royale\r\n"
-            "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=absolute\r\n"
+            "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=percentage\r\n"
             "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
             "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
             "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
@@ -1893,7 +1893,11 @@ int main(int argc,char** argv) {
     req(scoring_selected("Fixed") && setup::Preferences(path/"settings.ini").get("game","scoring_fixes","")=="true",
         "Controller activates Fixed and writes the same scoring key");
     click("HUD");
-    req(wizard.rank_units==int(terra_rank::Units::Percentage),"Fresh profile should display percentage");
+    req(wizard.rank_units==int(terra_rank::Units::Absolute),"Fresh profile should display Absolute");
+    click("Percentage");click("Play");click("HUD");
+    req(wizard.rank_units==int(terra_rank::Units::Percentage) &&
+        setup::Preferences(path/"settings.ini").get("display","rank_units","")=="percentage",
+        "Explicit Percentage survives re-entry and settings reload");
     click("Absolute");click("Play");click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Absolute),"Explicit Absolute survives re-entry");
     req(!byname.count("Wireframe"),"Style hidden while hitboxes off");

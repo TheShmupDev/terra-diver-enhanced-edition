@@ -109,9 +109,9 @@ int main(int argc, char** argv) {
     settings.set("game", terra_oubu::key, "true");
     check(settings.write_over(old), Display::Off, terra_rank::BottomRight, true, true, true);
     using terra_rank::Units;
-    assert(settings.get("display", terra_rank::units_key) == "percentage");
-    static_assert(terra_rank::units_from_setting("") == Units::Percentage);
-    static_assert(terra_rank::units_from_setting("obsolete") == Units::Percentage);
+    assert(settings.get("display", terra_rank::units_key) == "absolute");
+    static_assert(terra_rank::units_from_setting("") == Units::Absolute);
+    static_assert(terra_rank::units_from_setting("obsolete") == Units::Absolute);
     static_assert(terra_rank::units_from_setting("absolute") == Units::Absolute);
     static_assert(terra_rank::units_from_setting("percentage") == Units::Percentage);
     static_assert(terra_rank::displayed_rank(0, Units::Percentage) == 0);
@@ -133,6 +133,8 @@ int main(int argc, char** argv) {
     assert(problems.empty());
     assert(terra_rank::units_from_setting(reopened.get("display", terra_rank::units_key)) == Units::Absolute);
     assert(reopened.get("display", "rank_hud") == "off");
+    reopened.read("[display]\nrank_units = percentage\n", problems);
+    assert(terra_rank::units_from_setting(reopened.get("display", terra_rank::units_key)) == Units::Percentage);
     assert(reopened.get("display", "rank_hud_location") == "bottom-right");
     assert(reopened.get("game", terra_speed_setting::key) == "true");
 }

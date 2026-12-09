@@ -32,7 +32,7 @@ static struct Settings {
         const auto found = values.find(key);
         return found == values.end() ? "" : found->second;
     }
-    void set(const char*, const char* key, const char* value) { values[key] = value; }
+    void set(const char*, const char* key, std::string_view value) { values[key] = value; }
     bool flag(const char*, const char*) const { return false; }
 } g_settings;
 
@@ -52,7 +52,7 @@ int main() {
     const int y = 208 * frame.w;
     rank_source = &frame;
     load_rank_display();  // Existing INIs have no rank_units key.
-    assert(rank_units == terra_rank::Units::Percentage);
+    assert(rank_units == terra_rank::Units::Absolute);
     g_settings.set("display", "rank_units", "absolute");
     load_rank_display();
     assert(rank_units == terra_rank::Units::Absolute);
@@ -81,6 +81,8 @@ int main() {
     set_rank_units(1);
     assert(g_settings.get("display", "rank_units") == "percentage");
     label("RANK 100");
+    load_rank_display();
+    assert(rank_units == terra_rank::Units::Percentage);
     assert(frame.px[y + 88] == background); // Gap, never a percent glyph.
     assert(graph() == graph_before);
     assert(rank_history.current == 255 && rank_history.ago(0) == 244);

@@ -4,14 +4,16 @@
 
 namespace terra_rank {
 enum class Units { Absolute, Percentage };
-inline constexpr Units default_units = Units::Percentage;
+inline constexpr Units default_units = Units::Absolute;
 inline constexpr const char* units_key = "rank_units";
 inline constexpr const char* units_values[] = {"absolute", "percentage"};
 inline constexpr const char* units_names[] = {"Absolute", "Percentage"};
 inline constexpr const char* units_help = "Percentage of rank scale, not difficulty.";
 
 inline constexpr Units units_from_setting(std::string_view value) {
-    return value == units_values[int(Units::Absolute)] ? Units::Absolute : default_units;
+    if (value == units_values[int(Units::Percentage)]) return Units::Percentage;
+    if (value == units_values[int(Units::Absolute)]) return Units::Absolute;
+    return default_units;
 }
 
 inline constexpr unsigned displayed_rank(unsigned raw, Units units) {

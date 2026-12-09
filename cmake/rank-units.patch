@@ -50,7 +50,7 @@
 @@ -44,4 +44,5 @@
  [display]
  rank_hud = both
-+rank_units = percentage
++rank_units = absolute
  rank_hud_location = bottom-left
  next_extend = false
 @@ -151,4 +152,5 @@

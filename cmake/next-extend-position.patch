@@ -119,7 +119,7 @@
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -46,6 +46,7 @@
- rank_units = percentage
+ rank_units = absolute
  rank_hud_location = bottom-left
  next_extend = false
 +next_extend_location = legacy
