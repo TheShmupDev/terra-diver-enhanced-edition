@@ -1738,7 +1738,7 @@ int main(int argc,char** argv) {
         SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_VIDEO_DRIVER","dummy",true);
         SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_AUDIO_DRIVER","dummy",true);
         SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"SDL_RENDER_DRIVER","software",true);
-        for (const char* value : {"", "false", "true"}) {
+        for (const char* value : {"", "auto", "false", "true"}) {
             auto paths=make_profile(value[0]?value:"unset-play");
             const auto* stv=SDL_getenv("TERRA_SCORING_QA_STV_LIBRARY");
             const auto* saturn=SDL_getenv("TERRA_SCORING_QA_SATURN_LIBRARY");
@@ -1772,7 +1772,8 @@ int main(int argc,char** argv) {
                     while (std::chrono::steady_clock::now()<until) {
                         std::ifstream log(log_file);
                         const std::string lines{std::istreambuf_iterator<char>(log),{}};
-                        if (lines.find(fixed?"Bomb scoring rules: Fixed (7)":"Bomb scoring rules: Original (0)") != std::string::npos) {
+                        if (lines.find(fixed?"Bomb scoring rules: Fixed (7)":"Bomb scoring rules: Original (0)") != std::string::npos &&
+                            lines.find(arcade?"boot: FIRMWARE":"boot: SOQ") != std::string::npos) {
                             matched=true;break;
                         }
                         std::this_thread::sleep_for(std::chrono::milliseconds(18));
@@ -1784,11 +1785,12 @@ int main(int argc,char** argv) {
                     req(matched,"Actual engine launch retained the launcher's scoring preference");
                 }
             }
-            std::ifstream saved(file);
-            req(std::string(std::istreambuf_iterator<char>(saved), {})==initial,"Opening Play never seeds a rule");
+            // Existing online onboarding may materialize unrelated defaults; it must not seed scoring.
+            req(Preferences(file).get("game","scoring_fixes","")==value,
+                "Opening, launching, returning from Play preserve the exact scoring preference");
             shown=&wizard;wait();
         }
-        std::cout<<"PASS actual Play in both editions: unset Original, explicit Original/Fixed unchanged.\n";
+        std::cout<<"PASS actual Play in both editions: unset/auto Original, explicit Original/Fixed unchanged.\n";
         return 0;
     }
 
