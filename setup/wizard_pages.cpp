@@ -20,12 +20,12 @@ namespace setup {
 static void setting_label(const char *name) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(name);
-    ImGui::SameLine(184);
+    ImGui::SameLine(std::max(184.f, ImGui::CalcTextSize(name).x + ImGui::GetStyle().ItemSpacing.x));
     ImGui::SetNextItemWidth(-1);
 }
 
 void Wizard::graphics_page() {
-    deferred_panel_dirty |= terra_menu::option_row("Window", window_mode, terra_window::names);
+    terra_menu::option_row("Window", window_mode, terra_window::names);
     if (window_mode == terra_window::Windowed) {
         using namespace terra_window_size;
         const auto raw = preferences.get("display", key, legacy);
@@ -61,53 +61,53 @@ void Wizard::graphics_page() {
         if (valid(usable) && valid(size) && !fits(size, usable))
             body_text(tr("Saved size is too large for this display. The game uses a smaller window.",
                          "保存した大きさはこの画面に収まらないため、小さいウィンドウで表示します。"), muted);
-    }
-    deferred_panel_dirty |= terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
-    const auto now = SDL_GetTicks();
-    if (now >= output_modes_refresh || SDL_GetDisplayForWindow(window) != output_modes.id) {
-        output_modes = output_resolution::modes_for_window(window);
-        output_modes_refresh = now + 1000;
-    }
-    const auto native = output_resolution::native_mode;
-    const auto* native_name = tr("Native", "ネイティブ");
-    const bool fallback = !output_resolution::available(output_modes, output_size);
-    const auto current = fallback ? native : output_size;
-    const auto preview = current == native ? std::string(native_name) : output_resolution::label(current);
-    setting_label(tr("Output resolution", "出力解像度"));
-    const bool choosing = ImGui::BeginCombo("##output-resolution", preview.c_str(), ImGuiComboFlags_HeightRegular);
-    const bool tooltip = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused();
-    if (choosing) {
-        auto option = [&](output_resolution::Mode mode, const char* name) {
-            const bool selected = mode == current;
-            if (ImGui::Selectable(name, selected) && !(mode == output_size)) {
-                try {
-                    output_resolution::save_mode(files.home, mode);
-                    output_size = mode;
-                    error_message.clear();
-                } catch (const std::exception& e) {
-                    error_message = e.what();
+    } else {
+        const auto now = SDL_GetTicks();
+        if (now >= output_modes_refresh || SDL_GetDisplayForWindow(window) != output_modes.id) {
+            output_modes = output_resolution::modes_for_window(window);
+            output_modes_refresh = now + 1000;
+        }
+        const auto native = output_resolution::native_mode;
+        const auto* native_name = tr("Native", "ネイティブ");
+        const bool fallback = !output_resolution::available(output_modes, output_size);
+        const auto current = fallback ? native : output_size;
+        const auto preview = current == native ? std::string(native_name) : output_resolution::label(current);
+        setting_label(tr("Fullscreen resolution", "全画面の解像度"));
+        const bool choosing = ImGui::BeginCombo("##output-resolution", preview.c_str(), ImGuiComboFlags_HeightRegular);
+        const bool tooltip = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused();
+        if (choosing) {
+            auto option = [&](output_resolution::Mode mode, const char* name) {
+                const bool selected = mode == current;
+                if (ImGui::Selectable(name, selected) && !(mode == output_size)) {
+                    try {
+                        output_resolution::save_mode(files.home, mode);
+                        output_size = mode;
+                        error_message.clear();
+                    } catch (const std::exception& e) {
+                        error_message = e.what();
+                    }
                 }
-            }
-            if (selected) ImGui::SetItemDefaultFocus();
-        };
-        option(native, native_name);
-        for (const auto mode : output_modes.modes)
-            option(mode, output_resolution::label(mode).c_str());
-        ImGui::EndCombo();
-    } else if (tooltip) {
-        ImGui::SetTooltip("%s", tr("Sizes come from this display. This changes the game's render size, not the display or CRT signal.",
-                                   "この画面が対応する解像度です。ゲームの描画だけを変えます。画面やCRTの信号は変わりません。"));
+                if (selected) ImGui::SetItemDefaultFocus();
+            };
+            option(native, native_name);
+            for (const auto mode : output_modes.modes)
+                option(mode, output_resolution::label(mode).c_str());
+            ImGui::EndCombo();
+        } else if (tooltip) {
+            ImGui::SetTooltip("%s", tr("Changes the game's fullscreen render size, not the display or CRT signal.",
+                                       "この画面が対応する解像度です。ゲームの描画だけを変えます。画面やCRTの信号は変わりません。"));
+        }
+        if (fallback)
+            body_text(tr("Saved resolution is unavailable on this display. Using Native.",
+                         "保存した解像度はこの画面では利用できません。ネイティブで表示します。"), muted);
     }
-    if (fallback)
-        body_text(tr("Saved resolution is unavailable on this display. Using Native.",
-                     "保存した解像度はこの画面では利用できません。ネイティブで表示します。"), muted);
+    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     int preset = terra_crt::menu_index(terra_crt::Choice(crt));
     if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names)) {
         crt = terra_crt::menu_order[preset];
-        deferred_panel_dirty = true;
     }
     const char *sync[] = {"Off", "On", "Adaptive"};
-    deferred_panel_dirty |= terra_menu::option_row("VSync", vsync, sync);
+    terra_menu::option_row("VSync", vsync, sync);
 #ifdef _WIN32
     int selected_renderer = renderer;
     if (terra_menu::option_row("Renderer", selected_renderer, renderer_preference::names, renderer_preference::help)) {
@@ -120,11 +120,11 @@ void Wizard::graphics_page() {
         }
     }
     const char *reflex_options[] = {"Off", "On", "Boost"};
-    deferred_panel_dirty |= terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
+    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
     if (has_saturn || has_arcade) {
         if (ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay))
-            input_delay_edited = deferred_panel_dirty = true;
+            input_delay_edited = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
             ImGui::SetTooltip("%s", terra_input_delay::help);
     }
@@ -215,7 +215,7 @@ void Wizard::hud_page() {
 
 void Wizard::sound_page() {
     setting_label(terra_audio::master.label);
-    deferred_panel_dirty |= ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
+    ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
         test_audio();
@@ -223,7 +223,7 @@ void Wizard::sound_page() {
         const auto& control = terra_audio::controls[i];
         setting_label(control.label);
         ImGui::PushID(control.key);
-        deferred_panel_dirty |= ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
+        ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
         ImGui::PopID();
     }
     bool music = preferences.get("audio", "menu_music", "true") == "true";
@@ -316,6 +316,8 @@ void Wizard::ready_page() {
     ImGui::SameLine(0, segment_gap);
     if (play_segment(fixed, {score_width, 38.f}, fixes) && !fixes)
         save_preference("game", terra_scoring::key, "true");
+    constexpr float play_detail_size = 14.f;
+    ImGui::PushFont(nullptr, play_detail_size);
     body_text(tr("Original keeps released Arcade/Saturn rules. Fixed restores intended bomb scoring.",
                  "オリジナルは発売時のアーケード/サターンのルールです。修正版は本来のボムの得点に直します。"), muted);
     body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
@@ -323,11 +325,17 @@ void Wizard::ready_page() {
     if (scoring.legacy_partial)
         body_text(tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
                      "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。"), muted);
+    ImGui::PopFont();
     ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(
             arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
                    : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
+        const auto pilot = preferences.leaderboard_name();
+        ImGui::PushFont(nullptr, play_detail_size);
+        body_text(pilot.empty() ? tr("(No pilot set up)", "（パイロット未設定）") :
+            std::string(tr("(", "（")) + pilot + tr(")", "）"), muted);
+        ImGui::PopFont();
         if (go) launch(*play_edition, false);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")

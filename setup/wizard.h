@@ -40,7 +40,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud, OnlineSetup };
 enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -114,6 +114,10 @@ struct Wizard {
     Uint64 toast_until = 0;
     fs::path game_notice_file;
     void poll_score_notices();
+    bool onboarding_share = false;
+    void online_setup();
+    void complete_online_setup(bool share);
+    void pilot_name_input();
     void score_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
@@ -125,7 +129,6 @@ struct Wizard {
     Game importing = Game::Saturn;
     bool has_saturn = false, has_arcade = false, has_oubu = false;
     bool quit_requested = false;
-    char files_path[2048]{};
     std::string error_message, feedback;
     SDL_AudioStream *sound = nullptr;
     SDL_Process *game_process = nullptr;
@@ -185,7 +188,6 @@ struct Wizard {
     bool quick_arcade = true;
     bool capturing_control() const { return binding_index >= 0 || quick_controls.active(); }
     void save_preference(const char *section, const char *key, const char *value);
-    void path_entry();
     void transfer_progress();
     void refresh_games();
     void load_choices();
@@ -201,7 +203,6 @@ struct Wizard {
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();
-    bool deferred_panel_dirty = false; // Track draft graphics/sound choices for the Pilot shortcut.
     void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false, bool enhanced = false);
     void refresh_replays();
     void import_replay(const fs::path& path);

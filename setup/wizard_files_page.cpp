@@ -4,25 +4,6 @@
 #include <algorithm>
 
 namespace setup {
-static std::string folder_url(const fs::path &path) {
-    std::string url = "file://";
-    const auto path_bytes = fs::absolute(path).generic_u8string();
-    if (path_bytes.front() != '/')
-        url += '/';
-    constexpr char hex[] = "0123456789ABCDEF";
-    for (unsigned char c : path_bytes) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-            std::string_view("/:-_.~").find(c) != std::string_view::npos)
-            url += char(c);
-        else {
-            url += '%';
-            url += hex[c >> 4];
-            url += hex[c & 15];
-        }
-    }
-    return url;
-}
-
 void Wizard::transfer_progress() {
     const char *name = importing == Game::Saturn ? "Sega Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Ōbu";
     const bool stopping = progress.cancel.load();
@@ -36,20 +17,6 @@ void Wizard::transfer_progress() {
     ImGui::ProgressBar(fill, {-1, 16}, "");
     ImGui::BeginDisabled(stopping);
     if (button(tr("Cancel", "キャンセル"))) progress.cancel = true;
-    ImGui::EndDisabled();
-}
-
-void Wizard::path_entry() {
-    if (pad_mode) return;
-    const float width = ImGui::CalcTextSize(tr("Import", "取り込む")).x + 2 * ImGui::GetStyle().FramePadding.x;
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - width - ImGui::GetStyle().ItemSpacing.x);
-    const bool enter = ImGui::InputTextWithHint("##path", tr("Paste a file or folder path", "ファイルやフォルダーのパスを貼り付け"), files_path,
-                                                sizeof files_path, ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::SameLine();
-    auto path = trim(files_path);
-    ImGui::BeginDisabled(path.empty());
-    if (button(tr("Import", "取り込む"), false, {width, 0}) || (enter && !path.empty()))
-        start_import(path);
     ImGui::EndDisabled();
 }
 
@@ -146,12 +113,6 @@ void Wizard::files_page() {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride))
         ImGui::SetTooltip("%s", tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",
                                    "日本版PlayStationディスク（SLPS-01172）で機体を追加します。ISO、CUE、BINを選びます。"));
-    if (fresh) path_entry();
-    else if (ImGui::CollapsingHeader(tr("More file options", "その他のファイル操作"))) {
-        path_entry();
-        if (button(tr("Open saves & logs", "セーブとログを開く"), false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
-            error_message = tr("Your files are in ", "ファイルの場所：") + files.home.u8string();
-    }
     ImGui::EndDisabled();
 }
 } // namespace setup

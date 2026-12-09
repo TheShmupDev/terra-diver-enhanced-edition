@@ -90,11 +90,24 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
     launcher_japanese = Preferences(files.home / "launcher.ini").get("interface", "language", "en") == "ja";
     refresh_games();
-    show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
+    const auto setup_step = preferences.get("online", "launcher_setup", "");
+    const auto profile_has = [&](const char* name) {
+        std::error_code error;
+        return fs::exists(files.home / name, error) || bool(error);
+    };
+    bool pristine = !has_saturn && !has_arcade && !has_oubu;
+    for (const char* name : {"settings.ini", "launcher.ini", "pilot.ini", "setup-complete", "stv-setup-complete",
+                            "backup.bin", "stv.eep", "enhanced.eep", "replays", "pending-scores", "pilot-devices"})
+        pristine = pristine && !profile_has(name);
+    const bool offer = !has_saturn && !has_arcade && (setup_step == "pending" || (setup_step.empty() && pristine));
+    show_page(has_saturn || has_arcade ? Page::Ready : offer ? Page::OnlineSetup : Page::Files);
     load_choices();
     pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
-        preferences.initialize_leaderboard_defaults();
+        auto next = preferences;
+        if (offer && setup_step.empty()) next.set("online", "launcher_setup", "pending");
+        next.initialize_leaderboard_defaults();
+        preferences = std::move(next);
     } catch (const std::exception& e) {
         score_settings_error = e.what();
     }
@@ -148,7 +161,6 @@ void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
     page = next_page;
-    deferred_panel_dirty = false;
     feedback.clear();
     error_message.clear();
     if (page == Page::Graphics || page == Page::Sound || page == Page::Hud) {
@@ -298,12 +310,14 @@ bool Wizard::poll_running_game() {
         active_replay.clear();
     }
     if (exit_code != 0) {
-        error_message = "Game closed unexpectedly. Open saves & logs on the Files tab.";
+        const auto log_path = files.home / "last-game.log";
+        error_message = tr("Game closed unexpectedly. Log: ", "ゲームが予期せず終了しました。ログ：") + log_path.u8string();
 #ifdef _WIN32
         if (renderer_preference::driver(renderer))
-            error_message = "Game closed unexpectedly. Try Auto in Graphics, or open saves & logs on the Files tab.";
+            error_message = tr("Game closed unexpectedly. Try Auto in Graphics. Log: ",
+                               "ゲームが予期せず終了しました。画面設定で自動をお試しください。ログ：") + log_path.u8string();
 #endif
-        std::ifstream log(files.home / "last-game.log");
+        std::ifstream log(log_path);
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
     }
@@ -384,9 +398,11 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const bool toast_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
             game_notice_file.filename().string().c_str(), true);
     if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
-    // The child validates the requested size against its own active display.
-    const bool output_selected = output_resolution::use_child_mode_environment(environment, output_size);
-    const bool output_set = output_resolution::configure_child_mode(environment, output_size);
+    // Only fullscreen uses the saved render cap. A windowed launch keeps the
+    // saved fullscreen choice for later and uses the window's native drawable.
+    const auto launch_output = window_mode == terra_window::Windowed ? output_resolution::native_mode : output_size;
+    const bool output_selected = output_resolution::use_child_mode_environment(environment, launch_output);
+    const bool output_set = output_resolution::configure_child_mode(environment, launch_output);
     const bool attach_environment = toast_set || (output_selected && output_set);
     const bool environment_attached = attach_environment &&
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);

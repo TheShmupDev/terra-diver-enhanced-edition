@@ -147,7 +147,6 @@ void Wizard::poll_import() {
         if (!progress.cancel && result.selection) arcade_files = std::move(*result.selection);
         refresh_games();
         if (result.installed) {
-            files_path[0] = 0;
             if (importing == Game::Arcade) {
                 arcade_files = {};
                 arcade_verified = true;

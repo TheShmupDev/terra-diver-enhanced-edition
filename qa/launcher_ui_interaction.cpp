@@ -1,5 +1,8 @@
 // Build terra_check_launcher_ui and run: <exe> 1 840 660 <empty scratch directory>.
 #include "../setup/wizard.h"
+#include "../setup/system_curl.h"
+#include "../src/replay.h"
+#include <atomic>
 #include "../src/desktop/window_size_sdl.h"
 #include "../src/desktop/launcher_menu.h"
 #include "../src/desktop/edition_font.h"
@@ -26,6 +29,28 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bb, co
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext*,ImGuiID id,const char* label,ImGuiItemStatusFlags){ if(id && label) byname[label].push_back(id); }
 void ImGuiTestEngineHook_Log(ImGuiContext*,const char*,...){}
 const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nullptr;}
+// This target replaces the curl process entirely: offscreen UI/auth tests never
+// contact a service or use an account. Requests are classified, then fail offline.
+static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{};
+namespace setup {
+SDL_Process *start_curl(const char *const *args, bool) {
+    bool upload=false, account=false, header=false, owner=false;
+    for (; *args; ++args) {
+        const std::string_view arg=*args;
+        upload |= arg=="--data-binary";
+        account |= arg=="X-Terra-Account: 1";
+        header |= !arg.empty() && arg.front()=='@' && arg.find("authorization")!=arg.npos;
+        owner |= arg.rfind("X-Terra-Owner: ",0)==0;
+    }
+    if (upload) {
+        ++upload_calls;
+        if (account && header && owner) ++authenticated_uploads;
+    }
+    ++transport_calls;
+    return nullptr;
+}
+int curl_exit_code(SDL_Process *, int status) { return status; }
+}
 int main(int argc,char** argv) {
     if(argc!=5 && argc!=9 && argc!=10) return 2;
     const float scale=std::stof(argv[1]);
@@ -64,6 +89,7 @@ int main(int argc,char** argv) {
     auto logo=terra_launcher::load_logo(renderer);
     setup::Wizard wizard(window,{path,path/"engine",path/"no-font"});
     wizard.enhanced_font=edition;
+    setup::Wizard* shown=&wizard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;
     GImGui->TestEngineHookItems=true;
     wizard.update.state=setup::LauncherUpdate::State::Current;wizard.update.installed_notes={"Test release"};
@@ -76,7 +102,7 @@ int main(int argc,char** argv) {
         if (log_controls) io.DeltaTime=.1f;
         before();ImGui::NewFrame();boxes.clear();byname.clear();item_flags.clear();
         if (log_controls) ImGui::LogToBuffer();
-        wizard.draw(logo.get());
+        shown->draw(logo.get());
         if (log_controls) {
             drawn_text=GImGui->LogBuffer.c_str();
             ImGui::LogFinish();
@@ -88,7 +114,7 @@ int main(int argc,char** argv) {
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
     auto target=[&](std::string s,int index){
-        if(!byname.count(s) && s=="##quick-edition") {
+        if(!byname.count(s) && (s=="##quick-edition" || s=="##launcher-language")) {
             auto* main=ImGui::FindWindowByName("###setup");
             auto id=ImHashStr(s.c_str(),0,main->ID);
             if(boxes.count(id)) byname[s].push_back(id);
@@ -130,121 +156,209 @@ int main(int argc,char** argv) {
         target(label,idx);
         return (item_flags.at(byname.at(label)[idx]) & ImGuiItemFlags_Disabled)!=0;
     };
-    auto check_quick_position=[&](bool jp) {
+    auto notes_label=[&](bool jp,const std::string& version=terra_version) {
+        return std::string(jp ? "更新内容" : "What's new")+" · "+version;
+    };
+    auto check_quick_position=[&](bool jp,const std::string& version=terra_version) {
         const auto button=target(jp ? "プレイ###quick-play" : "Play###quick-play",0);
         const auto edition=target("##quick-edition",0);
-        const auto notes=target((std::string(jp ? "更新内容" : "What's new")+" · "+terra_version).c_str(),0);
-        req(edition.x < button.x && button.y == edition.y && button.y < notes.y,"Top-right Play above notes");
+        const auto lang=target("##launcher-language",0);
+        const auto notes=target(notes_label(jp,version),0);
+        const auto& note_rect=boxes.at(byname.at(notes_label(jp,version)).front());
+        const auto* main=ImGui::FindWindowByName("###setup");
+        req(edition.x < button.x && button.y == edition.y && lang.y == notes.y &&
+            lang.x < notes.x && button.y < lang.y && note_rect.Max.x < main->InnerRect.Max.x,
+            "Edition and Play above adjacent Language and What's new, all in bounds");
+        req(!byname.count("Exit")&&!byname.count("終了"),"No visible launcher Exit button");
     };
-    const char* pilot_banner = "Set up your pilot · Optional";
-    const char* pilot_banner_ja = "パイロットを設定（任意）";
+    const auto no_banner=[&] {
+        req(!byname.count("Set up your pilot · Optional") && !byname.count("パイロットを設定（任意）") &&
+            !byname.count("Optional: Join the leaderboard"),"No persistent Pilot prompt outside first run");
+    };
+    auto simple_files=[&](bool jp) {
+        no_banner();
+        log_controls=true;frame();log_controls=false;
+        req(!byname.count(jp ? "その他のファイル操作" : "More file options") &&
+            !byname.count(jp ? "セーブとログを開く" : "Open saves & logs") && !byname.count("##path") &&
+            drawn_text.find(jp ? "ファイルやフォルダーのパスを貼り付け" : "Paste a file or folder path")==std::string::npos &&
+            byname.count(jp ? "PlayStation版のディスクを選ぶ" : "Choose PlayStation disc"),
+            "No extra file options or path entry; optional ship stays visible");
+    };
     auto focus_in=[&](const char* label, ImGuiWindow* window) {
         target(label,0);
         const auto id=byname.at(label).front();
-        req(window!=nullptr,"Pilot setup control is focusable");
+        req(window!=nullptr,"Control has a navigation scope");
         ImGui::FocusWindow(window);
         auto rect=boxes.at(id);rect.Translate({-window->Pos.x,-window->Pos.y});
         ImGui::SetNavID(id,ImGuiNavLayer_Main,window->NavRootFocusScopeId,rect);
         ImGui::SetNavCursorVisible(true);
         return id;
     };
-    auto check_banner=[&](bool jp) {
-        const auto* label=jp ? pilot_banner_ja : pilot_banner;
-        const auto centre=target(label,0);
-        const auto notes=target((std::string(jp ? "更新内容" : "What's new")+" · "+terra_version).c_str(),0);
-        req(centre.y > notes.y && byname.at(label).size()==1,"One Pilot banner below global actions");
-        const auto actual=boxes.at(byname.at(label).front());
-        const auto* main=ImGui::FindWindowByName("###setup");
-        req(actual.GetWidth()>main->Size.x-110,"Pilot banner fills the useful launcher width");
+    auto content_window=[]() -> ImGuiWindow* {
+        for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) return w;
+        return nullptr;
     };
-    auto verify_pilot_shortcut=[&] {
-        wizard.show_page(setup::Page::Files);wait();
-        check_banner(false);
-        req(!byname.count("Share scores and replays"),"Files has one optional navigation banner and no opt-in form");
-        const auto settings=path/"settings.ini";
-        const auto touch=setup::fs::last_write_time(settings);
-        auto* main=ImGui::FindWindowByName("###setup");
-        focus_in((std::string("What's new · ")+terra_version).c_str(),main);
-        press(ImGuiKey_Tab);
-        req(GImGui->NavId==byname.at(pilot_banner).front(),"Tab reaches the Pilot banner after release notes");
-        press(ImGuiKey_Enter);
-        req(wizard.page==setup::Page::Pilot && wizard.return_page==setup::Page::Files &&
-            !wizard.pilot_link.valid() && !wizard.top_tens[0].request.valid() &&
-            setup::fs::last_write_time(settings)==touch && wizard.preferences.score_queue().empty(),
-            "Enter opens Pilot without enabling sharing, contacting the service, or writing preferences");
-        req(byname.count("Share scores and replays")&&!byname.count(pilot_banner),
-            "Pilot has one consent form, with no redundant self-link");
-        const auto input=boxes.at(ImHashStr("##pilot-name",0,GImGui->NavWindow->ID)).GetCenter();
-        auto move=[&]{io.AddMousePosEvent(input.x,input.y);};
-        frame([&]{move();io.AddMouseButtonEvent(0,true);});
-        frame([&]{move();io.AddMouseButtonEvent(0,false);});
-        frame([&]{io.AddInputCharactersUTF8("Test Pilot");});wait();
-        req(std::string_view(wizard.pilot_name_draft)=="Test Pilot" && !wizard.pilot_link.valid() &&
-            setup::fs::last_write_time(settings)==touch && !setup::fs::exists(path/"pilot.ini"),
-            "Native name is only an unsaved local draft before explicit browser action");
-        click("Back");wait();
-        focus_in(pilot_banner,main);
-        press(ImGuiKey_GamepadFaceDown);
-        req(wizard.page==setup::Page::Pilot && !wizard.pilot_link.valid(),"Controller opens only Pilot settings");
-        click("Share scores and replays");
-        const auto queue=wizard.preferences.score_queue();
-        req(!queue.empty() && byname.count("Create or link pilot") ,"Eligible runs queue locally after explicit consent");
-        std::ofstream(queue/"offline-fixture.txt") << "queued local fixture";
-        click("Back");wait();
-        click(pilot_banner);
-        req(byname.count("Create or link pilot") && !wizard.pilot_link.valid()
-            && setup::fs::exists(queue/"offline-fixture.txt"),"Returning to Pilot preserves the offline queue without linking");
-        press(ImGuiKey_GamepadFaceRight);
-        req(wizard.page==setup::Page::Files,"Controller back returns to Files");
-        wizard.show_page(setup::Page::Graphics);wait();
-        const auto untouched=setup::fs::last_write_time(settings);
-        click(pilot_banner);
-        req(wizard.page==setup::Page::Pilot && setup::fs::last_write_time(settings)==untouched,
-            "Opening Pilot from untouched Graphics writes no display defaults");
-        click("Back");
-        wizard.show_page(setup::Page::Files);
-        wizard.pilot_profile.set("pilot","id",std::string(32,'a'));
-        wizard.pilot_profile.set("pilot","device","ABCD2345");
-        wizard.launcher_japanese=true;wait();
-        check_banner(true);
-        const auto local_device=path/"pilot-devices"/"ABCD2345";
-        setup::fs::create_directories(local_device);
-        std::ofstream(local_device/"authorization") << "fake isolated state; not a credential";
+    auto fake_approved=[&](setup::Wizard& profile,const char* name) {
+        const std::string code="ABCD2345";
+        const auto folder=profile.files.home/"pilot-devices"/code;
+        setup::fs::create_directories(folder);
+        setup::write_settings_file(folder/"authorization", "Authorization: Bearer " + std::string(64,'a') + "\n");
+        profile.pairing_code=code;
+        std::promise<setup::PilotLink> approved;
+        approved.set_value({code,std::string(32,'a'),name});
+        profile.pilot_link=approved.get_future();
+        profile.opening_pilot=false;
+        profile.next_pilot_check=0;
+        profile.poll_scores();
+        req(profile.pilot_linked() && profile.pairing_code.empty() && profile.preferences.leaderboard_name()==name,
+            "Approved test identity is adopted only after the mocked verification completes");
+    };
+    auto setup_fixture=[&](setup::Wizard& fixture,bool jp) {
+        shown=&fixture;
+        fixture.enhanced_font=edition;
+        fixture.launcher_japanese=jp;
+        fixture.update.state=setup::LauncherUpdate::State::Current;
+        fixture.update.installed_notes={"Test release"};
         wait();
-        req(!byname.count(pilot_banner_ja),"A locally linked pilot no longer sees the banner");
-        wizard.show_page(setup::Page::Pilot);wait();
-        req(byname.count("パイロットと端末を管理") && !wizard.pilot_link.valid(),
-            "Linked Pilot settings remain accessible without changing the account");
-        wizard.show_page(setup::Page::Files);
-        wizard.launcher_japanese=false;wait();
-        screenshot("files-pilot-linked");
     };
+    auto make_profile=[&](const char* name) {
+        const auto home=path/name;
+        setup::fs::create_directories(home);
+        return setup::Paths{home,home/"engine",home/"no-font"};
+    };
+    auto verify_first_run=[&] {
+        using setup::Page;
+        bool jp=false;
+        setup_fixture(wizard,false);
+        const auto base_requests=transport_calls.load();
+        req(wizard.page==Page::OnlineSetup && wizard.preferences.get("online","launcher_setup","")=="pending" &&
+            wizard.preferences.score_queue().empty() && !wizard.preferences.online_enabled("replay_uploads") &&
+            !wizard.preferences.online_enabled("score_uploads") && !wizard.pilot_link.valid(),
+            "Pristine first run offers setup without permission, a queue or network work");
+        { setup::Wizard reopened(window,wizard.files);
+          req(reopened.page==Page::OnlineSetup,"Closing without a choice does not mark setup complete"); }
+        for (bool localized : {false,true}) {
+            wizard.launcher_japanese=localized;wait();
+            check_quick_position(localized);
+            req(disabled(localized ? "プレイ###quick-play" : "Play###quick-play") &&
+                disabled(localized ? "ファイル設定へ進む" : "Continue to Files") &&
+                byname.count(localized ? "今はスキップ" : "Skip for now") &&
+                !byname.count(localized ? "ランキング" : "Leaderboards"),
+                "Fresh setup has a prominent skip and cannot share without consent");
+            screenshot(localized ? "setup-online-ja" : "setup-online-en");
+            wizard.update.package=setup::ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
+            wizard.update.notes={"Update fixture, never downloaded"};
+            wizard.update.state=setup::LauncherUpdate::State::Available;
+            wait();
+            check_quick_position(localized,"99.0.0");
+            req(target(notes_label(localized,"99.0.0"),0).y < target("Download and install",0).y,
+                "Offered notes stay in header, update still has a separate download action");
+            wizard.update.state=setup::LauncherUpdate::State::Current;
+            wizard.update.package.reset();wizard.update.notes.clear();wait();
+        }
+        jp=ww/scale<700.f;
+        wizard.launcher_japanese=jp;wait();
+        focus_in(jp ? "今はスキップ" : "Skip for now",content_window());
+        press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
+        req(wizard.page==Page::Files && wizard.preferences.get("online","launcher_setup","")=="complete" &&
+            wizard.preferences.score_queue().empty() && !wizard.pilot_link.valid() && transport_calls==base_requests,
+            "Keyboard/controller Skip reaches Files immediately without uploads, browse or verification");
+        simple_files(jp);
+        { setup::Wizard reopened(window,wizard.files);
+          req(reopened.page==Page::Files && reopened.preferences.score_queue().empty(),"Explicit Skip is permanent for this profile"); }
+
+        auto link_files=make_profile("link-only-profile");
+        setup::Wizard link_only(window,link_files);
+        setup_fixture(link_only,false);
+        auto* content=content_window();
+        req(content && byname.count("Create or link pilot"),"Linking is independent of sharing");
+        const auto draft=boxes.at(ImHashStr("##pilot-name",0,content->ID)).GetCenter();
+        auto point=[&]{io.AddMousePosEvent(draft.x,draft.y);};
+        frame([&]{point();io.AddMouseButtonEvent(0,true);});
+        frame([&]{point();io.AddMouseButtonEvent(0,false);});
+        frame([&]{io.AddInputCharactersUTF8("Fresh draft");});wait();
+        req(std::string_view(link_only.pilot_name_draft)=="Fresh draft" && link_only.preferences.leaderboard_name().empty() &&
+            !link_only.pilot_link.valid() && transport_calls==base_requests && !setup::fs::exists(link_files.home/"pilot.ini"),
+            "Typing a name neither registers nor consents nor performs a request");
+        click("Create or link pilot");
+        req(link_only.pilot_link.valid(),"Explicit link starts the isolated online action");
+        link_only.pilot_link.wait();link_only.poll_scores();wait();
+        req(link_only.page==Page::OnlineSetup && !link_only.score_settings_error.empty() &&
+            transport_calls==base_requests+1 && upload_calls==0 && link_only.preferences.score_queue().empty(),
+            "Offline link failure never uploads or disables Skip");
+        fake_approved(link_only,"Linked Pilot");wait();
+        req(!link_only.preferences.online_enabled("replay_uploads") && !link_only.preferences.online_enabled("score_uploads") &&
+            link_only.preferences.score_queue().empty() && upload_calls==0 && byname.count("Manage pilot and devices"),
+            "Verified link alone configures the pilot but does not turn on sharing");
+        click("Skip for now");
+        req(link_only.page==Page::Files && link_only.pilot_linked(),"Files remains usable with linked account and sharing off");
+
+        auto consent_files=make_profile("consent-profile");
+        setup::Wizard consent(window,consent_files);
+        setup_fixture(consent,true);
+        consent.pairing_code="ABCD2345"; // Deliberate prior link is waiting on the browser fixture.
+        consent.next_pilot_check=SDL_GetTicks()+60000;
+        wait();
+        click("スコアとリプレイを公開する");
+        req(consent.onboarding_share && consent.preferences.score_queue().empty() &&
+            !consent.preferences.online_enabled("replay_uploads"),"Checkbox is draft consent before explicit Continue");
+        click("ファイル設定へ進む");
+        const auto queue=consent.preferences.score_queue();
+        req(consent.page==Page::Files && !queue.empty() && consent.pairing_code=="ABCD2345" && !consent.pilot_linked() &&
+            consent.preferences.get("online","launcher_setup","")=="complete", "Continue saves permission but doesn't wait for a link");
+        const auto pending=queue/"test-run"/"run.tdr";
+        setup::fs::create_directories(pending.parent_path());
+        terra_replay::Tape tape;tape.fields=60;terra_replay::write(pending,tape);
+        consent.poll_scores();
+        req(setup::fs::exists(pending) && !consent.score_upload.valid() && upload_calls==0,
+            "An opted-in unlinked profile retains its local run, but never uploads anonymously");
+        { setup::Wizard reopened(window,consent_files);
+          req(reopened.page==Page::Files && reopened.preferences.score_queue()==queue && setup::fs::exists(pending),
+              "Reopening keeps existing consent and the exact local queue without the prompt"); }
+        consent.next_score_check=0;
+        fake_approved(consent,"Approved Pilot");
+        req(consent.score_upload.valid(),"Approved link can now submit the opted-in local queue");
+        consent.score_upload.wait();consent.poll_scores();
+        req(upload_calls==1 && authenticated_uploads==1 && setup::fs::exists(pending) && consent.preferences.score_queue()==queue,
+            "Only authenticated flag-enabled transfer reached the offline stub; failure keeps the queued run");
+
+        auto old_files=make_profile("old-disabled-profile");
+        setup::Preferences old(old_files.home/"settings.ini");old.initialize_leaderboard_defaults();
+        const auto last=setup::fs::last_write_time(old_files.home/"settings.ini");
+        { setup::Wizard older(window,old_files);
+          req(older.page==Page::Files && older.preferences.score_queue().empty() &&
+              setup::fs::last_write_time(old_files.home/"settings.ini")==last,
+              "Old initialized, disabled and unlinked profile gets no prompt or rewrite"); }
+        auto old_queue_files=make_profile("old-enabled-profile");
+        setup::Preferences old_online(old_queue_files.home/"settings.ini");old_online.save_leaderboard_profile(true,"Existing Pilot");
+        const auto keep=old_online.score_queue()/"kept";
+        setup::fs::create_directories(keep);terra_replay::write(keep/"run.tdr",tape);
+        { setup::Wizard older(window,old_queue_files);
+          older.poll_scores();
+          req(older.page==Page::Files && older.preferences.score_queue()==old_online.score_queue() &&
+              setup::fs::exists(keep/"run.tdr") && !older.score_upload.valid()&&upload_calls==1,
+              "Old opted-in unlinked queue is neither lost nor uploaded without authentication"); }
+
+        setup_fixture(wizard,false);
+        const auto no_network_account=upload_calls.load();
+        click("Leaderboards");click("Pilot");
+        req(wizard.page==Page::Pilot && wizard.return_page==Page::Leaderboards &&
+            !wizard.pilot_link.valid() && upload_calls==no_network_account,
+            "After Skip, Leaderboards → Pilot is available even without media and never links automatically");
+        press(ImGuiKey_GamepadFaceRight);
+        req(wizard.page==Page::Leaderboards,"Gamepad Back returns Pilot to Leaderboards");
+        click("Files");simple_files(false);
+        std::cout<<"PASS first-run Skip/Continue, EN/JA header, offline failure, verified link without consent, authenticated queue only, profile migration.\n";
+    };
+    verify_first_run();
     if (argc>=9) {
         const bool saturn_first=std::string_view(argv[8])=="saturn-first";
         using setup::Game;
         wait();
         check_quick_position(false);
         req(disabled("Play###quick-play") && disabled("##quick-edition"),"Fresh quick play is visibly unavailable");
-        req(!byname.count("Play") && !byname.count("Leaderboards"),"No early tabs without installed game");
-        req(byname.count("Choose PlayStation disc") && !byname.count("Optional: Join the leaderboard"),
-            "Optional ship is visible and no account form is on Files");
-        check_banner(false);
-        wizard.update.package=setup::ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
-        wizard.update.notes={"Update fixture, never downloaded"};
-        wizard.update.state=setup::LauncherUpdate::State::Available;
-        wait();
-        req(target(pilot_banner,0).y > target("Download and install",0).y,
-            "The Pilot banner stacks below the offered update");
-        wizard.update.state=setup::LauncherUpdate::State::Current;
-        wizard.update.package.reset();wizard.update.notes.clear();wait();
-        const auto empty_settings=setup::fs::last_write_time(path/"settings.ini");
-        click(pilot_banner);
-        req(wizard.page==setup::Page::Pilot && wizard.return_page==setup::Page::Files &&
-            !wizard.has_arcade && !wizard.has_saturn && !wizard.pilot_link.valid() &&
-            wizard.preferences.score_queue().empty() && setup::fs::last_write_time(path/"settings.ini")==empty_settings,
-            "Fresh pre-import banner opens the optional form without reading the network or opting in");
-        click("Back");wait();
-        req(wizard.page==setup::Page::Files && byname.count("Choose BIOS ZIP"),"Fresh setup is still accessible");
+        req(!byname.count("Play") && byname.count("Leaderboards"),"Only Files/Leaderboards are offered before a game import");
+        simple_files(false);
         auto import=[&](const char* media, Game edition, arcade::ZipKind kind) {
             wizard.start_import(media,edition,kind);
             req(wizard.import_job.valid(),"Fixture import started");
@@ -262,6 +376,7 @@ int main(int argc,char** argv) {
             req(!byname.count("Optional: Join the leaderboard") && !byname.count("Create or link pilot"),
                 "Files has no sharing or account prompt");
             req(disabled("Play###quick-play")==false,"Verify quick Play enabled by an imported edition");
+            simple_files(false);
         };
         auto arcade_import=[&]{ import(saturn_first ? argv[6] : argv[5], Game::Arcade,
                                       saturn_first ? arcade::ZipKind::Bios : arcade::ZipKind::Game);
@@ -302,7 +417,7 @@ int main(int argc,char** argv) {
         req(has_tick("Choose BIOS ZIP")&&has_tick("Choose Arcade Game ZIP"),"Re-entering Files retains verified tick state");
         req(!wizard.game_process,"Neither import nor edition selection launched gameplay");
 
-        verify_pilot_shortcut();
+        simple_files(false);
         req(!byname.count("Share scores and replays") && !byname.count("Create or link pilot"),
             "No leaderboard disclosure reappears on Files");
         screenshot("import-complete");
@@ -396,16 +511,29 @@ int main(int argc,char** argv) {
             wizard.launcher_japanese=jp;
             wizard.show_page(setup::Page::Graphics);wait();
             click("Windowed");
+            const auto* content=content_window();
+            req(content && !boxes.count(ImHashStr("##output-resolution",0,content->ID)) &&
+                target("Windowed",0).y < target("##game-window-size",0).y,
+                "Windowed shows only Window size directly below the mode selector");
             click("##game-window-size");
             req(!disabled("1x (320x240)"),"1x fits active work area");
             click("1x (320x240)");
             req(setup::Preferences(settings).get("display",key,"")=="1x","Save a windowed-only preset");
+            focus_in("Windowed",content_window());
+            press(jp ? ImGuiKey_RightArrow : ImGuiKey_GamepadDpadRight);
+            press(jp ? ImGuiKey_Enter : ImGuiKey_GamepadFaceDown);
+            req(wizard.window_mode==terra_window::Borderless,"Keyboard/controller switches to Borderless");
+            req(target("##output-resolution",0).y>target("Borderless",0).y,"Borderless offers fullscreen resolution");
             click("Full screen");
             bool showed_size = false;
             for (auto* w : GImGui->Windows)
                 if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
                     showed_size = showed_size || boxes.count(ImHashStr("##game-window-size",0,w->ID));
-            req(!showed_size,"Full screen hides the window-size selector");
+            req(!showed_size && target("##output-resolution",0).y>target("Full screen",0).y,
+                "Full screen swaps to the resolution selector directly below the mode row");
+            log_controls=true;frame();log_controls=false;
+            req(drawn_text.find(jp ? "全画面の解像度" : "Fullscreen resolution")!=std::string::npos,
+                "Fullscreen resolution has the localized label");
             click(jp ? "プレイ" : "Play");
             req(setup::Preferences(settings).get("display",key,"")=="1x","Full-screen choices did not rewrite window size");
             wizard.show_page(setup::Page::Graphics);wait();
@@ -444,6 +572,7 @@ int main(int argc,char** argv) {
         for (bool japanese : {false,true}) {
             wizard.launcher_japanese=japanese;
             wizard.show_page(setup::Page::Graphics);wait();
+            click(japanese ? "Full screen" : "Borderless");
             click("##output-resolution");
             req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Output list opened");
             auto* popup=GImGui->OpenPopupStack.back().Window;
@@ -476,6 +605,12 @@ int main(int argc,char** argv) {
             }
             req(load_mode(path)==Mode{3840,2160},
                 "Keyboard and controller navigate from the focused Native row and choose the next size");
+            click("Windowed");
+            req(!boxes.count(ImHashStr("##output-resolution",0,content_window()->ID)) &&
+                load_mode(path)==Mode{3840,2160},"Windowed hides but does not rewrite fullscreen preference");
+            click("Borderless");
+            req(wizard.output_size==Mode{3840,2160} && target("##output-resolution",0).y>target("Borderless",0).y,
+                "Restoring fullscreen makes the remembered preference available again");
         }
         auto* env=SDL_CreateEnvironment(false);
         req(configure_child_mode(env,{320,240}) && std::string_view(SDL_GetEnvironmentVariable(env,env_key))=="320x240",
@@ -524,7 +659,7 @@ int main(int argc,char** argv) {
         for (bool jp : {false,true}) {
             wizard.launcher_japanese=jp;wait();
             check_quick_position(jp);
-            check_banner(jp);
+            no_banner();
             eight_levels();
             screenshot(jp ? "compact-play-ja" : "compact-play-en");
             ImGuiWindow* content=nullptr;
@@ -545,6 +680,15 @@ int main(int argc,char** argv) {
             click(jp ? "プレイ" : "Play");
         }
         verify_hud_layout(true);
+        for (bool jp : {false,true}) {
+            wizard.launcher_japanese=jp;wizard.show_page(setup::Page::Graphics);wait();
+            click("Windowed");
+            const float modes=target("Windowed",0).y;
+            req(target("##game-window-size",0).y>modes,"Compact Window size is directly below display mode");
+            click("Borderless");
+            req(target("##output-resolution",0).y>modes,"Compact fullscreen resolution fits in the same position");
+            screenshot(jp ? "compact-fullscreen-ja" : "compact-fullscreen-en");
+        }
         std::cout<<"PASS EN/JA compact Files, eight Play options, HUD scroll and wrapped navigation.\n";
         return 0;
     }
@@ -553,7 +697,7 @@ int main(int argc,char** argv) {
         wizard.show_page(setup::Page::Files);
         wait();
         check_quick_position(japanese);
-        check_banner(japanese);
+        simple_files(japanese);
         const char* bios=japanese ? "BIOSのZIPを選ぶ" : "Choose BIOS ZIP";
         const char* arcade=japanese ? "アーケードゲームのZIPを選ぶ" : "Choose Arcade Game ZIP";
         const char* saturn=japanese ? "サターン版のディスクフォルダーを選ぶ" : "Choose Saturn disc folder";
@@ -642,6 +786,14 @@ int main(int argc,char** argv) {
         req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 53 && button.Min.y-check.Max.y < 126,
             "Both scoring descriptions retain breathing room before the selected launch action");
     };
+    auto pilot_caption=[&](const char* expected) {
+        log_controls=true;frame();log_controls=false;
+        req(drawn_text.find(expected)!=std::string::npos && drawn_text.find("Launching with")==std::string::npos,
+            "Contextual Play shows the concise configured-pilot caption");
+    };
+    pilot_caption("(No pilot set up)");
+    std::copy_n("Uncommitted draft",18,wizard.pilot_name_draft);
+    pilot_caption("(No pilot set up)");
     scoring_above_launch("Fixed","Launch Terra Diver (Arcade)");
     req(scoring_selected("Fixed") && !scoring_selected("Original") &&
         setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
@@ -728,17 +880,28 @@ int main(int argc,char** argv) {
     req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
     scoring_above_launch("Fixed","Launch Terra Diver (Saturn)");
     screenshot("play-saturn-en");
+    req(wizard.save_score_choice(false,"TwentyCharacterPilot"),"An effective configured name may exist with sharing off");
+    pilot_caption("(TwentyCharacterPilot)");
+    req(wizard.preferences.score_queue().empty(),"Caption does not opt in");
     wizard.launcher_japanese=true;wait();
+    pilot_caption("（TwentyCharacterPilot）");
     scoring_above_launch("修正版","Terra Diver を起動（サターン版）");
     screenshot("play-saturn-ja");
     click("アーケード版（ST-V）");
     scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
+    fake_approved(wizard,"Linked Pilot");
+    pilot_caption("（Linked Pilot）");
+    req(wizard.preferences.score_queue().empty(),"Link alone with a caption leaves uploads off");
     verify_output_modes();
     verify_window_size();
     verify_tab_order();
     click(std::string("What's new · ")+terra_version);
     req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");
+    press(ImGuiKey_Escape);
+    SDL_Event close{};close.type=SDL_EVENT_WINDOW_CLOSE_REQUESTED;close.window.windowID=SDL_GetWindowID(window);
+    wizard.handle_event(close);
+    req(wizard.quit_requested,"Removing Exit leaves normal OS window close working");
     std::cout<<"PASS independent difficulties; missing-edition focus; no incidental launch; shared hitboxes/extend/scoring; stable CRT IDs; release notes.\n";
     return 0;
 }

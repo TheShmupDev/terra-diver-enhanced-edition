@@ -114,7 +114,7 @@ add_executable(terra_check_launcher_layout EXCLUDE_FROM_ALL ../qa/launcher_layou
 # Private headless interaction check. Compile with item inspection hooks only in
 # the test target; the shipped launcher is unchanged.
 get_target_property(launcher_qa_sources TerraDiverSetup SOURCES)
-list(FILTER launcher_qa_sources EXCLUDE REGEX "(^|/)main[.]cpp$|[.](rc|manifest)$")
+list(FILTER launcher_qa_sources EXCLUDE REGEX "(^|/)(main|system_curl)[.]cpp$|[.](rc|manifest)$")
 add_executable(terra_check_launcher_ui EXCLUDE_FROM_ALL
     ../qa/launcher_ui_interaction.cpp ${launcher_qa_sources})
 target_compile_definitions(terra_check_launcher_ui PRIVATE IMGUI_ENABLE_TEST_ENGINE)

@@ -124,7 +124,7 @@ void Wizard::export_replay(const fs::path& path) {
 
 void Wizard::poll_replay_transfer() {
     using namespace std::chrono_literals;
-    if (!pending_watch_id.empty() && !replay_transfer.valid() && !game_process && !import_job.valid() &&
+    if (page != Page::OnlineSetup && !pending_watch_id.empty() && !replay_transfer.valid() && !game_process && !import_job.valid() &&
         !dialog_open() && !choosing_path && !quit_requested) {
         show_page(Page::Replays);
         OnlineRun run{pending_watch_id, "Replay " + pending_watch_id.substr(0, 8)};
@@ -154,8 +154,6 @@ void Wizard::poll_replay_transfer() {
 void Wizard::replays_page() {
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
     if (button("Online leaderboard", true)) show_page(Page::OnlineReplays);
-    ImGui::SameLine();
-    if (button("Pilot")) show_page(Page::Pilot);
     if (has_arcade || has_saturn)
         body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     if (has_arcade && button("Record Arcade", true)) record_game(Game::Arcade);
@@ -211,7 +209,9 @@ void Wizard::share_replay_controls() {
     if (scores_allowed) ImGui::Checkbox("Include my score on the leaderboard", &submit_score);
     const bool ranked = scores_allowed && submit_score;
     const auto name = preferences.leaderboard_name();
-    if (ranked && pilot_profile.get("pilot", "device", "").empty() && button("Link pilot")) show_page(Page::Pilot);
+    if (ranked && pilot_profile.get("pilot", "device", "").empty())
+        body_text(tr("Link your pilot under Leaderboards → Pilot to include your score.",
+                     "スコアを送信するには、ランキングのパイロット設定で連携してください。"), muted);
     ImGui::BeginDisabled(ranked && pilot_profile.get("pilot", "device", "").empty());
     if (button("Share & copy link", true)) {
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
