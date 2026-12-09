@@ -25,7 +25,7 @@ static void setting_label(const char *name) {
 }
 
 void Wizard::graphics_page() {
-    terra_menu::option_row("Window", window_mode, terra_window::names);
+    deferred_panel_dirty |= terra_menu::option_row("Window", window_mode, terra_window::names);
     if (window_mode == terra_window::Windowed) {
         using namespace terra_window_size;
         const auto raw = preferences.get("display", key, legacy);
@@ -62,7 +62,7 @@ void Wizard::graphics_page() {
             body_text(tr("Saved size is too large for this display. The game uses a smaller window.",
                          "保存した大きさはこの画面に収まらないため、小さいウィンドウで表示します。"), muted);
     }
-    terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
+    deferred_panel_dirty |= terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
     const auto now = SDL_GetTicks();
     if (now >= output_modes_refresh || SDL_GetDisplayForWindow(window) != output_modes.id) {
         output_modes = output_resolution::modes_for_window(window);
@@ -102,10 +102,12 @@ void Wizard::graphics_page() {
         body_text(tr("Saved resolution is unavailable on this display. Using Native.",
                      "保存した解像度はこの画面では利用できません。ネイティブで表示します。"), muted);
     int preset = terra_crt::menu_index(terra_crt::Choice(crt));
-    if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names))
+    if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names)) {
         crt = terra_crt::menu_order[preset];
+        deferred_panel_dirty = true;
+    }
     const char *sync[] = {"Off", "On", "Adaptive"};
-    terra_menu::option_row("VSync", vsync, sync);
+    deferred_panel_dirty |= terra_menu::option_row("VSync", vsync, sync);
 #ifdef _WIN32
     int selected_renderer = renderer;
     if (terra_menu::option_row("Renderer", selected_renderer, renderer_preference::names, renderer_preference::help)) {
@@ -118,11 +120,11 @@ void Wizard::graphics_page() {
         }
     }
     const char *reflex_options[] = {"Off", "On", "Boost"};
-    terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
+    deferred_panel_dirty |= terra_menu::option_row("NVIDIA Reflex", reflex, reflex_options);
 #endif
     if (has_saturn || has_arcade) {
         if (ImGui::Checkbox(terra_input_delay::label, &reduce_input_delay))
-            input_delay_edited = true;
+            input_delay_edited = deferred_panel_dirty = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
             ImGui::SetTooltip("%s", terra_input_delay::help);
     }
@@ -213,7 +215,7 @@ void Wizard::hud_page() {
 
 void Wizard::sound_page() {
     setting_label(terra_audio::master.label);
-    ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
+    deferred_panel_dirty |= ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
     ImGui::SetCursorPosX(184);
     if (button("Test sound"))
         test_audio();
@@ -221,7 +223,7 @@ void Wizard::sound_page() {
         const auto& control = terra_audio::controls[i];
         setting_label(control.label);
         ImGui::PushID(control.key);
-        ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
+        deferred_panel_dirty |= ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
         ImGui::PopID();
     }
     bool music = preferences.get("audio", "menu_music", "true") == "true";

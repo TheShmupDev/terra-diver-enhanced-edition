@@ -20,6 +20,16 @@ fs::path device_header(const fs::path& home, const std::string& code) {
 }
 }
 
+bool has_local_pilot_link(const fs::path& home, const std::string& id, const std::string& code) {
+    if (!valid_id(id)) return false;
+    try {
+        std::error_code error;
+        return fs::is_regular_file(device_header(home, code), error) && !error;
+    } catch (const LinkRequired&) {
+        return false;
+    }
+}
+
 std::string watch_replay_id(const std::string& uri) {
     if (uri.compare(0, sizeof(replay_watch_prefix) - 1, replay_watch_prefix) != 0) return {};
     auto id = uri.substr(sizeof(replay_watch_prefix) - 1);

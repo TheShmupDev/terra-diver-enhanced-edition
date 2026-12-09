@@ -17,7 +17,13 @@ bool Wizard::save_score_choice(bool enabled, const std::string& name) {
     }
 }
 
+bool Wizard::pilot_linked() const {
+    return has_local_pilot_link(files.home, pilot_profile.get("pilot", "id", ""),
+                                 pilot_profile.get("pilot", "device", ""));
+}
+
 void Wizard::score_setup() {
+    const bool linked = pilot_linked();
     bool enabled = !preferences.score_queue().empty();
     std::string name = preferences.leaderboard_name();
     body_text(tr("Sharing posts eligible scores and replays publicly under your pilot name.",
@@ -36,11 +42,25 @@ void Wizard::score_setup() {
             }
         };
         online_toggle(tr("Allow replay uploads", "リプレイの送信を許可"), "replay_uploads");
-            ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
+        ImGui::BeginDisabled(!preferences.online_enabled("replay_uploads"));
         online_toggle(tr("Allow score uploads", "スコアの送信を許可"), "score_uploads");
         ImGui::EndDisabled();
     }
-    if (preferences.online_enabled("score_uploads") || !pilot_profile.get("pilot", "device", "").empty()) pilot_controls();
+    ImGui::Spacing();
+    if (!linked && pairing_code.empty()) {
+        body_text(tr("Name for a new pilot (optional)", "新しいパイロット名（任意）"));
+        ImGui::SetNextItemWidth(std::min(330.f, ImGui::GetContentRegionAvail().x));
+        ImGui::InputTextWithHint("##pilot-name", tr("Pilot name", "パイロット名"), pilot_name_draft, sizeof pilot_name_draft);
+        const auto draft = trim(pilot_name_draft);
+        if (!draft.empty() && !valid_board_name(draft))
+            body_text(tr("Use up to 20 letters, numbers, spaces, dots, underscores or hyphens.",
+                         "英数字、空白、ピリオド、下線、ハイフンを20文字まで使えます。"), error_color);
+        else
+            body_text(tr("Finish with a passkey and approve this launcher in your browser.",
+                         "ブラウザーでパスキーを使い、このランチャーを承認します。"), muted);
+        ImGui::Spacing();
+    }
+    if (preferences.online_enabled("score_uploads") || linked) pilot_controls();
     if (!score_upload_status.empty()) body_text(score_upload_status, muted);
     if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
@@ -53,18 +73,20 @@ static std::string pilot_url(const std::string& code, const std::string& name) {
 }
 
 void Wizard::pilot_controls() {
-    const auto device = pilot_profile.get("pilot", "device", "");
     if (!pairing_code.empty()) {
         body_text("Match code " + pairing_code + " at shmupdev.com/pilot", accent);
-        if (button("Open pilot page")) SDL_OpenURL(pilot_url(pairing_code, preferences.leaderboard_name()).c_str());
-    } else if (!device.empty()) {
+        const auto name = pilot_browser_name.empty() ? preferences.leaderboard_name() : pilot_browser_name;
+        if (button(tr("Open pilot page", "パイロットのページを開く"))) SDL_OpenURL(pilot_url(pairing_code, name).c_str());
+    } else if (pilot_linked()) {
         body_text("Playing as " + preferences.leaderboard_name(), accent);
-        if (button("Manage pilot and devices")) SDL_OpenURL("https://shmupdev.com/pilot");
+        if (button(tr("Manage pilot and devices", "パイロットと端末を管理"))) SDL_OpenURL("https://shmupdev.com/pilot");
     } else {
         body_text(tr("Link a pilot to upload your eligible runs. They wait here while you play offline.",
                      "パイロットを連携すると送信できます。オフライン中はこの端末に保存されます。"), muted);
-        ImGui::BeginDisabled(pilot_link.valid());
+        const auto proposed = trim(pilot_name_draft);
+        ImGui::BeginDisabled(pilot_link.valid() || (!proposed.empty() && !valid_board_name(proposed)));
         if (button(opening_pilot ? tr("Connecting…", "接続中…") : tr("Create or link pilot", "パイロットを作成・連携"), true)) {
+            pilot_browser_name = proposed;
             opening_pilot = true;
             score_settings_error.clear();
             pilot_link = std::async(std::launch::async, begin_pilot_link, files.home);
@@ -84,7 +106,8 @@ void Wizard::poll_pilot() {
                 pilot_profile.set("pilot", "pending", link.code);
                 pilot_profile.save();
                 pairing_code = link.code;
-                SDL_OpenURL(pilot_url(link.code, preferences.leaderboard_name()).c_str());
+                const auto name = pilot_browser_name.empty() ? preferences.leaderboard_name() : pilot_browser_name;
+                SDL_OpenURL(pilot_url(link.code, name).c_str());
             } else if (link.expired) {
                 pairing_code.clear();
                 pilot_profile.set("pilot", "pending", "");

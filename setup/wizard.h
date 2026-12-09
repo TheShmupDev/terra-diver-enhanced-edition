@@ -66,6 +66,9 @@ struct Wizard {
     bool pad_mode = false, back_owned = false;
     std::future<PilotLink> pilot_link;
     std::string pairing_code;
+    char pilot_name_draft[64]{};
+    std::string pilot_browser_name; // Suggested browser form value, never saved or used as identity.
+    bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
     bool opening_pilot = false;
     void pilot_controls();
@@ -198,6 +201,7 @@ struct Wizard {
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();
+    bool deferred_panel_dirty = false; // Track draft graphics/sound choices for the Pilot shortcut.
     void launch(Game game, bool ship, const fs::path& replay = {}, bool record = false, bool enhanced = false);
     void refresh_replays();
     void import_replay(const fs::path& path);

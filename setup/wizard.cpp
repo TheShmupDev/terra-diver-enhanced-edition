@@ -148,6 +148,7 @@ void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
     page = next_page;
+    deferred_panel_dirty = false;
     feedback.clear();
     error_message.clear();
     if (page == Page::Graphics || page == Page::Sound || page == Page::Hud) {

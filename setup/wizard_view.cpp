@@ -225,6 +225,14 @@ void Wizard::draw(SDL_Texture* logo) {
         if (button(tr("Exit", "終了"))) quit_requested = true;
     }
     update_controls(other_work || game_process || !pending_watch_id.empty());
+    bool open_pilot = false;
+    if (page != Page::Pilot && !entry && !pilot_linked()) {
+        ImGui::BeginDisabled(busy || capturing_control() || game_process || !pending_watch_id.empty());
+        open_pilot = terra_launcher::action(tr("Set up your pilot · Optional", "パイロットを設定（任意）"), false, 34.f);
+        ImGui::SetItemTooltip("%s", tr("Open Pilot settings without turning on sharing.",
+                                      "共有を有効にせず、パイロット設定を開きます。"));
+        ImGui::EndDisabled();
+    }
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
     const auto files_label = tr("Files", "ファイル");
@@ -275,7 +283,12 @@ void Wizard::draw(SDL_Texture* logo) {
         }
     }
     ImGui::PopStyleVar(2);
-    if (destination != page && save_options()) {
+    if (open_pilot) {
+        // Saving actual edits before leaving remains intentional, but simply
+        // opening Pilot must not materialize untouched graphics/audio defaults.
+        const bool unedited_panel = (page == Page::Graphics || page == Page::Sound) && !deferred_panel_dirty;
+        if (unedited_panel || save_options()) show_page(Page::Pilot);
+    } else if (destination != page && save_options()) {
         show_page(destination);
     }
     if (!first_setup && !entry) ImGui::Separator();
