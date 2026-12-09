@@ -7,6 +7,7 @@
 #include "ps_disc.h"
 #include "launcher_update.h"
 #include "preferences.h"
+#include "output_resolution.h"
 #include "replay_online.h"
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
@@ -138,9 +139,9 @@ struct Wizard {
     int rank_location = terra_rank::BottomLeft;
     int rank_units = int(terra_rank::default_units);
     int picture_scale = terra_picture::Fit;
-#if defined(_WIN32) || defined(__APPLE__)
-    int output_size = 0;
-#endif
+    output_resolution::Mode output_size = output_resolution::native_mode;
+    output_resolution::DisplayModes output_modes{};
+    Uint64 output_modes_refresh = 0;
 #ifdef _WIN32
     int renderer = 0;
 #endif

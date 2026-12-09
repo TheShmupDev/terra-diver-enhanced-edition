@@ -103,7 +103,7 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert(!gamePage.includes('Old '+id));
    }
    assert.equal(gamePage.split('id="troubleshooting"').length, 2);
-   for (const phrase of ['href="#troubleshooting"', 'Graphics → Renderer → OpenGL', 'Graphics → Output resolution → 1080p',
+   for (const phrase of ['href="#troubleshooting"', 'Graphics → Renderer → OpenGL', 'Graphics → Output resolution → 1920x1080',
        'Lottes Lite', 'under <strong>Language</strong>', 'OpenGL</strong> can both run CRT filters on the GPU', 'Next extend', 'monitor resolution and refresh rate', '/releases/latest']) {
      assert(gamePage.includes(phrase), phrase);
    }

@@ -2,9 +2,6 @@
 #include "wizard.h"
 #include "../src/desktop/crt_modes.h"
 #include "oubu.h"
-#if defined(_WIN32) || defined(__APPLE__)
-#include "output_resolution.h"
-#endif
 #ifdef _WIN32
 #include "renderer_preference.h"
 #endif
@@ -55,9 +52,7 @@ void Wizard::load_choices() {
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
     rank_units = int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, "")));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
-#if defined(_WIN32) || defined(__APPLE__)
-    output_size = output_resolution::load(files.home);
-#endif
+    output_size = output_resolution::load_mode(files.home);
 #ifdef _WIN32
     renderer = renderer_preference::load(files.home);
 #endif
@@ -358,12 +353,9 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
 #else
     const bool renderer_selected = false, renderer_set = true;
 #endif
-#if defined(_WIN32) || defined(__APPLE__)
-    const bool output_selected = output_resolution::use_child_environment(environment, output_size);
-    const bool output_set = output_resolution::configure_child(environment, output_size);
-#else
-    const bool output_selected = false, output_set = true;
-#endif
+    // The child validates the requested size against its own active display.
+    const bool output_selected = output_resolution::use_child_mode_environment(environment, output_size);
+    const bool output_set = output_resolution::configure_child_mode(environment, output_size);
     const bool attach_environment = toast_set || (renderer_selected && renderer_set) || (output_selected && output_set);
     const bool environment_attached = attach_environment &&
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);

@@ -1,10 +1,7 @@
 #include "wizard.h"
 #include "../src/desktop/crt_modes.h"
 #include "../src/desktop/hitbox_style.h"
-#if defined(_WIN32) || defined(__APPLE__)
-#include "output_resolution.h"
 #include <exception>
-#endif
 #ifdef _WIN32
 #include "renderer_preference.h"
 #endif
@@ -29,21 +26,44 @@ static void setting_label(const char *name) {
 void Wizard::graphics_page() {
     terra_menu::option_row("Window", window_mode, terra_window::names);
     terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
-#if defined(_WIN32) || defined(__APPLE__)
-    int selected_output = output_size;
-    setting_label("Output resolution");
-    if (ImGui::Combo("##output-resolution", &selected_output, output_resolution::names, 2)) {
-        try {
-            output_resolution::save(files.home, selected_output);
-            output_size = selected_output;
-            error_message.clear();
-        } catch (const std::exception& e) {
-            error_message = e.what();
-        }
+    const auto now = SDL_GetTicks();
+    if (now >= output_modes_refresh || SDL_GetDisplayForWindow(window) != output_modes.id) {
+        output_modes = output_resolution::modes_for_window(window);
+        output_modes_refresh = now + 1000;
     }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
-        ImGui::SetTooltip("%s", output_resolution::help);
-#endif
+    const auto native = output_resolution::native_mode;
+    const auto* native_name = tr("Native", "ネイティブ");
+    const bool fallback = !output_resolution::available(output_modes, output_size);
+    const auto current = fallback ? native : output_size;
+    const auto preview = current == native ? std::string(native_name) : output_resolution::label(current);
+    setting_label(tr("Output resolution", "出力解像度"));
+    const bool choosing = ImGui::BeginCombo("##output-resolution", preview.c_str(), ImGuiComboFlags_HeightRegular);
+    const bool tooltip = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused();
+    if (choosing) {
+        auto option = [&](output_resolution::Mode mode, const char* name) {
+            const bool selected = mode == current;
+            if (ImGui::Selectable(name, selected) && !(mode == output_size)) {
+                try {
+                    output_resolution::save_mode(files.home, mode);
+                    output_size = mode;
+                    error_message.clear();
+                } catch (const std::exception& e) {
+                    error_message = e.what();
+                }
+            }
+            if (selected) ImGui::SetItemDefaultFocus();
+        };
+        option(native, native_name);
+        for (const auto mode : output_modes.modes)
+            option(mode, output_resolution::label(mode).c_str());
+        ImGui::EndCombo();
+    } else if (tooltip) {
+        ImGui::SetTooltip("%s", tr("Sizes are reported by this display. Applies to the game only.",
+                                   "この画面が対応する解像度です。ゲーム内だけに適用されます。"));
+    }
+    if (fallback)
+        body_text(tr("Saved resolution is unavailable on this display. Using Native.",
+                     "保存した解像度はこの画面では利用できません。ネイティブで表示します。"), muted);
     int preset = terra_crt::menu_index(terra_crt::Choice(crt));
     if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names))
         crt = terra_crt::menu_order[preset];

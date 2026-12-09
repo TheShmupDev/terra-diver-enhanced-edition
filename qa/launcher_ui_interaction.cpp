@@ -71,7 +71,7 @@ int main(int argc,char** argv) {
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
     auto target=[&](std::string s,int index){
-        if(!byname.count(s) && s=="##play-difficulty")
+        if(!byname.count(s) && (s=="##play-difficulty" || s=="##output-resolution"))
             for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
                 auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
             }
@@ -93,6 +93,63 @@ int main(int argc,char** argv) {
         req(pixels != nullptr, "Read launcher screenshot");
         req(SDL_SaveBMP(pixels, (path/(std::string(stem)+".bmp")).string().c_str()), "Save launcher screenshot");
         SDL_DestroySurface(pixels);
+    };
+    auto verify_output_modes=[&] {
+        using namespace setup::output_resolution;
+        setup::Preferences ini(path/"launcher.ini");
+        ini.set("display","output_resolution","1080p");
+        ini.save();
+        wizard.load_choices();
+        req(wizard.output_size==Mode{1920,1080},"Legacy 1080p opens as 1920x1080");
+        wizard.output_modes.id=SDL_GetDisplayForWindow(window);
+        wizard.output_modes.desktop={3840,2160};
+        wizard.output_modes_refresh=Uint64(-1);
+        std::vector<Mode> reported={{1920,1080},{1920,1080},{3840,2160},{320,240},{640,480},{0,0}};
+        for (int i=0;i<24;++i) reported.push_back({1000+i*23,700+i*7});
+        wizard.output_modes.modes=terra_output::distinct_modes(reported);
+        for (bool japanese : {false,true}) {
+            wizard.launcher_japanese=japanese;
+            wizard.show_page(setup::Page::Graphics);wait();
+            click("##output-resolution");
+            req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Output list opened");
+            auto* popup=GImGui->OpenPopupStack.back().Window;
+            req(popup && popup->ScrollMax.y>100 && popup->Size.y<340,"Output list has bounded height and scrolls");
+            req(!byname.count("854x480"),"Unreported sizes are not offered");
+            if (byname.count("1920x1080"))
+                req(byname.at("1920x1080").size()==1,"Refresh variants must collapse to one resolution");
+            const auto pt=ImVec2((popup->InnerRect.Min.x+popup->InnerRect.Max.x)*.5f,(popup->InnerRect.Min.y+popup->InnerRect.Max.y)*.5f);
+            for (int tick=0;tick<16;++tick)
+                frame([&] { io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1); });
+            wait();
+            req(popup->Scroll.y>100 && byname.count("320x240"),"Scrolling reaches the reported 240p CRT mode");
+            screenshot(japanese ? "output-modes-ja" : "output-modes-en");
+            click("320x240");
+            req(wizard.output_size==Mode{320,240} && load_mode(path)==Mode{320,240},"Selecting low resolution persists dimensions");
+            wizard.output_modes.modes={{3840,2160},{1920,1080}};
+            wait();
+            req(wizard.output_size==Mode{320,240} && load_mode(path)==Mode{320,240},"Display fallback must not erase preference");
+            screenshot(japanese ? "output-fallback-ja" : "output-fallback-en");
+            click("##output-resolution");
+            req(!byname.count("320x240"),"Saved unavailable preset must not appear as a known choice");
+            click(japanese ? "ネイティブ" : "Native");
+            req(load_mode(path)==native_mode,"Choosing Native clears the requested size");
+            wizard.output_modes.modes=terra_output::distinct_modes(reported);
+            wait();click("##output-resolution");
+            if (japanese) {
+                press(ImGuiKey_DownArrow);press(ImGuiKey_Enter);
+            } else {
+                press(ImGuiKey_GamepadDpadDown);press(ImGuiKey_GamepadFaceDown);
+            }
+            req(load_mode(path)==Mode{3840,2160},
+                "Keyboard and controller navigate from the focused Native row and choose the next size");
+        }
+        auto* env=SDL_CreateEnvironment(false);
+        req(configure_child_mode(env,{320,240}) && std::string_view(SDL_GetEnvironmentVariable(env,env_key))=="320x240",
+            "Child receives requested dimensions");
+        req(configure_child_mode(env,native_mode) && !SDL_GetEnvironmentVariable(env,env_key),"Native removes inherited cap");
+        SDL_DestroyEnvironment(env);
+        wizard.launcher_japanese=false;
+        wizard.show_page(setup::Page::Ready);wait();
     };
     auto verify_tab_order=[&] {
         // Keep a private unresolved request so tab activation makes no network call.
@@ -216,6 +273,7 @@ int main(int argc,char** argv) {
     click("アーケード版（ST-V）");
     scoring_above_launch("ボムの得点修正","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
+    verify_output_modes();
     verify_tab_order();
     click(std::string("What's new · ")+terra_version);
     req(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup),"Notes from Play");
