@@ -193,7 +193,7 @@
 @@ -1,5 +1,6 @@
  // saturn-recomp runtime — the player's settings (settings.h).
  #include "settings.h"
-+#include "window_size.h"
++#include "desktop/window_size.h"
  #include <algorithm>
  #include <cstdio>
  #include <iterator>

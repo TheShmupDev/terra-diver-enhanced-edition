@@ -38,7 +38,7 @@ def guide(platform=None):
             '3. Play\nIn the top-right dropdown, choose an installed edition, then press the green Play button. Use the Play tab for difficulty and bomb scoring. Fresh profiles default to Fixed; choose Original for the released rules. Score and replay sharing is optional: enable Share scores and replays in Leaderboards > Pilot, then choose Create or link pilot. Eligible runs wait on this device while offline or not linked.\n'
             'Use Scoring fixes Off/On on the leaderboards to compare comparable runs. Esc pauses. F10 toggles Hitboxes / Hurtboxes without restarting.\n'
             'Install Ōbu on Files and enable it for the editions you play under Gameplay > Enable Ōbu.\n'
-            'Arcade controls: click the left stick to add a coin, then press Start / Menu. On a keyboard, press A then Enter.\n\n'
+            'Arcade controls: press LB/L1 (left shoulder), then Start / Menu. On a keyboard, press A then Enter. Change Coin (arcade) in Controls if needed.\n\n'
             '4. Replays\nOpen Replays and choose Record. Quit the game to save your run.\n'
             'Choose Export replay for a local .tdr file. To share online, allow replay uploads under Leaderboards > Pilot, then choose Share & copy link in Replays.\n'
             'Select Watch on the website to open a replay in the installed launcher. On Linux, install the .deb for website replay links.\n'
