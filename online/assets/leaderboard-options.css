@@ -1,7 +1,8 @@
 #rankings th { white-space: nowrap; }
-#rankings td.points { white-space: normal; overflow-wrap: anywhere; }
+#rankings td.points { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .score-table-scroll { overflow-x: auto; }
 #rankings .score-table-scroll { overflow: visible; }
+.score-table-hint { display: none; }
 #rankings table { table-layout: fixed; }
 #rankings th:nth-child(1) { width: 3.25rem; }
 #rankings td:first-child { overflow-wrap: anywhere; }
@@ -151,22 +152,22 @@
 @media (max-width: 600px) {
     .board-main-controls { column-gap: .4rem; }
     .board-main-controls .score-mode-toggle a, #open-filters { min-height: 44px; }
-    #rankings table { table-layout: fixed; font-size: .875rem; }
+    #rankings .score-table-scroll { max-width: 100%; overflow-x: auto; }
+    #rankings .score-table-scroll:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
+    #rankings .score-table-hint { display: block; margin: 0; color: var(--muted); font-size: .8125rem; }
+    #rankings table { min-width: 33.5rem; table-layout: auto; font-size: .875rem; }
     #rankings th, #rankings td { padding: .3rem .22rem; }
     #rankings th:nth-child(1) { width: 2.4rem; }
-    #rankings th:nth-child(2) { white-space: normal; }
+    #rankings th:nth-child(2) { min-width: 9rem; }
     #rankings th.stage { width: 2.5rem; }
-    #rankings th.points { width: 4.6rem; }
+    #rankings th.points { width: 7rem; }
     #rankings th:last-child, #rankings td:last-child { width: 2.9rem; padding-inline: 0; }
     #rankings .board-row-details { display: none; }
-    #rankings .board-pilot {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        overflow: hidden;
-    }
-    #rankings td:nth-child(2) { overflow-wrap: anywhere; }
+    #rankings .board-pilot { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+    #rankings td:nth-child(2) { overflow-wrap: normal; }
     #rankings td:nth-child(2) .unverified-badge { font-size: .75rem; }
     .replay-actions { display: inline-grid; gap: 0; }
+    #rankings .run-options[open] { display: block; }
+    #rankings .run-options [role="tooltip"] { position: static; display: block; width: min(14rem, 65vw); max-width: none; box-shadow: none; }
     .run-options [role="tooltip"] { width: min(14rem, 65vw); max-width: none; }
 }

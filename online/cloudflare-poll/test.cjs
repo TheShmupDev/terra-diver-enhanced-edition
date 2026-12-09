@@ -12,7 +12,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[...['worker.js', 'search.js'].map(file => ({type:'ESModule',path:folder+'/'+file,contents:fs.readFileSync(folder+'/'+file,'utf8')})),{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
     ...['terra-diver-rank-hud.png','terra-diver-logo.png'].map(file=>({type:'Data',path:folder+'/../assets/'+file,contents:fs.readFileSync(folder+'/../assets/'+file)})),
-    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-ja.html','../terra-diver-download.html','../assets/terra-diver-download.js','../terra-diver-how-to-play.html','../features.html','../privacy.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-ja.html','../terra-diver-download.html','../assets/terra-diver-download.js','../terra-diver-how-to-play.html','../features.html','../privacy.html','../assets/rank-hud.css','../assets/leaderboard-options.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
@@ -105,6 +105,11 @@ async function submit(choice,proof,cookie='',confirm=false) {
      for (const file of installers) assert(page.includes('href="'+site+'/downloads/'+file+'" download'));
      assert(!page.includes('/downloads/'+prefix+'.zip'));
    }
+   const leaderboardCss = await mf.dispatchFetch(site+'/assets/leaderboard-options.css?v=7');
+   const leaderStyles = await leaderboardCss.text();
+   assert.match(leaderStyles, /td\.points \{ white-space: nowrap/);
+   assert.match(leaderStyles, /\.board-pilot \{ white-space: nowrap/);
+   assert.match(leaderStyles, /max-width: 100%; overflow-x: auto/);
    const detector = await mf.dispatchFetch(site+'/assets/terra-diver-download.js');
    assert.match(detector.headers.get('content-type'), /javascript/);
    assert.equal(await detector.text(), fs.readFileSync(folder+'/../assets/terra-diver-download.js', 'utf8'));

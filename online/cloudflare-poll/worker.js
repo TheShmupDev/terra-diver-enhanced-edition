@@ -7,6 +7,7 @@ import gameHeading from '../terra-diver-heading.html';
 import gameLogo from '../assets/terra-diver-logo.png';
 import gameGuide from '../terra-diver-guide.html';
 import japaneseGuide from '../terra-diver-ja.html';
+import leaderboardCss from '../assets/leaderboard-options.css';
 import howToPlay from '../terra-diver-how-to-play.html';
 import gameFeatures from '../features.html';
 import rankHud from '../assets/terra-diver-rank-hud.png';
@@ -169,6 +170,11 @@ const pollWorker = {
             const target = new URL(`/downloads/v${version}/${filename}`, url);
             return new Response(null, {status: 307, headers: {Location: target.href, 'Cache-Control': 'no-store'}});
         }
+        if (url.pathname === '/assets/leaderboard-options.css' && ['GET', 'HEAD'].includes(request.method)) {
+            return new Response(request.method === 'HEAD' ? null : leaderboardCss, {
+                headers: {'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache'}
+            });
+        }
         if (url.pathname === '/style.css' && ['GET', 'HEAD'].includes(request.method)) {
             return new Response(request.method === 'HEAD' ? null : siteStyle, {
                 headers: {'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache'}
@@ -320,6 +326,17 @@ export default {
                 .on('section#ethos', replaceHtml(homeEthos))
                 .on('main > h1', {element(el) { el.setInnerContent('ShmupDev'); }})
                 .on('article#next-recomp', {element(el) { el.remove(); }});
+        }
+        if (game || pathname === '/leaderboard') {
+            rewriter.on('#rankings .score-table-scroll', {element(el) {
+                el.before('<p class="score-table-hint">Swipe across to see all columns.</p>', {html: true});
+                el.setAttribute('tabindex','0');
+                el.setAttribute('role','region');
+                el.setAttribute('aria-label','Scrollable leaderboard scores');
+            }})
+            .on('link[href^="/assets/leaderboard-options.css"]', {element(el) {
+                el.setAttribute('href', '/assets/leaderboard-options.css?v=7');
+            }});
         }
         if (pathname === '/leaderboard') {
             rewriter.on('main > h1', setText(gameTitle + ' leaderboard'));
