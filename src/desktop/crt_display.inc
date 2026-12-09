@@ -2,6 +2,12 @@
 #include "crt_filters.h"
 #include "crt_modes.h"
 #include <memory>
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+#include "crt_lite_gl.h"
+#define TERRA_CRT_DESKTOP_GL 1
+static crt::LiteGL crt_lite_gl;
+static bool crt_gl_active;
+#endif
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
 #include "crt_gpu_preview.inc"
 #endif
@@ -17,6 +23,9 @@ static void set_crt(int index) {
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
     crt_gpu_preview.clear();
     crt_was_drawing_gpu = false;
+#endif
+#if defined(TERRA_CRT_DESKTOP_GL)
+    crt_gl_active = false;
 #endif
     active_crt = index;
     crt_dirty = true;
@@ -45,6 +54,21 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
         crt_was_drawing_gpu = false;
         crt_dirty = true; // The reference texture does not contain the last GPU frame.
         sat_note("CRT: returning to full-quality %s on CPU", crt_names[active_crt]);
+    }
+#endif
+#if defined(TERRA_CRT_DESKTOP_GL)
+    const char* gpu_override = SDL_getenv("TERRA_CRT_GPU");
+    if (active_crt == terra_crt::LottesLite && (!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
+        crt_lite_gl.draw(g_ren, g_last->px.data(), g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty)) {
+        if (!crt_gl_active) sat_note("CRT: full-quality Lottes Lite on OpenGL GPU");
+        crt_gl_active = true;
+        crt_dirty = false;
+        return true;
+    }
+    if (crt_gl_active) {
+        crt_gl_active = false;
+        crt_dirty = true;
+        sat_note("CRT: returning to full-quality Lottes Lite on CPU");
     }
 #endif
     const int w = work.w, h = work.h;
