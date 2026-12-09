@@ -34,8 +34,9 @@ void Wizard::graphics_page() {
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || ImGui::IsItemFocused())
             ImGui::SetTooltip("%s", terra_input_delay::help);
     }
+}
 
-    ImGui::Spacing();
+void Wizard::hud_page() {
     terra_menu::option_row("Rank HUD", rank, terra_rank::display_names);
     terra_menu::option_row("Rank HUD position", rank_location, terra_rank::location_names);
 }

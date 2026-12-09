@@ -47,7 +47,7 @@ static const Sprite& sprite(MenuId id) {
     case M_STAGE: return flag;
     case M_SHIP: case M_LIVES: case M_OUBU: return ship;
     case M_AFTER_SECTION: return arrow;
-    case M_START_RANK: case M_RANK: case M_DIFFICULTY: return chart;
+    case M_START_RANK: case M_RANK: case M_HUD: case M_DIFFICULTY: return chart;
     case M_POWER: case M_REFLEX: case M_SATURN_BULLETS: return bolt;
     case M_BOMBS: case M_BOMB_STOCK: return bomb;
     case M_BONUS_STEP: case M_BONUS_CAP: return star;

@@ -37,7 +37,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
 enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -189,6 +189,7 @@ struct Wizard {
     void controls_page();
     void graphics_page();
     void sound_page();
+    void hud_page();
     void ready_page();
     void game_settings_page();
     void play_arcade_button();

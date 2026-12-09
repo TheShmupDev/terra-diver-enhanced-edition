@@ -144,7 +144,7 @@ static void draw_menu() {
                                           (practise_options.boss ? " boss" : "") : menu_label(r.id);
         menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
-            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;

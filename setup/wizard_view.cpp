@@ -138,7 +138,7 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::BeginDisabled(update.busy());
     struct Tab { Page page; const char *label; };
     constexpr Tab tabs[] = {{Page::Ready, "Play"}, {Page::Leaderboards, "Leaderboards"}, {Page::GameSettings, "Game settings"}, {Page::Controls, "Controls"},
-                            {Page::Graphics, "Graphics"}, {Page::Sound, "Sound"},
+                            {Page::Graphics, "Graphics"}, {Page::Sound, "Sound"}, {Page::Hud, "HUD"},
                             {Page::Replays, "Replays"}, {Page::Files, "Files"}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
@@ -195,6 +195,7 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::Controls: controls_page(); break;
     case Page::Graphics: graphics_page(); break;
     case Page::Sound: sound_page(); break;
+    case Page::Hud: hud_page(); break;
     case Page::Ready: ready_page(); break;
     case Page::GameSettings: game_settings_page(); break;
     case Page::Pilot:
