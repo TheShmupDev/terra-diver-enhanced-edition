@@ -63,7 +63,10 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
     if (!attempted.empty() && attempted != name)
         throw std::runtime_error("Retry the same name to resolve the previous pilot creation.");
     if (code.empty()) {
-        code = begin_pilot_link(home).code;
+        try { code = begin_pilot_link(home).code; }
+        catch (const RetryTransfer&) {
+            throw PilotCreateError(PilotCreateIssue::Connection, "Could not connect. Check your connection and try again.");
+        }
         profile.set(native_pilot_section, "code", code);
     }
     const auto header = device_header(home, code);
@@ -77,27 +80,32 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
     // use this same device grant and name instead of making another identity.
     profile.set(native_pilot_section, "attempted_name", name);
     profile.save();
-    const auto reply = transfer_http({"--request", "POST", "--header", "@" + header.u8string(),
-                                      "--header", "Content-Type: application/json", "--max-time", "15",
-                                      "--data-raw", "{\"name\":\"" + name + "\"}",
-                                      std::string(replay_server) + "/api/pilot/device/create"}, 200);
+    HttpReply reply;
+    try {
+        reply = transfer_http({"--request", "POST", "--header", "@" + header.u8string(),
+                               "--header", "Content-Type: application/json", "--max-time", "15",
+                               "--data-raw", "{\"name\":\"" + name + "\"}",
+                               std::string(replay_server) + "/api/pilot/device/create"}, 200);
+    } catch (const RetryTransfer&) {
+        throw PilotCreateError(PilotCreateIssue::Connection, "Could not connect. Check your connection and retry the same name.");
+    }
     if (reply.code == "200") {
         if (reply.body.size() <= 33 || reply.body[32] != '\n' || !valid_id(reply.body.substr(0, 32)) ||
-            reply.body.substr(33) != name) throw RetryTransfer("Could not verify the new pilot. Retry the same name.");
+            reply.body.substr(33) != name) throw PilotCreateError(PilotCreateIssue::Unconfirmed, "Could not verify the new pilot. Retry the same name.");
         return {code, reply.body.substr(0, 32), name};
     }
     if (reply.code == "401") {
         profile.set(native_pilot_section, "code", "");
         profile.set(native_pilot_section, "attempted_name", "");
         profile.save();
-        throw std::runtime_error("The device grant expired. Try creating the pilot again.");
+        throw PilotCreateError(PilotCreateIssue::Expired, "The device grant expired. Try creating the pilot again.");
     }
     if (reply.code == "409" && reply.body.rfind("That name is reserved.", 0) == 0) {
         profile.set(native_pilot_section, "attempted_name", "");
         profile.save();
-        throw std::runtime_error("That name is taken. Choose another name or link your existing pilot.");
+        throw PilotCreateError(PilotCreateIssue::NameTaken, "That name is taken. Choose another name or link your existing pilot.");
     }
-    if (reply.code == "429") throw RetryTransfer("Too many new pilots right now. Retry when online.");
+    if (reply.code == "429") throw PilotCreateError(PilotCreateIssue::Limit, "Too many new pilots right now. Retry when online.");
     if (reply.code == "404" || (reply.code == "503" && reply.body.rfind("Creating a pilot in this launcher is not available", 0) == 0)) {
         // If this was the first attempt, a known unavailable endpoint didn't
         // create an identity. Let the player still use the existing-account link.
@@ -107,9 +115,9 @@ PilotLink create_native_pilot(fs::path home, std::string name) {
             profile.set(native_pilot_section, "attempted_name", "");
             profile.save();
         }
-        throw RetryTransfer("In-launcher pilot creation is not available yet. Sharing is still off.");
+        throw PilotCreateError(PilotCreateIssue::Unavailable, "In-launcher pilot creation is not available yet. Sharing is still off.");
     }
-    throw RetryTransfer("Could not confirm pilot creation. Retry the same name when online.");
+    throw PilotCreateError(PilotCreateIssue::Unconfirmed, "Could not confirm pilot creation. Retry the same name when online.");
 }
 
 PilotLink check_pilot_link(fs::path home, std::string code) {

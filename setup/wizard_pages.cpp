@@ -334,7 +334,7 @@ void Wizard::ready_page() {
         const auto pilot = preferences.leaderboard_name();
         const auto prefix = pilot.empty() ? std::string(tr("(No pilot set up, ", "（パイロット未設定、"))
             : std::string(tr("(Pilot: ", "（パイロット：")) + pilot + tr(", ", "、");
-        const auto* link = pilot.empty() ? tr("Set up pilot", "設定する") : tr("Change pilot", "変更する");
+        const auto* link = tr("Change pilot", "変更する");
         const auto* suffix = tr(")", "）");
         ImGui::PushFont(nullptr, 16.f);
         const float available = ImGui::GetContentRegionAvail().x;
@@ -356,6 +356,13 @@ void Wizard::ready_page() {
         ImGui::PopStyleColor();
         ImGui::SameLine(0.f, 0.f);
         ImGui::TextColored(muted, "%s", suffix);
+        ImGui::PopFont();
+        ImGui::PushFont(nullptr, play_detail_size);
+        const auto* share = sharing_scores()
+            ? tr("Share scores and replays: On", "スコアとリプレイの公開：オン")
+            : tr("Share scores and replays: Off", "スコアとリプレイの公開：オフ");
+        centre(ImGui::CalcTextSize(share).x);
+        body_text(share, muted);
         ImGui::PopFont();
         if (go) launch(*play_edition, false);
         else if (open_pilot) show_page(Page::Pilot);

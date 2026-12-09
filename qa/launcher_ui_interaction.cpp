@@ -35,8 +35,10 @@ void ImGuiTestEngineHook_Log(ImGuiContext*,const char*,...){}
 const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nullptr;}
 // This target replaces the curl process entirely: offscreen UI/auth tests never
 // contact a service or use an account. Requests are classified, then fail offline.
-static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{};
-static std::atomic<bool> permit_fake_native{false}, permit_fake_boards{false}, native_unavailable{false};
+static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{}, native_starts{}, native_create_attempts{};
+enum class NativeReply { Success, Unavailable, Reserved, LostResponse };
+static std::atomic<bool> permit_fake_native{false}, permit_fake_boards{false};
+static std::atomic<NativeReply> native_reply{NativeReply::Success};
 static std::atomic<unsigned> board_queries[2][2]{};
 static const char* fixture_program=nullptr;
 static std::string native_fixture_name;
@@ -73,12 +75,19 @@ SDL_Process *start_curl(const char *const *args, bool) {
     }
     if (permit_fake_native && endpoint.find("/api/pilot/device/")!=std::string::npos) {
         std::string response;
-        if (endpoint.find("/start")!=std::string::npos) response="ABCD2356\n"+std::string(64,'b')+"200";
-        else if (endpoint.find("/create")!=std::string::npos && has_name && header) {
-            if (native_unavailable) response="Unavailable404";
-            else {
+        if (endpoint.find("/start")!=std::string::npos) {
+            ++native_starts;
+            response="ABCD2356\n"+std::string(64,'b')+"200";
+        } else if (endpoint.find("/create")!=std::string::npos && has_name && header) {
+            ++native_create_attempts;
+            switch (native_reply.load()) {
+            case NativeReply::Unavailable: response="Unavailable404"; break;
+            case NativeReply::Reserved: response="That name is reserved. Sign in to your pilot or choose another name.409"; break;
+            case NativeReply::LostResponse: return nullptr;
+            case NativeReply::Success:
                 ++native_creates;
                 response=std::string(32,'b')+"\n"+native_fixture_name+"200";
+                break;
             }
         }
         if (!response.empty()) {
@@ -354,19 +363,30 @@ int main(int argc,char** argv) {
             return byname.count(label) && content_window()->InnerRect.Contains(target(label,0));
         };
         for (int i=0; !reachable() && i<12; ++i) {
-            const auto centre=content_window()->InnerRect.GetCenter();
-            frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,-1);});
+            const auto region=content_window()->InnerRect;
+            const auto centre=region.GetCenter();
+            const float step=byname.count(label) && target(label,0).y<region.Min.y ? 1.f : -1.f;
+            frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,step);});
             wait();
+        }
+        if(!reachable()) {
+            std::cerr<<"Pilot control not reachable: "<<label<<"; controls:";
+            for (const auto& entry : byname) std::cerr<<" "<<entry.first;
+            std::cerr<<"\n";
         }
         req(reachable(), "Compact Pilot controls remain reachably scrollable");
     };
     const auto type_pilot=[&](const char* value) {
         auto* content=content_window();
         req(content!=nullptr,"Pilot form has a content window");
+        ImGui::SetScrollY(content,0.f);wait();
         const auto draft=boxes.at(ImHashStr("##pilot-name",0,content->ID)).GetCenter();
         auto point=[&]{io.AddMousePosEvent(draft.x,draft.y);};
         frame([&]{point();io.AddMouseButtonEvent(0,true);});
         frame([&]{point();io.AddMouseButtonEvent(0,false);});
+        const auto modifier=io.ConfigMacOSXBehaviors ? ImGuiMod_Super : ImGuiMod_Ctrl;
+        frame([&]{io.AddKeyEvent(modifier,true);io.AddKeyEvent(ImGuiKey_A,true);});
+        frame([&]{io.AddKeyEvent(ImGuiKey_A,false);io.AddKeyEvent(modifier,false);});
         frame([&]{io.AddInputCharactersUTF8(value);});wait();
     };
     auto verify_first_run=[&] {
@@ -378,91 +398,122 @@ int main(int argc,char** argv) {
                    !launch.preferences.score_queue().empty();
         };
         setup_fixture(wizard,false);
-        const auto generated=wizard.preferences.leaderboard_name();
-        req(wizard.page==Page::Files && valid_board_name(generated) && !read_flags(wizard) &&
+        req(wizard.page==Page::Files && wizard.preferences.leaderboard_name().empty() && !read_flags(wizard) &&
             !wizard.pilot_link.valid() && !fs::exists(wizard.files.home/"pilot.ini") && transport_calls==base_requests,
-            "Fresh profile starts on Files with a valid local name, no credential and no uploads");
+            "Fresh profile starts on Files with no default name, requests, credential or uploads");
         { Wizard reopened(window,wizard.files);
-          req(reopened.page==Page::Files && reopened.preferences.leaderboard_name()==generated && !read_flags(reopened),
-              "Fresh local name persists without account creation or consent"); }
+          req(reopened.page==Page::Files && reopened.preferences.leaderboard_name().empty() && !read_flags(reopened),
+              "Fresh profile stays unnamed when reopened"); }
         for (bool jp : {false,true}) {
             wizard.launcher_japanese=jp;wait();
             check_quick_position(jp);
             simple_files(jp);
             req(disabled(jp ? "プレイ###quick-play" : "Play###quick-play") &&
-                !byname.count(jp?"今はスキップ":"Skip for now") &&
                 byname.count(jp?"ランキング":"Leaderboards") && transport_calls==base_requests,
-                "Files and Leaderboards are immediately available, without onboarding or transport");
-            screenshot(jp?"local-default-startup-ja":"local-default-startup-en");
-            wizard.update.package=ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
-            wizard.update.notes={"Update fixture, never downloaded"};wizard.update.state=LauncherUpdate::State::Available;wait();
-            check_quick_position(jp,"99.0.0");
-            req(target(notes_label(jp,"99.0.0"),0).y < target(jp?"更新する":"Download and install",0).y,
-                "Offered notes stay in header with a separate download action");
-            wizard.update.state=LauncherUpdate::State::Current;wizard.update.package.reset();wizard.update.notes.clear();wait();
+                "Files and Leaderboards are immediately available, without account setup or transport");
         }
         wizard.launcher_japanese=false;wait();
         const char* share="Share scores and replays";
+        const char* create="Create pilot and share";
+        const char* retry="Retry create and share";
         click("Leaderboards");
-        req(wizard.page==Page::Leaderboards && !disabled(share) && !read_flags(wizard) && !wizard.pilot_link.valid(),
-            "Leaderboards browse without consent or entering a Pilot form");
+        req(wizard.page==Page::Leaderboards && !byname.count(share) && !read_flags(wizard) && !wizard.pilot_link.valid(),
+            "Leaderboards is browsable without an unverified share switch");
         click("Pilot");
-        req(wizard.page==Page::Pilot && std::string_view(wizard.pilot_name_draft)==generated &&
-            logged_text().find("Pilot name on this device")!=std::string::npos && !wizard.pilot_link.valid(),
-            "Pilot can edit the local suggestion before creating or linking");
-        std::fill_n(wizard.pilot_name_draft,sizeof wizard.pilot_name_draft,'\0');
-        wait();type_pilot("Fresh Local");scroll_to("Save name");click("Save name");
-        req(wizard.preferences.leaderboard_name()=="Fresh Local" && !read_flags(wizard) && !wizard.pilot_link.valid(),
-            "Saving a renamed local pilot does not trigger consent or a remote action");
-        press(ImGuiKey_GamepadFaceRight);req(wizard.page==Page::Leaderboards,"Controller Back preserves access to Leaderboards");
-        focus_in(share,content_window());
-        press(ImGuiKey_Enter);
-        if (wizard.pilot_link.valid()) { wizard.pilot_link.wait();wizard.poll_scores(); }
-        req(!read_flags(wizard) && !wizard.pilot_linked() && !wizard.score_settings_error.empty() && upload_calls==0,
-            "Offline Share attempt remains off with a clear error; no score submission");
-        native_fixture_name=wizard.preferences.leaderboard_name();permit_fake_native=true;native_unavailable=true;
-        click(share);
-        req(wizard.pilot_link.valid(),"Explicit retry reaches the synthetic disabled service");
+        scroll_to(create);
+        req(wizard.page==Page::Pilot && std::string_view(wizard.pilot_name_draft).empty() && disabled(create),
+            "The fresh Pilot page demands a typed name; the hint is never a value");
+        const auto before_form=transport_calls.load();
+        type_pilot("Pilot name");scroll_to(create);
+        req(disabled(create) && wizard.preferences.leaderboard_name().empty() && transport_calls==before_form,
+            "A typed placeholder is still invalid and sends nothing");
+        type_pilot("Valid@Invalid");scroll_to(create);
+        req(disabled(create) && logged_text().find("Choose your own name")!=std::string::npos && transport_calls==before_form,
+            "Invalid characters are explained without a network attempt");
+        type_pilot("Fresh Manual");
+        scroll_to(create);
+        req(std::string_view(wizard.pilot_name_draft)=="Fresh Manual" && !disabled(create) &&
+            wizard.preferences.leaderboard_name().empty() && transport_calls==before_form,
+            "Merely typing a valid name neither persists a name nor makes a request");
+        click(create);
+        scroll_to("Creating pilot…");
+        req(wizard.pilot_link.valid() && disabled("Creating pilot…") && !read_flags(wizard) && !byname.count(share),
+            "The pending create has one disabled stable activity state, with no optimistic checkbox");
         wizard.pilot_link.wait();wizard.poll_scores();wait();
-        permit_fake_native=false;native_unavailable=false;
+        req(!read_flags(wizard) && wizard.preferences.leaderboard_name().empty() && !wizard.pilot_linked() && upload_calls==0 &&
+            wizard.score_settings_error.find("Could not connect")!=std::string::npos,
+            "Offline failure keeps sharing off and shows a meaningful retry");
+        native_fixture_name="Fresh Manual";permit_fake_native=true;native_reply=NativeReply::Unavailable;
+        scroll_to(retry);focus_in(retry,content_window());press(ImGuiKey_Enter);
+        req(wizard.pilot_link.valid(),"One explicit retry is enough when the service was offline");
+        wizard.pilot_link.wait();wizard.poll_scores();wait();
+        permit_fake_native=false;
         req(!read_flags(wizard) && !wizard.pilot_linked() && upload_calls==0 &&
             wizard.score_settings_error.find("not available yet")!=std::string::npos,
-            "Known unavailable native pilot endpoint does not enable sharing");
-        click("Pilot");scroll_to("Link an existing pilot");
-        req(!disabled("Link an existing pilot"),"Unavailable first creation leaves legacy linking available");
-        click("Files");
-        simple_files(false);
-        req(transport_calls>base_requests,"Only explicit browse/Share paths performed transport");
+            "Known unavailable creation leaves sharing off and does not assign the name");
+        scroll_to("Link an existing pilot");
+        req(!disabled("Link an existing pilot"),"Unavailable attempt leaves the separate existing-account path usable");
+        press(ImGuiKey_GamepadFaceRight);
+        req(wizard.page==Page::Leaderboards,"Controller Back returns to the accessible leaderboards");
+        click("Files");simple_files(false);
 
         auto native_files=make_profile("native-share-profile");
         Wizard native(window,native_files);
         setup_fixture(native,true);
-        const auto native_generated=native.preferences.leaderboard_name();
         const auto local_replay=native_files.home/"replays"/"prior-local.tdr";
         fs::create_directories(local_replay.parent_path());
         terra_replay::Tape tape;tape.fields=60;terra_replay::write(local_replay,tape);
-        click("ランキング");
-        native_fixture_name=native_generated;
-        permit_fake_native=true;
+        click("ランキング");click("パイロット");
+        const char* create_ja="パイロットを作成して公開";
+        const char* retry_ja="作成と公開を再試行";
         const char* share_ja="スコアとリプレイを公開する";
-        click(share_ja);
-        req(native.pilot_link.valid() && native.share_after_pilot_create && !read_flags(native),
-            "One-click Share creates a pilot natively but waits for verified success before permission");
+        const auto start_baseline=native_starts.load();
+        const auto create_baseline=native_create_attempts.load();
+        type_pilot("Reserved Fixture");
+        native_fixture_name="Reserved Fixture";permit_fake_native=true;native_reply=NativeReply::Reserved;
+        scroll_to(create_ja);click(create_ja);
+        req(native.pilot_link.valid() && native.creating_pilot && !read_flags(native) && disabled("パイロットを作成中…"),
+            "Japanese pending create shows stable working state and sharing Off");
+        screenshot("explicit-pilot-creating-ja");
+        native.pilot_link.wait();native.poll_scores();wait();
+        req(native.score_settings_error.find("この名前は使われています")!=std::string::npos && disabled(create_ja) &&
+            std::string_view(native.pilot_name_draft)=="Reserved Fixture" && !native.pilot_linked() &&
+            native_starts==start_baseline+1 && native_create_attempts==create_baseline+1 && !read_flags(native),
+            "A reserved name is reported, preserved and blocked until the user edits it");
+        type_pilot("Chosen Pilot");
+        native_fixture_name="Chosen Pilot";native_reply=NativeReply::LostResponse;
+        scroll_to(create_ja);click(create_ja);
+        native.pilot_link.wait();native.poll_scores();wait();
+        req(native.score_settings_error.find("接続できません")!=std::string::npos &&
+            std::string_view(native.pilot_name_draft)=="Chosen Pilot" &&
+            native.pilot_profile.get(native_pilot_section,"attempted_name","")=="Chosen Pilot" &&
+            native_starts==start_baseline+1 && native_create_attempts==create_baseline+2 && !read_flags(native),
+            "Lost response preserves the explicitly typed name and exact original credential for a retry");
+        native_reply=NativeReply::Success;
+        scroll_to(retry_ja);click(retry_ja);
         native.pilot_link.wait();native.poll_scores();wait();
         permit_fake_native=false;
         const auto new_queue=native.preferences.score_queue();
-        req(native_creates==1 && native.pilot_linked() && !native.opening_pilot && !native.creating_pilot &&
-            native.preferences.leaderboard_name()==native_generated && read_flags(native) && !new_queue.empty() &&
-            fs::is_empty(new_queue) && fs::is_regular_file(local_replay) && upload_calls==0,
-            "Verification activates only future shareable runs under the generated name; prior local replay is not queued");
+        req(native_creates==1 && native_starts==start_baseline+1 && native_create_attempts==create_baseline+3 &&
+            native.pilot_linked() && !native.opening_pilot && !native.creating_pilot &&
+            native.preferences.leaderboard_name()=="Chosen Pilot" && native.sharing_scores() &&
+            read_flags(native) && !new_queue.empty() && fs::is_empty(new_queue) &&
+            fs::is_regular_file(local_replay) && upload_calls==0,
+            "One verified same-name retry enables future sharing once; a prior private replay stays local");
+        native.has_arcade=true;
+        native.show_page(Page::Ready);wait();
+        const auto play_on=logged_text();
+        req(play_on.find("Chosen Pilot")!=std::string::npos &&
+            play_on.find("スコアとリプレイの公開：オン")!=std::string::npos,
+            "Play shows the real pilot and verified sharing On in Japanese");
+        scroll_to("変更する");click("変更する");
+        req(native.page==Page::Pilot,"Play's change link goes straight to Pilot");
         click(share_ja);
-        req(native.pilot_linked() && !read_flags(native),"Turning sharing off does not unlink the profile");
+        req(native.pilot_linked() && !read_flags(native),"Turning sharing off does not unlink a verified pilot");
         click(share_ja);
-        req(native.pilot_linked() && read_flags(native) && native_creates==1,
-            "Turning sharing on again for a verified pilot does not create another account");
-        click("パイロット");
+        req(native.sharing_scores() && native_creates==1,"Linked pilot can turn sharing on with no second account");
         req(logged_text().find("オンライン名はまだ変更できません。")!=std::string::npos,
-            "Device-owned online pilot explicitly explains current rename limitation");
+            "Device-owned online name limitation stays in Pilot only");
 
         auto link_files=make_profile("link-only-profile");
         Wizard link_only(window,link_files);
@@ -471,17 +522,9 @@ int main(int argc,char** argv) {
         fake_approved(link_only,"Linked Pilot");wait();
         req(link_only.pilot_linked() && !read_flags(link_only) && upload_calls==0 &&
             logged_text().find("Linked as Linked Pilot")!=std::string::npos,
-            "Verified browser link configured by the user alone leaves sharing off");
-        auto manual_files=make_profile("native-manual-profile");
-        Wizard manual(window,manual_files);
-        setup_fixture(manual,false);
-        manual.show_page(Page::Leaderboards);wait();click("Pilot");
-        native_fixture_name=manual.preferences.leaderboard_name();permit_fake_native=true;
-        scroll_to("Create pilot");click("Create pilot");
-        wait();req(manual.pilot_link.valid(), "Explicit Create pilot starts a native request");
-        manual.pilot_link.wait();manual.poll_scores();wait();permit_fake_native=false;
-        req(manual.pilot_linked() && !read_flags(manual) && native_creates==2 && upload_calls==0,
-            "Separate native Create action without Share never enables transfer");
+            "Existing-pilot browser approval alone leaves sharing off");
+        click(share);
+        req(link_only.sharing_scores() && native_creates==1,"A verified manually linked pilot can toggle directly");
 
         auto old_files=make_profile("old-disabled-profile");
         Preferences old(old_files.home/"settings.ini");old.initialize_leaderboard_defaults();
@@ -511,10 +554,22 @@ int main(int argc,char** argv) {
               "Only an authenticated consented run attempts transfer; offline failure preserves it"); }
 
         setup_fixture(wizard,false);
+        wizard.has_arcade=true;
+        wizard.show_page(Page::Ready);wait();
+        const auto play_off=logged_text();
+        req(play_off.find("No pilot set up")!=std::string::npos &&
+            play_off.find("Share scores and replays: Off")!=std::string::npos,
+            "English Play shows no pilot and sharing Off; the draft is never shown as a name");
+        const auto before_change=transport_calls.load();
+        scroll_to("Change pilot");click("Change pilot");
+        req(wizard.page==Page::Pilot && transport_calls==before_change,
+            "English Play links directly to Pilot without opening a browser or account");
+        wizard.has_arcade=false;wait();
         click("Files");simple_files(false);
-        std::cout<<"PASS Files-first local Pilot, offline one-click attempt, fake verified consent, no retroactive upload, linked and prior-profile routes.\n";
+        std::cout<<"PASS Files-first unnamed Pilot; typed name, pending, offline, duplicate, exact retry, no retroactive upload and existing link routes.\n";
     };
     verify_first_run();
+    if (SDL_getenv("TERRA_PILOT_FLOW_ONLY")) return 0;
     if (argc>=9) {
         const bool saturn_first=std::string_view(argv[8])=="saturn-first";
         using setup::Game;
@@ -1049,6 +1104,7 @@ int main(int argc,char** argv) {
     auto pilot_caption=[&](const char* expected,const char* link) {
         log_controls=true;frame();log_controls=false;
         req(drawn_text.find(expected)!=std::string::npos && drawn_text.find("Launching with")==std::string::npos &&
+            drawn_text.find(wizard.launcher_japanese ? "スコアとリプレイの公開：オフ" : "Share scores and replays: Off")!=std::string::npos &&
             byname.count(link)==1 && byname.at(link).size()==1,
             "Contextual Play shows the saved pilot status and exactly one in-app link");
         const auto& action=boxes.at(byname.at(link).front());
@@ -1056,9 +1112,9 @@ int main(int argc,char** argv) {
         req(action.Min.x >= content->InnerRect.Min.x && action.Max.x <= content->InnerRect.Max.x,
             "Pilot line stays within the contextual Play content");
     };
-    pilot_caption("(Pilot: Fresh Local, ","Change pilot");
+    pilot_caption("(No pilot set up, ","Change pilot");
     std::copy_n("Uncommitted draft",18,wizard.pilot_name_draft);
-    pilot_caption("(Pilot: Fresh Local, ","Change pilot");
+    pilot_caption("(No pilot set up, ","Change pilot");
     const auto before_link=transport_calls.load();
     const auto before_settings=setup::fs::last_write_time(path/"settings.ini");
     click("Change pilot");

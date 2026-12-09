@@ -90,20 +90,12 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
     launcher_japanese = Preferences(files.home / "launcher.ini").get("interface", "language", "en") == "ja";
     refresh_games();
-    const auto profile_has = [&](const char* name) {
-        std::error_code error;
-        return fs::exists(files.home / name, error) || bool(error);
-    };
-    bool pristine = !has_saturn && !has_arcade && !has_oubu;
-    for (const char* name : {"settings.ini", "launcher.ini", "pilot.ini", "setup-complete", "stv-setup-complete",
-                            "backup.bin", "stv.eep", "enhanced.eep", "replays", "pending-scores", "pilot-devices"})
-        pristine = pristine && !profile_has(name);
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
     pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
         auto next = preferences;
-        next.initialize_leaderboard_defaults(pristine);
+        next.initialize_leaderboard_defaults();
         preferences = std::move(next);
     } catch (const std::exception& e) {
         score_settings_error = e.what();
@@ -157,8 +149,6 @@ void Wizard::use_controller(SDL_JoystickID id) {
 void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
-    if (next_page != page && next_page == Page::Pilot)
-        SDL_strlcpy(pilot_name_draft, preferences.leaderboard_name().c_str(), sizeof pilot_name_draft);
     page = next_page;
     feedback.clear();
     error_message.clear();

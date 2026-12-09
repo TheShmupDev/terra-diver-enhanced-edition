@@ -73,7 +73,9 @@ int main(int argc, char** argv) {
         try {
             setup::create_native_pilot(native,"First Native");
             throw std::runtime_error("Loss of response claimed native success");
-        } catch (const setup::RetryTransfer&) {}
+        } catch (const setup::PilotCreateError& error) {
+            if (error.issue != setup::PilotCreateIssue::Connection) throw;
+        }
         const auto receipt=[&](const fs::path& home,const char* key) {
             return setup::Preferences(home/"pilot.ini").get(setup::native_pilot_section,key,"");
         };
