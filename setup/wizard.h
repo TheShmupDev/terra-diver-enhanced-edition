@@ -71,6 +71,7 @@ struct Wizard {
     bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
     bool opening_pilot = false;
+    void pilot_status();
     void pilot_controls();
     void poll_pilot();
     bool choosing_path = false;
@@ -107,6 +108,7 @@ struct Wizard {
     bool submit_score = false;
     std::string score_settings_error, score_upload_status;
     std::future<ReplayTransfer> score_upload;
+    std::optional<std::size_t> local_pilot_runs;
     std::future<score_notice::Notice> score_rank;
     Uint64 next_score_check = 0, retry_upload_at = 0;
     std::deque<score_notice::Notice> score_notices;
@@ -114,7 +116,8 @@ struct Wizard {
     Uint64 toast_until = 0;
     fs::path game_notice_file;
     void poll_score_notices();
-    bool onboarding_share = false;
+    bool onboarding_share = true; // UI draft only; never initializes score or replay permissions.
+    bool onboarding_name_required = false, onboarding_focus_name = false;
     void online_setup();
     void complete_online_setup(bool share);
     void pilot_name_input();

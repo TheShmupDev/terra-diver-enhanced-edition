@@ -332,11 +332,33 @@ void Wizard::ready_page() {
             arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
                    : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
         const auto pilot = preferences.leaderboard_name();
-        ImGui::PushFont(nullptr, play_detail_size);
-        body_text(pilot.empty() ? tr("(No pilot set up)", "（パイロット未設定）") :
-            std::string(tr("(", "（")) + pilot + tr(")", "）"), muted);
+        const auto prefix = pilot.empty() ? std::string(tr("(No pilot set up, ", "（パイロット未設定、"))
+            : std::string(tr("(Pilot: ", "（パイロット：")) + pilot + tr(", ", "、");
+        const auto* link = pilot.empty() ? tr("Set up pilot", "設定する") : tr("Change pilot", "変更する");
+        const auto* suffix = tr(")", "）");
+        ImGui::PushFont(nullptr, 16.f);
+        const float available = ImGui::GetContentRegionAvail().x;
+        const float link_width = ImGui::CalcTextSize(link).x + ImGui::CalcTextSize(suffix).x;
+        const float line_width = ImGui::CalcTextSize(prefix.c_str()).x + link_width;
+        const auto centre = [&](float width) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (available - width) * .5f));
+        };
+        if (line_width <= available) {
+            centre(line_width);
+            ImGui::TextColored(muted, "%s", prefix.c_str());
+            ImGui::SameLine(0.f, 0.f);
+        } else {
+            body_text(prefix, muted);
+            centre(link_width);
+        }
+        ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
+        const bool open_pilot = ImGui::TextLink(link);
+        ImGui::PopStyleColor();
+        ImGui::SameLine(0.f, 0.f);
+        ImGui::TextColored(muted, "%s", suffix);
         ImGui::PopFont();
         if (go) launch(*play_edition, false);
+        else if (open_pilot) show_page(Page::Pilot);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")
                          : tr("Saturn files haven't been added yet.", "サターン版のデータは未登録です。"), muted);

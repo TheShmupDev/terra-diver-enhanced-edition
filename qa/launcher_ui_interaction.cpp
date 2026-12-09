@@ -226,12 +226,32 @@ int main(int argc,char** argv) {
         setup::fs::create_directories(home);
         return setup::Paths{home,home/"engine",home/"no-font"};
     };
+    const auto logged_text=[&] {
+        log_controls=true;frame();log_controls=false;return drawn_text;
+    };
+    const auto scroll_to=[&](const char* label) {
+        for (int i=0; !byname.count(label) && i<8; ++i) {
+            const auto centre=content_window()->InnerRect.GetCenter();
+            frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,-1);});
+            wait();
+        }
+        req(byname.count(label), "Compact Pilot controls remain reachably scrollable");
+    };
+    const auto type_pilot=[&](const char* value) {
+        auto* content=content_window();
+        req(content!=nullptr,"Pilot form has a content window");
+        const auto draft=boxes.at(ImHashStr("##pilot-name",0,content->ID)).GetCenter();
+        auto point=[&]{io.AddMousePosEvent(draft.x,draft.y);};
+        frame([&]{point();io.AddMouseButtonEvent(0,true);});
+        frame([&]{point();io.AddMouseButtonEvent(0,false);});
+        frame([&]{io.AddInputCharactersUTF8(value);});wait();
+    };
     auto verify_first_run=[&] {
         using setup::Page;
         bool jp=false;
         setup_fixture(wizard,false);
         const auto base_requests=transport_calls.load();
-        req(wizard.page==Page::OnlineSetup && wizard.preferences.get("online","launcher_setup","")=="pending" &&
+        req(wizard.page==Page::OnlineSetup && wizard.onboarding_share && wizard.preferences.get("online","launcher_setup","")=="pending" &&
             wizard.preferences.score_queue().empty() && !wizard.preferences.online_enabled("replay_uploads") &&
             !wizard.preferences.online_enabled("score_uploads") && !wizard.pilot_link.valid(),
             "Pristine first run offers setup without permission, a queue or network work");
@@ -241,10 +261,15 @@ int main(int argc,char** argv) {
             wizard.launcher_japanese=localized;wait();
             check_quick_position(localized);
             req(disabled(localized ? "プレイ###quick-play" : "Play###quick-play") &&
-                disabled(localized ? "ファイル設定へ進む" : "Continue to Files") &&
+                !disabled(localized ? "ファイル設定へ進む" : "Continue to Files") &&
                 byname.count(localized ? "今はスキップ" : "Skip for now") &&
                 !byname.count(localized ? "ランキング" : "Leaderboards"),
-                "Fresh setup has a prominent skip and cannot share without consent");
+                "Fresh setup has a prominent Skip and a Continue that validates the draft");
+            const auto open=logged_text();
+            req(open.find(localized ? "未連携" : "Not linked")!=open.npos &&
+                open.find(localized ? "新しいパイロット名" : "Name for a new pilot")!=open.npos &&
+                open.find(localized ? "新しいパイロット名（任意）" : "Name for a new pilot (optional)")==open.npos,
+                "A preselected draft is visibly unlinked and its name is not labeled optional");
             screenshot(localized ? "setup-online-ja" : "setup-online-en");
             wizard.update.package=setup::ReleasePackage{"99.0.0","fixture",std::string(64,'0'),1};
             wizard.update.notes={"Update fixture, never downloaded"};
@@ -258,6 +283,16 @@ int main(int argc,char** argv) {
         }
         jp=ww/scale<700.f;
         wizard.launcher_japanese=jp;wait();
+        focus_in(jp ? "ファイル設定へ進む" : "Continue to Files",content_window());
+        press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
+        const auto name_id=ImHashStr("##pilot-name",0,content_window()->ID);
+        const auto required=logged_text();
+        req(wizard.page==Page::OnlineSetup && wizard.onboarding_name_required &&
+            (GImGui->ActiveId==name_id || GImGui->NavId==name_id) &&
+            required.find(jp ? "共有するにはパイロット名を入力してください。" : "Enter a pilot name to turn on sharing.")!=required.npos &&
+            wizard.preferences.score_queue().empty() && transport_calls==base_requests,
+            "Continue with no name stays local, shows the requirement, and focuses the name");
+        press(ImGuiKey_Escape);
         focus_in(jp ? "今はスキップ" : "Skip for now",content_window());
         press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
         req(wizard.page==Page::Files && wizard.preferences.get("online","launcher_setup","")=="complete" &&
@@ -267,16 +302,29 @@ int main(int argc,char** argv) {
         { setup::Wizard reopened(window,wizard.files);
           req(reopened.page==Page::Files && reopened.preferences.score_queue().empty(),"Explicit Skip is permanent for this profile"); }
 
+        auto off_files=make_profile("unchecked-sharing-profile");
+        setup::Wizard unchecked(window,off_files);
+        setup_fixture(unchecked,true);
+        click("スコアとリプレイを公開する");
+        const auto opt_out=logged_text();
+        req(!unchecked.onboarding_share && !byname.count("パイロットを作成・連携") &&
+            opt_out.find("新しいパイロット名")==opt_out.npos &&
+            opt_out.find("後で連携できます")!=opt_out.npos && transport_calls==base_requests,
+            "Unticking the draft hides both name and link and explains later access");
+        click("ファイル設定へ進む");
+        req(unchecked.page==Page::Files && unchecked.preferences.score_queue().empty() &&
+            unchecked.preferences.get("online","launcher_setup","")=="complete" && transport_calls==base_requests,
+            "Continue with unchecked sharing completes setup without a name, linking or permission");
+
         auto link_files=make_profile("link-only-profile");
         setup::Wizard link_only(window,link_files);
         setup_fixture(link_only,false);
         auto* content=content_window();
         req(content && byname.count("Create or link pilot"),"Linking is independent of sharing");
-        const auto draft=boxes.at(ImHashStr("##pilot-name",0,content->ID)).GetCenter();
-        auto point=[&]{io.AddMousePosEvent(draft.x,draft.y);};
-        frame([&]{point();io.AddMouseButtonEvent(0,true);});
-        frame([&]{point();io.AddMouseButtonEvent(0,false);});
-        frame([&]{io.AddInputCharactersUTF8("Fresh draft");});wait();
+        type_pilot("Fresh draft");
+        req(logged_text().find("Not linked")!=std::string::npos &&
+            logged_text().find("approve it in your browser")!=std::string::npos,
+            "A valid name stays visibly unlinked and identifies the separate browser step");
         req(std::string_view(link_only.pilot_name_draft)=="Fresh draft" && link_only.preferences.leaderboard_name().empty() &&
             !link_only.pilot_link.valid() && transport_calls==base_requests && !setup::fs::exists(link_files.home/"pilot.ini"),
             "Typing a name neither registers nor consents nor performs a request");
@@ -288,7 +336,8 @@ int main(int argc,char** argv) {
             "Offline link failure never uploads or disables Skip");
         fake_approved(link_only,"Linked Pilot");wait();
         req(!link_only.preferences.online_enabled("replay_uploads") && !link_only.preferences.online_enabled("score_uploads") &&
-            link_only.preferences.score_queue().empty() && upload_calls==0 && byname.count("Manage pilot and devices"),
+            link_only.preferences.score_queue().empty() && upload_calls==0 && byname.count("Manage pilot and devices") &&
+            logged_text().find("Linked as Linked Pilot")!=std::string::npos,
             "Verified link alone configures the pilot but does not turn on sharing");
         click("Skip for now");
         req(link_only.page==Page::Files && link_only.pilot_linked(),"Files remains usable with linked account and sharing off");
@@ -299,19 +348,29 @@ int main(int argc,char** argv) {
         consent.pairing_code="ABCD2345"; // Deliberate prior link is waiting on the browser fixture.
         consent.next_pilot_check=SDL_GetTicks()+60000;
         wait();
-        click("スコアとリプレイを公開する");
         req(consent.onboarding_share && consent.preferences.score_queue().empty() &&
-            !consent.preferences.online_enabled("replay_uploads"),"Checkbox is draft consent before explicit Continue");
+            !consent.preferences.online_enabled("replay_uploads") &&
+            logged_text().find("ブラウザーの承認待ち")!=std::string::npos,
+            "Pending browser approval remains visible while the sharing checkbox is only a draft");
+        click("ファイル設定へ進む");
+        req(consent.page==Page::OnlineSetup && consent.preferences.score_queue().empty(),
+            "A pending link without a name still requires one for explicit sharing");
+        type_pilot("Pending Player");
         click("ファイル設定へ進む");
         const auto queue=consent.preferences.score_queue();
         req(consent.page==Page::Files && !queue.empty() && consent.pairing_code=="ABCD2345" && !consent.pilot_linked() &&
-            consent.preferences.get("online","launcher_setup","")=="complete", "Continue saves permission but doesn't wait for a link");
+            consent.preferences.get("online","launcher_setup","")=="complete" &&
+            consent.preferences.leaderboard_name()=="Pending Player" && consent.feedback.find("この端末に保存")!=std::string::npos,
+            "Continue saves consent and the typed name, explains local storage, and does not wait for a link");
         const auto pending=queue/"test-run"/"run.tdr";
         setup::fs::create_directories(pending.parent_path());
         terra_replay::Tape tape;tape.fields=60;terra_replay::write(pending,tape);
         consent.poll_scores();
-        req(setup::fs::exists(pending) && !consent.score_upload.valid() && upload_calls==0,
-            "An opted-in unlinked profile retains its local run, but never uploads anonymously");
+        req(setup::fs::exists(pending) && !consent.score_upload.valid() && upload_calls==0 && consent.local_pilot_runs==1,
+            "An opted-in unlinked profile retains and counts its local run, but never uploads anonymously");
+        consent.show_page(Page::Pilot);wait();
+        req(logged_text().find("1件の対象リプレイ")!=std::string::npos,"Pilot shows the actual waiting-file count");
+        click("戻る");
         { setup::Wizard reopened(window,consent_files);
           req(reopened.page==Page::Files && reopened.preferences.score_queue()==queue && setup::fs::exists(pending),
               "Reopening keeps existing consent and the exact local queue without the prompt"); }
@@ -337,7 +396,15 @@ int main(int argc,char** argv) {
           older.poll_scores();
           req(older.page==Page::Files && older.preferences.score_queue()==old_online.score_queue() &&
               setup::fs::exists(keep/"run.tdr") && !older.score_upload.valid()&&upload_calls==1,
-              "Old opted-in unlinked queue is neither lost nor uploaded without authentication"); }
+              "Old opted-in unlinked queue is neither lost nor uploaded without authentication");
+          setup_fixture(older,false);older.show_page(Page::Pilot);wait();type_pilot("Invalid@");
+          scroll_to("Create or link pilot");
+          req(disabled("Create or link pilot") && logged_text().find("1 eligible run saved")!=std::string::npos,
+              "Invalid name cannot start a link or hide an existing queued run");
+          scroll_to("Back");click("Back");older.show_page(Page::Pilot);std::fill_n(older.pilot_name_draft,sizeof older.pilot_name_draft,'\0');wait();
+          scroll_to("Create or link pilot");click("Create or link pilot");older.pilot_link.wait();older.poll_scores();
+          req(older.preferences.score_queue()==old_online.score_queue()&&setup::fs::exists(keep/"run.tdr")&&upload_calls==1,
+              "Cancel, retry offline and failure preserve an existing queue without anonymous transfer"); }
 
         setup_fixture(wizard,false);
         const auto no_network_account=upload_calls.load();
@@ -673,7 +740,18 @@ int main(int argc,char** argv) {
             const auto launch=target(jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)",0);
             req(launch.y < content->InnerRect.Max.y && launch.y > content->InnerRect.Min.y,
                 "Compact Play scrolling reaches the Launch action");
+            const char* pilot_action=jp ? "設定する" : "Set up pilot";
+            const auto link=target(pilot_action,0);
+            req(link.y>launch.y && link.y<content->InnerRect.Max.y && std::abs(link.x-launch.x)<120,
+                "Compact contextual pilot link is reachable below the centred Launch button");
             screenshot(jp ? "compact-play-bottom-ja" : "compact-play-bottom-en");
+            const auto before=transport_calls.load();
+            focus_in(pilot_action,content);
+            press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
+            req(wizard.page==setup::Page::Pilot && transport_calls==before,
+                "Compact keyboard/controller pilot link navigates without touching the account");
+            press(jp ? ImGuiKey_GamepadFaceRight : ImGuiKey_Escape);
+            req(wizard.page==setup::Page::Ready,"Compact Pilot respects keyboard/controller Back");
             click(jp ? "ファイル" : "Files");
             req(!has_tick(jp ? "BIOSのZIPを選ぶ" : "Choose BIOS ZIP"),"No green tick on unverified fixture");
             screenshot(jp ? "compact-files-ja" : "compact-files-en");
@@ -786,14 +864,27 @@ int main(int argc,char** argv) {
         req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 53 && button.Min.y-check.Max.y < 126,
             "Both scoring descriptions retain breathing room before the selected launch action");
     };
-    auto pilot_caption=[&](const char* expected) {
+    auto pilot_caption=[&](const char* expected,const char* link) {
         log_controls=true;frame();log_controls=false;
-        req(drawn_text.find(expected)!=std::string::npos && drawn_text.find("Launching with")==std::string::npos,
-            "Contextual Play shows the concise configured-pilot caption");
+        req(drawn_text.find(expected)!=std::string::npos && drawn_text.find("Launching with")==std::string::npos &&
+            byname.count(link)==1 && byname.at(link).size()==1,
+            "Contextual Play shows the saved pilot status and exactly one in-app link");
+        const auto& action=boxes.at(byname.at(link).front());
+        const auto* content=content_window();
+        req(action.Min.x >= content->InnerRect.Min.x && action.Max.x <= content->InnerRect.Max.x,
+            "Pilot line stays within the contextual Play content");
     };
-    pilot_caption("(No pilot set up)");
+    pilot_caption("(No pilot set up, ","Set up pilot");
     std::copy_n("Uncommitted draft",18,wizard.pilot_name_draft);
-    pilot_caption("(No pilot set up)");
+    pilot_caption("(No pilot set up, ","Set up pilot");
+    const auto before_link=transport_calls.load();
+    const auto before_settings=setup::fs::last_write_time(path/"settings.ini");
+    click("Set up pilot");
+    req(wizard.page==setup::Page::Pilot && wizard.return_page==setup::Page::Ready &&
+        !wizard.pilot_link.valid() && transport_calls==before_link &&
+        setup::fs::last_write_time(path/"settings.ini")==before_settings,
+        "Set up pilot opens the in-app Pilot area without browsing, network or settings writes");
+    click("Back");
     scoring_above_launch("Fixed","Launch Terra Diver (Arcade)");
     req(scoring_selected("Fixed") && !scoring_selected("Original") &&
         setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
@@ -881,17 +972,23 @@ int main(int argc,char** argv) {
     scoring_above_launch("Fixed","Launch Terra Diver (Saturn)");
     screenshot("play-saturn-en");
     req(wizard.save_score_choice(false,"TwentyCharacterPilot"),"An effective configured name may exist with sharing off");
-    pilot_caption("(TwentyCharacterPilot)");
+    pilot_caption("(Pilot: TwentyCharacterPilot, ","Change pilot");
     req(wizard.preferences.score_queue().empty(),"Caption does not opt in");
     wizard.launcher_japanese=true;wait();
-    pilot_caption("（TwentyCharacterPilot）");
+    pilot_caption("（パイロット：TwentyCharacterPilot、","変更する");
     scoring_above_launch("修正版","Terra Diver を起動（サターン版）");
     screenshot("play-saturn-ja");
     click("アーケード版（ST-V）");
     scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
     screenshot("play-arcade-ja");
     fake_approved(wizard,"Linked Pilot");
-    pilot_caption("（Linked Pilot）");
+    pilot_caption("（パイロット：Linked Pilot、","変更する");
+    focus_in("変更する",content_window());
+    press(ImGuiKey_GamepadFaceDown);
+    req(wizard.page==setup::Page::Pilot && transport_calls==before_link,
+        "Controller activates Change pilot without network or changes to identity");
+    press(ImGuiKey_GamepadFaceRight);
+    req(wizard.page==setup::Page::Ready,"Back returns to contextual Play");
     req(wizard.preferences.score_queue().empty(),"Link alone with a caption leaves uploads off");
     verify_output_modes();
     verify_window_size();
