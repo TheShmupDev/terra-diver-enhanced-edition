@@ -61,7 +61,10 @@ async function submit(choice,proof,cookie='',confirm=false) {
    const ja = await mf.dispatchFetch(site+'/ja/terra-diver/');
    assert.equal(ja.headers.get('content-language'), 'ja');
    const jaPage = await ja.text();
-   for (const phrase of ['lang="ja"', '蒼穹紅蓮隊', 'T-10616G', 'shmuplations.com/raizing/', 'hreflang="en"', 'English guide']) assert(jaPage.includes(phrase), phrase);
+   for (const phrase of ['lang="ja"', '蒼穹紅蓮隊', 'T-10616G', 'shmuplations.com/raizing/', 'hreflang="en"', 'English guide',
+       '音が途切れる・画面がカクつくとき', 'ゲーム内の言語設定は変わりません。', '/games/terra-diver-enhanced-edition#troubleshooting']) {
+     assert(jaPage.includes(phrase), phrase);
+   }
 
    for (const file of [...installers, prefix + '.zip', 'Terra-Diver-Playtest-Kit.zip']) {
      const target = file.endsWith('.zip') ? prefix + '.zip' : file;
@@ -99,6 +102,12 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert.equal(gamePage.split('id="'+id+'"').length, 2);
      assert(!gamePage.includes('Old '+id));
    }
+   assert.equal(gamePage.split('id="troubleshooting"').length, 2);
+   for (const phrase of ['href="#troubleshooting"', 'Graphics → Renderer → OpenGL', 'Graphics → Output resolution → 1080p',
+       'Lottes Lite', 'Launcher language', 'Next extend', 'monitor resolution and refresh rate', '/releases/latest']) {
+     assert(gamePage.includes(phrase), phrase);
+   }
+   assert(!gamePage.includes('SDL_RENDER_DRIVER'));
    const homepage = await (await mf.dispatchFetch(site+'/')).text();
    for (const page of [homepage, gamePage]) {
      assert.equal(page.split('class="platform-download"').length, 2);

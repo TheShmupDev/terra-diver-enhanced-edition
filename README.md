@@ -2,9 +2,9 @@
 
 # Terra Diver Enhanced Edition
 
-Play *Soukyugurentai* (蒼穹紅蓮隊) natively on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems. The launcher offers ST-V Arcade and Sega Saturn.
+Terra Diver Enhanced Edition is a native PC port and recompilation of Terra Diver (Soukyugurentai) for Sega ST-V arcade and Sega Saturn. It runs on Windows x64, Apple Silicon Macs (macOS 13+) and Ubuntu 24.04 x64 or compatible Linux systems.
 
-**[Download for my computer](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)** · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq)
+**[Download for my computer](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)** · [Setup guide and FAQ](https://shmupdev.com/games/terra-diver-enhanced-edition#faq) · [日本語ガイド](https://shmupdev.com/ja/terra-diver/)
 
 | Platform | Direct download |
 | --- | --- |
@@ -24,6 +24,19 @@ Install the package for your platform and open the launcher. On **Files**, use y
 
 You only need the files for the edition you want to play. After setup, select **Play Arcade (ST-V)** or **Play Sega Saturn**. In Arcade, press **A** to insert a coin and **Enter** to start.
 
+The launcher never downloads the original game, BIOS or disc images. If a new version is available, choose **Download and install** at startup or **Later** to stay on your current version. If you defer, use the update banner when ready. **What’s new** shows the short changelog when notes are available. [Latest release notes](https://github.com/TheShmupDev/terra-diver-enhanced-edition/releases/latest)
+
+Choose **日本語** under **Launcher language** for Japanese setup, file import and Play navigation. This does not change the separate in-game **Language** setting. Some advanced pages still use English.
+
+## Troubleshooting stutter or crackling audio
+
+1. Start with **Graphics → TV filter → Off**, then try the same stage or screen. Change one setting at a time.
+2. **Windows:** under **Graphics → Renderer**, **Auto** keeps the usual renderer, **Direct3D 11** supports GPU CRT filters, and **OpenGL** is worth trying if you hear crackles or see stutter. Close and relaunch the game after changing the renderer. Go back to **Auto** if OpenGL doesn’t help.
+3. To use a CRT filter, try **Lottes Lite** first, then **Lottes** or **Royale** if performance is smooth. On Windows, use **Direct3D 11** for GPU-accelerated CRT filters on supported hardware. With a compatible NVIDIA GPU, you can separately try **Graphics → NVIDIA Reflex → On** for input delay; it’s not a general fix for stutter.
+4. **Windows and Mac:** with a CRT filter on a 4K screen, try **Graphics → Output resolution → 1080p**, then relaunch the game. **Native** is the default. **1080p** caps the game’s internal rendering, not the desktop or monitor mode, and typically makes little difference with the filter off.
+
+If the problem persists, [open a GitHub issue](https://github.com/TheShmupDev/terra-diver-enhanced-edition/issues/new) with your game version, edition (ST-V or Saturn), monitor resolution and refresh rate, renderer, CRT setting and stage or screen. [Website troubleshooting guide](https://shmupdev.com/games/terra-diver-enhanced-edition#troubleshooting)
+
 ## Optional scoring fixes
 
 Arcade and Sega Saturn default to their original scoring. On the launcher’s **Play** page, enable **Scoring fixes** to apply the bomb fixes. An active game needs a restart before the setting changes. Arcade’s **Advanced Arcade bomb fixes** allow individual adjustments; Saturn uses the three fixes together.
@@ -39,7 +52,7 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
 - **ST-V Arcade presentation.** ST-V Arcade defaults to its original music mix and bullet art. Choose the Saturn mix in **Esc → Sound**, or Saturn bullet graphics in **Esc → Game settings** after importing the Saturn disc. Restart to apply. Neither option changes the ST-V scoring rules or leaderboard.
 - **Audio mix.** In Arcade and Saturn, open **Esc → Sound** to adjust background music, sound effects and pause-menu music independently. Pause-menu music defaults to 75% of its previous level.
 - **Language options.** Both editions offer three choices in **Game settings**. **Japanese** preserves the original Japanese text. **Raizing English** uses Raizing’s original export translation. **Full English** builds on it by translating the Saturn menus and training dossiers, plus the optional Ōbu pilot card. If you change the language during play, select **Restart to apply**.
-- **Live rank graph.** The Rank HUD defaults to Both (current rank and graph) at the bottom left. Change the mode or position under **Esc → HUD**.
+- **Live rank graph.** The Rank HUD defaults to Both (current rank and graph) at the bottom left. Change the mode or position in the launcher’s **HUD** tab or under **Esc → HUD**. Turn on **Next extend** in either HUD menu to see the score needed for the next extra life.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">
 
@@ -47,7 +60,7 @@ Arcade and Sega Saturn default to their original scoring. On the launcher’s **
 - **Fast Saturn loading.** On Sega Saturn, enable **Game settings → Fast Saturn loading** to shorten loading screens.
 - **Slowdown toggle.** Original slowdown is on by default. In the launcher’s **Game settings**, enable **Prevent arcade slowdown** to keep combat running at one game update per refresh during busy fights.
 - **Practise and save states.** Press **F2** to set up a stage or boss and **F3** to retry it. Launching Practise ends your current run. Use **F5** to save your place and **F8** to load it. Each edition and ship variant has 100 slots.
-- **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with a Lottes or Royale CRT filter.
+- **Controls and display.** Remap your keyboard or controller, set rapid fire, or play with Lottes Lite, Lottes or Royale CRT filters.
 - **Collision overlay.** Press **F10**, or use **Esc → HUD → Hitboxes / Hurtboxes**, to inspect collision shapes mid-run on Arcade and Saturn. Green is the player hurtbox, gold is an enemy, cyan is player fire and pink is enemy fire. Crosshairs mark point checks. Off by default; it does not change the game simulation.
 - **Verified leaderboards.** On the in-game score screen, hold Tab or the right stick button to view internet scores. Open **Esc → Online leaderboard** to compare single-credit scores by edition, difficulty or slowdown. Use **Scoring fixes → Off / On** on the website, in the launcher, or in the game. The Arcade board includes old ST-V and Enhanced scores; different fix combinations keep separate ranks. Choose **Watch** beside a score in the launcher to see the run.
 
