@@ -425,7 +425,7 @@ void Wizard::game_settings_page() {
     }
 
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
-    if (terra_menu::option_row(tr("Game language", "ゲーム内の言語"), language, terra_language::names))
+    if (terra_menu::option_row(tr("In-game language", "ゲーム内の言語"), language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);
 
     ImGui::Spacing();

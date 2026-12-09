@@ -540,7 +540,7 @@ int main(int argc,char** argv) {
         setup_fixture(profile, false);
         for (bool jp : {false, true}) {
             const auto* header = jp ? "ランチャーの言語" : "Launcher language";
-            const auto* game = jp ? "ゲーム内の言語" : "Game language";
+            const auto* game = jp ? "ゲーム内の言語" : "In-game language";
             const auto* notes = jp ? "更新内容" : "What's new";
             auto report = logged_text();
             req(report.find(header) != std::string::npos && report.find(game) == std::string::npos &&

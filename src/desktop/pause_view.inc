@@ -11,6 +11,10 @@ static void menu_text(SDL_FRect box, const std::string& value, float size, SDL_F
     ui_text(x, box.y + box.h / 2, size, value, color, bold, align);
 }
 
+static const char* presented_menu_label(MenuId id) {
+    return id == M_LANGUAGE ? "In-game language" : menu_label(id);
+}
+
 static std::string menu_help(MenuId id) {
     switch (id) {
     case M_STAGE: return "Choose one of the six campaign stages.";
@@ -125,7 +129,7 @@ static void draw_menu() {
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
     const std::string title = restart_choice.active() ?
-                        std::string(menu_label(restart_choice.setting)) + ": " +
+                        std::string(presented_menu_label(restart_choice.setting)) + ": " +
                             choice_name(restart_choice.setting, restart_choice.value) :
                         practise_screen ? "Practice Mode" :
                         settings_page ? menu_label(*settings_page) :
@@ -179,7 +183,7 @@ static void draw_menu() {
                                  : r.id == M_WINDOW_SIZE_ROW ?
                                        terra_window_size::label({window_entry, window_entry == 0 ?
                                                                   terra_window_size::actual_size() : terra_window_size::Size{}})
-                                 : menu_label(r.id);
+                                 : presented_menu_label(r.id);
         menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, window_blocked ? muted : ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
             if (r.id == M_WINDOW_SIZE) {
