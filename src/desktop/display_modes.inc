@@ -7,6 +7,7 @@
 #include "window_mode.h"
 #include "picture_scale.h"
 #include "output_resolution.h"
+#include "../../setup/output_resolution.h"
 #include "input_delay.h"
 
 namespace terra_window {
@@ -114,14 +115,36 @@ static void set_picture_filter(SDL_Texture* texture) {
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }
 
+static terra_output::Resolution active_output_resolution = terra_output::Resolution::Native;
+static std::filesystem::path output_profile_home() {
+    // The launcher starts both games in the active profile, with --settings settings.ini.
+    // A standalone game may opt in via its own existing launcher.ini but must not create
+    // a second, unrelated profile just because its global fallback uses settings.ini too.
+    if (g_cfg.settings.empty() || g_settings_path.empty()) return {};
+    auto path = std::filesystem::u8path(g_settings_path);
+    if (path.filename() != "settings.ini") return {};
+    auto home = path.has_parent_path() ? path.parent_path() : std::filesystem::path(".");
+    std::error_code error;
+    if (g_cfg.settings == "settings.ini" || std::filesystem::is_regular_file(home / "launcher.ini", error))
+        return home;
+    return {};
+}
+
+static terra_output::Resolution configured_output_resolution() {
+    using namespace setup::output_resolution;
+    if (const auto home = output_profile_home(); !home.empty()) {
+        // A saved setting wins when a restarted engine inherits an earlier environment.
+        const auto stored = setup::Preferences(home / "launcher.ini").get("display", "output_resolution", "");
+        if (stored == "native" || stored == "1080p") return terra_output::parse(stored);
+    }
+    const auto* value = SDL_getenv(env_key);
+    return terra_output::parse(value ? value : "");
+}
+
 static terra_output::Picture picture_layout(int width, int height, int dots, int lines, bool pal,
                                            terra_picture::Mode mode) {
-    // Read just this process's environment; never touch SDL display modes.
-    static const auto resolution = [] {
-        const auto* value = SDL_getenv("TERRA_OUTPUT_RESOLUTION");
-        return terra_output::parse(value ? value : "");
-    }();
-    return terra_output::picture(width, height, dots, lines, pal, mode, resolution);
+    // The preset sizes the picture calculations/CRT work; the physical drawable is unchanged.
+    return terra_output::picture(width, height, dots, lines, pal, mode, active_output_resolution);
 }
 
 static SDL_FRect picture_rect(const terra_output::Rect& rect) {
@@ -149,7 +172,32 @@ static bool set_vsync(int index) {
 
 #include "crt_display.inc"
 
+static int output_choice() {
+    return active_output_resolution == terra_output::Resolution::Cap1080p ? setup::output_resolution::HD1080
+                                                                        : setup::output_resolution::Native;
+}
+
+static void set_output_choice(int choice) {
+    using namespace setup::output_resolution;
+    if (choice == output_choice()) return;
+    const auto home = output_profile_home();
+    if (!home.empty()) {
+        try { save(home, choice); }
+        catch (const std::exception& error) {
+            sat_note("Output resolution could not be saved: %s", error.what());
+            host_notify("Output resolution could not be saved", "Check write access to the active profile.");
+            return; // The render path and selection keep the previous choice.
+        }
+    }
+    active_output_resolution = choice == HD1080 ? terra_output::Resolution::Cap1080p
+                                                 : terra_output::Resolution::Native;
+    crt_dirty = true; // Both existing GPU and CPU render paths observe the next work size.
+    sat_note("Output resolution: %s%s", names[choice], home.empty() ? " (current session only)" : "");
+}
+
+
 static void setup_display_modes() {
+    active_output_resolution = configured_output_resolution();
     active_crt = terra_crt::from_setting(g_settings.get("display", "crt_filter"));
     picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
     terra_early_sprites = replay_lag_setting(configured_input_delay(g_settings));

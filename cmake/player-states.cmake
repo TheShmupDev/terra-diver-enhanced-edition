@@ -35,6 +35,9 @@ terra_patch_runtime(rank-units
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-output-resolution/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-hud-menu/settings.cpp")
 
+terra_patch_runtime(picture-output-menu
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-rank-units/host.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-rank-units/settings.cpp")

@@ -1,0 +1,69 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -680,7 +680,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -704,6 +704,7 @@
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+ 
+ static int choice_count(MenuId id) {
++    if (id == M_OUTPUT_RESOLUTION) return int(std::size(setup::output_resolution::names));
+     if (id == M_NEXT_EXTEND) return 2;
+     if (id == M_HITBOX_STYLE) return int(std::size(terra_hitboxes::style_values));
+     if (id == M_DIFFICULTY) return terra_difficulty::count;
+@@ -715,6 +716,7 @@
+     return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_OUTPUT_RESOLUTION) return setup::output_resolution::names[i];
+     if (id == M_NEXT_EXTEND || id == M_HITBOXES) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+     if (id == M_SHIP) {
+@@ -738,6 +740,7 @@
+ }
+ 
+ static int choice_at(MenuId id) {
++    if (id == M_OUTPUT_RESOLUTION) return output_choice();
+     if (id == M_NEXT_EXTEND) return g_settings.flag("display", "next_extend");
+     if (id == M_HITBOXES) return terra_collision::enabled;
+     if (id == M_HITBOX_STYLE) return int(terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key)));
+@@ -800,6 +803,7 @@
+         set_crt(terra_crt::menu_order[i]);
+         return;
+     }
++    if (id == M_OUTPUT_RESOLUTION) { set_output_choice(i); return; }
+     if (id == M_PICTURE_SCALE) {
+         picture_scale = static_cast<terra_picture::Mode>(i);
+         crt_dirty = true;
+@@ -865,6 +869,7 @@
+     case M_OUBU: return terra_oubu::label;
+     case M_LANGUAGE: return "Game language";
+     case M_PICTURE_SCALE: return "Picture size";
++    case M_OUTPUT_RESOLUTION: return "Output resolution";
+     case M_VSYNC: return "VSync";
+     case M_REFLEX: return "NVIDIA Reflex";
+     case M_SAVES: return "Open save files";
+@@ -905,7 +910,7 @@
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (settings_page == M_VIDEO) {
+         items = {{M_WINDOW_MODE, Control::Choice}, {M_PICTURE_SCALE, Control::Choice},
+-                 {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
++                 {M_OUTPUT_RESOLUTION, Control::Choice}, {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}};
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+         items.push_back({M_EARLY_SPRITES, Control::Switch});
+     } else if (settings_page == M_HUD) {
+@@ -1128,7 +1133,7 @@
+         save_enhancement(id, !g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active)));
+         break;
+     case M_QUIT: menu_quit(false); break;
+-    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_OUTPUT_RESOLUTION: case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+     case M_NEXT_EXTEND: choose(id, choice_at(id) + 1); break;
+     case M_HITBOXES: case M_HITBOX_STYLE: choose(id, choice_at(id) + 1); break;

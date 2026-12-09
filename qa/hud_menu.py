@@ -52,7 +52,7 @@ def check(binary, media, arcade):
                     if game.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError(log.read_text(errors='replace')[-1500:])
                     time.sleep(.05)
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, RIGHT)
+                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, DOWN, RIGHT)
                 assert display() == ('number', 'bottom-right', 'lottes-lite'), display()
                 press(RIGHT)
                 assert display()[2] == 'lottes-fast', display()
