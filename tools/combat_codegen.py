@@ -72,6 +72,23 @@ def add_collision_observation(body, lines, arcade):
                      f"terra_collision::Probe::{probe}); " + lines[at].lstrip())
 
 
+def add_points_observation(body, lines, arcade):
+    # Observe only these original score-store instructions inside the common
+    # actor scoring routine, not the separate damage hit/pickup score paths.
+    if body.img.base != 0x06004000:
+        return
+    entry, stores, layout = ((0x06026F26, (0x06026FB0, 0x06026FF6), "arcade") if arcade else
+                             (0x0602A246, (0x0602A2D0, 0x0602A316), "saturn"))
+    if body.f.entry != entry:
+        return
+    for pc in stores:
+        at = next(i for addr, i, kind in body.locations if addr == pc and kind == "insn")
+        assert body.ops[pc].text == "mov.l r3,@r4"
+        lines[at] = (f"    {{ auto point_award = terra_points::before_store(c, terra_collision::{layout}); "
+                     + lines[at].lstrip().split(" // ", 1)[0]
+                     + f" terra_points::after_store(point_award, terra_collision::{layout}); }}  // {pc:08X} mov.l r3,@r4")
+
+
 def add_state_continuations(body, lines, arcade):
     """Resume the gameplay loop and its caller with an already-restored SH-2 stack."""
     if body.img.base != 0x06004000:

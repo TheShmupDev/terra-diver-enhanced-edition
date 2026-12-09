@@ -88,7 +88,20 @@ def check(binary, media, arcade, size, work):
             present('hitboxes', 'true')
             controller(12); controller(14)
             present('hitboxes_style', 'thick-outline')
-            capture('hud-last')
+            # Scroll past the existing Hitboxes rows. Points are separate choices,
+            # and can stay on with the actual hitbox overlay switched back off.
+            controller(12); controller(14)
+            present('show_enemy_base_points', 'true')
+            controller(12); controller(14)
+            present('show_enemy_awarded_points', 'true')
+            controller(12); controller(14)
+            present('show_pickup_points', 'true')
+            capture('point-display-last')
+            controller(11); controller(11); controller(11); controller(11); controller(14)
+            present('show_pickup_points', 'true')
+            present('hitboxes', 'false')
+            present('show_enemy_base_points', 'true')
+            present('show_enemy_awarded_points', 'true')
             controller(1); controller(0)
             capture('hud-reentered')
             controller(14)
@@ -99,7 +112,7 @@ def check(binary, media, arcade, size, work):
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=10)
-    print(f'{binary.name} {size}: sections, six stable controls, back/re-entry and frozen-state settings passed')
+    print(f'{binary.name} {size}: sections, nine stable controls, back/re-entry and frozen-state settings passed')
 
 
 if __name__ == '__main__':

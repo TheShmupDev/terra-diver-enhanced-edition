@@ -108,6 +108,16 @@ int main(int argc, char** argv) {
     settings.set("game", terra_speed_setting::key, "true");
     settings.set("game", terra_oubu::key, "true");
     check(settings.write_over(old), Display::Off, terra_rank::BottomRight, true, true, true);
+    Settings points;
+    std::vector<std::string> point_problems;
+    assert(!points.flag("display","show_enemy_base_points") && !points.flag("display","show_enemy_awarded_points") && !points.flag("display","show_pickup_points"));
+    points.read("[display]\nshow_enemy_awarded_points = true\n", point_problems);
+    assert(point_problems.empty() && !points.flag("display","show_enemy_base_points") && points.flag("display","show_enemy_awarded_points"));
+    points.read("[display]\nshow_enemy_base_points = true\nshow_enemy_awarded_points = false\n", point_problems);
+    assert(point_problems.empty() && points.flag("display","show_enemy_base_points") && !points.flag("display","show_enemy_awarded_points"));
+    points.read("[display]\nshow_pickup_points = true\n", point_problems);
+    assert(point_problems.empty() && points.flag("display","show_enemy_base_points") &&
+           !points.flag("display","show_enemy_awarded_points") && points.flag("display","show_pickup_points"));
     using terra_rank::Units;
     assert(settings.get("display", terra_rank::units_key) == "absolute");
     static_assert(terra_rank::units_from_setting("") == Units::Absolute);

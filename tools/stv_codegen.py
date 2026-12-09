@@ -1,5 +1,5 @@
 """ST-V instruction translation, including cabinet transfer timing and gameplay hooks."""
-from .combat_codegen import add_collision_observation, add_state_continuations, charge_combat_blocks
+from .combat_codegen import add_collision_observation, add_points_observation, add_state_continuations, charge_combat_blocks
 from .ship_codegen import ShipBody
 from .sh2_issue import time_body
 
@@ -118,6 +118,7 @@ class FirmwareBody(ShipBody):
                 elif pc in (0x06053798, 0x060537B6):
                     lines[i] = lines[i].replace("terra_timing::branch_poll(c);", "if (!sample) terra_timing::branch_poll(c);")
         add_collision_observation(self, lines, True)
+        add_points_observation(self, lines, True)
         add_state_continuations(self, lines, True)
         return lines
 

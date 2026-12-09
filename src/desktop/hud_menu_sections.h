@@ -3,12 +3,13 @@
 #include <algorithm>
 
 namespace terra_hud_menu {
-enum class Section { None, Rank, NextExtend, Hitboxes };
+enum class Section { None, Rank, NextExtend, Hitboxes, PointDisplay };
 inline constexpr const char* label(Section section) {
     switch (section) {
     case Section::Rank: return "Rank";
     case Section::NextExtend: return "Next Extend";
     case Section::Hitboxes: return "Hitboxes";
+    case Section::PointDisplay: return "Point Display";
     default: return "";
     }
 }

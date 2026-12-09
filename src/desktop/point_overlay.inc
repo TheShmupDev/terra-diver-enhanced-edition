@@ -1,0 +1,165 @@
+// Display only: no writes into native framebuffer, memories, replay or score.
+#include "point_display.h"
+#include "point_awards.h"
+#include "pickup_points.h"
+#include <cstdio>
+
+namespace terra_point_display {
+struct Popup {
+    SDL_FPoint point;
+    uint32_t value, start;
+};
+static std::array<Popup, 24> popups;
+static size_t popup_count;
+static uint64_t observed_serial, observed_epoch;
+static uint32_t observed_tick;
+static bool base_enabled, awarded_enabled, pickup_enabled;
+
+static void load() {
+    base_enabled = g_settings.flag("display", base_key);
+    awarded_enabled = g_settings.flag("display", awarded_key);
+    pickup_enabled = g_settings.flag("display", pickup_key);
+    terra_points::configure(base_enabled, awarded_enabled);
+    terra_pickup_points::configure(pickup_enabled);
+    popup_count = 0;
+}
+
+static void choose(const char* key, bool value) {
+    const auto previous = g_settings.get("display", key);
+    g_settings.set("display", key, value ? "true" : "false");
+    if (!host_settings_save()) {
+        g_settings.set("display", key, previous);
+        host_notify("Point Display could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    load();
+}
+
+static void draw(const SDL_FRect& dst, bool playing) {
+    if (!base_enabled && !awarded_enabled && !pickup_enabled) return;
+    if (observed_epoch != terra_points::epoch) {
+        observed_epoch = terra_points::epoch;
+        observed_serial = 0;
+        popup_count = 0;
+    }
+    if (!playing || !terra_collision::combat(collision_layout) || g_tex_w <= 0 || g_tex_h <= 0) {
+        popup_count = 0;
+        if (awarded_enabled) terra_points::awards(collision_layout, [&](const auto& mark) {
+            observed_serial = std::max(observed_serial, mark.serial);
+        });
+        return;
+    }
+    const uint32_t tick = ld32(collision_layout.tick);
+    if (tick < observed_tick) popup_count = 0;
+    observed_tick = tick;
+    constexpr uint32_t popup_ticks = 52;
+    const auto first = popups.begin();
+    popup_count = size_t(std::remove_if(first, first + popup_count, [&](const Popup& p) {
+        return tick - p.start >= popup_ticks;
+    }) - first);
+    const int w = g_tex_w / (g_tex_w >= 640 ? 2 : 1), h = g_tex_h / (g_tex_h >= 384 ? 2 : 1);
+    const float sx = dst.w / w, sy = dst.h / h;
+    if (sx <= 0 || sy <= 0) return;
+    const auto camera = terra_collision::read_vec(collision_layout.camera);
+    auto project = [&](const auto& world, SDL_FPoint& p) {
+        const auto depth = camera[2] - world[2];
+        if (depth < 16 * terra_collision::unit) return false;
+        const float f = 256.f / float(depth);
+        p = {w / 2.f + float(world[0] - camera[0]) * f, h / 2.f + float(world[1] - camera[1]) * f};
+        return p.x >= 0 && p.y >= 0 && p.x < w && p.y < h;
+    };
+
+    uint32_t palette[16];
+    if (!vdp2_rank_palette(false, palette)) return; // Same native numeral tiles and palette as Rank.
+    static std::vector<SDL_Vertex> vertices;
+    static std::vector<int> indices;
+    vertices.clear();
+    indices.clear();
+    auto rect = [&](float x, float y, float len, unsigned ink) {
+        const uint32_t rgb = palette[ink];
+        const SDL_FColor color{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f, 1};
+        const float left = dst.x + x * sx, top = dst.y + y * sy;
+        const float right = left + len * sx, bottom = top + sy;
+        const int start = int(vertices.size());
+        vertices.push_back({{left, top}, color, {}});
+        vertices.push_back({{right, top}, color, {}});
+        vertices.push_back({{right, bottom}, color, {}});
+        vertices.push_back({{left, bottom}, color, {}});
+        for (const int i : {0, 1, 2, 0, 2, 3}) indices.push_back(start + i);
+    };
+    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus) {
+        char text[12];
+        const int length = std::snprintf(text, sizeof text, plus ? "+%u" : "%u", value);
+        if (length <= 0 || length >= int(sizeof text)) return;
+        const float x = std::floor(p.x) - length * 4, y = std::floor(p.y) - (plus ? 4 : 13);
+        if (y + 8 <= 0) return;
+        for (int i = 0; i < length; ++i) {
+            const auto* tile = g_vdp2_vram + 0x74000 + unsigned(text[i]) * 32;
+            const bool plus_missing = text[i] == '+' && std::all_of(tile, tile + 32, [](auto v) { return v == 0; });
+            for (int yy = 0; yy < 8; ++yy) {
+                auto ink_at = [&](int xx) -> unsigned {
+                    if (plus_missing) return (yy == 3 && xx >= 1 && xx <= 5) || (xx == 3 && yy >= 1 && yy <= 5) ? 10 : 0;
+                    return (tile[yy * 4 + xx / 2] >> ((xx & 1) ? 0 : 4)) & 15;
+                };
+                for (int xx = 0; xx < 8;) {
+                    const unsigned ink = ink_at(xx);
+                    int end = xx + 1;
+                    while (end < 8 && ink_at(end) == ink) ++end;
+                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink);
+                    xx = end;
+                }
+            }
+        }
+    };
+
+    if (base_enabled) {
+        unsigned painted = 0;
+        terra_points::live_enemies(collision_layout, [&](const auto& mark) {
+            SDL_FPoint p;
+            if (painted < 64 && project(mark.world, p)) {
+                label(p, mark.points, false);
+                ++painted;
+            }
+        });
+    }
+    if (pickup_enabled) {
+        unsigned painted = 0;
+        terra_pickup_points::visible(collision_layout, [&](const auto& mark) {
+            SDL_FPoint p;
+            if (painted < 48 && project(mark.world, p)) {
+                label(p, mark.points, false);
+                ++painted;
+            }
+        });
+    }
+    if (awarded_enabled) {
+        const uint64_t already_observed = observed_serial;
+        terra_points::awards(collision_layout, [&](const auto& mark) {
+            if (mark.serial <= already_observed) return;
+            observed_serial = std::max(observed_serial, mark.serial);
+            SDL_FPoint p;
+            if (tick - mark.tick >= popup_ticks || !project(mark.world, p)) return;
+            if (popup_count == popups.size()) {
+                std::move(popups.begin() + 1, popups.end(), popups.begin());
+                --popup_count;
+            }
+            popups[popup_count++] = {p, mark.points, mark.tick};
+        });
+        for (size_t i = 0; i < popup_count; ++i) label(popups[i].point, popups[i].value, true);
+    }
+    if (indices.empty()) return;
+    SDL_Rect clip{int(std::ceil(dst.x)), int(std::ceil(dst.y)),
+                  int(std::floor(dst.x + dst.w) - std::ceil(dst.x)),
+                  int(std::floor(dst.y + dst.h) - std::ceil(dst.y))};
+    if (clip.w < 1 || clip.h < 1) return;
+    const bool clipped = SDL_RenderClipEnabled(g_ren);
+    SDL_Rect prior{};
+    if (clipped) {
+        SDL_GetRenderClipRect(g_ren, &prior);
+        if (!SDL_GetRectIntersection(&clip, &prior, &clip)) return;
+    }
+    SDL_SetRenderClipRect(g_ren, &clip);
+    SDL_RenderGeometry(g_ren, nullptr, vertices.data(), int(vertices.size()), indices.data(), int(indices.size()));
+    SDL_SetRenderClipRect(g_ren, clipped ? &prior : nullptr);
+}
+} // namespace terra_point_display

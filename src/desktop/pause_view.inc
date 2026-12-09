@@ -31,6 +31,9 @@ static std::string menu_help(MenuId id) {
     case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";
     case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
     case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
+    case M_ENEMY_BASE_POINTS: return "Show each enemy’s base point value above it.";
+    case M_ENEMY_AWARDED_POINTS: return "Show the points earned where you defeated an enemy.";
+    case M_PICKUP_POINTS: return "Show the points available from each power-up or bomb.";
     case M_RANK: return "Show the game's changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_RENDERER: return game_renderer_help();

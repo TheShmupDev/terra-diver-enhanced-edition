@@ -519,6 +519,47 @@ int main(int argc,char** argv) {
         }
         std::cout<<"PASS localized Gameplay Reset, keyboard/controller confirmation and cancel, safe failure, both editions and profile preservation.\n";
     };
+    if (SDL_getenv("TERRA_POINT_DISPLAY_ONLY")) {
+        using namespace setup;
+        for (bool jp : {false, true}) {
+            const auto paths = make_profile(jp ? "point-display-ja" : "point-display-en");
+            Wizard profile(window, paths);
+            setup_fixture(profile, jp);
+            profile.page = Page::Hud;
+            wait();
+            for (auto* w : GImGui->Windows)
+                if (w->Active && std::string_view(w->Name).find("/content") != std::string_view::npos)
+                    ImGui::SetScrollY(w, w->ScrollMax.y);
+            wait();
+            const char* on = jp ? "オン" : "On";
+            const char* off = jp ? "オフ" : "Off";
+            auto read = [&](const char* key){
+                return Preferences(paths.home / "settings.ini").get("display", key, "false");
+            };
+            req(logged_text().find(jp ? "得点表示" : "Point Display") != std::string::npos,
+                "Point Display is a separate HUD section");
+            req(read("hitboxes") == "false" && read("show_enemy_base_points") == "false" &&
+                read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false",
+                "All point controls and hitboxes default off");
+            click(on, 1);
+            req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "false",
+                "Base shows independently");
+            click(on, 2);
+            req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "true" &&
+                read("hitboxes") == "false", "Awards show independently of hitboxes");
+            click(on, 3);
+            req(read("show_pickup_points") == "true" && read("show_enemy_base_points") == "true" &&
+                read("show_enemy_awarded_points") == "true" && read("hitboxes") == "false",
+                "Pickup valuation uses its own durable setting");
+            click(off, 3); // Rank Off, Next Extend Off, Hitboxes Off, then Base Off.
+            req(read("show_enemy_base_points") == "false" && read("show_enemy_awarded_points") == "true",
+                "Changing base cannot change the awards choice");
+            req(read("show_pickup_points") == "true", "Changing base cannot change pickup display");
+            screenshot(jp ? "point-display-ja" : "point-display-en");
+        }
+        std::cout << "PASS Point Display three independent choices, durable profiles and bilingual HUD.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_RESET_SETTINGS_ONLY")) {
         verify_settings_reset();
         return 0;

@@ -2,6 +2,7 @@
 #include "wizard.h"
 #include "../src/desktop/crt_modes.h"
 #include "../src/desktop/hitbox_style.h"
+#include "../src/desktop/point_display.h"
 #include <exception>
 #ifdef _WIN32
 #include "renderer_preference.h"
@@ -208,6 +209,27 @@ void Wizard::hud_page() {
                                       "細い線、太い線、半透明の塗りつぶしから選べます。")))
             save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
     }
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Point Display", "得点表示"));
+    ImGui::PushID("point-display-section");
+    using namespace terra_point_display;
+    int base_points = preferences.get("display", base_key, "false") == "true";
+    if (terra_menu::option_row(tr(base_label, "敵の基本点"), base_points, off_on,
+                               tr("Show the enemy’s base point value above it during play.",
+                                  "プレイ中に敵の上へ基本点を表示します。")))
+        save_preference("display", base_key, base_points ? "true" : "false");
+    int awarded_points = preferences.get("display", awarded_key, "false") == "true";
+    if (terra_menu::option_row(tr(awarded_label, "撃破時の獲得点"), awarded_points, off_on,
+                               tr("Show the points you earned where you defeated an enemy.",
+                                  "敵を倒した場所に獲得点を表示します。")))
+        save_preference("display", awarded_key, awarded_points ? "true" : "false");
+    int pickup_points = preferences.get("display", pickup_key, "false") == "true";
+    if (terra_menu::option_row(tr(pickup_label, "アイテムの得点"), pickup_points, off_on,
+                               tr("Show the points available from each power-up or bomb.",
+                                  "パワーアップやボムを取ったときの得点を表示します。")))
+        save_preference("display", pickup_key, pickup_points ? "true" : "false");
     ImGui::PopID();
 }
 
