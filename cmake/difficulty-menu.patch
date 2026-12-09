@@ -55,7 +55,7 @@
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -27,2 +27,4 @@
- scoring_fixes = false
+ scoring_fixes = true
 +arcade_difficulty = 0
 +saturn_difficulty = 0
  enhanced_saturn_music = true
