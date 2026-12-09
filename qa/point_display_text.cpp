@@ -32,6 +32,33 @@ int main() {
     for (uint32_t age = 4; age < 52; ++age)
         assert(award_pulse(age) <= award_pulse(age - 1) && award_pulse(age) >= 0.f);
     assert(award_pulse(14) == 0.f && award_pulse(52) == 0.f);
+    using terra_point_display::award_opacity;
+    assert(award_opacity(0) == 1.f && award_opacity(36) == 1.f);
+    for (uint32_t age = 37; age < 52; ++age)
+        assert(award_opacity(age) < award_opacity(age - 1) && award_opacity(age) > 0.f);
+    assert(award_opacity(52) == 0.f && award_opacity(100) == 0.f);
+
+    using namespace terra_point_display;
+    for (const int width : {352, 160, 100}) {
+        const int height = width * 3 / 4;
+        AwardBox reserved[4];
+        for (unsigned i = 0; i < 4; ++i) {
+            // Simultaneous web defeats with wide multiplier labels close to a corner.
+            const AwardBox origin{width - 20, height - 8, i % 2 ? 88 : 80, 8};
+            const AwardBox box = place_award(origin, width, height, reserved, i);
+            const AwardBox repeated = place_award(origin, width, height, reserved, i);
+            assert(box.x == repeated.x && box.y == repeated.y);
+            assert(box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height);
+            for (unsigned j = 0; j < i; ++j) assert(award_overlap(box, reserved[j], 2) == 0);
+            reserved[i] = box;
+        }
+        assert(reserved[0].y == height - 8);
+    }
+    const AwardBox close[] = {{60, 40, 88, 8}, {53, 32, 88, 8}};
+    const auto nearby = place_award({55, 40, 88, 8}, 352, 224, close, 2);
+    assert(nearby.x == 55 && nearby.y == 50); // Prefer 10px displacement to a distant side.
+    const auto saturated = place_award({30, 10, 88, 8}, 40, 8, close, 2);
+    assert(saturated.x == 0 && saturated.y == 0); // Impossible fit, bounded and clipped.
     for (const auto& glyph : terra_point_display::fallback) {
         unsigned ink = 0;
         for (const auto row : glyph) ink |= row;

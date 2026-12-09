@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -41,6 +42,57 @@ inline constexpr InkRGB award_ink(uint32_t rgb, float pulse) {
     return {tone * (.40f + .18f * pulse),
             tone * (.87f + .13f * pulse),
             tone * (.77f + .18f * pulse)};
+}
+
+inline constexpr uint32_t popup_ticks = 52;
+inline constexpr float award_opacity(uint32_t age) {
+    constexpr uint32_t fade = 16;
+    if (age >= popup_ticks) return 0.f;
+    if (age <= popup_ticks - fade) return 1.f;
+    const float t = float(popup_ticks - age) / float(fade);
+    return t * t * (3.f - 2.f * t);
+}
+
+// Native-picture coordinates. Choose once when the popup is born; survivors
+// don't jump when others disappear and display resizing just scales the box.
+struct AwardBox { int x, y, w, h; };
+inline int award_overlap(const AwardBox& a, const AwardBox& b, int gap = 0) {
+    const int x = std::min(a.x + a.w + gap, b.x + b.w)
+                - std::max(a.x - gap, b.x);
+    const int y = std::min(a.y + a.h + gap, b.y + b.h)
+                - std::max(a.y - gap, b.y);
+    return x > 0 && y > 0 ? x * y : 0;
+}
+inline AwardBox place_award(AwardBox wanted, int viewport_w, int viewport_h,
+                            const AwardBox* occupied, std::size_t count) {
+    const int max_x = std::max(0, viewport_w - wanted.w);
+    const int max_y = std::max(0, viewport_h - wanted.h);
+    wanted.x = std::clamp(wanted.x, 0, max_x);
+    wanted.y = std::clamp(wanted.y, 0, max_y);
+    auto penalty = [&](const AwardBox& candidate) {
+        int sum = 0;
+        for (std::size_t i = 0; i < count; ++i) sum += award_overlap(candidate, occupied[i], 2);
+        return sum;
+    };
+    AwardBox best = wanted;
+    int best_penalty = penalty(best), best_distance = 0;
+    if (!best_penalty) return best;
+    constexpr int xs[] = {0, -8, 8, -16, 16, -32, 32, -64, 64};
+    constexpr int ys[] = {0, -10, 10, -20, 20, -30, 30, -40, 40};
+    const auto magnitude = [](int n) { return n > 0 ? n : -n; };
+    for (const int dx : xs) for (const int dy : ys) {
+        AwardBox candidate{std::clamp(wanted.x + dx, 0, max_x),
+                           std::clamp(wanted.y + dy, 0, max_y), wanted.w, wanted.h};
+        const int distance = magnitude(wanted.x - candidate.x) + magnitude(wanted.y - candidate.y);
+        if (best_penalty == 0 && distance >= best_distance) continue;
+        const int score = penalty(candidate);
+        if (score < best_penalty || (score == best_penalty && distance < best_distance)) {
+            best = candidate;
+            best_penalty = score;
+            best_distance = distance;
+        }
+    }
+    return best;
 }
 
 // Four compact 8x8 fallback glyphs. Only punctuation can use these marks;

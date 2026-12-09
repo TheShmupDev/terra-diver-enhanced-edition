@@ -6,7 +6,7 @@
 
 namespace terra_point_display {
 struct Popup {
-    SDL_FPoint point;
+    AwardBox box;
     uint32_t value, start;
     uint8_t numerator, denominator;
 };
@@ -53,7 +53,6 @@ static void draw(const SDL_FRect& dst, bool playing) {
     const uint32_t tick = ld32(collision_layout.tick);
     if (tick < observed_tick) popup_count = 0;
     observed_tick = tick;
-    constexpr uint32_t popup_ticks = 52;
     const auto first = popups.begin();
     popup_count = size_t(std::remove_if(first, first + popup_count, [&](const Popup& p) {
         return tick - p.start >= popup_ticks;
@@ -76,11 +75,11 @@ static void draw(const SDL_FRect& dst, bool playing) {
     static std::vector<int> indices;
     vertices.clear();
     indices.clear();
-    auto rect = [&](float x, float y, float len, unsigned ink, float pulse) {
+    auto rect = [&](float x, float y, float len, unsigned ink, float pulse, float opacity) {
         const uint32_t rgb = palette[ink];
         const auto tinted = pulse >= 0 ? award_ink(rgb, pulse)
                                        : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
-        const SDL_FColor color{tinted.r, tinted.g, tinted.b, 1};
+        const SDL_FColor color{tinted.r, tinted.g, tinted.b, opacity};
         const float left = dst.x + x * sx, top = dst.y + y * sy;
         const float right = left + len * sx, bottom = top + sy;
         const int start = int(vertices.size());
@@ -103,7 +102,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
             has_punctuation = true;
         }
     }
-    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f) {
+    auto label = [&](const SDL_FPoint& p, uint32_t value, bool plus, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
         char text[28];
         const int length = point_label(text, sizeof text, value, plus, num, den);
         if (length <= 0 || length >= int(sizeof text)) return;
@@ -130,7 +129,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
                     const unsigned ink = ink_at(xx);
                     int end = xx + 1;
                     while (end < 8 && ink_at(end) == ink) ++end;
-                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink, pulse);
+                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity);
                     xx = end;
                 }
             }
@@ -168,12 +167,22 @@ static void draw(const SDL_FRect& dst, bool playing) {
                 std::move(popups.begin() + 1, popups.end(), popups.begin());
                 --popup_count;
             }
-            popups[popup_count++] = {p, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
+            char text[28];
+            const int length = point_label(text, sizeof text, mark.points, true,
+                                           mark.multiplier_numerator, mark.multiplier_denominator);
+            if (length <= 0 || length >= int(sizeof text)) return;
+            std::array<AwardBox, popups.size()> occupied;
+            for (size_t i = 0; i < popup_count; ++i) occupied[i] = popups[i].box;
+            const AwardBox wanted{int(p.x) - length * 4, int(p.y) - 4, length * 8, 8};
+            const AwardBox chosen = place_award(wanted, w, h, occupied.data(), popup_count);
+            popups[popup_count++] = {chosen, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
         });
         for (size_t i = 0; i < popup_count; ++i) {
             const auto& popup = popups[i];
-            label(popup.point, popup.value, true, popup.numerator, popup.denominator,
-                  award_pulse(tick - popup.start));
+            const uint32_t age = tick - popup.start;
+            const SDL_FPoint anchor{float(popup.box.x) + popup.box.w * .5f, float(popup.box.y) + 4.f};
+            label(anchor, popup.value, true, popup.numerator, popup.denominator,
+                  award_pulse(age), award_opacity(age));
         }
     }
     if (indices.empty()) return;
@@ -188,7 +197,11 @@ static void draw(const SDL_FRect& dst, bool playing) {
         if (!SDL_GetRectIntersection(&clip, &prior, &clip)) return;
     }
     SDL_SetRenderClipRect(g_ren, &clip);
+    SDL_BlendMode previous_blend{};
+    const bool restore_blend = popup_count && SDL_GetRenderDrawBlendMode(g_ren, &previous_blend)
+        && previous_blend != SDL_BLENDMODE_BLEND && SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
     SDL_RenderGeometry(g_ren, nullptr, vertices.data(), int(vertices.size()), indices.data(), int(indices.size()));
+    if (restore_blend) SDL_SetRenderDrawBlendMode(g_ren, previous_blend);
     SDL_SetRenderClipRect(g_ren, clipped ? &prior : nullptr);
 }
 } // namespace terra_point_display
