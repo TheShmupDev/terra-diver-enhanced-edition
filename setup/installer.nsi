@@ -3,7 +3,10 @@ RequestExecutionLevel user
 !include MUI2.nsh
 !include FileFunc.nsh
 Var StageOnly
+Var RegisteredInstall
+Var FolderError
 !define APP_NAME "Terra Diver Enhanced Edition"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest"
 Name "${APP_NAME}"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\${APP_NAME}"
@@ -15,30 +18,129 @@ SetCompressor /SOLID lzma
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}/title-select-finish.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_NAME}.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${APP_NAME}"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a new or empty folder, or keep your existing Terra Diver location."
+!define MUI_PAGE_CUSTOMFUNCTION_PRE DirectoryPre
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirectoryLeave
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Function .onInit
+  SetShellVarContext current
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/STAGE" $1
   ${IfNot} ${Errors}
+    ; The updater always supplies /S /STAGE /D=<empty staging folder>.
+    ${IfNot} ${Silent}
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
     StrCpy $StageOnly "1"
+    ${If} $INSTDIR == "$LOCALAPPDATA\${APP_NAME}"
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
     Return
   ${EndIf}
-  ; Keep the existing install location when upgrading.
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation"
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
   ${If} $0 != ""
-    StrCpy $INSTDIR "$0"
-  ${ElseIf} ${FileExists} "$LOCALAPPDATA\Terra Diver Playtest\Uninstall.exe"
-    StrCpy $INSTDIR "$LOCALAPPDATA\Terra Diver Playtest"
+    GetFullPathName $RegisteredInstall "$0"
+  ${EndIf}
+  ; /D is already in $INSTDIR if the caller specified a different location.
+  ${If} $INSTDIR == "$LOCALAPPDATA\${APP_NAME}"
+    ${If} $RegisteredInstall != ""
+      StrCpy $INSTDIR "$RegisteredInstall"
+    ${ElseIf} ${FileExists} "$LOCALAPPDATA\Terra Diver Playtest\Uninstall.exe"
+      StrCpy $INSTDIR "$LOCALAPPDATA\Terra Diver Playtest"
+    ${EndIf}
   ${EndIf}
 FunctionEnd
+
+Function DirectoryPre
+  ${If} $StageOnly == "1"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function DirectoryLeave
+  Call ValidateInstallFolder
+  ${If} $FolderError != ""
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$FolderError"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function ValidateInstallFolder
+  StrCpy $FolderError "Choose a dedicated folder on a local drive, not the drive root."
+  ; Reject drive roots, drive-relative paths, UNC/device paths, file paths and
+  ; a junction/symlink used as the destination folder itself.
+  StrCpy $0 "$INSTDIR" 2 1
+  ${If} $0 != ":\"
+    Return
+  ${EndIf}
+  ClearErrors
+  GetFullPathName $2 "$INSTDIR"
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  StrCpy $0 "$2" 3
+  ${If} $2 == $0
+    Return
+  ${EndIf}
+  System::Call 'kernel32::GetDriveTypeW(w r0) i .r1'
+  ${If} $1 != 2
+  ${AndIf} $1 != 3
+    Return
+  ${EndIf}
+  StrCpy $0 "$2"
+  System::Call 'kernel32::GetFileAttributesW(w r0) i .r1'
+  ${If} $1 != -1
+    IntOp $0 $1 & 0x410
+    ${If} $0 != 16
+      Return
+    ${EndIf}
+  ${EndIf}
+  StrCpy $0 "$2" 1 -1
+  ${If} $0 == "\"
+    StrCpy $2 "$2" -1
+  ${EndIf}
+  StrCpy $INSTDIR "$2"
+  StrCpy $FolderError "Choose a new or empty folder, or the folder of an existing Terra Diver installation."
+  ${DirState} "$INSTDIR" $0
+  ${If} $0 == 1
+    ${If} $StageOnly == "1"
+      Return
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\Uninstall.exe"
+      ${If} ${FileExists} "$INSTDIR\${APP_NAME}.exe"
+      ${OrIf} ${FileExists} "$INSTDIR\Terra Diver.exe"
+        StrCpy $FolderError ""
+      ${EndIf}
+    ${EndIf}
+    Return
+  ${EndIf}
+  StrCpy $FolderError ""
+FunctionEnd
+
 Section "Install"
   SetShellVarContext current
+  ; The directory page is skipped in silent installations; check here too.
+  Call ValidateInstallFolder
+  ${If} $FolderError != ""
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$FolderError" /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  ClearErrors
   SetOutPath "$INSTDIR"
+  ${If} ${Errors}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Setup cannot write to this folder. Choose a folder your account can write to." /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
   ; The running launcher stages a complete installation before it closes.
   ${If} $StageOnly == "1"
     Goto copy_payload
@@ -67,17 +169,18 @@ Section "Install"
   WriteRegStr HKCU "Software\Classes\terradiver\shell\open\command" "" '"$INSTDIR\${APP_NAME}.exe" --watch-replay "%1"'
   Delete "$SMPROGRAMS\Terra Diver Playtest.lnk"
   ${If} ${FileExists} "$DESKTOP\Terra Diver Playtest.lnk"
+  ${OrIf} ${FileExists} "$DESKTOP\${APP_NAME}.lnk"
     CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_NAME}.exe" "" "$INSTDIR\TerraDiver.ico"
     Delete "$DESKTOP\Terra Diver Playtest.lnk"
   ${EndIf}
   Delete "$INSTDIR\Playtest.ico"
   Delete "$INSTDIR\Terra Diver.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayIcon" "$INSTDIR\TerraDiver.ico"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\TerraDiver.ico"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_NAME}.exe" "" "$INSTDIR\TerraDiver.ico"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayName" "${APP_NAME}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
@@ -85,9 +188,14 @@ Section "Uninstall"
   ${If} $0 == '"$INSTDIR\${APP_NAME}.exe" --watch-replay "%1"'
     DeleteRegKey HKCU "Software\Classes\terradiver"
   ${EndIf}
-  Delete "$DESKTOP\${APP_NAME}.lnk"
-  Delete "$SMPROGRAMS\${APP_NAME}.lnk"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TerraDiverPlaytest"
+  ; An older copy may remain after choosing another folder in Setup.
+  ; Its uninstaller must not remove the newer copy's registration/shortcuts.
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
+  ${If} $0 == "$INSTDIR"
+    Delete "$DESKTOP\${APP_NAME}.lnk"
+    Delete "$SMPROGRAMS\${APP_NAME}.lnk"
+    DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  ${EndIf}
   Delete "$INSTDIR\${APP_NAME}.exe"
   Delete "$INSTDIR\SDL3.dll"
   Delete "$INSTDIR\Inter-Regular.ttf"
