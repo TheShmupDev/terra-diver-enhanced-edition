@@ -74,7 +74,36 @@ static void check(const Layout& l) {
     word(guest.r[15] + 76, 16 * unit);
     capture(guest, l, Probe::SweptPoint);
     require(active_queries().count == 2 && active_queries().shapes[1].high[0] == 16 * unit);
+    constexpr uint32_t item = 0x06073000;
+    constexpr uint32_t r = 24 * unit;
+    word(item, 0x0b, 1);
+    word(item + 2, 1, 1);
+    word(item + 0x34, 11 * unit);
+    word(item + 0x38, 21 * unit);
+    word(item + 0x3c, 31 * unit);
+    guest.r[4] = item;
+    guest.r[5] = r;
+    capture(guest, l, Probe::Pickup);
+    capture(guest, l, Probe::Pickup);
+    auto pickup_count = [&] {
+        unsigned n = 0;
+        visible_pickups(l, [&](const Shape& shape) {
+            require(shape == sphere({11 * unit, 21 * unit, 31 * unit}, r, Role::Pickup, item));
+            ++n;
+        });
+        return n;
+    };
+    require(pickup_count() == 1); // One real radius, even for repeated probe calls.
+    word(item + 2, 2, 1);       // Native successful pickup score animation.
+    require(pickup_count() == 0);
+    word(item + 2, 1, 1);
+    word(item, 0, 1);           // Native collect or despawn clears the type.
+    require(pickup_count() == 0);
+    word(item, 0x0b, 1);
+    word(l.tick, 5);             // Same slot after restoring into another field.
+    require(pickup_count() == 0);
     toggle(false);
+    require(pickup_count() == 0 && pickups.count == 0);
     require(active_queries().count == 0 && completed_queries().count == 0);
 }
 

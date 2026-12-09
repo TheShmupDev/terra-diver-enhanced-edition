@@ -10,8 +10,8 @@ namespace terra_collision {
 using Vec = std::array<int64_t, 3>;  // world coordinates in guest 16.16 units
 constexpr int64_t unit = 65536;
 enum class Kind { Box, Sphere, Point };
-enum class Role { Player, Enemy, PlayerShot, EnemyShot };
-enum class Probe { Point, Width, Table, SweptPoint };
+enum class Role { Player, Enemy, PlayerShot, EnemyShot, Pickup };
+enum class Probe { Point, Width, Table, SweptPoint, Pickup };
 
 struct Layout {
     uint32_t scene, tick, camera, selection, counts, bank, descriptors, sine, cosine;
@@ -42,6 +42,13 @@ struct Queries {
 inline bool enabled = false;
 inline std::array<Queries, 2> queries;
 inline unsigned writing = 0;
+struct Pickups {
+    struct Item { uint32_t owner = 0, radius = 0; };
+    std::array<Item, 384> items{};
+    unsigned count = 0;
+    uint32_t tick = 0;
+};
+inline Pickups pickups;
 inline Queries& active_queries() { return queries[writing]; }
 inline const Queries& completed_queries() { return queries[writing ^ 1]; }
 
@@ -59,6 +66,7 @@ inline void toggle(bool value) {
     if (enabled == value) return;
     enabled = value;
     for (auto& q : queries) q.count = q.tick = 0;
+    pickups.count = pickups.tick = 0;
 }
 inline Role classify(const Layout& l, uint32_t owner, unsigned mask, bool point) {
     // The player update registers the same 0xa5 collision class for either
@@ -92,8 +100,50 @@ inline Vec offset(Vec a, const Vec& b) {
     for (unsigned i = 0; i != a.size(); ++i) a[i] += b[i];
     return a;
 }
+inline bool pickup_active(uint32_t owner) {
+    // Both native pickup actors mark themselves type 0x0b. Only state 1
+    // calls the collection query; later score graphics and despawn do not.
+    return high_ram(owner, 0x40) && ld8(owner) == 0x0b && ld8(owner + 2) == 1;
+}
+
+inline void capture_pickup(uint32_t owner, uint32_t radius, uint32_t tick) {
+    if (!pickup_active(owner) || int32_t(radius) <= 0) return;
+    if (pickups.tick != tick) {
+        pickups.tick = tick;
+        pickups.count = 0;
+    }
+    // Usually each item asks exactly once. Repeated calls use the most
+    // recent native radius and never allocate another visible shape.
+    for (unsigned i = 0; i < pickups.count; ++i) {
+        if (pickups.items[i].owner != owner) continue;
+        pickups.items[i].radius = radius;
+        return;
+    }
+    if (pickups.count < pickups.items.size())
+        pickups.items[pickups.count++] = {owner, radius};
+}
+
+template<class Emit>
+void visible_pickups(const Layout& l, Emit emit) {
+    if (!enabled || !pickups.count || !combat(l)) return;
+    const auto tick = ld32(l.tick);
+    if (pickups.tick != tick && pickups.tick + 1 != tick) return;
+    for (unsigned i = 0; i < pickups.count; ++i) {
+        const auto& item = pickups.items[i];
+        // A successful native query changes the actor immediately in the
+        // same update. Revalidate its live state at paint time, and use its
+        // current center rather than leaving an outline at the old position.
+        if (pickup_active(item.owner))
+            emit(sphere(read_vec(item.owner + 0x34), item.radius, Role::Pickup, item.owner));
+    }
+}
+
 inline void capture(const SH2Context& c, const Layout& l, Probe probe) {
     if (!enabled || c.cpu || !combat(l)) return;
+    if (probe == Probe::Pickup) {
+        capture_pickup(c.r[4], c.r[5], ld32(l.tick));
+        return;
+    }
     const auto owner = c.r[probe == Probe::SweptPoint ? 9 : 4];
     if (!high_ram(owner, 0x94)) return;
     const auto tick = ld32(l.tick);

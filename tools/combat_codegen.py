@@ -53,9 +53,9 @@ def charge_combat_blocks(body, lines, timed_byte_reads=(), *, display_waits=()):
 # calling convention in both games. The observer reads by value before any
 # instruction of the original collision pass.
 collision_entries = {
-    True: {0x06024BDA: "Point", 0x06024D50: "Width", 0x06025092: "Table",
+    True: {0x06024CD8: "Pickup", 0x06024BDA: "Point", 0x06024D50: "Width", 0x06025092: "Table",
            0x0602535C: "Table", 0x06025110: (0x060251C2, "SweptPoint")},
-    False: {0x06027F00: "Point", 0x0602806C: "Width", 0x060283A2: "Table",
+    False: {0x06027FDA: "Pickup", 0x06027F00: "Point", 0x0602806C: "Width", 0x060283A2: "Table",
             0x0602865A: "Table", 0x06028404: (0x060284D0, "SweptPoint")},
 }
 
