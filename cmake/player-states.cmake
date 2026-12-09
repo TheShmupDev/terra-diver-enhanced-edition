@@ -45,6 +45,9 @@ terra_patch_runtime(next-extend-position
 terra_patch_runtime(in-game-renderer
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-next-extend-position/host.cpp")
 
+terra_patch_runtime(hud-menu-sections
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-in-game-renderer/host.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/terra-next-extend-position/settings.cpp")

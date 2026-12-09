@@ -32,7 +32,7 @@ static std::string menu_help(MenuId id) {
     case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";
     case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
     case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
-    case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
+    case M_RANK: return "Show the game's changing difficulty in live play and replays.";
     case M_RANK_UNITS: return terra_rank::units_help;
     case M_RENDERER: return game_renderer_help();
     case M_OUTPUT_RESOLUTION: return "Render size only. The display or CRT signal stays unchanged.";
@@ -131,10 +131,24 @@ static void draw_menu() {
         fill(l.back_button, field);
         menu_text(l.back_button, "‹  Back", 18 * u, ink);
     }
+    for (const auto& group : l.headings) {
+        const auto& r = group.rect;
+        fill({r.x, r.y + 8 * u, 3 * u, 11 * u}, gold);
+        menu_text({r.x + 11 * u, r.y, r.w - 11 * u, r.h},
+                  terra_hud_menu::label(group.section), 16 * u, gold, true, UiAlign::Left);
+    }
     const int n = int(l.rows.size());
+    const bool hud_scroll = settings_page == M_HUD && (l.hud_first || l.hud_end < n);
+    if (hud_scroll) {
+        const auto first = std::to_string(l.hud_first + 1);
+        const auto range = l.hud_end == l.hud_first + 1 ? first : first + "-" + std::to_string(l.hud_end);
+        menu_text(box(434, 50, 220, 15), range + " of " + std::to_string(n),
+                  12 * u, muted, false, UiAlign::Right);
+    }
     g_menu_at = std::clamp(g_menu_at, 0, std::max(0, n - 1));
     for (int i = 0; i < n; ++i) {
         const auto& r = l.rows[i];
+        if (r.r.w <= 0 || r.r.h <= 0) continue;
         const bool selected = i == g_menu_at;
         if (selected) fill({r.r.x - u, r.r.y - u, r.r.w + 2 * u, r.r.h + 2 * u}, gold);
         const bool launch = r.id == M_BEGIN_STAGE;
