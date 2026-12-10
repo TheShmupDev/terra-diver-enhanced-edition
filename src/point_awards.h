@@ -17,6 +17,7 @@ struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
 struct ResidentBase { bool arcade; uint32_t routine, return_pc, value; };
 struct PhaseBase { uint32_t module, routine, value; uint8_t phase; };
+struct TypedPhasePart { uint32_t module, routine, return_pc, value; uint8_t type, phase; };
 struct OrdinaryPhaseDeath { uint32_t module, routine, return_pc, flags; uint8_t phase; };
 #include "point_base_catalog.inc"
 
@@ -75,6 +76,13 @@ inline void on_combat_tick(uint32_t module, uint32_t tick) {
     stage = module;
     newest_tick = tick;
 }
+inline const TypedPhasePart* typed_phase_part_for(uint32_t module, uint32_t routine,
+                                                 uint8_t type, uint8_t phase) {
+    for (const auto& part : typed_phase_parts)
+        if (part.module == module && part.routine == routine && part.type == type && part.phase == phase)
+            return &part;
+    return nullptr;
+}
 template<class Emit>
 void live_enemies(const terra_collision::Layout& l, Emit emit) {
     if (!show_live || !terra_collision::combat(l)) return;
@@ -91,6 +99,8 @@ void live_enemies(const terra_collision::Layout& l, Emit emit) {
             emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
         else if (const auto* value = phase_value_for(module, routine, ld8(actor + 2)))
             emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
+        else if (const auto* part = typed_phase_part_for(module, routine, ld8(actor), ld8(actor + 2)))
+            emit(Mark{terra_collision::read_vec(actor + 0x34), part->value, 0, tick, actor});
     }
 }
 
@@ -137,7 +147,8 @@ inline BeforeStore before_store(const SH2Context& c, const terra_collision::Layo
     }
     if (!ordinary_death) {
         const auto* value = resident_value_for(l.arcade, routine);
-        if (!value || value->return_pc != return_pc) return {};
+        const auto* part = typed_phase_part_for(module, routine, ld8(actor), ld8(actor + 2));
+        if ((!value || value->return_pc != return_pc) && (!part || part->return_pc != return_pc)) return {};
     }
     const auto tick = ld32(l.tick);
     on_combat_tick(module, tick);

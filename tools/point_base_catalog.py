@@ -70,7 +70,13 @@ green_tank_shared_phases = {
  "STG_S": ((1, 0x060E75C0, 0x060E78AC, 0x060E7918),
            (2, 0x060E75C8, 0x060E791C, 0x060E792C)),
 }
-kills, phased, ordinary_deaths = [], [], []
+# One Type 118 actor callback spawns both mirrored turrets; the unrelated
+# beam and post-lethal actor are not allowed to reuse this observation.
+red_turrets = {
+ "ARCADE_5": (0x060E1364, 0x060E13B2, 0x060E1508, 0x060E1634),
+ "STG_S": (0x060E1388, 0x060E13D6, 0x060E152C, 0x060E1658),
+}
+kills, phased, ordinary_deaths, red = [], [], [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
   stem=table.name.removesuffix("_table.cpp")
@@ -256,6 +262,21 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
     else:
      assert (literal, pc) in result[entry][1]
     phased.append((crc,entry,literal,phase,mod))
+  if mod in red_turrets:
+   entry, dispatch, handler, pc = red_turrets[mod]
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   assert re.search(rf"// {dispatch:08X} cmp/eq #4,r0$.*?// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",
+                    actor,re.M|re.S),(mod,entry)
+   call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",actor,re.M)
+   prior=actor[:call.start()].splitlines()[-8:]
+   assert any(f"// {pc-12:08X} cmp/pz r0" in x for x in prior), (mod,entry)
+   assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (mod,entry)
+   assert "c.r[5] = 0x00013880u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   assert pc in result[entry][0], (mod,pc)
+   assert pc not in (addr for spans in result.values() for _,addr in spans[1])
+   assert all(routine != entry for routine,_ in entries), (mod,entry)
+   red.append((crc,entry,pc,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
   kills.extend((crc,addr,mod) for addr in sorted({p for _,calls in result.values() for _,p in calls}))
@@ -295,4 +316,9 @@ print("};")
 print("inline constexpr OrdinaryPhaseDeath ordinary_phase_deaths[] = {")
 for crc, routine, pc, flags, phase, mod in ordinary_deaths:
  print(f"    {{0x{crc}u, 0x{routine:08X}u, 0x{pc:08X}u, 0x{flags:08X}u, {phase}u}}, // {mod}")
+print("};")
+
+print("inline constexpr TypedPhasePart typed_phase_parts[] = {")
+for crc, routine, pc, mod in red:
+ print(f"    {{0x{crc}u, 0x{routine:08X}u, 0x{pc:08X}u, 80000u, 118u, 4u}}, // {mod}")
 print("};")

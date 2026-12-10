@@ -395,7 +395,72 @@ static void verify_stage5_green(const terra_collision::Layout& l, uint32_t crc, 
     st8(actor,0);
 }
 
+static void verify_stage5_red(const terra_collision::Layout& l, uint32_t crc, uint32_t routine,
+                              uint32_t lethal, uint32_t beam, uint32_t successor) {
+    using namespace terra_points;
+    clear();
+    module = {"stage5", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 6030);
+    configure(true, true);
+    const uint32_t owner = l.enemy_pool, mirror = owner + actor_size;
+    const auto slot = [&](uint32_t at, uint8_t type, uint8_t phase, uint32_t callback) {
+        st8(at, type); st8(at+2, phase); st8(at+0x91,0xc5); st16(at+0x92, 189);
+        st32(at+4, callback);
+    };
+    slot(owner,118,4,routine); slot(mirror,118,4,routine);
+    slot(mirror+actor_size,117,4,routine);
+    slot(mirror+2*actor_size,118,4,successor);
+    for (uint8_t phase : {3,4,5,6}) {
+        st8(owner+2,phase);
+        unsigned seen = 0;
+        live_enemies(l,[&](const auto& mark) {
+            assert((mark.owner == owner || mark.owner == mirror) && mark.points == 80000);
+            ++seen;
+        });
+        assert(seen == unsigned(1+(phase==4)));
+    }
+    SH2Context c{};
+    c.r[4] = l.arcade ? 0x060bda30 : 0x060c55b4;
+    c.r[13] = owner;
+    c.r[15] = 0x060ffee0;
+    c.r[12] = l.arcade ? 80000 : 40000;
+    c.r[14] = l.arcade ? 0 : 0x82;
+    st8(owner+2,4);
+    st16(owner+0x92,0);
+    st32(c.r[4],10910);
+    st32(c.r[15]+4,beam);
+    assert(!before_store(c,l).total_address); // Beam emission is not a score.
+    st32(c.r[15]+4,lethal);
+    st8(owner+2,5);
+    assert(!before_store(c,l).total_address);
+    st8(owner+2,4);
+    st32(owner+4,successor);
+    assert(!before_store(c,l).total_address);
+    st32(owner+4,routine);
+    st8(owner,117);
+    assert(!before_store(c,l).total_address);
+    st8(owner,118);
+    module.crc ^= 1;
+    assert(!before_store(c,l).total_address);
+    module.crc ^= 1;
+    const auto before = before_store(c,l);
+    assert(before.total_address == c.r[4]);
+    st32(c.r[4],10910+c.r[12]);
+    after_store(before,l);
+    unsigned seen = 0;
+    awards(l,[&](const auto& award){
+        assert(award.owner==owner && award.points==c.r[12] && award.multiplier_numerator==1 &&
+               award.multiplier_denominator==(l.arcade ? 1 : 2));
+        ++seen;
+    });
+    assert(seen==1);
+    for (unsigned i=0;i<4;++i) st8(owner+i*actor_size,0);
+}
+
 int main() {
+    verify_stage5_red(terra_collision::arcade, 0xBE6F0372, 0x060E1364, 0x060E1634, 0x060E15AA, 0x060E16B6);
+    verify_stage5_red(terra_collision::saturn, 0x02ACB667, 0x060E1388, 0x060E1658, 0x060E15CE, 0x060E16DA);
     verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{4});
     verify_exact_boss_phases(terra_collision::saturn,0xDF21DBF1,0x060E2268,0x7a,0x060E26BA,100000,{4});
     verify_exact_boss_phases(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x7e,0x060E2F9A,100000,{3});

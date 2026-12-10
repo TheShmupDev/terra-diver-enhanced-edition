@@ -217,3 +217,7 @@ inline constexpr OrdinaryPhaseDeath ordinary_phase_deaths[] = {
     {0x02ACB667u, 0x060E7534u, 0x060E7D88u, 0x060C5524u, 1u}, // STG_S
     {0x02ACB667u, 0x060E7534u, 0x060E7D88u, 0x060C5524u, 2u}, // STG_S
 };
+inline constexpr TypedPhasePart typed_phase_parts[] = {
+    {0xBE6F0372u, 0x060E1364u, 0x060E1634u, 80000u, 118u, 4u}, // ARCADE_5
+    {0x02ACB667u, 0x060E1388u, 0x060E1658u, 80000u, 118u, 4u}, // STG_S
+};
