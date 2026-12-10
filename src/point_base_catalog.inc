@@ -187,6 +187,7 @@ inline constexpr ResidentBase resident_bases[] = {
 };
 inline constexpr PhaseBase phase_bases[] = {
     {0xB9B4DDC3u, 0x060E4190u, 3000u, 1u}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E4190u, 8000u, 3u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E16A8u, 50000u, 18u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E16A8u, 50000u, 21u}, // ARCADE_1
     {0xCF49732Du, 0x060E0EC0u, 10000u, 8u}, // ARCADE_2
@@ -199,6 +200,7 @@ inline constexpr PhaseBase phase_bases[] = {
     {0x4078C009u, 0x060E20F0u, 100000u, 4u}, // ARCADE_6
     {0x4A932D6Du, 0x060E35F8u, 20000u, 1u}, // STG_A
     {0x19A54D2Eu, 0x060E4238u, 3000u, 1u}, // STG_B
+    {0x19A54D2Eu, 0x060E4238u, 8000u, 3u}, // STG_B
     {0x19A54D2Eu, 0x060E1718u, 50000u, 16u}, // STG_B
     {0x19A54D2Eu, 0x060E1718u, 50000u, 18u}, // STG_B
     {0x96EDBAEBu, 0x060E2CE6u, 100000u, 3u}, // STG_C

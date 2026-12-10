@@ -210,11 +210,21 @@ static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, ui
     assert(observed.empty()); // Destroyed hull immediately loses its base label.
     assert(death_site(crc,lethal)); // The normal death popup path stays unchanged.
     st16(actor + 0x92,22);
-    for (auto phase : {0,2,3}) {
+    for (auto phase : {0,2,4}) {
         st8(actor+2,phase);
         live_enemies(l,visit);
-        assert(observed.empty()); // Never conflate the later optional award with the living hull.
+        assert(observed.empty()); // Initialization, first hull transition, and destruction are hidden.
     }
+    st8(actor+2,3);
+    live_enemies(l,visit);
+    if (base==3000) assert(observed.size()==1 && observed.front().points==8000);
+    else assert(observed.empty()); // Stage 4 has no scored second form.
+    st16(actor+0x92,0);
+    observed.clear();
+    live_enemies(l,visit);
+    assert(observed.empty());
+    assert(death_site(crc,l.arcade ? 0x060E4804 : 0x060E48AC)==(base==3000));
+    assert(!phase_value_for(crc ^ 1,callback,3));
     assert(!phase_value_for(crc ^ 1,callback,1));
     st8(actor,0);
 }

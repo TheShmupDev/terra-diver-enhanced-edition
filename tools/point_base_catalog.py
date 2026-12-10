@@ -20,6 +20,12 @@ phase_actors = {
  "ARCADE_1": (0x060E4190, 0x060E4202, 0x060E4568, 0x060E4586, 3000),
  "STG_B": (0x060E4238, 0x060E42AA, 0x060E4610, 0x060E462E, 3000),
 }
+# The same Stage 1 tank restores its own HP in phase 3 and has a second,
+# independently lethal native branch. Phase 2 is only a destroyed-hull transition.
+secondary_tank_phase = {
+ "ARCADE_1": (0x060E4190, 0x060E4212, 0x060E47A8, 0x060E47EE, 0x060E47F8, 0x060E4804),
+ "STG_B": (0x060E4238, 0x060E42BA, 0x060E4850, 0x060E4896, 0x060E48A0, 0x060E48AC),
+}
 # The larger brown Stage 4 craft exits state 1 through a separate branch
 # only after its own damage routine returns -1. State 2 is its death animation.
 phase_lethal_bridges = {
@@ -137,6 +143,24 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (mod,entry)
    assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
    assert pc in result[entry][0], (mod,pc)
+   phased.append((crc,entry,literal,phase,mod))
+  if mod in secondary_tank_phase:
+   entry, dispatch, handler, expired, gate, pc = secondary_tank_phase[mod]
+   phase, literal = 3, 8000
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",
+                    actor,re.M|re.S),(mod,dispatch)
+   lethal = actor[actor.index(f"L_{handler:08X}:"):]
+   call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",lethal,re.M)
+   prior = lethal[:call.start()].splitlines()[-14:]
+   # Automatic expiry bypasses the award. Only -1 returned by the native
+   # own damage check reaches this score literal before resuming cleanup.
+   assert any(f"// {expired:08X} bt 0x{pc:08X}" in x for x in prior), (mod,entry)
+   assert any(f"// {gate:08X} cmp/eq #-1,r0" in x for x in prior), (mod,entry)
+   assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (mod,entry)
+   assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   assert (literal,pc) in result[entry][1], (mod,pc)
    phased.append((crc,entry,literal,phase,mod))
   if mod in phase_lethal_bridges:
    entry, dispatch, handler, gate, terminal, pc, literal = phase_lethal_bridges[mod]
