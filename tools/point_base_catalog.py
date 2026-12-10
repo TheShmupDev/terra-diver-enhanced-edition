@@ -26,6 +26,21 @@ phase_lethal_bridges = {
  "ARCADE_4": (0x060E3530, 0x060E355E, 0x060E36B8, 0x060E36C2, 0x060E3888, 0x060E3890, 20000),
  "STG_A": (0x060E35F8, 0x060E3626, 0x060E3780, 0x060E378A, 0x060E3950, 0x060E3958, 20000),
 }
+# Exact initial alive phases from natural controller-only runs on pinned
+# Arcade JUET and Saturn Rev A. No earlier transition and no terminal phase
+# gets a guessed living value. The death return is independently proven even
+# when the native path has already changed the actor to a destruction phase.
+# Phase handlers also match actual native jump tables sampled in each edition.
+boss_owned_branches = {
+ "ARCADE_1": (0x060E16A8, 0x060E2776, 50000, 0x060E16E0,
+                ((18, 0x060E22AA), (21, 0x060E24B8)), "stage1"),
+ "STG_B": (0x060E1718, 0x060E2806, 50000, 0x060E1750,
+            ((16, 0x060E21CC), (18, 0x060E231A)), "stage1"),
+ "ARCADE_2": (0x060E0EC0, 0x060E15C4, 10000, 0x060E0F10,
+                ((8, 0x060E1342),), "stage2"),
+ "STG_O": (0x060E0F6C, 0x060E1670, 10000, 0x060E0FBC,
+            ((7, 0x060E14CC),), "stage2"),
+}
 kills, phased = [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
@@ -105,6 +120,42 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
    assert pc in result[entry][0], (mod,pc)
    phased.append((crc,entry,literal,phase,mod))
+   kills.append((crc,pc,mod))
+  if mod in boss_owned_branches:
+   entry, pc, literal, dispatch, states, kind = boss_owned_branches[mod]
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   # The same input owner is passed to the shared scorer. These callbacks
+   # do not pass a proxy/reticle or a neighbouring child in the delay slot.
+   assert len(re.findall(r"\bc\.r\[14\] = c\.r\[4\];",actor)) == 1
+   assert "mov.b @(2,r14),r0" in actor
+   dispatch_line = next(x for x in actor.splitlines() if f"// {dispatch:08X} braf r0" in x)
+   for phase, handler in states:
+    assert f"case 0x{handler:08X}u: goto L_{handler:08X};" in dispatch_line
+    phased.append((crc,entry,literal,phase,mod))
+   call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",actor,re.M)
+   prior = actor[:call.start()].splitlines()[-40:]
+   assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior)
+   assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   if kind == "stage1":
+    assert any("cmp/pz r0" in x for x in prior)
+    assert any("mov #22,r3" in x for x in prior)
+    assert any("mov #25,r0" in x for x in prior)
+    assert any(f"// {pc-20:08X} tst r2,r2" in x for x in prior)
+   else:
+    # Both native callers of this common terminal block must have received
+    # -1 from the same actor-specific damage helper, not a generic scenery
+    # query or a parent-owned award.
+    gates = (0x060E12BE, 0x060E1A00) if mod == "ARCADE_2" else (0x060E136A, 0x060E1AB8)
+    helper = "06024826" if mod == "ARCADE_2" else "06027A2E"
+    for gate in gates:
+     block = re.search(rf"// {gate-4:08X} jsr @r([0-9]+) ; mov r14,r4$"
+                       rf".*?// {gate:08X} cmp/eq #-1,r0$"
+                       rf".*?// {gate+4:08X} bra 0x{pc-8:08X} ; nop$",actor,re.M|re.S)
+     assert block, (mod, gate)
+     assert any(
+       f"c.r[{block[1]}] = 0x{helper}u;" in x for x in actor[:block.start()].splitlines()[-16:])
+   assert pc in result[entry][0], (mod, pc)
    kills.append((crc,pc,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")

@@ -74,12 +74,14 @@ inline constexpr Base bases[] = {
 inline constexpr DeathSite death_sites[] = {
     {0xB9B4DDC3u, 0x060E0E2Cu}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E145Au}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E2776u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E2ECEu}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E35B2u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E401Eu}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E4586u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E4804u}, // ARCADE_1
     {0xB9B4DDC3u, 0x060E553Eu}, // ARCADE_1
+    {0xCF49732Du, 0x060E15C4u}, // ARCADE_2
     {0xCF49732Du, 0x060E1C1Au}, // ARCADE_2
     {0xCF49732Du, 0x060E2852u}, // ARCADE_2
     {0xCF49732Du, 0x060E2E44u}, // ARCADE_2
@@ -126,6 +128,7 @@ inline constexpr DeathSite death_sites[] = {
     {0x4A932D6Du, 0x060E4D52u}, // STG_A
     {0x19A54D2Eu, 0x060E0E9Cu}, // STG_B
     {0x19A54D2Eu, 0x060E14CAu}, // STG_B
+    {0x19A54D2Eu, 0x060E2806u}, // STG_B
     {0x19A54D2Eu, 0x060E2F7Cu}, // STG_B
     {0x19A54D2Eu, 0x060E366Au}, // STG_B
     {0x19A54D2Eu, 0x060E40C6u}, // STG_B
@@ -145,6 +148,7 @@ inline constexpr DeathSite death_sites[] = {
     {0xDF21DBF1u, 0x060EA55Au}, // STG_L
     {0xDF21DBF1u, 0x060EBB5Eu}, // STG_L
     {0xDF21DBF1u, 0x060EC688u}, // STG_L
+    {0xEAC5BF0Fu, 0x060E1670u}, // STG_O
     {0xEAC5BF0Fu, 0x060E1CD2u}, // STG_O
     {0xEAC5BF0Fu, 0x060E290Au}, // STG_O
     {0xEAC5BF0Fu, 0x060E2EFCu}, // STG_O
@@ -179,7 +183,13 @@ inline constexpr ResidentBase resident_bases[] = {
 };
 inline constexpr PhaseBase phase_bases[] = {
     {0xB9B4DDC3u, 0x060E4190u, 3000u, 1u}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E16A8u, 50000u, 18u}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E16A8u, 50000u, 21u}, // ARCADE_1
+    {0xCF49732Du, 0x060E0EC0u, 10000u, 8u}, // ARCADE_2
     {0xD83EF92Eu, 0x060E3530u, 20000u, 1u}, // ARCADE_4
     {0x4A932D6Du, 0x060E35F8u, 20000u, 1u}, // STG_A
     {0x19A54D2Eu, 0x060E4238u, 3000u, 1u}, // STG_B
+    {0x19A54D2Eu, 0x060E1718u, 50000u, 16u}, // STG_B
+    {0x19A54D2Eu, 0x060E1718u, 50000u, 18u}, // STG_B
+    {0xEAC5BF0Fu, 0x060E0F6Cu, 10000u, 7u}, // STG_O
 };

@@ -218,7 +218,76 @@ static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, ui
     st8(actor,0);
 }
 
+static void verify_exact_boss_phases(const terra_collision::Layout& l,
+        uint32_t crc, uint32_t callback, uint8_t actor_type, uint32_t site,
+        uint32_t amount, std::initializer_list<unsigned> active_phases) {
+    using namespace terra_points;
+    clear();
+    configure(true, true);
+    module = {"tested stage", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 2400);
+    const uint32_t actor = l.enemy_pool;
+    const uint32_t alias = actor + actor_size;
+    st8(actor,actor_type);
+    st8(actor+0x91,0x44);
+    st16(actor+0x92,4);
+    st32(actor+4,callback);
+    st8(alias,actor_type); // A nearby registration is not another scorer.
+    st8(alias+0x91,0x44);
+    st16(alias+0x92,4);
+    st32(alias+4,0);
+    st32(alias+8,actor);
+    assert(!value_for(crc,callback)); // Never eligible across all states.
+    for (unsigned phase=0; phase<=27; ++phase) {
+        st8(actor+2,phase);
+        st8(alias+2,phase);
+        std::vector<Mark> shown;
+        live_enemies(l,[&](auto mark){shown.push_back(mark);});
+        bool expected=std::find(active_phases.begin(), active_phases.end(), phase)!=active_phases.end();
+        assert(shown.size()==unsigned(expected));
+        if(expected) assert(shown[0].owner==actor && shown[0].points==amount);
+    }
+    st8(actor+2,*active_phases.begin());
+    st8(actor+0x91,0);
+    live_enemies(l,[](auto){assert(false);});
+    st8(actor+0x91,0x44);
+    st16(actor+0x92,0);
+    live_enemies(l,[](auto){assert(false);});
+    st8(alias,0);
+    SH2Context ctx{};
+    ctx.r[4] = l.arcade ? 0x060bda30 : 0x060c55b4;
+    ctx.r[13] = actor;
+    ctx.r[15] = 0x060ffee0;
+    st32(ctx.r[15]+4,site+2);
+    assert(!before_store(ctx,l).total_address);
+    st32(ctx.r[15]+4,site);
+    st32(ctx.r[4],1000);
+    ctx.r[12]=amount/4; ctx.r[14]=0x84;
+    clear(); // Exactly one scorer can emit despite repeated same-update observation.
+    auto before=before_store(ctx,l);
+    assert(before.total_address==ctx.r[4] && before.mark.owner==actor);
+    assert(ld32(ctx.r[4])==1000);
+    st32(ctx.r[4],1000+amount/4);
+    after_store(before,l);
+    after_store(before,l);
+    unsigned count=0;
+    awards(l,[&](const auto& m){
+        assert(m.owner==actor && m.points==amount/4 &&
+               m.multiplier_numerator==1 && m.multiplier_denominator==4);
+        ++count;
+    });
+    assert(count==1 && ld32(ctx.r[4])==1000+amount/4);
+    module.crc^=1;
+    assert(!before_store(ctx,l).total_address);
+    st8(actor,0);
+}
+
 int main() {
+    verify_exact_boss_phases(terra_collision::arcade,0xB9B4DDC3,0x060E16A8,0x50,0x060E2776,50000,{18,21});
+    verify_exact_boss_phases(terra_collision::saturn,0x19A54D2E,0x060E1718,0x50,0x060E2806,50000,{16,18});
+    verify_exact_boss_phases(terra_collision::arcade,0xCF49732D,0x060E0EC0,0x99,0x060E15C4,10000,{8});
+    verify_exact_boss_phases(terra_collision::saturn,0xEAC5BF0F,0x060E0F6C,0x99,0x060E1670,10000,{7});
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
     verify_resident(terra_collision::arcade, 0x06029580, 0x0602984e, 10000);
