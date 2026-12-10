@@ -22,11 +22,13 @@ const bool *SDL_GetKeyboardState(int *count) {
 
 #ifdef __APPLE__
 static bool timed_present(SDL_Renderer *renderer) {
+    Uint64 submitted = SDL_GetTicksNS();
     bool shown = SDL_RenderPresent(renderer);
 #else
 bool SDL_RenderPresent(SDL_Renderer *renderer) {
     static bool (*present)(SDL_Renderer *);
     if (!present) present = dlsym(RTLD_NEXT, "SDL_RenderPresent");
+    Uint64 submitted = SDL_GetTicksNS();
     bool shown = present(renderer);
 #endif
     Uint64 now = SDL_GetTicksNS();
@@ -37,7 +39,8 @@ bool SDL_RenderPresent(SDL_Renderer *renderer) {
         // The game exits with _Exit after the final field.
         setvbuf(trace, NULL, _IOLBF, 0);
     }
-    if (shown) fprintf(trace, "%llu %llu\n", (unsigned long long)now, (unsigned long long)sampled);
+    if (shown) fprintf(trace, "%llu %llu %llu\n", (unsigned long long)now,
+                       (unsigned long long)sampled, (unsigned long long)submitted);
     sampled = 0;
     return shown;
 }

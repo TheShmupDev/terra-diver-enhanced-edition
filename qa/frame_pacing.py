@@ -50,11 +50,16 @@ def measure(edition, binary, media, count, picture, crt, scale, assert_sound):
         if assert_sound and (silence or 'audio stream:' not in run.stderr):
             raise RuntimeError('Expected an active audio stream with no synthetic silence padding.')
         rows = [tuple(map(int, row.split())) for row in trace.read_text().splitlines()][-count - 1:]
-        if len(rows) != count + 1 or any(not sample or sample > shown for shown, sample in rows):
+        if len(rows) != count + 1 or any(not 0 < sample <= submit <= returned
+                                         for returned, sample, submit in rows):
             raise RuntimeError('Missing presentations or pad samples during gameplay.')
     intervals = [(b[0] - a[0]) / 1e6 for a, b in zip(rows, rows[1:])]
-    ages = [(shown - sample) / 1e6 for shown, sample in rows[1:]]
-    for name, values in [('Presentation interval', intervals), ('Pad sample to presentation', ages)]:
+    ages = [(returned - sample) / 1e6 for returned, sample, _ in rows[1:]]
+    submits = [(b[2] - a[2]) / 1e6 for a, b in zip(rows, rows[1:])]
+    durations = [(returned - submit) / 1e6 for returned, _, submit in rows[1:]]
+    for name, values in [('Presentation interval', intervals), ('Pad sample to presentation', ages),
+                         ('App submit interval', submits),
+                         ('Time in SDL_RenderPresent', durations)]:
         values.sort()
         p95 = values[math.ceil(count * .95) - 1]
         p99 = values[math.ceil(count * .99) - 1]
