@@ -31,10 +31,11 @@
      menu_close();
      g_quitting = true;
      state_stop(to_saves ? "Save files was chosen in the menu" : "Quit was chosen in the menu");
-@@ -1425,6 +1428,15 @@
+@@ -1425,6 +1428,16 @@
  #include "online_rankings.inc"
  
  static void on_event(const SDL_Event& e) {
++    observe_pause_cursor_event(e);
 +    if (e.type == SDL_EVENT_QUIT ||
 +        (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(g_win))) {
 +        cursor_ending = true;
@@ -47,7 +48,7 @@
      if (terra_scores::handle(e)) return;
      if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
      if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
-@@ -1603,6 +1615,7 @@
+@@ -1603,6 +1616,7 @@
      SDL_Event e;
      HostCall in("SDL_PollEvent");
      while (SDL_PollEvent(&e)) on_event(e);
@@ -55,7 +56,7 @@
  }
  
  // ---- drawing ----------------------------------------------------------------------------------
-@@ -1798,6 +1811,7 @@
+@@ -1798,6 +1812,7 @@
              HostCall in("SDL_PollEvent");
              while (SDL_PollEvent(&e)) on_event(e);
          }

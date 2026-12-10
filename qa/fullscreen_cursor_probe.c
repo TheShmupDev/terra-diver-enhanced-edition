@@ -40,6 +40,21 @@ static SDL_WindowFlags flags(SDL_Window* window) {
             SDL_PushEvent(&event);
         }
     }
+    static int prev_motion;
+    if (code != prev_motion && (code=='x' || code=='s' || code=='w' || code=='o' || code=='t')) {
+        int w,h;
+        SDL_GetWindowSize(window,&w,&h);
+        SDL_Event event={0};
+        event.type=SDL_EVENT_MOUSE_MOTION;
+        event.motion.windowID=SDL_GetWindowID(window);
+        event.motion.timestamp=code=='w' ? 1 : SDL_GetTicksNS();
+        event.motion.which=code=='t' ? SDL_TOUCH_MOUSEID : 1;
+        event.motion.x=code=='o' ? (float) w+2 : w*.4f;
+        event.motion.y=h*.5f;
+        event.motion.xrel=code=='s' ? 0 : 3;
+        SDL_PushEvent(&event);
+    }
+    prev_motion=code;
     if (code=='m') f |= SDL_WINDOW_MINIMIZED;
     return code=='f' ? f & ~SDL_WINDOW_INPUT_FOCUS : f | SDL_WINDOW_INPUT_FOCUS;
 }

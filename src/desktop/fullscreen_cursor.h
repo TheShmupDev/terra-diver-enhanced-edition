@@ -1,14 +1,34 @@
 // Restore only cursor visibility changed by this policy.
 #pragma once
+#include <cstdint>
 
 namespace terra_cursor {
 struct Context {
     bool fullscreen, focused, pointer_here, available, menu, ending;
+    bool menu_revealed{};
 };
 constexpr bool should_hide(Context c) {
-    return c.fullscreen && c.focused && c.pointer_here && c.available &&
-           !c.menu && !c.ending;
+    return c.focused && c.pointer_here && c.available && !c.ending &&
+           (c.menu ? !c.menu_revealed : c.fullscreen);
 }
+class PausePointer {
+    bool menu{}, revealed{};
+    std::uint64_t after{};
+public:
+    void sync(bool open, std::uint64_t now) {
+        if (menu == open) return;
+        menu = open;
+        revealed = false;
+        after = now;
+    }
+    void discard_through(std::uint64_t now) {
+        if (now > after) after = now;
+    }
+    void moved(std::uint64_t timestamp, bool physical_motion, bool inside_focused_window) {
+        if (menu && timestamp > after && physical_motion && inside_focused_window) revealed = true;
+    }
+    bool visible() const { return revealed; }
+};
 class Visibility {
     bool owned = false;
 public:

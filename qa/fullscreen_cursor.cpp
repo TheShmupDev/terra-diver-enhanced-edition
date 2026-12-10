@@ -10,7 +10,22 @@ int main() {
         auto one = base; one.*feature = false;
         assert(!should_hide(one));
     }
-    auto pause = base; pause.menu = true; assert(!should_hide(pause));
+    auto pause = base; pause.menu = true; assert(should_hide(pause));
+    pause.fullscreen = false; assert(should_hide(pause));
+    pause.menu_revealed = true; assert(!should_hide(pause));
+    pause.menu_revealed = false; pause.focused = false; assert(!should_hide(pause));
+    PausePointer mouse;
+    mouse.sync(true, 100);
+    mouse.moved(100, true, true); assert(!mouse.visible());
+    mouse.moved(101, false, true); assert(!mouse.visible());
+    mouse.moved(101, true, false); assert(!mouse.visible());
+    mouse.discard_through(110);
+    mouse.moved(109, true, true); assert(!mouse.visible());
+    mouse.moved(111, true, true); assert(mouse.visible());
+    mouse.sync(true, 112); assert(mouse.visible()); // Navigate a child menu.
+    mouse.discard_through(115); assert(mouse.visible()); // Alt-tab does not clear intent.
+    mouse.sync(false, 118); assert(!mouse.visible());
+    mouse.sync(true, 120); assert(!mouse.visible());
     auto closing = base; closing.ending = true; assert(!should_hide(closing));
     Visibility cursor;
     int hides = 0, shows = 0;
@@ -39,7 +54,7 @@ int main() {
     // SDL said "hidden", but its backend left the stationary cursor visible.
     native_update(true);
     assert(cursor_handle == 0);
-    native_update(false); // Esc opens pause, restore the exact cursor.
+    native_update(false); // Real mouse motion restores the exact cursor.
     assert(cursor_handle == 12);
     native_update(true); // Esc closes pause with no motion event.
     assert(cursor_handle == 0);

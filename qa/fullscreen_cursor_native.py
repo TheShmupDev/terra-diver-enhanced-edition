@@ -53,41 +53,60 @@ def check(binary, media, arcade, work):
             boot = logs()
             assert boot.index('QA cursor hidden') < boot.index('boot:'), boot
             assert count('restored') == 0  # Title/attract has no pointer-driven menu.
+            def marker(ch):
+                context.write_text(ch)
+                time.sleep(.19)
+                context.unlink()
+                time.sleep(.15)
+
             key(ESC)
-            wait(lambda: count('restored')==1,'restore on pause')
+            for source in ('s', 'w', 'o', 't'):
+                marker(source)
+                assert count('restored') == 0, (source, logs()[-1800:])
+            marker('x')
+            wait(lambda: count('restored')==1,'reveal after genuine in-window motion')
             key(*([DOWN]*6),ENTER)
-            assert count('hidden')==1  # Graphics submenu does not hide the cursor.
+            assert count('hidden')==1  # Nested menu and keyboard keep the latch.
             key(ESC,ESC)
-            wait(lambda: count('hidden')==2,'hide on resume')
-            key(ESC,ENTER)
-            wait(lambda: count('hidden')==3 and count('restored')==2,'resume with keyboard activation')
+            wait(lambda: count('hidden')==2,'hide when closing the pause')
+            key(ESC)
+            assert count('restored')==1  # A new pause resets the latch.
+            marker('x')
+            wait(lambda: count('restored')==2,'reveal in a new pause')
+            key(ENTER)
+            wait(lambda: count('hidden')==3,'resume with keyboard activation')
             pad.write(bytes([ord('+'),0,0])); time.sleep(.35)
             def controller(button):
-                pad.write(bytes([ord('b'),0,button])); time.sleep(.17)
-                pad.write(bytes([ord('u'),0,button])); time.sleep(.17)
-            controller(4)  # Back opens pause from gameplay.
-            wait(lambda: count('restored')==3,'controller pause')
-            controller(0)  # South activates Resume.
+                pad.write(bytes([ord('b'),0,button])); time.sleep(.15)
+                pad.write(bytes([ord('u'),0,button])); time.sleep(.15)
+            controller(4)
+            assert count('restored')==2, 'controller pause must not reveal the cursor'
+            marker('x')
+            wait(lambda: count('restored')==3,'mouse reveals after controller pause')
+            controller(0)
             wait(lambda: count('hidden')==4,'controller resume')
-            key(ESC)
-            wait(lambda: count('restored')==4,'mouse-resume pause setup')
-            context.write_text('c')
-            wait(lambda: count('hidden')==5,'resume with mouse click')
-            context.unlink()
-            for i,ch in enumerate(('f','m','l'),start=5):
+            for i,ch in enumerate(('f','m','l'),start=4):
                 context.write_text(ch)
                 wait(lambda: count('restored')==i,'restore on simulated focus/minimize/mouse-leave')
                 context.unlink()
                 wait(lambda: count('hidden')==i+1,'hide after returning')
             key(F11)
-            wait(lambda: count('restored')==8 and 'fullscreen = false' in settings.read_text(),'restore leaving fullscreen')
-            key(ESC,ESC)
-            assert count('hidden')==8  # Windowed has no cursor policy.
+            wait(lambda: count('restored')==7 and 'fullscreen = false' in settings.read_text(),'restore leaving fullscreen')
+            key(ESC)
+            wait(lambda: count('hidden')==8,'hide while opening windowed pause')
+            marker('x')
+            wait(lambda: count('restored')==8,'windowed cursor reveals on motion')
+            key(ESC)
+            assert count('hidden')==8  # Ordinary windowed play has no hide policy.
+            key(ESC)
+            wait(lambda: count('hidden')==9,'next windowed pause is hidden again')
+            key(ESC)
+            wait(lambda: count('restored')==9,'closing windowed pause restores OS cursor behavior')
             key(F11)
-            wait(lambda: count('hidden')==9,'hide on reenter')
+            wait(lambda: count('hidden')==10,'hide on reenter')
             context.write_text('q')
             game.wait(timeout=12)
-            assert game.returncode==0 and count('restored')==9, logs()[-3400:]
+            assert game.returncode==0 and count('restored')==10, logs()[-3400:]
         finally:
             if game.poll() is None:
                 game.terminate()

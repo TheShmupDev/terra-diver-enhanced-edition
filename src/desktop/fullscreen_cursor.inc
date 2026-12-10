@@ -9,6 +9,7 @@
 
 static terra_cursor::Visibility cursor_visibility;
 static bool cursor_ending;
+static terra_cursor::PausePointer pause_pointer;
 
 #ifdef _WIN32
 static terra_cursor::NativeVisibility<HCURSOR> native_cursor_visibility;
@@ -40,22 +41,47 @@ static void restore_game_cursor() {
     if (SDL_WasInit(SDL_INIT_VIDEO)) set_game_cursor(false);
 }
 
-static void update_game_cursor() {
-    if (!g_win) return;
-    [[maybe_unused]] static const int exit_handler = std::atexit(restore_game_cursor);
+static terra_cursor::Context game_cursor_context() {
     const auto flags = SDL_GetWindowFlags(g_win);
-    // Fullscreen game output starts at boot, before the first stage. Any
-    // pause screen can immediately be used by mouse.
     terra_cursor::Context state{
         bool(flags & SDL_WINDOW_FULLSCREEN), bool(flags & SDL_WINDOW_INPUT_FOCUS),
         SDL_GetMouseFocus() == g_win,
         !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)),
-        g_menu_open, cursor_ending || g_quitting
+        g_menu_open, cursor_ending || g_quitting, pause_pointer.visible()
     };
 #ifdef _WIN32
-    if (!state.pointer_here && state.fullscreen && state.focused && state.available &&
-        !state.menu && !state.ending)
+    if (!state.pointer_here && (state.fullscreen || state.menu) && state.focused &&
+        state.available && !state.ending)
         state.pointer_here = cursor_over_foreground_client();
 #endif
-    set_game_cursor(terra_cursor::should_hide(state));
+    return state;
+}
+
+static void observe_pause_cursor_event(const SDL_Event& event) {
+    if (!g_win) return;
+    pause_pointer.sync(g_menu_open, SDL_GetTicksNS());
+    if (!g_menu_open) return;
+    const auto window_id = SDL_GetWindowID(g_win);
+    if (event.type == SDL_EVENT_WINDOW_MOUSE_ENTER || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ||
+        event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE ||
+        event.type == SDL_EVENT_WINDOW_MINIMIZED || event.type == SDL_EVENT_WINDOW_HIDDEN) {
+        if (event.window.windowID == window_id) pause_pointer.discard_through(SDL_GetTicksNS());
+        return;
+    }
+    if (event.type != SDL_EVENT_MOUSE_MOTION || event.motion.windowID != window_id) return;
+    const auto& move = event.motion;
+    // Stationary events and synthesized touch/pen are not mouse movement.
+    if ((!move.xrel && !move.yrel) || move.which == SDL_TOUCH_MOUSEID || move.which == SDL_PEN_MOUSEID) return;
+    const auto state = game_cursor_context();
+    int w = 0, h = 0;
+    if (!SDL_GetWindowSize(g_win, &w, &h)) return;
+    pause_pointer.moved(move.timestamp, true, state.focused && state.available && state.pointer_here &&
+        !state.ending && move.x >= 0 && move.y >= 0 && move.x < w && move.y < h);
+}
+
+static void update_game_cursor() {
+    if (!g_win) return;
+    [[maybe_unused]] static const int exit_handler = std::atexit(restore_game_cursor);
+    pause_pointer.sync(g_menu_open, SDL_GetTicksNS());
+    set_game_cursor(terra_cursor::should_hide(game_cursor_context()));
 }
