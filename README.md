@@ -36,6 +36,8 @@ Select your edition and press the green **Play** button. Under your edition on *
 
 ## Troubleshooting stutter or crackling audio
 
+If the FPS counter turns red, your system isn’t keeping up with the game’s normal pace. Original slowdown can lower the number without turning it red.
+
 1. Set **Graphics → TV filter → Off** and retry the same section.
 2. On Windows, try **Graphics → Renderer → OpenGL** and relaunch. Switch back to **Auto** if it doesn't help.
 3. For CRT, try **Lottes Lite** before **Lottes** or **Royale**. Direct3D 11 and OpenGL can run filters on the GPU on Windows; unsupported filters fall back to the CPU. NVIDIA Reflex can reduce input delay, but isn't a stutter fix.
@@ -63,10 +65,11 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
   [<img src="online/assets/terra-diver-saturn-crt-hud.webp" width="480" height="360" alt="Saturn Stage 1 with filled hitboxes, Rank 16 at bottom left and rose point labels above tanks.">](online/assets/terra-diver-saturn-crt-hud.webp)
 
-  <sub>Saturn Stage 1 with Filled Hitboxes, Rank and enemy points, captured with Lottes Lite. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
+  <sub>Saturn Stage 1 in version 0.4.42 with Filled Hitboxes, Rank and enemy points, captured with Lottes Lite. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
 - **FPS counter.** In **HUD**, choose a position to see gameplay updates per second inside the picture, independent of display refresh. Off by default.
-- **Point Display.** In **HUD → Point Display**, show supported enemies’ base points, points earned on defeat, or how many points a bomb is worth right now. Living enemy points are rose-colored and stay apart where there’s room. Defeat points are colored by the verified multiplier and brighten twice before fading. They can show a verified multiplier, for example `+5k (×1/2)`. Point labels use exact k notation starting at 500, for example `0.5k`. The three options are off by default; zero and unknown values are hidden.
+- **HUD positions.** Rank, Next Extend and FPS can use Bottom center when it’s free. Credits starts there; move or hide it to free the spot. Turning P2 prompt Off frees Top right when it isn’t needed for Player 2.
+- **Point Display.** In **HUD → Point Display**, show supported enemies’ base points, points earned on defeat, or how many points a bomb is worth right now. Living enemy points are steel blue and stay apart where there’s room. Defeat points are teal and briefly brighten before fading; a verified multiplier can appear in text, for example `+5k (×1/2)`. Bomb points are lime green. Point labels use exact k notation starting at 500, for example `0.5k`. An enemy defeated just off-screen can show its award at the edge of the playfield. The three options are off by default; zero and unknown values are hidden.
 
 - **Next Extend.** In **HUD → Next Extend**, choose a position that Rank isn't using. **EXT** shows the total score needed for your next extra life, not the points left. It is off by default.
 
