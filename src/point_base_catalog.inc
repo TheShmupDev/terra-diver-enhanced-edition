@@ -102,6 +102,7 @@ inline constexpr DeathSite death_sites[] = {
     {0x3DB79ABFu, 0x060E2BF4u}, // ARCADE_3
     {0x3DB79ABFu, 0x060E48AEu}, // ARCADE_3
     {0xD83EF92Eu, 0x060E31A8u}, // ARCADE_4
+    {0xD83EF92Eu, 0x060E3890u}, // ARCADE_4
     {0xD83EF92Eu, 0x060E4058u}, // ARCADE_4
     {0xD83EF92Eu, 0x060E4A2Cu}, // ARCADE_4
     {0xD83EF92Eu, 0x060E4C8Au}, // ARCADE_4
@@ -119,6 +120,7 @@ inline constexpr DeathSite death_sites[] = {
     {0x4078C009u, 0x060EBA42u}, // ARCADE_6
     {0x4078C009u, 0x060EC540u}, // ARCADE_6
     {0x4A932D6Du, 0x060E3280u}, // STG_A
+    {0x4A932D6Du, 0x060E3958u}, // STG_A
     {0x4A932D6Du, 0x060E4120u}, // STG_A
     {0x4A932D6Du, 0x060E4AF4u}, // STG_A
     {0x4A932D6Du, 0x060E4D52u}, // STG_A
@@ -177,5 +179,7 @@ inline constexpr ResidentBase resident_bases[] = {
 };
 inline constexpr PhaseBase phase_bases[] = {
     {0xB9B4DDC3u, 0x060E4190u, 3000u, 1u}, // ARCADE_1
+    {0xD83EF92Eu, 0x060E3530u, 20000u, 1u}, // ARCADE_4
+    {0x4A932D6Du, 0x060E35F8u, 20000u, 1u}, // STG_A
     {0x19A54D2Eu, 0x060E4238u, 3000u, 1u}, // STG_B
 };

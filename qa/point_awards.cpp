@@ -185,7 +185,7 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
     st8(actor,0); st8(next,0);
 }
 
-static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, uint32_t lethal) {
+static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, uint32_t lethal, uint32_t base = 3000) {
     using namespace terra_points;
     clear();
     module = {"stage", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
@@ -202,7 +202,7 @@ static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, ui
     std::vector<Mark> observed;
     auto visit = [&](const auto& mark) { if (mark.owner == actor) observed.push_back(mark); };
     live_enemies(l, visit);
-    assert(observed.size()==1 && observed.front().points==3000 && observed.front().world[0]==7*65536);
+    assert(observed.size()==1 && observed.front().points==base && observed.front().world[0]==7*65536);
     observed.clear();
     st16(actor + 0x92,0);
     live_enemies(l,visit);
@@ -224,6 +224,8 @@ int main() {
     verify_resident(terra_collision::arcade, 0x06029580, 0x0602984e, 10000);
     verify_tank_phase(terra_collision::arcade, 0xB9B4DDC3, 0x060E4190, 0x060E4586);
     verify_tank_phase(terra_collision::saturn, 0x19A54D2E, 0x060E4238, 0x060E462E);
+    verify_tank_phase(terra_collision::arcade, 0xD83EF92E, 0x060E3530, 0x060E3890, 20000);
+    verify_tank_phase(terra_collision::saturn, 0x4A932D6D, 0x060E35F8, 0x060E3958, 20000);
     verify_resident(terra_collision::arcade, 0x0602a104, 0x0602ac64);
     verify_resident(terra_collision::arcade, 0x060387e8, 0x06038a14);
     verify_resident(terra_collision::arcade, 0x060398d0, 0x06039cb4);

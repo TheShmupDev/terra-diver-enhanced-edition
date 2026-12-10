@@ -20,6 +20,12 @@ phase_actors = {
  "ARCADE_1": (0x060E4190, 0x060E4202, 0x060E4568, 0x060E4586, 3000),
  "STG_B": (0x060E4238, 0x060E42AA, 0x060E4610, 0x060E462E, 3000),
 }
+# The larger brown Stage 4 craft exits state 1 through a separate branch
+# only after its own damage routine returns -1. State 2 is its death animation.
+phase_lethal_bridges = {
+ "ARCADE_4": (0x060E3530, 0x060E355E, 0x060E36B8, 0x060E36C2, 0x060E3888, 0x060E3890, 20000),
+ "STG_A": (0x060E35F8, 0x060E3626, 0x060E3780, 0x060E378A, 0x060E3950, 0x060E3958, 20000),
+}
 kills, phased = [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
@@ -82,6 +88,24 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
    assert pc in result[entry][0], (mod,pc)
    phased.append((crc,entry,literal,phase,mod))
+  if mod in phase_lethal_bridges:
+   entry, dispatch, handler, gate, terminal, pc, literal = phase_lethal_bridges[mod]
+   phase = 1
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",
+                    actor,re.M|re.S), (mod,dispatch)
+   lethal_gate = actor[actor.index(f"L_{handler:08X}:"):].splitlines()[:8]
+   assert any(f"// {gate:08X} cmp/eq #-1,r0" in ln for ln in lethal_gate)
+   assert any(f"// {gate+4:08X} bra 0x{terminal:08X} ; nop" in ln for ln in lethal_gate)
+   lethal = actor[actor.index(f"L_{terminal:08X}:"):]
+   call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",lethal,re.M)
+   prior = lethal[:call.start()].splitlines()[-6:]
+   assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (mod,entry)
+   assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   assert pc in result[entry][0], (mod,pc)
+   phased.append((crc,entry,literal,phase,mod))
+   kills.append((crc,pc,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
   kills.extend((crc,addr,mod) for addr in sorted({p for _,calls in result.values() for _,p in calls}))
