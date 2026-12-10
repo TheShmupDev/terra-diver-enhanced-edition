@@ -1,6 +1,7 @@
 #pragma once
 #include "collision_overlay.h"
 #include "hitbox_style.h"
+#include "native_overlay_raster.h"
 #include <SDL3/SDL.h>
 #include <cassert>
 #include <cmath>
@@ -12,8 +13,7 @@ inline constexpr SDL_Color colors[] = {{95,255,137,240}, {255,210,64,227},
                                        {191,164,255,235}}; // Pickup (when the guest probe is available).
 
 inline constexpr float outline_width(float height) {
-    // The overlay lives after the CRT pass: height is the physical picture
-    // height even when the game/CRT work raster is capped at 1080p.
+    // Native game picture height, never the display/window/CRT work size.
     return std::clamp(2.25f * height / 1080.f, 2.f, 6.f);
 }
 
@@ -209,10 +209,12 @@ class Painter {
     std::vector<SDL_Vertex> vertices;
     Deduplicate unique;
     SDL_Renderer* renderer = nullptr;
+    terra_native_overlay::Raster* raster = nullptr;
     Projection project{};
     Style style = default_style;
 
     void tri(SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor color) {
+        if (raster) { raster->triangle(a,b,c,color); return; }
         if (vertices.size() + 3 > batch) flush();
         vertices.push_back({a, color, {}});
         vertices.push_back({b, color, {}});
@@ -255,7 +257,7 @@ class Painter {
     void point_marker(SDL_FPoint p, SDL_Color c) {
         // A screen-space diamond marks one projected coordinate. It is not
         // a collision radius and deliberately does not scale with world depth
-        // or with the internal game/CRT render target.
+        // or with the CRT render target.
         const float height = project.destination.h;
         const float center = point_core(height);
         auto diamond = [&](float radius, SDL_FColor tone) {
@@ -330,11 +332,21 @@ class Painter {
 
   public:
     void begin(SDL_Renderer* r, Projection p, Style mode) {
+        raster = nullptr;
         renderer = r;
         project = p;
         style = mode;
         vertices.clear();
         if (vertices.capacity() < batch) vertices.reserve(batch);
+        unique.clear();
+    }
+
+    void begin(terra_native_overlay::Raster& r, Projection p, Style mode) {
+        raster = &r;
+        renderer = nullptr;
+        project = p;
+        style = mode;
+        vertices.clear();
         unique.clear();
     }
 

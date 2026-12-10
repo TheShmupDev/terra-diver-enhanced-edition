@@ -1,3 +1,4 @@
+#include "native_hud_mask.h"
 // Optional host overlay. The game loads its 8x8 text tiles and HUD palette from the disc.
 #include "rank_location.h"
 #include "hud_slots.h"
@@ -141,8 +142,11 @@ static void paint_rank(Frame& input) {
                     rank_underlay.data() + y * rank_saved_pitch);
     auto dot = [&](int x, int y, unsigned ink) {
         const int at = (top + y) * sy * input.w + (left + x) * sx;
-        for (int row = 0; row < sy; ++row)
+        for (int row = 0; row < sy; ++row) {
             std::fill_n(input.px.data() + at + row * input.w, sx, palette[ink]);
+            if (auto* cover = terra_native_hud::mask(input.w, input.h))
+                std::fill_n(cover + at + row * input.w, sx, uint8_t{1});
+        }
     };
     const bool number = rank_display != RankDisplay::Graph;
     if (number) {

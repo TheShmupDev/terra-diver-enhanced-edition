@@ -1,0 +1,58 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -65,4 +65,5 @@
+ static uint16_t g_buttons[kHostSlots];
+ static const Frame* g_last;
++static bool native_texture_dirty;
+ using Clock = PaceClock;
+ static Clock::time_point g_base;                // host time of virtual time 0
+@@ -1823,8 +1824,29 @@
+             }
+         }
+-        if (!draw_crt(view.work, destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
+-        draw_collision_overlay(destination);
+-        terra_point_display::draw(destination, playing && !g_menu_open && !sat_resuming());
+-        draw_fps(destination, playing && !g_menu_open && !sat_resuming());
++        const bool show_points = playing && !g_menu_open && !sat_resuming();
++        if (g_last && g_last->w == g_tex_w && g_last->h == g_tex_h) {
++            static terra_native_overlay::Raster raster;
++            const bool previously_composited = raster.composited();
++            raster.begin(g_last->px.data(), g_tex_w, g_tex_h);
++            try {
++                if (const auto* cover = show_points ? terra_native_hud::mask(g_tex_w, g_tex_h) : nullptr) {
++                    raster.protect(cover);
++                    draw_collision_overlay(raster, g_tex_w, g_tex_h);
++                    terra_point_display::draw(raster, g_tex_w, g_tex_h, show_points);
++                    raster.protect(nullptr);
++                }
++                draw_fps(raster, g_tex_w, g_tex_h, show_points);
++            } catch (const std::bad_alloc&) {
++                raster.begin(g_last->px.data(), g_tex_w, g_tex_h);
++            }
++            if (previously_composited || raster.composited()) crt_dirty = true;
++            if (!draw_crt(view.work, destination, raster.data())) {
++                if (native_texture_dirty || previously_composited || raster.composited() || active_crt)
++                    native_texture_dirty = !SDL_UpdateTexture(g_tex, nullptr, raster.data(), g_tex_w * 4);
++                SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++            }
++        } else {
++            SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
++        }
+     }
+     terra_scores::draw();
+@@ -1898,4 +1920,8 @@
+ static void present(const Frame& f) {
+     g_last = &f;
++    // This requests exact layer coverage on the next native field; if a
++    // setting was just enabled, wait one field rather than draw over HUD.
++    terra_native_hud::world_overlays_requested = terra_collision::enabled ||
++        terra_point_display::base_enabled || terra_point_display::awarded_enabled || terra_point_display::pickup_enabled;
+     crt_dirty = true;
+     if (!present_this_field || (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
+@@ -1913,5 +1939,5 @@
+         g_tex_h = f.h;
+     }
+-    if (!active_crt) SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);
++    native_texture_dirty = true;
+     draw(true);
+     events();

@@ -108,6 +108,15 @@ inline constexpr InkRGB living_ink(uint32_t rgb) {
     const float tone = native_ink_tone(rgb);
     return {tone * .98f, tone * .52f, tone * .77f};
 }
+// Bombs alone use stationary acid lime, brighter than base text and
+// outside all pulsing defeat hues (especially mint and gold).
+inline constexpr InkRGB bomb_ink(uint32_t rgb) {
+    const float tone = native_ink_tone(rgb);
+    return {tone * .75f, tone, tone * .10f};
+}
+inline constexpr int point_bitmap_edge(LabelKind kind, int pixel) {
+    return kind == LabelKind::bomb ? (pixel * 3 + 1) / 2 : pixel;
+}
 inline constexpr InkRGB award_ink(uint32_t rgb, float pulse, AwardPalette group = AwardPalette::one) {
     // Keep the native tile tonal detail/dark outline. Hue supplements the
     // already verified numeric multiplier, so color isn't required to read it.

@@ -1,0 +1,46 @@
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -1,2 +1,3 @@
++#include "desktop/native_hud_mask.h"
+ // saturn-recomp runtime — VDP2: the picture of a field, composed in software
+ // from VRAM, colour RAM, the registers and VDP1's framebuffer.
+@@ -511,4 +512,5 @@
+     const int end = std::min(f.h, end_line * (dd ? 2 : 1));
+     if (first >= end) return;
++    auto* const hud_cover = terra_native_hud::begin_scanout(f.w, f.h, first == 0);
+     const int heading_end = heading_rows * (dd ? 2 : 1);
+     const int heading_span = heading_width * (f.w >= 640 ? 2 : 1);
+@@ -517,4 +519,5 @@
+             std::fill_n(heading_back[y], heading_span, 0);
+         std::fill(f.px.begin() + first * f.w, f.px.begin() + end * f.w, 0);
++        if (hud_cover) std::fill(hud_cover + first * f.w, hud_cover + end * f.w, uint8_t{0});
+         return;
+     }
+@@ -636,5 +639,5 @@
+             }
+         }
+-        auto draw_span = [&](int left, int right, const int* planes, int layers, uint32_t* output) {
++        auto draw_span = [&](int left, int right, const int* planes, int layers, uint32_t* output, uint8_t* hud_row = nullptr) {
+           for (int x = left; x < right; ++x) {
+             Pix l[L_COUNT];
+@@ -690,6 +693,11 @@
+             const Pix& t = top >= 0 ? l[top] : back;
+             uint32_t rgb = t.rgb;
+-            if (top >= 0 && t.cc && !windowed(cc_wctl, win, x, sprite_mask)) {
+-                Pix u = (lnclen >> (top == L_SPRITE ? 5 : top - L_NBG0) & 1) && grad < 0 ? line_colour
++            const bool colour_calculation = top >= 0 && t.cc && !windowed(cc_wctl, win, x, sprite_mask);
++            const bool line_behind = top >= 0 &&
++                (lnclen >> (top == L_SPRITE ? 5 : top - L_NBG0) & 1) && grad < 0;
++            if (hud_row) hud_row[x] = top == L_NBG3 ||
++                (second == L_NBG3 && colour_calculation && !line_behind);
++            if (colour_calculation) {
++                Pix u = line_behind ? line_colour
+                       : second >= 0 ? l[second] : back;
+                 if (grad >= 0 && (top == grad || second == grad)) u.rgb = blur[x];
+@@ -713,5 +721,5 @@
+         };
+         uint32_t* row = f.px.data() + size_t(y) * f.w;
+-        draw_span(0, f.w, visible, count, row);
++        draw_span(0, f.w, visible, count, row, hud_cover ? hud_cover + size_t(y) * f.w : nullptr);
+         if (y < heading_end) {
+             const int left = (f.w - heading_span) / 2;

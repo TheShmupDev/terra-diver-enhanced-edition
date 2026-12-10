@@ -42,11 +42,11 @@ static void set_crt(int index) {
     host_settings_save();
 }
 
-static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
+static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest, const uint32_t* source) {
     if (!active_crt || !g_last || g_tex_w != g_last->w || g_tex_h != g_last->h || work.w < 1 || work.h < 1)
         return false;
 #if defined(TERRA_HAVE_LOTTES_D3D11) || defined(TERRA_HAVE_ROYALE_D3D11)
-    if (crt_gpu_preview.draw(g_ren, active_crt, g_last->px.data(), g_last->w, g_last->h, work, dest, crt_dirty)) {
+    if (crt_gpu_preview.draw(g_ren, active_crt, source, g_last->w, g_last->h, work, dest, crt_dirty)) {
         if (!crt_was_drawing_gpu) sat_note("CRT: full-quality %s on Direct3D 11 GPU", crt_names[active_crt]);
         crt_was_drawing_gpu = true;
         crt_dirty = false;
@@ -63,7 +63,7 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
     const bool lite = active_crt == terra_crt::LottesLite;
     const bool royale = active_crt == terra_crt::Royale;
     if ((lite || royale || active_crt == terra_crt::Lottes) && (!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
-        crt_lottes_gl.draw(g_ren, g_last->px.data(), g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, lite, royale, work.y)) {
+        crt_lottes_gl.draw(g_ren, source, g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, lite, royale, work.y)) {
         if (!crt_gl_active) sat_note("CRT: full-quality %s on OpenGL GPU", crt_names[active_crt]);
         crt_gl_active = true;
         crt_dirty = false;
@@ -79,7 +79,6 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
     if (w != crt_width || h != crt_height)
         crt_unavailable = false;
     if (crt_unavailable) {
-        SDL_UpdateTexture(g_tex, nullptr, g_last->px.data(), g_last->w * 4);
         return false;
     }
     if (!crt_texture || w != crt_width || h != crt_height) {
@@ -102,7 +101,7 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
                     crt_filter = std::make_unique<crt::Filter>();
                 const auto mode = active_crt == terra_crt::LottesLite ? crt::Mode::LottesLite :
                                   active_crt == terra_crt::Lottes ? crt::Mode::Lottes : crt::Mode::Royale;
-                crt_filter->render(mode, g_last->px.data(),
+                crt_filter->render(mode, source,
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
                                    picture_scale != terra_picture::Fit, work.x, work.y);
                 crt_x = work.x;
@@ -122,6 +121,5 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest) {
     if (crt_texture)
         SDL_DestroyTexture(crt_texture);
     crt_texture = nullptr;
-    SDL_UpdateTexture(g_tex, nullptr, g_last->px.data(), g_last->w * 4);
     return false;
 }

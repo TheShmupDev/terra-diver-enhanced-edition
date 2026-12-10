@@ -52,8 +52,11 @@ static void paint_next_extend(Frame& picture) {
                 const unsigned ink = (x & 1 ? packed : packed >> 4) & 15;
                 if (!ink) continue;
                 const int at = (top + y) * sy * picture.w + (left + i * 8 + x) * sx;
-                for (int row = 0; row < sy; ++row)
+                for (int row = 0; row < sy; ++row) {
                     std::fill_n(picture.px.data() + at + row * picture.w, sx, palette[ink]);
+                    if (auto* cover = terra_native_hud::mask(picture.w, picture.h))
+                        std::fill_n(cover + at + row * picture.w, sx, uint8_t{1});
+                }
             }
         }
     }

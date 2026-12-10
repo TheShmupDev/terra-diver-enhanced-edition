@@ -17,7 +17,6 @@ struct LiveOffset {
     int x{}, y{}, offset_x{}, offset_y{};
 };
 static std::array<LiveOffset, terra_points::enemy_slots> live_offsets;
-
 static uint64_t observed_serial, observed_epoch;
 static uint32_t observed_tick;
 static bool base_enabled, awarded_enabled, pickup_enabled;
@@ -43,7 +42,7 @@ static void choose(const char* key, bool value) {
     load();
 }
 
-static void draw(const SDL_FRect& dst, bool playing) {
+static void draw(terra_native_overlay::Raster& raster, int width, int height, bool playing) {
     if (!base_enabled && !awarded_enabled && !pickup_enabled) return;
     if (observed_epoch != terra_points::epoch) {
         observed_epoch = terra_points::epoch;
@@ -51,7 +50,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
         popup_count = 0;
         live_offsets.fill({});
     }
-    if (!playing || !terra_collision::combat(collision_layout) || g_tex_w <= 0 || g_tex_h <= 0) {
+    if (!playing || !terra_collision::combat(collision_layout) || width <= 0 || height <= 0) {
         popup_count = 0;
         live_offsets.fill({});
         if (awarded_enabled) terra_points::awards(collision_layout, [&](const auto& mark) {
@@ -69,9 +68,8 @@ static void draw(const SDL_FRect& dst, bool playing) {
     popup_count = size_t(std::remove_if(first, first + popup_count, [&](const Popup& p) {
         return tick - p.start >= popup_ticks;
     }) - first);
-    const int w = g_tex_w / (g_tex_w >= 640 ? 2 : 1), h = g_tex_h / (g_tex_h >= 384 ? 2 : 1);
-    const float sx = dst.w / w, sy = dst.h / h;
-    if (sx <= 0 || sy <= 0) return;
+    const int w = width / (width >= 640 ? 2 : 1), h = height / (height >= 384 ? 2 : 1);
+    if (w <= 0 || h <= 0) return;
     const auto camera = terra_collision::read_vec(collision_layout.camera);
     auto project = [&](const auto& world, SDL_FPoint& p) {
         const auto depth = camera[2] - world[2];
@@ -83,23 +81,13 @@ static void draw(const SDL_FRect& dst, bool playing) {
 
     uint32_t palette[16];
     if (!vdp2_rank_palette(false, palette)) return; // Same native numeral tiles and palette as Rank.
-    static std::vector<SDL_Vertex> vertices;
-    static std::vector<int> indices;
-    vertices.clear();
-    indices.clear();
-    auto rect = [&](float x, float y, float len, unsigned ink, float pulse, float opacity, AwardPalette hue, LabelKind kind) {
+    auto rect = [&](int x, int y, int right, int bottom, unsigned ink, float pulse, float opacity, AwardPalette hue, LabelKind kind) {
         const uint32_t rgb = palette[ink];
         const auto tinted = pulse >= 0 ? award_ink(rgb, pulse, hue) :
-                            kind == LabelKind::enemy_base ? living_ink(rgb) : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
-        const SDL_FColor color{tinted.r, tinted.g, tinted.b, opacity};
-        const float left = dst.x + x * sx, top = dst.y + y * sy;
-        const float right = left + len * sx, bottom = top + sy;
-        const int start = int(vertices.size());
-        vertices.push_back({{left, top}, color, {}});
-        vertices.push_back({{right, top}, color, {}});
-        vertices.push_back({{right, bottom}, color, {}});
-        vertices.push_back({{left, bottom}, color, {}});
-        for (const int i : {0, 1, 2, 0, 2, 3}) indices.push_back(start + i);
+                            kind == LabelKind::enemy_base ? living_ink(rgb) :
+                            kind == LabelKind::bomb ? bomb_ink(rgb) : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
+        raster.rect(x * width / w, y * height / h, right * width / w, bottom * height / h,
+                    terra_native_overlay::Raster::color({tinted.r, tinted.g, tinted.b, opacity}));
     };
     // Match the native HUD atlas signature used by hud_text.inc before
     // caching auxiliary glyphs. Never read an unrelated scene's tile as a glyph.
@@ -122,8 +110,13 @@ static void draw(const SDL_FRect& dst, bool playing) {
         const int bytes = point_label(text, sizeof text, value, kind, num, den);
         if (bytes <= 0 || bytes >= int(sizeof text)) return;
         const std::string_view content(text, std::size_t(bytes));
-        const float x = std::floor(p.x) - point_columns(content) * 4, y = std::floor(p.y) - (plus ? 4 : 13);
-        if (y + 8 <= 0) return;
+        const int bitmap_width = point_bitmap_edge(kind, point_columns(content) * 8);
+        const int bitmap_height = point_bitmap_edge(kind, 8);
+        if (bitmap_width > w || bitmap_height > h) return;
+        int x = int(std::floor(p.x)) - bitmap_width / 2;
+        int y = int(std::floor(p.y)) - (plus ? 4 : bitmap_height + 5);
+        if (kind == LabelKind::bomb) { x = std::clamp(x, 0, w-bitmap_width); y = std::clamp(y, 0, h-bitmap_height); }
+        if (y + bitmap_height <= 0) return;
         int col = 0;
         for (std::size_t offset = 0; offset < content.size(); ++col) {
             const unsigned ch = point_glyph(content, offset);
@@ -149,7 +142,9 @@ static void draw(const SDL_FRect& dst, bool playing) {
                     const unsigned ink = ink_at(xx);
                     int end = xx + 1;
                     while (end < 8 && ink_at(end) == ink) ++end;
-                    if (ink) rect(x + col * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity, hue, kind);
+                    if (ink) rect(x + point_bitmap_edge(kind, col*8 + xx), y + point_bitmap_edge(kind, yy),
+                                  x + point_bitmap_edge(kind, col*8 + end), y + point_bitmap_edge(kind, yy+1),
+                                  ink, pulse, opacity, hue, kind);
                     xx = end;
                 }
             }
@@ -239,23 +234,5 @@ static void draw(const SDL_FRect& dst, bool playing) {
                   award_pulse(age), award_opacity(age));
         }
     }
-    if (indices.empty()) return;
-    SDL_Rect clip{int(std::ceil(dst.x)), int(std::ceil(dst.y)),
-                  int(std::floor(dst.x + dst.w) - std::ceil(dst.x)),
-                  int(std::floor(dst.y + dst.h) - std::ceil(dst.y))};
-    if (clip.w < 1 || clip.h < 1) return;
-    const bool clipped = SDL_RenderClipEnabled(g_ren);
-    SDL_Rect prior{};
-    if (clipped) {
-        SDL_GetRenderClipRect(g_ren, &prior);
-        if (!SDL_GetRectIntersection(&clip, &prior, &clip)) return;
-    }
-    SDL_SetRenderClipRect(g_ren, &clip);
-    SDL_BlendMode previous_blend{};
-    const bool restore_blend = popup_count && SDL_GetRenderDrawBlendMode(g_ren, &previous_blend)
-        && previous_blend != SDL_BLENDMODE_BLEND && SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
-    SDL_RenderGeometry(g_ren, nullptr, vertices.data(), int(vertices.size()), indices.data(), int(indices.size()));
-    if (restore_blend) SDL_SetRenderDrawBlendMode(g_ren, previous_blend);
-    SDL_SetRenderClipRect(g_ren, clipped ? &prior : nullptr);
 }
 } // namespace terra_point_display

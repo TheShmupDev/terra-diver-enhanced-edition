@@ -28,14 +28,14 @@ def game(edi, engine, media, mode, root, probe):
     w=root/(edi+"-"+mode)
     w.mkdir()
     ini=w/"settings.ini"
-    ini.write_text("[display]\nvsync = off\nrank_hud = off\nhitboxes = false\nnext_extend_location = off\n"
+    ini.write_text("[display]\nvsync = off\ncrt_filter = off\nfps_position = off\nrank_hud = off\nhitboxes = false\nnext_extend_location = off\n"
         f"show_enemy_base_points = {'true' if mode=='base' else 'false'}\n"
         f"show_enemy_awarded_points = {'true' if mode=='award' else 'false'}\n"
         f"show_pickup_points = {'true' if mode=='pickup' else 'false'}\n")
-    geom=w/"geometry.txt"
+    ink=w/"native-ink.txt"
     screen=w/"point-display.bmp"
     env={**os.environ,"SDL_VIDEO_DRIVER":"dummy","SDL_AUDIO_DRIVER":"dummy","SDL_RENDER_DRIVER":"software",
-         "TERRA_QA_POINT_GEOMETRY":str(geom),"TERRA_QA_POINT_SCREENSHOT":str(screen),
+         "TERRA_QA_POINT_SOURCE":str(ink),"TERRA_QA_POINT_SCREENSHOT":str(screen),
          "DYLD_INSERT_LIBRARIES":str(probe),"HOME":str(w),"CFFIXED_USER_HOME":str(w)}
     arcade=edi=="arcade"
     medialib=["--unified-arcade","--cartridge",str(media)] if arcade else ["--cue",str(media),"--fast-drive"]
@@ -47,17 +47,17 @@ def game(edi, engine, media, mode, root, probe):
     with (w/"game.log").open("wb") as log:
         done=subprocess.run(cmd,env=env,stdout=log,stderr=log,cwd=w,timeout=120)
     assert done.returncode==0,(edi,mode,(w/"game.log").read_text(errors="replace")[-2000:])
-    geometry=geom.read_text().splitlines() if geom.is_file() else []
+    native_ink=ink.read_text().splitlines() if ink.is_file() else []
     if mode == "off":
-        assert not geometry, (edi, mode, len(geometry))
+        assert not native_ink, (edi, mode, len(native_ink))
     elif mode in ("base", "pickup"):
-        assert len(geometry) >= 2, (edi, mode, len(geometry))
+        assert len(native_ink) >= 2, (edi, mode, len(native_ink))
     # The natural replay need not destroy a covered class. Its award-only
     # profile is a raw parity check; a separate verified component fixture
     # drives a definite death through the original native scoring routine.
     if screen.is_file():
         assert screen.stat().st_size > 10000, (edi, mode)
-    return edi,mode,digest(w/"shot-6850.png"),len(geometry)
+    return edi,mode,digest(w/"shot-6850.png"),len(native_ink)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
@@ -69,7 +69,7 @@ if __name__=="__main__":
     probe=args.output/"point-probe.dylib"
     flags=shlex.split(subprocess.check_output(["pkg-config","--cflags","sdl3"],text=True))
     subprocess.run(["cc","-dynamiclib","-undefined","dynamic_lookup",*flags,
-        str(BASE/"point_display_geometry_probe.c"),"-o",str(probe)],check=True)
+        str(BASE/"point_display_source_probe.c"),"-o",str(probe)],check=True)
     eds=[("arcade",args.stv,args.cartridge),("saturn",args.saturn,args.cue)]
     with ThreadPoolExecutor(max_workers=3) as ex:
         jobs=[ex.submit(game,edi,binary,media,mode,args.output,probe)
