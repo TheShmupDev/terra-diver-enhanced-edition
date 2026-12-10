@@ -5,18 +5,18 @@ const site = 'https://shmupdev.com';
 const folder = __dirname;
 const prefix = 'Terra-Diver-Enhanced-Edition';
 const installers = ['-Windows-x64.exe', '-Mac-Apple-Silicon.dmg', '-Linux-x64.deb', '-Linux-x64.tar.gz'].map(suffix => prefix + suffix);
-let manifestVersion = '0.4.5';
+let manifestVersion = '0.4.29';
 const config = JSON.parse(fs.readFileSync(folder+'/wrangler.jsonc'));
 const previous = '<!doctype html><html><head><title>Community poll · TheShmupDev</title></head><body><header class="mast"><a class="site-name">TheShmupDev</a><nav><a href="/">News</a><a href="/poll">Vote</a><a href="/games/terra-diver">Terra Diver</a></nav></header><main><h1>News</h1><article id="next-recomp">Vote for the next shmup recomp</article><article id="terra-diver-rankings">Terra Diver scores and replays are online</article><section id="vote"><button name="choice" value="armed-police-batrider" aria-pressed="false">Armed Police Batrider</button><p>1 total vote</p></section></main><footer><nav></nav></footer></body></html>';
 const mf = new Miniflare(convertV4MiniflareOptions({
   modulesRoot: folder+'/..',
   modules:[...['worker.js', 'search.js'].map(file => ({type:'ESModule',path:folder+'/'+file,contents:fs.readFileSync(folder+'/'+file,'utf8')})),{type:'Text',path:folder+'/poll.client.txt',contents:fs.readFileSync(folder+'/poll.client.txt','utf8')},
     ...['terra-diver-rank-hud.png','terra-diver-logo.png'].map(file=>({type:'Data',path:folder+'/../assets/'+file,contents:fs.readFileSync(folder+'/../assets/'+file)})),
-    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-download.html','../assets/terra-diver-download.js','../terra-diver-how-to-play.html','../features.html','../privacy.html','../assets/rank-hud.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
+    ...['../terra-diver-heading.html','../style.css','../home-ethos.html','../terra-diver-guide.html','../terra-diver-ja.html','../terra-diver-download.html','../assets/terra-diver-download.js','../terra-diver-how-to-play.html','../features.html','../privacy.html','../assets/rank-hud.css','../assets/leaderboard-options.css','../terra-diver-release.html','../assets/terra-diver-release.css'].map(file=>({type:'Text',path:require('node:path').resolve(folder,file),contents:fs.readFileSync(folder+'/'+file,'utf8')}))],
   compatibilityDate:'2026-11-01',durableObjects:{BALLOTS:{className:'BallotBox',useSQLite:true}},
   bindings:{...config.vars,TURNSTILE_SECRET:'local'},
   outboundService:async req=>{
-    if (new URL(req.url).pathname.startsWith('/downloads/v0.4.5/')) return new Response(null, {status: new URL(req.url).search === '?published=1' ? 200 : 404});
+    if (new URL(req.url).pathname.startsWith('/downloads/v0.4.29/')) return new Response(null, {status: new URL(req.url).search === '?published=1' ? 200 : 404});
     if (new URL(req.url).pathname === '/downloads/terra-diver-updates.txt') return new Response(manifestVersion + '\n');
     if(req.url.startsWith('https://challenges.cloudflare.com/')){
       const token=(await req.formData()).get('response');
@@ -32,7 +32,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
     }
     if (new URL(req.url).pathname === '/games/terra-diver-enhanced-edition') return new Response(null, {status:404});
     if (new URL(req.url).pathname === '/games/terra-diver') {
-      const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}</section>`).join('');
+      const sections = ['rankings','setup','faq','features','how-to-play'].map(id => `<section id="${id}">Old ${id}${id === 'rankings' ? '<div class="score-table-scroll"><table><tbody><tr><td class="stage">6</td><td class="points">24,<wbr>330,<wbr>760</td></tr></tbody></table></div>' : ''}</section>`).join('');
       const sample = '<section><h2 class="bar">Sample replay</h2><div><a href="/sample.tdr">Download replay</a></div></section>';
       return new Response(previous.replace('</main>', sections + sample + '</main>'), {headers:{'Content-Type':'text/html'}});
     }
@@ -49,27 +49,42 @@ async function submit(choice,proof,cookie='',confirm=false) {
    const css = await mf.dispatchFetch(site+'/style.css');
    assert.match(css.headers.get('Content-Type'), /text\/css/);
    assert((await css.text()).includes('color-scheme: light'));
-   const versioned = await mf.dispatchFetch(site+'/downloads/v0.4.5/Terra-Diver-Enhanced-Edition.zip');
+   const versioned = await mf.dispatchFetch(site+'/downloads/v0.4.29/Terra-Diver-Enhanced-Edition.zip');
    assert.equal(versioned.status,200);
+   for (const v of ['0.4.2','0.4.3','0.4.28']) {
+     for (const method of ['GET','HEAD']) {
+       const removed = await mf.dispatchFetch(site+'/downloads/v'+v+'/Terra-Diver-Enhanced-Edition.zip?published=1', {method});
+       assert.equal(removed.status,410);
+       assert.equal(removed.headers.get('cache-control'),'no-store');
+     }
+   }
+   const ja = await mf.dispatchFetch(site+'/ja/terra-diver/');
+   assert.equal(ja.headers.get('content-language'), 'ja');
+   const jaPage = await ja.text();
+   for (const phrase of ['lang="ja"', '蒼穹紅蓮隊', 'T-10616G', 'shmuplations.com/raizing/', 'hreflang="en"', 'English guide',
+       '音が途切れる・画面がカクつくとき', 'ゲーム内の言語は変わりません。', 'どちらか一方', 'BIOSのZIPを選ぶ', 'アーケードゲームのZIPを選ぶ', 'サターン版のディスクフォルダーを選ぶ', 'Terra Diver を起動', 'PlayStation版のディスクを選ぶ', 'ボムの得点修正', '/games/terra-diver-enhanced-edition#troubleshooting']) {
+     assert(jaPage.includes(phrase), phrase);
+   }
+
    for (const file of [...installers, prefix + '.zip', 'Terra-Diver-Playtest-Kit.zip']) {
      const target = file.endsWith('.zip') ? prefix + '.zip' : file;
      for (const method of ['GET', 'HEAD']) {
        const response = await mf.dispatchFetch(site+'/downloads/'+file, {method, redirect:'manual'});
        assert.equal(response.status, 307);
-       assert.equal(response.headers.get('location'), site+'/downloads/v0.4.5/'+target);
+       assert.equal(response.headers.get('location'), site+'/downloads/v0.4.29/'+target);
        assert.equal(response.headers.get('cache-control'), 'no-store');
        assert.equal((await mf.dispatchFetch(response.headers.get('location'), {method})).status, 200);
      }
    }
    manifestVersion = 'unavailable';
    assert.equal((await mf.dispatchFetch(site+'/downloads/'+installers[0])).status, 503);
-   manifestVersion = '0.4.5';
+   manifestVersion = '0.4.29';
    for(const route of ['/','/poll','/?preview=1']){
      const r=await mf.dispatchFetch(site+route);const html=await r.text();
      assert(html.includes(route === '/poll' ? '<title>Vote for the next arcade shmup after Mars Matrix | ShmupDev</title>' : '<title>ShmupDev | Native arcade shmups for PC</title>'));
      assert(html.includes('class="site-name">ShmupDev</a>') && !html.includes('>TheShmupDev</a>'));
      assert(html.includes('<a href="/">Home</a>') && !html.includes('<a href="/poll">Vote</a>'));
-     if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('src="/assets/arcade-replay.webp"') && !html.includes('id="terra-diver-rankings"'));
+     if (route !== '/poll') assert(!html.includes('id="next-recomp"') && html.includes('id="terra-diver-release"') && html.includes('This is an unofficial fan project') && !html.includes('id="terra-diver-rankings"'));
      assert(html.includes('Just show me results') && !html.includes('total vote'));
      assert(!r.headers.has('Set-Cookie') && r.headers.get('Content-Security-Policy').includes('frame-src https://challenges.cloudflare.com'));
    }
@@ -87,18 +102,37 @@ async function submit(choice,proof,cookie='',confirm=false) {
      assert.equal(gamePage.split('id="'+id+'"').length, 2);
      assert(!gamePage.includes('Old '+id));
    }
+   assert.equal(gamePage.split('id="troubleshooting"').length, 2);
+   for (const phrase of ['href="#troubleshooting"', 'Graphics → Renderer → OpenGL', 'Graphics → Output resolution → 1920x1080',
+       'Lottes Lite', 'under <strong>Language</strong>', 'OpenGL</strong> can both run CRT filters on the GPU', 'Next Extend', 'monitor resolution and refresh rate', '/releases/latest']) {
+     assert(gamePage.includes(phrase), phrase);
+   }
+   assert(!gamePage.includes('SDL_RENDER_DRIVER'));
    const homepage = await (await mf.dispatchFetch(site+'/')).text();
    for (const page of [homepage, gamePage]) {
      assert.equal(page.split('class="platform-download"').length, 2);
      for (const file of installers) assert(page.includes('href="'+site+'/downloads/'+file+'" download'));
      assert(!page.includes('/downloads/'+prefix+'.zip'));
    }
+   const leaderboardCss = await mf.dispatchFetch(site+'/assets/leaderboard-options.css?v=8');
+   const leaderStyles = await leaderboardCss.text();
+   assert.match(leaderStyles, /td\.points \{ white-space: nowrap/);
+   assert.match(leaderStyles, /\.board-pilot \{[^}]*white-space: nowrap/);
+   assert.match(leaderStyles, /#rankings \.stage \{ display: none/);
+   assert.match(leaderStyles, /\.stage-mobile \{ display: block/);
+   assert.match(leaderStyles, /max-width: 100%; overflow-x: auto/);
    const detector = await mf.dispatchFetch(site+'/assets/terra-diver-download.js');
    assert.match(detector.headers.get('content-type'), /javascript/);
    assert.equal(await detector.text(), fs.readFileSync(folder+'/../assets/terra-diver-download.js', 'utf8'));
    assert(gamePage.includes('Old rankings'));
+   assert(gamePage.includes('<td class="stage">6</td><td class="points">24,<wbr>330,<wbr>760<small class="stage-mobile">Stage 6</small>'));
    assert(!gamePage.includes('Sample replay') && !gamePage.includes('/sample.tdr'));
-   assert(gamePage.includes('<strong>Download</strong>') && gamePage.includes('Include PS1 fourth ship') && gamePage.includes('SLPS-01172'));
+   assert(gamePage.includes('Unofficial fan project by ShmupDev') && gamePage.includes('日本語ガイド') && gamePage.includes('Capture: ShmupDev'));
+   assert(['Choose BIOS ZIP', 'Choose Arcade Game ZIP', 'Choose Saturn disc folder',
+           'Choose PlayStation disc', 'Launch Terra Diver (Arcade)', 'Launch Terra Diver (Saturn)',
+           'Bomb scoring fixes'].every(text => gamePage.includes('<strong>'+text+'</strong>')));
+   assert(!gamePage.includes('Auto-download game files') && gamePage.includes('SLPS-01172'));
+   assert(gamePage.includes('<kbd>F10</kbd>') && gamePage.includes('gold enemies, cyan player shots and pink enemy shots'));
    const sitemap = await (await mf.dispatchFetch(site+'/sitemap.xml')).text();
    assert(!sitemap.includes('/pilot') && !sitemap.includes('/r/'));
    for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {

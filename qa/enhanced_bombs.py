@@ -1,6 +1,5 @@
 """Exercise the translated JUET pickup handler and its score table on a live Stage 1."""
 import argparse
-from itertools import product
 from pathlib import Path
 import sys
 import tempfile
@@ -17,16 +16,20 @@ PICKUP = 0x06015b48
 MENU = '1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2710:'
 
 
-def run(binary, cart, root, enhanced, step, cap, stock):
-    case = root / f'{int(enhanced)}-{int(step)}-{int(cap)}-{int(stock)}'
+def run(binary, cart, root, name, aggregate, legacy, fixed):
+    case = root / name
     case.mkdir()
     cfg = case / 'options.ini'
-    cfg.write_text('[game]\n' + ''.join(f'enhanced_{key} = {str(value).lower()}\n'
-                   for key, value in [('bonus_step', step), ('bonus_cap', cap), ('bomb_stock', stock)]))
+    profile = '[game]\n'
+    if aggregate is not None:
+        profile += f'scoring_fixes = {str(aggregate).lower()}\n'
+    if legacy is not None:
+        profile += ''.join(f'enhanced_{key} = {str(value).lower()}\n'
+                           for key, value in zip(('bonus_step', 'bonus_cap', 'bomb_stock'), legacy))
+    cfg.write_text(profile)
     args = ['--headless', '--cartridge', str(cart), '--settings', str(cfg),
             '--save', '-', '--clock', '1997-01-28T12:00:00', '--input', MENU]
-    if enhanced:
-        args.append('--enhanced')
+    args.append('--unified-arcade')
     with agent.start(str(binary), args, str(case)) as game:
         game.step(2960 - game.vblank)
         normal = game.read(PLAYER + 4, 4)
@@ -45,15 +48,15 @@ def run(binary, cart, root, enhanced, step, cap, stock):
             expected = 0 if collected == 0 else [1000,2000,4000,8000,16000,32000,655371][index]
             assert current - previous == expected, (case.name, collected, current - previous, expected)
             if collected:
-                index = min(index + (1 if enhanced and step else 2), 5 if enhanced and cap else 6)
+                index = min(index + (1 if fixed else 2), 5 if fixed else 6)
             assert game.read(BONUS, 1)[0] == index
-            expected_stock = min(7 + collected, 9 if enhanced and stock else 7)
+            expected_stock = min(7 + collected, 9 if fixed else 7)
             assert game.read(STOCK, 1)[0] == expected_stock
             previous = current
         game.write(PLAYER + 4, normal)
         game.pad('B')
         game.step(4)
-        assert game.read(STOCK, 1)[0] == (9 if enhanced and stock else 6), case.name
+        assert game.read(STOCK, 1)[0] == (9 if fixed else 6), case.name
     print(f'{case.name} passed', flush=True)
 
 
@@ -63,5 +66,8 @@ if __name__ == '__main__':
     parser.add_argument('cartridge', type=lambda p: Path(p).resolve(strict=True))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        for switches in [(False, True, True, True), *((True, *s) for s in product((False, True), repeat=3))]:
+        cases = [('fresh-Fixed', None, None, True), ('legacy-mixed-Original', None, (False,True,True), False),
+                 ('explicit-Fixed', True, (False,False,True), True),
+                 ('explicit-Original', False, (True,True,True), False)]
+        for switches in cases:
             run(args.binary, args.cartridge, Path(tmp), *switches)

@@ -1,0 +1,28 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -824,5 +824,4 @@
+     case M_WINDOW_MODE: return "Window";
+     case M_EARLY_SPRITES: return early_lag_label;
+-    case M_PREVIEW_SPRITES: return "Show player movement early";
+     case M_CRT: return "TV filter";
+     case M_RANK: return "Rank HUD";
+@@ -873,5 +872,4 @@
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+         items.push_back({M_EARLY_SPRITES, Control::Switch});
+-        if (terra_early_sprites) items.push_back({M_PREVIEW_SPRITES, Control::Switch});
+         items.push_back({M_RANK, Control::Choice});
+         items.push_back({M_RANK_LOCATION, Control::Choice});
+@@ -1069,6 +1067,5 @@
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+-    case M_PREVIEW_SPRITES: set_sprite_preview(!terra_preview_sprites); break;
+-    case M_EARLY_SPRITES: set_early_sprites(!terra_early_sprites); break;
++    case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
+     }
+ }
+@@ -1146,5 +1143,4 @@
+     else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+-    else if (dx && r.id == M_PREVIEW_SPRITES) set_sprite_preview(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+     else if (dy) g_menu_at = (g_menu_at + dy + n) % n;

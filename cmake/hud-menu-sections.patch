@@ -1,0 +1,109 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -691,11 +691,24 @@
+ #include <optional>
+ static_assert(M_SATURN_BULLETS - M_BONUS_STEP + 1 == std::size(enhanced::options));
+ enum class Control { Action, Choice, Switch, Number };
++#include "hud_menu_sections.h"
++struct MenuHeading { terra_hud_menu::Section section; SDL_FRect rect; };
++static terra_hud_menu::Section hud_menu_section(MenuId id) {
++    using terra_hud_menu::Section;
++    switch (id) {
++    case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: return Section::Rank;
++    case M_NEXT_EXTEND: return Section::NextExtend;
++    case M_HITBOXES: case M_HITBOX_STYLE: return Section::Hitboxes;
++    default: return Section::None;
++    }
++}
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+ struct MenuLayout {
+     SDL_FRect panel{}, back_button{}, restart_button{};
+     float u;
+     std::vector<MenuRow> rows;
++    std::vector<MenuHeading> headings;
++    int hud_first = 0, hud_end = 0;
+ };
+ #include "pause_theme.h"
+
+@@ -707,6 +720,7 @@
+ static bool pause_music_available, pause_board_open;
+ static int settings_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
++static int hud_first_visible;
+
+ static constexpr int output_visible_rows = 7;
+ static int output_first, output_graphics_row;
+@@ -1001,12 +1015,25 @@
+     }
+     constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
+     const float width = (settings_page || practise_screen) ? 680.f : 560.f;
+-    const float height = header + items.size() * pitch + footer;
++    float height = header + items.size() * pitch + footer;
+     MenuLayout l{};
+-    // Keep the usual scale on short pages and fit the whole list on longer ones.
+-    const float u = std::min({1.1f * display_scale(), .94f * g_out_w / width,
+-                              .94f * g_out_h / std::max(height, header + 11 * pitch + footer)});
++    const bool hud = settings_page == M_HUD && !practise_screen;
++    // The HUD keeps readable rows when short rather than shrinking every control.
++    // Cap the scale only if even a single labeled row would not fit.
++    const float vertical_target = hud ? header + terra_hud_menu::heading_height + pitch + footer :
++                                           std::max(height, header + 11 * pitch + footer);
++    const float u = std::min({1.1f * display_scale(), .94f * g_out_w / width, .94f * g_out_h / vertical_target});
+     if (u <= 0) return l;
++    if (hud) {
++        const auto slice = terra_hud_menu::visible_range(hud_first_visible, int(items.size()), g_menu_at,
++            .94f * g_out_h / u - header - footer, pitch,
++            [&](int row) { return hud_menu_section(items[row].first); });
++        l.hud_first = hud_first_visible = slice.first;
++        l.hud_end = slice.end;
++        // Keep the controls' origin steady even when a short range crosses a section boundary.
++        height = slice.first || slice.end < int(items.size()) ? .94f * g_out_h / u
++                                                            : header + slice.body_height + footer;
++    }
+     l.u = u;
+     l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
+     if (settings_page || practise_screen)
+@@ -1016,7 +1043,20 @@
+         l.restart_button = {right - 188 * u, l.panel.y + 17 * u, 188 * u, 34 * u};
+     }
+     float y = l.panel.y + header * u;
+-    for (auto [id, control] : items) {
++    auto previous = terra_hud_menu::Section::None;
++    for (int index = 0; index < int(items.size()); ++index) {
++        const auto [id, control] = items[index];
++        if (hud && (index < l.hud_first || index >= l.hud_end)) {
++            l.rows.push_back({id, control, {}}); // Invisible, but still has its stable index for navigation.
++            continue;
++        }
++        const auto section = hud ? hud_menu_section(id) : terra_hud_menu::Section::None;
++        if (section != previous) {
++            l.headings.push_back({section, {l.panel.x + pad * u, y, (width - 2 * pad) * u,
++                                            terra_hud_menu::heading_height * u}});
++            y += terra_hud_menu::heading_height * u;
++            previous = section;
++        }
+         l.rows.push_back({id, control, {l.panel.x + pad * u, y, (width - 2 * pad) * u, (pitch - gap) * u}});
+         y += pitch * u;
+     }
+@@ -1155,6 +1195,7 @@
+         break;
+     }
+     case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD:
++        if (id == M_HUD) hud_first_visible = 0;
+         settings_page = id;
+         settings_parent_row = g_menu_at;
+         g_menu_at = 0;
+@@ -1233,6 +1274,13 @@
+ }
+
+ static void step_focused_range(int delta) {
++    if (settings_page == M_HUD) {
++        const auto layout = menu_layout();
++        if (layout.rows.empty()) return;
++        const int step = std::max(1, layout.hud_end - layout.hud_first);
++        g_menu_at = std::clamp(g_menu_at + (delta > 0 ? step : -step), 0, int(layout.rows.size()) - 1);
++        return;
++    }
+     if (settings_page == M_OUTPUT_RESOLUTION) {
+         output_focus(output_first + g_menu_at + (delta > 0 ? output_visible_rows : -output_visible_rows));
+         return;

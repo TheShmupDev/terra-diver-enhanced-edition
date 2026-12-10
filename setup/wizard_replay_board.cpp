@@ -1,32 +1,45 @@
 #include "wizard.h"
 #include "../src/desktop/ship_icons.h"
+#include "../src/desktop/launcher_menu.h"
+#include "../src/scoring_fixes.h"
 #include "wizard_widgets.h"
 #include <algorithm>
+#include <cassert>
 #include <chrono>
 #include <string_view>
 
 namespace setup {
-static constexpr const char* editions[] = {"arcade", "saturn"};
-static constexpr const char* scoring_fixes_keys[] = {"off", "on"};
-static constexpr const char* scoring_fixes_labels[] = {"Off", "On"};
 
-static bool scoring_control(int& mode) {
+static constexpr const char* scoring_fixes_keys[] = {"off", "on"};
+static bool scoring_control(int& mode, bool japanese) {
+    static constexpr const char* japanese_names[] = {"オリジナル", "修正版"};
+    const auto& names = japanese ? japanese_names : terra_scoring::names;
+    assert(mode >= 0 && mode < IM_ARRAYSIZE(scoring_fixes_keys));
     bool changed = false;
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Scoring fixes");
-    for (int pick = 0; pick < IM_ARRAYSIZE(scoring_fixes_labels); ++pick) {
+    ImGui::TextUnformatted(japanese ? terra_scoring::label_ja : terra_scoring::label);
+    for (int pick = 0; pick < IM_ARRAYSIZE(names); ++pick) {
         ImGui::SameLine();
-        if (button(scoring_fixes_labels[pick], pick == mode, {0, 0}) && pick != mode) {
+        if (button(names[pick], pick == mode, {0, 0}) && pick != mode) {
             mode = pick;
             changed = true;
         }
     }
-    ImGui::SameLine();
-    if (button("What are scoring fixes?", false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring fixes");
-    if (ImGui::BeginPopup("Leaderboard scoring fixes")) {
+    const char* help_label = japanese ? "ルールの説明" : "About the rules";
+    const auto& style = ImGui::GetStyle();
+    const float end_x = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    const float help_width = ImGui::CalcTextSize(help_label).x + 2 * style.FramePadding.x;
+    if (ImGui::GetItemRectMax().x + style.ItemSpacing.x + help_width <= end_x)
+        ImGui::SameLine();
+    if (button(help_label, false, {0, 0})) ImGui::OpenPopup("Leaderboard scoring rules");
+    if (ImGui::BeginPopup("Leaderboard scoring rules")) {
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 23);
-        ImGui::TextUnformatted("Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.");
-        ImGui::TextUnformatted("Some older Arcade runs used only a subset.");
+        ImGui::TextUnformatted(japanese ?
+            "オリジナルはアーケード／セガサターンの発売時のルールです。修正版は本来のボム得点ルールです。" :
+            "Original keeps the released Arcade/Saturn rules. Fixed restores the intended bomb scoring.");
+        ImGui::TextUnformatted(japanese ?
+            "一部の古いアーケード記録には、修正が一部だけ適用されています。" :
+            "Some older Arcade runs used only a subset of the fixes.");
         ImGui::PopTextWrapPos();
         ImGui::EndPopup();
     }
@@ -54,15 +67,21 @@ static void ship_marker(unsigned ship) {
     }
 }
 
-static constexpr struct { const char* key; const char* label; } top_editions[] = {
-    {"arcade", "Arcade"}, {"saturn", "Sega Saturn"}
-};
-
 void Wizard::refresh_top_ten() {
-    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
+    const int mode = top_scoring_fixes[top_edition];
+    auto& board = top_tens[top_edition * 2 + mode];
     if (board.request.valid()) return;
     board.error.clear();
-    board.request = std::async(std::launch::async, fetch_top_ten, files.home, top_editions[top_edition].key, scoring_fixes_keys[top_scoring_fixes]);
+    // Top 10 is the compact Standard preview. Apply the same comparison
+    // to explicit edition filters; the full board has the level picker.
+    const int level = difficulty_for_request(transfer_difficulty_choice(standard_difficulty_choice, 0, top_edition),
+                                             top_edition);
+    board.request = std::async(std::launch::async, [home=files.home, key=board_edition_filters[top_edition],
+                              rules=scoring_fixes_keys[mode], level] {
+        auto result = fetch_replay_board(1, home, key, "all", level, rules);
+        if (result.runs.size() > 10) result.runs.resize(10);
+        return result;
+    });
 }
 
 void Wizard::leaderboards_page() {
@@ -72,21 +91,38 @@ void Wizard::leaderboards_page() {
     ImGui::TextUnformatted("Top 10");
     ImGui::SameLine();
     if (button("Full leaderboard", false, {0, 0})) show_page(Page::OnlineReplays);
-    const float pilot_width = ImGui::CalcTextSize("Pilot").x + 2 * ImGui::GetStyle().FramePadding.x;
-    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - pilot_width);
-    if (button("Pilot", false, {pilot_width, 0})) show_page(Page::Pilot);
+    const bool linked = pilot_linked();
+    const auto* pilot_label = linked ? tr("Pilot###leaderboards-pilot", "パイロット###leaderboards-pilot") :
+                                      tr("Set up pilot###leaderboards-pilot", "パイロットを設定###leaderboards-pilot");
+    const float pilot_width = ImGui::CalcTextSize(pilot_label, nullptr, true).x +
+        2 * ImGui::GetStyle().FramePadding.x;
+    const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+    // Keep the action against the right edge. If a narrow viewport or larger
+    // text leaves no room beside Full leaderboard, give it its own row.
+    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + pilot_width <=
+        ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x)
+        ImGui::SameLine(right - pilot_width);
+    else ImGui::SetCursorPosX(right - pilot_width);
+    const bool open_pilot = linked ? button(pilot_label, false, {pilot_width, 0}) :
+                                      terra_launcher::play_button(pilot_label, {pilot_width, 0});
+    if (open_pilot) show_page(Page::Pilot);
 
-    for (int i = 0; i < IM_ARRAYSIZE(top_editions); ++i) {
+    for (int i = 0; i < IM_ARRAYSIZE(board_edition_filters); ++i) {
         if (i) ImGui::SameLine();
-        if (button(top_editions[i].label, i == top_edition, {0, 0}) && i != top_edition) {
+        if (button(board_edition_labels[i], i == top_edition, {0, 0}) && i != top_edition) {
             top_edition = i;
             refresh_top_ten();
         }
     }
-    if (scoring_control(top_scoring_fixes))
-        refresh_top_ten();
-    if (top_edition == 0 && top_scoring_fixes) body_text("Different combinations of fixes rank separately.", muted);
-    auto& board = top_tens[top_edition * 2 + top_scoring_fixes];
+    share_scores_control(true);
+    ImGui::Spacing();
+    auto& mode = top_scoring_fixes[top_edition];
+    if (scoring_control(mode, launcher_japanese)) refresh_top_ten();
+    const char* standard_labels[] = {"Standard (Arcade 4 / Saturn 5)", "Standard (Arcade 4)", "Standard (Saturn 5)"};
+    body_text(std::string(standard_labels[top_edition]) + ". Choose Full leaderboard for any level.", muted);
+    if (top_edition == 1 && mode) body_text(tr("Different combinations of fixes rank separately.",
+        "修正の組み合わせごとにランキングが分かれます。"), muted);
+    auto& board = top_tens[top_edition * 2 + mode];
     if (board.request.valid() && board.request.wait_for(0ms) == std::future_status::ready) {
         try {
             board.scores = board.request.get();
@@ -106,7 +142,7 @@ void Wizard::leaderboards_page() {
             ImGui::TableSetupColumn("Pilot", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("##replay", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Unverified").x);
+            ImGui::TableSetupColumn("##replay", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Replay unavailable").x);
             ImGui::TableHeadersRow();
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 2});
             for (const auto& run : scores.runs) {
@@ -116,7 +152,10 @@ void Wizard::leaderboards_page() {
                 ImGui::TableSetColumnIndex(1);
                 ship_marker(run.ship);
                 ImGui::TextUnformatted(run.pilot.c_str());
-                if (const auto mode = displayed_scoring_mode(run); !mode.empty()) body_text(mode, muted);
+                std::string context = board_edition_name(run.edition);
+                if (top_edition == 0 && !run.details.empty()) context += " · " + run.details;
+                else if (const auto mode = displayed_scoring_mode(run); !mode.empty()) context += " · " + mode;
+                body_text(context, muted);
                 ImGui::TableSetColumnIndex(2);
                 ImGui::TextUnformatted(run.stage ? std::to_string(run.stage).c_str() : "-");
                 ImGui::TableSetColumnIndex(3);
@@ -146,12 +185,14 @@ void Wizard::request_board(unsigned number) {
     if (number != board_page) online_board.reset();
     board_page = number;
     board_error.clear();
-    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, editions[board_edition], settings[board_settings], board_difficulty,
-                               scoring_fixes_keys[board_scoring_fixes], -1);
+    board_request = std::async(std::launch::async, fetch_replay_board, number, files.home, board_edition_filters[board_edition], settings[board_settings],
+                               difficulty_for_request(board_difficulty, board_edition),
+                               scoring_fixes_keys[board_scoring_fixes[board_edition]], -1);
 }
 
 void Wizard::online_run_controls(const OnlineRun& run) {
-    if (!button("Watch", true, {0, 0})) return;
+    if (run.id.empty()) { body_text("Replay unavailable", muted); return; }
+    if (!button("View Replay", true, {0, 0})) return;
     const auto path = online_replay_path(run, files.home);
     const bool saved = std::find(replay_library.begin(), replay_library.end(), path) != replay_library.end();
     error_message.clear();
@@ -185,7 +226,7 @@ void Wizard::online_replays_page() {
         ImGui::TableSetColumnIndex(0);
         ship_marker(run.ship);
         body_text(heading);
-        body_text(run.details, muted);
+        body_text(std::string(board_edition_name(run.edition)) + " · " + run.details, muted);
         ImGui::TableSetColumnIndex(1);
         if (run.unverified) body_text("Unverified", accent);
         else online_run_controls(run);
@@ -195,7 +236,7 @@ void Wizard::online_replays_page() {
         if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_BordersInnerH)) return false;
         ImGui::TableSetupColumn("Run", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("Replay", ImGuiTableColumnFlags_WidthFixed,
-            ImGui::CalcTextSize("Unverified").x + 2 * ImGui::GetStyle().FramePadding.x);
+            ImGui::CalcTextSize("Replay unavailable").x + 2 * ImGui::GetStyle().FramePadding.x);
         return true;
     };
 
@@ -207,17 +248,22 @@ void Wizard::online_replays_page() {
     ImGui::Spacing();
     body_text("Single-credit high scores");
     ImGui::BeginDisabled(board_request.valid());
-    static constexpr const char* names[] = {"Arcade", "Sega Saturn"};
-    const bool edition_changed = ImGui::Combo("Edition", &board_edition, names, IM_ARRAYSIZE(names));
-    const bool fixes_changed = scoring_control(board_scoring_fixes);
-    const bool enhanced_filters = board_edition == 0 && board_scoring_fixes == 1;
+    const int prior_edition = board_edition;
+    const bool edition_changed = ImGui::Combo("Edition", &board_edition, board_edition_labels, IM_ARRAYSIZE(board_edition_labels));
+    if (edition_changed) board_difficulty = transfer_difficulty_choice(board_difficulty, prior_edition, board_edition);
+    if (!board_edition) body_text("Edition rules and difficulty differ.", muted);
+    auto& mode = board_scoring_fixes[board_edition];
+    const bool fixes_changed = scoring_control(mode, launcher_japanese);
+    const bool enhanced_filters = board_edition == 1 && mode == 1;
     if (!enhanced_filters && board_settings >= 6) board_settings = 0;
     static constexpr const char* settings_labels[] = {"All settings", "Slowdown on", "Slowdown off",
         "Original roster and timing", "Four-ship roster", "Reduced lag", "Bonus step fix", "Bonus cap", "Extended bomb stock"};
     const bool settings_changed = ImGui::Combo("Settings", &board_settings, settings_labels,
                                                enhanced_filters ? IM_ARRAYSIZE(settings_labels) : 6);
-    const char* levels[] = {"All levels", "1", "2", "3", "4", "5", "6", "7", "8"};
-    const bool level_changed = ImGui::Combo("Difficulty", &board_difficulty, levels, IM_ARRAYSIZE(levels));
+    const char* levels[] = {"Any difficulty", "1", "2", "3", "4", "5", "6", "7", "8"};
+    const bool level_changed = board_edition ?
+        ImGui::Combo("Difficulty", &board_difficulty, levels, IM_ARRAYSIZE(levels)) :
+        ImGui::Combo("Difficulty", &board_difficulty, combined_difficulties, IM_ARRAYSIZE(combined_difficulties));
     if (edition_changed || settings_changed || level_changed || fixes_changed) {
         online_board.reset();
         request_board(1);

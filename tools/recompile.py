@@ -5,7 +5,7 @@ from unittest.mock import patch
 from saturnrecomp import build
 from saturnrecomp.recomp import discover, emit
 from saturnrecomp.recomp.__main__ import generate
-from .combat_codegen import add_state_continuations, charge_combat_blocks
+from .combat_codegen import add_collision_observation, add_points_observation, add_state_continuations, charge_combat_blocks
 from .sh2_issue import decode_table, time_body
 from .ship_codegen import ShipBody
 from .saturn_symbols import function_name
@@ -135,6 +135,8 @@ class TerraBody(ShipBody):
             self.locations = [(a, i + 1, k) for a, i, k in self.locations]
         add_state_continuations(self, lines, False)
         time_body(self, lines, saturn=True)
+        add_collision_observation(self, lines, False)
+        add_points_observation(self, lines, False)
         return lines
 
     def _graphics_body(self):
@@ -209,6 +211,6 @@ def generate_native(game, destination):
         for header in Path(destination).glob("p_*_funcs.h"):
             contents = header.read_text()
             if header.name == "p_soq_funcs.h":
-                contents = '#include "oubu_homing.h"\n#include "player_state.h"\n' + contents
+                contents = '#include "oubu_homing.h"\n#include "player_state.h"\n#include "collision_overlay.h"\n#include "point_awards.h"\n' + contents
             header.write_text(contents.replace('#include "saturn/sh2.h"',
                                                '#include "saturn/sh2.h"\n#include "combat_timing.h"\n#include "graphics_transfer_timing.h"\n#include "cd_copy_timing.h"\n#include "saturn_combat.h"\n#include "saturn_bomb_fixes.h"', 1))

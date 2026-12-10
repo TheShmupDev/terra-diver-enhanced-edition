@@ -57,7 +57,15 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px dashed
 .mast nav { display: flex; flex-wrap: wrap; margin-top: 6px; gap: 5px 18px; padding-bottom: 12px; font-size: .9375rem; }
 main { padding: 22px 24px 32px; overflow-wrap: anywhere; }
 h1 { margin: 0 0 9px; font-size: 1.625rem; line-height: 1.25; }
-.game-heading img { display: block; width: clamp(15rem, 68vw, 21rem); max-width: 100%; height: auto; }
+.game-heading { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; }
+.game-heading h1 { margin: 0; flex: 0 1 auto; }
+.game-heading h1 img { display: block; width: clamp(15rem, 68vw, 21rem); max-width: 100%; height: auto; }
+.game-attribution { flex: 1 1 16rem; min-width: 0; }
+.game-heading .game-kicker { margin: 0 0 .45rem; font-size: .78rem; font-weight: bold; letter-spacing: .035em; }
+.game-heading p:last-child { max-width: 48rem; }
+.terra-capture { margin: .75rem 0 1.25rem; }
+.terra-capture img { display: block; max-width: 100%; height: auto; }
+.terra-capture figcaption, #features .rank-hud figcaption { margin-top: .4rem; font-size: .86rem; }
 h2, h3 { margin: 0; line-height: 1.35; }
 h2 { font-size: 1.1875rem; }
 h3 { font-size: 1.0625rem; }

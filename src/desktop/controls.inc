@@ -1,8 +1,6 @@
 // In-game editor for the SDL input maps used by read_pads().
 #include "control_assignment.h"
 
-static void menu_close();
-
 namespace controls {
 struct Action {
     const char* key;
@@ -58,11 +56,10 @@ static const char* action_key(int i, bool pad) {
 static const char* action_label(int i) {
     return i < guest_count ? actions[i].label : terra_shortcuts::definitions[i - guest_count].label;
 }
-enum class Mode { Browse, Listen, Swap, Reset };
+enum class Mode { Browse, Listen, Reset };
 static Mode mode;
 static terra_controls::QuickSetup quick;
 static bool active, controller, confirm_change, trigger_ready[2];
-static int proposed_input, conflict_row;
 static constexpr int quick_row = -2;
 static int selected_row;
 static constexpr int back_row = count + 1;

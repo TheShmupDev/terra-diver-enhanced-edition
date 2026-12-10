@@ -49,6 +49,46 @@ def charge_combat_blocks(body, lines, timed_byte_reads=(), *, display_waits=()):
         lines[block_start] = f"    terra_timing::advance(c, {block_units}); " + lines[block_start].lstrip()
 
 
+# The point, radius and table-driven collision entry points use the same
+# calling convention in both games. The observer reads by value before any
+# instruction of the original collision pass.
+collision_entries = {
+    True: {0x06024CD8: "Pickup", 0x06024BDA: "Point", 0x06024D50: "Width", 0x06025092: "Table",
+           0x0602535C: "Table", 0x06025110: (0x060251C2, "SweptPoint")},
+    False: {0x06027FDA: "Pickup", 0x06027F00: "Point", 0x0602806C: "Width", 0x060283A2: "Table",
+            0x0602865A: "Table", 0x06028404: (0x060284D0, "SweptPoint")},
+}
+
+
+def add_collision_observation(body, lines, arcade):
+    if body.img.base != 0x06004000:
+        return
+    entry = body.f.entry
+    if spec := collision_entries[arcade].get(entry):
+        pc, probe = spec if isinstance(spec, tuple) else (entry, spec)
+        at = next(i for addr, i, kind in body.locations if addr == pc and kind == "insn")
+        layout = "arcade" if arcade else "saturn"
+        lines[at] = (f"    terra_collision::capture(c, terra_collision::{layout}, "
+                     f"terra_collision::Probe::{probe}); " + lines[at].lstrip())
+
+
+def add_points_observation(body, lines, arcade):
+    # Observe only these original score-store instructions inside the common
+    # actor scoring routine, not the separate damage hit/pickup score paths.
+    if body.img.base != 0x06004000:
+        return
+    entry, stores, layout = ((0x06026F26, (0x06026FB0, 0x06026FF6), "arcade") if arcade else
+                             (0x0602A246, (0x0602A2D0, 0x0602A316), "saturn"))
+    if body.f.entry != entry:
+        return
+    for pc in stores:
+        at = next(i for addr, i, kind in body.locations if addr == pc and kind == "insn")
+        assert body.ops[pc].text == "mov.l r3,@r4"
+        lines[at] = (f"    {{ auto point_award = terra_points::before_store(c, terra_collision::{layout}); "
+                     + lines[at].lstrip().split(" // ", 1)[0]
+                     + f" terra_points::after_store(point_award, terra_collision::{layout}); }}  // {pc:08X} mov.l r3,@r4")
+
+
 def add_state_continuations(body, lines, arcade):
     """Resume the gameplay loop and its caller with an already-restored SH-2 stack."""
     if body.img.base != 0x06004000:

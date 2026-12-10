@@ -19,6 +19,7 @@ BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 # Set this to the first installed release supporting ST-V media tapes.
 STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
 SATURN_FIXES_VERSION = os.environ.get("REPLAY_SATURN_FIXES_VERSION", "")
+DIFFICULTY_VERSION = os.environ.get("REPLAY_DIFFICULTY_VERSION", "")
 VERSION = r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}"
 
 
@@ -36,6 +37,7 @@ def post(path, data=b"", limit=1024):
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
         "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
         "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
+        "X-Terra-Difficulty-Versions": difficulty_versions() if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
     with build_opener(NoWorkerRedirect()).open(request, timeout=30) as response:
@@ -82,6 +84,13 @@ def stv_media_versions():
     return capable_versions(STV_MEDIA_VERSION, "TerraDiverSTV")
 
 
+def difficulty_versions():
+    # Only lease v5 runs when both editions of the exact version are ready.
+    stv = capable_versions(DIFFICULTY_VERSION, "TerraDiverSTV").split(",")
+    saturn = set(capable_versions(DIFFICULTY_VERSION, "TerraDiver").split(","))
+    return ",".join(v for v in stv if v and v in saturn)
+
+
 SHIP_LIBRARY_FILES = ("oubu.bin", "oubu-web.bin", "oubu-select.bin")
 
 
@@ -115,6 +124,11 @@ def verify(job, data, work):
         binary = capable_engine(job.get("game_version") or SATURN_FIXES_VERSION, SATURN_FIXES_VERSION, "TerraDiver")
         if binary is None:
             raise FileNotFoundError("Matching Saturn fixes verifier engine is not installed")
+    elif data[4] == 5:
+        binary = capable_engine(job.get("game_version") or DIFFICULTY_VERSION, DIFFICULTY_VERSION,
+                                "TerraDiverSTV" if arcade else "TerraDiver")
+        if binary is None:
+            raise FileNotFoundError("Matching difficulty verifier engine is not installed")
     else:
         binary = replay_engine(arcade, enhanced, job.get("game_version"))
     command = [binary, "--cartridge" if arcade else "--cue", media]
@@ -122,7 +136,7 @@ def verify(job, data, work):
         raise FileNotFoundError("Verifier game media unavailable")
     if enhanced:
         command.append("--enhanced")
-    if data[4] in (2, 3) and data[10] & 16:
+    if data[4] in (2, 3, 5) and data[10] & 16:
         cue = MEDIA / "disc/game.cue"
         track = re.search(r'^\s*FILE "([^"]+)" BINARY', cue.read_text(), re.MULTILINE | re.IGNORECASE)
         if not track:

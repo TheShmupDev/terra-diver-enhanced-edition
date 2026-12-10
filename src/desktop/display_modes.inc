@@ -6,7 +6,13 @@
 #include "../session_action.h"
 #include "window_mode.h"
 #include "picture_scale.h"
+#include "output_resolution.h"
+#include "../../setup/output_resolution.h"
 #include "input_delay.h"
+#include "window_size_runtime.inc"
+#include <optional>
+
+static void refresh_output_modes();
 
 namespace terra_window {
 Mode current() {
@@ -39,8 +45,59 @@ static bool try_mode(Mode mode) {
     return false;
 }
 
+struct ShortcutOrigin {
+    Mode mode = Windowed;
+    terra_window_size::Size client;
+    bool maximized = false;
+};
+
+static std::optional<ShortcutOrigin> shortcut_origin;
+
+static void toggle_fullscreen_shortcut() {
+    const auto now = current();
+    if (now != Fullscreen) {
+        const auto prior = ShortcutOrigin{now, now == Windowed ? terra_window_size::actual_size()
+                                                              : terra_window_size::Size{},
+                                         now == Windowed && bool(SDL_GetWindowFlags(g_win) & SDL_WINDOW_MAXIMIZED)};
+        if (!try_mode(Fullscreen)) return;
+        shortcut_origin = prior;
+        terra_window_size::suppress_programmatic_size();
+    } else {
+        // A session started already in Fullscreen has no temporary prior mode.
+        const auto prior = shortcut_origin.value_or(ShortcutOrigin{});
+        if (!try_mode(prior.mode)) return;
+        shortcut_origin.reset();
+        terra_window_size::suppress_programmatic_size();
+        if (prior.mode == Windowed) {
+            using namespace terra_window_size;
+            if (prior.maximized) {
+                if (!(SDL_GetWindowFlags(g_win) & SDL_WINDOW_MAXIMIZED)) SDL_MaximizeWindow(g_win);
+                SDL_SyncWindow(g_win);
+                window_now_windowed(false);
+            } else if (valid(prior.client) && actual_size() == prior.client) {
+                window_now_windowed(false);
+            } else if (valid(prior.client) && place_window(prior.client, work_area(g_win))) {
+                window_now_windowed(false);
+            } else {
+                // If the original monitor disappeared or shrank, keep the
+                // existing window-size safety rules instead of forcing it.
+                window_now_windowed(true);
+            }
+        }
+    }
+    refresh_output_modes();
+}
+
 void select(Mode mode) {
+    const auto previous = current();
     if (!try_mode(mode)) return;
+    if (previous != mode) shortcut_origin.reset(); // A deliberate Graphics/F11 change overrides the temporary mode.
+
+    if (previous != mode) {
+        terra_window_size::suppress_programmatic_size();
+        if (mode == Windowed) terra_window_size::window_now_windowed(true);
+        refresh_output_modes();
+    }
     g_settings.set("display", "fullscreen", mode == Windowed ? "false" : "true");
     if (mode != Windowed)
         g_settings.set("display", "exclusive_fullscreen", mode == Fullscreen ? "true" : "false");
@@ -53,10 +110,8 @@ static const char* const vsync_names[] = {"Off", "On", "Adaptive"};
 static const char* const reflex_values[] = {"off", "on", "boost"};
 static const char* const reflex_names[] = {"Off", "On", "Boost"};
 extern bool terra_early_sprites, terra_preview_sprites;
-static void set_sprite_preview(bool enabled) {
-    terra_preview_sprites = enabled;
-    g_settings.set("display", "preview_sprites", enabled ? "true" : "false");
-    host_settings_save();
+static bool input_delay_on() {
+    return terra_input_delay::combined_on(terra_early_sprites, terra_preview_sprites);
 }
 static constexpr const auto& early_lag_label = terra_input_delay::label;
 static bool configured_input_delay(const Settings& settings) {
@@ -64,11 +119,16 @@ static bool configured_input_delay(const Settings& settings) {
                                             settings.get("display", "early_sprites"),
                                             settings.get("display", "arcade_early_sprites"));
 }
-static void load_gameplay_speed(const Settings& settings) {
-    using namespace terra_replay;
-    const bool configured = terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
+static bool configured_gameplay_speed(const Settings& settings) {
+    return terra_speed_setting::from_settings(settings.get("game", terra_speed_setting::key),
                                                               settings.get("game", "no_slowdown"),
                                                               settings.get("game", "enhanced_no_slowdown"));
+}
+static bool boot_no_slowdown;
+static void load_gameplay_speed(const Settings& settings) {
+    using namespace terra_replay;
+    const bool configured = configured_gameplay_speed(settings);
+    boot_no_slowdown = configured;
     if (mode == Mode::Record) tape.no_slowdown = configured;
     terra_timing::no_slowdown = mode == Mode::Play ? tape.no_slowdown : configured;
 }
@@ -93,22 +153,63 @@ static void set_early_sprites(bool enabled) {
         host_notify("Replay timing is fixed", "Change this setting before recording.");
         return;
     }
-    terra_early_sprites = enabled;
-    g_settings.set("display", terra_input_delay::key, enabled ? "true" : "false");
-    host_settings_save();
+    const auto previous = g_settings;
+    const char* choice = enabled ? "true" : "false";
+    g_settings.set("display", terra_input_delay::key, choice);
+    g_settings.set("display", terra_input_delay::preview_key, choice);
+    if (host_settings_save()) {
+        terra_early_sprites = enabled;
+        terra_preview_sprites = enabled;
+    } else {
+        g_settings = previous;
+        host_notify("Could not save Reduce input delay", "Check write access to the settings file.");
+    }
 }
 static terra_picture::Mode picture_scale;
 
 static void set_picture_filter(SDL_Texture* texture) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    if (picture_scale != terra_picture::SquarePixels && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
+    if (picture_scale != terra_picture::SquarePixels && picture_scale != terra_picture::SquarePixelsFit &&
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART)) return;
 #endif
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 }
 
-static SDL_FRect picture_rect(int width, int height, int dots, int lines, bool pal, terra_picture::Mode mode) {
-    auto [w, h] = terra_picture::size(width, height, dots, lines, pal, mode);
-    return {float((width - w) / 2), float((height - h) / 2), float(w), float(h)};
+static setup::output_resolution::Mode output_preference, active_output_resolution;
+static setup::output_resolution::DisplayModes output_display;
+static std::filesystem::path launcher_profile_home() {
+    // The launcher starts both games in the active profile, with --settings settings.ini.
+    // A standalone game may opt in via its own existing launcher.ini but must not create
+    // a second, unrelated profile just because its global fallback uses settings.ini too.
+    if (g_cfg.settings.empty() || g_settings_path.empty()) return {};
+    auto path = std::filesystem::u8path(g_settings_path);
+    if (path.filename() != "settings.ini") return {};
+    auto home = path.has_parent_path() ? path.parent_path() : std::filesystem::path(".");
+    std::error_code error;
+    if (g_cfg.settings == "settings.ini" || std::filesystem::is_regular_file(home / "launcher.ini", error))
+        return home;
+    return {};
+}
+
+static setup::output_resolution::Mode configured_output_resolution() {
+    using namespace setup::output_resolution;
+    if (const auto home = launcher_profile_home(); !home.empty()) {
+        // A saved setting wins when a restarted engine inherits an earlier environment.
+        const auto stored = setup::Preferences(home / "launcher.ini").get("display", "output_resolution", "");
+        if (!stored.empty()) return terra_output::parse_mode(stored);
+    }
+    const auto* value = SDL_getenv(env_key);
+    return terra_output::parse_mode(value ? value : "");
+}
+
+static terra_output::Picture picture_layout(int width, int height, int dots, int lines, bool pal,
+                                           terra_picture::Mode mode) {
+    // The preset sizes the picture calculations/CRT work; the physical drawable is unchanged.
+    return terra_output::picture(width, height, dots, lines, pal, mode, active_output_resolution);
+}
+
+static SDL_FRect picture_rect(const terra_output::Rect& rect) {
+    return {float(rect.x), float(rect.y), float(rect.w), float(rect.h)};
 }
 
 static int active_vsync;
@@ -132,8 +233,51 @@ static bool set_vsync(int index) {
 
 #include "crt_display.inc"
 
+static void resolve_output_choice() {
+    using namespace setup::output_resolution;
+    active_output_resolution = terra_window::current() != terra_window::Windowed &&
+                               available(output_display, output_preference) ? output_preference : native_mode;
+    crt_dirty = true; // The normal GPU and CPU paths observe the next work size.
+}
+
+static void refresh_output_modes() {
+    output_display = setup::output_resolution::modes_for_window(g_win);
+    resolve_output_choice();
+}
+
+static int output_choice() {
+    const auto at = std::find(output_display.modes.begin(), output_display.modes.end(), active_output_resolution);
+    return at == output_display.modes.end() ? 0 : int(at - output_display.modes.begin()) + 1;
+}
+
+static setup::output_resolution::Mode output_mode_at(int index) {
+    return index > 0 && size_t(index) <= output_display.modes.size() ?
+        output_display.modes[size_t(index - 1)] : setup::output_resolution::native_mode;
+}
+
+static bool set_output_choice(setup::output_resolution::Mode choice) {
+    using namespace setup::output_resolution;
+    if (!available(output_display, choice)) return false;
+    if (choice == output_preference) return true;
+    const auto home = launcher_profile_home();
+    if (!home.empty()) {
+        try { save_mode(home, choice); }
+        catch (const std::exception& error) {
+            sat_note("Output resolution could not be saved: %s", error.what());
+            host_notify("Output resolution could not be saved", "Check write access to the active profile.");
+            return false; // The render path and selection keep the previous choice.
+        }
+    }
+    output_preference = choice;
+    resolve_output_choice();
+    sat_note("Output resolution: %s%s", label(choice).c_str(), home.empty() ? " (current session only)" : "");
+    return true;
+}
+
 static void setup_display_modes() {
-    active_crt = mode_index(crt_values, g_settings.get("display", "crt_filter"));
+    output_preference = configured_output_resolution();
+    refresh_output_modes();
+    active_crt = terra_crt::from_setting(g_settings.get("display", "crt_filter"));
     picture_scale = terra_picture::from_setting(g_settings.get("display", "picture_scale"));
     terra_early_sprites = replay_lag_setting(configured_input_delay(g_settings));
     terra_preview_sprites = g_settings.flag("display", "preview_sprites");

@@ -67,34 +67,89 @@ setupControls(board.querySelector('.edition-content'));
 board.addEventListener('toggle', fitScoreTooltip, true);
 window.addEventListener('resize', fitScoreTooltip);
 
-let displayedQuery = location.search;
-let pendingRequest;
+const status = board.querySelector('.board-status');
+let displayed = new URL(location.href);
+let pending;
 
-async function switchBoard(url, pushHistory) {
-    pendingRequest?.abort();
-    if (url.search === displayedQuery) return;
+function sameBoard(a, b) {
+    return a.pathname === b.pathname && a.search === b.search;
+}
+
+function setStatus(message, fallback) {
+    status.classList.toggle('board-error', Boolean(fallback));
+    status.textContent = message;
+    if (fallback) {
+        const link = document.createElement('a');
+        link.href = fallback;
+        link.textContent = 'Open these results directly';
+        status.append(' ', link);
+    }
+}
+
+const filterParams = ['ship', 'settings', 'verification'];
+
+function copyParams(target, source, keys) {
+    for (const key of keys) {
+        target.delete(key);
+        for (const value of source.getAll(key)) target.append(key, value);
+    }
+}
+
+function formURL(form) {
+    const params = new URLSearchParams(new FormData(form));
+    const url = pending ? new URL(pending.url) : new URL(form.action);
+    if (!pending) url.search = params.toString();
+    else copyParams(url.searchParams, params, form.matches('.board-difficulty') ? ['difficulty'] : filterParams);
+    url.searchParams.delete('page');
+    return url;
+}
+
+function linkURL(link) {
+    const next = new URL(link.href);
+    if (!pending || link.matches('.board-page')) return next;
+    const url = new URL(pending.url);
+    if (link.matches('.score-mode-toggle a')) copyParams(url.searchParams, next.searchParams, ['scoring_fixes']);
+    if (link.matches('.edition-tabs a')) copyParams(url.searchParams, next.searchParams, ['edition']);
+    if (link.matches('.board-reset')) {
+        for (const key of filterParams) url.searchParams.delete(key);
+        if (link.hasAttribute('data-clear-difficulty')) url.searchParams.delete('difficulty');
+    }
+    url.searchParams.delete('page');
+    return url;
+}
+
+async function switchBoard(url, pushHistory, focusSelector) {
+    if (pending && sameBoard(pending.url, url)) return;
+    pending?.request.abort();
+    pending = null;
+    board.querySelector('.board-results').removeAttribute('aria-busy');
+    if (sameBoard(displayed, url)) {
+        setStatus('');
+        return;
+    }
+
     const request = new AbortController();
-    pendingRequest = request;
+    pending = {request, url};
+    board.querySelector('.board-results').setAttribute('aria-busy', 'true');
+    setStatus('Updating leaderboard.');
     try {
         const response = await fetch(url, {signal: request.signal});
         if (!response.ok) throw new Error('Leaderboard unavailable');
         const page = new DOMParser().parseFromString(await response.text(), 'text/html');
         const next = page.querySelector('#rankings .edition-content');
         const links = page.querySelectorAll('#rankings .edition-tabs a');
-        if (!next || links.length !== tabs.children.length) throw new Error('Missing leaderboard');
-        if (request.signal.aborted) return;
+        if (!next?.querySelector('.board-results') || links.length !== tabs.children.length) {
+            throw new Error('Missing leaderboard');
+        }
+        if (pending?.request !== request) return;
+
         const previous = board.querySelector('.edition-content');
         const active = document.activeElement;
-        const scoringFocus = active?.closest('.score-mode-toggle a');
+        const shouldRestoreFocus = active === document.body || previous.contains(active) || tabs.contains(active);
         const help = next.querySelector('.scoring-help');
         if (help) help.open = previous.querySelector('.scoring-help')?.open ?? false;
         setupControls(next);
         previous.replaceWith(next);
-        if (scoringFocus) {
-            const matchingLink = [...next.querySelectorAll('.score-mode-toggle a')]
-                .find(link => link.textContent === scoringFocus.textContent);
-            matchingLink?.focus({preventScroll: true});
-        }
         links.forEach((link, i) => {
             const tab = tabs.children[i];
             tab.setAttribute('href', link.getAttribute('href'));
@@ -102,21 +157,42 @@ async function switchBoard(url, pushHistory) {
             if (link.hasAttribute('aria-current')) tab.setAttribute('aria-current', 'page');
             else tab.removeAttribute('aria-current');
         });
-        displayedQuery = url.search;
-        if (pushHistory) history.pushState(null, '', url);
-    } catch (error) {
-        if (!request.signal.aborted) location.assign(url);
+
+        displayed = url;
+        if (pushHistory && !sameBoard(new URL(location.href), url)) history.pushState(null, '', url);
+        if (focusSelector && shouldRestoreFocus) board.querySelector(focusSelector)?.focus({preventScroll: true});
+        const rows = next.querySelectorAll('tbody tr').length;
+        setStatus(rows ? rows + (rows === 1 ? ' score shown.' : ' scores shown.') :
+            next.querySelector('.board-results h3')?.textContent || 'Leaderboard updated.');
+    } catch {
+        if (pending?.request !== request) return;
+        if (pushHistory) setStatus('Could not update the leaderboard.', url.href);
+        else location.reload();
+    } finally {
+        if (pending?.request === request) {
+            pending = null;
+            board.querySelector('.board-results').removeAttribute('aria-busy');
+        }
     }
 }
 
 board.addEventListener('click', event => {
-    const link = event.target.closest('.edition-tabs a, .score-mode-toggle a');
+    const link = event.target.closest('.edition-tabs a, .score-mode-toggle a, .board-reset, .board-page');
     if (!link || event.button !== 0 || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
     event.preventDefault();
-    if (link.hasAttribute('aria-current')) {
-        pendingRequest?.abort();
-        return;
-    }
-    switchBoard(new URL(link.href), true);
+    const dialog = link.closest('dialog');
+    if (dialog?.open) dialog.close();
+    const focus = link.closest('.score-mode-toggle') ? '.score-mode-toggle a[aria-current]' :
+        link.closest('.edition-tabs') ? '.edition-tabs a[aria-current]' :
+        link.matches('.board-reset') ? '#open-filters' : '.board-page';
+    switchBoard(linkURL(link), true, focus);
+});
+board.addEventListener('submit', event => {
+    const form = event.target.closest('.board-difficulty, .board-filters');
+    if (!form) return;
+    event.preventDefault();
+    const dialog = form.closest('dialog');
+    if (dialog?.open) dialog.close();
+    switchBoard(formURL(form), true, form.matches('.board-difficulty') ? '.board-difficulty select' : '#open-filters');
 });
 window.addEventListener('popstate', () => switchBoard(new URL(location.href), false));

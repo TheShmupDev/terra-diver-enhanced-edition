@@ -6,6 +6,7 @@
 #include <fstream>
 #include <random>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -90,20 +91,107 @@ struct Temporary {
     fs::path path;
     ~Temporary() { std::error_code ec; fs::remove_all(path, ec); }
 };
+// Both initial selection and final installation use the original strict hashes.
+using Images = std::array<Bytes, 3>;
+void require_image(const Bytes &data, size_t i) {
+    const auto &im = images[i];
+    if (data.size() != im.size || disc::sha1(data.data(), data.size()) != im.sha1)
+        throw std::runtime_error(i == 1 ? "Choose the Japanese ST-V BIOS." : "Choose the original sokyugrt arcade set.");
 }
-void arcade::Files::select(const fs::path &source) {
-    if (!fs::exists(source)) throw std::runtime_error("Location not found.");
-    auto folder = fs::is_directory(source) ? source : source.parent_path();
-    if (folder.empty()) folder = ".";
-    prepared.clear();
-    if (arcade::installed(folder)) { prepared = folder; return; }
-    bool matched = false;
-    for (const auto &item : fs::directory_iterator(folder)) {
-        auto name = lower(item.path().filename().u8string());
-        if (name == "sokyugrt.zip") { game = item.path(); matched = true; }
-        if (name == "stvbios.zip") { bios = item.path(); matched = true; }
+void read_game(const fs::path &path, Images &data, disc::Progress *progress = nullptr) {
+    Zip game(path);
+    auto program = game.chip("fpr19188.13", 0x100000);
+    auto &cart = data[0];
+    cart.reserve(images[0].size);
+    cart.resize(0x400000, 0xff);
+    for (size_t i = 0; i < program.size(); ++i) cart[2 * i + 1] = program[i];
+    std::copy(program.begin(), program.end(), cart.begin() + 0x200000);
+    std::copy(program.begin(), program.end(), cart.begin() + 0x300000);
+    constexpr const char *graphics[] = {"mpr19189.2", "mpr19190.3", "mpr19191.4", "mpr19192.5"};
+    for (int i = 0; i < 4; ++i) {
+        if (progress) check(*progress);
+        auto chip = game.chip(graphics[i], i == 3 ? 0x200000 : 0x400000);
+        swap_words(chip);
+        cart.insert(cart.end(), chip.begin(), chip.end());
     }
-    if (!matched) throw std::runtime_error("Choose sokyugrt.zip or stvbios.zip.");
+    data[2] = cabinet(program);
+}
+Bytes read_bios(const fs::path &path) {
+    Zip bios(path);
+    auto image = bios.chip("epr-20091.ic8", 0x80000);
+    swap_words(image);
+    return image;
+}
+void verify_zip(const fs::path &path, arcade::ZipKind kind) {
+    if (kind == arcade::ZipKind::Bios) {
+        require_image(read_bios(path), 1);
+    } else {
+        Images data;
+        read_game(path, data);
+        require_image(data[0], 0);
+        require_image(data[2], 2);
+    }
+}
+
+}
+static setup::media::FileStamp stamped_zip(const fs::path& path, arcade::ZipKind kind) {
+    const auto before = setup::media::stamp(path);
+    verify_zip(path, kind);
+    if (!before || setup::media::stamp(path) != before)
+        throw std::runtime_error("The ZIP changed during verification. Choose it again.");
+    return *before;
+}
+
+void arcade::Files::select(const fs::path &source, ZipKind kind) {
+    if (!fs::exists(source)) throw std::runtime_error("Location not found.");
+    const bool selected_folder = fs::is_directory(source);
+    const auto selected_name = lower(source.filename().u8string());
+    std::optional<setup::media::FileStamp> explicit_stamp;
+    if (kind == ZipKind::Bios && selected_name != "stvbios.zip")
+        throw std::runtime_error("Choose stvbios.zip (Japanese ST-V BIOS).");
+    if (kind == ZipKind::Game && selected_name != "sokyugrt.zip")
+        throw std::runtime_error("Choose sokyugrt.zip (Arcade game).");
+    if (kind != ZipKind::Auto || !selected_folder) {
+        if (!fs::is_regular_file(source) || (selected_name != "sokyugrt.zip" && selected_name != "stvbios.zip"))
+            throw std::runtime_error("Choose sokyugrt.zip (game ROM) or stvbios.zip (Japanese BIOS).");
+        kind = selected_name == "stvbios.zip" ? ZipKind::Bios : ZipKind::Game;
+        explicit_stamp = stamped_zip(source, kind);
+    } else if (arcade::installed(source)) {
+        prepared = source;
+        return;
+    }
+
+    // An explicit choice wins. Do not replace a previous selection, or even
+    // report a sibling as selected, until the sibling passes full validation.
+    auto selected = *this;
+    selected.prepared.clear();
+    if (kind == ZipKind::Bios) { selected.bios = source; selected.bios_stamp = explicit_stamp; }
+    if (kind == ZipKind::Game) { selected.game = source; selected.game_stamp = explicit_stamp; }
+    if (!selected.complete()) {
+        auto folder = selected_folder ? source : source.parent_path();
+        if (folder.empty()) folder = ".";
+        std::error_code ec;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            const auto name = lower(it->path().filename().u8string());
+            const auto sibling = name == "stvbios.zip" ? ZipKind::Bios :
+                                 name == "sokyugrt.zip" ? ZipKind::Game : ZipKind::Auto;
+            if (sibling == ZipKind::Auto) continue;
+            auto &slot = sibling == ZipKind::Bios ? selected.bios : selected.game;
+            std::error_code status;
+            if (!slot.empty() || !it->is_regular_file(status)) continue;
+            try {
+                const auto verified = stamped_zip(it->path(), sibling);
+                slot = it->path();
+                (sibling == ZipKind::Bios ? selected.bios_stamp : selected.game_stamp) = verified;
+            } catch (const std::runtime_error &) {
+                // A wrong-region, renamed or damaged sibling is not selected.
+            }
+            if (selected.complete()) break;
+        }
+    }
+    if (selected_folder && selected.game.empty() && selected.bios.empty())
+        throw std::runtime_error("No valid Arcade game or BIOS ZIP found. Keep sokyugrt.zip and stvbios.zip zipped.");
+    *this = std::move(selected);
 }
 bool arcade::installed(const fs::path &folder) {
     std::error_code ec;
@@ -111,29 +199,34 @@ bool arcade::installed(const fs::path &folder) {
         if (fs::file_size(folder / im.name, ec) != im.size || ec) return false;
     return true;
 }
+std::optional<setup::media::LibraryStamp> arcade::installed_stamp(const fs::path& library) {
+    setup::media::LibraryStamp files;
+    for (const auto& im : images) {
+        const auto s = setup::media::stamp(library / im.name);
+        if (!s || s->first != im.size) return {};
+        files.push_back(*s);
+    }
+    return files;
+}
+bool arcade::verified(const fs::path &folder) {
+    if (!installed(folder)) return false;
+    try {
+        for (size_t i = 0; i < std::size(images); ++i)
+            require_image(read_file(folder / images[i].name, images[i].size), i);
+    } catch (const std::runtime_error &) {
+        return false;
+    }
+    return true;
+}
+
 void arcade::import(const Files &src, const fs::path &dest, disc::Progress &progress) {
     std::array<Bytes, 3> data;
     if (!src.prepared.empty()) {
         for (size_t i = 0; i < data.size(); ++i) data[i] = read_file(src.prepared / images[i].name, images[i].size);
     } else {
-        Zip game(src.game), bios(src.bios);
-        auto program = game.chip("fpr19188.13", 0x100000);
-        auto &cart = data[0];
-        cart.reserve(images[0].size);
-        cart.resize(0x400000, 0xff);
-        for (size_t i = 0; i < program.size(); ++i) cart[2 * i + 1] = program[i];
-        std::copy(program.begin(), program.end(), cart.begin() + 0x200000);
-        std::copy(program.begin(), program.end(), cart.begin() + 0x300000);
-        constexpr const char *graphics[] = {"mpr19189.2", "mpr19190.3", "mpr19191.4", "mpr19192.5"};
-        for (int i = 0; i < 4; ++i) {
-            check(progress);
-            auto chip = game.chip(graphics[i], i == 3 ? 0x200000 : 0x400000);
-            swap_words(chip);
-            cart.insert(cart.end(), chip.begin(), chip.end());
-        }
-        data[1] = bios.chip("epr-20091.ic8", 0x80000);
-        swap_words(data[1]);
-        data[2] = cabinet(program);
+        read_game(src.game, data, &progress);
+        check(progress);
+        data[1] = read_bios(src.bios);
     }
     fs::create_directories(dest.parent_path());
     std::random_device rng;
@@ -143,8 +236,7 @@ void arcade::import(const Files &src, const fs::path &dest, disc::Progress &prog
     for (size_t i = 0; i < data.size(); ++i) {
         check(progress);
         const auto &im = images[i];
-        if (data[i].size() != im.size || disc::sha1(data[i].data(), data[i].size()) != im.sha1)
-            throw std::runtime_error(i == 1 ? "Choose the Japanese ST-V BIOS." : "Choose the original sokyugrt arcade set.");
+        require_image(data[i], i);
         std::ofstream file(staging / im.name, std::ios::binary);
         file.write(reinterpret_cast<const char *>(data[i].data()), data[i].size());
         file.close();

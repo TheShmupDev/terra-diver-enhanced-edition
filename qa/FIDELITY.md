@@ -2,6 +2,12 @@
 
 These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V cartridge in Beetle Saturn with their Japanese BIOSes. They measure the rendered game and guest state. Physical-console output, display latency, other difficulty settings and other controller routes remain unverified.
 
+## At a glance
+
+- **Arcade (ST-V):** Three one-credit runs on original rules, one per ship, matched the Japanese cartridge on award amounts and their timing, stage exits, the ending and the return from the credits. The Windows, macOS and Linux 0.4.24 packages reproduced the award and timing checks. Full image comparisons still found differences, including a Stage 6 laser picture appearing a refresh early on one recording. [Reference recordings and replay commands](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/7df8b6eaf4fdb912f17c44f8c71e3471bee8b42b/qa/FIDELITY.md#three-ships-from-power-on-through-the-credits-5-december-2026) · [Raw scores, timings and frame counts](https://raw.githubusercontent.com/TheShmupDev/terra-diver-enhanced-edition/9fb6a1678dfbb12f2da1a6694e22800cac75b291/qa/stock-score-replays/three-ship-clear-results.json)
+- **Sega Saturn:** Three Normal-difficulty credits matched the Japanese Rev A disc's scores, game updates and game-over timing in Stage 1. A separate steady-fire test matched scores through all six stages, but reached the ending two refreshes early. Broader moving routes diverged in scoring and timing. [Stage 1 results](saturn-credit-scores.json) · [Steady-fire results](steady-fire-scores.json) · [Moving-route comparison](#six-stage-runs-on-the-original-refresh-schedule)
+- **Scope:** These are comparisons against the original media running in Beetle Saturn. They do not establish frame-perfect rendering, physical-console input latency, or parity for every route. Optional bomb scoring fixes intentionally change the released rules and are not part of the original-scoring claim.
+
 ## Three ships from power-on through the credits, 5 December 2026
 
 The ST-V and Enhanced replay paths use the same stock arcade rules in this comparison. Each ship takes one credit through all six stages. Each edition matches JUET on all **133,472 individual awards**, including multiple awards on the same refresh. Every stage exit, the ending and the return from the credits occur on the cartridge refresh.

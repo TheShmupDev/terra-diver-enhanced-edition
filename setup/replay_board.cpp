@@ -1,7 +1,9 @@
+#include "../src/replay.h"
 #include "replay_board.h"
 #include "replay_transport.h"
 #include "preferences.h"
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <regex>
 #include <sstream>
@@ -38,7 +40,27 @@ ReplayBoard published_table(const std::string& body) {
 }
 }
 
+static ReplayBoard parse_combined_board(const std::string& body) {
+    ReplayBoard board;
+    std::istringstream lines(body);
+    std::string line;
+    if (!std::getline(lines, line) || (line != "TDS8\t0" && line != "TDS8\t1")) throw invalid_board;
+    board.more = line.back() == '1';
+    static const std::regex row(R"(([1-9][0-9]{0,9})\t([0-4])\t([01])\t([0-6])\t([0-9a-f]{32}|-)\t([A-Za-z0-9 ._-]{1,20})\t([0-9,]{1,15})\t(arcade|saturn)\t([^\t\r\n<>]{1,256}))");
+    while (std::getline(lines, line)) {
+        std::smatch m;
+        if (board.runs.size() == 100 || !std::regex_match(line,m,row)) throw invalid_board;
+        const bool pending = m[3] == "1";
+        if (pending && m[5] != "-") throw invalid_board;
+        board.runs.push_back({m[5] == "-" ? "" : m[5].str(), m[6], m[7], m[9], m[1],
+            unsigned(m[2].str()[0]-'0'), pending, unsigned(m[4].str()[0]-'0'),
+            combined_row_edition(m[8].str())});
+    }
+    return board;
+}
+
 ReplayBoard parse_replay_board(const std::string& body) {
+    if (body.compare(0, 5, "TDS8\t") == 0) return parse_combined_board(body);
     if (body.compare(0, 5, "TDS3\t") != 0 && body.compare(0, 5, "TDS4\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS7\t") != 0) return published_table(body);
     ReplayBoard board;
     std::istringstream lines(body);
@@ -83,7 +105,21 @@ ReplayBoard parse_replay_board(const std::string& body) {
     }
     return board;
 }
-static ReplayBoard read_score_file(const fs::path& cache, int difficulty) {
+static ReplayBoard parse_scoped_board(const std::string& body, int difficulty, std::string_view edition) {
+    if (edition == "all") {
+        if (body.compare(0, 5, "TDS8\t") != 0)
+            throw std::runtime_error("All editions is unavailable. Choose Arcade or Saturn.");
+        return parse_combined_board(body);
+    }
+    if (body.compare(0, 5, "TDS7\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 &&
+        body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0))
+        throw std::runtime_error("Single-credit scores are unavailable.");
+    auto board = parse_replay_board(body);
+    for (auto& run : board.runs) run.edition = setup::board_edition(edition);
+    return board;
+}
+
+static ReplayBoard read_score_file(const fs::path& cache, int difficulty, std::string_view edition) {
     constexpr size_t limit = 128 * 1024;
     std::ifstream file(cache, std::ios::binary | std::ios::ate);
     auto size = file.tellg();
@@ -91,8 +127,7 @@ static ReplayBoard read_score_file(const fs::path& cache, int difficulty) {
     std::string body(static_cast<size_t>(size), '\0');
     file.seekg(0);
     if (!file.read(body.data(), size)) throw invalid_board;
-    if (body.compare(0, 5, "TDS7\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
-    auto board = parse_replay_board(body);
+    auto board = parse_scoped_board(body, difficulty, edition);
     board.from_cache = true;
     return board;
 }
@@ -101,14 +136,14 @@ static fs::path stage_cache_path(fs::path cache) {
     cache += ".stages";
     return cache;
 }
-static ReplayBoard read_cached_board(const fs::path& cache, int difficulty) {
-    try { return read_score_file(stage_cache_path(cache), difficulty); }
-    catch (const std::exception&) { return read_score_file(cache, difficulty); }
+static ReplayBoard read_cached_board(const fs::path& cache, int difficulty, std::string_view edition) {
+    try { return read_score_file(stage_cache_path(cache), difficulty, edition); }
+    catch (const std::exception&) { return read_score_file(cache, difficulty, edition); }
 }
 
 static std::string board_cache_key(const std::string& edition, const std::string& settings,
                                     const std::string& fixes, int mask) {
-    if (edition != "arcade" && edition != "saturn") return settings;
+    if (edition != "arcade" && edition != "saturn" && edition != "all") return settings;
     if (fixes != "on" && fixes != "off" && fixes != "all" && !fixes.empty())
         throw std::invalid_argument("Invalid scoring fixes filter.");
     if (edition == "arcade" && mask > 0) return settings + "/scoring-mask-" + std::to_string(mask);
@@ -119,13 +154,12 @@ static std::string board_cache_key(const std::string& edition, const std::string
 static ReplayBoard fetch_board_page(unsigned page, const fs::path& home, const std::string& edition,
                                    const std::string& cache_key, const std::string& settings_query, int difficulty) {
     constexpr size_t limit = 128 * 1024;
-    const auto level = difficulty ? std::to_string(difficulty) : "all";
+    const auto level = (edition == "all" ? difficulty >= 0 : difficulty > 0) ? std::to_string(difficulty) : "all";
     auto cache = home / "single-credit-boards" / edition / cache_key / level / (std::to_string(page) + ".scores");
-    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=" + edition + settings_query + "&difficulty=" + level + "&page=" + std::to_string(page);
+    const auto url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=" + edition + (edition == "all" ? "&board=combined" : "") + settings_query + "&difficulty=" + level + "&page=" + std::to_string(page);
     try {
         auto body = transfer({url}, limit);
-        if (body.compare(0, 5, "TDS7\t") != 0 && body.compare(0, 5, "TDS6\t") != 0 && body.compare(0, 5, "TDS5\t") != 0 && (difficulty || body.compare(0, 5, "TDS4\t") != 0)) throw std::runtime_error("Single-credit scores are unavailable.");
-        auto board = parse_replay_board(body);
+        auto board = parse_scoped_board(body, difficulty, edition);
         try {
             fs::create_directories(cache.parent_path());
             write_settings_file(stage_cache_path(cache), body);
@@ -134,15 +168,20 @@ static ReplayBoard fetch_board_page(unsigned page, const fs::path& home, const s
         }
         return board;
     } catch (const std::exception& error) {
-        auto board = read_cached_board(cache, difficulty);
-        board.notice = std::string(error.what()) + " Showing saved scores.";
-        return board;
+        try {
+            auto board = read_cached_board(cache, difficulty, edition);
+            board.notice = std::string(error.what()) + " Showing saved scores.";
+            return board;
+        } catch (const std::exception&) {
+            if (edition == "all") throw std::runtime_error("All editions is unavailable. Choose Arcade or Saturn.");
+            throw;
+        }
     }
 }
 
 ReplayBoard fetch_replay_board(unsigned page, fs::path home, std::string edition, std::string settings, int difficulty, std::string scoring_fixes, int scoring_mask) {
     const auto cache = board_cache_key(edition, settings, scoring_fixes, scoring_mask);
-    const bool combined = edition == "arcade" || edition == "saturn";
+    const bool combined = edition == "arcade" || edition == "saturn" || edition == "all";
     const auto fixes_query = combined && !scoring_fixes.empty() ? "&scoring_fixes=" + scoring_fixes : "";
     const auto mask_query = edition == "arcade" && scoring_mask >= 0 ? "&scoring_mask=" + std::to_string(scoring_mask) : "";
     return fetch_board_page(page, home, edition, cache, "&settings=" + settings + fixes_query + mask_query, difficulty);
@@ -152,59 +191,88 @@ ReplayBoard fetch_top_ten(fs::path home, std::string edition, std::string scorin
     // Match the website's default Enhanced board, including all three scoring fixes.
     auto board = edition == "enhanced"
         ? fetch_board_page(1, home, edition, "scoring-fixes", "&settings=bonus-step&settings=bonus-cap&settings=bomb-stock", 0)
-        : fetch_replay_board(1, home, edition, "all", 0, std::move(scoring_fixes));
+        : fetch_replay_board(1, home, edition, "all", edition == "all" ? 4 : 0, std::move(scoring_fixes));
     if (board.runs.size() > 10) board.runs.resize(10);
     return board;
 }
 
-RankEstimate load_rank_estimate(const fs::path& home, const std::string& edition,
-                                const std::string& pilot, bool cached_only, int scoring_mask) {
-    if (scoring_mask < 0 || scoring_mask > 7) throw std::invalid_argument("Invalid live scoring mask.");
-    const std::string fixes = scoring_mask ? "on" : "off";
-    const int exact_mask = edition == "arcade" ? scoring_mask : -1;
-    const auto cache = board_cache_key(edition, "all", fixes, exact_mask);
+RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, int scoring_mask) {
+    if ((edition != "arcade" && edition != "saturn") || pilot.empty() || scoring_mask < 0 || scoring_mask > 7)
+        throw std::invalid_argument("Invalid live rank request.");
+    // Use the verified-only canonical board. The usual viewer includes other
+    // unverified runs (possibly this very upload), and can fall back to disk.
+    const std::string url = std::string(replay_server) + "/leaderboard?format=single-credit&levels=1&edition=" + edition +
+        "&settings=all&scoring_fixes=" + (scoring_mask ? "on" : "off") + "&difficulty=all&verification=verified&page=";
     RankEstimate result;
     auto same_pilot = [](const std::string& a, const std::string& b) {
         auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : int(c); };
         return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(),
                                                  [&](char x, char y) { return lower(x) == lower(y); });
     };
-    unsigned expected_place = 1;
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::seconds(4);
+    bool found_pilot = false;
     for (unsigned page = 1;; ++page) {
-        const auto board = cached_only
-            ? read_cached_board(home / "single-credit-boards" / edition / cache / "all" / (std::to_string(page) + ".scores"), 0)
-            : fetch_replay_board(page, home, edition, "all", 0, fixes, exact_mask);
-        result.from_cache |= board.from_cache;
+        const auto seconds = std::chrono::duration<double>(deadline - Clock::now()).count();
+        if (seconds < 0.010) throw invalid_board;
+        const auto body = transfer({"--connect-timeout", "2", "--max-time", std::to_string(seconds),
+                                    "--header", "Cache-Control: no-cache", url + std::to_string(page)}, 128 * 1024);
+        if (body.compare(0, 5, "TDS5\t") != 0) throw invalid_board;
+        const auto board = parse_replay_board(body);
         for (const auto& run : board.runs) {
-            if (run.place != std::to_string(expected_place)) throw invalid_board;
+            if (run.place != std::to_string(result.entries.size() + 1)) throw invalid_board;
             auto value = run.score;
             value.erase(std::remove(value.begin(), value.end(), ','), value.end());
             const auto points = std::stoull(value);
-            if (points > UINT32_MAX) throw invalid_board;
+            if (points > UINT32_MAX || (!result.entries.empty() && points > result.entries.back().points)) throw invalid_board;
             const bool personal = same_pilot(pilot, run.pilot);
-            // Older cached feeds omit the ship. A personal record there cannot support a ship-specific estimate.
-            if (personal && !run.ship && !run.unverified) throw invalid_board;
-            result.entries.push_back({uint32_t(points), personal ? run.ship : 0});
-            ++expected_place;
+            if (personal && found_pilot) throw invalid_board;
+            found_pilot |= personal;
+            result.entries.push_back({uint32_t(points), personal});
         }
         if (!board.more) return result;
         if (board.runs.size() != 100) throw invalid_board;
     }
 }
 
-score_notice::Notice RankEstimate::record(uint32_t points, unsigned ship) {
-    if (!ship || ship > 4)
-        return score_notice::result(points);
-    const auto best = std::find_if(entries.begin(), entries.end(), [ship](const Entry& e) { return e.personal_ship == ship; });
+score_notice::Notice RankEstimate::project(uint32_t points, unsigned ship) const {
+    if (!ship || ship > 4) return score_notice::result(points);
+    const auto best = std::find_if(entries.begin(), entries.end(), [](const Entry& e) { return e.personal; });
     const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
-    auto place = previous;
-    if (!previous || points > best->points) {
-        if (previous) entries.erase(best);
-        // Earlier submissions win ties. Other ships flown by this pilot keep their places in the comparison.
-        const auto next = std::find_if(entries.begin(), entries.end(), [points](const Entry& e) { return e.points < points; });
-        place = unsigned(next - entries.begin()) + 1;
-        entries.insert(next, {points, ship});
+    // A lower or tied score does not place: the pilot's best remains ranked.
+    if (previous && points <= best->points) return score_notice::not_personal_best(points);
+    // Earlier verified submissions win ties. Remove the old personal entry from
+    // the calculation, but don't mutate the verified snapshot with this result.
+    unsigned place = 1;
+    for (const auto& entry : entries) {
+        if (entry.points < points) break;
+        if (!entry.personal) ++place;
     }
     return score_notice::result(points, place, previous);
+}
+
+score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::string pilot, bool enhanced,
+                                     bool arcade, unsigned difficulty, int scoring_mask) {
+    auto notice = score_notice::result(points);
+    try {
+        if (ship && ship <= 4 && !pilot.empty())
+            notice = load_rank_estimate(arcade ? "arcade" : "saturn", pilot, scoring_mask).project(points, ship);
+    } catch (const std::exception&) {
+        // A transport failure or partial board is not an empty leaderboard.
+    }
+    return score_notice::with_run_details(std::move(notice), enhanced, arcade, difficulty, scoring_mask);
+}
+
+score_notice::Notice queued_rank_notice(uint32_t points, unsigned ship, std::string pilot,
+                                       fs::path replay, unsigned legacy_difficulty) {
+    try {
+        const auto run = terra_replay::read(replay);
+        const int mask = run.rules & terra_replay::saturn_fix_rules;
+        return live_rank_notice(points, ship, std::move(pilot), run.enhanced, run.arcade,
+                                run.difficulty ? run.difficulty : legacy_difficulty, mask);
+    } catch (const std::exception&) {
+        // Unsupported, missing or corrupt provenance cannot name a board.
+        return score_notice::result(points);
+    }
 }
 }

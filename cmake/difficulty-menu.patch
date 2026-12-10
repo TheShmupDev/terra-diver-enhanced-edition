@@ -1,0 +1,65 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -679,3 +679,3 @@
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY };
+ #include "stv/enhanced_options.h"
+@@ -703,2 +703,3 @@
+ static int choice_count(MenuId id) {
++    if (id == M_DIFFICULTY) return terra_difficulty::count;
+     if (id == M_SHIP) return roster::enabled ? 4 : 3;
+@@ -716,2 +717,3 @@
+     if (id == M_SATURN_MUSIC) return enhanced::music_mixes[i];
++    if (id == M_DIFFICULTY) return terra_difficulty::compact_names[i];
+     if (id == M_SECTION) return i ? "Boss" : "Stage start";
+@@ -730,2 +732,3 @@
+ static int choice_at(MenuId id) {
++    if (id == M_DIFFICULTY) return int(terra_difficulty::selected()) - 1;
+     if (id == M_SHIP) return practise_options.ship - 1;
+@@ -749,2 +752,3 @@
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_DIFFICULTY) { terra_difficulty::choose(unsigned(i + 1)); return; }
+     if (id == M_SATURN_MUSIC) { save_enhancement(id, i != 0); return; }
+@@ -802,2 +806,3 @@
+     case M_GAME_OPTIONS: return "Game settings";
++    case M_DIFFICULTY: return "Difficulty";
+     case M_LOAD_PREVIOUS: return "Load previous save";
+@@ -810,3 +815,3 @@
+     case M_SHIP: return "Ship";
+-    case M_PRACTISE_SETUP: return "Practise setup";
++    case M_PRACTISE_SETUP: return "Practice Mode";
+     case M_SECTION: return "Start at";
+@@ -844,3 +849,4 @@
+     return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO &&
+-           (pending_enhancements.any() || pending_scoring_fixes || terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
++           (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
++            terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
+ }
+@@ -888,3 +894,3 @@
+         items.push_back({M_RESUME, Control::Action});
+-        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
++        if (terra_difficulty::can_persist) items.push_back({M_DIFFICULTY, Control::Choice});
+         if (practise::phase == practise::Phase::Playing) items.push_back({M_RETRY, Control::Action});
+@@ -900,4 +906,5 @@
+         items.push_back({M_SOUND, Control::Action});
++        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
++        items.push_back({M_SCORE_BOARD, Control::Action});
+         if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
+-        items.push_back({M_SCORE_BOARD, Control::Action});
+         items.push_back({M_RESTART, Control::Action});
+@@ -1020,2 +1027,3 @@
+     case M_MASTER_VOLUME: case M_MUSIC_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: step_number(id, 1); break;
++    case M_DIFFICULTY: choose(id, choice_at(id) + 1); break;
+     case M_LOAD_PREVIOUS:
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -27,2 +27,4 @@
+ scoring_fixes = true
++arcade_difficulty = 0
++saturn_difficulty = 0
+ enhanced_saturn_music = true
+@@ -152,2 +154,3 @@
+ static const struct { const char* key; int lo, hi; } kRanges[] = {
++    {"arcade_difficulty", 0, 8}, {"saturn_difficulty", 0, 8},
+     {"music_volume", 0, 100}, {"effects_volume", 0, 100}, {"menu_volume", 0, 100},

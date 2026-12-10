@@ -11,6 +11,10 @@ static void menu_text(SDL_FRect box, const std::string& value, float size, SDL_F
     ui_text(x, box.y + box.h / 2, size, value, color, bold, align);
 }
 
+static const char* presented_menu_label(MenuId id) {
+    return id == M_LANGUAGE ? "In-game language" : menu_label(id);
+}
+
 static std::string menu_help(MenuId id) {
     switch (id) {
     case M_STAGE: return "Choose one of the six campaign stages.";
@@ -18,14 +22,36 @@ static std::string menu_help(MenuId id) {
     case M_SHIP: return "Choose the ship you will fly for this attempt.";
     case M_SATURN_MUSIC: return "Choose the in-game music mix for this edition. Restart to apply changes.";
     case M_LANGUAGE: return "Choose the language for Arcade and Sega Saturn. Restart to apply changes.";
-    case M_SCORING_FIXES: return std::string(terra_scoring::help) + " Restart to apply.";
-    case M_BONUS_STEP: return "Advance one bonus level for each extra bomb you collect.";
-    case M_BONUS_CAP: return "Keep each extra bomb pickup worth at most 32,000 points.";
-    case M_BOMB_STOCK: return "Add extra bomb pickups to your supply even when you already have seven.";
+    case M_SCORING_FIXES: return terra_scoring::configured(g_settings).legacy_partial ?
+        "Older individual settings were mixed. Using Original until you choose Fixed." :
+        std::string(terra_scoring::help) + " Restart to apply.";
     case M_MENU_MUSIC: return "Play a track from the installed Saturn disc while the game is paused.";
+    case M_SLOWDOWN: return "Original keeps the game's slowdown. None removes it during combat. Restart to apply.";
     case M_FAST_SATURN_LOADING: return "Shorten the wait when opening menus and loading stages.";
-    case M_RANK: return "Show the game’s changing difficulty in live play and replays.";
-    case M_PREVIEW_SPRITES: return "Draw supported player and weapon sprites one frame earlier.";
+    case M_DIFFICULTY: return terra_difficulty::pending_level ?
+        "Restart to apply. The current run keeps its difficulty." :
+        (roster::arcade ? "Original game difficulty. Level 4 is the default." :
+         "Level 5 is the default and matches Arcade level 4. Saturn's original Normal is level 4.");
+    case M_FPS_POSITION: return fps_conflict() ?
+        "Hidden: Rank or Next Extend uses this spot." : "Game updates per second, not the display refresh rate.";
+    case M_NEXT_EXTEND: return extend_conflict() ?
+        "Hidden: move Rank or choose another spot." : "Show the score for the next extra life. Active slots can't be shared.";
+    case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";
+    case M_HITBOXES: return "Show hitboxes and hurtboxes. Toggle during play with F10.";
+    case M_HITBOX_STYLE: return "Choose how hitboxes and hurtboxes are drawn.";
+    case M_ENEMY_BASE_POINTS: return "Show each enemy’s base point value above it.";
+    case M_ENEMY_AWARDED_POINTS: return "Show the points earned where you defeated an enemy.";
+    case M_PICKUP_POINTS: return terra_point_display::pickup_help;
+    case M_RANK: return "Show the game's changing difficulty in live play and replays.";
+    case M_RANK_UNITS: return terra_rank::units_help;
+    case M_RENDERER: return game_renderer_help();
+    case M_RESTART_SAVE_LATER:
+        return "Keep playing. The setting applies on your next game start.";
+    case M_RESTART_SAVE_NOW: return "Ends the current credit or replay and restarts this edition.";
+    case M_RESTART_CANCEL: return "Return without saving this change.";
+    case M_WINDOW_SIZE: return "Choose a client size, or resize the window with Custom.";
+    case M_OUTPUT_RESOLUTION: return "Render size only. The display or CRT signal stays unchanged.";
+    case M_EARLY_SPRITES: return terra_input_delay::help;
     case M_START_RANK: return "Starting difficulty, from 0 (lowest) to 255 (highest).";
     case M_POWER: return "Starting shot power, from 0 to 5.";
     case M_BOMBS: return "Start with up to " + std::to_string(practise::max_bombs()) + " bombs.";
@@ -46,15 +72,14 @@ static std::string menu_help(MenuId id) {
 }
 
 static bool menu_switch_on(MenuId id) {
-    if (id >= M_BONUS_STEP && id <= M_SATURN_BULLETS)
+    if (id == M_SATURN_BULLETS)
         return g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active && !enhanced::unified_arcade));
     switch (id) {
-    case M_SCORING_FIXES: return g_settings.flag("game", terra_scoring::key);
     case M_MENU_MUSIC: return g_settings.flag("audio", "menu_music");
     case M_FAST_SATURN_LOADING: return saturn_loading::enabled;
     case M_OUBU: return roster::enabled;
-    case M_PREVIEW_SPRITES: return terra_preview_sprites;
-    default: return terra_early_sprites;
+    case M_EARLY_SPRITES: return input_delay_on();
+    default: return false;
     }
 }
 
@@ -106,7 +131,10 @@ static void draw_menu() {
         edition += roster::arcade ? "   /   Arcade" : "   /   Sega Saturn";
     const float title_width = l.restart_button.w ? (l.restart_button.x - p.x) / u - 70 : width - 170;
     menu_text(box(67, 6, title_width, 18), edition, 16 * u, gold, true, UiAlign::Left);
-    const char* title = practise_screen ? "Practise setup" :
+    const std::string title = restart_choice.active() ?
+                        std::string(presented_menu_label(restart_choice.setting)) + ": " +
+                            choice_name(restart_choice.setting, restart_choice.value) :
+                        practise_screen ? "Practice Mode" :
                         settings_page ? menu_label(*settings_page) :
                         player_state::practising ? "Practise paused" : "Pause menu";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);
@@ -120,10 +148,24 @@ static void draw_menu() {
         fill(l.back_button, field);
         menu_text(l.back_button, "‹  Back", 18 * u, ink);
     }
+    for (const auto& group : l.headings) {
+        const auto& r = group.rect;
+        fill({r.x, r.y + 8 * u, 3 * u, 11 * u}, gold);
+        menu_text({r.x + 11 * u, r.y, r.w - 11 * u, r.h},
+                  terra_hud_menu::label(group.section), 16 * u, gold, true, UiAlign::Left);
+    }
     const int n = int(l.rows.size());
+    const bool hud_scroll = settings_page == M_HUD && (l.hud_first || l.hud_end < n);
+    if (hud_scroll) {
+        const auto first = std::to_string(l.hud_first + 1);
+        const auto range = l.hud_end == l.hud_first + 1 ? first : first + "-" + std::to_string(l.hud_end);
+        menu_text(box(434, 50, 220, 15), range + " of " + std::to_string(n),
+                  12 * u, muted, false, UiAlign::Right);
+    }
     g_menu_at = std::clamp(g_menu_at, 0, std::max(0, n - 1));
     for (int i = 0; i < n; ++i) {
         const auto& r = l.rows[i];
+        if (r.r.w <= 0 || r.r.h <= 0) continue;
         const bool selected = i == g_menu_at;
         if (selected) fill({r.r.x - u, r.r.y - u, r.r.w + 2 * u, r.r.h + 2 * u}, gold);
         const bool launch = r.id == M_BEGIN_STAGE;
@@ -136,11 +178,40 @@ static void draw_menu() {
         auto a = control_area(l, r);
         const float left = r.r.x + 43 * u;
         const float right = r.control == Control::Action ? r.r.x + r.r.w - 45 * u : a.x - 10 * u;
+        const int window_entry = window_size_first + i;
+        const bool window_blocked = r.id == M_WINDOW_SIZE_ROW && !window_size_option_fits(window_entry);
         const std::string name = launch ? "Launch stage " + std::to_string(practise_options.stage) +
-                                          (practise_options.boss ? " boss" : "") : menu_label(r.id);
-        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, ink, true, UiAlign::Left);
+                                          (practise_options.boss ? " boss" : "") :
+                                 r.id == M_OUTPUT_MODE_ROW ? terra_output::label(output_mode_at(output_first + i))
+                                 : r.id == M_WINDOW_SIZE_ROW ?
+                                       terra_window_size::label({window_entry, window_entry == 0 ?
+                                                                  terra_window_size::actual_size() : terra_window_size::Size{}})
+                                 : presented_menu_label(r.id);
+        menu_text({left, r.r.y, right - left, r.r.h}, name, 19 * u, window_blocked ? muted : ink, true, UiAlign::Left);
         if (r.control == Control::Action) {
-            const bool sub = r.id == M_VIDEO || r.id == M_SOUND || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
+            if (r.id == M_WINDOW_SIZE) {
+                const auto value = terra_window_size::actual_size();
+                menu_text({r.r.x + r.r.w - 235 * u, r.r.y, 186 * u, r.r.h},
+                          terra_window_size::size_label(value), 17 * u, gold, true, UiAlign::Right);
+            }
+            if (r.id == M_WINDOW_SIZE_ROW) {
+                std::string status;
+                if (window_blocked) status = "Does not fit";
+                else if (window_entry == terra_window_size::preference.multiplier)
+                    status = window_entry == 0 ||
+                           terra_window_size::client_for(terra_window_size::preference) == terra_window_size::actual_size() ?
+                           "Current" : "Saved";
+                if (!status.empty()) menu_text({r.r.x + r.r.w - 158 * u, r.r.y, 136 * u, r.r.h},
+                                                status, 16 * u, window_blocked ? muted : gold, true, UiAlign::Right);
+            }
+            if (r.id == M_OUTPUT_RESOLUTION) {
+                menu_text({r.r.x + r.r.w - 218 * u, r.r.y, 169 * u, r.r.h},
+                          terra_output::label(active_output_resolution), 17 * u, gold, true, UiAlign::Right);
+            }
+            if (r.id == M_OUTPUT_MODE_ROW && output_first + i == output_choice())
+                menu_text({r.r.x + r.r.w - 145 * u, r.r.y, 125 * u, r.r.h},
+                          "Current", 16 * u, gold, true, UiAlign::Right);
+            const bool sub = r.id == M_WINDOW_SIZE || r.id == M_OUTPUT_RESOLUTION || r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
                              r.id == M_PRACTISE_SETUP;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;
@@ -154,10 +225,12 @@ static void draw_menu() {
                 auto cell = segment(l, r, k);
                 cell.x += u;
                 cell.w -= 2 * u;
-                fill(cell, k == current ? gold : well);
+                const bool blocked = hud_conflicting_choice(r.id, k);
+                const bool active = k == current && !blocked;
+                fill(cell, active ? gold : well);
                 cell.x += 3 * u;
                 cell.w -= 6 * u;
-                menu_text(cell, choice_name(r.id, k), 16 * u, k == current ? panel : ink, k == current);
+                menu_text(cell, choice_name(r.id, k), 16 * u, active ? panel : blocked ? muted : ink, active);
             }
         } else {
             const auto* field = practise_row(r.id);
@@ -176,7 +249,25 @@ static void draw_menu() {
     }
     if (!n) return;
     const auto& row = l.rows[g_menu_at];
-    const auto help = menu_help(row.id);
+    std::string help(menu_help(row.id));
+    if (settings_page == M_WINDOW_SIZE) {
+        const int option = window_size_first + g_menu_at;
+        help = !window_size_option_fits(option) ? "This preset does not fit the current display's work area." :
+               option == 0 ? "Keep the current size. Drag the window border to resize." :
+                             "Client area in window units. Does not change desktop resolution.";
+        menu_text(box(430, 49, 222, 17), std::to_string(window_size_first + 1) + "-" +
+                  std::to_string(window_size_first + n) + " of 11", 13 * u, muted, false, UiAlign::Right);
+    }
+    if (settings_page == M_OUTPUT_RESOLUTION) {
+        const bool fallback = active_output_resolution != output_preference;
+        help = fallback ? terra_output::label(output_preference) + " unavailable here. Using Native."
+                        : "Render size only. The display or CRT signal stays unchanged.";
+        if (output_count() > output_visible_rows) {
+            menu_text(box(430, 49, 222, 17), std::to_string(output_first + 1) + "–" +
+                      std::to_string(output_first + n) + " of " + std::to_string(output_count()),
+                      13 * u, muted, false, UiAlign::Right);
+        }
+    }
     std::string keys = pad ? "D-pad / stick  ↑↓" : "↑↓ Move";
     if (row.control != Control::Action) keys += "     ←→ Change";
     else {

@@ -1,0 +1,66 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -63,4 +63,5 @@
+ static const Frame* g_last;
+ using Clock = PaceClock;
+ static Clock::time_point g_base;                // host time of virtual time 0
++static void update_game_cursor();
+ static bool g_paced;
+@@ -168,6 +169,7 @@
+     sat_note("SDL: drawing with %s", SDL_GetRendererName(g_ren));
+     ui_open(g_ren);
+     setup_display_modes();
++    update_game_cursor(); // Before first emulated field; retry when events deliver focus.
+     load_rank_display();
+     terra_collision::toggle(g_settings.flag("display", "hitboxes"));
+     load_game_language(g_settings);
+@@ -715,6 +715,7 @@
+ #include "pause_theme.h"
+ 
+ static bool g_menu_open, g_quitting;
++#include "fullscreen_cursor.inc"
+ static std::optional<MenuId> settings_page;
+ static std::bitset<std::size(enhanced::options)> pending_enhancements;
+ #include "state_shortcuts.inc"
+@@ -1184,6 +1185,8 @@
+             std::fclose(f);
+         }
+     }
++    cursor_ending = true;
++    restore_game_cursor();
+     menu_close();
+     g_quitting = true;
+     state_stop(to_saves ? "Save files was chosen in the menu" : "Quit was chosen in the menu");
+@@ -1425,6 +1428,16 @@
+ #include "online_rankings.inc"
+ 
+ static void on_event(const SDL_Event& e) {
++    observe_pause_cursor_event(e);
++    if (e.type == SDL_EVENT_QUIT ||
++        (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(g_win))) {
++        cursor_ending = true;
++        restore_game_cursor();
++    } else if ((e.type == SDL_EVENT_WINDOW_FOCUS_LOST || e.type == SDL_EVENT_WINDOW_MOUSE_LEAVE ||
++                e.type == SDL_EVENT_WINDOW_MINIMIZED || e.type == SDL_EVENT_WINDOW_HIDDEN) &&
++               e.window.windowID == SDL_GetWindowID(g_win)) {
++        restore_game_cursor();
++    }
+     if (terra_scores::handle(e)) return;
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
+@@ -1603,6 +1616,7 @@
+     SDL_Event e;
+     HostCall in("SDL_PollEvent");
+     while (SDL_PollEvent(&e)) on_event(e);
++    update_game_cursor();
+ }
+ 
+ // ---- drawing ----------------------------------------------------------------------------------
+@@ -1798,6 +1812,7 @@
+             HostCall in("SDL_PollEvent");
+             while (SDL_PollEvent(&e)) on_event(e);
+         }
++        update_game_cursor();
+         if (pause_music_available)
+             music.pump(g_settings.flag("audio", "menu_music"), terra_audio::menu_gain(
+                 g_settings.number("audio", "volume"), g_settings.number("audio", "menu_volume")));

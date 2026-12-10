@@ -1,10 +1,13 @@
 #include "release_version.h"
 // Exercise the launcher's real upload boundary without opening a network connection.
 #include "../setup/preferences.h"
+#include "../setup/leaderboard_compact.h"
 #include "../setup/replay_online.h"
+#include "../setup/replay_transport.h"
 #include "../setup/system_curl.h"
 #include "../src/replay.h"
 #include <algorithm>
+#include <deque>
 #include <iostream>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -15,12 +18,16 @@ namespace fs = std::filesystem;
 static std::vector<std::string> curl_args;
 static const char* program;
 static const char* mock_response;
+static std::deque<std::string> scripted_replies;
 
 namespace setup {
 SDL_Process *start_curl(const char *const *args, bool) {
     for (; *args; ++args) curl_args.emplace_back(*args);
-    if (!mock_response) return nullptr;
-    const char* reply[] = {program, "--mock-http", mock_response, nullptr};
+    std::string queued;
+    if (!scripted_replies.empty()) { queued=std::move(scripted_replies.front()); scripted_replies.pop_front(); }
+    const char* response=queued.empty() ? mock_response : queued.c_str();
+    if (!response) return nullptr;
+    const char* reply[] = {program, "--mock-http", response, nullptr};
     return SDL_CreateProcess(reply, true);
 }
 int curl_exit_code(SDL_Process *, int status) { return status; }
@@ -57,6 +64,75 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Explicit upload did not send the selected replay and pilot");
             }
         };
+        // Exercise native creation against a completely local, scripted transport.
+        const auto native=dir/"native-retry";
+        fs::create_directories(native);
+        const auto token_for=[](const char* code) { return std::string(code)+"\n"+std::string(64,'c')+"200"; };
+        const auto native_id=std::string(32,'d');
+        const auto reply_for=[&](const char* name) { return native_id+"\n"+name+"200"; };
+        scripted_replies={token_for("ABCD2345")}; // Request starts, but Create response is lost.
+        try {
+            setup::create_native_pilot(native,"First Native");
+            throw std::runtime_error("Loss of response claimed native success");
+        } catch (const setup::PilotCreateError& error) {
+            if (error.issue != setup::PilotCreateIssue::Connection) throw;
+        }
+        const auto receipt=[&](const fs::path& home,const char* key) {
+            return setup::Preferences(home/"pilot.ini").get(setup::native_pilot_section,key,"");
+        };
+        if (receipt(native,"code")!="ABCD2345" || receipt(native,"attempted_name")!="First Native" ||
+            fs::exists(native/"settings.ini")) throw std::runtime_error("Lost response lost its receipt or affected sharing");
+        bool rejected_changed_name=false;
+        curl_args.clear();
+        try { setup::create_native_pilot(native,"Different Native"); }
+        catch (const std::runtime_error&) { rejected_changed_name=true; }
+        if (!rejected_changed_name || !curl_args.empty()) throw std::runtime_error("Unknown result allowed a different native creation");
+        scripted_replies={reply_for("First Native")};
+        const auto created=setup::create_native_pilot(native,"First Native");
+        const auto has=[&](std::string value) { return std::find(curl_args.begin(),curl_args.end(),value)!=curl_args.end(); };
+        if (created.id!=native_id || created.code!="ABCD2345" || created.name!="First Native" || fs::exists(native/"settings.ini") ||
+            !has(std::string(setup::replay_server)+"/api/pilot/device/create") || has(std::string(setup::replay_server)+"/api/pilot/device/start") ||
+            !has("@"+(native/"pilot-devices/ABCD2345/authorization").u8string()) || !has("{\"name\":\"First Native\"}"))
+            throw std::runtime_error("Retry did not preserve the original grant or the native request contract");
+        for (const auto& arg : curl_args) if (arg.find(std::string(64,'c'))!=arg.npos || arg.find("Origin:")!=arg.npos)
+            throw std::runtime_error("Native request leaked a secret or looked like browser traffic");
+        const auto pending_legacy=dir/"legacy-inert";
+        fs::create_directories(pending_legacy);
+        setup::write_settings_file(pending_legacy/"pilot.ini","[pilot]\npending=ABCD2348\n");
+        scripted_replies={token_for("ABCD2349"),reply_for("New Native")};
+        const auto new_native=setup::create_native_pilot(pending_legacy,"New Native");
+        if (new_native.code!="ABCD2349" || new_native.id!=native_id ||
+            setup::Preferences(pending_legacy/"pilot.ini").get("pilot","pending","")!="ABCD2348" ||
+            fs::exists(pending_legacy/"settings.ini"))
+            throw std::runtime_error("Old pending link prevented isolated native creation or was changed");
+        const auto reserve=dir/"native-reserved";
+        fs::create_directories(reserve);
+        scripted_replies={token_for("ABCD2346"),"That name is reserved. Sign in to your pilot or choose another name.409"};
+        bool rejected_reserved=false;
+        try { setup::create_native_pilot(reserve,"Reserved"); }
+        catch (const std::runtime_error& error) { rejected_reserved=std::string(error.what()).find("name is taken")!=std::string::npos; }
+        if (!rejected_reserved || !receipt(reserve,"attempted_name").empty() || receipt(reserve,"code")!="ABCD2346")
+            throw std::runtime_error("Reserved name conflict didn't safely allow a fresh name without granting ownership");
+        scripted_replies={reply_for("Different Native")};
+        const auto different=setup::create_native_pilot(reserve,"Different Native");
+        if (different.code!="ABCD2346" || different.name!="Different Native" || fs::exists(reserve/"settings.ini"))
+            throw std::runtime_error("Editing a reserved name changed permission or device identity");
+        const auto expired=dir/"native-expired";
+        fs::create_directories(expired);
+        scripted_replies={token_for("ABCD2347"),"Start a new pilot creation in the launcher.401"};
+        bool rejected_expired=false;
+        try { setup::create_native_pilot(expired,"Expired Pilot"); }
+        catch (const std::runtime_error&) { rejected_expired=true; }
+        if (!rejected_expired || !receipt(expired,"code").empty() || !receipt(expired,"attempted_name").empty())
+            throw std::runtime_error("Expired grant did not reset safely");
+        const auto owner_profile=dir/"native-existing-owner";
+        fs::create_directories(owner_profile);
+        setup::write_settings_file(owner_profile/"pilot.ini","[pilot]\nid="+native_id+"\n");
+        bool rejected_existing=false;
+        curl_args.clear();
+        try { setup::create_native_pilot(owner_profile,"Not A Takeover"); }
+        catch (const std::runtime_error&) { rejected_existing=true; }
+        if (!rejected_existing || !curl_args.empty()) throw std::runtime_error("Existing pilot identity could be replaced");
         auto filtered = setup::parse_replay_board("TDS4\t0\n9\t0123456789abcdef0123456789abcdef\tPilot\t800\tToryu - Slowdown off\n");
         if (filtered.runs.size() != 1 || filtered.runs.front().place != "9" ||
             filtered.runs.front().details.find("Slowdown off") == std::string::npos)
@@ -69,6 +145,66 @@ int main(int argc, char** argv) {
         if (stage_board.runs.size() != 1 || stage_board.runs.front().stage != 6 ||
             pending_board.runs.front().stage != 0 || stage_board.runs.front().score != "1,234")
             throw std::runtime_error("Stage-aware and older leaderboard formats must both work");
+
+        using setup::BoardEdition;
+        static_assert(setup::difficulty_for_request(setup::standard_difficulty_choice,0)==4);
+        static_assert(setup::difficulty_for_request(1,0)==0);
+        static_assert(setup::difficulty_for_request(0,0)==-1);
+        static_assert(setup::transfer_difficulty_choice(5,0,2)==5);
+        static_assert(setup::transfer_difficulty_choice(5,2,0)==5);
+        static_assert(setup::transfer_difficulty_choice(4,1,2)==5);
+        static_assert(setup::transfer_difficulty_choice(1,2,0)==1);
+        static_assert(setup::transfer_difficulty_choice(8,1,0)==9);
+        static_assert(setup::transfer_difficulty_choice(9,0,2)==0); // Arcade 8 doesn't become Saturn 8.
+        static_assert(setup::transfer_difficulty_choice(1,0,1)==0); // Saturn 1 doesn't become Arcade 1.
+        static constexpr auto merged =
+            "TDS8\t1\n"
+            "1\t2\t0\t3\t0123456789abcdef0123456789abcdef\tSame pilot\t1,234\tsaturn\tDifficulty 5 - Slowdown off\n"
+            "2\t1\t0\t2\t1123456789abcdef0123456789abcdef\tSame pilot\t1,234\tarcade\tDifficulty 4 - Slowdown on\n"
+            "3\t1\t1\t0\t-\tProvisional\t600\tarcade\tDifficulty 4\n200";
+        const auto merged_home = dir / "merged";
+        mock_response = merged;
+        curl_args.clear();
+        const auto standard = setup::fetch_top_ten(merged_home, "all", "on");
+        if (curl_args.back().find("&edition=all&board=combined&settings=all&scoring_fixes=on&difficulty=4&page=1")==std::string::npos ||
+            standard.runs.size()!=3 || !standard.more ||
+            standard.runs[0].edition!=BoardEdition::Saturn || standard.runs[1].edition!=BoardEdition::Arcade ||
+            standard.runs[0].id==standard.runs[1].id || !standard.runs[2].unverified || !standard.runs[2].id.empty())
+            throw std::runtime_error("Combined standard board lost wire contract or stable row identity");
+        auto reject_combined = [&](int difficulty) {
+            try { setup::fetch_replay_board(1,merged_home,"all","all",difficulty,"off"); }
+            catch (const std::runtime_error& e) {
+                if (std::string(e.what()).find("All editions is unavailable")!=std::string::npos) return;
+            }
+            throw std::runtime_error("All accepted an unsupported/incorrect edition payload");
+        };
+        mock_response = "TDS7\t0\n200";
+        reject_combined(-1);
+        mock_response = "TDS8\t0\n1\t2\t0\t3\t0123456789abcdef0123456789abcdef\tSame pilot\t1,234\tunknown\tDifficulty 5\n200";
+        reject_combined(0);
+        mock_response = merged;
+        setup::fetch_replay_board(2,merged_home,"all","no-slowdown",0,"off");
+        if (curl_args.back().find("difficulty=0&page=2")==std::string::npos)
+            throw std::runtime_error("Saturn-only low bucket was changed into Any");
+        setup::fetch_replay_board(1,merged_home,"all","all",-1,"off");
+        if (curl_args.back().find("difficulty=all&page=1")==std::string::npos)
+            throw std::runtime_error("Explicit Any was changed into Standard");
+        mock_response = nullptr;
+        if (!setup::fetch_top_ten(merged_home,"all","on").from_cache)
+            throw std::runtime_error("Lost last genuine merged board cache");
+        std::vector<setup::CompactScore> rows;
+        const std::string compact = "TDC7\n1234\t2\t0\t1\t5\t0\t3\t0\t0123456789abcdef0123456789abcdef\tsaturn\tSame pilot\n"
+                                    "1234\t1\t1\t2\t4\t0\t2\t0\t1123456789abcdef0123456789abcdef\tarcade\tSame pilot\n"
+                                    "600\t1\t1\t3\t4\t1\t0\t0\t-\tarcade\tProvisional\n";
+        if (!setup::read_compact_board(compact, rows,0) || rows.size()!=3 ||
+            rows[0].edition!=BoardEdition::Saturn || rows[0].level!=5 ||
+            rows[1].edition!=BoardEdition::Arcade || rows[1].level!=4 ||
+            rows[0].replay==rows[1].replay || !rows[2].replay.empty() || !rows[2].pending ||
+            setup::read_compact_board("TDC6\n",rows,0) || rows.size()!=3)
+            throw std::runtime_error("In-game merged board lost raw levels/stable replay identity or allowed old-format substitution");
+        if (!setup::read_compact_board("TDC6\n1234\t2\t0\t1\t5\t0\t3\t0\t0123456789abcdef0123456789abcdef\tPilot\n",rows,2) ||
+            rows.size()!=1 || rows.front().edition!=BoardEdition::Saturn)
+            throw std::runtime_error("Legacy Saturn direct board no longer supplies correct replay edition");
         std::string scores = "TDS6\t0\n";
         for (int rank = 1; rank <= 12; ++rank)
             scores += std::to_string(rank) + "\t1\t0\t0123456789abcdef0123456789abcdef\tPilot " +
@@ -102,11 +238,21 @@ int main(int argc, char** argv) {
                 setup::fetch_top_ten(dir, edition, "on").runs.front().score != "800")
                 throw std::runtime_error("Fixed and stock cached scores were mixed");
         }
-        mock_response = fixed;
-        const auto partial = setup::load_rank_estimate(dir, "arcade", "pilot", false, 3);
-        if (partial.entries.size() != 1 || partial.entries.front().points != 800 ||
-            curl_args.back().find("&scoring_fixes=on&scoring_mask=3") == std::string::npos)
-            throw std::runtime_error("Arcade rank estimation did not request the exact active scoring mask");
+        // Every credit checks the complete canonical verified category, not
+        // the visible page, a ship/difficulty filter or an exact legacy mask.
+        for (const std::string edition : {"arcade", "saturn"}) {
+            for (const int mask : {0, 3, 7}) {
+                mock_response = "TDS5\t0\n1\t2\t0123456789abcdef0123456789abcdef\tPilot\t800\tShiden\n200";
+                const auto estimate = setup::load_rank_estimate(edition, "pilot", mask);
+                const auto path = curl_args.back();
+                if (estimate.entries.size() != 1 || estimate.entries.front().points != 800 ||
+                    path.find("&edition=" + edition + "&settings=all&scoring_fixes=" +
+                              (mask ? "on" : "off") + "&difficulty=all&verification=verified&page=1") == std::string::npos ||
+                    path.find("scoring_mask=") != std::string::npos || path.find("pending=1") != std::string::npos ||
+                    std::find(curl_args.begin(), curl_args.end(), "Cache-Control: no-cache") == curl_args.end())
+                    throw std::runtime_error("Projection did not load the complete live verified scoring category");
+            }
+        }
         mock_response = nullptr;
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);
@@ -147,7 +293,7 @@ int main(int argc, char** argv) {
         const std::string token(64, 'e');
         const auto pairing = "ABCDEFGH\n" + token + "200";
         mock_response = pairing.c_str();
-        const auto link = setup::begin_pilot_link(dir);
+        const auto link = setup::start_pilot_device(dir);
         if (link.code != "ABCDEFGH") throw std::runtime_error("Missing launcher code");
         mock_response = "pending200";
         if (!setup::check_pilot_link(dir, link.code).id.empty()) throw std::runtime_error("Unapproved device linked");
@@ -234,6 +380,8 @@ int main(int argc, char** argv) {
         auto pending = fs::directory_iterator(score_queue)->path() / "run.tdr";
         if (new_local_difficulty != 7 || reported_difficulty(pending) != 7 || new_local_score != 1234 || reported_score(pending) != 1234 || new_local_ship != 1 || reported_ship(pending) != 1 || recorded_version(pending) != "0.4.1")
             throw std::runtime_error("Missing pre-upload score at the end of a credit");
+        if (!new_local_arcade || new_local_enhanced || new_local_rules)
+            throw std::runtime_error("Live toast metadata was not snapshotted from the recorded run");
         if (read(pending).fields != 7) throw std::runtime_error("Final death did not queue the finished credit");
         tape.fields = 9;
         finish_recording();
@@ -258,13 +406,12 @@ int main(int argc, char** argv) {
         if (fs::exists(dir / "score-receipts"))
             throw std::runtime_error("Upload queued a second leaderboard notification");
         using score_notice::Icon;
-        mock_response = "TDS6\t0\n"
-            "1\t2\t0\t11111111111111111111111111111111\tPILOT\t5,000\tShiden\n"
-            "2\t1\t0\t22222222222222222222222222222222\tRival\t4,000\tToryu\n"
-            "3\t1\t0\t33333333333333333333333333333333\tOther\t3,000\tToryu\n"
-            "4\t2\t0\t44444444444444444444444444444444\tOther\t2,000\tShiden\n"
-            "5\t1\t0\t55555555555555555555555555555555\tPilot\t1,500\tToryu\n200";
-        auto estimate = setup::load_rank_estimate(dir, "stv", "pilot");
+        mock_response = "TDS5\t0\n"
+            "1\t2\t11111111111111111111111111111111\tRival\t5,000\tShiden\n"
+            "2\t1\t22222222222222222222222222222222\tOther\t4,000\tToryu\n"
+            "3\t1\t33333333333333333333333333333333\tPILOT\t3,000\tToryu\n"
+            "4\t2\t44444444444444444444444444444444\tFourth\t2,000\tShiden\n200";
+        const auto estimate = setup::load_rank_estimate("arcade", "pilot");
         auto check_card = [](score_notice::Notice notice, std::string_view score, std::string_view rank,
                              std::string_view movement, Icon icon) {
             const auto received = score_notice::decode(score_notice::encode(notice));
@@ -273,23 +420,89 @@ int main(int argc, char** argv) {
                 card.rank != rank || card.details != movement)
                 throw std::runtime_error("Incorrect leaderboard result: " + received.text);
         };
-        check_card(estimate.record(4000, 1), "4,000", "#3", "Up 2 places", Icon::Gain);
-        check_card(estimate.record(3000, 1), "3,000", "#3", "0 places gained", Icon::Place);
-        check_card(estimate.record(6000, 1), "6,000", "#1", "Up 2 places", Icon::Gain);
-        check_card(estimate.record(4500, 3), "4,500", "#3", "First entry for this ship", Icon::Place);
-        check_card(estimate.record(5500, 3), "5,500", "#2", "Up 1 place", Icon::Gain);
-        check_card(estimate.record(5100, 2), "5,100", "#3", "0 places gained", Icon::Place);
-        check_card(estimate.record(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+        // A tied rival stays ahead, and lower/equal scores flown by any ship
+        // do not inherit this player's existing place.
+        check_card(estimate.project(4000, 1), "4,000", "#3", "Projected if verified", Icon::Place);
+        check_card(estimate.project(3000, 2), "3,000", "No new rank", "Personal best stays ranked", Icon::Place);
+        check_card(estimate.project(1000, 3), "1,000", "No new rank", "Personal best stays ranked", Icon::Place);
+        check_card(estimate.project(6000, 4), "6,000", "#1", "Projected if verified · Up 2 places", Icon::Gain);
+        check_card(estimate.project(4500, 3), "4,500", "#2", "Projected if verified · Up 1 place", Icon::Gain);
+        check_card(estimate.project(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+
+        check_card(setup::live_rank_notice(3500, 2, "new pilot", false, true, 4, 0),
+                   "3,500", "#3", "Projected if verified", Icon::Place);
+        mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tPILOT\t5,000\tToryu\n200";
+        check_card(setup::live_rank_notice(3500, 4, "pilot", false, true, 4, 0),
+                   "3,500", "No new rank", "Personal best stays ranked", Icon::Place);
+        mock_response = "TDS5\t0\n200"; // Truly empty, not unreachable.
+        check_card(setup::live_rank_notice(3500, 1, "pilot", false, false, 4, 0),
+                   "3,500", "#1", "Projected if verified", Icon::Place);
+        // Old viewer cache exists above; failures cannot fabricate a rank.
+        for (const char* response : {static_cast<const char*>(nullptr), "TDS7\t0\n200", "TDS5\t1\n200",
+                                     "TDS5\t0\n2\t1\t11111111111111111111111111111111\tRival\t500\tToryu\n200"}) {
+            mock_response = response;
+            check_card(setup::live_rank_notice(3500, 1, "pilot", false, true, 4, 0),
+                       "3,500", "Unavailable", "", Icon::Place);
+        }
         auto check_subtitle = [](const score_notice::Notice& notice, std::string_view expected) {
             const auto message = score_notice::decode(score_notice::encode(notice));
             if (score_notice::present(message.icon, message.text).subtitle != expected)
                 throw std::runtime_error("Lost edition or difficulty from toast");
         };
-        check_subtitle(score_notice::with_run_details(estimate.record(3500, 1), true, true, 7), "Enhanced Edition · Difficulty 7");
+        check_subtitle(score_notice::with_run_details(estimate.project(3500, 1), true, true, 7), "Enhanced Edition · Difficulty 7");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4), "ST-V Arcade · Difficulty 4");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 5), "Sega Saturn · Difficulty 5");
         check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 0), "Sega Saturn");
         check_subtitle(score_notice::result(3500), {});
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4, 0),
+                       "ST-V Arcade · Difficulty 4 · Original scoring");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 4, 7),
+                       "Sega Saturn · Difficulty 4 · Fixed scoring");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), true, true, 4, 3),
+                       "Enhanced Edition · Difficulty 4 · Partial fixes");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, false, 4, 3),
+                       "Sega Saturn · Difficulty 4");
+        check_subtitle(score_notice::with_run_details(score_notice::result(3500), false, true, 4, 8),
+                       "ST-V Arcade · Difficulty 4");
+        auto localized = score_notice::with_run_details(score_notice::result(3500), true, true, 4, 3);
+        score_notice::localize_scoring_label(localized);
+        check_subtitle(localized, "Enhanced Edition · Difficulty 4 · 一部修正");
+
+        mock_response = "TDS5\t0\n200";
+        auto queued = [&](Tape recording, const char* expected, const char* fixes) {
+            recording.fields = 60;
+            const auto path = dir / "queued-mode.tdr";
+            terra_replay::write(path, recording);
+            curl_args.clear();
+            const auto notice = setup::queued_rank_notice(3500, 1, "pilot", path, 6);
+            check_subtitle(notice, expected);
+            check_card(notice, "3,500", "#1", "Projected if verified", Icon::Place);
+            if (!std::any_of(curl_args.begin(),curl_args.end(),[&](const auto& arg) {
+                return arg.find(std::string("&scoring_fixes=") + fixes + "&") != std::string::npos;
+            })) throw std::runtime_error("Queued score queried the wrong verified board");
+        };
+        Tape past;
+        past.arcade = true;
+        queued(past,"ST-V Arcade · Difficulty 6 · Original scoring","off"); // minimal 14-byte v1
+        past.enhanced = true; past.rules = BonusCap | SaturnMusic;
+        queued(past,"Enhanced Edition · Difficulty 6 · Partial fixes","on"); // v2
+        past.enhanced = false; past.rules = SaturnBullets;
+        queued(past,"ST-V Arcade · Difficulty 6 · Original scoring","off"); // v3, visual extras only
+        past = Tape{}; past.rules = saturn_fix_rules;
+        queued(past,"Sega Saturn · Difficulty 6 · Fixed scoring","on"); // v4
+        past.difficulty = 5;
+        tape.rules = 0; // Current run/settings must not affect queued projection.
+        queued(past,"Sega Saturn · Difficulty 5 · Fixed scoring","on"); // v5
+        past.rules = 0; tape.rules = saturn_fix_rules;
+        queued(past,"Sega Saturn · Difficulty 5 · Original scoring","off");
+        past.arcade = true; past.enhanced = true; past.rules = saturn_fix_rules | SaturnMusic;
+        queued(past,"Enhanced Edition · Difficulty 5 · Fixed scoring","on");
+        curl_args.clear();
+        const auto bad = setup::queued_rank_notice(3500, 1, "pilot", dir / "missing.tdr", 6);
+        check_subtitle(bad, {});
+        if (!curl_args.empty()) throw std::runtime_error("Unknown replay provenance reached a board");
+        tape.rules = 0;
+
         observe_score(10, 0x0702, 0, 0, 0x0800);
         observe_score(11, 0x0a02, 0, 1, 0);
         observe_score(12, 0x0602, 567, 1, 0x0400);

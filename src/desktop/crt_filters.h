@@ -3,7 +3,7 @@
 #include <memory>
 
 namespace crt {
-enum class Mode { Lottes, Royale };
+enum class Mode { Lottes, Royale, LottesLite };
 
 class Filter {
   public:

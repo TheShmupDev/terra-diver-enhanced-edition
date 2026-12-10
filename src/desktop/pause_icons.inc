@@ -32,14 +32,16 @@ static const Sprite& sprite(MenuId id) {
     static constexpr Sprite star    = "...#..." "...#..." "#######" ".#####." "..###.." ".##.##." ".#...#.";
     switch (id) {
     case M_RESUME: case M_BEGIN_STAGE: return play;
-    case M_PRACTISE_SETUP: case M_SECTION: case M_RANK_LOCATION: return target;
+    case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS:
+    case M_PRACTISE_SETUP: case M_SECTION: case M_RANK_LOCATION: case M_RANK_UNITS:
+    case M_HITBOXES: case M_HITBOX_STYLE: return target;
     case M_SLOT: return slot;
     case M_LOAD_POINT: return load;
     case M_SAVE_POINT: return save;
     case M_LOAD_PREVIOUS: return history;
     case M_CONTROLS: return pad;
     case M_GAME_OPTIONS: return sliders;
-    case M_VIDEO: case M_WINDOW_MODE: return screen;
+    case M_VIDEO: case M_WINDOW_MODE: case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return screen;
     case M_SAVES: return folder;
     case M_SCORE_BOARD: return podium;
     case M_RESTART: case M_RETRY: case M_VSYNC: return restart;
@@ -47,16 +49,16 @@ static const Sprite& sprite(MenuId id) {
     case M_STAGE: return flag;
     case M_SHIP: case M_LIVES: case M_OUBU: return ship;
     case M_AFTER_SECTION: return arrow;
-    case M_START_RANK: case M_RANK: return chart;
+    case M_START_RANK: case M_RANK: case M_HUD: case M_DIFFICULTY: case M_FPS_POSITION: return chart;
     case M_POWER: case M_REFLEX: case M_SATURN_BULLETS: return bolt;
     case M_BOMBS: case M_BOMB_STOCK: return bomb;
-    case M_BONUS_STEP: case M_BONUS_CAP: return star;
+    case M_BONUS_STEP: case M_BONUS_CAP: case M_NEXT_EXTEND: return star;
     case M_CANCEL_WAIT: return stop;
     case M_LANGUAGE: return globe;
     case M_MENU_MUSIC: case M_SATURN_MUSIC: case M_MUSIC_VOLUME: return note;
     case M_SOUND: case M_MASTER_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return speaker;
     case M_CRT: return filter;
-    case M_PICTURE_SCALE: return scale;
+    case M_RENDERER: case M_PICTURE_SCALE: case M_OUTPUT_RESOLUTION: case M_OUTPUT_MODE_ROW: return scale;
     case M_SCORING_FIXES: return bomb;
     case M_FAST_SATURN_LOADING: case M_EARLY_SPRITES: case M_PREVIEW_SPRITES: return fast;
     }

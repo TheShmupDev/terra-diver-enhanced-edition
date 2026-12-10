@@ -1,6 +1,10 @@
 #include "release_version.h"
 #include "wizard.h"
+#include "../src/desktop/crt_modes.h"
 #include "oubu.h"
+#ifdef _WIN32
+#include "renderer_preference.h"
+#endif
 #include <fstream>
 #include <vector>
 #include <algorithm>
@@ -32,28 +36,62 @@ Paths setup_paths() {
 void Wizard::refresh_games() {
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
+    if (!has_arcade) {
+        arcade_verified = false;
+        arcade_badge_stamp.reset();
+    }
     has_oubu = ps_disc::installed(files.home / "ps1-oubu");
+}
+
+namespace {
+constexpr const char* last_play_key = "last_play_edition";
+
+std::optional<Game> remembered_play_edition(const Preferences& launcher) {
+    const auto edition = launcher.get("interface", last_play_key, "");
+    if (edition == "arcade") return Game::Arcade;
+    if (edition == "saturn") return Game::Saturn;
+    return std::nullopt;
+}
+}
+
+void Wizard::sync_play_edition() {
+    if (play_edition_chosen) return;
+    if ((last_play_edition == Game::Arcade && has_arcade) ||
+        (last_play_edition == Game::Saturn && has_saturn)) play_edition = last_play_edition;
+    else if (has_arcade) play_edition = Game::Arcade;
+    else if (has_saturn) play_edition = Game::Saturn;
+    else play_edition.reset();
 }
 
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
-    reduce_input_delay = terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
+    const bool early = terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
                                                 preferences.get("display", "early_sprites", ""),
                                                 preferences.get("display", "arcade_early_sprites", ""));
-    preview_sprites = preferences.get("display", "preview_sprites", "true") == "true";
+    reduce_input_delay = terra_input_delay::combined_on(early,
+        preferences.get("display", terra_input_delay::preview_key, "true") == "true");
+    input_delay_edited = false;
     rank_location = terra_rank::from_setting(preferences.get("display", "rank_hud_location", ""));
+    rank_units = int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, "")));
     picture_scale = terra_picture::from_setting(preferences.get("display", "picture_scale", "tv"));
+    output_size = output_resolution::load_mode(files.home);
+#ifdef _WIN32
+    renderer = renderer_preference::load(files.home);
+#endif
     for (int i = 0; i < 3; ++i) {
         if (preferences.get("display", "vsync", "off") == sync_ids[i])
             vsync = i;
         if (preferences.get("display", "reflex", "off") == reflex_ids[i])
             reflex = i;
     }
-    for (int i = 0; i < 3; ++i)
-        if (preferences.get("display", "crt_filter", "off") == crt_ids[i])
-            crt = i;
+    crt = terra_crt::from_setting(preferences.get("display", "crt_filter", "off"));
     rank = int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", "")));
+    next_extend_edited = false;
+    refresh_next_extend_choice();
+    fps_position = terra_fps::configured(preferences.get("display", terra_fps::key, ""));
+    credits_position = terra_extend::configured(preferences.get("display", terra_hud::credits_key, ""), terra_hud::default_credits);
+    player2_prompt_position = terra_hud::p2_position(preferences.get("display", terra_hud::p2_key, ""));
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
         int level;
@@ -69,15 +107,17 @@ void Wizard::load_choices() {
 Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     : window(setup_window), files(std::move(paths)), update(files.home, files.font.parent_path()), preferences(files.home / "settings.ini"),
       pilot_profile(files.home / "pilot.ini"), page(Page::Files) {
+    const Preferences launcher(files.home / "launcher.ini");
+    launcher_japanese = launcher.get("interface", "language", "en") == "ja";
+    last_play_edition = remembered_play_edition(launcher);
     refresh_games();
-    const auto state = preferences.get("setup", "downloads", "");
-    include_ps1 = preferences.get("setup", "include_ps1", "false") == "true";
-    const bool interrupted = state == "active" && (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
-    show_page((!has_saturn && !has_arcade) || interrupted ? Page::Files : Page::Ready);
+    sync_play_edition();
+    show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
     load_choices();
-    pairing_code = pilot_profile.get("pilot", "pending", "");
     try {
-        preferences.initialize_leaderboard_defaults();
+        auto next = preferences;
+        next.initialize_leaderboard_defaults();
+        preferences = std::move(next);
     } catch (const std::exception& e) {
         score_settings_error = e.what();
     }
@@ -91,6 +131,8 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
 }
 
 Wizard::~Wizard() {
+    cancel_saturn_badge_check();
+    if (saturn_badge_check.valid()) saturn_badge_check.wait();
     if (score_upload.valid()) score_upload.wait();
     std::error_code ignored_notice;
     fs::remove(game_notice_file, ignored_notice);
@@ -130,14 +172,16 @@ void Wizard::use_controller(SDL_JoystickID id) {
 void Wizard::show_page(Page next_page) {
     if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
         return_page = page;
+    if (page == Page::Files && next_page != Page::Files) cancel_saturn_badge_check();
     page = next_page;
     feedback.clear();
     error_message.clear();
-    if (page == Page::Graphics || page == Page::Sound) {
+    if (page == Page::Graphics || page == Page::Sound || page == Page::Hud) {
         preferences = Preferences(files.home / "settings.ini");
         load_choices();
     }
     if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
+    if (page == Page::Files) files_badges_checked = 0;
     if (page == Page::Leaderboards) refresh_top_ten();
     if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
     focus_content = true;
@@ -175,25 +219,63 @@ void Wizard::test_audio() {
         feedback = volume ? "Playing test sound." : "Turn up the volume to hear the test.";
 }
 
+void Wizard::refresh_next_extend_choice() {
+    if (next_extend_edited) return;
+    next_extend_position = terra_extend::position_from_setting(
+        preferences.get("display", terra_extend::position_key, ""),
+        preferences.get("display", "next_extend", "false") == "true", terra_rank::Display(rank),
+        terra_rank::Location(rank_location));
+}
+
 bool Wizard::save_options() {
     if (page == Page::Graphics) {
         preferences.set("display", "vsync", sync_ids[vsync]);
-        preferences.set("display", "crt_filter", crt_ids[crt]);
-        // The game and launcher share this file. Only write HUD choices edited on this page.
-        if (int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", ""))) != rank)
-            preferences.set("display", "rank_hud", terra_rank::displays[rank]);
-        if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
-            preferences.set("display", "rank_hud_location", terra_rank::locations[rank_location]);
+        preferences.set("display", "crt_filter", terra_crt::keys[crt]);
         preferences.set("display", "reflex", reflex_ids[reflex]);
-        if (reduce_input_delay != terra_input_delay::from_settings(preferences.get("display", terra_input_delay::key, ""),
-                                                                  preferences.get("display", "early_sprites", ""),
-                                                                  preferences.get("display", "arcade_early_sprites", "")))
-            preferences.set("display", terra_input_delay::key, reduce_input_delay ? "true" : "false");
-        preferences.set("display", "preview_sprites", preview_sprites ? "true" : "false");
+        // Do not overwrite separate choices in older profiles until the player uses the switch.
+        if (input_delay_edited) {
+            const char* choice = reduce_input_delay ? "true" : "false";
+            preferences.set("display", terra_input_delay::key, choice);
+            preferences.set("display", terra_input_delay::preview_key, choice);
+        }
         preferences.set("display", "picture_scale", terra_picture::values[picture_scale]);
         preferences.set("display", "fullscreen", window_mode == terra_window::Windowed ? "false" : "true");
         if (window_mode != terra_window::Windowed)
             preferences.set("display", "exclusive_fullscreen", window_mode == terra_window::Fullscreen ? "true" : "false");
+    } else if (page == Page::Hud) {
+        // No writes for simply viewing the HUD tab, including legacy defaults or conflict fallback.
+        auto updated = preferences;
+        bool edited = false;
+        auto set = [&](const char* key, const char* value) {
+            updated.set("display", key, value);
+            edited = true;
+        };
+        if (int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", ""))) != rank)
+            set("rank_hud", terra_rank::displays[rank]);
+        if (terra_rank::from_setting(preferences.get("display", "rank_hud_location", "")) != rank_location)
+            set("rank_hud_location", terra_rank::locations[rank_location]);
+        if (int(terra_rank::units_from_setting(preferences.get("display", terra_rank::units_key, ""))) != rank_units)
+            set(terra_rank::units_key, terra_rank::units_values[rank_units]);
+        if (next_extend_edited) {
+            set(terra_extend::position_key, terra_extend::position_values[int(next_extend_position)]);
+            set("next_extend", next_extend_position == terra_extend::Position::Off ? "false" : "true");
+        }
+        if (terra_fps::configured(preferences.get("display", terra_fps::key, "")) != fps_position)
+            set(terra_fps::key, terra_fps::values[int(fps_position)]);
+        if (terra_extend::configured(preferences.get("display", terra_hud::credits_key, ""), terra_hud::default_credits) != credits_position)
+            set(terra_hud::credits_key, terra_extend::position_values[int(credits_position)]);
+        if (terra_hud::p2_position(preferences.get("display", terra_hud::p2_key, "")) != player2_prompt_position)
+            set(terra_hud::p2_key, terra_extend::position_values[int(player2_prompt_position)]);
+        if (!edited) return true;
+        try {
+            updated.save();
+            preferences = std::move(updated);
+            next_extend_edited = false;
+            return true;
+        } catch (const std::exception &e) {
+            error_message = e.what();
+            return false;
+        }
     } else if (page == Page::Sound) {
         preferences.set("audio", terra_audio::master.key, std::to_string(volume));
         for (int i = 0; i < terra_audio::Count; ++i)
@@ -203,6 +285,7 @@ bool Wizard::save_options() {
     }
     try {
         preferences.save();
+        if (page == Page::Graphics) input_delay_edited = false;
         return true;
     } catch (const std::exception &e) {
         error_message = e.what();
@@ -230,7 +313,7 @@ bool Wizard::poll_running_game() {
     submit_score = preferences.online_enabled("score_uploads");
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
-    Page destination = active_replay.empty() ? (quick_install ? Page::Files : Page::Ready) : Page::Replays;
+    Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
     if (!active_replay.empty() && (page == Page::OnlineReplays || page == Page::Leaderboards)) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {
@@ -246,8 +329,14 @@ bool Wizard::poll_running_game() {
         active_replay.clear();
     }
     if (exit_code != 0) {
-        error_message = "Game closed unexpectedly. Open saves & logs on the Files tab.";
-        std::ifstream log(files.home / "last-game.log");
+        const auto log_path = files.home / "last-game.log";
+        error_message = tr("Game closed unexpectedly. Log: ", "ゲームが予期せず終了しました。ログ：") + log_path.u8string();
+#ifdef _WIN32
+        if (renderer_preference::driver(renderer))
+            error_message = tr("Game closed unexpectedly. Try Auto in Graphics. Log: ",
+                               "ゲームが予期せず終了しました。画面設定で自動をお試しください。ログ：") + log_path.u8string();
+#endif
+        std::ifstream log(log_path);
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
     }
@@ -256,11 +345,12 @@ bool Wizard::poll_running_game() {
 }
 
 void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record, bool enhanced) {
+    cancel_saturn_badge_check();
     refresh_games();
     const bool arcade = edition == Game::Arcade;
     if (!(arcade ? has_arcade : has_saturn)) {
         show_page(Page::Files);
-        error_message = "Game files missing. Run setup again.";
+        error_message = tr("Game files missing. Run setup again.", "ゲームデータがありません。もう一度取り込んでください。");
         return;
     }
     if (ship) {
@@ -279,7 +369,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (arcade)
         game.replace_filename("TerraDiverSTV" + game.extension().string());
     if (!fs::is_regular_file(game)) {
-        error_message = "Game program missing. Reinstall Terra Diver Enhanced Edition.";
+        error_message = tr("Game program missing. Reinstall Terra Diver Enhanced Edition.", "ゲーム本体が見つかりません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
     }
     std::string engine = fs::absolute(game).lexically_normal().u8string(), cwd = files.home.u8string();
@@ -325,18 +415,45 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     }
     game_notice_file = files.home / ("score-toast-" + std::to_string(SDL_GetPerformanceCounter()) + ".txt");
     auto environment = SDL_CreateEnvironment(true);
-    if (environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
-            game_notice_file.filename().string().c_str(), true))
-        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    const bool toast_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
+            game_notice_file.filename().string().c_str(), true);
     if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
-    game_process = SDL_CreateProcessWithProperties(props);
+    // Only fullscreen uses the saved render cap. A windowed launch keeps the
+    // saved fullscreen choice for later and uses the window's native drawable.
+    const auto launch_output = window_mode == terra_window::Windowed ? output_resolution::native_mode : output_size;
+    const bool output_selected = output_resolution::use_child_mode_environment(environment, launch_output);
+    const bool output_set = output_resolution::configure_child_mode(environment, launch_output);
+    const bool attach_environment = toast_set || (output_selected && output_set);
+    const bool environment_attached = attach_environment &&
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
+    const bool output_ready = !output_selected || (output_set && environment_attached);
+    if (output_ready) game_process = SDL_CreateProcessWithProperties(props);
     if (environment) SDL_DestroyEnvironment(environment);
     SDL_DestroyProperties(props);
     if (log)
         SDL_CloseIO(log);
     if (!game_process) {
-        error_message = "Cannot start the game. Reinstall Terra Diver Enhanced Edition.";
+        if (!output_ready)
+            error_message = "Could not apply the output resolution. Try again or select Native in Graphics.";
+        else
+            error_message = tr("Cannot start the game. Reinstall Terra Diver Enhanced Edition.", "ゲームを起動できません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
+    }
+    // Both Play buttons share this successful process handoff. The launcher
+    // has no engine-ready signal; don't wait for a clean exit from a long session.
+    int immediate_exit = 0;
+    if (replay.empty() && !record && !enhanced &&
+        (!SDL_WaitProcess(game_process, false, &immediate_exit) || immediate_exit == 0)) {
+        try {
+            Preferences launcher(files.home / "launcher.ini");
+            if (remembered_play_edition(launcher) != edition) {
+                launcher.set("interface", last_play_key, arcade ? "arcade" : "saturn");
+                launcher.save();
+            }
+            last_play_edition = edition;
+        } catch (const std::exception&) {
+            // An unwritable launcher preference must not stop a launched game.
+        }
     }
     active_replay = replay;
     recording_replay = record;

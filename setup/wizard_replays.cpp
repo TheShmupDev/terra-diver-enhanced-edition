@@ -153,9 +153,6 @@ void Wizard::poll_replay_transfer() {
 
 void Wizard::replays_page() {
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
-    if (button("Online leaderboard", true)) show_page(Page::OnlineReplays);
-    ImGui::SameLine();
-    if (button("Pilot")) show_page(Page::Pilot);
     if (has_arcade || has_saturn)
         body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
     if (has_arcade && button("Record Arcade", true)) record_game(Game::Arcade);
@@ -211,8 +208,10 @@ void Wizard::share_replay_controls() {
     if (scores_allowed) ImGui::Checkbox("Include my score on the leaderboard", &submit_score);
     const bool ranked = scores_allowed && submit_score;
     const auto name = preferences.leaderboard_name();
-    if (ranked && pilot_profile.get("pilot", "device", "").empty() && button("Link pilot")) show_page(Page::Pilot);
-    ImGui::BeginDisabled(ranked && pilot_profile.get("pilot", "device", "").empty());
+    if (ranked && !pilot_linked())
+        body_text(tr("Set up a pilot on this device in Leaderboards to include your score.",
+                     "スコアを送信するには、ランキングでこの端末のパイロットを設定してください。"), muted);
+    ImGui::BeginDisabled(ranked && !pilot_linked());
     if (button("Share & copy link", true)) {
         replay_transfer = std::async(std::launch::async, share_online, selected_replay,
                                      ranked ? name : std::string(), files.home / "settings.ini");

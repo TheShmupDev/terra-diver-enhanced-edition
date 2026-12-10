@@ -20,7 +20,7 @@ static void draw() {
         label(r, value, 17, ink, chosen);
     };
     label(layout.box(19, 15, 200, 36), "Controls", 25, ink, true, true);
-    button(layout.back_button(), quick.active() || mode == Mode::Listen ? "Cancel" : "Back to game",
+    button(layout.back_button(), quick.active() || mode == Mode::Listen ? "Cancel" : "Back",
            selected_row == back_row);
     if (quick.active()) {
         label(layout.dialog(24, 178, 632, 40), "Quick Setup", 25, ink, true);
@@ -72,18 +72,17 @@ static void draw() {
     button(layout.reset(false), "Reset keyboard", selected_row == count && !controller);
     button(layout.reset(true), "Reset controller", selected_row == count && controller);
     std::string hint = notice;
-    if (hint.empty() && mode == Mode::Listen) hint = std::string("Assign ") + action_label(selected_row) + ".";
+    if (hint.empty() && mode == Mode::Listen) hint = std::string("Assign ") + action_label(selected_row) +
+        (controller ? ". Back / Select cancels." : ". Esc cancels.");
     if (hint.empty()) hint = "Select a binding to change it.";
     label(layout.box(19, layout.footer + 39, 637, 32), hint, 18, muted, false, true);
-    if (mode != Mode::Reset && mode != Mode::Swap) return;
+    if (mode != Mode::Reset) return;
     SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, .68f);
     SDL_RenderFillRect(g_ren, &layout.panel);
     ui_fill_rounded(layout.dialog(104, 218, 472, 165), 12 * layout.u, panel);
-    const bool swap = mode == Mode::Swap;
-    label(layout.dialog(116, 237, 448, 36), swap ? "Swap bindings?" :
+    label(layout.dialog(116, 237, 448, 36),
           controller ? "Reset this controller?" : "Reset the keyboard?", 22, ink, true);
-    label(layout.dialog(116, 277, 448, 29), swap ? std::string("Already used for ") + action_label(conflict_row) + "."
-                                               : "Use the original buttons again.", 16, muted, false);
+    label(layout.dialog(116, 277, 448, 29), "Use the original buttons again.", 16, muted, false);
     button(layout.confirm(false), "Cancel", !confirm_change);
-    button(layout.confirm(true), swap ? "Swap" : "Reset", confirm_change);
+    button(layout.confirm(true), "Reset", confirm_change);
 }

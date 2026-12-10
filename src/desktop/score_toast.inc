@@ -6,7 +6,8 @@ namespace terra_scores {
 static void draw_toast(score_notice::Presentation notice, score_notice::Icon icon = score_notice::Icon::None) {
     if (g_out_w <= 0 || g_out_h <= 0) return;
     const float u = std::min(g_out_w / 540.f, g_out_h / 540.f);
-    const auto picture = picture_rect(g_out_w, g_out_h, std::max(1, g_tex_w), std::max(1, g_tex_h), bios_pal(), picture_scale);
+    const auto picture = picture_rect(picture_layout(g_out_w, g_out_h, std::max(1, g_tex_w),
+                                                       std::max(1, g_tex_h), bios_pal(), picture_scale).display);
     const float side = g_out_w - (picture.x + picture.w);
     if (!notice.rank.empty()) {
         const float scale = std::min(g_out_w / 640.f, g_out_h / 660.f);

@@ -40,14 +40,16 @@ jobs:
           base=https://shmupdev.com/downloads
           manifest=terra-diver-updates.txt
           packages=(Terra-Diver-Enhanced-Edition-{Windows-x64.exe,Mac-Apple-Silicon.dmg,Linux-x64.deb,Linux-x64.tar.gz})
-          for file in "${packages[@]}"; do
+          portable=(Terra-Diver-Enhanced-Edition-{Windows-x64,macOS-arm64}.zip)
+          notes_asset=terra-diver-release-notes.txt
+          for file in "${packages[@]}" "${portable[@]}" "$notes_asset"; do
             curl -fsS --retry 3 "$base/$tag/$file" -o "$file"
           done
           printf '%s\n' "$version" > "$manifest"
           for file in "${packages[@]}"; do
             printf '%s %s %s\n' "$file" "$(stat -c %s "$file")" "$(sha256sum "$file" | cut -d' ' -f1)" >> "$manifest"
           done
-          assets=("${packages[@]}" "$manifest")
+          assets=("${packages[@]}" "${portable[@]}" "$notes_asset" "$manifest")
           diff <(printf '%s\n' "${assets[@]}" | sort) <(awk '{print $2}' "$sums" | sort)
           sha256sum --check "$sums"
           # A delayed run must never replace a newer promotion.
@@ -89,11 +91,4 @@ jobs:
           fi
           gh release edit "$tag" --notes-file notes.md --target main --draft=false --prerelease=false --latest
 
-          # Keep prior stable versions recoverable as tags and private drafts.
-          gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' > published
-          while IFS= read -r old; do
-            [[ "$old" != "$tag" && "$old" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-            [[ "$(printf '%s\n' "$old" "$tag" | sort -V | tail -1)" == "$tag" ]]
-            gh release edit "$old" --draft
-            [[ "$(gh release view "$old" --json isDraft -q .isDraft)" == true ]]
-          done < published
+          # Older public stable releases remain available to pinned clients and catalogs.

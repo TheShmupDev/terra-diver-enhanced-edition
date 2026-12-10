@@ -18,21 +18,54 @@ struct Notice {
     std::string text;
 };
 
-// The first line carries this credit's total, even if the pilot's previous best stays on the board.
-inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
+// The first line carries this credit's total, even if it doesn't place.
+inline std::string points_line(uint32_t points) {
     std::string score = std::to_string(points);
     for (int i = int(score.size()) - 3; i > 0; i -= 3) score.insert(size_t(i), ",");
-    if (!place) return {Icon::Place, score + " points\nRank unavailable"};
-    const unsigned gain = previous > place ? previous - place : 0;
-    const std::string movement = !previous ? "First entry for this ship" : !gain ? "0 places gained" :
-        "Up " + std::to_string(gain) + (gain == 1 ? " place" : " places");
-    return {gain ? Icon::Gain : Icon::Place, score + " points\n#" + std::to_string(place) + " · " + movement};
+    return score + " points\n";
 }
 
-inline Notice with_run_details(Notice notice, bool enhanced, bool arcade, unsigned difficulty) {
+inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
+    auto text = points_line(points);
+    if (!place) return {Icon::Place, text + "Rank unavailable"};
+    const unsigned gain = previous > place ? previous - place : 0;
+    const std::string movement = gain ? " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") : "";
+    return {gain ? Icon::Gain : Icon::Place, text + "#" + std::to_string(place) + " · Projected if verified" + movement};
+}
+
+inline Notice not_personal_best(uint32_t points) {
+    return {Icon::Place, points_line(points) + "No new rank · Personal best stays ranked"};
+}
+
+inline constexpr std::string_view scoring_label(int mask, bool arcade) {
+    if (mask == 0) return "Original scoring";
+    if (mask == 7) return "Fixed scoring";
+    if (arcade && mask > 0 && mask < 7) return "Partial fixes";
+    return {};
+}
+
+inline Notice with_run_details(Notice notice, bool enhanced, bool arcade, unsigned difficulty, int mask = -1) {
     notice.text += enhanced ? "\nEnhanced Edition" : arcade ? "\nST-V Arcade" : "\nSega Saturn";
     if (difficulty >= 1 && difficulty <= 8) notice.text += " · Difficulty " + std::to_string(difficulty);
+    if (const auto mode = scoring_label(mask, arcade); !mode.empty()) {
+        notice.text += " · ";
+        notice.text += mode;
+    }
     return notice;
+}
+
+// The in-game host uses an English-only font. Translate only the launcher's
+// own copy, not the notice passed between processes.
+inline void localize_scoring_label(Notice& notice) {
+    if (notice.icon != Icon::Place && notice.icon != Icon::Gain) return;
+    constexpr std::string_view separator = " · ";
+    const auto at = notice.text.rfind(separator);
+    if (at == std::string::npos) return;
+    const auto start = at + separator.size();
+    const auto label = std::string_view(notice.text).substr(start);
+    if (label == "Original scoring") notice.text.replace(start, label.size(), "オリジナル");
+    else if (label == "Fixed scoring") notice.text.replace(start, label.size(), "修正版");
+    else if (label == "Partial fixes") notice.text.replace(start, label.size(), "一部修正");
 }
 
 // Keep the unit and its punctuation with each highlighted number.

@@ -1,0 +1,142 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -722,7 +722,7 @@
+ }
+
+ static int choice_count(MenuId id) {
+-    if (id == M_NEXT_EXTEND) return 2;
++    if (id == M_NEXT_EXTEND) return int(std::size(terra_extend::position_values));
+     if (id == M_HITBOX_STYLE) return int(std::size(terra_hitboxes::style_values));
+     if (id == M_DIFFICULTY) return terra_difficulty::count;
+     if (id == M_SHIP) return roster::enabled ? 4 : 3;
+@@ -733,7 +733,8 @@
+     return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
+ }
+ static const char* choice_name(MenuId id, int i) {
+-    if (id == M_NEXT_EXTEND || id == M_HITBOXES) return i ? "On" : "Off";
++    if (id == M_NEXT_EXTEND) return terra_extend::position_names[i];
++    if (id == M_HITBOXES) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+     if (id == M_SHIP) {
+         static constexpr const char* names[] = {"Toryu", "Shiden", "Hoga", "Obu"};
+@@ -756,7 +757,7 @@
+ }
+
+ static int choice_at(MenuId id) {
+-    if (id == M_NEXT_EXTEND) return g_settings.flag("display", "next_extend");
++    if (id == M_NEXT_EXTEND) return int(next_extend_position);
+     if (id == M_HITBOXES) return terra_collision::enabled;
+     if (id == M_HITBOX_STYLE) return int(terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key)));
+     if (id == M_DIFFICULTY) return int(terra_difficulty::selected()) - 1;
+@@ -777,12 +778,11 @@
+ }
+
+ static void save_enhancement(MenuId id, bool enabled);
+-static void set_next_extend(bool enabled);
+ static void set_hitboxes(bool enabled);
+
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
+-    if (id == M_NEXT_EXTEND) { set_next_extend(i != 0); return; }
++    if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
+     if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
+     if (id == M_HITBOX_STYLE) {
+         const auto previous = g_settings.get("display", terra_hitboxes::style_key);
+@@ -840,6 +840,26 @@
+ }
+
+ #include "controls.inc"
++
++static bool hud_conflicting_choice(MenuId id, int choice) {
++    if (id == M_NEXT_EXTEND)
++        return terra_extend::slot_blocked(terra_extend::Position(choice), rank_display, rank_location);
++    if (id == M_RANK_LOCATION)
++        return terra_rank::Location(choice) != rank_location &&
++            terra_extend::slot_blocked(next_extend_position, rank_display, terra_rank::Location(choice));
++    if (id == M_RANK && rank_display == RankDisplay::Off)
++        return terra_extend::slot_blocked(next_extend_position, RankDisplay(choice), rank_location);
++    return false;
++}
++
++static void choose_adjacent(MenuId id, int step) {
++    const int current = choice_at(id), count = choice_count(id);
++    for (int distance = 1; distance < count; ++distance) {
++        const int target = (current + step * distance + count) % count;
++        if (!hud_conflicting_choice(id, target)) { choose(id, target); return; }
++    }
++    if (id == M_RANK) notify_extend_conflict();
++}
+
+ static const char* menu_label(MenuId id) {
+     switch (id) {
+@@ -872,7 +892,7 @@
+     case M_SOUND: return "Sound";
+     case M_HUD: return "HUD";
+     case M_HITBOX_STYLE: return "Hitbox style";
+-    case M_NEXT_EXTEND: return "Next extend";
++    case M_NEXT_EXTEND: return extend_conflict() ? "Next extend (hidden)" : "Next extend";
+     case M_WINDOW_MODE: return "Window";
+     case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
+     case M_EARLY_SPRITES: return early_lag_label;
+@@ -1070,16 +1090,6 @@
+     }
+     pending = !pending;
+ }
+-static void set_next_extend(bool enabled) {
+-    const bool previous = g_settings.flag("display", "next_extend");
+-    if (enabled == previous) return;
+-    g_settings.set("display", "next_extend", enabled ? "true" : "false");
+-    if (!host_settings_save()) {
+-        g_settings.set("display", "next_extend", previous ? "true" : "false");
+-        host_notify("Next extend could not be saved", "Check write access to the settings file.");
+-    }
+-}
+-
+ static void set_hitboxes(bool enabled) {
+     if (enabled == terra_collision::enabled) return;
+     const auto previous = g_settings.get("display", "hitboxes");
+@@ -1162,9 +1172,9 @@
+         save_enhancement(id, !g_settings.flag("game", enhanced::setting_key(enhanced::options[id - M_BONUS_STEP], enhanced::active)));
+         break;
+     case M_QUIT: menu_quit(false); break;
+-    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose(id, choice_at(id) + 1); break;
++    case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose_adjacent(id, 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+-    case M_NEXT_EXTEND: choose(id, choice_at(id) + 1); break;
++    case M_NEXT_EXTEND: choose_adjacent(id, 1); break;
+     case M_HITBOXES: case M_HITBOX_STYLE: choose(id, choice_at(id) + 1); break;
+     case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
+     }
+@@ -1244,7 +1254,7 @@
+     const MenuRow& r = l.rows[g_menu_at];
+     if (activate || (dx > 0 && r.id == M_OUTPUT_RESOLUTION)) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+-    else if (dx && r.control == Control::Choice) choose(r.id, choice_at(r.id) + dx);
++    else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
+     else if (dx && r.id >= M_BONUS_STEP && r.id <= M_SATURN_BULLETS) save_enhancement(r.id, dx > 0);
+     else if (dx && r.id == M_FAST_SATURN_LOADING) set_fast_saturn_loading(dx > 0);
+     else if (dx && r.id == M_SCORING_FIXES) set_bomb_fixes(terra_scoring::key, dx > 0, pending_scoring_fixes);
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -46,6 +46,7 @@
+ rank_units = absolute
+ rank_hud_location = bottom-left
+ next_extend = false
++next_extend_location = legacy
+ hitboxes = false
+ hitboxes_style = wireframe
+ ; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
+@@ -146,11 +147,12 @@
+ )";
+
+ // The values a word may take, by key.
+-static const struct { const char* key; const char* values[4]; } kChoices[] = {
++static const struct { const char* key; const char* values[5]; } kChoices[] = {
+     {"hitboxes_style", {"wireframe", "thick-outline", "filled"}},
+     {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite"}},
+     {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
+     {"language", {"japanese", "raizing", "english"}},
++    {"next_extend_location", {"legacy", "off", "top-center", "bottom-left", "bottom-right"}},
+     {"rank_units", {"absolute", "percentage"}},
+     {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},
+     {"rank_hud", {"off", "number", "graph", "both"}}, {"reduce_input_delay", {"auto", "true", "false"}}, {"prevent_arcade_slowdown", {"auto", "true", "false"}}, {"enable_oubu", {"auto", "true", "false"}},

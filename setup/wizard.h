@@ -5,13 +5,16 @@
 #include "../src/audio_mix.h"
 #include "arcade.h"
 #include "ps_disc.h"
-#include "game_download.h"
 #include "launcher_update.h"
 #include "preferences.h"
+#include "output_resolution.h"
 #include "replay_online.h"
 #include "../src/desktop/window_mode.h"
 #include "../src/desktop/picture_scale.h"
 #include "../src/desktop/rank_location.h"
+#include "../src/desktop/next_extend_location.h"
+#include "../src/desktop/fps_counter.h"
+#include "../src/desktop/hud_slots.h"
 #include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
@@ -29,7 +32,8 @@ namespace fs = std::filesystem;
 struct Selection {
     std::mutex mutex;
     bool open = false;
-    std::string path, error;
+    std::vector<std::string> paths;
+    std::string error;
 };
 
 struct Paths {
@@ -37,11 +41,15 @@ struct Paths {
 };
 Paths setup_paths();
 
-using Game = game_download::Media;
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings };
-enum class FileDialog { GameFiles, ArcadeZip, PlayStationDisc, ImportReplay, ExportReplay };
+enum class Game { Arcade, Saturn, PlayStation };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
+enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
+    bool launcher_japanese = false;
+    const char* tr(const char* english, const char* japanese) const {
+        return launcher_japanese ? japanese : english;
+    }
     SDL_Window *window;
     ImFont *enhanced_font = nullptr;
     Paths files;
@@ -50,14 +58,29 @@ struct Wizard {
     Preferences preferences, pilot_profile;
     Selection selection;
     disc::Progress progress;
-    game_download::Status download_status;
-    std::future<std::string> import_job;
+    struct ImportResult {
+        std::string failure;
+        std::optional<arcade::Files> selection;
+        bool installed = false;
+    };
+    std::future<ImportResult> import_job;
     Page page, return_page = Page::Replays;
     bool pad_mode = false, back_owned = false;
     std::future<PilotLink> pilot_link;
-    std::string pairing_code;
+    char pilot_name_draft[64]{};
+    bool pilot_linked() const;
     Uint64 next_pilot_check = 0;
-    bool opening_pilot = false;
+    bool creating_pilot = false, pilot_create_failed = false, pilot_device_unavailable = false;
+    bool pilot_share_draft = false, creating_pilot_share = false;
+    std::string rejected_pilot_name;
+    void begin_native_pilot(const std::string& name);
+    std::future<PilotLink> pilot_rename;
+    bool show_pilot_rename = false;
+    char new_pilot_name[64]{};
+    std::string pilot_rename_feedback, pilot_rename_error;
+    void pilot_rename_controls();
+    void poll_pilot_rename();
+    void pilot_status();
     void pilot_controls();
     void poll_pilot();
     bool choosing_path = false;
@@ -80,12 +103,14 @@ struct Wizard {
         std::optional<ReplayBoard> scores;
         std::string error;
     };
-    TopTen top_tens[4]; // Arcade and Saturn, one cache per scoring mode.
-    int top_edition = 0, top_scoring_fixes = 0, board_scoring_fixes = 0;
+    TopTen top_tens[6]; // All editions, Arcade and Saturn; one cache per scoring mode.
+    int top_edition = 0;
+    // Keep an explicit choice per edition and view for this launcher session.
+    int top_scoring_fixes[3] = {}, board_scoring_fixes[3] = {};
     void refresh_top_ten();
     void leaderboards_page();
     unsigned board_page = 1;
-    int board_edition = 0, board_settings = 0, board_difficulty = 0;
+    int board_edition = 0, board_settings = 0, board_difficulty = standard_difficulty_choice;
     std::string board_error;
     void request_board(unsigned number);
     void online_replays_page();
@@ -94,24 +119,39 @@ struct Wizard {
     bool submit_score = false;
     std::string score_settings_error, score_upload_status;
     std::future<ReplayTransfer> score_upload;
+    std::optional<std::size_t> local_pilot_runs;
+    std::future<score_notice::Notice> score_rank;
     Uint64 next_score_check = 0, retry_upload_at = 0;
     std::deque<score_notice::Notice> score_notices;
     score_notice::Notice score_toast;
     Uint64 toast_until = 0;
     fs::path game_notice_file;
     void poll_score_notices();
+    void share_scores_control(bool compact = false);
+    bool sharing_scores() const;
+    void pilot_name_input();
     void score_setup();
-    void download_leaderboard_setup();
     bool save_score_choice(bool enabled, const std::string& name);
     void poll_scores();
     std::string pending_watch_id;
     void poll_replay_transfer();
     arcade::Files arcade_files;
+    bool arcade_verified = false, saturn_verified = false, oubu_verified = false;
+    bool saturn_badge_checked = false;
+    std::optional<media::LibraryStamp> arcade_badge_stamp, saturn_badge_stamp;
+    struct SaturnBadgeResult {
+        media::LibraryStamp stamp;
+        bool verified;
+    };
+    disc::Progress saturn_badge_progress;
+    std::future<SaturnBadgeResult> saturn_badge_check;
+    Uint64 files_badges_checked = 0;
+    void refresh_file_badges(Uint64 now = SDL_GetTicks());
+    void cancel_saturn_badge_check();
     std::deque<std::string> dropped_paths;
     Game importing = Game::Saturn;
     bool has_saturn = false, has_arcade = false, has_oubu = false;
     bool quit_requested = false;
-    char files_path[2048]{};
     std::string error_message, feedback;
     SDL_AudioStream *sound = nullptr;
     SDL_Process *game_process = nullptr;
@@ -124,11 +164,23 @@ struct Wizard {
     int volume = 85;
     int channel_volume[terra_audio::Count]{};
     int window_mode = terra_window::Windowed;
-    bool reduce_input_delay = true, preview_sprites = true;
+    bool reduce_input_delay = true, input_delay_edited = false;
+    terra_extend::Position next_extend_position = terra_extend::Position::Off;
+    terra_fps::Position fps_position = terra_fps::Position::Off;
+    terra_hud::Position credits_position = terra_hud::default_credits;
+    terra_hud::Position player2_prompt_position = terra_hud::default_p2;
+    bool next_extend_edited = false;
+    void refresh_next_extend_choice();
     int rank_location = terra_rank::BottomLeft;
+    int rank_units = int(terra_rank::default_units);
     int picture_scale = terra_picture::Fit;
+    output_resolution::Mode output_size = output_resolution::native_mode;
+    output_resolution::DisplayModes output_modes{};
+    Uint64 output_modes_refresh = 0;
+#ifdef _WIN32
+    int renderer = 0;
+#endif
     int vsync = 0, reflex = 0, crt = 0, rank = int(terra_rank::default_display);
-    const char *crt_ids[3] = {"off", "lottes-fast", "royale"};
     const char *sync_ids[3] = {"off", "on", "adaptive"};
     const char *reflex_ids[3] = {"off", "on", "boost"};
     static constexpr int saturn_x = 8, saturn_l = 11, saturn_r = 12, coin_binding = 13;
@@ -140,7 +192,7 @@ struct Wizard {
         {"up", "Up", "dpup"}, {"down", "Down", "dpdown"}, {"left", "Left", "dpleft"},
         {"right", "Right", "dpright"}, {"x", "A", "y"}, {"y", "S", "lefttrigger"},
         {"z", "D", "righttrigger"}, {"l", "Q", "leftshoulder"}, {"r", "W", "rightshoulder"},
-        {"arcade_coin", "A", "leftstick"}
+        {"arcade_coin", "A", "leftshoulder"}
     };
     static const char *binding_key(int i) {
         return i < guest_bindings ? guest[i].key : terra_shortcuts::definitions[i - guest_bindings].key;
@@ -161,19 +213,7 @@ struct Wizard {
     terra_controls::QuickSetup quick_controls;
     bool quick_arcade = true;
     bool capturing_control() const { return binding_index >= 0 || quick_controls.active(); }
-    bool quick_install = false, include_ps1 = false;
-    static constexpr Game install_order[] = {Game::Arcade, Game::Saturn, Game::PlayStation};
-    int install_step = 0;
-    bool needs_download(Game game) const;
-    std::vector<Game> failed_downloads;
-    std::string download_errors;
-    bool save_setup_choice(const char *key, const char *value);
-    void begin_quick_install();
-    void next_download();
-    void pause_install();
-    void download_progress();
     void save_preference(const char *section, const char *key, const char *value);
-    void path_entry();
     void transfer_progress();
     void refresh_games();
     void load_choices();
@@ -183,10 +223,9 @@ struct Wizard {
     void show_page(Page next_page);
     bool dialog_open();
     void browse(bool select_file = false, FileDialog action = FileDialog::GameFiles);
-    void start_import(std::string path, std::optional<Game> edition = {});
-    void start_download();
+    void start_import(std::string path, std::optional<Game> edition = {},
+                      arcade::ZipKind kind = arcade::ZipKind::Auto);
     void poll_import();
-    bool more_downloads_queued() const;
     void handle_event(const SDL_Event &e);
     void test_audio();
     bool save_options();
@@ -203,9 +242,17 @@ struct Wizard {
     void controls_page();
     void graphics_page();
     void sound_page();
+    void hud_page();
     void ready_page();
     void game_settings_page();
-    void play_arcade_button();
+    std::optional<Game> focus_file_edition;
+    std::optional<Game> play_edition; // launcher-only choice; never changes game settings
+    std::optional<Game> last_play_edition; // last successful normal process handoff
+    bool play_edition_chosen = false;
+    void sync_play_edition();
+    enum class StartupUpdateAction { Wait, Later, Install, ReadNotes };
+    StartupUpdateAction draw_startup_update();
+    void open_update_notes();
     void draw(SDL_Texture* logo);
 };
 } // namespace setup

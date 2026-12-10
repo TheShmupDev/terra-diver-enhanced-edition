@@ -4,6 +4,7 @@
 
 // The two Sega programs select their own English text and art during startup.
 #include "oubu_roster.h"
+#include "difficulty.inc"
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -165,18 +166,34 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
 
 // Keep the saved boot preference separate from the language forced by a replay.
 static terra_language::Mode boot_language;
+static bool boot_scoring_fixed;
 
 static void load_game_language(const Settings& settings) {
     using namespace terra_replay;
     load_gameplay_speed(settings);
+    terra_difficulty::load(settings);
     auto rule = [&](terra_replay::Rule bit, const char* key) {
         return mode == Mode::Play ? bool(tape.rules & bit) : settings.flag("game", key);
     };
-    const bool scoring_enabled = enhanced::unified_arcade && mode != Mode::Play ?
-        settings.flag("game", terra_scoring::key) : enhanced::active;
-    enhanced::single_step = scoring_enabled && rule(BonusStep, "enhanced_bonus_step");
-    enhanced::cap_bonus = scoring_enabled && rule(BonusCap, "enhanced_bonus_cap");
-    enhanced::extend_stock = scoring_enabled && rule(BombStock, "enhanced_bomb_stock");
+    const auto scoring = terra_scoring::configured(settings);
+    const auto raw_scoring = settings.get("game", terra_scoring::key);
+    // Keep the low-level headless raw-board path stock for reference runs that
+    // do not opt into the product profile. User-facing boots use the aggregate.
+#ifdef TERRA_STV
+    const bool use_profile = !g_cfg.headless || enhanced::unified_arcade ||
+                             enhanced::active || raw_scoring == "true" || raw_scoring == "false";
+#else
+    const bool use_profile = true;
+    (void)raw_scoring;
+#endif
+    const uint8_t mask = mode == Mode::Play ? (tape.rules & saturn_fix_rules)
+                                           : (use_profile && scoring.fixed ? saturn_fix_rules : 0);
+    enhanced::single_step = bool(mask & BonusStep);
+    enhanced::cap_bonus = bool(mask & BonusCap);
+    enhanced::extend_stock = bool(mask & BombStock);
+    boot_scoring_fixed = mask == saturn_fix_rules;
+    sat_note("Bomb scoring rules: %s (%u)", boot_scoring_fixed ? "Fixed" :
+             mask ? "Legacy replay (partial)" : "Original", unsigned(mask));
     roster::set(mode == Mode::Play ? tape.four_ships :
         terra_oubu::from_settings(settings.get("game", terra_oubu::key), settings.get("game", "saturn_oubu"),
                                   settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")));
@@ -193,8 +210,8 @@ static void load_game_language(const Settings& settings) {
     // Set the Japanese/export text selector just before the game stores it.
     // The console region and cabinet configuration still come from the media.
 #ifdef TERRA_STV
-    if (enhanced::unified_arcade && mode != Mode::Play) enhanced::active = enhanced::scoring_mask() != 0;
     const bool legacy_media = enhanced::active && !enhanced::unified_arcade;
+    if (mode != Mode::Play) enhanced::active = mask != 0;
     stv_media(rule(SaturnMusic, enhanced::setting_key(enhanced::soundtrack, legacy_media)),
               rule(SaturnBullets, enhanced::setting_key(enhanced::options[4], legacy_media)));
     if (mode == Mode::Play && (tape.rules & SaturnBullets) && !enhanced::saturn_bullets)
@@ -212,9 +229,7 @@ static void load_game_language(const Settings& settings) {
     sh2_hook_add(0x06033b54, stv_briefing_language); // A new announcement in the saved stage.
     if (terra_language::uses_export_script()) sh2_hook_set(0x06005870, 2, 1);
 #else
-    const bool fixes = mode == Mode::Play ? tape.rules == saturn_fix_rules : settings.flag("game", terra_scoring::key);
-    enhanced::single_step = enhanced::cap_bonus = enhanced::extend_stock = fixes;
-    if (mode == Mode::Record) tape.rules = fixes ? saturn_fix_rules : 0;
+    if (mode == Mode::Record) tape.rules = mask;
     saturn_loading::enabled = settings.flag("game", "saturn_fast_loading");
     if (!terra_language::uses_export_script()) return;
     sh2_hook_set(0x06007834, 3, 1);

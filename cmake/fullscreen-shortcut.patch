@@ -1,0 +1,43 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -68,6 +68,8 @@
+ static Clock::time_point g_base;                // host time of virtual time 0
+ static void update_game_cursor();
+ static bool g_paced;
++#include "fullscreen_shortcut.h"
++static terra_window::ShortcutKey fullscreen_shortcut;
+-
++
+ bool host_wants_frame() {
+     saturn_loading::accelerating = g_win && saturn_loading::in_transition();
+@@ -405,9 +407,9 @@
+     uint16_t b[kHostSlots] = {};
+     b[0] |= touch_read();
+     const bool* k = SDL_GetKeyboardState(nullptr);
+-    bool alt = SDL_GetModState() & SDL_KMOD_ALT;
++    const auto modifiers = SDL_GetModState();
+     for (auto& [key, bit] : g_keys)
+-        if (k[key] && key != SDL_SCANCODE_F10 && !(alt && key == SDL_SCANCODE_RETURN)) b[0] |= bit;
++        if (k[key] && key != SDL_SCANCODE_F10 && !fullscreen_shortcut.suppressed(key, modifiers)) b[0] |= bit;
+     for (auto& p : g_pads) {
+         int s = g_slots.slot_of(p.id);
+         if (s >= 0) b[s] |= gamepad_buttons(p.pad, p.map);
+@@ -1439,6 +1441,9 @@
+                e.window.windowID == SDL_GetWindowID(g_win)) {
+         restore_game_cursor();
+     }
++    if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST && e.window.windowID == SDL_GetWindowID(g_win))
++        fullscreen_shortcut.reset();
++    if (fullscreen_shortcut.consume(e, terra_window::toggle_fullscreen_shortcut)) return;
+     if (terra_scores::handle(e)) return;
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+     if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
+@@ -1511,7 +1516,7 @@
+             break;
+         }
+         if (k == SDL_SCANCODE_F12 && !e.key.repeat) save_shot();
+-        if ((k == SDL_SCANCODE_F11 || (k == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) && !e.key.repeat) {
++        if (k == SDL_SCANCODE_F11 && !e.key.repeat) {
+             terra_window::select(terra_window::from_settings(terra_window::current() == terra_window::Windowed,
+                                                             g_settings.flag("display", "exclusive_fullscreen")));
+             break;

@@ -7,6 +7,15 @@
 #include <vector>
 
 namespace crt {
+// Map an output pixel centre onto its game-native cell and fractional phase.
+constexpr int lottes_phases = 128;
+struct LottesColumn { int cell, phase; };
+inline LottesColumn lottes_column(int x, int output_width, int source_width) {
+    const double pos = (x + 0.5) * source_width / output_width;
+    const int cell = int(pos);
+    return {cell, int(std::lround((pos - cell) * lottes_phases))};
+}
+
 struct RGB {
     float r, g, b;
     RGB operator+(RGB o) const { return {r + o.r, g + o.g, b + o.b}; }
@@ -63,8 +72,20 @@ struct Kernel {
         for (int x = 0; x < width; ++x)
             out[x] = in[x] * weights[0];
         for (int i = 1; i < int(weights.size()); ++i) {
-            for (int x = 0; x < width; ++x)
-                out[x] = out[x] + (in[clip(x - i, width)] + in[clip(x + i, width)]) * weights[i];
+            const float weight = weights[i];
+            if (i * 2 >= width) {
+                for (int x = 0; x < width; ++x)
+                    out[x] = out[x] + (in[clip(x - i, width)] + in[clip(x + i, width)]) * weight;
+                continue;
+            }
+            for (int x = 0; x < i; ++x)
+                out[x] = out[x] + (in[0] + in[x + i]) * weight;
+            // Only the edges need clamping. The middle is a straight,
+            // contiguous pair of reads, allowing the compiler to vectorize it.
+            for (int x = i; x < width - i; ++x)
+                out[x] = out[x] + (in[x - i] + in[x + i]) * weight;
+            for (int x = width - i; x < width; ++x)
+                out[x] = out[x] + (in[x - i] + in[width - 1]) * weight;
         }
     }
 };

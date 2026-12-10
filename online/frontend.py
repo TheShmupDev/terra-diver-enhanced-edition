@@ -12,7 +12,8 @@ ASSETS = {
     **{f"/assets/{key}-icon.png": "image/png" for key in ("toryu", "shiden", "hoga", "oubu")},
     "/assets/leaderboard-options.css": "text/css",
     "/assets/rank-hud.css": "text/css",
-    "/assets/terra-diver-download.js": "text/javascript",
+    **({"/assets/terra-diver-download.js": "text/javascript"}
+       if (ROOT / "assets/terra-diver-download.js").is_file() else {}),
     "/assets/terra-diver-release.css": "text/css",
     "/assets/terra-diver-logo.png": "image/png",
     "/assets/terra-diver.webp": "image/webp",
@@ -96,13 +97,14 @@ SETTINGS = {"all": "All settings", "original": "Original roster and timing",
 SCORING_FIXES = ("bonus-step", "bonus-cap", "bomb-stock")
 EDITION_FLAGS = {"arcade": 1, "saturn": 0, "stv": 1, "enhanced": 65}
 SCORING_MODES = {"all": "All", "off": "Off", "on": "On"}
-# Replay v1's first event is not a rules byte. The validated Saturn v4 format is the fixed mode.
-SATURN_FIX_SQL = "(CASE WHEN (flags & 65)=0 AND substr(tape,5,1)=X'04' THEN 1 ELSE 0 END)"
+# Legacy v4 always has fixes; the difficulty format can record either rule set.
+SATURN_FIX_SQL = ("(CASE WHEN (flags & 65)=0 AND (substr(tape,5,1)=X'04' OR "
+                  "(substr(tape,5,1)=X'05' AND substr(tape,11,1)=X'07')) THEN 1 ELSE 0 END)")
 
 
 # A v2 Enhanced tape’s lower three rules bits are the only Arcade scoring settings.
 # v1 and v3 are original Arcade scoring even when v3 changes music or bullets.
-ARCADE_MASK_SQL = ("(CASE WHEN (flags & 65)=65 AND substr(tape,5,1)=X'02' "
+ARCADE_MASK_SQL = ("(CASE WHEN (flags & 65)=65 AND substr(tape,5,1) IN (X'02',X'05') "
                    "THEN (instr('0123456789ABCDEF',substr(hex(substr(tape,11,1)),2,1))-1)&7 ELSE 0 END)")
 SCORING_MASK_SQL = f"(CASE WHEN (flags & 65)=0 THEN 7*{SATURN_FIX_SQL} ELSE {ARCADE_MASK_SQL} END)"
 SCORING_LABELS = ("bonus step fix", "32,000 bonus cap", "extended bomb stock")
@@ -133,7 +135,6 @@ def board_edition(params):
     return "stv" if version == "all" else version
 
 
-DEFAULT_DIFFICULTY = {"arcade": "4", "enhanced": "4", "stv": "4", "saturn": "5"}
 DIFFICULTY_LEVELS = tuple(str(level) for level in range(1, 9))
 
 
@@ -165,57 +166,52 @@ def rule_summary(row):
     return "Enabled options: " + (", ".join(active) if active else "none")
 
 
-def score_positions(*, all_editions=False, include_pending=False, board=None,
-                    scoring_fixes="all", arcade_mask=None):
-    if scoring_fixes not in SCORING_MODES or arcade_mask not in (None, *range(8)):
+def score_positions(*, include_pending=False, board="all", scoring_fixes="all"):
+    if scoring_fixes not in SCORING_MODES:
         raise ValueError("Unknown scoring fixes filter.")
-    if arcade_mask is not None and board != "arcade":
-        raise ValueError("An exact scoring mask requires the Arcade board.")
     if board == "arcade":
         edition_filter = " AND (flags & 1)!=0"
     elif board == "saturn":
         edition_filter = " AND (flags & 65)=0"
-    elif board in (None, "all"):
-        edition_filter = "" if all_editions or board == "all" else " AND (flags & 65)=?"
+    elif board == "all":
+        edition_filter = ""
     else:
         raise ValueError("Unknown leaderboard board.")
     if scoring_fixes != "all":
         edition_filter += f' AND {SCORING_MASK_SQL}{">0" if scoring_fixes == "on" else "=0"}'
-    if arcade_mask is not None:
-        edition_filter += f" AND {ARCADE_MASK_SQL}={arcade_mask}"
-    edition_pool = "flags & 1" if board in ("arcade", "all") else "flags & 65"
-    mask_pool = SCORING_MASK_SQL if board else f"7*{SATURN_FIX_SQL}"
     eligible = "status='ranked'"
-    records = "SELECT * FROM attempts WHERE personal_place=1"
     if include_pending:
         eligible += " OR (status IN ('queued','checking') AND reported_score IS NOT NULL AND pilot!='')"
-        # Older uploads report points alone. Leave room for one unconfirmed ship
-        # until playback assigns it, within the four places available to a pilot.
-        records = """SELECT * FROM (
-            SELECT *, count(ship) OVER (PARTITION BY edition, scoring_pool, owner) AS known_ships
-            FROM attempts WHERE personal_place=1
-        ) WHERE ship IS NOT NULL OR known_ships < 4"""
     return f"""WITH eligible AS (
-        SELECT id, {edition_pool} AS edition, {mask_pool} AS scoring_pool,
+        SELECT id, flags & 1 AS edition, ({SCORING_MASK_SQL}>0) AS scoring_pool,
                {SATURN_FIX_SQL} AS saturn_fixed, {SCORING_MASK_SQL} AS scoring_mask,
                coalesce(pilot_id,lower(pilot)) AS owner, ship, created, status,
                CASE WHEN status='ranked' THEN score ELSE reported_score END AS points
         FROM runs WHERE ({eligible}){edition_filter}
     ), attempts AS (
-        SELECT *, row_number() OVER (PARTITION BY edition, scoring_pool, owner, ship
+        SELECT *, row_number() OVER (PARTITION BY edition, scoring_pool, owner
                                      ORDER BY points DESC, status='ranked' DESC,created,id) AS personal_place
         FROM eligible
-    ), records AS ({records}), positions AS (
+    ), positions AS (
         SELECT id, owner, ship, points, saturn_fixed, scoring_mask,
                row_number() OVER (PARTITION BY edition, scoring_pool ORDER BY points DESC,created,id) AS place
-        FROM records
+        FROM attempts WHERE personal_place=1
     )"""
 
 
 def score_query(version, ship, settings, difficulty, include_pending=False, *, scoring_fixes="all", arcade_mask=None):
     conditions = []
-    canonical = version if version in ("arcade", "saturn") else None
-    values = [] if version == "all" or canonical else [EDITION_FLAGS[version]]
+    canonical = "arcade" if version in ("arcade", "stv", "enhanced") else version
+    values = []
+    if version in ("stv", "enhanced"):
+        # Old clients see their requested projection of the same canonical winners.
+        conditions.append("(flags & 65)=?")
+        values.append(EDITION_FLAGS[version])
+    if arcade_mask is not None:
+        if version != "arcade" or arcade_mask not in range(8):
+            raise ValueError("Unknown Arcade scoring mask.")
+        conditions.append("scoring_mask=?")
+        values.append(arcade_mask)
     if difficulty != "all":
         if difficulty not in DIFFICULTY_LEVELS:
             raise ValueError("Unknown difficulty.")
@@ -243,9 +239,8 @@ def score_query(version, ship, settings, difficulty, include_pending=False, *, s
         conditions.append("runs.ship=?")
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
-    query = score_positions(all_editions=version == "all", include_pending=include_pending, board=canonical,
-                            scoring_fixes=scoring_fixes, arcade_mask=arcade_mask) + """
-        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03') THEN substr(tape,11,1) END AS rules
+    query = score_positions(include_pending=include_pending, board=canonical, scoring_fixes=scoring_fixes) + """
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'05') THEN substr(tape,11,1) END AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
 
@@ -310,15 +305,12 @@ def rankings(db, query, *, top_ten=False):
     settings = set(params.get("settings", ())) - {"all"}
     if version == "saturn" or scoring_fixes == "off":
         settings.difference_update(SCORING_FIXES)
-    difficulty = params.get("difficulty", [DEFAULT_DIFFICULTY[version]])[0]
+    difficulty = params.get("difficulty", ["all"])[0]
     if difficulty not in ("all", *DIFFICULTY_LEVELS):
         raise ValueError("Unknown difficulty.")
     page_value = params.get("page", ["1"])[0]
     page_no = max(1, int(page_value)) if not top_ten and re.fullmatch(r"[0-9]{1,8}", page_value) else 1
     route = "/games/terra-diver-enhanced-edition" if top_ten else "/leaderboard"
-
-    def tab_mode(target):
-        return scoring_fixes if target == version else "off"
 
     def tab_settings(target, mode):
         active = settings.copy()
@@ -332,7 +324,7 @@ def rankings(db, query, *, top_ten=False):
             choices["verification"] = "verified"
         if ship != "all":
             choices["ship"] = ship
-        if target == version and difficulty != DEFAULT_DIFFICULTY[version]:
+        if difficulty != "all":
             choices["difficulty"] = difficulty
         active = tab_settings(target, mode)
         if active:
@@ -340,26 +332,24 @@ def rankings(db, query, *, top_ten=False):
         return choices
 
     def url(page=1, destination=route, target=version, mode=None):
-        choices = board_choices(target, mode or tab_mode(target))
+        choices = board_choices(target, mode or scoring_fixes)
         if page != 1:
             choices["page"] = str(page)
         return destination + "?" + html.escape(urlencode(choices, doseq=True)) + "#rankings"
 
+    # The tab labels count both scoring modes. Only the difficulty control
+    # and the scores below it use the active mode and filters.
+    totals = dict(db.execute(score_positions(include_pending=True)
+                             + " SELECT edition, count(*) FROM attempts WHERE personal_place=1 GROUP BY edition"))
+    query, values = score_query(version, ship, settings, "all", not verified_only, scoring_fixes=scoring_fixes)
+    level_counts = {str(level): count for level, count in db.execute(
+        f"SELECT difficulty, count(*) FROM ({query}) GROUP BY difficulty", values)}
+    level_counts["all"] = sum(level_counts.values())
     tabs = []
-    counts = []
     for key, name in (("arcade", "Arcade"), ("saturn", "Saturn")):
         current = ' aria-current="page"' if key == version else ""
-        if key == version:
-            query, values = score_query(key, ship, settings, "all", not verified_only, scoring_fixes=scoring_fixes)
-            level_counts = {str(level): count for level, count in db.execute(
-                f"SELECT difficulty, count(*) FROM ({query}) GROUP BY difficulty", values)}
-            level_counts["all"] = sum(level_counts.values())
-            count = level_counts.get(difficulty, 0)
-        else:
-            query, values = score_query(key, ship, tab_settings(key, tab_mode(key)), DEFAULT_DIFFICULTY[key], not verified_only, scoring_fixes=tab_mode(key))
-            count = db.execute("SELECT count(*) FROM (" + query + ")", values).fetchone()[0]
-        counts.append(count)
-        tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({count:,})</a>')
+        total = totals.get(EDITION_FLAGS[key], 0)
+        tabs.append(f'<a href="{url(target=key)}"{current}>{name} ({total:,})</a>')
     tab_bar = '<nav class="edition-tabs" aria-label="Leaderboard edition">' + "".join(tabs) + '</nav>'
     fixes_query = f"&amp;scoring_fixes={scoring_fixes}"
     clear_url = f'{route}?edition={version}&amp;settings=all&amp;difficulty={difficulty}{fixes_query}#rankings'
@@ -371,7 +361,7 @@ def rankings(db, query, *, top_ten=False):
                     + "".join(mode_links) + '</nav>'
                     '<details class="scoring-help"><summary>What are scoring fixes?</summary>'
                     '<p>Restores the skipped bomb bonus steps, caps each bonus at 32,000, and lets you carry more than seven bombs.'
-                    + (' Some older Arcade runs used only a subset.' if version == "arcade" else '') + '</p></details>')
+                    '</p></details>')
     levels = {"all": "All levels", **{n: difficulty_label(int(n), EDITION_FLAGS[version]) for n in DIFFICULTY_LEVELS}}
     level_options = "".join(
         f'<option value="{n}"{" selected" if n == difficulty else ""}>{label} ({level_counts.get(n, 0):,})</option>'
@@ -398,8 +388,16 @@ def rankings(db, query, *, top_ten=False):
     fields.append(f'<label class="verification-filter"><input type="checkbox" name="verification" value="verified"{checked}> Verified scores only</label>')
     count = int(verified_only) + len(settings) + int(ship != "all")
     trigger = f"Filters ({count})" if count else "Filters"
-    controls = ('<div class="board-toolbar">'
-                f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>' + mode_control +
+    active = []
+    if ship != "all":
+        active.append(ships[ship])
+    active.extend(SETTINGS[key] for key in SETTINGS if key in settings)
+    if verified_only:
+        active.append("Verified only")
+    active_summary = ('<p class="board-active-filters">Active filters: ' + " · ".join(map(html.escape, active)) +
+                      f' <a class="board-reset" href="{clear_url}">Clear</a></p>') if active else ""
+    controls = ('<div class="board-toolbar"><div class="board-main-controls">' + mode_control +
+                f'<button id="open-filters" type="button" aria-haspopup="dialog" hidden>{trigger}</button>' +
                 f'<details id="filter-options"><summary>{trigger}</summary>'
                 f'<form class="board-filters" action="{route}#rankings" method="get">'
                 f'<input type="hidden" name="edition" value="{version}"><input type="hidden" name="settings" value="all">'
@@ -407,24 +405,27 @@ def rankings(db, query, *, top_ten=False):
                 + f'<input type="hidden" name="scoring_fixes" value="{scoring_fixes}">'
                 + "".join(fields)
                 + f'<div class="filter-actions"><button type="submit">Apply filters</button>'
-                f'<a href="{clear_url}">Clear filters</a></div></form></details>{level_control}</div>'
-                '<dialog id="board-filter-dialog" aria-labelledby="filter-heading">'
+                f'<a class="board-reset" href="{clear_url}">Clear filters</a></div></form></details></div>{level_control}</div>'
+                + active_summary + '<dialog id="board-filter-dialog" aria-labelledby="filter-heading">'
                 '<header><h3 id="filter-heading">Leaderboard filters</h3>'
                 '<button type="button" aria-label="Close filters">Close</button></header></dialog>')
 
-    offset = (page_no - 1) * 100
-    rows = score_rows(db, version, ship, 10 if top_ten else 101, offset, settings=settings, difficulty=difficulty, include_pending=not verified_only, scoring_fixes=scoring_fixes)
+    page_size = 10
+    offset = (page_no - 1) * page_size
+    rows = score_rows(db, version, ship, page_size if top_ten else page_size + 1, offset, settings=settings, difficulty=difficulty, include_pending=not verified_only, scoring_fixes=scoring_fixes)
     if rows:
         entries = []
-        for row in rows[:100]:
+        for row in rows[:page_size]:
             place = row["place"]
             pilot = html.escape(row["pilot"])
             path = "/pilots/" + row["pilot_id"] if row["pilot_id"] else "/r/" + row["id"]
             tip_id = "options-" + row["id"]
-            tip = timing_label(row["flags"])
+            run_details = f'{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}'
+            tip = pilot + " · " + run_details + " · " + timing_label(row["flags"])
+            if version == "arcade" and 0 < row["scoring_mask"] < 7:
+                tip += " · " + scoring_mode_label(row["scoring_mask"], arcade=True)
             if row["rules"]:
                 tip += " · " + rule_summary(row)
-            scoring_label = scoring_mode_label(row["scoring_mask"], arcade=version == "arcade")
             options = (f' <details class="run-options" name="run-options">'
                        f'<summary aria-label="Run settings for {pilot}" aria-describedby="{tip_id}">ⓘ</summary>'
                        f'<span id="{tip_id}" role="tooltip">{tip}</span></details>')
@@ -433,15 +434,17 @@ def rankings(db, query, *, top_ten=False):
             actions = "" if pending else replay_actions(row["id"], row["pilot"])
             stage = row["stage_reached"]
             stage_cell = str(stage) if stage else '<span aria-label="Stage not recorded">–</span>'
-            entries.append(f'<tr><td>{place:02}</td><td><a href="{path}">{pilot}</a>{badge}{options}'
-                           f'<small>{ship_icon(row["ship"])}{ship_name(row["ship"])} · Difficulty {difficulty_label(row["difficulty"], row["flags"])}<span class="scoring-mode-label"> · {scoring_label}</span></small></td>'
-                           f'<td class="stage">{stage_cell}</td><td class="points">{row["score"]:,}</td><td>{actions}</td></tr>')
-        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot / ship / difficulty</th>'
+            formatted_score = f'{row["score"]:,}'
+            mobile_stage = f'<small class="stage-mobile">Stage {stage}</small>' if stage else '' ''
+            entries.append(f'<tr><td>{place:02}</td><td><a class="board-pilot" href="{path}">{pilot}</a>{badge}{options}'
+                           f'<small class="board-row-details">{ship_icon(row["ship"])}{run_details}</small></td>'
+                           f'<td class="stage">{stage_cell}</td><td class="points">{formatted_score}{mobile_stage}</td><td>{actions}</td></tr>')
+        results = ('<div class="score-table-scroll"><table aria-label="Leaderboard scores"><thead><tr><th>Rank</th><th>Pilot</th>'
                    '<th class="stage" scope="col">Stage</th><th class="points">Score</th><th scope="col" aria-label="Replay actions"></th></tr></thead><tbody>'
                    + "".join(entries) + '</tbody></table></div>')
-    elif verified_only or settings or ship != "all" or difficulty != "all" or scoring_fixes == "on":
+    elif verified_only or settings or ship != "all" or difficulty != "all":
         results = (f'<div class="empty"><h3>No scores match these filters</h3>'
-                   f'<a href="{route}?edition={version}&amp;settings=all&amp;difficulty=all{fixes_query}#rankings">Show all entries</a></div>')
+                   f'<a class="board-reset" data-clear-difficulty href="{route}?edition={version}&amp;difficulty=all{fixes_query}#rankings">Clear all filters</a></div>')
     else:
         results = ('<div class="empty"><h3>No scores yet</h3>'
                    '<p>Submit a run to put your pilot name on this board.</p>'
@@ -450,20 +453,18 @@ def rankings(db, query, *, top_ten=False):
     if top_ten:
         pages.append(f'<a href="{url(destination="/leaderboard")}">Full leaderboard</a>')
     if page_no > 1:
-        pages.append(f'<a href="{url(page_no - 1)}">Previous</a>')
-    if len(rows) > 100:
-        pages.append(f'<a href="{url(page_no + 1)}">Next</a>')
+        pages.append(f'<a class="board-page" href="{url(page_no - 1)}">Previous</a>')
+    if len(rows) > page_size:
+        pages.append(f'<a class="board-page" href="{url(page_no + 1)}">Next</a>')
     if pages:
         results += '<nav class="filters" aria-label="Score pages">' + "".join(pages) + '</nav>'
-    if version == "arcade" and scoring_fixes == "on":
-        results = '<p>Arcade runs with different combinations of fixes have separate ranks.</p>' + results
     heading = "Top 10 leaderboard" if top_ten else "Leaderboard scores"
-    size = "compact" if max(counts) <= 1 else "regular"
-    return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board" data-results-size="{size}">'
-            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=4">' + tab_bar
+    return (f'<section id="rankings"><h2 class="bar">{heading}</h2><div class="board">'
+            '<link rel="stylesheet" href="/assets/leaderboard-options.css?v=6">' + tab_bar
+            + '<p class="board-status" role="status" aria-atomic="true"></p>'
             + f'<div class="edition-content">{controls}<div class="board-results">{results}</div></div>'
             '<p id="watch-help" hidden>If the launcher doesn’t open, <a href="/games/terra-diver-enhanced-edition#setup">install the latest launcher</a> (on Linux, use the .deb), then select the play icon again.</p>'
-            '<script src="/leaderboard.js?v=4" defer></script></div></section>')
+            '<script src="/leaderboard.js?v=5" defer></script></div></section>')
 
 
 def pilot_history(db, pilot, query):
@@ -484,7 +485,7 @@ def pilot_history(db, pilot, query):
         pending = row["status"] != "ranked"
         label = "Unverified" if pending else "Verified"
         if row["place"]:
-            label = f'Ship best · #{row["place"]}'
+            label = f'Category best · #{row["place"]}'
         actions = "" if pending else replay_actions(row["id"], pilot["name"])
         scoring_mode = " · " + scoring_mode_label(row["scoring_mask"], arcade=bool(row["flags"] & 1))
         entries.append(f'<tr><td><a href="/r/{row["id"]}">{row["uploaded"]}</a></td>'
@@ -505,7 +506,11 @@ def pilot_history(db, pilot, query):
 
 
 def download_section(template):
-    return (ROOT / template).read_text().replace("<!-- platform-download -->", (ROOT / "terra-diver-download.html").read_text())
+    section = (ROOT / template).read_text()
+    marker = "<!-- platform-download -->"
+    if marker not in section:
+        return section
+    return section.replace(marker, (ROOT / "terra-diver-download.html").read_text())
 
 
 def terra_diver(db, query):

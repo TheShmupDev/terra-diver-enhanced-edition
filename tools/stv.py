@@ -200,7 +200,7 @@ def prepare(game_zip, bios_zip, jobs, output=BUILD, options=()):
         for header in combat_headers:
             write(header, b'#include "sh2_issue.h"\n' + header.read_bytes())
         header = GENERATED / "p_stv_funcs.h"
-        header.write_text('#include "stv/sample_clock.h"\n#include "oubu_homing.h"\n#include "player_state.h"\n' + header.read_text())
+        header.write_text('#include "stv/sample_clock.h"\n#include "oubu_homing.h"\n#include "player_state.h"\n#include "collision_overlay.h"\n#include "point_awards.h"\n' + header.read_text())
     finally:
         emit.Body = original_body
     subprocess.run(["cmake", "-S", GENERATED, "-B", output, "-G", "Ninja",

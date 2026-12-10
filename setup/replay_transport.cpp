@@ -3,9 +3,9 @@
 #include <memory>
 
 namespace setup {
-std::string transfer(std::vector<std::string> options, size_t limit) {
+HttpReply transfer_http(std::vector<std::string> options, size_t limit, unsigned timeout_seconds) {
     std::vector<std::string> arguments{system_curl(), "--disable", "--silent", "--proto", "=https",
-        "--connect-timeout", "8", "--max-time", "90", "--max-filesize", std::to_string(limit),
+        "--connect-timeout", "8", "--max-time", std::to_string(timeout_seconds), "--max-filesize", std::to_string(limit),
         "--write-out", "%{http_code}"};
     arguments.insert(arguments.end(), options.begin(), options.end());
     std::vector<const char*> argv;
@@ -21,7 +21,12 @@ std::string transfer(std::vector<std::string> options, size_t limit) {
     std::string result(static_cast<const char*>(output.get()), size);
     auto http = result.substr(size - 3);
     result.resize(size - 3);
-    if (http == "401") throw LinkRequired("Link your pilot to upload your saved scores.");
+    return {std::move(http), std::move(result)};
+}
+
+std::string transfer(std::vector<std::string> options, size_t limit) {
+    auto [http, result] = transfer_http(std::move(options), limit);
+    if (http == "401") throw LinkRequired("A verified pilot on this device is needed to upload saved scores.");
     if (http == "429") throw RetryTransfer("Too many requests. Try again in a minute.");
     if (http == "408" || http[0] == '5') throw RetryTransfer("Replay service temporarily unavailable.");
     if (http == "404") throw std::runtime_error("This replay link could not be found.");

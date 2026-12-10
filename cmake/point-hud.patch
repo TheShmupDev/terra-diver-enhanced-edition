@@ -1,0 +1,123 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -138,4 +138,5 @@
+ #include "rank_hud.inc"
+ #include "hitbox_style.h"
+ #include "collision_overlay.inc"
++#include "point_overlay.inc"
+ #include "game_language.inc"
+@@ -171,6 +172,7 @@
+     setup_display_modes();
+     update_game_cursor(); // Before first emulated field; retry when events deliver focus.
+     load_rank_display();
++    terra_point_display::load();
+     terra_collision::toggle(g_settings.flag("display", "hitboxes"));
+     load_game_language(g_settings);
+     return true;
+@@ -691,7 +693,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_RESTART_SAVE_LATER, M_RESTART_SAVE_NOW, M_RESTART_CANCEL };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_RESTART_SAVE_LATER, M_RESTART_SAVE_NOW, M_RESTART_CANCEL, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -705,6 +707,7 @@
+     case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: return Section::Rank;
+     case M_NEXT_EXTEND: return Section::NextExtend;
+     case M_HITBOXES: case M_HITBOX_STYLE: return Section::Hitboxes;
++    case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS: return Section::PointDisplay;
+     default: return Section::None;
+     }
+ }
+@@ -784,7 +787,7 @@
+     if (id == M_SCORING_FIXES) return terra_scoring::names[i];
+     if (id == M_RENDERER) return setup::renderer_preference::names[i];
+     if (id == M_NEXT_EXTEND) return terra_extend::position_names[i];
+-    if (id == M_HITBOXES) return i ? "On" : "Off";
++    if (id == M_HITBOXES || id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+     if (id == M_SHIP) {
+         static constexpr const char* names[] = {"Toryu", "Shiden", "Hoga", "Obu"};
+@@ -811,6 +814,9 @@
+     if (id == M_RENDERER) return renderer_choice;
+     if (id == M_NEXT_EXTEND) return int(next_extend_position);
+     if (id == M_HITBOXES) return terra_collision::enabled;
++    if (id == M_ENEMY_BASE_POINTS) return terra_point_display::base_enabled;
++    if (id == M_ENEMY_AWARDED_POINTS) return terra_point_display::awarded_enabled;
++    if (id == M_PICKUP_POINTS) return terra_point_display::pickup_enabled;
+     if (id == M_HITBOX_STYLE) return int(terra_hitboxes::style_from_setting(g_settings.get("display", terra_hitboxes::style_key)));
+     if (id == M_DIFFICULTY) return int(terra_difficulty::selected()) - 1;
+     if (id == M_SHIP) return practise_options.ship - 1;
+@@ -873,6 +879,12 @@
+     if (id == M_LANGUAGE) { ask_restart_choice(id, i); return; }
+     if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
+     if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
++    if (id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) {
++        const char* key = id == M_ENEMY_BASE_POINTS ? terra_point_display::base_key :
++                          id == M_ENEMY_AWARDED_POINTS ? terra_point_display::awarded_key : terra_point_display::pickup_key;
++        terra_point_display::choose(key, i != 0);
++        return;
++    }
+     if (id == M_HITBOX_STYLE) {
+         const auto previous = g_settings.get("display", terra_hitboxes::style_key);
+         g_settings.set("display", terra_hitboxes::style_key, terra_hitboxes::style_values[i]);
+@@ -972,6 +984,9 @@
+     case M_SOUND: return "Sound";
+     case M_HUD: return "HUD";
+     case M_HITBOX_STYLE: return "Hitbox style";
++    case M_ENEMY_BASE_POINTS: return terra_point_display::base_label;
++    case M_ENEMY_AWARDED_POINTS: return terra_point_display::awarded_label;
++    case M_PICKUP_POINTS: return terra_point_display::pickup_label;
+     case M_NEXT_EXTEND: return extend_conflict() ? "Next extend (hidden)" : "Next extend";
+     case M_WINDOW_MODE: return "Window";
+     case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return "Window size";
+@@ -1051,7 +1066,8 @@
+     } else if (settings_page == M_HUD) {
+         items = {{M_RANK, Control::Choice}, {M_RANK_UNITS, Control::Choice}, {M_RANK_LOCATION, Control::Choice},
+                  {M_NEXT_EXTEND, Control::Choice}, {M_HITBOXES, Control::Choice},
+-                 {M_HITBOX_STYLE, Control::Choice}};
++                 {M_HITBOX_STYLE, Control::Choice}, {M_ENEMY_BASE_POINTS, Control::Choice},
++                 {M_ENEMY_AWARDED_POINTS, Control::Choice}, {M_PICKUP_POINTS, Control::Choice}};
+     } else if (settings_page == M_SOUND) {
+         items = {{M_MASTER_VOLUME, Control::Number}, {M_MUSIC_VOLUME, Control::Number},
+                  {M_EFFECTS_VOLUME, Control::Number}};
+@@ -1326,7 +1342,8 @@
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose_adjacent(id, 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+     case M_NEXT_EXTEND: case M_RENDERER: choose_adjacent(id, 1); break;
+-    case M_HITBOXES: case M_HITBOX_STYLE: choose(id, choice_at(id) + 1); break;
++    case M_HITBOXES: case M_HITBOX_STYLE: case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS:
++        choose(id, choice_at(id) + 1); break;
+     case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
+     }
+ }
+@@ -1776,6 +1793,7 @@
+         }
+         if (!draw_crt(view.work, destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
+         draw_collision_overlay(destination);
++        terra_point_display::draw(destination, playing && !g_menu_open && !sat_resuming());
+     }
+     terra_scores::draw();
+     if (sat_resuming()) draw_catching_up();
+@@ -1880,6 +1898,7 @@
+     audio_reset();
+     rank_history = {};
+     rank_saved_pitch = 0;
++    terra_points::clear(); // Save/load and Practice Retry cannot retain a defeated actor’s labels.
+     std::fill_n(pending_presses, kHostSlots, 0);
+     for (auto& held : g_held_over) held = 0xffff;
+ }
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -50,6 +50,9 @@
+ next_extend_location = legacy
+ hitboxes = false
+ hitboxes_style = wireframe
++show_enemy_base_points = false
++show_enemy_awarded_points = false
++show_pickup_points = false
+ ; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
+ vsync = off
+ reflex = off

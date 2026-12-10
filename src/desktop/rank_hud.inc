@@ -1,12 +1,44 @@
+#include "native_hud_mask.h"
 // Optional host overlay. The game loads its 8x8 text tiles and HUD palette from the disc.
 #include "rank_location.h"
+#include "hud_slots.h"
+#include "fps_counter.h"
+#include "next_extend.h"
 #include <array>
 #include <cstdio>
 
 using RankDisplay = terra_rank::Display;
 static constexpr auto& rank_names = terra_rank::display_names;
 static RankDisplay rank_display = terra_rank::default_display;
+static auto rank_units = terra_rank::default_units;
 static terra_rank::Location rank_location = terra_rank::BottomLeft;
+static terra_extend::Position next_extend_position = terra_extend::Position::Off;
+static terra_fps::Position fps_position = terra_fps::Position::Off;
+static auto credits_position = terra_hud::default_credits;
+static auto player2_prompt_position = terra_hud::default_p2;
+#ifdef TERRA_STV
+static constexpr auto hud_guest = terra_extend::arcade;
+#else
+static constexpr auto hud_guest = terra_extend::saturn;
+#endif
+static bool hud_playing() {
+    const auto scene = ld16(hud_guest.scene);
+    return (scene == 0x0602 || (hud_guest.scene == terra_extend::saturn.scene && scene == 0x0702)) &&
+           ld32(hud_guest.tick) && ld16(hud_guest.pilots);
+}
+static terra_hud::Layout hud_layout() {
+    return {credits_position, terra_hud::rank_position(rank_display, rank_location), next_extend_position,
+            fps_position, player2_prompt_position, hud_playing() && bool(ld16(hud_guest.pilots) & 0xff)};
+}
+static auto visible_fps() { return hud_layout().visible(terra_hud::Item::Fps); }
+static bool fps_conflict() { return fps_position != visible_fps(); }
+static bool fps_blocks_rank(RankDisplay chosen, terra_rank::Location at) {
+    return hud_layout().blocked(terra_hud::Item::Rank, terra_hud::rank_position(chosen, at));
+}
+static bool fps_blocks_extend(terra_extend::Position chosen) {
+    return hud_layout().blocked(terra_hud::Item::Extend, chosen);
+}
+static bool extend_conflict() { return next_extend_position != hud_layout().visible(terra_hud::Item::Extend); }
 static Frame* rank_source;
 static constexpr int rank_width = 104, rank_height = 8;
 static std::array<uint32_t, rank_width * rank_height * 4> rank_underlay;
@@ -86,7 +118,8 @@ static void observe_rank() {
 
 bool vdp2_rank_palette(bool game_over_fade, uint32_t (&palette)[16]);
 
-void vdp2_remove_hi_score(Frame& picture);
+static void restore_next_extend(Frame& picture);
+static void paint_next_extend(Frame& picture);
 
 static void paint_rank(Frame& input) {
     if (input.w < 256 || input.h < 192) return;
@@ -102,34 +135,32 @@ static void paint_rank(Frame& input) {
     // fades that playfield out, then phases 7 and 8 show the GAME OVER art.
     const unsigned game_phase = ld8(rank_scene + 1);
     uint32_t palette[16];
-    const bool showing = rank_display != RankDisplay::Off && rank_history.visible &&
+    const auto position = hud_layout().visible(terra_hud::Item::Rank);
+    const bool showing = position != terra_hud::Position::Off && rank_history.visible &&
                          (game_phase == 2 || game_phase == 6) && vdp2_rank_palette(game_phase == 6, palette);
     if (!showing) return;
 
     char label[9];
-    const int label_width = 8 * std::snprintf(label, sizeof label, "RANK %u", unsigned(rank_history.current));
+    // Both unit choices fit the same eight native tiles: "RANK 255"/"RANK 100".
+    const auto displayed = terra_rank::displayed_rank(rank_history.current, rank_units);
+    const int label_width = 8 * std::snprintf(label, sizeof label, "RANK %u", displayed);
     constexpr int graph_width = 39;
     const int content = rank_display == RankDisplay::Both ? rank_width :
                         rank_display == RankDisplay::Number ? label_width : graph_width;
-    const int field_width = input.w / sx;
-    const int margin = std::max(4, (field_width - 304) / 2);
-    const bool centered = rank_location == terra_rank::TopCenter;
-    const int left = centered ? (field_width - content) / 2 :
-                     rank_location == terra_rank::BottomRight ? field_width - margin - content : margin;
-    const int top = centered ? 0 : input.h / sy - 16;
-    // Even the graph alone replaces the entire eight-tile HI-SCORE heading.
-    const int saved_width = centered ? std::max(64, content) : content;
-    const int saved_left = centered ? (field_width - saved_width) / 2 : left;
-    rank_saved_origin = top * sy * input.w + saved_left * sx;
-    rank_saved_pitch = saved_width * sx;
+    const auto [left, top] = terra_hud::extend_origin(position, input.w / sx, input.h / sy, content,
+        hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
+    rank_saved_origin = top * sy * input.w + left * sx;
+    rank_saved_pitch = content * sx;
     for (int y = 0; y < rank_height * sy; ++y)
         std::copy_n(input.px.data() + rank_saved_origin + y * input.w, rank_saved_pitch,
                     rank_underlay.data() + y * rank_saved_pitch);
-    if (centered) vdp2_remove_hi_score(input);
     auto dot = [&](int x, int y, unsigned ink) {
         const int at = (top + y) * sy * input.w + (left + x) * sx;
-        for (int row = 0; row < sy; ++row)
+        for (int row = 0; row < sy; ++row) {
             std::fill_n(input.px.data() + at + row * input.w, sx, palette[ink]);
+            if (auto* cover = terra_native_hud::mask(input.w, input.h))
+                std::fill_n(cover + at + row * input.w, sx, uint8_t{1});
+        }
     };
     const bool number = rank_display != RankDisplay::Graph;
     if (number) {
@@ -187,13 +218,22 @@ void terra_rank_field(Frame& picture) {
 }
 
 static void load_rank_display() {
+    credits_position = terra_extend::configured(g_settings.get("display", terra_hud::credits_key), terra_hud::default_credits);
+    player2_prompt_position = terra_hud::p2_position(g_settings.get("display", terra_hud::p2_key));
+    fps_position = terra_fps::configured(g_settings.get("display", terra_fps::key));
+    rank_units = terra_rank::units_from_setting(g_settings.get("display", terra_rank::units_key));
     rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
     rank_display = terra_rank::display_from_setting(g_settings.get("display", "rank_hud"));
+    next_extend_position = terra_extend::position_from_setting(
+        g_settings.get("display", terra_extend::position_key), g_settings.flag("display", "next_extend"),
+        rank_display, rank_location);
 }
 
 static void refresh_rank() {
     if (rank_source) {
+        restore_next_extend(*rank_source);
         paint_rank(*rank_source);
+        paint_next_extend(*rank_source);
         g_last = rank_source;
         crt_dirty = true;
         if (!active_crt && g_tex && g_tex_w == g_last->w && g_tex_h == g_last->h)
@@ -201,18 +241,71 @@ static void refresh_rank() {
     }
 }
 
+static void notify_extend_conflict() {
+    host_notify("HUD position in use", "Move Next extend or choose a different position.");
+}
+
+static void notify_fps_conflict() {
+    host_notify("HUD position in use", "Move the display using that position or choose another slot.");
+}
+
+static void set_fps_position(int choice) {
+    const auto chosen = terra_fps::Position(choice);
+    if (hud_layout().blocked(terra_hud::Item::Fps, chosen)) {
+        host_notify("HUD position in use", "Move Rank or Next Extend, or choose a different position.");
+        return;
+    }
+    if (chosen == fps_position) return;
+    const auto previous = g_settings.get("display", terra_fps::key);
+    g_settings.set("display", terra_fps::key, terra_fps::values[choice]);
+    if (!host_settings_save()) {
+        g_settings.set("display", terra_fps::key, previous);
+        host_notify("FPS position could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    fps_position = chosen;
+}
+
 static void set_rank_display(int choice) {
-    rank_display = RankDisplay(choice);
+    const auto chosen = RankDisplay(choice), previous = rank_display;
+    if (chosen == previous) return;
+    if (previous == RankDisplay::Off && fps_blocks_rank(chosen, rank_location)) {
+        notify_fps_conflict();
+        return;
+    }
+    g_settings.set("display", "rank_hud", terra_rank::displays[choice]);
+    if (!host_settings_save()) {
+        g_settings.set("display", "rank_hud", terra_rank::displays[int(previous)]);
+        host_notify("Rank HUD could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    rank_display = chosen;
     if (rank_display == RankDisplay::Off) rank_history = {};
     else observe_rank();
     refresh_rank();
-    g_settings.set("display", "rank_hud", terra_rank::displays[choice]);
-    host_settings_save();
+}
+
+static void set_rank_units(int choice) {
+    const auto previous = rank_units;
+    rank_units = terra_rank::Units(choice);
+    g_settings.set("display", terra_rank::units_key, terra_rank::units_values[choice]);
+    if (!host_settings_save()) {
+        rank_units = previous;
+        g_settings.set("display", terra_rank::units_key, terra_rank::units_values[int(previous)]);
+        host_notify("Rank units could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    refresh_rank();
 }
 
 static void set_rank_location(int choice) {
-    const auto previous = rank_location;
-    rank_location = terra_rank::Location(choice);
+    const auto previous = rank_location, chosen = terra_rank::Location(choice);
+    if (chosen == previous) return;
+    if (fps_blocks_rank(rank_display, chosen)) {
+        notify_fps_conflict();
+        return;
+    }
+    rank_location = chosen;
     g_settings.set("display", "rank_hud_location", terra_rank::locations[choice]);
     if (!host_settings_save()) {
         rank_location = previous;
@@ -222,3 +315,51 @@ static void set_rank_location(int choice) {
     }
     refresh_rank();
 }
+
+static void set_next_extend_location(int choice) {
+    using terra_extend::Position;
+    const auto chosen = Position(choice);
+    if (fps_blocks_extend(chosen)) {
+        notify_fps_conflict();
+        return;
+    }
+    const auto previous = g_settings.get("display", terra_extend::position_key);
+    if (chosen == next_extend_position && previous == terra_extend::position_values[choice]) return;
+    const auto old_bool = g_settings.get("display", "next_extend");
+    g_settings.set("display", terra_extend::position_key, terra_extend::position_values[choice]);
+    // Preserve a useful value for old versions when downgrading the game.
+    g_settings.set("display", "next_extend", chosen == Position::Off ? "false" : "true");
+    if (!host_settings_save()) {
+        g_settings.set("display", terra_extend::position_key, previous);
+        g_settings.set("display", "next_extend", old_bool);
+        host_notify("Next Extend position could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    next_extend_position = chosen;
+    refresh_rank();
+}
+
+static void save_stock_position(const char* key, terra_hud::Position& value, terra_hud::Position chosen) {
+    if (value == chosen) return;
+    const auto previous = g_settings.get("display", key);
+    g_settings.set("display", key, terra_extend::position_values[int(chosen)]);
+    if (!host_settings_save()) {
+        g_settings.set("display", key, previous);
+        host_notify("HUD position could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    value = chosen;
+    crt_dirty = true;
+}
+static void set_credits_position(int choice) {
+    const auto value = terra_hud::Position(choice);
+    if (hud_layout().blocked(terra_hud::Item::Credits, value)) { notify_fps_conflict(); return; }
+    save_stock_position(terra_hud::credits_key, credits_position, value);
+}
+static void set_p2_prompt_position(int choice) {
+    if (!choice && hud_layout().prompt_blocked()) { notify_fps_conflict(); return; }
+    save_stock_position(terra_hud::p2_key, player2_prompt_position,
+                        choice ? terra_hud::Position::Off : terra_hud::Position::TopRight);
+}
+
+#include "next_extend.inc"

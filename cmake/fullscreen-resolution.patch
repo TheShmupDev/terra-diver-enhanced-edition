@@ -1,0 +1,52 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -755,6 +755,7 @@
+     g_menu_at = index - output_first;
+ }
+ static void open_output_menu() {
++    if (terra_window::current() == terra_window::Windowed) return;
+     refresh_output_modes();
+     output_graphics_row = g_menu_at;
+     settings_page = M_OUTPUT_RESOLUTION;
+@@ -984,8 +985,7 @@
+     case M_RESTART_SAVE_LATER: return "Save for next launch";
+     case M_RESTART_SAVE_NOW: return "Save & restart";
+     case M_RESTART_CANCEL: return "Cancel";
+-    case M_OUTPUT_RESOLUTION: return "Output resolution";
+-    case M_OUTPUT_MODE_ROW: return "Output resolution";
++    case M_OUTPUT_RESOLUTION: case M_OUTPUT_MODE_ROW: return "Fullscreen resolution";
+     case M_VSYNC: return "VSync";
+     case M_REFLEX: return "NVIDIA Reflex";
+     case M_SAVES: return "Open save files";
+@@ -1026,9 +1026,12 @@
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (settings_page == M_VIDEO) {
+         items = {{M_WINDOW_MODE, Control::Choice}};
+-        if (terra_window_size::native_window_can_resize()) items.push_back({M_WINDOW_SIZE, Control::Action});
++        if (terra_window::current() != terra_window::Windowed)
++            items.push_back({M_OUTPUT_RESOLUTION, Control::Action});
++        else if (terra_window_size::native_window_can_resize())
++            items.push_back({M_WINDOW_SIZE, Control::Action});
+         for (const auto& item : std::initializer_list<std::pair<MenuId, Control>>{
+-                 {M_PICTURE_SCALE, Control::Choice}, {M_OUTPUT_RESOLUTION, Control::Action},
++                 {M_PICTURE_SCALE, Control::Choice},
+                  {M_CRT, Control::Choice}, {M_VSYNC, Control::Choice}}) items.push_back(item);
+         if (renderer_can_select()) items.push_back({M_RENDERER, Control::Choice});
+         if (reflex::available()) items.push_back({M_REFLEX, Control::Choice});
+@@ -1448,10 +1451,16 @@
+         break;
+     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+         terra_window_size::note_display();
++        refresh_output_modes();
+         if (settings_page == M_WINDOW_SIZE) { settings_page = M_VIDEO; g_menu_at = 0; }
+         break;
+     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+         terra_window_size::note_display();
++        refresh_output_modes();
++        if (settings_page == M_OUTPUT_RESOLUTION) {
++            settings_page = M_VIDEO;
++            g_menu_at = output_graphics_row;
++        }
+         break;
+     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:

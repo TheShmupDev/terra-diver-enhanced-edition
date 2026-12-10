@@ -22,3 +22,10 @@ License, version 2 or any later version. See Mednafen-GPL2.txt in this
 directory for the GPL version 2 license text. This software is distributed
 without any warranty, including the implied warranties of merchantability or
 fitness for a particular purpose.
+
+Lottes Lite
+Timothy Lottes' CRTS_2_TAP algorithm from crt-lottes-fast.glsl, public domain
+under the Unlicense (https://unlicense.org/), via RetroArch adaptation by hunterk.
+https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-lottes-fast.glsl
+Terra Diver specializes it to a flat display, with a subtractive aperture
+grille and a two-line cosine beam. It is separate from the regular Lottes mode.

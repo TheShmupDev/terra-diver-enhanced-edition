@@ -17,7 +17,6 @@ void Filter::State::setup_royale() {
     diffuse.resize(low_w, low_h);
     intermediate.resize(low_w, low_h);
     beams.resize(raster_width, raster_height);
-    royale_preblur.resize(size_t(raster_width) * source_height);
     for (int phase = 0; phase <= beam_phases / 2; ++phase) {
         // ReShade stores the beam distribution in a bilinearly sampled
         // 1024 x 120 RGB10A2 texture. Sample the profile in source-line units.
@@ -83,16 +82,57 @@ void Filter::State::setup_royale() {
                       float(std::max(0., 1 - std::min(u, 1 - u) * aspect_x / quake::border_size)),
                       sample((x + screen_x % 4 + 0.5f) / 4 - 0.5f, low_w)};
     }
+    // Contiguous output pixels frequently select the same three source
+    // columns (especially 4K Fit). Those columns have identical inputs
+    // to the per-line beam LUT, so evaluate once and fill the entire span.
+    royale_spans.clear();
+    for (int x = 0; x < raster_width; ++x) {
+        const auto [left, mid, right, mask, border, low] = columns[x];
+        if (royale_spans.empty() || royale_spans.back().left != left ||
+            royale_spans.back().mid != mid || royale_spans.back().right != right)
+            royale_spans.push_back({x + 1, left, mid, right});
+        else
+            royale_spans.back().end = x + 1;
+    }
+    royale_preblur.resize(royale_spans.size() * source_height);
+
+    // The vignette depends only on the viewport dimensions. Keep a shared
+    // horizontal row for the middle, and cache the few top/bottom edge rows.
+    // Negative factors mean the shader has no border at that pixel.
+    royale_border_factors.clear();
+    royale_border_rows.resize(raster_height);
+    const auto border_row = [&](float edge_y) {
+        const auto index = static_cast<int>(royale_border_factors.size());
+        for (const auto& column : columns) {
+            float factor = -1.f;
+            if (column.border > 0 || edge_y > 0) {
+                const float edge = std::max(0.f, 1 - std::hypot(column.border, edge_y));
+                factor = std::min(1.f, float(quake::border_compress) * edge * edge);
+            }
+            royale_border_factors.push_back(factor);
+        }
+        return index;
+    };
+    const int middle = border_row(0.f);
+    for (int y = 0; y < raster_height; ++y) {
+        const float v = (y + 0.5f) / raster_height;
+        const float edge_y =
+            std::max(0., 1 - std::min(v, 1 - v) *
+                                 (raster_height / std::hypot(float(raster_width), float(raster_height))) /
+                                 quake::border_size);
+        royale_border_rows[y] = edge_y > 0 ? border_row(edge_y) : middle;
+    }
 }
 
 void Filter::State::prepare_royale(const uint32_t* source) {
     workers.render(source_height, [&](int from, int to) {
         for (int y = from; y < to; ++y) {
             const auto* row = source + size_t(y) * source_width;
-            for (int x = 0; x < raster_width; ++x) {
-                const auto& col = columns[x];
+            auto* sums = royale_preblur.data() + size_t(y) * royale_spans.size();
+            for (size_t span = 0; span < royale_spans.size(); ++span) {
+                const auto& col = royale_spans[span];
                 RGB sum = unpack(row[col.left]) + unpack(row[col.mid]) + unpack(row[col.right]);
-                royale_preblur[size_t(y) * raster_width + x] = {uint16_t(sum.r), uint16_t(sum.g), uint16_t(sum.b)};
+                sums[span] = {uint16_t(sum.r), uint16_t(sum.g), uint16_t(sum.b)};
             }
         }
     });
@@ -102,12 +142,16 @@ void Filter::State::prepare_royale(const uint32_t* source) {
             for (int i = 0; i < taps_per_pixel; ++i) {
                 auto [line, phase] = beam_taps[size_t(y) * taps_per_pixel + i];
                 const auto& lut = beam_lut[std::abs(phase - beam_phases / 2)];
-                const auto* row = royale_preblur.data() + size_t(line) * raster_width;
-                for (int x = 0; x < raster_width; ++x) {
-                    auto rgb = row[x];
-                    RGB beam{lut[rgb[0]], lut[rgb[1]], lut[rgb[2]]};
-                    if (taps_per_pixel == 1) out[x] = beam;
-                    else out[x] = (i ? out[x] : RGB{}) + beam * (1.f / taps_per_pixel);
+                const auto* row = royale_preblur.data() + size_t(line) * royale_spans.size();
+                int x = 0;
+                for (size_t span = 0; span < royale_spans.size(); ++span) {
+                    const auto rgb = row[span];
+                    const RGB beam{lut[rgb[0]], lut[rgb[1]], lut[rgb[2]]};
+                    const int end = royale_spans[span].end;
+                    if (taps_per_pixel == 1) std::fill(out + x, out + end, beam);
+                    else if (i == 0) std::fill(out + x, out + end, RGB{} + beam * (1.f / taps_per_pixel));
+                    else for (int col = x; col < end; ++col) out[col] = out[col] + beam * (1.f / taps_per_pixel);
+                    x = end;
                 }
             }
         }
@@ -191,20 +235,14 @@ void Filter::State::bloom_stripe(int stripe, uint32_t* output, int pitch) {
             for (int x = 0; x < raster_width; ++x)
                 sum[x] = sum[x] + (a[x] + b[x]) * bloom.weights[k];
         }
-        float v = (out + 0.5f) / raster_height;
-        float edge_y =
-            std::max(0., 1 - std::min(v, 1 - v) *
-                                 (raster_height / std::hypot(float(raster_width), float(raster_height))) /
-                                 quake::border_size);
+        const auto* edge = royale_border_factors.data() + royale_border_rows[out];
         sy = sample((out + screen_y % 4 + 0.5f) / 4 - 0.5f, bloom_approximation.height);
         diffuse.interpolate_row(sy, low_row.data());
         for (int x = 0; x < raster_width; ++x) {
             RGB c = mix(residual[size_t(slot(out)) * raster_width + x] + sum[x],
                         low_sample(x) * quake::levels_contrast, quake::diffusion_weight);
-            if (columns[x].border > 0 || edge_y > 0) {
-                float border = std::max(0.f, 1 - std::hypot(columns[x].border, edge_y));
-                c = c * std::min(1.f, float(quake::border_compress) * border * border);
-            }
+            if (edge[x] >= 0.f)
+                c = c * edge[x];
             output[size_t(out) * pitch + x] = pack(c, encoder);
         }
     }

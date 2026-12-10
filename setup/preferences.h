@@ -6,7 +6,6 @@
 
 namespace setup {
 std::string trim(const std::string &text);
-std::string suggest_pilot();
 bool valid_board_name(const std::string& name);
 void write_settings_file(const std::filesystem::path &path, const std::string &data);
 

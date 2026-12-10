@@ -1,5 +1,13 @@
-#rankings th, #rankings td.points { white-space: nowrap; }
+#rankings th { white-space: nowrap; }
+#rankings td.points { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .score-table-scroll { overflow-x: auto; }
+#rankings .score-table-scroll { overflow: visible; }
+#rankings .stage-mobile { display: none; }
+#rankings table { table-layout: fixed; }
+#rankings th:nth-child(1) { width: 3.25rem; }
+#rankings td:first-child { overflow-wrap: anywhere; }
+#rankings th.stage { width: 4rem; }
+#rankings th.points { width: 7.5rem; }
 #rankings td:nth-child(2) { position: relative; }
 .run-options { display: inline-block; vertical-align: middle; }
 .run-options summary {
@@ -66,7 +74,6 @@
 }
 .score-mode-toggle a[aria-current="page"] { background: var(--link); color: var(--surface); }
 .score-mode-toggle a:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
-.scoring-mode-label { display: inline; }
 .scoring-help { position: relative; }
 .scoring-help summary { cursor: pointer; color: var(--link); padding: .3rem; }
 .scoring-help summary:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
@@ -86,10 +93,7 @@
 .replay-actions svg { display: block; }
 #board-filter-dialog { max-height: calc(100dvh - 2rem); overflow: auto; }
 
-.board-results { overflow: auto; overscroll-behavior-x: contain; }
-.board[data-results-size="compact"] .board-results { height: 12rem; }
-.board[data-results-size="regular"] .board-results { height: clamp(16rem, 52vh, 32rem); }
-#rankings th:last-child, #rankings td:last-child { width: 1%; padding-inline: .25rem; }
+#rankings th:last-child, #rankings td:last-child { width: 6rem; padding-inline: .25rem; }
 @media (max-width: 32rem) {
     .board-toolbar { align-items: end; }
     .board-difficulty { flex: 1 1 0; min-width: 0; }
@@ -110,3 +114,68 @@
     font-weight: 600;
 }
 .board-filters .verification-filter { display: flex; align-items: center; gap: .4rem; }
+
+/* Keep the two board selectors together; let Difficulty wrap as its own control. */
+.board-toolbar { justify-content: space-between; column-gap: 1rem; }
+.board-main-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .6rem; min-width: 0; }
+.board-main-controls .score-mode-toggle { flex-wrap: nowrap; }
+.board-main-controls .score-mode-toggle a, #open-filters { min-height: 2.25rem; }
+.score-mode-toggle a { display: inline-grid; place-items: center; }
+#open-filters { font: inherit; padding: .3rem .6rem; }
+.score-mode-toggle a[aria-current] { font-weight: 800; }
+.scoring-help { order: 3; }
+.scoring-help[open] p { position: absolute; inset-inline-start: 0; z-index: 3; width: min(25rem, 80vw); box-shadow: 0 2px 5px rgb(0 0 0 / 25%); }
+.board-status { margin: 0; }
+.board-status:empty, .board-status:not(.board-error) {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+}
+.board-status.board-error, .board-active-filters { margin: .25rem 0 .55rem; font-size: .875rem; }
+.board-active-filters { color: var(--muted); }
+.board-active-filters .board-reset { margin-inline-start: .3rem; }
+#filter-options[open] { flex-basis: 100%; }
+
+@media (max-width: 42rem) {
+    .board-toolbar { align-items: stretch; }
+    .board-main-controls { flex-basis: 100%; }
+    .board-difficulty { flex: 1 1 auto; }
+    .scoring-help { position: static; }
+    .board-main-controls { position: relative; }
+    .scoring-help[open] p { inset-inline-start: 0; top: 100%; max-width: 100%; }
+}
+
+@media (max-width: 32rem) {
+    .board-difficulty label { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; }
+    .board-difficulty select { flex: 1; }
+}
+
+@media (max-width: 600px) {
+    .board-main-controls { column-gap: .4rem; }
+    .board-main-controls .score-mode-toggle a, #open-filters { min-height: 44px; }
+    #rankings .score-table-scroll { max-width: 100%; overflow-x: auto; }
+    #rankings .score-table-scroll:focus-visible { outline: 2px dashed var(--link); outline-offset: 2px; }
+    #rankings table { min-width: 15rem; table-layout: fixed; font-size: .875rem; }
+    #rankings .stage { display: none; }
+    #rankings .stage-mobile { display: block; margin-top: .15rem; font-size: .72rem; line-height: 1.15; white-space: nowrap; }
+    #rankings th, #rankings td { padding: .3rem .22rem; }
+    #rankings th:nth-child(1) { width: 2.05rem; }
+    #rankings th.points { width: 6.55rem; }
+    #rankings th:last-child, #rankings td:last-child { width: 2.9rem; padding-inline: 0; }
+    #rankings .board-row-details { display: none; }
+    #rankings .board-pilot {
+        display: inline-block;
+        max-width: calc(100% - 1.75rem);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    #rankings td:nth-child(2) { overflow-wrap: normal; }
+    #rankings td:nth-child(2) .unverified-badge { font-size: .75rem; }
+    .replay-actions { display: inline-grid; gap: 0; }
+    #rankings .run-options[open] { display: block; }
+    #rankings .run-options [role="tooltip"] { position: static; display: block; width: min(14rem, 65vw); max-width: none; box-shadow: none; }
+    .run-options [role="tooltip"] { width: min(14rem, 65vw); max-width: none; }
+}

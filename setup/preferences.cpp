@@ -33,16 +33,6 @@ std::string Preferences::leaderboard_name() const {
     return valid_board_name(legacy) ? legacy : "";
 }
 
-// The numeric suffix makes accidental shared leaderboard names less common.
-std::string suggest_pilot() {
-    static constexpr const char* callsigns[] = {"Cosmic", "Lunar", "Orbital", "Solar", "Turbo", "Silver",
-        "Amber", "Nova", "Neon", "Crimson", "Golden", "Copper", "Stray", "Polar", "Lucky", "Silent"};
-    static constexpr const char* craft[] = {"Comet", "Falcon", "Kestrel", "Wasp", "Heron", "Sparrow",
-        "Badger", "Mantis", "Lynx", "Kite", "Raven", "Finch", "Orca", "Gecko", "Moth", "Swift"};
-    return std::string(callsigns[SDL_rand(std::size(callsigns))]) + " " +
-           craft[SDL_rand(std::size(craft))] + std::to_string(1000 + SDL_rand(9000));
-}
-
 void Preferences::initialize_leaderboard_defaults() {
     for (const char* key : {"automatic_scores", "score_uploads", "replay_uploads"})
         if (!get("online", key, "").empty()) return;
@@ -146,13 +136,15 @@ void Preferences::save() {
             section = header;
         }
         auto separator = line_text.find('=');
-        auto section_it = pending.find(section);
-        if (separator != line_text.npos && section_it != pending.end()) {
-            auto key = trim(line_text.substr(0, separator));
-            auto value = section_it->second.find(key);
-            if (value != section_it->second.end()) {
+        const auto saved_section = changes.find(section);
+        if (separator != line_text.npos && saved_section != changes.end()) {
+            const auto key = trim(line_text.substr(0, separator));
+            const auto value = saved_section->second.find(key);
+            if (value != saved_section->second.end()) {
                 line = key + " = " + value->second;
-                section_it->second.erase(value);
+                // A later duplicate must not override an explicit choice,
+                // especially Off for score and replay uploads.
+                if (auto next = pending.find(section); next != pending.end()) next->second.erase(key);
             }
         }
         output << line << "\n";

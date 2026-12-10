@@ -54,8 +54,13 @@ set(regular "${runtime}/third_party/inter/Inter-Regular.ttf")
 add_custom_command(OUTPUT "${regular_header}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${regular}" "-DOUTPUT=${regular_header}" -DNAME=inter_regular -P "${runtime}/embed.cmake"
     DEPENDS "${regular}" "${runtime}/embed.cmake" VERBATIM)
-add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}"
-    main.cpp launcher_update.cpp update_install.cpp game_download.cpp preferences.cpp system_curl.cpp
+set(jp "${CMAKE_CURRENT_LIST_DIR}/launcher-jp.otf")
+set(jp_header "${CMAKE_CURRENT_BINARY_DIR}/launcher_jp.h")
+add_custom_command(OUTPUT "${jp_header}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${jp}" "-DOUTPUT=${jp_header}" -DNAME=terra_launcher_jp -P "${runtime}/embed.cmake"
+    DEPENDS "${jp}" "${runtime}/embed.cmake" VERBATIM)
+add_executable(TerraDiverSetup WIN32 "${font_header}" "${regular_header}" "${jp_header}"
+    main.cpp launcher_update.cpp update_install.cpp preferences.cpp settings_reset.cpp system_curl.cpp
     replay_board.cpp replay_transport.cpp replay_online.cpp
     wizard.cpp wizard_controls.cpp wizard_import.cpp wizard_view.cpp wizard_controller_entry.cpp
     wizard_pages.cpp wizard_controls_page.cpp wizard_files_page.cpp
@@ -72,6 +77,7 @@ if(WIN32)
     target_sources(TerraDiverSetup PRIVATE "${desktop}/TerraDiver.rc")
     target_include_directories(TerraDiverSetup PRIVATE "${desktop}")
     if(MSVC)
+        target_compile_options(TerraDiverSetup PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
         target_sources(TerraDiverSetup PRIVATE "${desktop}/TerraDiver.manifest")
     endif()
 endif()
@@ -92,4 +98,29 @@ target_include_directories(terra_check_launcher_update PRIVATE "${CMAKE_CURRENT_
 target_link_libraries(terra_check_launcher_update PRIVATE SDL3::SDL3 Threads::Threads)
 if(MINGW)
     target_link_options(terra_check_launcher_update PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
+
+add_executable(terra_check_arcade_local_import EXCLUDE_FROM_ALL ../qa/arcade_local_import.cpp)
+target_link_libraries(terra_check_arcade_local_import PRIVATE terra_disc)
+
+add_executable(terra_check_launcher_renderer_choice EXCLUDE_FROM_ALL ../qa/launcher_renderer_choice.cpp preferences.cpp)
+target_link_libraries(terra_check_launcher_renderer_choice PRIVATE SDL3::SDL3)
+if(MINGW)
+    target_link_options(terra_check_launcher_renderer_choice PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
+
+add_executable(terra_check_launcher_layout EXCLUDE_FROM_ALL ../qa/launcher_layout.cpp)
+
+# Private headless interaction check. Compile with item inspection hooks only in
+# the test target; the shipped launcher is unchanged.
+get_target_property(launcher_qa_sources TerraDiverSetup SOURCES)
+list(FILTER launcher_qa_sources EXCLUDE REGEX "(^|/)(main|system_curl)[.]cpp$|[.](rc|manifest)$")
+add_executable(terra_check_launcher_ui EXCLUDE_FROM_ALL
+    ../qa/launcher_ui_interaction.cpp ${launcher_qa_sources})
+target_compile_definitions(terra_check_launcher_ui PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+target_include_directories(terra_check_launcher_ui PRIVATE
+    "$<TARGET_PROPERTY:TerraDiverSetup,INCLUDE_DIRECTORIES>")
+target_link_libraries(terra_check_launcher_ui PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
+if(MSVC)
+    target_compile_options(terra_check_launcher_ui PRIVATE /utf-8)
 endif()

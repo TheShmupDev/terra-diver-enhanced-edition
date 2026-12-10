@@ -4,195 +4,163 @@
 #include <algorithm>
 
 namespace setup {
-static std::string folder_url(const fs::path &path) {
-    std::string url = "file://";
-    const auto path_bytes = fs::absolute(path).generic_u8string();
-    if (path_bytes.front() != '/')
-        url += '/';
-    constexpr char hex[] = "0123456789ABCDEF";
-    for (unsigned char c : path_bytes) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-            std::string_view("/:-_.~").find(c) != std::string_view::npos)
-            url += char(c);
-        else {
-            url += '%';
-            url += hex[c >> 4];
-            url += hex[c & 15];
-        }
-    }
-    return url;
-}
-
-void Wizard::download_progress() {
-    using game_download::Phase;
-    const auto phase = download_status.phase.load();
-    const char *name = importing == Game::Saturn ? "Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Obu";
-    const bool download = phase == Phase::Download;
-    const bool install = phase == Phase::Import || phase == Phase::Idle;
-    uint64_t done = download ? download_status.bytes.load() : progress.bytes.load();
-    uint64_t total = download ? download_status.total.load() : progress.total_bytes.load();
-    const bool count_files = install && importing != Game::Saturn;
-    if (count_files) {
-        done = progress.tracks.load();
-        total = 3;
-    }
-    const bool stopping = progress.cancel.load();
-    const bool connecting = download && !done;
-    const char *action = stopping ? "Stopping " : connecting ? "Connecting · " : download ? "Downloading " :
-                         phase == Phase::Verify ? "Verifying " : phase == Phase::Unpack ? "Unpacking " : "Installing ";
-    body_text(std::string(action) + name);
-
-    const bool measurable = total && !stopping && !connecting;
-    done = std::min(done, total);
-    if (measurable) {
-        const auto percent = std::to_string(100 * done / total) + "%";
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(percent.c_str()).x);
-        body_text(percent, accent);
-    }
-    const float fill = measurable ? float(done) / float(total) : -1.f - float(ImGui::GetTime());
-    ImGui::ProgressBar(fill, {-1, 16}, "");
-
-    std::string detail;
-    if (quick_install) {
-        const auto remaining = std::count_if(std::begin(install_order), std::end(install_order),
-                                             [this](Game game) { return needs_download(game); });
-        detail = "Item " + std::to_string(install_step) + " of " + std::to_string(install_step - 1 + remaining);
-    }
-    if (total && !stopping) {
-        if (!detail.empty()) detail += " · ";
-        if (count_files)
-            detail += std::to_string(done) + " / " + std::to_string(total) + " files";
-        else
-            detail += std::to_string(done / (1024 * 1024)) + " / " + std::to_string(total / (1024 * 1024)) + " MiB";
-    }
-    if (download && download_status.attempt > 1)
-        detail += (detail.empty() ? "" : " · ") + std::string("Backup ") + std::to_string(download_status.attempt - 1);
-    if (!detail.empty()) body_text(detail, muted);
-}
-
 void Wizard::transfer_progress() {
-    download_progress();
-    ImGui::BeginDisabled(progress.cancel.load());
-    if (button(quick_install ? "Pause download" : "Cancel")) {
-        if (quick_install) pause_install();
-        else progress.cancel = true;
-    }
+    const char *name = importing == Game::Saturn ? "Sega Saturn" : importing == Game::Arcade ? "ST-V Arcade" : "Ōbu";
+    const bool stopping = progress.cancel.load();
+    const bool checking = importing == Game::Arcade && !progress.tracks.load();
+    body_text(std::string(stopping ? tr("Stopping ", "中止しています：") :
+                         checking ? tr("Checking ", "確認中：") : tr("Importing ", "取り込み中：")) + name);
+    const bool count_files = importing != Game::Saturn;
+    const auto total = count_files ? uint64_t(3) : progress.total_bytes.load();
+    const auto done = std::min(total, count_files ? uint64_t(progress.tracks.load()) : progress.bytes.load());
+    const float fill = total && !stopping ? float(done) / float(total) : -1.f - float(ImGui::GetTime());
+    ImGui::ProgressBar(fill, {-1, 16}, "");
+    ImGui::BeginDisabled(stopping);
+    if (button(tr("Cancel", "キャンセル"))) progress.cancel = true;
     ImGui::EndDisabled();
 }
 
-void Wizard::path_entry() {
-    if (pad_mode) return;
-    const float width = ImGui::CalcTextSize("Import").x + 2 * ImGui::GetStyle().FramePadding.x;
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - width - ImGui::GetStyle().ItemSpacing.x);
-    const bool enter = ImGui::InputTextWithHint("##path", "Paste a file or folder path", files_path,
-                                                sizeof files_path, ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::SameLine();
-    auto path = trim(files_path);
-    ImGui::BeginDisabled(path.empty());
-    if (button("Import", false, {width, 0}) || (enter && !path.empty()))
-        start_import(path);
-    ImGui::EndDisabled();
+void Wizard::cancel_saturn_badge_check() {
+    if (!saturn_badge_check.valid()) return;
+    saturn_badge_progress.cancel = true;
+    saturn_badge_checked = saturn_verified;
 }
 
-void Wizard::download_leaderboard_setup() {
-    const auto choice = preferences.get("online", "leaderboard_onboarding", "");
-    const bool offer = choice == "offer";
-    const bool needs_link = choice == "joined" &&
-                            !preferences.score_queue().empty() &&
-                            pilot_profile.get("pilot", "device", "").empty();
-    if (!offer && !needs_link) return;
-
-    ImGui::Spacing();
-    body_text("Join the leaderboard", accent);
-    if (offer) {
-        body_text("Share eligible scores and their replays publicly under your pilot name. This is optional.", muted);
-        if (button("Opt in to score and replay sharing")) {
-            const auto name = preferences.leaderboard_name();
-            save_score_choice(true, name.empty() ? suggest_pilot() : name);
+void Wizard::refresh_file_badges(Uint64 now) {
+    using namespace std::chrono_literals;
+    if (now >= files_badges_checked) {
+        files_badges_checked = now + 250;
+        const auto arcade_now = arcade::installed_stamp(files.home / "stv");
+        if (arcade_now != arcade_badge_stamp) {
+            arcade_badge_stamp = arcade_now;
+            arcade_verified = arcade_now && arcade::verified(files.home / "stv") &&
+                arcade::installed_stamp(files.home / "stv") == arcade_now;
         }
-        ImGui::SameLine();
-        if (button("Skip for now")) {
-            save_preference("online", "leaderboard_onboarding", "skipped");
+        const auto saturn_now = disc::installed_stamp(files.home / "disc");
+        if (saturn_now != saturn_badge_stamp) {
+            cancel_saturn_badge_check();
+            saturn_badge_stamp = saturn_now;
+            saturn_verified = saturn_badge_checked = false;
         }
-    } else {
-        pilot_controls();
+        // The three extracted ship files are small and already content-checked.
+        oubu_verified = ps_disc::installed(files.home / "ps1-oubu");
     }
-    if (!score_settings_error.empty()) body_text(score_settings_error, error_color);
-    if (!error_message.empty()) body_text(error_message, error_color);
+    if (saturn_badge_check.valid() &&
+        saturn_badge_check.wait_for(0ms) == std::future_status::ready) {
+        const auto checked = saturn_badge_check.get();
+        if (!saturn_badge_progress.cancel && saturn_badge_stamp == checked.stamp)
+            saturn_verified = checked.verified && disc::installed_stamp(files.home / "disc") == checked.stamp;
+    }
+    if (saturn_badge_stamp && !saturn_badge_checked && !saturn_badge_check.valid()) {
+        saturn_badge_checked = true;
+        saturn_badge_progress.cancel = false;
+        saturn_badge_progress.begin_bytes(0);
+        try {
+            saturn_badge_check = std::async(std::launch::async, [this, stamp = *saturn_badge_stamp] {
+                try {
+                    const auto path = files.home / "disc";
+                    const bool valid = disc::verified(path, saturn_badge_progress) && disc::installed_stamp(path) == stamp;
+                    return SaturnBadgeResult{stamp, valid};
+                } catch (const std::exception&) {
+                    return SaturnBadgeResult{stamp, false};
+                }
+            });
+        } catch (const std::system_error&) {
+            // A manual import still validates media if the background check cannot start.
+        }
+    }
 }
 
 void Wizard::files_page() {
-    if (!feedback.empty()) body_text(feedback, muted);
+    // A rejected picker selection must be visible even when the page scrolls.
+    if (!error_message.empty()) body_text(error_message, error_color);
+    if (!feedback.empty()) body_text(feedback, accent);
     if (import_job.valid()) {
-        const bool can_play = quick_install && has_arcade;
-        if (can_play) {
-            play_arcade_button();
-            body_text("You can play while the download finishes.", muted);
-        }
         transfer_progress();
-        download_leaderboard_setup();
         return;
     }
+    refresh_file_badges();
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
-    const auto state = preferences.get("setup", "downloads", "");
-    const bool resume = (state == "paused" || state == "active") &&
-                        (!has_saturn || !has_arcade || (include_ps1 && !has_oubu));
-    if (fresh || resume) {
-        body_text("Download the game files for Arcade (ST-V) and Sega Saturn.");
-        if (terra_launcher::action(resume ? "Resume download" : "Download", true, 52))
-            begin_quick_install();
-        if (!has_oubu && ImGui::Checkbox("Include PS1 fourth ship (Obu, 232 MiB)", &include_ps1)) {
-            if (!save_setup_choice("include_ps1", include_ps1 ? "true" : "false")) include_ps1 = !include_ps1;
-        }
+    if (fresh) {
+        body_text(tr("Set up Sega Arcade (ST-V), Sega Saturn, or both. Either one is enough to play.",
+                     "アーケード版（ST-V）とセガサターン版。どちらか一方でも、両方でも遊べます。"), accent);
         ImGui::Spacing();
     }
-    if (!fresh) download_leaderboard_setup();
-    const bool show_options = !fresh || ImGui::CollapsingHeader("More install options");
-    auto file_row = [&](Game game, const char *label, bool installed) {
-        ImGui::PushID(static_cast<int>(game));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine(150);
-        if (installed) {
-            ImGui::AlignTextToFramePadding();
-            body_text("Installed", accent);
-        } else {
-            if (button(game == Game::PlayStation ? "Download (232 MiB)" : "Download", false, {0, 0})) {
-                importing = game;
-                start_download();
-            }
-            if (game == Game::PlayStation) {
-                ImGui::SameLine();
-                if (button("Choose PS1 disc", false, {0, 0})) browse(true, FileDialog::PlayStationDisc);
-            }
+    auto focus_route = [&](Game edition) {
+        if (focus_file_edition && *focus_file_edition == edition) {
+            ImGui::SetKeyboardFocusHere();
+            ImGui::SetNavCursorVisible(true);
+            focus_file_edition.reset();
         }
-        ImGui::PopID();
     };
-    if (show_options) {
-        file_row(Game::Arcade, "Arcade (ST-V)", has_arcade);
-        file_row(Game::Saturn, "Sega Saturn", has_saturn);
-    }
-    if (show_options || include_ps1 || has_oubu)
-        file_row(Game::PlayStation, "PS1 ship (Obu)", has_oubu);
-    if (!show_options) {
-        ImGui::EndDisabled();
-        return;
+
+    auto arcade_info = [&] {
+        ImGui::SeparatorText(tr("Arcade (ST-V)", "アーケード版（ST-V）"));
+    };
+    auto saturn_info = [&] {
+        ImGui::SeparatorText(tr("Sega Saturn", "セガサターン版"));
+    };
+    auto arcade_action = [&] {
+        focus_route(Game::Arcade);
+        const bool needs_bios = !arcade_verified && !arcade_files.bios_verified();
+        const bool needs_game = !arcade_verified && !arcade_files.game_verified();
+        if (terra_launcher::action(tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ"), fresh && needs_bios, 42, !needs_bios))
+            browse(true, FileDialog::ArcadeBiosZip);
+        item_tooltip(needs_bios ? tr("Choose the Japanese BIOS: stvbios.zip.", "日本版BIOSの stvbios.zip を選びます。")
+                                              : tr("BIOS verified. Select to choose another ZIP.", "BIOSを確認済み。別のZIPも選べます。"), false, ImGuiHoveredFlags_NoNavOverride);
+        if (terra_launcher::action(tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ"),
+                                   fresh && !needs_bios && needs_game, 42, !needs_game))
+            browse(true, FileDialog::ArcadeGameZip);
+        item_tooltip(needs_game ? tr("Choose the game: sokyugrt.zip.", "ゲームの sokyugrt.zip を選びます。")
+                                              : tr("Arcade game verified. Select to choose another ZIP.", "ゲームを確認済み。別のZIPも選べます。"), false, ImGuiHoveredFlags_NoNavOverride);
+        if (has_arcade && !arcade_verified)
+            body_text(tr("Arcade files did not pass verification. Choose both ZIPs again.",
+                         "アーケード版のデータを確認できません。ZIPを選び直してください。"), error_color);
+        if (needs_bios != needs_game)
+            body_text(needs_bios ? tr("Game selected. BIOS ZIP still needed.", "ゲームを選択済み。BIOSのZIPが必要です。")
+                                : tr("BIOS selected. Arcade game ZIP still needed.", "BIOSを選択済み。ゲームのZIPが必要です。"), accent);
+    };
+    auto saturn_action = [&] {
+        focus_route(Game::Saturn);
+        if (terra_launcher::action(tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ"),
+                                   fresh && !saturn_verified, 42, saturn_verified))
+            browse(false, FileDialog::SaturnFolder);
+        item_tooltip(tr("Choose the Japanese Rev A disc folder. No Arcade files needed.",
+                                       "日本版 Rev A のディスクフォルダーを選びます。アーケード版のデータは不要です。"), false, ImGuiHoveredFlags_NoNavOverride);
+        if (saturn_verified) body_text(tr("Ready to play.", "遊べます。"), accent);
+        else if (saturn_badge_check.valid()) body_text(tr("Checking imported disc…", "ディスクを確認中…"), muted);
+        else if (saturn_badge_stamp || has_saturn)
+            body_text(tr("Disc files could not be verified. Choose the folder again.", "確認できません。フォルダーを選び直してください。"), error_color);
+    };
+
+    // Align the main routes; the scrollable page stacks them on narrow windows.
+    if (ImGui::GetContentRegionAvail().x >= 700.f &&
+        ImGui::BeginTable("##install-editions", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableNextColumn();
+        arcade_info();
+        ImGui::TableNextColumn();
+        saturn_info();
+        ImGui::TableNextColumn();
+        arcade_action();
+        ImGui::TableNextColumn();
+        saturn_action();
+        ImGui::EndTable();
+    } else {
+        arcade_info();
+        arcade_action();
+        ImGui::Spacing();
+        saturn_info();
+        saturn_action();
     }
 
-    ImGui::Spacing();
-    body_text("Import local files");
-    body_text("Choose a Saturn Rev A disc folder, ST-V ZIPs (sokyugrt.zip and stvbios.zip), or a Japanese PS1 disc (SLPS-01172).", muted);
-    if (button("Choose folder", false, {0, 0})) browse();
-    ImGui::SameLine();
-    if (button("Choose ZIP", false, {0, 0})) browse(true, FileDialog::ArcadeZip);
-    path_entry();
+    ImGui::Dummy({0.f, 12.f});
+    ImGui::SeparatorText(tr("Ōbu (optional)", "Ōbu（任意）"));
+    if (terra_launcher::action(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"),
+                               false, 36, oubu_verified, std::min(360.f, ImGui::GetContentRegionAvail().x)))
+        browse(true, FileDialog::PlayStationDisc);
+    item_tooltip(tr("Unlock an extra ship using the Japanese PlayStation disc (SLPS-01172). Choose ISO, CUE or BIN.",
+                                   "日本版PlayStationディスク（SLPS-01172）で機体を追加します。ISO、CUE、BINを選びます。"), false, ImGuiHoveredFlags_NoNavOverride);
     ImGui::EndDisabled();
-    if (has_saturn || has_arcade) {
-        ImGui::Spacing();
-        if (button("Open saves & logs", false, {0, 0}) && !SDL_OpenURL(folder_url(files.home).c_str()))
-            error_message = "Your files are in " + files.home.u8string();
-    }
 }
 } // namespace setup

@@ -1,6 +1,9 @@
 #include "wizard.h"
+#include "launcher_dpi.h"
 #include "../src/desktop/launcher_menu.h"
 #include "inter_regular.h"
+#include "launcher_jp.h"
+#include "oubu_glyph.h"
 #include "../src/desktop/app_identity.h"
 #include "../src/desktop/edition_font.h"
 #include "wizard_widgets.h"
@@ -28,11 +31,11 @@ int main(int argc, char **argv) {
                 "The setup window could not open. Check that your display is connected.");
         auto paths = setup_paths();
         bool upgraded = false;
-        SDL_Window *window = SDL_CreateWindow(terra_game_title, 840, 660,
-                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        SDL_Window *window = SDL_CreateWindow(terra_game_title, launcher_layout::preferred_width, launcher_layout::preferred_height,
+                                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
         if (!window)
             throw std::runtime_error("The setup window could not open.");
-        SDL_SetWindowMinimumSize(window, 560, 470);
+        SDL_SetWindowMinimumSize(window, launcher_layout::min_width, launcher_layout::min_height);
         SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
         if (!renderer)
             throw std::runtime_error("Could not start the setup display.");
@@ -49,6 +52,20 @@ int main(int argc, char **argv) {
             font.FontDataOwnedByAtlas = false;
             io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(inter_regular), sizeof(inter_regular), 19, &font);
         }
+        // Bundled and installed Inter fonts omit Latin Extended; merge the Ō glyph
+        // into the regular launcher font before adding the separate title font.
+        ImFontConfig accent;
+        accent.FontDataOwnedByAtlas = false;
+        accent.MergeMode = true;
+        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_accent),
+                                       sizeof(terra_launcher_accent), 19, &accent);
+        // Japanese copy and common file-name characters use a bundled font
+        // subset, independent of the desktop's installed language or fonts.
+        ImFontConfig japanese;
+        japanese.FontDataOwnedByAtlas = false;
+        japanese.MergeMode = true;
+        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(terra_launcher_jp),
+                                       sizeof(terra_launcher_jp), 19, &japanese);
         auto* enhanced_font = terra_edition_font();
         auto &style = ImGui::GetStyle();
         style.FontSizeBase = 19;
@@ -60,20 +77,42 @@ int main(int argc, char **argv) {
         ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
         ImGui_ImplSDLRenderer3_Init(renderer);
+#ifdef _WIN32
+        LauncherDpi launcher_dpi(window, renderer);
+#endif
         {
             const auto logo = terra_launcher::load_logo(renderer);
             Wizard wizard(window, paths);
             wizard.enhanced_font = enhanced_font;
             wizard.pending_watch_id = watch_id;
+            // Bound the hidden startup wait. Slow or offline checks continue after opening.
+            const auto deadline = SDL_GetTicks() + 2500;
+            while (wizard.update.startup_pending() && SDL_GetTicks() < deadline) {
+                wizard.update.poll();
+                SDL_PumpEvents();
+                SDL_Delay(15);
+            }
+            bool startup_update = wizard.update.state == LauncherUpdate::State::Available && wizard.update.package;
+            SDL_ShowWindow(window);
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {
                 SDL_Event event;
                 while (SDL_PollEvent(&event)) {
+#ifdef _WIN32
+                    launcher_dpi.refresh();
+                    launcher_dpi.event(&event);
+#endif
                     const bool capturing_binding =
                         wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
-                    wizard.handle_event(event);
+                    const bool closing = event.type == SDL_EVENT_QUIT ||
+                        event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+                    // Once the helper is staging, let it own the old launcher exit.
+                    // Closing here could race with its ready marker and scratch cleanup.
+                    if ((!closing && !startup_update) ||
+                        (closing && wizard.update.state != LauncherUpdate::State::Installing))
+                        wizard.handle_event(event);
                     if (capturing_binding && !wizard.capturing_control() && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                         settling_pad = event.gbutton.which;
                         settling_button = SDL_GamepadButton(event.gbutton.button);
@@ -86,14 +125,14 @@ int main(int argc, char **argv) {
                     upgraded = true;
                     break;
                 }
-                wizard.poll_scores();
-                if (wizard.poll_running_game()) {
-                    // Start the next download during play. Present the final result on return.
-                    if (wizard.more_downloads_queued()) wizard.poll_import();
-                    SDL_Delay(80);
-                    continue;
+                if (!startup_update) {
+                    wizard.poll_scores();
+                    if (wizard.poll_running_game()) {
+                        SDL_Delay(80);
+                        continue;
+                    }
+                    if (!wizard.update.busy()) wizard.poll_import();
                 }
-                if (!wizard.update.busy()) wizard.poll_import();
                 const auto navigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
                 if (settling_pad) {
                     auto* pad = SDL_GetGamepadFromID(settling_pad);
@@ -103,8 +142,24 @@ int main(int argc, char **argv) {
                 else io.ConfigFlags |= navigation;
                 ImGui_ImplSDLRenderer3_NewFrame();
                 ImGui_ImplSDL3_NewFrame();
+#ifdef _WIN32
+                launcher_dpi.refresh();
+                launcher_dpi.frame(io);
+#endif
                 ImGui::NewFrame();
-                wizard.draw(logo.get());
+                if (startup_update) {
+                    using Action = Wizard::StartupUpdateAction;
+                    switch (wizard.draw_startup_update()) {
+                    case Action::Later: startup_update = false; break;
+                    case Action::Install:
+                        // Keep the old main launcher hidden while this startup offer
+                        // downloads, stages, or displays a recoverable error.
+                        wizard.update.upgrade();
+                        break;
+                    case Action::ReadNotes: wizard.open_update_notes(); break;
+                    case Action::Wait: break;
+                    }
+                } else wizard.draw(logo.get());
                 ImGui::Render();
                 SDL_SetRenderDrawColor(renderer, 20, 27, 32, 255);
                 SDL_RenderClear(renderer);

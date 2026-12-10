@@ -15,12 +15,15 @@ void Wizard::list_folder(const fs::path& folder) {
         const bool dir = it->is_directory(status);
         auto ext = path.extension().u8string();
         std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        const bool match = (file_dialog == FileDialog::ArcadeZip && ext == ".zip") ||
+        auto name = path.filename().u8string();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        const bool match = (file_dialog == FileDialog::ArcadeBiosZip && name == "stvbios.zip") ||
+            (file_dialog == FileDialog::ArcadeGameZip && name == "sokyugrt.zip") ||
             (file_dialog == FileDialog::PlayStationDisc && (ext == ".iso" || ext == ".bin" || ext == ".cue")) ||
             (file_dialog == FileDialog::ImportReplay && ext == ".tdr");
         if (dir || (match && it->is_regular_file(status))) file_choices.push_back({path,dir});
     }
-    if (error) folder_error = "Could not read this folder. Choose another location.";
+    if (error) folder_error = tr("Could not read this folder. Choose another location.", "このフォルダーを開けません。別の場所を選んでください。");
     std::sort(file_choices.begin(), file_choices.end(), [](const auto& a, const auto& b) {
         return a.folder != b.folder ? a.folder : a.path < b.path;
     });
@@ -34,20 +37,22 @@ void Wizard::close_picker() {
 
 void Wizard::controller_files() {
     const bool exporting = file_dialog == FileDialog::ExportReplay;
-    const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? "Choose a game folder" :
-        file_dialog == FileDialog::ArcadeZip ? "Choose an arcade ZIP" :
-        file_dialog == FileDialog::PlayStationDisc ? "Choose a PlayStation disc" : "Choose a replay";
+    const char* title = exporting ? "Export replay" : file_dialog == FileDialog::GameFiles ? tr("Choose a game folder", "ゲームのフォルダーを選ぶ") :
+        file_dialog == FileDialog::SaturnFolder ? tr("Choose Saturn disc folder", "サターン版のディスクフォルダーを選ぶ") :
+        file_dialog == FileDialog::ArcadeBiosZip ? tr("Choose BIOS ZIP", "BIOSのZIPを選ぶ") :
+        file_dialog == FileDialog::ArcadeGameZip ? tr("Choose Arcade Game ZIP", "アーケードゲームのZIPを選ぶ") :
+        file_dialog == FileDialog::PlayStationDisc ? tr("Choose a PlayStation disc", "PlayStation版のディスクを選ぶ") : "Choose a replay";
     ImGui::SeparatorText(title);
     body_text(browse_folder.u8string(), muted);
     const auto parent = browse_folder.parent_path();
     fs::path next, chosen;
-    if (parent != browse_folder && button("Up a folder")) next = parent;
+    if (parent != browse_folder && button(tr("Up a folder", "上の階層へ"))) next = parent;
     if (parent != browse_folder) ImGui::SameLine();
-    if (button("Home")) {
+    if (button(tr("Home", "ホーム"))) {
         if (auto path = SDL_GetUserFolder(SDL_FOLDER_HOME)) next = fs::u8path(path);
     }
     ImGui::SameLine();
-    if (button("Cancel")) { close_picker(); return; }
+    if (button(tr("Cancel", "キャンセル"))) { close_picker(); return; }
 #ifdef _WIN32
     if (browse_folder == browse_folder.root_path()) {
         for (char drive = 'A'; drive <= 'Z'; ++drive) {
@@ -58,7 +63,7 @@ void Wizard::controller_files() {
     }
 #endif
     if (!folder_error.empty()) body_text(folder_error, error_color);
-    if (file_dialog == FileDialog::GameFiles && button("Import this folder", true)) chosen = browse_folder;
+    if ((file_dialog == FileDialog::GameFiles || file_dialog == FileDialog::SaturnFolder) && button(tr("Import this folder", "このフォルダーを取り込む"), true)) chosen = browse_folder;
     if (exporting) {
         body_text(selected_replay.filename().u8string(), muted);
         if (button("Save a copy here", true)) {
@@ -88,7 +93,7 @@ void Wizard::controller_files() {
     if (!next.empty()) { list_folder(next); ImGui::SetScrollY(0); }
     if (!chosen.empty()) {
         std::lock_guard<std::mutex> lock(selection.mutex);
-        selection.path = chosen.u8string();
+        selection.paths = {chosen.u8string()};
         close_picker();
     }
 }
