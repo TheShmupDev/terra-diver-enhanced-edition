@@ -106,16 +106,20 @@ static void draw(const SDL_FRect& dst, bool playing) {
         if (!has_visible_points(value)) return;
         const bool plus = kind == LabelKind::defeat;
         char text[28];
-        const int length = point_label(text, sizeof text, value, kind, num, den);
-        if (length <= 0 || length >= int(sizeof text)) return;
-        const float x = std::floor(p.x) - length * 4, y = std::floor(p.y) - (plus ? 4 : 13);
+        const int bytes = point_label(text, sizeof text, value, kind, num, den);
+        if (bytes <= 0 || bytes >= int(sizeof text)) return;
+        const std::string_view content(text, std::size_t(bytes));
+        const float x = std::floor(p.x) - point_columns(content) * 4, y = std::floor(p.y) - (plus ? 4 : 13);
         if (y + 8 <= 0) return;
-        for (int i = 0; i < length; ++i) {
-            const char ch = text[i];
+        int col = 0;
+        for (std::size_t offset = 0; offset < content.size(); ++col) {
+            const unsigned ch = point_glyph(content, offset);
             if (ch == ' ') continue;
             const auto extra = std::size_t(std::find(auxiliary, auxiliary + auxiliary_count, ch) - auxiliary);
             const uint8_t* tile = nullptr;
-            if (extra == auxiliary_count) {
+            if (ch == times_glyph) {
+                // Dedicated one-cell glyph; no lookup outside the known native atlas.
+            } else if (extra == auxiliary_count) {
                 if (ch < '0' || ch > '9') continue;
                 tile = g_vdp2_vram + 0x74000 + unsigned(ch) * 32;
             } else if (has_auxiliary) {
@@ -124,6 +128,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
             }
             for (int yy = 0; yy < 8; ++yy) {
                 auto ink_at = [&](int xx) -> unsigned {
+                    if (ch == times_glyph) return (times_mark[yy] & (0x80u >> xx)) ? 10 : 0;
                     if (!tile) return (fallback[extra][yy] & (0x80u >> xx)) ? 10 : 0;
                     return (tile[yy * 4 + xx / 2] >> ((xx & 1) ? 0 : 4)) & 15;
                 };
@@ -131,7 +136,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
                     const unsigned ink = ink_at(xx);
                     int end = xx + 1;
                     while (end < 8 && ink_at(end) == ink) ++end;
-                    if (ink) rect(x + i * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity);
+                    if (ink) rect(x + col * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity);
                     xx = end;
                 }
             }
@@ -171,9 +176,10 @@ static void draw(const SDL_FRect& dst, bool playing) {
                 --popup_count;
             }
             char text[28];
-            const int length = point_label(text, sizeof text, mark.points, LabelKind::defeat,
-                                           mark.multiplier_numerator, mark.multiplier_denominator);
-            if (length <= 0 || length >= int(sizeof text)) return;
+            const int bytes = point_label(text, sizeof text, mark.points, LabelKind::defeat,
+                                          mark.multiplier_numerator, mark.multiplier_denominator);
+            if (bytes <= 0 || bytes >= int(sizeof text)) return;
+            const int length = point_columns(std::string_view(text, std::size_t(bytes)));
             std::array<AwardBox, popups.size()> occupied;
             for (size_t i = 0; i < popup_count; ++i) occupied[i] = popups[i].box;
             const AwardBox wanted{int(p.x) - length * 4, int(p.y) - 4, length * 8, 8};

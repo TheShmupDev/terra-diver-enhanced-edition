@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <string_view>
 
 namespace terra_point_display {
 inline constexpr char base_key[] = "show_enemy_base_points";
@@ -39,9 +40,28 @@ inline int point_label(char* out, std::size_t size, uint32_t value, LabelKind ki
     if (!award) return std::snprintf(out, size, "%s", points);
     if (!numerator || !denominator) return std::snprintf(out, size, "+%s", points);
     if (denominator == 1)
-        return std::snprintf(out, size, "+%s (%u)", points, numerator);
-    return std::snprintf(out, size, "+%s (%u/%u)", points, numerator, denominator);
+        return std::snprintf(out, size, "+%s (\xC3\x97%u)", points, numerator);
+    return std::snprintf(out, size, "+%s (\xC3\x97%u/%u)", points, numerator, denominator);
 }
+
+inline constexpr unsigned times_glyph = 0xD7;
+inline unsigned point_glyph(std::string_view label, std::size_t& offset) {
+    const auto ch = static_cast<unsigned char>(label[offset++]);
+    // The atlas has an authenticated printable ASCII range only. Accept
+    // exactly the UTF-8 multiplication sign as one non-ASCII glyph cell.
+    if (ch == 0xC3 && offset < label.size() && static_cast<unsigned char>(label[offset]) == 0x97) {
+        ++offset;
+        return times_glyph;
+    }
+    return ch;
+}
+inline int point_columns(std::string_view label) {
+    int count = 0;
+    for (std::size_t i = 0; i < label.size(); ++count) point_glyph(label, i);
+    return count;
+}
+// Simple centred diagonals matching the native 8×8 numeral stroke weight.
+inline constexpr uint8_t times_mark[8] = {0, 0, 0x22, 0x14, 0x08, 0x14, 0x22, 0};
 
 // Two short highlights, only on the glyph ink. Neither the popup nor the
 // surrounding picture blinks off, and the final fade starts after both.
