@@ -1,4 +1,6 @@
 #include "../src/point_awards.h"
+#include "../src/desktop/point_display.h"
+#include <cstring>
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -283,7 +285,59 @@ static void verify_exact_boss_phases(const terra_collision::Layout& l,
     st8(actor,0);
 }
 
+static void verify_stage3_negative_and_read_only(const terra_collision::Layout& l,
+        uint32_t crc, uint32_t callback, uint32_t pc) {
+    using namespace terra_points;
+    clear();
+    configure(true,true);
+    module={"stage 3",0x060E0000,0x10000,crc,nullptr,0,nullptr,nullptr};
+    st16(l.scene,0x0602);
+    st32(l.tick,8088);
+    const auto actor=l.enemy_pool, linked=actor+actor_size;
+    st8(actor,0x7e);
+    st8(actor+2,3);
+    st8(actor+0x91,0x44);
+    st16(actor+0x92,1);
+    st32(actor+4,callback);
+    st32(actor+8,linked);
+    st8(linked,0x7e);
+    st8(linked+2,13);
+    st8(linked+0x91,0x44);
+    st16(linked+0x92,13);
+    st32(linked+4,callback); // Even same callback cannot make phase 13 its own live label.
+    std::vector<uint8_t> before_ram(std::begin(g_wram_h),std::end(g_wram_h));
+    unsigned seen=0;
+    live_enemies(l,[&](const auto& m){ assert(m.owner==actor && m.points==100000); ++seen; });
+    assert(seen==1 && std::memcmp(g_wram_h,before_ram.data(),before_ram.size())==0);
+
+    SH2Context ctx{};
+    ctx.r[4]=l.arcade ? 0x060bda30 : 0x060c55b4;
+    ctx.r[13]=actor;
+    ctx.r[8]=linked;
+    ctx.r[14]=0x84;
+    ctx.r[12]=0;
+    ctx.r[15]=0x060ffee0;
+    st32(ctx.r[15]+4,pc);
+    st32(ctx.r[4],10000);
+    before_ram.assign(std::begin(g_wram_h),std::end(g_wram_h));
+    const auto before=before_store(ctx,l);
+    assert(before.total_address==ctx.r[4] && before.mark.owner==actor);
+    after_store(before,l); // No native positive write; diagnostic trace only.
+    unsigned zero=0;
+    awards(l,[&](const auto& m){
+        assert(m.owner==actor && !terra_point_display::has_visible_points(m.points)); ++zero; });
+    assert(zero==1 && std::memcmp(g_wram_h,before_ram.data(),before_ram.size())==0);
+    assert(ctx.r[8]==linked && ctx.r[13]==actor && ctx.r[14]==0x84 && ctx.r[12]==0);
+    st32(ctx.r[15]+4,pc+2);
+    assert(!before_store(ctx,l).total_address);
+    st8(actor,0); st8(linked,0);
+}
+
 int main() {
+    verify_exact_boss_phases(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x7e,0x060E2F9A,100000,{3});
+    verify_exact_boss_phases(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x7e,0x060E3066,100000,{3});
+    verify_stage3_negative_and_read_only(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x060E2F9A);
+    verify_stage3_negative_and_read_only(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x060E3066);
     verify_exact_boss_phases(terra_collision::arcade,0xB9B4DDC3,0x060E16A8,0x50,0x060E2776,50000,{18,21});
     verify_exact_boss_phases(terra_collision::saturn,0x19A54D2E,0x060E1718,0x50,0x060E2806,50000,{16,18});
     verify_exact_boss_phases(terra_collision::arcade,0xCF49732D,0x060E0EC0,0x99,0x060E15C4,10000,{8});

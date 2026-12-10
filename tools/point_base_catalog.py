@@ -40,6 +40,12 @@ boss_owned_branches = {
                 ((8, 0x060E1342),), "stage2"),
  "STG_O": (0x060E0F6C, 0x060E1670, 10000, 0x060E0FBC,
             ((7, 0x060E14CC),), "stage2"),
+ # This independently scored phase-3 part has a separate linked actor
+ # at r8. That link advances to phase 13, but r14, not r8, owns the award.
+ "ARCADE_3": (0x060E2C28, 0x060E2F9A, 100000, 0x060E2C8C,
+                ((3, 0x060E2D88),), "stage3"),
+ "STG_C": (0x060E2CE6, 0x060E3066, 100000, 0x060E2D82,
+            ((3, 0x060E2E54),), "stage3"),
 }
 kills, phased = [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
@@ -129,20 +135,27 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    # do not pass a proxy/reticle or a neighbouring child in the delay slot.
    assert len(re.findall(r"\bc\.r\[14\] = c\.r\[4\];",actor)) == 1
    assert "mov.b @(2,r14),r0" in actor
-   dispatch_line = next(x for x in actor.splitlines() if f"// {dispatch:08X} braf r0" in x)
+   if kind != "stage3":
+    dispatch_line = next(x for x in actor.splitlines() if f"// {dispatch:08X} braf r0" in x)
    for phase, handler in states:
-    assert f"case 0x{handler:08X}u: goto L_{handler:08X};" in dispatch_line
+    if kind == "stage3":
+     assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?"
+                      rf"// {dispatch+2:08X} bt 0x{handler:08X}$",actor,re.M|re.S)
+    else:
+     assert f"case 0x{handler:08X}u: goto L_{handler:08X};" in dispatch_line
     phased.append((crc,entry,literal,phase,mod))
    call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",actor,re.M)
    prior = actor[:call.start()].splitlines()[-40:]
    assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior)
-   assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   amount_line = next(x for x in reversed(prior) if " c.r[5] " in x)
+   observed = re.search(r"c\.r\[5\] = 0x([0-9A-F]+)u;",amount_line)
+   assert observed and int(observed[1],16) == literal, (mod,pc,literal)
    if kind == "stage1":
     assert any("cmp/pz r0" in x for x in prior)
     assert any("mov #22,r3" in x for x in prior)
     assert any("mov #25,r0" in x for x in prior)
     assert any(f"// {pc-20:08X} tst r2,r2" in x for x in prior)
-   else:
+   elif kind == "stage2":
     # Both native callers of this common terminal block must have received
     # -1 from the same actor-specific damage helper, not a generic scenery
     # query or a parent-owned award.
@@ -155,7 +168,24 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
      assert block, (mod, gate)
      assert any(
        f"c.r[{block[1]}] = 0x{helper}u;" in x for x in actor[:block.start()].splitlines()[-16:])
-   assert pc in result[entry][0], (mod, pc)
+   else:
+    # Native actor-local damage result <0 OR the signed linked condition >0.
+    # Transition the actual scored actor to 4 and the linked r8 actor to
+    # 13 as in the original. Do not assign a second living/defeat value to r8.
+    gate = 0x060E2F70 if mod == "ARCADE_3" else 0x060E303C
+    linked_flag = 0x060EB366 if mod == "ARCADE_3" else 0x060EB4C6
+    conditions = " ".join(prior)
+    assert f"// {gate:08X} cmp/pz r0" in conditions
+    assert f"// {gate+2:08X} bf 0x{gate+12:08X}" in conditions
+    assert f"c.r[2] = 0x{linked_flag:08X}u;" in conditions
+    assert f"// {gate+8:08X} cmp/pl r3" in conditions
+    assert "mov #4,r0" in conditions and "mov.b r0,@(2,r14)" in conditions
+    assert "mov #13,r0" in conditions and "mov.b r0,@(2,r8)" in conditions
+   if kind != "stage3":
+    assert pc in result[entry][0], (mod, pc)
+   # Stage 3 crosses the generic scanner's short load→call lookback; the
+   # exact owner call, numeric literal and both original guards above are
+   # its source proof rather than weakening the scanner for unrelated actors.
    kills.append((crc,pc,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
