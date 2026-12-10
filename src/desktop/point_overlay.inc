@@ -87,10 +87,10 @@ static void draw(const SDL_FRect& dst, bool playing) {
     static std::vector<int> indices;
     vertices.clear();
     indices.clear();
-    auto rect = [&](float x, float y, float len, unsigned ink, float pulse, float opacity, AwardPalette hue) {
+    auto rect = [&](float x, float y, float len, unsigned ink, float pulse, float opacity, AwardPalette hue, LabelKind kind) {
         const uint32_t rgb = palette[ink];
-        const auto tinted = pulse >= 0 ? award_ink(rgb, pulse, hue)
-                                       : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
+        const auto tinted = pulse >= 0 ? award_ink(rgb, pulse, hue) :
+                            kind == LabelKind::enemy_base ? living_ink(rgb) : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
         const SDL_FColor color{tinted.r, tinted.g, tinted.b, opacity};
         const float left = dst.x + x * sx, top = dst.y + y * sy;
         const float right = left + len * sx, bottom = top + sy;
@@ -149,7 +149,7 @@ static void draw(const SDL_FRect& dst, bool playing) {
                     const unsigned ink = ink_at(xx);
                     int end = xx + 1;
                     while (end < 8 && ink_at(end) == ink) ++end;
-                    if (ink) rect(x + col * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity, hue);
+                    if (ink) rect(x + col * 8 + xx, y + yy, float(end - xx), ink, pulse, opacity, hue, kind);
                     xx = end;
                 }
             }

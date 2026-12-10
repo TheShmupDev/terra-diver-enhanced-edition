@@ -99,11 +99,19 @@ inline constexpr PaletteRange palette_range(AwardPalette group) {
     default:                      return {{.68f,.70f,.76f},{.92f,.94f,1.f}}; // unknown: no assigned multiplier
     }
 }
+inline constexpr float native_ink_tone(uint32_t rgb) {
+    return (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255) + 19 * (rgb & 255)) / (256.f * 255.f);
+}
+inline constexpr InkRGB living_ink(uint32_t rgb) {
+    // Static rose is distinct from bomb/native ink, coral reductions and
+    // blue-violet boosts. Native shades preserve the glyph and its outline.
+    const float tone = native_ink_tone(rgb);
+    return {tone * .98f, tone * .52f, tone * .77f};
+}
 inline constexpr InkRGB award_ink(uint32_t rgb, float pulse, AwardPalette group = AwardPalette::one) {
     // Keep the native tile tonal detail/dark outline. Hue supplements the
     // already verified numeric multiplier, so color isn't required to read it.
-    const float tone = (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255)
-                       + 19 * (rgb & 255)) / (256.f * 255.f);
+    const float tone = native_ink_tone(rgb);
     const auto colours = palette_range(group);
     return {tone * (colours.rest.r + (colours.peak.r - colours.rest.r) * pulse),
             tone * (colours.rest.g + (colours.peak.g - colours.rest.g) * pulse),

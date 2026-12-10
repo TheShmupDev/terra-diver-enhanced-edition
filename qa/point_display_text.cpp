@@ -90,6 +90,12 @@ int main() {
     assert(sky.b>sky.g && sky.g-sky.r>.22f);
     assert(gold.r>gold.g && gold.g-gold.b>.38f);
     assert(violet.b>violet.r && violet.r>violet.g);
+    const auto rose=terra_point_display::living_ink(0xffffff);
+    assert(luma(rose) >= .62f && rose.r > rose.b && rose.b > rose.g);
+    assert(rose.b - coral.b > .30f && rose.r - violet.r > .25f);
+    assert(rose.r - rose.g > .42f && rose.b - rose.g > .20f);
+    const auto rose_outline=terra_point_display::living_ink(0);
+    assert(luma(rose_outline) == 0.f);
     using terra_point_display::award_opacity;
     assert(award_opacity(0) == 1.f && award_opacity(36) == 1.f);
     for (uint32_t age = 37; age < 52; ++age)
