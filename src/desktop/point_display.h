@@ -1,6 +1,8 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -79,37 +81,16 @@ inline constexpr float award_pulse(uint32_t age) {
 }
 
 struct InkRGB { float r, g, b; };
-enum class AwardPalette { neutral, reduction, one, two, three, four_plus };
-inline constexpr AwardPalette factor_palette(unsigned numerator, unsigned denominator) {
-    if (!numerator || !denominator) return AwardPalette::neutral;
-    if (numerator < denominator) return AwardPalette::reduction;
-    if (numerator == denominator) return AwardPalette::one;
-    if (numerator <= 2 * denominator) return AwardPalette::two;
-    if (numerator <= 3 * denominator) return AwardPalette::three;
-    return AwardPalette::four_plus;
-}
-struct PaletteRange { InkRGB rest, peak; };
-inline constexpr PaletteRange palette_range(AwardPalette group) {
-    switch (group) {
-    case AwardPalette::reduction: return {{.91f,.46f,.38f},{1.f,.73f,.61f}}; // coral
-    case AwardPalette::one:       return {{.26f,.72f,.63f},{.69f,1.f,.95f}}; // mint
-    case AwardPalette::two:       return {{.36f,.65f,.93f},{.65f,.87f,1.f}}; // sky
-    case AwardPalette::three:     return {{.88f,.69f,.28f},{1.f,.92f,.57f}}; // gold
-    case AwardPalette::four_plus: return {{.70f,.55f,.94f},{.92f,.79f,1.f}}; // violet
-    default:                      return {{.68f,.70f,.76f},{.92f,.94f,1.f}}; // unknown: no assigned multiplier
-    }
-}
 inline constexpr float native_ink_tone(uint32_t rgb) {
     return (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255) + 19 * (rgb & 255)) / (256.f * 255.f);
 }
 inline constexpr InkRGB living_ink(uint32_t rgb) {
-    // Static rose is distinct from bomb/native ink, coral reductions and
-    // blue-violet boosts. Native shades preserve the glyph and its outline.
+    // Static steel blue, lighter than the background while retaining
+    // the native glyph's dimmer shades and dark outline.
     const float tone = native_ink_tone(rgb);
-    return {tone * .98f, tone * .52f, tone * .77f};
+    return {tone * .50f, tone * .70f, tone * .92f};
 }
-// Bombs alone use stationary acid lime, brighter than base text and
-// outside all pulsing defeat hues (especially mint and gold).
+// Bombs alone use stationary acid lime, distinct from steel blue and teal.
 inline constexpr InkRGB bomb_ink(uint32_t rgb) {
     const float tone = native_ink_tone(rgb);
     return {tone * .75f, tone, tone * .10f};
@@ -117,14 +98,13 @@ inline constexpr InkRGB bomb_ink(uint32_t rgb) {
 inline constexpr int point_bitmap_edge(LabelKind kind, int pixel) {
     return kind == LabelKind::bomb ? (pixel * 3 + 1) / 2 : pixel;
 }
-inline constexpr InkRGB award_ink(uint32_t rgb, float pulse, AwardPalette group = AwardPalette::one) {
-    // Keep the native tile tonal detail/dark outline. Hue supplements the
-    // already verified numeric multiplier, so color isn't required to read it.
+inline constexpr InkRGB award_ink(uint32_t rgb, float pulse) {
+    // Every defeat uses the same original teal range. The multiplier is
+    // still reported by verified text, never by inferred color.
     const float tone = native_ink_tone(rgb);
-    const auto colours = palette_range(group);
-    return {tone * (colours.rest.r + (colours.peak.r - colours.rest.r) * pulse),
-            tone * (colours.rest.g + (colours.peak.g - colours.rest.g) * pulse),
-            tone * (colours.rest.b + (colours.peak.b - colours.rest.b) * pulse)};
+    return {tone * (.26f + .43f * pulse),
+            tone * (.72f + .28f * pulse),
+            tone * (.63f + .32f * pulse)};
 }
 
 inline constexpr uint32_t popup_ticks = 52;
@@ -138,7 +118,25 @@ inline constexpr float award_opacity(uint32_t age) {
 
 // Native-picture coordinates. Choose once when the popup is born; survivors
 // don't jump when others disappear and display resizing just scales the box.
+inline constexpr std::size_t popup_capacity = 24;
 struct AwardBox { int x, y, w, h; };
+struct ProjectedPoint {
+    float x, y;
+    bool inside(int w, int h) const { return x >= 0 && y >= 0 && x < w && y < h; }
+};
+
+template<class Vec>
+inline std::optional<ProjectedPoint> project_point(const Vec& world, const Vec& camera, int w, int h,
+                                                  int64_t nearest_depth) {
+    if (w <= 0 || h <= 0 || nearest_depth <= 0) return std::nullopt;
+    const int64_t depth = int64_t(camera[2]) - int64_t(world[2]);
+    if (depth < nearest_depth) return std::nullopt;
+    const float f = 256.f / float(depth);
+    const ProjectedPoint p{w / 2.f + float(int64_t(world[0]) - int64_t(camera[0])) * f,
+                           h / 2.f + float(int64_t(world[1]) - int64_t(camera[1])) * f};
+    if (!std::isfinite(p.x) || !std::isfinite(p.y)) return std::nullopt;
+    return p;
+}
 inline int award_overlap(const AwardBox& a, const AwardBox& b, int gap = 0) {
     const int x = std::min(a.x + a.w + gap, b.x + b.w)
                 - std::max(a.x - gap, b.x);
@@ -176,6 +174,58 @@ inline AwardBox place_award(AwardBox wanted, int viewport_w, int viewport_h,
         }
     }
     return best;
+}
+
+// Keep off-screen awards inside the nearest edge/corner of the game picture.
+// Prioritize sliding along that edge for simultaneous awards; only move into
+// the playfield if all nearby edge placements would collide.
+inline std::optional<AwardBox> place_defeat(ProjectedPoint p, int w, int h, int text_w,
+                                          const AwardBox* occupied, std::size_t count) {
+    constexpr int text_h = 8;
+    if (w <= 0 || h < text_h || text_w <= 0 || text_w > w || !std::isfinite(p.x) || !std::isfinite(p.y))
+        return std::nullopt;
+    if (p.inside(w, h))
+        return place_award({int(p.x) - text_w/2, int(p.y) - 4, text_w, text_h}, w, h, occupied, count);
+
+    const bool left = p.x < 0, right = p.x >= w, top = p.y < 0, bottom = p.y >= h;
+    const int pad_x = std::min(3, (w - text_w)/2), pad_y = std::min(3, (h - text_h)/2);
+    const int max_x = w - text_w - pad_x, max_y = h - text_h - pad_y;
+    const auto pixel = [](float value, int limit) { return int(std::clamp(value, 0.f, float(limit))); };
+    const AwardBox wanted{
+        std::clamp(pixel(p.x, w) - text_w/2, pad_x, max_x),
+        std::clamp(pixel(p.y, h) - 4, pad_y, max_y), text_w, text_h};
+    const auto overlaps = [&](const AwardBox& a) {
+        for (std::size_t i = 0; i < count; ++i)
+            if (award_overlap(a, occupied[i], 2)) return true;
+        return false;
+    };
+    if (!overlaps(wanted)) return wanted;
+    for (int distance = 4; distance <= 64; distance += 4) {
+        for (int delta : {-distance, distance}) {
+            if (left || right) {
+                const auto candidate = AwardBox{wanted.x, wanted.y + delta, text_w, text_h};
+                if (candidate.y >= pad_y && candidate.y <= max_y && !overlaps(candidate)) return candidate;
+            }
+            if (top || bottom) {
+                const auto candidate = AwardBox{wanted.x + delta, wanted.y, text_w, text_h};
+                if (candidate.x >= pad_x && candidate.x <= max_x && !overlaps(candidate)) return candidate;
+            }
+        }
+    }
+    // Fall back to the same bounded spacing search as an on-screen defeat,
+    // in a rectangle inset by the edge padding.
+    std::array<AwardBox, popup_capacity> padded{};
+    count = std::min(count, padded.size());
+    for (std::size_t i = 0; i < count; ++i) {
+        padded[i] = occupied[i];
+        padded[i].x -= pad_x;
+        padded[i].y -= pad_y;
+    }
+    auto box = place_award({wanted.x-pad_x, wanted.y-pad_y, text_w, text_h}, w-2*pad_x, h-2*pad_y,
+                           padded.data(), count);
+    box.x += pad_x;
+    box.y += pad_y;
+    return box;
 }
 
 // Live labels follow their own moving actors. Hold an already safe offset;

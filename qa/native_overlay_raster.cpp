@@ -40,6 +40,34 @@ int main() {
     r.rect(-10,-10,0,0,rose);
     assert(!r.composited() && r.data()==raw.data());
 
+    // Point-class projectiles use one native colored pixel plus an exact
+    // one-pixel border; neither the window nor CRT work area enters here.
+    constexpr SDL_Color bullet{255,82,151,245};
+    r.begin(raw.data(),w,h);
+    r.point({w/2.f+.3f,h/2.f+.8f},bullet);
+    const auto* image=r.data();
+    unsigned core=0, outline=0, extra=0;
+    for (int y=0; y<h; ++y) for (int x=0; x<w; ++x) {
+        const auto pixel=image[y*w+x];
+        if (pixel==0xffff5297) ++core;
+        else if (pixel==0xff100c19) ++outline;
+        else if (pixel!=raw[y*w+x]) ++extra;
+    }
+    const int centre=(h/2)*w+w/2;
+    assert(image[centre]==0xffff5297 && core==1 && outline==8 && extra==0);
+    r.begin(raw.data(),w,h);
+    hud.fill(0);
+    hud[centre]=1;
+    r.protect(hud.data());
+    r.point({w/2.f,h/2.f},bullet);
+    assert(r.data()[centre]==raw[centre]); // Never paints onto stock HUD.
+    r.begin(raw.data(),w,h);
+    r.point({-0.001f,0.f},bullet);
+    assert(!r.composited());
+    r.point({0.f,0.f},bullet);
+    assert(r.data()[0]==0xffff5297 && r.data()[1]==0xff100c19 && r.data()[w]==0xff100c19);
+    assert(r.data()[w+1]==0xff100c19 && r.data()[2]==raw[2]);
+
     using namespace terra_point_display;
     static_assert(point_bitmap_edge(LabelKind::bomb,8)==12);
     static_assert(point_bitmap_edge(LabelKind::enemy_base,8)==8 &&

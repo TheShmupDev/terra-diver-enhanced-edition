@@ -61,41 +61,14 @@ int main() {
         else assert(award_pulse(age) <= award_pulse(age - 1) && award_pulse(age) >= 0.f);
     }
     assert(award_pulse(14) == 0.f && award_pulse(35) == 0.f && award_pulse(52) == 0.f);
-    using terra_point_display::AwardPalette;
-    using terra_point_display::factor_palette;
-    assert(factor_palette(0, 2) == AwardPalette::neutral);
-    assert(factor_palette(2, 0) == AwardPalette::neutral);
-    assert(factor_palette(1, 4) == AwardPalette::reduction);
-    assert(factor_palette(1, 2) == AwardPalette::reduction);
-    assert(factor_palette(1, 1) == AwardPalette::one);
-    assert(factor_palette(2, 1) == AwardPalette::two);
-    assert(factor_palette(3, 1) == AwardPalette::three);
-    assert(factor_palette(4, 1) == AwardPalette::four_plus);
-    assert(factor_palette(125, 1) == AwardPalette::four_plus);
     auto luma = [](terra_point_display::InkRGB ink) { return ink.r*.2126f + ink.g*.7152f + ink.b*.0722f; };
-    for (auto palette : {AwardPalette::neutral, AwardPalette::reduction, AwardPalette::one,
-                         AwardPalette::two, AwardPalette::three, AwardPalette::four_plus}) {
-        const auto rest = award_ink(0xffffff, 0, palette);
-        const auto peak = award_ink(0xffffff, 1, palette);
-        assert(luma(rest) >= .54f && luma(peak) > luma(rest) + .18f && luma(peak) <= 1.f);
-        assert(luma(award_ink(0, 1, palette)) == 0.f);
-    }
-    const auto coral=award_ink(0xffffff,0,AwardPalette::reduction);
-    const auto mint=award_ink(0xffffff,0,AwardPalette::one);
-    const auto sky=award_ink(0xffffff,0,AwardPalette::two);
-    const auto gold=award_ink(0xffffff,0,AwardPalette::three);
-    const auto violet=award_ink(0xffffff,0,AwardPalette::four_plus);
-    assert(coral.r>coral.g && coral.g<.52f);
-    assert(mint.g>mint.b && mint.b>mint.r);
-    assert(sky.b>sky.g && sky.g-sky.r>.22f);
-    assert(gold.r>gold.g && gold.g-gold.b>.38f);
-    assert(violet.b>violet.r && violet.r>violet.g);
-    const auto rose=terra_point_display::living_ink(0xffffff);
-    assert(luma(rose) >= .62f && rose.r > rose.b && rose.b > rose.g);
-    assert(rose.b - coral.b > .30f && rose.r - violet.r > .25f);
-    assert(rose.r - rose.g > .42f && rose.b - rose.g > .20f);
-    const auto rose_outline=terra_point_display::living_ink(0);
-    assert(luma(rose_outline) == 0.f);
+    const auto teal=award_ink(0xffffff,0), peak=award_ink(0xffffff,1);
+    const auto steel=terra_point_display::living_ink(0xffffff), lime=terra_point_display::bomb_ink(0xffffff);
+    assert(luma(teal) >= .54f && luma(peak) > luma(teal) + .18f && luma(peak) <= 1.f);
+    assert(teal.g>teal.b && teal.b>teal.r && peak.g>peak.b);
+    assert(luma(steel) >= .64f && steel.b>steel.g && steel.g>steel.r);
+    assert(steel.b-teal.b>.25f && steel.r-teal.r>.20f && lime.b<.2f && lime.g>lime.r);
+    assert(luma(award_ink(0, 1)) == 0.f && luma(terra_point_display::living_ink(0)) == 0.f);
     using terra_point_display::award_opacity;
     assert(award_opacity(0) == 1.f && award_opacity(36) == 1.f);
     for (uint32_t age = 37; age < 52; ++age)
@@ -144,4 +117,35 @@ int main() {
         for (const auto row : glyph) ink |= row;
         assert(ink);
     }
+    // The native playfield, not the physical window, owns the edge.
+    constexpr int w = 352, h = 224, label_w = 64;
+    auto edge_box = [&](ProjectedPoint p) { return place_defeat(p, w, h, label_w, nullptr, 0).value(); };
+    const auto outside_left = edge_box({-60, 40}), outside_right = edge_box({390, 40});
+    const auto outside_top = edge_box({175, -5}), outside_bottom = edge_box({175, 290});
+    assert(outside_left.x == 3 && outside_left.y == 36);
+    assert(outside_right.x + outside_right.w == 349 && outside_right.y == 36);
+    assert(outside_top.x == 143 && outside_top.y == 3);
+    assert(outside_bottom.x == 143 && outside_bottom.y + outside_bottom.h == 221);
+    assert(edge_box({-2, -2}).x == 3 && edge_box({-2, -2}).y == 3);
+    assert(edge_box({400, -2}).x == 285 && edge_box({400, -2}).y == 3);
+    assert(edge_box({-1, 330}).x == 3 && edge_box({-1, 330}).y == 213);
+    assert(edge_box({999999, 999999}).x == 285 && edge_box({999999, 999999}).y == 213);
+    assert(edge_box({352, 100}).x == 285);  // Exact right boundary is outside.
+    assert(edge_box({100, 100}).x == 68 && edge_box({100, 100}).y == 96); // Original placement.
+    const auto clustered = place_defeat({-43, 40}, w, h, label_w, &outside_left, 1).value();
+    assert(clustered.x == outside_left.x && !award_overlap(outside_left, clustered, 2));
+    const auto same_corner = edge_box({-8, -8});
+    const auto another_corner = place_defeat({-8, -8}, w, h, label_w, &same_corner, 1).value();
+    assert((another_corner.x == 3 || another_corner.y == 3) && !award_overlap(same_corner, another_corner, 2));
+    assert(!place_defeat({-8, 45}, label_w-1, h, label_w, nullptr, 0));
+    assert(!place_defeat({-INFINITY, 45}, w, h, label_w, nullptr, 0));
+    using World = std::array<int32_t, 3>;
+    const World camera{0, 0, 32*65536}, front{0, 0, 0}, behind{0, 0, 33*65536};
+    assert(project_point(front, camera, w, h, 16*65536)->inside(w, h));
+    assert(!project_point(behind, camera, w, h, 16*65536));
+    assert(!project_point(World{100, 100, 24*65536}, camera, w, h, 16*65536));
+    assert(!project_point(World{100, 100, 16*65536+1}, camera, w, h, 16*65536));
+    assert(project_point(World{100, 100, 16*65536}, camera, w, h, 16*65536));
+    assert(!project_point(World{INT32_MIN, INT32_MAX, INT32_MIN}, World{INT32_MAX, INT32_MIN, 0},
+                          w, h, 16*65536)->inside(w, h)); // No signed overflow at extreme boundaries.
 }

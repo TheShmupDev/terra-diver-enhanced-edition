@@ -10,7 +10,7 @@ struct Popup {
     uint32_t value, start;
     uint8_t numerator, denominator;
 };
-static std::array<Popup, 24> popups;
+static std::array<Popup, popup_capacity> popups;
 static size_t popup_count;
 struct LiveOffset {
     bool valid{};
@@ -71,19 +71,15 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
     const int w = width / (width >= 640 ? 2 : 1), h = height / (height >= 384 ? 2 : 1);
     if (w <= 0 || h <= 0) return;
     const auto camera = terra_collision::read_vec(collision_layout.camera);
-    auto project = [&](const auto& world, SDL_FPoint& p) {
-        const auto depth = camera[2] - world[2];
-        if (depth < 16 * terra_collision::unit) return false;
-        const float f = 256.f / float(depth);
-        p = {w / 2.f + float(world[0] - camera[0]) * f, h / 2.f + float(world[1] - camera[1]) * f};
-        return p.x >= 0 && p.y >= 0 && p.x < w && p.y < h;
+    auto project = [&](const auto& world) {
+        return project_point(world, camera, w, h, 16 * terra_collision::unit);
     };
 
     uint32_t palette[16];
     if (!vdp2_rank_palette(false, palette)) return; // Same native numeral tiles and palette as Rank.
-    auto rect = [&](int x, int y, int right, int bottom, unsigned ink, float pulse, float opacity, AwardPalette hue, LabelKind kind) {
+    auto rect = [&](int x, int y, int right, int bottom, unsigned ink, float pulse, float opacity, LabelKind kind) {
         const uint32_t rgb = palette[ink];
-        const auto tinted = pulse >= 0 ? award_ink(rgb, pulse, hue) :
+        const auto tinted = pulse >= 0 ? award_ink(rgb, pulse) :
                             kind == LabelKind::enemy_base ? living_ink(rgb) :
                             kind == LabelKind::bomb ? bomb_ink(rgb) : InkRGB{((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
         raster.rect(x * width / w, y * height / h, right * width / w, bottom * height / h,
@@ -105,7 +101,6 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
     auto label = [&](const SDL_FPoint& p, uint32_t value, LabelKind kind, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
         if (!has_visible_points(value)) return;
         const bool plus = kind == LabelKind::defeat;
-        const AwardPalette hue = plus ? factor_palette(num, den) : AwardPalette::neutral;
         char text[28];
         const int bytes = point_label(text, sizeof text, value, kind, num, den);
         if (bytes <= 0 || bytes >= int(sizeof text)) return;
@@ -144,7 +139,7 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
                     while (end < 8 && ink_at(end) == ink) ++end;
                     if (ink) rect(x + point_bitmap_edge(kind, col*8 + xx), y + point_bitmap_edge(kind, yy),
                                   x + point_bitmap_edge(kind, col*8 + end), y + point_bitmap_edge(kind, yy+1),
-                                  ink, pulse, opacity, hue, kind);
+                                  ink, pulse, opacity, kind);
                     xx = end;
                 }
             }
@@ -157,8 +152,9 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         std::array<AwardBox, terra_points::enemy_slots> occupied;
         unsigned count = 0, placed = 0;
         terra_points::live_enemies(collision_layout, [&](const auto& mark) {
-            SDL_FPoint p;
-            if (!has_visible_points(mark.points) || !project(mark.world, p) || count == candidates.size()) return;
+            if (!has_visible_points(mark.points) || count == candidates.size()) return;
+            const auto p = project(mark.world);
+            if (!p || !p->inside(w, h)) return;
             const unsigned slot = (mark.owner - collision_layout.enemy_pool) / terra_points::actor_size;
             if (slot >= live_offsets.size()) return;
             char text[28];
@@ -166,8 +162,8 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
             if (bytes <= 0 || bytes >= int(sizeof text)) return;
             const int width = point_columns(std::string_view(text, std::size_t(bytes))) * 8;
             if (width > w || h < 8) return;
-            const AwardBox wanted{std::clamp(int(p.x) - width / 2, 0, w - width),
-                                  std::clamp(int(p.y) - 13, 0, h - 8), width, 8};
+            const AwardBox wanted{std::clamp(int(p->x) - width / 2, 0, w - width),
+                                  std::clamp(int(p->y) - 13, 0, h - 8), width, 8};
             const auto& previous = live_offsets[slot];
             const bool continuing = previous.valid && std::abs(previous.x - wanted.x) <= 40 &&
                                                      std::abs(previous.y - wanted.y) <= 40;
@@ -196,9 +192,10 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
     if (pickup_enabled) {
         unsigned painted = 0;
         terra_pickup_points::visible(collision_layout, [&](const auto& mark) {
-            SDL_FPoint p;
-            if (painted < 48 && has_visible_points(mark.points) && project(mark.world, p)) {
-                label(p, mark.points, LabelKind::bomb);
+            if (painted >= 48 || !has_visible_points(mark.points)) return;
+            const auto p = project(mark.world);
+            if (p && p->inside(w, h)) {
+                label({p->x, p->y}, mark.points, LabelKind::bomb);
                 ++painted;
             }
         });
@@ -209,22 +206,24 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
             if (mark.serial <= already_observed) return;
             observed_serial = std::max(observed_serial, mark.serial);
             if (!has_visible_points(mark.points)) return; // Don't reserve space for a hidden label.
-            SDL_FPoint p;
-            if (tick - mark.tick >= popup_ticks || !project(mark.world, p)) return;
-            if (popup_count == popups.size()) {
-                std::move(popups.begin() + 1, popups.end(), popups.begin());
-                --popup_count;
-            }
+            if (tick - mark.tick >= popup_ticks) return;
+            const auto p = project(mark.world);
+            if (!p) return;
             char text[28];
             const int bytes = point_label(text, sizeof text, mark.points, LabelKind::defeat,
                                           mark.multiplier_numerator, mark.multiplier_denominator);
             if (bytes <= 0 || bytes >= int(sizeof text)) return;
             const int length = point_columns(std::string_view(text, std::size_t(bytes)));
             std::array<AwardBox, popups.size()> occupied;
-            for (size_t i = 0; i < popup_count; ++i) occupied[i] = popups[i].box;
-            const AwardBox wanted{int(p.x) - length * 4, int(p.y) - 4, length * 8, 8};
-            const AwardBox chosen = place_award(wanted, w, h, occupied.data(), popup_count);
-            popups[popup_count++] = {chosen, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
+            const size_t oldest = popup_count == popups.size() ? 1 : 0;
+            for (size_t i = oldest; i < popup_count; ++i) occupied[i - oldest] = popups[i].box;
+            const auto chosen = place_defeat(*p, w, h, length * 8, occupied.data(), popup_count - oldest);
+            if (!chosen) return;
+            if (oldest) {
+                std::move(popups.begin() + 1, popups.end(), popups.begin());
+                --popup_count;
+            }
+            popups[popup_count++] = {*chosen, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
         });
         for (size_t i = 0; i < popup_count; ++i) {
             const auto& popup = popups[i];

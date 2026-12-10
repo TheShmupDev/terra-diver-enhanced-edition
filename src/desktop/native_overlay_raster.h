@@ -48,6 +48,14 @@ public:
             }
         }
     }
+    void point(SDL_FPoint p, SDL_Color color) {
+        // Exactly one native colored pixel with a one-pixel border.
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) ||
+            p.x < 0 || p.y < 0 || p.x >= w || p.y >= h) return;
+        const int x = int(std::floor(p.x)), y = int(std::floor(p.y));
+        rect(x - 1, y - 1, x + 2, y + 2, {16, 12, 25, 255});
+        rect(x, y, x + 1, y + 1, {color.r, color.g, color.b, 255});
+    }
     static SDL_Color color(SDL_FColor c) {
         auto byte = [](float x) { return Uint8(std::clamp(x, 0.f, 1.f)*255.f + .5f); };
         return {byte(c.r), byte(c.g), byte(c.b), byte(c.a)};

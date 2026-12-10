@@ -255,6 +255,9 @@ class Painter {
     }
 
     void point_marker(SDL_FPoint p, SDL_Color c) {
+        if (raster) { raster->point(p, c); return; }
+        // Legacy geometry for the renderer-only diagnostic painter.
+        // In gameplay the native raster path above has no locator marks.
         // A screen-space diamond marks one projected coordinate. It is not
         // a collision radius and deliberately does not scale with world depth
         // or with the CRT render target.
