@@ -24,7 +24,7 @@ inline int point_label(char* out, std::size_t size, uint32_t value, LabelKind ki
                        unsigned numerator = 0, unsigned denominator = 0) {
     const bool award = kind == LabelKind::defeat;
     char points[16];
-    if (value < 1000 || (value == 1000 && kind == LabelKind::bomb)) {
+    if (value < 500) {
         std::snprintf(points, sizeof points, "%u", value);
     } else {
         const unsigned whole = value / 1000;

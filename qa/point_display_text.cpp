@@ -12,12 +12,17 @@ int main() {
     };
     check(5000, Kind::enemy_base, 1, 2, "5k");
     check(0, Kind::enemy_base, 0, 0, "0");
-    check(999, Kind::enemy_base, 0, 0, "999");
+    check(499, Kind::enemy_base, 0, 0, "499");
+    check(500, Kind::enemy_base, 0, 0, "0.5k");
+    check(500, Kind::bomb, 0, 0, "0.5k");
+    check(501, Kind::enemy_base, 0, 0, "0.501k");
+    check(750, Kind::enemy_base, 0, 0, "0.75k");
+    check(999, Kind::enemy_base, 0, 0, "0.999k");
     check(1000, Kind::enemy_base, 0, 0, "1k");
     check(1000, Kind::defeat, 2, 1, "+1k (×2)");
     check(1000, Kind::defeat, 1, 4, "+1k (×1/4)");
     check(1000, Kind::defeat, 0, 0, "+1k");
-    check(1000, Kind::bomb, 0, 0, "1000");
+    check(1000, Kind::bomb, 0, 0, "1k");
     check(1001, Kind::bomb, 0, 0, "1.001k");
     check(1001, Kind::enemy_base, 0, 0, "1.001k");
     check(1020, Kind::enemy_base, 0, 0, "1.02k");
@@ -30,9 +35,9 @@ int main() {
     check(30000, Kind::defeat, 3, 1, "+30k (×3)");
     check(40000, Kind::defeat, 4, 1, "+40k (×4)");
     check(0, Kind::defeat, 1, 2, "+0 (×1/2)");
-    check(500, Kind::defeat, 1, 2, "+500 (×1/2)");
+    check(500, Kind::defeat, 1, 2, "+0.5k (×1/2)");
     assert(terra_point_display::point_columns("+2k (×2)") == 8);
-    assert(terra_point_display::point_columns("+500 (×1/2)") == 11);
+    assert(terra_point_display::point_columns("+0.5k (×1/2)") == 12);
     std::size_t glyph_offset = 0;
     assert(terra_point_display::point_glyph("×2", glyph_offset) == terra_point_display::times_glyph && glyph_offset == 2);
     for (const int row : {2, 3, 4, 5, 6})
