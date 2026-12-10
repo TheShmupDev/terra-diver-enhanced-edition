@@ -13,6 +13,7 @@
 #include "../src/desktop/picture_scale.h"
 #include "../src/desktop/rank_location.h"
 #include "../src/desktop/next_extend_location.h"
+#include "../src/desktop/fps_counter.h"
 #include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
@@ -164,6 +165,7 @@ struct Wizard {
     int window_mode = terra_window::Windowed;
     bool reduce_input_delay = true, input_delay_edited = false;
     terra_extend::Position next_extend_position = terra_extend::Position::Off;
+    terra_fps::Position fps_position = terra_fps::Position::Off;
     bool next_extend_edited = false;
     void refresh_next_extend_choice();
     int rank_location = terra_rank::BottomLeft;

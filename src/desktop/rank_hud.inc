@@ -1,6 +1,7 @@
 // Optional host overlay. The game loads its 8x8 text tiles and HUD palette from the disc.
 #include "rank_location.h"
 #include "hud_slots.h"
+#include "fps_counter.h"
 #include <array>
 #include <cstdio>
 
@@ -10,6 +11,15 @@ static RankDisplay rank_display = terra_rank::default_display;
 static auto rank_units = terra_rank::default_units;
 static terra_rank::Location rank_location = terra_rank::BottomLeft;
 static terra_extend::Position next_extend_position = terra_extend::Position::Off;
+static terra_fps::Position fps_position = terra_fps::Position::Off;
+static auto visible_fps() { return terra_fps::visible(fps_position, rank_display, rank_location, next_extend_position); }
+static bool fps_conflict() { return fps_position != visible_fps(); }
+static bool fps_blocks_rank(RankDisplay chosen, terra_rank::Location at) {
+    return terra_extend::slot_blocked(visible_fps(), chosen, at);
+}
+static bool fps_blocks_extend(terra_extend::Position chosen) {
+    return chosen != terra_extend::Position::Off && chosen == visible_fps();
+}
 static bool extend_conflict() { return terra_extend::slot_blocked(next_extend_position, rank_display, rank_location); }
 static Frame* rank_source;
 static constexpr int rank_width = 104, rank_height = 8;
@@ -190,6 +200,7 @@ void terra_rank_field(Frame& picture) {
 }
 
 static void load_rank_display() {
+    fps_position = terra_fps::configured(g_settings.get("display", terra_fps::key));
     rank_units = terra_rank::units_from_setting(g_settings.get("display", terra_rank::units_key));
     rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
     rank_display = terra_rank::display_from_setting(g_settings.get("display", "rank_hud"));
@@ -214,9 +225,34 @@ static void notify_extend_conflict() {
     host_notify("HUD position in use", "Move Next extend or choose a different position.");
 }
 
+static void notify_fps_conflict() {
+    host_notify("HUD position in use", "Move the FPS counter or choose a different position.");
+}
+
+static void set_fps_position(int choice) {
+    const auto chosen = terra_fps::Position(choice);
+    if (terra_fps::occupied(chosen, rank_display, rank_location, next_extend_position)) {
+        host_notify("HUD position in use", "Move Rank or Next Extend, or choose a different position.");
+        return;
+    }
+    if (chosen == fps_position) return;
+    const auto previous = g_settings.get("display", terra_fps::key);
+    g_settings.set("display", terra_fps::key, terra_fps::values[choice]);
+    if (!host_settings_save()) {
+        g_settings.set("display", terra_fps::key, previous);
+        host_notify("FPS position could not be saved", "Check write access to the settings file.");
+        return;
+    }
+    fps_position = chosen;
+}
+
 static void set_rank_display(int choice) {
     const auto chosen = RankDisplay(choice), previous = rank_display;
     if (chosen == previous) return;
+    if (previous == RankDisplay::Off && fps_blocks_rank(chosen, rank_location)) {
+        notify_fps_conflict();
+        return;
+    }
     if (previous == RankDisplay::Off && terra_extend::slot_blocked(next_extend_position, chosen, rank_location)) {
         notify_extend_conflict();
         return;
@@ -249,6 +285,10 @@ static void set_rank_units(int choice) {
 static void set_rank_location(int choice) {
     const auto previous = rank_location, chosen = terra_rank::Location(choice);
     if (chosen == previous) return;
+    if (fps_blocks_rank(rank_display, chosen)) {
+        notify_fps_conflict();
+        return;
+    }
     if (terra_extend::slot_blocked(next_extend_position, rank_display, chosen)) {
         notify_extend_conflict();
         return;
@@ -267,6 +307,10 @@ static void set_rank_location(int choice) {
 static void set_next_extend_location(int choice) {
     using terra_extend::Position;
     const auto chosen = Position(choice);
+    if (fps_blocks_extend(chosen)) {
+        notify_fps_conflict();
+        return;
+    }
     if (terra_extend::slot_blocked(chosen, rank_display, rank_location)) {
         host_notify("HUD position in use", terra_extend::conflict_help);
         return;

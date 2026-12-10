@@ -89,6 +89,7 @@ void Wizard::load_choices() {
     rank = int(terra_rank::display_from_setting(preferences.get("display", "rank_hud", "")));
     next_extend_edited = false;
     refresh_next_extend_choice();
+    fps_position = terra_fps::configured(preferences.get("display", terra_fps::key, ""));
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
         int level;
@@ -257,6 +258,8 @@ bool Wizard::save_options() {
             set(terra_extend::position_key, terra_extend::position_values[int(next_extend_position)]);
             set("next_extend", next_extend_position == terra_extend::Position::Off ? "false" : "true");
         }
+        if (terra_fps::configured(preferences.get("display", terra_fps::key, "")) != fps_position)
+            set(terra_fps::key, terra_fps::values[int(fps_position)]);
         if (!edited) return true;
         try {
             updated.save();

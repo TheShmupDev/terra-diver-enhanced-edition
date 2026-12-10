@@ -32,6 +32,8 @@ static std::string menu_help(MenuId id) {
         "Restart to apply. The current run keeps its difficulty." :
         (roster::arcade ? "Original game difficulty. Level 4 is the default." :
          "Level 5 is the default and matches Arcade level 4. Saturn's original Normal is level 4.");
+    case M_FPS_POSITION: return fps_conflict() ?
+        "Hidden: Rank or Next Extend uses this spot." : "Game updates per second, not the display refresh rate.";
     case M_NEXT_EXTEND: return extend_conflict() ?
         "Hidden: move Rank or choose another spot." : "Show the score for the next extra life. Active slots can't be shared.";
     case M_RANK_LOCATION: return "Rank and Next extend can't share a position.";

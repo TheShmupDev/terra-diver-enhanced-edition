@@ -78,8 +78,12 @@ terra_patch_runtime(point-hud
 terra_patch_runtime(slowdown-selector
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-point-hud/host.cpp")
 
+terra_patch_runtime(fps-counter
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-slowdown-selector/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-point-hud/settings.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-point-hud/settings.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-fps-counter/settings.cpp")
 target_include_directories(terra_check_settings PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/../src" "${SATURN_RUNTIME}/src/host")
