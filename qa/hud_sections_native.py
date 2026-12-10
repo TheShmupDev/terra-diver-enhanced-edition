@@ -10,7 +10,7 @@ import time
 
 from pad_fixture import build_pad
 
-ESC, ENTER, DOWN, RIGHT = 41, 40, 81, 79
+ESC, ENTER, DOWN, UP, RIGHT = 41, 40, 81, 82, 79
 
 
 def check(binary, media, arcade, size, work, slowdown=False):
@@ -104,6 +104,15 @@ def check(binary, media, arcade, size, work, slowdown=False):
             pad.write(bytes([ord('+'), 0, 0]))
             time.sleep(.35)
             controller(12); controller(14)
+            present('fps_position', 'bottom-left')  # Skip Top centre used by Next Extend.
+            keyboard(UP, UP, RIGHT)
+            present('rank_hud_location', 'bottom-right')  # Both alternative slots are occupied.
+            keyboard(DOWN, RIGHT)
+            present('next_extend_location', 'off')      # Skip FPS on the left and Rank on the right.
+            keyboard(RIGHT, DOWN)
+            present('next_extend_location', 'top-center')
+            present('fps_position', 'bottom-left')
+            controller(12); controller(14)
             present('hitboxes', 'true')
             controller(12); controller(14)
             present('hitboxes_style', 'thick-outline')
@@ -131,7 +140,7 @@ def check(binary, media, arcade, size, work, slowdown=False):
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=10)
-    print(f'{binary.name} {size}: sections, nine stable controls, back/re-entry and frozen-state settings passed')
+    print(f'{binary.name} {size}: sections, ten stable controls, back/re-entry and frozen-state settings passed')
 
 
 if __name__ == '__main__':

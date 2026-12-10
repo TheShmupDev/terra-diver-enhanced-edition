@@ -745,6 +745,48 @@ int main(int argc,char** argv) {
             std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
         return 0;
     }
+    if (SDL_getenv("TERRA_FPS_COUNTER_ONLY")) {
+        using namespace setup;
+        using Position = terra_fps::Position;
+        const auto paths = make_profile("fps-layout");
+        const auto ini = paths.home/"settings.ini";
+        write_settings_file(ini, "[display]\nrank_hud = number\nrank_hud_location = bottom-left\n"
+                                 "next_extend_location = bottom-right\n");
+        Wizard profile(window, paths);
+        profile.has_arcade = profile.has_saturn = true;
+        profile.show_page(Page::Ready);
+        setup_fixture(profile,false);
+        profile.show_page(Page::Hud);
+        wait();
+        const auto exact = [&](Position p) { return profile.fps_position==p; };
+        const auto saved = [&] { return Preferences(ini).get("display",terra_fps::key,""); };
+        req(logged_text().find("FPS counter")!=std::string::npos && exact(Position::Off) && saved().empty(),
+            "Real launcher HUD starts with an unpersisted Off counter");
+        req(disabled("Bottom left",2) && disabled("Bottom right",2),"FPS cannot take Rank or Extend positions");
+        click("Top centre",2);
+        req(exact(Position::TopCenter) && disabled("Top centre",0) && disabled("Top centre",1),
+            "Rank and Next Extend cannot move into the now active FPS position");
+        click("Play");
+        req(saved()=="top-center","Leaving the HUD saves the selected FPS position alongside other slots");
+        click("HUD");
+        req(exact(Position::TopCenter),"Reopening the real HUD keeps the selected slot");
+        shown=&wizard;
+        write_settings_file(ini,"[display]\nrank_hud = number\nrank_hud_location = bottom-left\n"
+                                "next_extend_location = bottom-right\nfps_position = bottom-left\n");
+        Wizard conflicting(window,paths);
+        conflicting.has_arcade = conflicting.has_saturn = true;
+        conflicting.show_page(Page::Ready);
+        setup_fixture(conflicting,false);
+        conflicting.show_page(Page::Hud);
+        wait();
+        req(logged_text().find("FPS counter is hidden")!=std::string::npos && saved()=="bottom-left",
+            "Conflicting imported choice is visibly hidden without rewriting its setting");
+        click("Top centre",2);click("Play");
+        req(saved()=="top-center","A previously hidden imported FPS choice can be repaired explicitly");
+        shown=&wizard;
+        std::cout<<"PASS actual launcher FPS placement, reciprocal conflicts, saved choices and imported collision.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_POINT_DISPLAY_ONLY")) {
         using namespace setup;
         for (bool jp : {false, true}) {

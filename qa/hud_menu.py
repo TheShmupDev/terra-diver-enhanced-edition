@@ -73,6 +73,8 @@ def check(binary, media, arcade):
                 press(DOWN, RIGHT)
                 assert values().getboolean('display', 'next_extend')
                 press(DOWN, RIGHT)
+                assert values().get('display', 'fps_position') == 'bottom-right'
+                press(DOWN, RIGHT)
                 assert values().getboolean('display', 'hitboxes')
                 press(F10)
                 assert not values().getboolean('display', 'hitboxes')
