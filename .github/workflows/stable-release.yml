@@ -59,7 +59,6 @@ jobs:
             git push origin "$GITHUB_SHA:refs/tags/$tag"
           fi
           cd - >/dev/null
-          gh release list --limit 1000 --json tagName --jq '.[].tagName' > tags
           release_url="https://github.com/$GH_REPO/releases/download/$tag/Terra-Diver-Enhanced-Edition"
           cat > notes.md <<EOF
           **[Download for my computer](https://shmupdev.com/games/terra-diver-enhanced-edition#setup)**
@@ -75,20 +74,43 @@ jobs:
             echo >> notes.md
             cat "$changes" >> notes.md
           fi
-          if ! grep -Fxq "$tag" tags; then
-            gh release create "$tag" --draft --verify-tag --target main --title "Terra Diver Enhanced Edition $version" \
-              --notes-file notes.md
+          # Drafts can have a temporary web URL. Use the release ID for all mutations.
+          repo="repos/$GH_REPO"
+          title="Terra Diver Enhanced Edition $version"
+          gh api --paginate "$repo/releases?per_page=100" | jq -s --arg tag "$tag" --arg title "$title" '
+            [ .[][] | select(.tag_name == $tag or
+                (.draft and .name == $title and (.tag_name | startswith("untagged-")))) ]
+            | if length > 1 then error("multiple releases match") else .[0] end' > release.json
+          if [[ "$(jq -r '.id' release.json)" == null ]]; then
+            gh api -X POST "$repo/releases" -f tag_name="$tag" -f target_commitish=main \
+              -f name="$title" -F body=@notes.md -F draft=true > release.json
           fi
-          if [[ "$(gh release view "$tag" --json isDraft -q .isDraft)" == true ]]; then
-            gh release upload "$tag" "${assets[@]}" --clobber
+          id=$(jq -er '.id | numbers' release.json)
+          release="$repo/releases/$id"
+          if jq -e '.draft' release.json >/dev/null; then
+            for file in "${assets[@]}"; do
+              hash="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+              if jq -e --arg file "$file" --arg hash "$hash" \
+                  '.assets[] | select(.name == $file and .digest == $hash)' release.json >/dev/null; then
+                continue
+              fi
+              stale=$(jq -r --arg file "$file" '.assets[] | select(.name == $file) | .id' release.json)
+              if [[ -n "$stale" ]]; then gh api -X DELETE "$repo/releases/assets/$stale"; fi
+              curl --fail-with-body --silent --show-error -H "Authorization: Bearer $GH_TOKEN" \
+                -H 'Content-Type: application/octet-stream' --data-binary "@$file" \
+                "https://uploads.github.com/$repo/releases/$id/assets?name=$file" -o asset.json
+              jq -e --arg file "$file" --arg hash "$hash" \
+                '.name == $file and .state == "uploaded" and .digest == $hash' asset.json >/dev/null
+            done
           fi
-          gh release view "$tag" --json assets --jq '.assets[] | [(.digest | sub("^sha256:";"")), .name] | join("  ")' | sort > uploaded
-          # Older releases also carry a combined ZIP. Verify every replacement before removing it.
+          gh api "$release" > release.json
+          jq -r '.assets[] | [(.digest | sub("^sha256:";"")), .name] | join("  ")' release.json | sort > uploaded
           old_bundle=Terra-Diver-Enhanced-Edition.zip
           diff <(sort "$sums") <(awk -v bundle="$old_bundle" '$2 != bundle' uploaded)
-          if awk -v bundle="$old_bundle" '$2 == bundle {found=1} END {exit !found}' uploaded; then
-            gh release delete-asset "$tag" "$old_bundle" --yes
-          fi
-          gh release edit "$tag" --notes-file notes.md --target main --draft=false --prerelease=false --latest
+          old_id=$(jq -r --arg bundle "$old_bundle" '.assets[] | select(.name == $bundle) | .id' release.json)
+          if [[ -n "$old_id" ]]; then gh api -X DELETE "$repo/releases/assets/$old_id"; fi
+          gh api -X PATCH "$release" -f tag_name="$tag" -f target_commitish=main -f name="$title" \
+            -F body=@notes.md -F draft=false -F prerelease=false -f make_latest=true \
+            | jq -e --arg tag "$tag" '.tag_name == $tag and (.draft == false)'
 
           # Older public stable releases remain available to pinned clients and catalogs.
