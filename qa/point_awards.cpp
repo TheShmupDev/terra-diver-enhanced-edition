@@ -334,6 +334,8 @@ static void verify_stage3_negative_and_read_only(const terra_collision::Layout& 
 }
 
 int main() {
+    verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{4});
+    verify_exact_boss_phases(terra_collision::saturn,0xDF21DBF1,0x060E2268,0x7a,0x060E26BA,100000,{4});
     verify_exact_boss_phases(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x7e,0x060E2F9A,100000,{3});
     verify_exact_boss_phases(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x7e,0x060E3066,100000,{3});
     verify_stage3_negative_and_read_only(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x060E2F9A);

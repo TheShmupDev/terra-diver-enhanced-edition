@@ -46,6 +46,13 @@ boss_owned_branches = {
                 ((3, 0x060E2D88),), "stage3"),
  "STG_C": (0x060E2CE6, 0x060E3066, 100000, 0x060E2D82,
             ((3, 0x060E2E54),), "stage3"),
+ # Stage 6 has multiple matching native actors. These are the phase-4
+ # owners shown by ordinary-input Arcade and Saturn and independently
+ # credited by their native return PCs. No other late-stage base here.
+ "ARCADE_6": (0x060E20F0, 0x060E2542, 100000, 0x060E2152,
+                ((4, 0x060E232A),), "stage6"),
+ "STG_L": (0x060E2268, 0x060E26BA, 100000, 0x060E22CA,
+            ((4, 0x060E24A2),), "stage6"),
 }
 kills, phased = [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
@@ -135,12 +142,15 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    # do not pass a proxy/reticle or a neighbouring child in the delay slot.
    assert len(re.findall(r"\bc\.r\[14\] = c\.r\[4\];",actor)) == 1
    assert "mov.b @(2,r14),r0" in actor
-   if kind != "stage3":
+   if kind not in ("stage3","stage6"):
     dispatch_line = next(x for x in actor.splitlines() if f"// {dispatch:08X} braf r0" in x)
    for phase, handler in states:
     if kind == "stage3":
      assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?"
                       rf"// {dispatch+2:08X} bt 0x{handler:08X}$",actor,re.M|re.S)
+    elif kind == "stage6":
+     assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?"
+                      rf"// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",actor,re.M|re.S)
     else:
      assert f"case 0x{handler:08X}u: goto L_{handler:08X};" in dispatch_line
     phased.append((crc,entry,literal,phase,mod))
@@ -168,7 +178,7 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
      assert block, (mod, gate)
      assert any(
        f"c.r[{block[1]}] = 0x{helper}u;" in x for x in actor[:block.start()].splitlines()[-16:])
-   else:
+   elif kind == "stage3":
     # Native actor-local damage result <0 OR the signed linked condition >0.
     # Transition the actual scored actor to 4 and the linked r8 actor to
     # 13 as in the original. Do not assign a second living/defeat value to r8.
@@ -181,11 +191,23 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
     assert f"// {gate+8:08X} cmp/pl r3" in conditions
     assert "mov #4,r0" in conditions and "mov.b r0,@(2,r14)" in conditions
     assert "mov #13,r0" in conditions and "mov.b r0,@(2,r8)" in conditions
-   if kind != "stage3":
+   else:
+    # Indexed native task must have bit 2; only its own negative damage
+    # return can reach the award. Marks indexed registration dead and the
+    # exact same actor enters phase 5, with no scoring credit to an alias.
+    gate = 0x060E2524 if mod == "ARCADE_6" else 0x060E269C
+    index_flag = gate-12
+    checked = " ".join(prior)
+    assert f"// {index_flag:08X} tst #2,r0" in checked
+    assert f"// {gate-4:08X} jsr @r3 ; mov r14,r4" in checked
+    assert f"// {gate:08X} cmp/pz r0" in checked
+    assert f"// {gate+2:08X} bt" in checked
+    assert "mov #-1,r3" in checked and "mov.l r3,@(r0,r2)" in checked
+    assert "mov #5,r0" in checked and "mov.b r0,@(2,r14)" in checked
+   if kind not in ("stage3","stage6"):
     assert pc in result[entry][0], (mod, pc)
-   # Stage 3 crosses the generic scanner's short load→call lookback; the
-   # exact owner call, numeric literal and both original guards above are
-   # its source proof rather than weakening the scanner for unrelated actors.
+   # These exact reviewed native structures include branches outside the
+   # generic scanner's short constraints. Do not weaken it for other actors.
    kills.append((crc,pc,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
