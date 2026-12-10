@@ -12,6 +12,12 @@ struct Popup {
 };
 static std::array<Popup, 24> popups;
 static size_t popup_count;
+struct LiveOffset {
+    bool valid{};
+    int x{}, y{}, offset_x{}, offset_y{};
+};
+static std::array<LiveOffset, terra_points::enemy_slots> live_offsets;
+
 static uint64_t observed_serial, observed_epoch;
 static uint32_t observed_tick;
 static bool base_enabled, awarded_enabled, pickup_enabled;
@@ -23,6 +29,7 @@ static void load() {
     terra_points::configure(base_enabled, awarded_enabled);
     terra_pickup_points::configure(pickup_enabled);
     popup_count = 0;
+    live_offsets.fill({});
 }
 
 static void choose(const char* key, bool value) {
@@ -42,16 +49,21 @@ static void draw(const SDL_FRect& dst, bool playing) {
         observed_epoch = terra_points::epoch;
         observed_serial = 0;
         popup_count = 0;
+        live_offsets.fill({});
     }
     if (!playing || !terra_collision::combat(collision_layout) || g_tex_w <= 0 || g_tex_h <= 0) {
         popup_count = 0;
+        live_offsets.fill({});
         if (awarded_enabled) terra_points::awards(collision_layout, [&](const auto& mark) {
             observed_serial = std::max(observed_serial, mark.serial);
         });
         return;
     }
     const uint32_t tick = ld32(collision_layout.tick);
-    if (tick < observed_tick) popup_count = 0;
+    if (tick < observed_tick) {
+        popup_count = 0;
+        live_offsets.fill({});
+    }
     observed_tick = tick;
     const auto first = popups.begin();
     popup_count = size_t(std::remove_if(first, first + popup_count, [&](const Popup& p) {
@@ -145,14 +157,46 @@ static void draw(const SDL_FRect& dst, bool playing) {
     };
 
     if (base_enabled) {
-        unsigned painted = 0;
+        struct LiveLabel { AwardBox preferred; uint32_t points; unsigned slot; bool continuing; };
+        std::array<LiveLabel, terra_points::enemy_slots> candidates;
+        std::array<AwardBox, terra_points::enemy_slots> occupied;
+        unsigned count = 0, placed = 0;
         terra_points::live_enemies(collision_layout, [&](const auto& mark) {
             SDL_FPoint p;
-            if (painted < 64 && has_visible_points(mark.points) && project(mark.world, p)) {
-                label(p, mark.points, LabelKind::enemy_base);
-                ++painted;
-            }
+            if (!has_visible_points(mark.points) || !project(mark.world, p) || count == candidates.size()) return;
+            const unsigned slot = (mark.owner - collision_layout.enemy_pool) / terra_points::actor_size;
+            if (slot >= live_offsets.size()) return;
+            char text[28];
+            const int bytes = point_label(text, sizeof text, mark.points, LabelKind::enemy_base);
+            if (bytes <= 0 || bytes >= int(sizeof text)) return;
+            const int width = point_columns(std::string_view(text, std::size_t(bytes))) * 8;
+            if (width > w || h < 8) return;
+            const AwardBox wanted{std::clamp(int(p.x) - width / 2, 0, w - width),
+                                  std::clamp(int(p.y) - 13, 0, h - 8), width, 8};
+            const auto& previous = live_offsets[slot];
+            const bool continuing = previous.valid && std::abs(previous.x - wanted.x) <= 40 &&
+                                                     std::abs(previous.y - wanted.y) <= 40;
+            candidates[count++] = {wanted, mark.points, slot, continuing};
         });
+        std::sort(candidates.begin(), candidates.begin() + count, [](const LiveLabel& a, const LiveLabel& b) {
+            if (a.continuing != b.continuing) return a.continuing;
+            if (a.points != b.points) return a.points > b.points;
+            return a.slot < b.slot;
+        });
+        std::array<LiveOffset, terra_points::enemy_slots> next{};
+        for (unsigned i = 0; i < count; ++i) {
+            const auto& current = candidates[i];
+            const auto& previous = live_offsets[current.slot];
+            const auto chosen = place_living_award(current.preferred, w, h, occupied.data(), placed,
+                current.continuing ? previous.offset_x : 0, current.continuing ? previous.offset_y : 0);
+            if (!chosen) continue;
+            occupied[placed++] = *chosen;
+            next[current.slot] = {true, current.preferred.x, current.preferred.y,
+                                   chosen->x - current.preferred.x, chosen->y - current.preferred.y};
+            const SDL_FPoint anchor{float(chosen->x) + chosen->w * .5f, float(chosen->y) + 13.f};
+            label(anchor, current.points, LabelKind::enemy_base);
+        }
+        live_offsets = next;
     }
     if (pickup_enabled) {
         unsigned painted = 0;

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string_view>
 
 namespace terra_point_display {
@@ -155,6 +156,43 @@ inline AwardBox place_award(AwardBox wanted, int viewport_w, int viewport_h,
             best = candidate;
             best_penalty = score;
             best_distance = distance;
+        }
+    }
+    return best;
+}
+
+// Live labels follow their own moving actors. Hold an already safe offset;
+// otherwise look only nearby and omit a label if its association would become
+// unclear. The caller retains older on-screen placements ahead of new ones.
+inline std::optional<AwardBox> place_living_award(AwardBox wanted, int viewport_w, int viewport_h,
+                                                   const AwardBox* occupied, std::size_t count,
+                                                   int prior_x = 0, int prior_y = 0) {
+    if (wanted.w > viewport_w || wanted.h > viewport_h) return std::nullopt;
+    const int max_x = viewport_w - wanted.w, max_y = viewport_h - wanted.h;
+    wanted.x = std::clamp(wanted.x, 0, max_x);
+    wanted.y = std::clamp(wanted.y, 0, max_y);
+    const auto magnitude = [](int n) { return n > 0 ? n : -n; };
+    auto test = [&](int dx, int dy) -> std::optional<AwardBox> {
+        AwardBox candidate{wanted.x + dx, wanted.y + dy, wanted.w, wanted.h};
+        if (candidate.x < 0 || candidate.y < 0 || candidate.x > max_x || candidate.y > max_y)
+            return std::nullopt;
+        for (std::size_t i = 0; i < count; ++i)
+            if (award_overlap(candidate, occupied[i], 1)) return std::nullopt;
+        return candidate;
+    };
+    if (magnitude(prior_x) <= 12 && magnitude(prior_y) <= 27)
+        if (const auto held = test(prior_x, prior_y)) return held;
+    if (const auto anchored = test(0, 0)) return anchored;
+    constexpr int xs[] = {0, -6, 6, -12, 12};
+    constexpr int ys[] = {0, -9, 9, -18, 18, -27, 27};
+    std::optional<AwardBox> best;
+    int distance = 40;
+    for (const int dy : ys) for (const int dx : xs) {
+        const int cost = magnitude(dx) + magnitude(dy);
+        if (!cost || cost >= distance) continue;
+        if (const auto candidate = test(dx, dy)) {
+            best = candidate;
+            distance = cost;
         }
     }
     return best;

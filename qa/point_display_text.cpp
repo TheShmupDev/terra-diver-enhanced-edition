@@ -117,6 +117,22 @@ int main() {
     assert(nearby.x == 55 && nearby.y == 50); // Prefer 10px displacement to a distant side.
     const auto saturated = place_award({30, 10, 88, 8}, 40, 8, close, 2);
     assert(saturated.x == 0 && saturated.y == 0); // Impossible fit, bounded and clipped.
+    const AwardBox head{120,60,24,8};
+    const auto first_live = place_living_award(head,352,224,nullptr,0);
+    assert(first_live && first_live->x == 120 && first_live->y == 60);
+    const auto neighbor = place_living_award({122,61,24,8},352,224,&*first_live,1);
+    assert(neighbor && !award_overlap(*neighbor,*first_live,1));
+    const int dx = neighbor->x - 122, dy = neighbor->y - 61;
+    const AwardBox moved_head{128,65,24,8};
+    const auto moved = place_living_award({130,66,24,8},352,224,&moved_head,1,dx,dy);
+    assert(moved && moved->x == neighbor->x+8 && moved->y == neighbor->y+5);
+    const auto displaced = place_living_award({200,100,24,8},352,224,&moved_head,1,dx,dy);
+    assert(displaced && displaced->x == 200+dx && displaced->y == 100+dy);
+    const AwardBox occupied_tiny{0,0,24,8};
+    assert(!place_living_award({0,0,24,8},24,8,&occupied_tiny,1));
+    assert(!place_living_award({0,0,25,8},24,8,nullptr,0));
+    const auto edge = place_living_award({-4,50,24,8},24,40,nullptr,0);
+    assert(edge && edge->x == 0 && edge->y == 32);
     for (const auto& glyph : terra_point_display::fallback) {
         unsigned ink = 0;
         for (const auto row : glyph) ink |= row;
