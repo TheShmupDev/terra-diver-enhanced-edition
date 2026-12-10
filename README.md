@@ -28,7 +28,7 @@ Install and open the launcher. On Windows, keep the default **Games** folder or 
 - **Sega Saturn:** Use **Choose Saturn disc folder** for your extracted Japanese Rev A disc with all tracks. You don't need Arcade files.
 - **Optional Ōbu ship:** Use **Choose PlayStation disc** for your Japanese SLPS-01172 ISO, CUE or data BIN. It isn't needed to play.
 
-Select your edition and press the green **Play** button. Choose **Difficulty** for the selected edition in **Game**, then set scoring and slowdown in **Play**. Arcade defaults to level 4; Saturn defaults to level 5, which matches Arcade level 4. Saved difficulty choices stay in place. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
+Select your edition and press the green **Play** button. Under your edition on **Play**, choose **Difficulty**, **Slowdown**, then **Bomb scoring bugs**. Arcade defaults to level 4; Saturn defaults to level 5, which matches Arcade level 4. Saved difficulty choices stay in place. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
 
 **Language → 日本語** changes the launcher, not the game. Some advanced screens remain in English. In the game, choose **Japanese**, **Raizing English** or **Full English** separately.
 
@@ -75,7 +75,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
   <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
 - **Practise and save states.** **F2** selects a stage or boss and **F3** retries. Save with **F5** and load with **F8**.
-- **Timing and controls.** Original slowdown is on by default. Choose **Slowdown → None** under Bomb scoring bugs on **Play**, or in **Esc → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
+- **Timing and controls.** Original slowdown is on by default. Choose **Slowdown → None** above Bomb scoring bugs on **Play**, or in **Esc → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
 - **Arcade and Saturn options.** Arcade defaults to the Saturn music balance without needing the disc. Saturn bullet art does require a Saturn import. Saturn also has optional fast loading.
 - **Display.** Choose **Custom** or a **1x–10x** window size where it fits. In Borderless or Fullscreen, use **Fullscreen resolution** instead.
 

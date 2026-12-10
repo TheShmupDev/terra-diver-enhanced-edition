@@ -690,9 +690,10 @@ int main(int argc,char** argv) {
             profile.show_page(Page::Ready);
             setup_fixture(profile, jp);
             click(jp ? "ゲーム" : "Game");
-            req(profile.page == Page::GameSettings, "Game opens normally");
+            req(profile.page == Page::GameSettings && !byname.count("1"), "Game has no duplicate difficulty controls");
             req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
                 "Game no longer shows the launcher slowdown setting");
+            click(jp ? "プレイ" : "Play");
             auto level_saved = [&](const char* key) { return Preferences(ini).get("game", key, ""); };
             req(level_saved("arcade_difficulty").empty() && level_saved("saturn_difficulty").empty(),
                 "Opening Game preserves both native difficulty defaults");
@@ -713,18 +714,20 @@ int main(int argc,char** argv) {
             req(level_saved("saturn_difficulty") == "6" && level_saved("arcade_difficulty") == "7",
                 "Gamepad can change Saturn difficulty without affecting Arcade");
             click("##quick-edition"); click(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)");
-            click(jp ? "プレイ" : "Play");
-            req(profile.page == Page::Ready && !byname.count("1"), "Play is the entry point without duplicate difficulty");
+            req(profile.page == Page::Ready && byname.count("1"), "Play contains the edition-aware Difficulty row");
+            req(target(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)",0).y < target("1",0).y,
+                "Difficulty follows the edition control");
             if (difficulty_only) { shown = &wizard; wait(); continue; }
             const auto rows = logged_text();
             const auto* original = jp ? "オリジナル" : "Original";
             const auto* none = jp ? "なし" : "None";
             const auto* launch = jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)";
-            const auto scoring_original = target(original, 0), slowdown_original = target(original, 1);
-            req(scoring_original.y < slowdown_original.y && slowdown_original.y < target(launch, 0).y &&
-                slowdown_original.y == target(none, 0).y,
-                "Slowdown is a two-button row under scoring and before Launch");
-            req(boxes.at(byname.at(original)[0]).GetHeight() == boxes.at(byname.at(original)[1]).GetHeight(),
+            const std::string slowdown_control = std::string(original)+"##slowdown";
+            const auto scoring_original = target(original,0), slowdown_original = target(slowdown_control,0);
+            req(target("1",0).y < slowdown_original.y && slowdown_original.y < scoring_original.y &&
+                scoring_original.y < target(launch,0).y && slowdown_original.y == target(none,0).y,
+                "Play shows Edition, Difficulty, Slowdown, Bomb scoring, then Launch");
+            req(boxes.at(byname.at(original)[0]).GetHeight() == boxes.at(byname.at(slowdown_control)[0]).GetHeight(),
                 "Slowdown and scoring controls use identical button heights");
             req(rows.find(jp ? "処理落ち" : "Slowdown") != std::string::npos &&
                 rows.find(jp ? "オリジナル" : "Original") != std::string::npos &&
@@ -734,7 +737,7 @@ int main(int argc,char** argv) {
             req(saved().empty(), "Opening Play does not write the setting");
             click(jp ? "なし" : "None");
             req(saved() == (jp ? "" : "true"), "None persists only if not already selected by legacy settings");
-            click(original, 1);
+            click(slowdown_control);
             req(saved() == "false", "Original persists as the existing explicit false");
             req(Preferences(ini).get("game", "scoring_fixes", "").empty(),
                 "The second Original button cannot change bomb scoring");
@@ -2225,14 +2228,14 @@ int main(int argc,char** argv) {
     req(GImGui->NavId==byname.at("Choose Saturn disc folder").front(),"Must focus selected missing edition");
     click("Play");req(wizard.play_edition==setup::Game::Saturn,"Selection survives Files to Play");
     wizard.has_saturn=true;wait();
-    req(!byname.count("1"), "Play no longer has difficulty segments");
-    click("Game");eight_levels();
+    click("Game");req(!byname.count("1"), "Game has no duplicate difficulty");
+    click("Play");eight_levels();
     req(logged_text().find("5 · Default (Arcade equivalent)") != std::string::npos, "Saturn equivalence is visible");
     click("5");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","").empty(),"Unconfigured five needs no preference write");
     click("4");click("5");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Explicit Saturn value persisted");
-    click("##quick-edition");click("Arcade (ST-V)");eight_levels();click("6");
+    click("Arcade (ST-V)");eight_levels();click("6");
     press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");

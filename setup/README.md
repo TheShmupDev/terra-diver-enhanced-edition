@@ -2,7 +2,7 @@
 
 On the launcher's **Files** tab, choose either edition. Use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-After import, select your edition and press green **Play** at top right. Set the selected edition’s **Difficulty** in **Game**. On **Play**, set scoring and slowdown, then choose **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**.
+After import, select your edition and press green **Play** at top right. On **Play**, choose the edition, difficulty, slowdown and scoring, then choose **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**.
 
 For the optional fourth ship, use **Choose PlayStation disc** to select a Japanese SLPS-01172 ISO, CUE or data BIN. The launcher does not download game files.
 
@@ -16,7 +16,7 @@ Choose **Japanese**, **Raizing English**, or **Full English** under **Gameplay**
 
 Browsing **Leaderboards** doesn't require an account. To share future eligible scores and replays, choose **Set up pilot**, enter a name and select **Create pilot and share** in the launcher. No browser or passkey is needed. You can turn **Share scores and replays** off under **Pilot** at any time. New pilots are tied to this launcher profile. Keep a backup; the name alone cannot recover it.
 
-**Reduce input delay**, **Slowdown** and **Enable Ōbu** are shared across editions. On **Play**, **Slowdown** is below **Bomb scoring bugs**. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
+**Reduce input delay**, **Slowdown** and **Enable Ōbu** are shared across editions. On **Play**, **Slowdown** is above **Bomb scoring bugs**. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
 
 ## Build
 
