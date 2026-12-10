@@ -16,7 +16,13 @@
      reflex::close();
  #if defined(TERRA_CRT_DESKTOP_GL)
      crt_lottes_gl.close();
-@@ -1882,8 +1884,12 @@
+@@ -1816,4 +1818,5 @@
+ static void draw(bool playing = false) {
+     if (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) return;
++    const auto draw_started = SDL_GetTicksNS();
+     terra_window_size::tick_resize();
+     SDL_GetCurrentRenderOutputSize(g_ren, &g_out_w, &g_out_h);
+@@ -1882,8 +1885,12 @@
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
      if (playing) reflex::before_present(g_ren);
@@ -26,7 +32,18 @@
 +    const auto returned = SDL_GetTicksNS();
      if (playing) reflex::after_present();
 +    if (playing && presented && !sat_resuming() && !g_menu_open)
-+        terra_qa::submit_trace.record(sat_vblanks(), submitted, returned, g_underruns, g_dropped);
++        terra_qa::submit_trace.record(sat_vblanks(), draw_started, submitted, returned, g_underruns, g_dropped);
  }
  
  #include "pause_music.h"
+@@ -2005,6 +2012,9 @@
+     auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
+     if (wait > Clock::duration{}) {
+         HostCall in("SDL_DelayPrecise");
+-        SDL_DelayPrecise((Uint64)std::chrono::duration_cast<std::chrono::nanoseconds>(wait).count());
++        const auto requested = (Uint64)std::chrono::duration_cast<std::chrono::nanoseconds>(wait).count();
++        const auto start = SDL_GetTicksNS();
++        SDL_DelayPrecise(requested);
++        terra_qa::submit_trace.waited(requested, SDL_GetTicksNS() - start);
+     }
+     if (present_this_field && visible) reflex::begin();

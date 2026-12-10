@@ -6,6 +6,25 @@ from pathlib import Path
 import statistics
 
 
+def show_slowest_interval(rows):
+    pairs = list(zip(rows, rows[1:]))
+    for a, b in pairs:
+        elapsed = b['actual_wait_total_ns'] - a['actual_wait_total_ns']
+        if (not a['return_ns'] <= b['draw_start_ns'] <= b['submit_ns']
+                or not 0 <= elapsed <= b['draw_start_ns'] - a['return_ns']
+                or b['requested_wait_total_ns'] < a['requested_wait_total_ns']):
+            raise ValueError('Drawing or pacing clocks disagree within the selected interval.')
+    a, b = max(pairs, key=lambda pair: pair[1]['submit_ns'] - pair[0]['submit_ns'])
+    elapsed = b['actual_wait_total_ns'] - a['actual_wait_total_ns']
+    requested = b['requested_wait_total_ns'] - a['requested_wait_total_ns']
+    print(f"Slowest interval, fields {a['field']}–{b['field']}, "
+          f"{(b['submit_ns'] - a['submit_ns']) / 1e6:.3f} ms")
+    print(f"  Previous SDL present {(a['return_ns'] - a['submit_ns']) / 1e6:.3f} ms, "
+          f"frame pacing wait {elapsed / 1e6:.3f} ms ({requested / 1e6:.3f} ms requested), "
+          f"other time before draw {(b['draw_start_ns'] - a['return_ns'] - elapsed) / 1e6:.3f} ms, "
+          f"draw before submission {(b['submit_ns'] - b['draw_start_ns']) / 1e6:.3f} ms.")
+
+
 def summarize(trace, first, last):
     with trace.open(newline='', encoding='utf-8') as source:
         rows = [dict((k, int(v)) for k, v in r.items()) for r in csv.DictReader(source)
@@ -32,6 +51,8 @@ def summarize(trace, first, last):
     print(f'Audio queue counts within the selected fields: '
           f'{rows[-1]["audio_empty"] - rows[0]["audio_empty"]} empty, '
           f'{rows[-1]["audio_dropped"] - rows[0]["audio_dropped"]} chunks dropped.')
+    if 'draw_start_ns' in rows[0]:
+        show_slowest_interval(rows)
 
 
 if __name__ == '__main__':

@@ -18,6 +18,8 @@ For a private SDL build, add `-DTERRA_QA_SUBMIT_TRACE=ON` to the existing engine
 
 The CSV records the guest field, timestamps immediately before and after SDL presentation, and cumulative audio queue counters. Run `python3 qa/submit_timing.py trace.csv FIRST_FIELD LAST_FIELD` on the same combat fields in each recording. It reports submission intervals, time inside SDL, gaps in presented fields and changes in the audio counters within that window. Physical scanout requires a separate measurement.
 
+New traces also record when drawing begins and how long the frame pacing delay was requested to sleep and actually took. The report breaks the longest submission interval into the previous SDL present, the pacing delay, other work or scheduling time before drawing, and the draw before submission. The timestamps measure wall time on the application thread. Older captures retain the original interval and queue reports.
+
 ## Mac CRT Royale comparison for 0.4.44
 
 On an Apple M5 running macOS 26.5.2, the packaged 0.4.43 and 0.4.44 games played the same input with CRT Royale, automatic renderer selection, VSync off and muted CoreAudio. Each row covers four runs in the order 0.4.43, 0.4.44, 0.4.44, 0.4.43. The rates and 95th-percentile intervals below are measured at the application's call to SDL present in a hidden Cocoa window. Each run contributes its final 599 intervals. These measurements cover submission timing only.
@@ -30,3 +32,38 @@ On an Apple M5 running macOS 26.5.2, the packaged 0.4.43 and 0.4.44 games played
 | Saturn Stage 1, 3840×2160 | 54.87–55.75 | 59.82–59.84 | 19.12–19.43 | 18.30–18.73 | 187, 228 → 0, 0 |
 
 Arcade resumed at field 32000 and ended at 32720. Saturn resumed at 4200 and ended at 4920. The native game image at field 32600 (Arcade) and 4800 (Saturn) matched across all eight runs for each edition. The audio counters cover each whole run and recorded zero dropped chunks in all 16 runs. At 1080p, Saturn's 95th-percentile interval increased in both repetitions despite its similar average submission rate.
+
+## Windows GTX 1060 comparison for 0.4.44
+
+The Windows console tests used a GTX 1060 6GB, driver 560.94, an i5-2500K and a 3840×2160 display. The game ran borderless with VSync and Reflex off. The 1080p setting used a 1920×1080 work canvas on the same display. Each timing run used WASAPI with muted game volume and the shipped audio buffering settings.
+
+The table uses a private timing build of the 0.4.44 release source. Each row is one run. Arcade loaded the same Stage 3 slot, played the same inputs and measured fields 5100–5499. Saturn played the same Stage 1 route and measured fields 4301–5500. All fields in these windows were presented, and the sampled native game image matched across runs within each edition. The counts refer to the application's audio queue during the measured fields. No chunks were dropped.
+
+| Scene | Work canvas | Renderer and CRT | Submissions/s | p95 interval (ms) | Intervals over 25 ms | Empty queues |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Arcade Stage 3 | 1080p | OpenGL Lottes Lite | 59.93 | 17.40 | 0 | 40 |
+| Arcade Stage 3 | 4K | OpenGL Lottes Lite | 59.94 | 17.64 | 0 | 37 |
+| Saturn Stage 1 | 1080p | OpenGL Lottes Lite | 59.84 | 17.15 | 0 | 0 |
+| Saturn Stage 1 | 4K | OpenGL Lottes Lite | 59.84 | 17.17 | 0 | 0 |
+| Saturn Stage 1 | 1080p | Auto, Direct3D 11 Royale | 59.66 | 17.21 | 9 | 9 |
+| Saturn Stage 1 | 4K | Auto, Direct3D 11 Royale | 59.90 | 17.03 | 0 | 0 |
+
+A separate Arcade comparison isolated the raster change using the original Windows compiler and cached objects. Both builds used the same instrumented host object. Each resolution ran the 0.4.43 raster, the changed raster twice, then the 0.4.43 raster again. Every run reproduced the reference Stage 3 image at field 5500.
+
+| Work canvas | Raster | Submissions/s, runs 1 / 2 | p95 interval (ms), runs 1 / 2 | Intervals over 25 ms, runs 1 / 2 | Empty queues, runs 1 / 2 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1080p | 0.4.43 | 59.94 / 59.69 | 17.65 / 17.84 | 0 / 0 | 44 / 48 |
+| 1080p | Changed | 59.84 / 59.46 | 17.29 / 17.75 | 6 / 7 | 4 / 15 |
+| 4K | 0.4.43 | 59.26 / 59.77 | 18.43 / 17.91 | 0 / 0 | 90 / 48 |
+| 4K | Changed | 60.03 / 59.34 | 17.55 / 18.18 | 0 / 0 | 0 / 48 |
+
+The changed raster reduced empty-queue observations in both 1080p repetitions, while the slowest intervals increased. At 4K the repeated results overlapped. These measurements establish application submission cadence on this PC. Display scanout and audible gaps need independent measurements.
+
+Two further 1080p runs recorded drawing and pacing timestamps across fields 3500–5499 of the same Stage 3 slot. The 0.4.43 raster had 27 intervals over 25 ms and the changed raster had eight. In all 35 intervals most elapsed time was between the previous SDL return and the next draw, after subtracting the pacing delay. That span accounted for 82.28 ms of the slowest 83.77 ms interval with the original raster and 51.86 ms of the slowest 52.25 ms interval with the changed raster. Neither interval requested a pacing sleep. The remaining work to isolate is game processing, event handling or Windows scheduling within that span.
+
+### Packaged Windows audio
+
+Separate 1080p OpenGL Lottes Lite runs captured the output of each 0.4.44 game process through WASAPI and recorded the engine's generated stereo PCM. The game volume was 20%. Each capture was restricted to the game process. The rest of the desktop audio was excluded.
+
+- **Saturn Stage 1.** All 5,400 fields produced the same engine PCM as the 0.4.43 reference. The process recording aligned with the engine audio over seconds 55–65, 68–78 and 79–89. A level comparison in 10 ms bins found no attenuations of at least 24 dB lasting 20 ms or longer in either channel in these three windows. The game recorded zero empty queues and zero dropped chunks over the run.
+- **Arcade Stage 3.** The image at field 5500 and the last five seconds of generated PCM matched the established Stage 3 reference. The process recording aligned at a constant offset over one eight-second window. In each of two later eight-second windows, matching cues shifted by up to 100 ms relative to one another. A separate level check covered 15.90 seconds of active audio between matched cues across the three windows. It found no stereo losses of 24 dB or more lasting at least 20 ms across the tested alignment range. The game recorded 523 empty-queue observations and zero dropped chunks over the full run. The changing timing remains an open Arcade audio issue.
