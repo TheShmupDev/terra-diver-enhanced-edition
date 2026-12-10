@@ -1,0 +1,32 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -55,6 +55,7 @@
+ #include <deque>
+ #include <map>
+ #include <vector>
++#include "submit_trace.h"
+ 
+ static SDL_Window* g_win;
+ static constexpr int terra_players = 2;
+@@ -274,6 +275,7 @@
+ }
+ 
+ void host_audio_report() {
++    terra_qa::submit_trace.close();
+     reflex::close();
+ #if defined(TERRA_CRT_DESKTOP_GL)
+     crt_lottes_gl.close();
+@@ -1882,8 +1884,12 @@
+     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
+     HostCall in("SDL_RenderPresent");
+     if (playing) reflex::before_present(g_ren);
+-    SDL_RenderPresent(g_ren);
++    const auto submitted = SDL_GetTicksNS();
++    const bool presented = SDL_RenderPresent(g_ren);
++    const auto returned = SDL_GetTicksNS();
+     if (playing) reflex::after_present();
++    if (playing && presented && !sat_resuming() && !g_menu_open)
++        terra_qa::submit_trace.record(sat_vblanks(), submitted, returned, g_underruns, g_dropped);
+ }
+ 
+ #include "pause_music.h"
