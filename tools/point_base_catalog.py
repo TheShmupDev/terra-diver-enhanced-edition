@@ -14,7 +14,13 @@ components = {
     "STG_C": [(0x060E1264, 0x060E1F62, 50000), (0x060E229C, 0x060E25E8, 10000),
               (0x060E268C, 0x060E28E4, 50000), (0x060E29B0, 0x060E2CB2, 30000)],
 }
-kills = []
+# Each tank's living hull (state 1) has a fixed base even though the
+# same slot handles the optional second destruction in a later state.
+phase_actors = {
+ "ARCADE_1": (0x060E4190, 0x060E4202, 0x060E4568, 0x060E4586, 3000),
+ "STG_B": (0x060E4238, 0x060E42AA, 0x060E4610, 0x060E462E, 3000),
+}
+kills, phased = [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
   stem=table.name.removesuffix("_table.cpp")
@@ -61,6 +67,21 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    assert found, (mod, entry, pc, literal)
    entries.append((entry, literal))
    kills.append((crc, pc, mod))
+  if mod in phase_actors:
+   entry, dispatch, handler, pc, literal = phase_actors[mod]
+   phase = 1
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",
+                    actor,re.M|re.S),(mod,dispatch)
+   lethal = actor[actor.index(f"L_{handler:08X}:"):]
+   call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$",lethal,re.M)
+   prior = lethal[:call.start()].splitlines()[-14:]
+   assert any("cmp/eq #-1,r0" in x for x in prior), (mod,entry)
+   assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (mod,entry)
+   assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior) if " c.r[5] " in x)
+   assert pc in result[entry][0], (mod,pc)
+   phased.append((crc,entry,literal,phase,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
   kills.extend((crc,addr,mod) for addr in sorted({p for _,calls in result.values() for _,p in calls}))
@@ -91,4 +112,8 @@ for arcade, file, award, entry, pc, literal in resident:
  assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior), (file,entry)
  assert next(x for x in reversed(prior) if " c.r[5] " in x).find(f"c.r[5] = 0x{literal:X}u;") != -1
  print(f"    {{{str(arcade).lower()}, 0x{entry:08X}u, 0x{pc:08X}u, {literal}u}},")
+print("};")
+print("inline constexpr PhaseBase phase_bases[] = {")
+for crc, entry, literal, phase, mod in phased:
+ print(f"    {{0x{crc}u, 0x{entry:08X}u, {literal}u, {phase}u}}, // {mod}")
 print("};")

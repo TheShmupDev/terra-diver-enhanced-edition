@@ -175,3 +175,7 @@ inline constexpr ResidentBase resident_bases[] = {
     {false, 0x0603C2B4u, 0x0603C4E0u, 1000u},
     {false, 0x0603D39Cu, 0x0603D780u, 1000u},
 };
+inline constexpr PhaseBase phase_bases[] = {
+    {0xB9B4DDC3u, 0x060E4190u, 3000u, 1u}, // ARCADE_1
+    {0x19A54D2Eu, 0x060E4238u, 3000u, 1u}, // STG_B
+};

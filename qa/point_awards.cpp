@@ -185,10 +185,45 @@ static void verify_resident(const terra_collision::Layout& l, uint32_t routine, 
     st8(actor,0); st8(next,0);
 }
 
+static void verify_tank_phase(const terra_collision::Layout& l, uint32_t crc, uint32_t callback, uint32_t lethal) {
+    using namespace terra_points;
+    clear();
+    module = {"stage", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 1250);
+    const auto actor = l.enemy_pool;
+    st8(actor, 0xe0);
+    st8(actor + 2, 1);
+    st8(actor + 0x91, 0x85);
+    st16(actor + 0x92, 22);
+    st32(actor + 4, callback);
+    st32(actor + 0x34, 7 * 65536);
+    configure(true,true);
+    std::vector<Mark> observed;
+    auto visit = [&](const auto& mark) { if (mark.owner == actor) observed.push_back(mark); };
+    live_enemies(l, visit);
+    assert(observed.size()==1 && observed.front().points==3000 && observed.front().world[0]==7*65536);
+    observed.clear();
+    st16(actor + 0x92,0);
+    live_enemies(l,visit);
+    assert(observed.empty()); // Destroyed hull immediately loses its base label.
+    assert(death_site(crc,lethal)); // The normal death popup path stays unchanged.
+    st16(actor + 0x92,22);
+    for (auto phase : {0,2,3}) {
+        st8(actor+2,phase);
+        live_enemies(l,visit);
+        assert(observed.empty()); // Never conflate the later optional award with the living hull.
+    }
+    assert(!phase_value_for(crc ^ 1,callback,1));
+    st8(actor,0);
+}
+
 int main() {
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
     verify_resident(terra_collision::arcade, 0x06029580, 0x0602984e, 10000);
+    verify_tank_phase(terra_collision::arcade, 0xB9B4DDC3, 0x060E4190, 0x060E4586);
+    verify_tank_phase(terra_collision::saturn, 0x19A54D2E, 0x060E4238, 0x060E462E);
     verify_resident(terra_collision::arcade, 0x0602a104, 0x0602ac64);
     verify_resident(terra_collision::arcade, 0x060387e8, 0x06038a14);
     verify_resident(terra_collision::arcade, 0x060398d0, 0x06039cb4);

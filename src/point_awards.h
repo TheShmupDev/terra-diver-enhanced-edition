@@ -16,6 +16,7 @@ struct Mark {
 struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
 struct ResidentBase { bool arcade; uint32_t routine, return_pc, value; };
+struct PhaseBase { uint32_t module, routine, value; uint8_t phase; };
 #include "point_base_catalog.inc"
 
 inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
@@ -58,6 +59,11 @@ inline const ResidentBase* resident_value_for(bool arcade, uint32_t routine) {
         if (row.arcade == arcade && row.routine == routine) return &row;
     return nullptr;
 }
+inline const PhaseBase* phase_value_for(uint32_t module, uint32_t routine, uint8_t phase) {
+    for (const auto& row : phase_bases)
+        if (row.module == module && row.routine == routine && row.phase == phase) return &row;
+    return nullptr;
+}
 inline bool death_site(uint32_t module, uint32_t return_pc) {
     for (const auto& row : death_sites)
         if (row.module == module && row.return_pc == return_pc) return true;
@@ -81,6 +87,8 @@ void live_enemies(const terra_collision::Layout& l, Emit emit) {
         if (const auto* value = value_for(module, routine))
             emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
         else if (const auto* value = resident_value_for(l.arcade, routine))
+            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
+        else if (const auto* value = phase_value_for(module, routine, ld8(actor + 2)))
             emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
     }
 }
