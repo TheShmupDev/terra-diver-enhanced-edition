@@ -952,6 +952,8 @@ int main(int argc,char** argv) {
             req(startup_action==StartupAction::Wait,"Controller Back cannot expose Play during staging");
             wizard.update.state=State::Failed;
             wizard.update.message="Fixture integrity error";
+            wait(); // The centered auto-sized modal needs to settle before moving the mouse.
+            req(startup_action==StartupAction::Wait, "A startup failure must never retry without consent");
             req(logged_text().find("Fixture integrity error")!=std::string::npos && byname.count(later),
                 "Recoverable startup failure keeps details and offers Later");
             click(jp?"再試行":"Retry update");
