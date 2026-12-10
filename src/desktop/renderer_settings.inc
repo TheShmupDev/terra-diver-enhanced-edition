@@ -1,5 +1,9 @@
 #include "../../setup/renderer_preference.h"
 
+#if defined(SDL_PLATFORM_MACOS)
+#include "mac_crt_renderer.h"
+#endif
+
 static int renderer_choice, renderer_boot_choice;
 static bool renderer_save_failed;
 static bool renderer_external_override;
@@ -12,6 +16,17 @@ static bool renderer_can_select() {
 }
 
 static void configure_game_renderer() {
+#if defined(SDL_PLATFORM_MACOS)
+    // SDL normally chooses Metal on Mac. Its CRT path is the full CPU reference;
+    // the compatibility GL renderer has real full-quality GPU implementations.
+    // Choose the existing GPU path before creating the *game* window only.
+    const auto preferred = terra_mac_crt::preference(
+        terra_crt::from_setting(g_settings.get("display", "crt_filter")),
+        SDL_GetHint(SDL_HINT_RENDER_DRIVER), SDL_getenv("TERRA_CRT_GPU"),
+        SDL_GetNumRenderDrivers(), [](int i) { return SDL_GetRenderDriver(i); });
+    if (!preferred.empty())
+        SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, preferred.c_str(), SDL_HINT_DEFAULT);
+#endif
     if (!renderer_can_select()) return;
     namespace renderer = setup::renderer_preference;
     renderer_choice = renderer_boot_choice = renderer::load(launcher_profile_home());
