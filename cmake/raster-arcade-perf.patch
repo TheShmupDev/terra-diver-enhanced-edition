@@ -1,0 +1,200 @@
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -107,19 +107,21 @@
+ static Rgb rgb_of(uint16_t v) { return {v & 0x1F, v >> 5 & 0x1F, v >> 10 & 0x1F}; }
+ 
+ // The texel at (u, v): false if it is not drawn (transparent, an end code).
++template<int Mode=-1>
+ static bool texel(const Cmd& c, int u, int v, uint16_t& out, bool& end) {
++    const int mode = Mode<0 ? c.cmode : Mode;
+     if (c.hflip) u = c.w - 1 - u;
+     if (c.vflip) v = c.h - 1 - v;
+     uint32_t i = (uint32_t)(v * c.w + u);
+     uint32_t raw;
+     bool is_end, is_zero;
+-    switch (c.cmode) {
++    switch (mode) {
+     case 0: case 1: {
+         uint8_t b = g_tex[(c.srca + i / 2) & 0x7FFFF];
+         raw = (i & 1) ? (b & 0xF) : (b >> 4);
+         is_end = raw == 0xF;
+         is_zero = raw == 0;
+-        out = c.cmode == 0 ? (uint16_t)((c.colr & 0xFFF0) | raw) : c.lut[raw];
++        out = mode == 0 ? (uint16_t)((c.colr & 0xFFF0) | raw) : c.lut[raw];
+         break;
+     }
+     case 2: case 3: case 4: {
+@@ -127,12 +129,12 @@
+         is_end = raw == 0xFF;
+         is_zero = raw == 0;
+         static const uint16_t kMask[] = {0x3F, 0x7F, 0xFF};
+-        uint16_t m = kMask[c.cmode - 2];
++        uint16_t m = kMask[mode - 2];
+         out = (uint16_t)((c.colr & ~m) | (raw & m));
+         break;
+     }
+     default:
+-        raw = c.cmode == 5 ? tw(c.srca + i * 2) : tw(0);
++        raw = mode == 5 ? tw(c.srca + i * 2) : tw(0);
+         is_end = vdp1_colour::end_direct(uint16_t(raw));
+         is_zero = vdp1_colour::transparent_direct(uint16_t(raw));
+         out = (uint16_t)raw;
+--- a/vdp1_raster_gpl.inc
++++ b/vdp1_raster_gpl.inc
+@@ -163,7 +163,10 @@
+ // One line from p0 to p1; a texture's row `row`, its columns stepped from p0.t to p1.t. Returns
+ // whether pre-clipping found it wholly outside, when it is drawn only if `always` is set, as a
+ // point. `cycles` gains the pixels' cycles.
++template<int PreviewMode=-1>
+ bool line_pixels(const Cmd& c, Vtx p0, Vtx p1, bool aa, int row, bool always, uint32_t& cycles) {
++    const bool gouraud = PreviewMode<0 && c.gouraud;
++    const bool textured = PreviewMode>=0 || c.textured;
+     const bool pcd = c.pmod & 0x800, hss = c.pmod & 0x1000;
+     const bool uclip_en = c.clip, uclip_out = c.outside;
+     p0.x &= 0x1FFF; p0.y &= 0x1FFF; p1.x &= 0x1FFF; p1.y &= 0x1FFF;
+@@ -193,7 +196,7 @@
+     bool drawn_ac = true;                       // every pixel so far was clipped
+ 
+     Shade shade;
+-    if (c.gouraud) shade.setup((unsigned)len + 1, p0.g, p1.g);
++    if (gouraud) shade.setup((unsigned)len + 1, p0.g, p1.g);
+ 
+     Cmd tc = c;                                 // the texture as stored: flips are in the coordinates
+     tc.hflip = tc.vflip = false;
+@@ -203,10 +206,10 @@
+     bool tex_drawn = false;
+     auto fetch = [&](int32_t tx) {
+         bool end;
+-        tex_drawn = texel(tc, tx, row, tex_pix, end);
++        tex_drawn = texel<PreviewMode>(tc, tx, row, tex_pix, end);
+         if (end) --ec;
+     };
+-    if (c.textured) {
++    if (textured) {
+         if (len < std::abs(p1.t - p0.t) && hss) {
+             ec = 0x7FFFFFFF;
+             t.setup((unsigned)len + 1, p0.t >> 1, p1.t >> 1, 2, (g_reg[FBCR] & 0x10) ? 1 : 0);
+@@ -263,7 +266,7 @@
+         }
+         if (!transparent && !out) {
+             Rgb g = shade.rgb();
+-            plot_clipped(c, (int)(pxy & 0x7FF), (int)(pxy >> 16 & 0x7FF), pix, c.gouraud ? &g : nullptr);
++            plot_clipped(c, (int)(pxy & 0x7FF), (int)(pxy >> 16 & 0x7FF), pix, gouraud ? &g : nullptr);
+         }
+         return true;
+     };
+@@ -272,7 +275,7 @@
+     bool transparent = false;                   // a polygon or line: drawn in its colour
+     do {
+         if (++g_draw_steps >= kDrawSteps) return clipped;   // past 2048 long, e overflows int32 and the line may never reach term
+-        if (c.textured) {
++        if (textured) {
+             while (t.pending()) {
+                 fetch(t.inc());
+                 if (!c.ecd && ec <= 0) return clipped;
+@@ -289,15 +292,75 @@
+             xy = (xy + step_minor) & 0x07FF07FF;
+         }
+         if (!pixel(xy, pix, transparent)) return clipped;
+-        if (c.gouraud) shade.step();
++        if (gouraud) shade.step();
+     } while (xy != term);
+     return clipped;
+ }
+ 
++// Plain in-bounds horizontal enlargement or identity. The texture's
++// existing Bresenham step may visit one new texel or repeat the old one.
++template<int Mode>
++bool span_or_raster_pixels(const Cmd& c, Vtx p0, Vtx p1, bool aa, int row, bool always, uint32_t& cycles) {
++    if (!c.ccb && !c.mon && !c.mesh && !c.clip &&
++        !g_fb8 && !g_hi_target && p0.y == p1.y &&
++        unsigned(p0.y) < 256 && p0.y <= (g_sys_y & 1023) &&
++        unsigned(p0.x) < 512 && unsigned(p1.x) < 512 &&
++        std::max(p0.x, p1.x) <= (g_sys_x & 1023) && unsigned(row) < unsigned(c.h) &&
++        unsigned(p0.t) < unsigned(c.w) && unsigned(p1.t) < unsigned(c.w) && c.srca < roster::select_texture) {
++        const int dx=p1.x-p0.x, du=p1.t-p0.t, length=std::abs(dx)+1;
++        if (std::abs(du)<length && g_draw_steps+length<kDrawSteps) {
++            Cmd tc=c;
++            tc.hflip=tc.vflip=false; // already incorporated into endpoints
++            TexStep tex;
++            tex.setup(unsigned(length),p0.t,p1.t);
++            uint16_t* const dst=g_target+p0.y*512+p0.x;
++            const int step_x=dx<0 ? -1 : 1;
++            uint16_t pix=0;
++            int left_end_codes=2;
++            bool drawn=false;
++            auto sample=[&](int u) {
++                bool end;
++                drawn=texel<Mode>(tc,u,row,pix,end);
++                left_end_codes-=end;
++            };
++            sample(tex.t);
++            for(int i=0;i<length;++i){
++                // Error increase never exceeds its adjustment for enlargement
++                // or identity, so the normal while loop advances at most once.
++                if(tex.pending()) {
++                    sample(tex.inc());
++                    if(left_end_codes==0) {
++                        g_draw_steps+=i+1;
++                        cycles+=i;
++                        return false;
++                    }
++                }
++                tex.add();
++                if(drawn) dst[step_x*i]=pix;
++            }
++            g_draw_steps+=length;
++            cycles+=length;
++            return false;
++        }
++    }
++    return line_pixels<Mode>(c,p0,p1,aa,row,always,cycles);
++}
++
+ bool raster_line(const Cmd& c, Vtx p0, Vtx p1, bool aa, int row, bool always) {
+     g_draw_cycles += (c.pmod & 0x800) ? 8 : 12;
+     uint32_t cycles = 0;
+-    bool clipped = line_pixels(c, p0, p1, aa, row, always, cycles);
++    bool clipped;
++    if (c.textured && !c.gouraud) {
++        switch (c.cmode) {
++        case 0: clipped = span_or_raster_pixels<0>(c, p0, p1, aa, row, always, cycles); break;
++        case 1: clipped = span_or_raster_pixels<1>(c, p0, p1, aa, row, always, cycles); break;
++        case 2: clipped = span_or_raster_pixels<2>(c, p0, p1, aa, row, always, cycles); break;
++        case 3: clipped = span_or_raster_pixels<3>(c, p0, p1, aa, row, always, cycles); break;
++        case 4: clipped = span_or_raster_pixels<4>(c, p0, p1, aa, row, always, cycles); break;
++        case 5: clipped = span_or_raster_pixels<5>(c, p0, p1, aa, row, always, cycles); break;
++        default: clipped = line_pixels(c, p0, p1, aa, row, always, cycles); break;
++        }
++    } else clipped = line_pixels(c, p0, p1, aa, row, always, cycles);
+     g_dta += cycles * (g_fb8 ? 24 : 48);
+     g_draw_cycles += cycles + (g_dta >> 8);
+     g_dta &= 0xFF;
+@@ -305,6 +368,8 @@
+ }
+ 
+ uint16_t packed(const Rgb& g) { return (uint16_t)(g.r | g.g << 5 | g.b << 10); }
++
++#include "vdp1_quad_rows.inc"
+ 
+ // A sprite or polygon with corners p[0] A, p[1] B, p[2] C, p[3] D.
+ void raster_quad(const Cmd& c, const Vtx* p, bool textured) {
+@@ -322,15 +387,9 @@
+         rows.setup((unsigned)dmax + 1, top, bottom);
+     }
+     const int32_t t0 = c.hflip ? (c.w ? c.w - 1 : 0) : 0, t1 = c.hflip ? 0 : (c.w ? c.w - 1 : 0);
+-    for (int32_t iter = dmax; iter >= 0 && g_draw_steps < kDrawSteps; --iter) {
+-        Vtx a = left.vertex(), b = right.vertex();
+-        a.t = t0;
+-        b.t = t1;
+-        int row = textured ? rows.prestep() : 0;
+-        raster_line(c, a, b, true, row, iter == 0);
+-        left.step();
+-        right.step();
+-    }
++    QuadRows quad{c, left, right, rows, t0, t1, dmax + 1};
++    if (defer_sprite_rows) pending_quad = quad;
++    else while (quad.remaining) quad.draw_row();
+ }
+ 
+ }  // namespace
