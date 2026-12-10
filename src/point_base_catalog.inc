@@ -192,6 +192,10 @@ inline constexpr PhaseBase phase_bases[] = {
     {0xCF49732Du, 0x060E0EC0u, 10000u, 8u}, // ARCADE_2
     {0x3DB79ABFu, 0x060E2C28u, 100000u, 3u}, // ARCADE_3
     {0xD83EF92Eu, 0x060E3530u, 20000u, 1u}, // ARCADE_4
+    {0xBE6F0372u, 0x060E7454u, 3000u, 3u}, // ARCADE_5
+    {0xBE6F0372u, 0x060E7454u, 3000u, 1u}, // ARCADE_5
+    {0xBE6F0372u, 0x060E7454u, 3000u, 2u}, // ARCADE_5
+    {0xBE6F0372u, 0x060E7454u, 3000u, 4u}, // ARCADE_5
     {0x4078C009u, 0x060E20F0u, 100000u, 4u}, // ARCADE_6
     {0x4A932D6Du, 0x060E35F8u, 20000u, 1u}, // STG_A
     {0x19A54D2Eu, 0x060E4238u, 3000u, 1u}, // STG_B
@@ -200,4 +204,16 @@ inline constexpr PhaseBase phase_bases[] = {
     {0x96EDBAEBu, 0x060E2CE6u, 100000u, 3u}, // STG_C
     {0xDF21DBF1u, 0x060E2268u, 100000u, 4u}, // STG_L
     {0xEAC5BF0Fu, 0x060E0F6Cu, 10000u, 7u}, // STG_O
+    {0x02ACB667u, 0x060E7534u, 3000u, 3u}, // STG_S
+    {0x02ACB667u, 0x060E7534u, 3000u, 1u}, // STG_S
+    {0x02ACB667u, 0x060E7534u, 3000u, 2u}, // STG_S
+    {0x02ACB667u, 0x060E7534u, 3000u, 4u}, // STG_S
+};
+inline constexpr OrdinaryPhaseDeath ordinary_phase_deaths[] = {
+    {0xBE6F0372u, 0x060E7454u, 0x060E7CA8u, 0x060BD9A0u, 4u}, // ARCADE_5
+    {0xBE6F0372u, 0x060E7454u, 0x060E7CA8u, 0x060BD9A0u, 1u}, // ARCADE_5
+    {0xBE6F0372u, 0x060E7454u, 0x060E7CA8u, 0x060BD9A0u, 2u}, // ARCADE_5
+    {0x02ACB667u, 0x060E7534u, 0x060E7D88u, 0x060C5524u, 4u}, // STG_S
+    {0x02ACB667u, 0x060E7534u, 0x060E7D88u, 0x060C5524u, 1u}, // STG_S
+    {0x02ACB667u, 0x060E7534u, 0x060E7D88u, 0x060C5524u, 2u}, // STG_S
 };

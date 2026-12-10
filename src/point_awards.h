@@ -17,6 +17,7 @@ struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
 struct ResidentBase { bool arcade; uint32_t routine, return_pc, value; };
 struct PhaseBase { uint32_t module, routine, value; uint8_t phase; };
+struct OrdinaryPhaseDeath { uint32_t module, routine, return_pc, flags; uint8_t phase; };
 #include "point_base_catalog.inc"
 
 inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
@@ -126,8 +127,16 @@ inline BeforeStore before_store(const SH2Context& c, const terra_collision::Layo
     const auto module = active_stage();
     const auto return_pc = ld32(c.r[15] + 4);
     if (!module) return {};
-    if (!death_site(module, return_pc)) {
-        const auto* value = resident_value_for(l.arcade, ld32(actor + 4));
+    const auto routine = ld32(actor + 4);
+    bool ordinary_death = death_site(module, return_pc);
+    if (!ordinary_death) {
+        const auto phase = ld8(actor + 2);
+        for (const auto& row : ordinary_phase_deaths)
+            if (row.module == module && row.routine == routine && row.return_pc == return_pc &&
+                row.phase == phase && !(ld16(row.flags) & 0x0200u)) ordinary_death = true;
+    }
+    if (!ordinary_death) {
+        const auto* value = resident_value_for(l.arcade, routine);
         if (!value || value->return_pc != return_pc) return {};
     }
     const auto tick = ld32(l.tick);

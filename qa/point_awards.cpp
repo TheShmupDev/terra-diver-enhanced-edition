@@ -1,6 +1,5 @@
 #include "../src/point_awards.h"
 #include "../src/desktop/point_display.h"
-#include <cstring>
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -333,6 +332,69 @@ static void verify_stage3_negative_and_read_only(const terra_collision::Layout& 
     st8(actor,0); st8(linked,0);
 }
 
+static void verify_stage5_green(const terra_collision::Layout& l, uint32_t crc, uint32_t routine,
+                                uint32_t previous_pc, uint32_t new_pc, uint32_t flags) {
+    using namespace terra_points;
+    clear();
+    module = {"stage5", 0x060e0000u, 0x10000u, crc, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 1250);
+    const auto actor = l.enemy_pool;
+    st8(actor, 218);
+    st8(actor+0x91, 0xc5);
+    st16(actor+0x92, 38);
+    st32(actor+4, routine);
+    configure(true, true);
+    for (uint8_t phase : {0,1,2,3,4,5}) {
+        st8(actor+2, phase);
+        unsigned seen = 0;
+        live_enemies(l, [&](const auto& mark) {
+            if (mark.owner != actor) return;
+            assert(mark.points == 3000 && mark.serial == 0);
+            ++seen;
+        });
+        assert(seen == unsigned(phase >= 1 && phase <= 4));
+    }
+    assert(!phase_value_for(crc ^ 1, routine, 4));
+    assert(death_site(crc, previous_pc) && !death_site(crc, new_pc));
+    SH2Context ctx{};
+    ctx.r[4] = l.arcade ? 0x060bda30 : 0x060c55b4;
+    ctx.r[13] = actor;
+    ctx.r[15] = 0x060ffee0;
+    ctx.r[12] = 6000;
+    ctx.r[14] = 0x102;
+    st32(ctx.r[4], 18170);
+    st16(actor+0x92, 0);
+    st32(ctx.r[15]+4, new_pc);
+    st16(flags, 0x0800);
+    assert(!before_store(ctx,l).total_address); // Wrong phase must not select same return PC.
+    for (uint8_t phase : {1,2,4}) {
+        st8(actor+2, phase);
+        assert(before_store(ctx,l).total_address == ctx.r[4]);
+    }
+    st16(flags, 0x0a00);
+    assert(!before_store(ctx,l).total_address); // Force-clear path not verified as ordinary death.
+    st16(flags, 0x0800);
+    st32(actor+4, routine-2);
+    assert(!before_store(ctx,l).total_address); // Wrong owner, even with correct return PC.
+    st32(actor+4, routine);
+    module.crc ^= 1;
+    assert(!before_store(ctx,l).total_address);
+    module.crc ^= 1;
+    const auto before = before_store(ctx,l);
+    assert(before.total_address == ctx.r[4] && before.native_amount == 6000);
+    st32(ctx.r[4], 24170);
+    after_store(before,l);
+    unsigned seen = 0;
+    awards(l, [&](const auto& m) {
+        assert(m.owner == actor && m.points == 6000 && m.multiplier_numerator == 2 &&
+               m.multiplier_denominator == 1);
+        ++seen;
+    });
+    assert(seen == 1);
+    st8(actor,0);
+}
+
 int main() {
     verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{4});
     verify_exact_boss_phases(terra_collision::saturn,0xDF21DBF1,0x060E2268,0x7a,0x060E26BA,100000,{4});
@@ -344,6 +406,8 @@ int main() {
     verify_exact_boss_phases(terra_collision::saturn,0x19A54D2E,0x060E1718,0x50,0x060E2806,50000,{16,18});
     verify_exact_boss_phases(terra_collision::arcade,0xCF49732D,0x060E0EC0,0x99,0x060E15C4,10000,{8});
     verify_exact_boss_phases(terra_collision::saturn,0xEAC5BF0F,0x060E0F6C,0x99,0x060E1670,10000,{7});
+    verify_stage5_green(terra_collision::arcade, 0xBE6F0372, 0x060E7454, 0x060E788E, 0x060E7CA8, 0x060BD9A0);
+    verify_stage5_green(terra_collision::saturn, 0x02ACB667, 0x060E7534, 0x060E796E, 0x060E7D88, 0x060C5524);
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);
     verify(terra_collision::saturn, 0x19a54d2e, 0x060e3ea8, 0x060e40c6);
     verify_resident(terra_collision::arcade, 0x06029580, 0x0602984e, 10000);

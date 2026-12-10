@@ -54,7 +54,23 @@ boss_owned_branches = {
  "STG_L": (0x060E2268, 0x060E26BA, 100000, 0x060E22CA,
             ((4, 0x060E24A2),), "stage6"),
 }
-kills, phased = [], []
+# Live battle states verified by direct actor-owner lock and native score events.
+# States 1/2 branch into state 4's shared damage/defeat block. Its call also
+# accepts force-clear bit 0x0200: only report verified ordinary defeat routes.
+# The existing state-3 site is unchanged.
+green_tanks = {
+ "ARCADE_5": (0x060E7454, 0x060BD9A0, ((3, 0x060E74F0, 0x060E7866, 0x060E786E, 0x060E787E, 0x060E788E),
+                                      (4, 0x060E74F8, 0x060E7C80, 0x060E7C88, 0x060E7C98, 0x060E7CA8))),
+ "STG_S": (0x060E7534, 0x060C5524, ((3, 0x060E75D0, 0x060E7946, 0x060E794E, 0x060E795E, 0x060E796E),
+                                   (4, 0x060E75D8, 0x060E7D60, 0x060E7D68, 0x060E7D78, 0x060E7D88))),
+}
+green_tank_shared_phases = {
+ "ARCADE_5": ((1, 0x060E74E0, 0x060E77CC, 0x060E7838),
+              (2, 0x060E74E8, 0x060E783C, 0x060E784C)),
+ "STG_S": ((1, 0x060E75C0, 0x060E78AC, 0x060E7918),
+           (2, 0x060E75C8, 0x060E791C, 0x060E792C)),
+}
+kills, phased, ordinary_deaths = [], [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
   stem=table.name.removesuffix("_table.cpp")
@@ -209,6 +225,37 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
    # These exact reviewed native structures include branches outside the
    # generic scanner's short constraints. Do not weaken it for other actors.
    kills.append((crc,pc,mod))
+  if mod in green_tanks:
+   entry, global_flags, rows = green_tanks[mod]
+   chunks = "\n".join(f.read_text() for f in d.glob(stem+"_[0-9]*.cpp"))
+   actor = re.search(rf"^void f_{entry:08X}\(SH2Context& c\) \{{(.*?)^\}}", chunks, re.M|re.S)[1]
+   for phase, dispatch, handler, gate, award_branch, pc in rows:
+    assert re.search(rf"// {dispatch:08X} cmp/eq #{phase},r0$.*?// {dispatch+4:08X} bra 0x{handler:08X} ; nop$",
+                     actor, re.M|re.S), (mod, phase)
+    segment = actor[actor.index(f"L_{handler:08X}:"):]
+    call = re.search(rf"// {pc-4:08X} jsr @r([0-9]+) ; mov r14,r4$", segment, re.M)
+    prior = segment[:call.start()]
+    assert f"// {gate:08X} cmp/eq #-1,r0" in prior and f"// {gate+2:08X} bt 0x{award_branch:08X}" in prior
+    # This verifies the additional incoming force-clear route rather than
+    # silently treating the shared caller as an unconditional lethal edge.
+    assert f"0x{global_flags:08X}u;" in prior and "c.r[1] = 0x200u;" in prior
+    assert any(f"c.r[{call[1]}] = 0x{award}u;" in x for x in prior.splitlines()[-8:])
+    literal = 3000
+    assert f"c.r[5] = 0x{literal:X}u;" in next(x for x in reversed(prior.splitlines()) if " c.r[5] " in x)
+    assert pc in result[entry][0]
+    if phase == 4:
+     assert pc not in {x for _, x in result[entry][1]}
+     ordinary_deaths.append((crc, entry, pc, global_flags, phase, mod))
+     for early, dispatch_early, handler_early, shared in green_tank_shared_phases[mod]:
+      assert re.search(rf"// {dispatch_early:08X} cmp/eq #{early},r0$.*?// {dispatch_early+4:08X} bra 0x{handler_early:08X} ; nop$",
+                       actor, re.M|re.S), (mod,early)
+      early_code=actor[actor.index(f"L_{handler_early:08X}:"):actor.index(f"L_{rows[0][2]:08X}:")]
+      assert f"// {shared:08X} bra 0x{handler:08X} ; nop" in early_code, (mod,early)
+      phased.append((crc,entry,literal,early,mod))
+      ordinary_deaths.append((crc,entry,pc,global_flags,early,mod))
+    else:
+     assert (literal, pc) in result[entry][1]
+    phased.append((crc,entry,literal,phase,mod))
   assert len(dict(entries)) == len(entries), (mod, entries)
   for x,v in sorted(entries): print(f"    {{0x{crc}u, 0x{x:08X}u, {v}u}}, // {mod}")
   kills.extend((crc,addr,mod) for addr in sorted({p for _,calls in result.values() for _,p in calls}))
@@ -243,4 +290,9 @@ print("};")
 print("inline constexpr PhaseBase phase_bases[] = {")
 for crc, entry, literal, phase, mod in phased:
  print(f"    {{0x{crc}u, 0x{entry:08X}u, {literal}u, {phase}u}}, // {mod}")
+print("};")
+
+print("inline constexpr OrdinaryPhaseDeath ordinary_phase_deaths[] = {")
+for crc, routine, pc, flags, phase, mod in ordinary_deaths:
+ print(f"    {{0x{crc}u, 0x{routine:08X}u, 0x{pc:08X}u, 0x{flags:08X}u, {phase}u}}, // {mod}")
 print("};")
