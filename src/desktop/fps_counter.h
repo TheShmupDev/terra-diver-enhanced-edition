@@ -25,16 +25,46 @@ inline constexpr Position visible(Position position, terra_rank::Display rank, t
     return occupied(position, rank, at, extend) ? Position::Off : position;
 }
 
+// Compare the advancing emulated clock with wall time, never the guest's
+// combat updates or the renderer's presentations. Consecutive windows
+// prevent a single missed frame (or single large hitch) from blinking red.
+struct HostBudget {
+    uint64_t start_guest{}, start_host{}, last_guest{}, last_host{};
+    unsigned consecutive{};
+    bool initialized{}, behind{};
+    void reset() { *this = {}; }
+    void observe(bool active, uint64_t guest, uint64_t host) {
+        if (!active) { reset(); return; }
+        if (!initialized || guest <= last_guest || host < last_host ||
+            host - last_host > 3'000'000'000ull) {
+            *this = {guest, host, guest, host, 0, true, false};
+            return;
+        }
+        last_guest = guest;
+        last_host = host;
+        const auto elapsed = host - start_host;
+        if (elapsed < 1'000'000'000ull) return;
+        const auto progress = guest - start_guest;
+        const bool changed = behind ? progress >= elapsed * 97 / 100
+                                    : progress < elapsed * 92 / 100;
+        consecutive = changed ? consecutive + 1 : 0;
+        if (consecutive == 2) { behind = !behind; consecutive = 0; }
+        start_guest = guest;
+        start_host = host;
+    }
+};
+
 struct Sample {
     uint64_t start{}, last{};
     uint32_t first{}, previous{};
     unsigned rate{};
+    HostBudget budget;
     bool ready{};
     void reset() { *this = {}; }
     void observe(bool active, uint32_t update, uint64_t ns) {
         if (!active || !update) { reset(); return; }
         if (!previous || update < previous || ns < last || ns - last > 3'000'000'000u) {
-            *this = {ns, ns, update, update, 0, false};
+            *this = {ns, ns, update, update, 0, {}, false};
             return;
         }
         last = ns;

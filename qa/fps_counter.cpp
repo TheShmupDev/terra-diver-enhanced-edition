@@ -37,4 +37,36 @@ int main() {
     assert(!data.ready);
     data.observe(true,95,9'000'000'000u);
     assert(data.ready && data.rate == 30);
+
+    // Measured guest-clock progress is 60 fields/second even if we only
+    // present 30 pictures and original combat advances every third field.
+    Sample slow;
+    const auto tick = [](uint64_t i) { return i * 1'000'000'000ull / 60; };
+    for (uint64_t i=0; i<=180; ++i) {
+        slow.observe(true, 50 + uint32_t(i / 3), tick(i));
+        slow.budget.observe(true, tick(i), tick(i));
+    }
+    assert(slow.ready && slow.rate == 20 && !slow.budget.behind);
+
+    HostBudget budget;
+    for (uint64_t i=0; i<=60; ++i) budget.observe(true, tick(i), tick(i));
+    // One 600 ms scheduler/presentation hitch cannot make the warning red.
+    for (uint64_t i=61; i<=240; ++i) budget.observe(true, tick(i), tick(i) + 600'000'000ull);
+    assert(!budget.behind);
+    // Actually deliver only 30 emulated fields/second for several seconds.
+    for (uint64_t i=1; i<=90; ++i) {
+        budget.observe(true, tick(240+i), tick(240+2*i) + 600'000'000ull);
+        if (i==31) assert(!budget.behind); // One bad window isn't enough.
+    }
+    assert(budget.behind);
+    for (uint64_t i=1; i<=150; ++i) {
+        budget.observe(true, tick(330+i), tick(420+i) + 600'000'000ull);
+        if (i==61) assert(budget.behind); // Recovery needs two healthy windows.
+    }
+    assert(!budget.behind);
+    for (uint64_t i=1; i<=90; ++i)
+        budget.observe(true, tick(480+i), tick(570+2*i) + 600'000'000ull);
+    assert(budget.behind);
+    budget.observe(false, tick(570), tick(750) + 600'000'000ull);
+    assert(!budget.behind && !budget.initialized);
 }

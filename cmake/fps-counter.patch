@@ -149,7 +149,7 @@
 -    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
 +    const bool accelerated = saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() ||
 +                             practise::phase == practise::Phase::SeekingBoss;
-+    sample_fps(!g_menu_open && !accelerated);
++    sample_fps(!g_menu_open && !accelerated, now);
 +    if (accelerated) {
          g_base = Clock::now() - std::chrono::nanoseconds(now);
          return;

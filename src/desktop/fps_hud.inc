@@ -2,12 +2,17 @@
 // updates, not video fields. Presenting or skipping a picture cannot count.
 static terra_fps::Sample fps_rate;
 
-static void sample_fps(bool playing) {
+static void sample_fps(bool playing, uint64_t emulated_ns) {
     if (visible_fps() == terra_fps::Position::Off || !playing || !terra_collision::combat(collision_layout)) {
         fps_rate.reset();
         return;
     }
-    fps_rate.observe(true, ld32(collision_layout.tick), SDL_GetTicksNS());
+    const auto wall_ns = SDL_GetTicksNS();
+    fps_rate.observe(true, ld32(collision_layout.tick), wall_ns);
+    const auto flags = SDL_GetWindowFlags(g_win);
+    fps_rate.budget.observe(g_paced && (flags & SDL_WINDOW_INPUT_FOCUS) &&
+        !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) &&
+        terra_replay::mode != terra_replay::Mode::Play, emulated_ns, wall_ns);
 }
 
 static void draw_fps(terra_native_overlay::Raster& raster, int width, int height, bool playing) {
@@ -30,7 +35,11 @@ static void draw_fps(terra_native_overlay::Raster& raster, int width, int height
             const unsigned ink = (x & 1 ? packed : packed >> 4) & 15;
             if (!ink) continue;
             const int xx = left + i * 8 + x, yy = top + y;
-            const auto rgb = palette[ink];
+            auto rgb = palette[ink];
+            if (fps_rate.budget.behind) {
+                const unsigned level = std::max({(rgb >> 16) & 255u, (rgb >> 8) & 255u, rgb & 255u});
+                rgb = (level << 16) | ((level / 4) << 8) | (level / 4);
+            }
             raster.rect(xx * width / w, yy * height / h, (xx+1) * width / w, (yy+1) * height / h,
                         {Uint8(rgb >> 16), Uint8(rgb >> 8), Uint8(rgb), 255});
         }
