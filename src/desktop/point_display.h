@@ -78,14 +78,35 @@ inline constexpr float award_pulse(uint32_t age) {
 }
 
 struct InkRGB { float r, g, b; };
-inline constexpr InkRGB award_ink(uint32_t rgb, float pulse) {
-    // Keep the native tile's tonal detail and dark outline, but give only
-    // earned points a seafoam accent, distinct from other native HUD text.
+enum class AwardPalette { neutral, reduction, one, two, three, four_plus };
+inline constexpr AwardPalette factor_palette(unsigned numerator, unsigned denominator) {
+    if (!numerator || !denominator) return AwardPalette::neutral;
+    if (numerator < denominator) return AwardPalette::reduction;
+    if (numerator == denominator) return AwardPalette::one;
+    if (numerator <= 2 * denominator) return AwardPalette::two;
+    if (numerator <= 3 * denominator) return AwardPalette::three;
+    return AwardPalette::four_plus;
+}
+struct PaletteRange { InkRGB rest, peak; };
+inline constexpr PaletteRange palette_range(AwardPalette group) {
+    switch (group) {
+    case AwardPalette::reduction: return {{.91f,.46f,.38f},{1.f,.73f,.61f}}; // coral
+    case AwardPalette::one:       return {{.26f,.72f,.63f},{.69f,1.f,.95f}}; // mint
+    case AwardPalette::two:       return {{.36f,.65f,.93f},{.65f,.87f,1.f}}; // sky
+    case AwardPalette::three:     return {{.88f,.69f,.28f},{1.f,.92f,.57f}}; // gold
+    case AwardPalette::four_plus: return {{.70f,.55f,.94f},{.92f,.79f,1.f}}; // violet
+    default:                      return {{.68f,.70f,.76f},{.92f,.94f,1.f}}; // unknown: no assigned multiplier
+    }
+}
+inline constexpr InkRGB award_ink(uint32_t rgb, float pulse, AwardPalette group = AwardPalette::one) {
+    // Keep the native tile tonal detail/dark outline. Hue supplements the
+    // already verified numeric multiplier, so color isn't required to read it.
     const float tone = (54 * ((rgb >> 16) & 255) + 183 * ((rgb >> 8) & 255)
                        + 19 * (rgb & 255)) / (256.f * 255.f);
-    return {tone * (.26f + .43f * pulse),
-            tone * (.72f + .28f * pulse),
-            tone * (.63f + .32f * pulse)};
+    const auto colours = palette_range(group);
+    return {tone * (colours.rest.r + (colours.peak.r - colours.rest.r) * pulse),
+            tone * (colours.rest.g + (colours.peak.g - colours.rest.g) * pulse),
+            tone * (colours.rest.b + (colours.peak.b - colours.rest.b) * pulse)};
 }
 
 inline constexpr uint32_t popup_ticks = 52;

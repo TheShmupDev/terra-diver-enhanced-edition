@@ -61,6 +61,35 @@ int main() {
         else assert(award_pulse(age) <= award_pulse(age - 1) && award_pulse(age) >= 0.f);
     }
     assert(award_pulse(14) == 0.f && award_pulse(35) == 0.f && award_pulse(52) == 0.f);
+    using terra_point_display::AwardPalette;
+    using terra_point_display::factor_palette;
+    assert(factor_palette(0, 2) == AwardPalette::neutral);
+    assert(factor_palette(2, 0) == AwardPalette::neutral);
+    assert(factor_palette(1, 4) == AwardPalette::reduction);
+    assert(factor_palette(1, 2) == AwardPalette::reduction);
+    assert(factor_palette(1, 1) == AwardPalette::one);
+    assert(factor_palette(2, 1) == AwardPalette::two);
+    assert(factor_palette(3, 1) == AwardPalette::three);
+    assert(factor_palette(4, 1) == AwardPalette::four_plus);
+    assert(factor_palette(125, 1) == AwardPalette::four_plus);
+    auto luma = [](terra_point_display::InkRGB ink) { return ink.r*.2126f + ink.g*.7152f + ink.b*.0722f; };
+    for (auto palette : {AwardPalette::neutral, AwardPalette::reduction, AwardPalette::one,
+                         AwardPalette::two, AwardPalette::three, AwardPalette::four_plus}) {
+        const auto rest = award_ink(0xffffff, 0, palette);
+        const auto peak = award_ink(0xffffff, 1, palette);
+        assert(luma(rest) >= .54f && luma(peak) > luma(rest) + .18f && luma(peak) <= 1.f);
+        assert(luma(award_ink(0, 1, palette)) == 0.f);
+    }
+    const auto coral=award_ink(0xffffff,0,AwardPalette::reduction);
+    const auto mint=award_ink(0xffffff,0,AwardPalette::one);
+    const auto sky=award_ink(0xffffff,0,AwardPalette::two);
+    const auto gold=award_ink(0xffffff,0,AwardPalette::three);
+    const auto violet=award_ink(0xffffff,0,AwardPalette::four_plus);
+    assert(coral.r>coral.g && coral.g<.52f);
+    assert(mint.g>mint.b && mint.b>mint.r);
+    assert(sky.b>sky.g && sky.g-sky.r>.22f);
+    assert(gold.r>gold.g && gold.g-gold.b>.38f);
+    assert(violet.b>violet.r && violet.r>violet.g);
     using terra_point_display::award_opacity;
     assert(award_opacity(0) == 1.f && award_opacity(36) == 1.f);
     for (uint32_t age = 37; age < 52; ++age)
