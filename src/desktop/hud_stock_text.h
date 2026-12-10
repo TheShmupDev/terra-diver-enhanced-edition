@@ -34,12 +34,20 @@ inline constexpr std::optional<Tiles> player2_prompt(std::string_view chars) {
     // Only standalone matching words in the second seat's side of row 1.
     const int n = int(chars.size());
     for (int i = n*3/5; i < n; ++i) {
-        if (i <= 0 || !blank(chars[i-1])) continue;
-        int match = chars.substr(i,18) == "PRESS START BUTTON" ? 18 :
-                    chars.substr(i,11) == "PRESS START" ? 11 :
-                    chars.substr(i,9) == "GAME OVER" ? 9 : 0;
-        if (match && i+match <= n && (i+match == n || blank(chars[i+match])))
-            return Tiles{i, match};
+        if (i <= 0) continue;
+        const int match = chars.substr(i,18) == "PRESS START BUTTON" ? 18 :
+                          chars.substr(i,11) == "PRESS START" ? 11 :
+                          chars.substr(i,9) == "GAME OVER" ? 9 : 0;
+        if (!match || i+match > n || (i+match < n && !blank(chars[i+match]))) continue;
+        if (blank(chars[i-1])) return Tiles{i, match};
+        // A full-width Press Start can touch the separate eight-tile
+        // HI-SCORE number. Accept only this exact seat cell boundary,
+        // exact complete prompt and a genuine run of eight preceding digits.
+        if (n==44 && i==26 && match==18) {
+            bool score=true;
+            for (int col=18; col<26; ++col) score &= numeric(chars[col]);
+            if (score) return Tiles{i, match};
+        }
     }
     return std::nullopt;
 }
