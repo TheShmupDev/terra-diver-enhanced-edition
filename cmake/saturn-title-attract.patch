@@ -1,0 +1,43 @@
+--- a/video.cpp
++++ b/video.cpp
+@@ -24,6 +24,7 @@
+ #include <vector>
+
+ #include "ntsc_raster.h"
++#include "saturn_title_attract.h"
+ static ntsc_raster::Clock raster;
+ static const int kLines = 263;
+ static uint64_t g_line_abs;                      // raster lines since power-on
+@@ -50,7 +51,10 @@
+     }
+ }
+
+-void video_reboot() { std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs); }
++void video_reboot() {
++    std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs);
++    terra_saturn_title_attract::opening.reset();
++}
+
+ static int display_lines() {
+     int vreso = reg16(g_vdp2_regs, 0x00) >> 4 & 3;
+@@ -93,6 +97,7 @@
+
+ static void vblank_in(uint64_t now) {
+     ++g_vblanks;
++    terra_saturn_title_attract::prefetch();
+     achievements_frame();
+     std::string n = std::to_string(g_vblanks);
+     if (listed(g_cfg.dump, n)) dump("", g_vblanks);
+@@ -105,10 +110,10 @@
+         uint8_t saved[0x30];
+         std::copy(g_vdp2_regs + 0x70, g_vdp2_regs + 0xA0, saved);
+         vdp1_interp_scroll(g_vdp2_regs + 0x70);
+-        vdp2_compose(g_frame);
++        terra_saturn_title_attract::compose(g_frame, vdp2_compose);
+         std::copy(saved, saved + 0x30, g_vdp2_regs + 0x70);
+     } else if (compose) {
+-        vdp2_compose(g_frame);
++        terra_saturn_title_attract::compose(g_frame, vdp2_compose);
+     }
+     if (shot) write_png(g_cfg.out + "/shot-" + n + ".png", g_frame);
+     if (show) {

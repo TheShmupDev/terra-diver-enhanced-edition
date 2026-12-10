@@ -217,6 +217,10 @@ if(NOT terra_arcade)
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-divu/onchip.cpp"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
         "saturn_machine|${load_video}" "saturn_machine|${load_machine}")
+    if(SDL3_FOUND)
+        terra_patch_runtime(saturn-title-attract
+            "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-saturn-load/video.cpp")
+    endif()
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/terra-backup/main.cpp"
         PROPERTIES COMPILE_DEFINITIONS "main=terra_saturn_main")
 endif()
