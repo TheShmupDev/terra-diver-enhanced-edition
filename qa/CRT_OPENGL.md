@@ -17,3 +17,16 @@ For an independent gameplay-pixel comparison, build `qa/crt_royale_gameplay.cpp`
 For a private SDL build, add `-DTERRA_QA_SUBMIT_TRACE=ON` to the existing engine CMake configuration. Set `TERRA_SUBMIT_TRACE` to a writable CSV path before launching that engine. Use the same recording, renderer, resolution and audio settings for both runs. Exit normally or use a fixed `--vblanks` endpoint to flush the final samples. Stable builds use the default OFF setting.
 
 The CSV records the guest field, timestamps immediately before and after SDL presentation, and cumulative audio queue counters. Run `python3 qa/submit_timing.py trace.csv FIRST_FIELD LAST_FIELD` on the same combat fields in each recording. It reports submission intervals, time inside SDL, gaps in presented fields and changes in the audio counters within that window. Physical scanout requires a separate measurement.
+
+## Mac CRT Royale comparison for 0.4.44
+
+On an Apple M5 running macOS 26.5.2, the packaged 0.4.43 and 0.4.44 games played the same input with CRT Royale, automatic renderer selection, VSync off and muted CoreAudio. Each row covers four runs in the order 0.4.43, 0.4.44, 0.4.44, 0.4.43. The rates and 95th-percentile intervals below are measured at the application's call to SDL present in a hidden Cocoa window. Each run contributes its final 599 intervals. These measurements cover submission timing only.
+
+| Scene and requested size | 0.4.43 submissions/s | 0.4.44 submissions/s | 0.4.43 p95 (ms) | 0.4.44 p95 (ms) | Empty audio queues per run, 0.4.43 → 0.4.44 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Arcade Stage 3, 1920×1080 | 59.83–59.87 | 59.82–59.83 | 19.01–19.39 | 17.16–17.53 | 0, 7 → 1, 0 |
+| Arcade Stage 3, 3840×2160 | 45.48–45.58 | 59.82–59.83 | 24.23–24.86 | 17.22–18.61 | 547, 548 → 0, 0 |
+| Saturn Stage 1, 1920×1080 | 59.83 | 59.82–59.84 | 17.09–17.15 | 18.27–18.59 | 0, 0 → 0, 0 |
+| Saturn Stage 1, 3840×2160 | 54.87–55.75 | 59.82–59.84 | 19.12–19.43 | 18.30–18.73 | 187, 228 → 0, 0 |
+
+Arcade resumed at field 32000 and ended at 32720. Saturn resumed at 4200 and ended at 4920. The native game image at field 32600 (Arcade) and 4800 (Saturn) matched across all eight runs for each edition. The audio counters cover each whole run and recorded zero dropped chunks in all 16 runs. At 1080p, Saturn's 95th-percentile interval increased in both repetitions despite its similar average submission rate.
