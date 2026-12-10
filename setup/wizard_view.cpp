@@ -52,20 +52,38 @@ Wizard::StartupUpdateAction Wizard::draw_startup_update() {
     const bool opening = ImGui::IsWindowAppearing();
     if (opening) ImGui::SetWindowFocus();
     Action action = Action::Wait;
+    using State = LauncherUpdate::State;
+    const bool downloading = update.state == State::Downloading;
+    const bool installing = update.state == State::Installing;
+    const bool failed = update.state == State::Failed;
     ImGui::PushFont(nullptr, 26.f);
-    body_text(tr("Update available", "更新できます"));
+    body_text(downloading ? tr("Downloading update", "更新をダウンロード中") :
+        installing ? tr("Installing update", "更新をインストール中") :
+        failed ? tr("Update failed", "更新に失敗しました") : tr("Update available", "更新できます"));
     ImGui::PopFont();
     body_text("Terra Diver Enhanced Edition " + update.package->version, muted);
-    ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
-    if (ImGui::TextLink(tr("What's new", "更新内容"))) action = Action::ReadNotes;
-    ImGui::PopStyleColor();
-    ImGui::Spacing();
-    if (upgrade_button(tr("Download and install", "更新する"), true)) action = Action::Install;
-    if (opening) ImGui::SetKeyboardFocusHere();
-    if (button(tr("Later", "あとで"), false, {0, 40}) ||
-        ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
-        action = Action::Later;
-    ImGui::SetItemDefaultFocus();
+    if (downloading) {
+        // The updater already computes this fraction from the actual file size.
+        ImGui::ProgressBar(update.fraction, {-1, 0});
+        if (button(tr("Cancel download", "ダウンロードをキャンセル"))) update.cancel_download();
+    } else if (installing) {
+        // Staging has no measurable progress, so show activity without a percentage.
+        ImGui::ProgressBar(-1.f - float(ImGui::GetTime()), {-1, 0}, "");
+        body_text(tr("The launcher will reopen when the update is ready.", "更新後にランチャーが開きます。"), muted);
+    } else {
+        if (failed) body_text(update.message, error_color);
+        ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
+        if (ImGui::TextLink(tr("What's new", "更新内容"))) action = Action::ReadNotes;
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        if (upgrade_button(failed ? tr("Retry update", "再試行") :
+                tr("Download and install", "更新する"), true)) action = Action::Install;
+        if (opening) ImGui::SetKeyboardFocusHere();
+        if (button(tr("Later", "あとで"), false, {0, 40}) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            action = Action::Later;
+        ImGui::SetItemDefaultFocus();
+    }
     ImGui::End();
     ImGui::PopStyleVar(2);
     return action;

@@ -931,6 +931,29 @@ int main(int argc,char** argv) {
             begin();click(install);
             req(startup_action==StartupAction::Install && transport_calls==requests,
                 "Only clicking Download and install selects installation");
+            wizard.update.fraction=.42f;
+            wizard.update.state=State::Downloading;
+            startup_action=StartupAction::Wait;
+            const auto download=logged_text();
+            req(download.find(jp?"更新をダウンロード中":"Downloading update")!=std::string::npos &&
+                download.find("42%")!=std::string::npos && !byname.count(install) && !byname.count(later),
+                "Startup download remains in modal and exposes byte-based progress, not Play");
+            press(ImGuiKey_Escape);
+            req(startup_action==StartupAction::Wait,"Escape does not dismiss an active download into Play");
+            wizard.update.state=State::Installing;
+            const auto stage=logged_text();
+            req(stage.find(jp?"更新をインストール中":"Installing update")!=std::string::npos &&
+                stage.find("42%")==std::string::npos && !byname.count(install) && !byname.count(later),
+                "Verified package staging remains in the same modal with indeterminate progress");
+            press(ImGuiKey_GamepadFaceRight);
+            req(startup_action==StartupAction::Wait,"Controller Back cannot expose Play during staging");
+            wizard.update.state=State::Failed;
+            wizard.update.message="Fixture integrity error";
+            req(logged_text().find("Fixture integrity error")!=std::string::npos && byname.count(later),
+                "Recoverable startup failure keeps details and offers Later");
+            click(jp?"再試行":"Retry update");
+            req(startup_action==StartupAction::Install,"Retry still requires an explicit action");
+            wizard.update.state=State::Available;
             startup_display=false;wait();
             check_quick_position(jp,"99.0.0");
             req(capture_bounds(install).GetWidth()>=ImGui::CalcTextSize(install).x+44,

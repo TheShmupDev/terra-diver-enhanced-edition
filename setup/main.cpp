@@ -106,8 +106,13 @@ int main(int argc, char **argv) {
                     const bool capturing_binding =
                         wizard.capturing_control() &&
                         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
-                    if (!startup_update || event.type == SDL_EVENT_QUIT ||
-                        event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) wizard.handle_event(event);
+                    const bool closing = event.type == SDL_EVENT_QUIT ||
+                        event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+                    // Once the helper is staging, let it own the old launcher exit.
+                    // Closing here could race with its ready marker and scratch cleanup.
+                    if ((!closing && !startup_update) ||
+                        (closing && wizard.update.state != LauncherUpdate::State::Installing))
+                        wizard.handle_event(event);
                     if (capturing_binding && !wizard.capturing_control() && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                         settling_pad = event.gbutton.which;
                         settling_button = SDL_GamepadButton(event.gbutton.button);
@@ -147,8 +152,9 @@ int main(int argc, char **argv) {
                     switch (wizard.draw_startup_update()) {
                     case Action::Later: startup_update = false; break;
                     case Action::Install:
+                        // Keep the old main launcher hidden while this startup offer
+                        // downloads, stages, or displays a recoverable error.
                         wizard.update.upgrade();
-                        startup_update = false;
                         break;
                     case Action::ReadNotes: wizard.open_update_notes(); break;
                     case Action::Wait: break;
