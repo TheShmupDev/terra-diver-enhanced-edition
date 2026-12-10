@@ -14,6 +14,7 @@
 #include "../src/desktop/rank_location.h"
 #include "../src/desktop/next_extend_location.h"
 #include "../src/desktop/fps_counter.h"
+#include "../src/desktop/hud_slots.h"
 #include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
@@ -166,6 +167,8 @@ struct Wizard {
     bool reduce_input_delay = true, input_delay_edited = false;
     terra_extend::Position next_extend_position = terra_extend::Position::Off;
     terra_fps::Position fps_position = terra_fps::Position::Off;
+    terra_hud::Position credits_position = terra_hud::default_credits;
+    terra_hud::Position player2_prompt_position = terra_hud::default_p2;
     bool next_extend_edited = false;
     void refresh_next_extend_choice();
     int rank_location = terra_rank::BottomLeft;

@@ -27,6 +27,7 @@ execute_process(COMMAND "${GIT_EXECUTABLE}" apply --no-index --unsafe-paths "${s
 terra_patch_runtime(arcade-scanout "saturn_machine|${stv_dir}/video.cpp")
 terra_patch_runtime(scanout-compositor "saturn_machine|${stv_dir}/vdp2.cpp")
 terra_patch_runtime(gameplay-hud-coverage "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-scanout-compositor/vdp2.cpp")
+terra_patch_runtime(hud-stock-capture "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-gameplay-hud-coverage/vdp2.cpp")
 set_source_files_properties("${stv_dir}/runtime_main.cpp" PROPERTIES COMPILE_DEFINITIONS "main=terra_saturn_main")
 get_target_property(sources saturn SOURCES)
 list(REMOVE_ITEM sources "${CMAKE_CURRENT_LIST_DIR}/../src/main.cpp")

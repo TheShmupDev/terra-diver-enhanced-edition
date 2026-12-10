@@ -31,7 +31,7 @@ bool overridden_by_player(const std::string& section, const std::string& key, bo
     if (launcher)
         return section == "display" && listed(key, {"renderer", "output_resolution"});
     if (section == "display")
-        return listed(key, {"rank_hud", "rank_units", "show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "rank_hud_location", "next_extend", "next_extend_location", "fps_position",
+        return listed(key, {"rank_hud", "rank_units", "show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "rank_hud_location", "next_extend", "next_extend_location", "fps_position", "credits_position", "p2_prompt_position",
             "hitboxes", "hitboxes_style", "vsync", "reflex", "reduce_input_delay", "early_sprites",
             "arcade_early_sprites", "preview_sprites", "picture_scale", "crt_filter",
             "fullscreen", "exclusive_fullscreen", "scale", "window_size"});

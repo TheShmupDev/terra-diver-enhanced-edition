@@ -84,6 +84,8 @@ terra_patch_runtime(fps-counter
 
 terra_patch_runtime(point-crt-source
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-fps-counter/host.cpp")
+terra_patch_runtime(hud-stock-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-point-crt-source/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-fps-counter/settings.cpp")
 
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"

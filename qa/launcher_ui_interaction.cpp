@@ -748,6 +748,79 @@ int main(int argc,char** argv) {
             std::cout << "PASS bilingual Slowdown selector, default, explicit choice and legacy preference.\n";
         return 0;
     }
+    if (SDL_getenv("TERRA_STOCK_HUD_ONLY")) {
+        using namespace setup;
+        using terra_hud::Position;
+        for (bool jp : {false,true}) {
+            const auto paths=make_profile(jp?"stock-hud-ja":"stock-hud-en");
+            const auto ini=paths.home/"settings.ini";
+            write_settings_file(ini,"[display]\nrank_hud = off\nrank_hud_location = bottom-left\n");
+            Wizard profile(window,paths);
+            profile.has_saturn=profile.has_arcade=true;
+            setup_fixture(profile,jp);
+            profile.show_page(Page::Hud);
+            wait();
+            req(profile.credits_position==Position::BottomCenter &&
+                profile.player2_prompt_position==Position::TopRight,"Launcher exact native layout defaults");
+            const char* position=jp?"位置":"Position";
+            auto button=[&](const char* group,int i,const char* label,int fraction) {
+                for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
+                    auto hash=ImHashStr(group,0,w->ID);
+                    hash=ImHashStr(position,0,hash);
+                    hash=ImHashData(&i,sizeof i,hash);
+                    hash=ImHashStr(label,0,hash);
+                    ImGui::SetScrollY(w,w->ScrollMax.y*fraction/10.f);
+                    wait();
+                    if (boxes.count(hash)) {
+                        const auto rect=boxes.at(hash);
+                        if(rect.Min.y>=w->ClipRect.Min.y && rect.Max.y<=w->ClipRect.Max.y) return hash;
+                    }
+                }
+                return ImGuiID{};
+            };
+            auto seek=[&](const char* group,int i,const char* label) {
+                for (int fraction=0; fraction<=10; ++fraction)
+                    if(auto id=button(group,i,label,fraction)) return id;
+                throw std::runtime_error("Scrolled stock-HUD button not found");
+            };
+            auto click_id=[&](ImGuiID id) {
+                ImGuiWindow* selected=nullptr;
+                const auto target=boxes.at(id);
+                for(auto* w:GImGui->Windows)
+                    if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos &&
+                       target.Min.y>=w->ClipRect.Min.y && target.Max.y<=w->ClipRect.Max.y) selected=w;
+                req(selected!=nullptr,"Visible stock-HUD focus scope");
+                ImGui::FocusWindow(selected);
+                auto relative=target;relative.Translate({-selected->Pos.x,-selected->Pos.y});
+                ImGui::SetNavID(id,ImGuiNavLayer_Main,selected->NavRootFocusScopeId,relative);
+                press(ImGuiKey_Enter);
+            };
+            const char* off=jp?"オフ":"Off";
+            const char* top_right=jp?"右上":"Top right";
+            const char* center=jp?"下中央":"Bottom centre";
+            auto id=seek("credits-section",5,top_right);
+            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Stock prompt reserves Top right");
+            id=seek("fps-section",4,center);
+            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Stock Credits reserves Bottom centre");
+            click_id(seek("p2-prompt-section",1,off));
+            req(profile.player2_prompt_position==Position::Off,"Actual Player 2 control releases Top right");
+            click_id(seek("credits-section",5,top_right));
+            req(profile.credits_position==Position::TopRight,"Credits uses Top right after disabling prompt");
+            id=seek("p2-prompt-section",0,top_right);
+            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Prompt cannot overwrite moved Credits");
+            click_id(seek("fps-section",4,center));
+            req(profile.fps_position==Position::BottomCenter,"FPS can use vacated middle slot");
+            click(jp?"プレイ":"Play");
+            Preferences saved(ini);
+            req(saved.get("display",terra_hud::credits_key,"")=="top-right" &&
+                saved.get("display",terra_hud::p2_key,"")=="off" &&
+                saved.get("display",terra_fps::key,"")=="bottom-center" &&
+                saved.get("display","rank_hud_location","")=="bottom-left",
+                "Actual launcher saves selected independent controls, not Rank's old placement");
+        }
+        std::cout<<"PASS bilingual stock HUD defaults, reciprocal occupancy, reachable controls and save.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_FPS_COUNTER_ONLY")) {
         using namespace setup;
         using Position = terra_fps::Position;

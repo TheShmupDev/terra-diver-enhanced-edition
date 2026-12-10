@@ -1,0 +1,90 @@
+--- a/vdp2.cpp
++++ b/vdp2.cpp
+@@ -589,6 +589,52 @@
+     // top or second image of a colour calculation
+     static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
+     int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
++    using namespace terra_hud_stock;
++    if (request_credits || request_prompt) begin_field(sat_vblanks());
++    const auto& text_screen = screens[3];
++    const bool known_hud = hud_cover && f.w == terra_hud_stock::width && f.h == terra_hud_stock::height &&
++        count != textless_count && text_screen.plane[0] == 0x72000 && !text_screen.cell2x2 &&
++        !text_screen.bitmap && text_screen.colors == 0 && text_screen.sx == 0 && text_screen.sy == 0 &&
++        text_screen.dx == 256 && text_screen.dy == 256;
++    auto stock_run = [&](int tile_y) {
++        std::array<char, width/8> letters{};
++        for (unsigned n = 0; n < letters.size(); ++n) {
++            Nbg::TileRow tile{};
++            decode_tile_row(text_screen, n*8, tile_y, tile);
++            const int ch = int(tile.base)/32 - 0x74000/32;
++            if (!tile.flip_x && tile.row == 0 && ch >= 32 && ch <= 126)
++                letters[n] = char(ch);
++        }
++        return letters;
++    };
++    const int credit_y = f.h - 16, prompt_y = 8;
++    // Resolve the exact tile run on the composition thread, not in the row
++    // worker. One row may be processed in a different span on interlaced games.
++    auto setup_cut = [&](Cut& cut, int y, bool requested, bool is_credits) -> bool {
++        if (!requested || first >= y+rows || end <= y) return false;
++        // A split ST-V field may recompose a subset in a different order.
++        // Invalidate only rows actually being replaced by this span.
++        for (int row=std::max(first,y); row<std::min(end,y+rows); ++row)
++            cut.complete &= ~(1u << (row-y));
++        if (!known_hud) return false;
++        auto letters = stock_run(y);
++        const std::string_view text(letters.data(), letters.size());
++        const auto match = is_credits ? credits(text) : player2_prompt(text);
++        if (!match || match->count*8 > max_width) return false;
++        const bool same = cut.x == match->first*8 && cut.w == match->count*8 &&
++            std::equal(letters.begin()+match->first,letters.begin()+match->first+match->count,cut.label.begin());
++        if (!same) {
++            // If a native string changes mid-field, never mix backgrounds
++            // captured for those two different tile runs.
++            cut.reset();
++            cut.x=match->first*8; cut.y=y; cut.w=match->count*8;
++            cut.label.fill(0);
++            std::copy_n(letters.begin()+match->first, match->count, cut.label.begin());
++        }
++        return true;
++    };
++    const bool capture_credits = setup_cut(credits_cut, credit_y, request_credits, true);
++    const bool capture_prompt = setup_cut(prompt_cut, prompt_y, request_prompt, false);
+     static ScanlineWorkers workers;
+     auto draw_rows = [&](int from, int to) {
+       auto nbg = screens;
+@@ -721,6 +767,18 @@
+         };
+         uint32_t* row = f.px.data() + size_t(y) * f.w;
+         draw_span(0, f.w, visible, count, row, hud_cover ? hud_cover + size_t(y) * f.w : nullptr);
++        auto sample_cut = [&](Cut& cut) {
++            if (!known_hud || !cut.w || y < cut.y || y >= cut.y+rows) return;
++            const int index = (y-cut.y)*max_width;
++            auto* coverage = hud_cover + size_t(y)*f.w + cut.x;
++            auto* before = cut.before.data() + index;
++            auto* behind = cut.behind.data() + index;
++            std::copy_n(row+cut.x, cut.w, before);
++            std::copy_n(coverage, cut.w, cut.ink.data()+index);
++            draw_span(cut.x, cut.x+cut.w, without_text, textless_count, behind);
++        };
++        if (capture_credits) sample_cut(credits_cut);
++        if (capture_prompt) sample_cut(prompt_cut);
+         if (y < heading_end) {
+             const int left = (f.w - heading_span) / 2;
+             // Recompose the heading without its NBG3 text.
+@@ -733,6 +791,15 @@
+     };
+     if (end - first < 32) draw_rows(first, end);
+     else workers.render(end - first, [&](int from, int to) { draw_rows(first + from, first + to); });
++    // Row workers touch disjoint data; accumulate completed-row flags only
++    // after all workers have joined, across any separate scanout spans.
++    auto complete_cut = [&](Cut& cut) {
++        if (!known_hud || !cut.w) return;
++        for (int y = std::max(first, cut.y); y < std::min(end, cut.y+rows); ++y)
++            cut.complete |= 1u << (y-cut.y);
++    };
++    if (capture_credits) complete_cut(credits_cut);
++    if (capture_prompt) complete_cut(prompt_cut);
+ }
+ 
+ void vdp2_state(State& s) { s(g_vdp2_vram), s(g_vdp2_cram), s(g_vdp2_regs); }

@@ -13,7 +13,7 @@ from pad_fixture import build_pad
 ESC, ENTER, DOWN, UP, RIGHT = 41, 40, 81, 82, 79
 
 
-def check(binary, media, arcade, size, work, slowdown=False):
+def check(binary, media, arcade, size, work, slowdown=False, stock=False):
     keys = work / 'keys'
     os.mkfifo(keys)
     ini = work / 'settings.ini'
@@ -92,6 +92,27 @@ def check(binary, media, arcade, size, work, slowdown=False):
                 return
             keyboard(ESC, *([DOWN] * 8), ENTER)
             capture('hud-first')
+            if stock:
+                # No other item owns top/right until the prompt is turned off.
+                keyboard(*([DOWN]*10), RIGHT)
+                present('credits_position', 'off')
+                keyboard(RIGHT)
+                present('credits_position', 'top-center')
+                keyboard(DOWN, RIGHT)
+                present('p2_prompt_position', 'off')
+                keyboard(UP, UP, UP, UP, UP, UP, UP, UP, UP)
+                # Independently move Rank into newly available bottom centre.
+                keyboard(RIGHT)
+                present('rank_hud_location', 'bottom-right')
+                keyboard(RIGHT)
+                present('rank_hud_location', 'bottom-center')
+                keyboard(RIGHT)
+                present('rank_hud_location', 'top-right')
+                capture('stock-hud-new-choices')
+                assert game.poll() is None
+                print(f'{binary.name}: Credits Off and moved, P2 Off, shared native bottom-centre/top-right through actual Esc menu')
+                return
+
             keyboard(RIGHT)
             present('rank_hud', 'graph')
             keyboard(DOWN, RIGHT)
@@ -151,8 +172,9 @@ if __name__ == '__main__':
     parser.add_argument('--size', default='1920x1080')
     parser.add_argument('--out', type=Path)
     parser.add_argument('--slowdown', action='store_true')
+    parser.add_argument('--stock', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='terra-hud-sections-') as temp:
         work = args.out.resolve() if args.out else Path(temp)
         work.mkdir(exist_ok=True, parents=True)
-        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work, args.slowdown)
+        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work, args.slowdown, args.stock)

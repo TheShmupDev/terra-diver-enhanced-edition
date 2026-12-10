@@ -31,13 +31,13 @@ inline constexpr Display display_from_setting(std::string_view value) {
     return default_display;
 }
 
-enum Location { BottomLeft, BottomRight, TopCenter };
-inline constexpr const char* locations[] = {"bottom-left", "bottom-right", "top-center"};
-inline constexpr const char* location_names[] = {"Bottom left", "Bottom right", "Top center"};
+enum Location { BottomLeft, BottomRight, TopCenter, BottomCenter, TopRight };
+inline constexpr const char* locations[] = {"bottom-left", "bottom-right", "top-center", "bottom-center", "top-right"};
+inline constexpr const char* location_names[] = {"Bottom left", "Bottom right", "Top center", "Bottom center", "Top right"};
 
 inline constexpr Location from_setting(std::string_view value) {
-    if (value == locations[BottomRight]) return BottomRight;
-    if (value == locations[TopCenter]) return TopCenter;
+    for (unsigned i = 0; i < sizeof locations / sizeof locations[0]; ++i)
+        if (value == locations[i]) return Location(i);
     return BottomLeft;
 }
 } // namespace terra_rank

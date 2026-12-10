@@ -10,9 +10,7 @@ inline constexpr auto& values = terra_extend::position_values;
 inline constexpr auto& names = terra_extend::position_names;
 
 inline constexpr Position configured(std::string_view value) {
-    for (int i = 0; i < 4; ++i)
-        if (value == values[i]) return Position(i);
-    return Position::Off;
+    return terra_extend::configured(value);
 }
 
 // Keep existing Rank/Extend precedence. A conflicting imported FPS slot

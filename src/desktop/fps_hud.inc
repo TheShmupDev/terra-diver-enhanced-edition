@@ -26,7 +26,8 @@ static void draw_fps(terra_native_overlay::Raster& raster, int width, int height
     char text[18];
     const int length = std::snprintf(text, sizeof text, "FPS %u", fps_rate.rate);
     if (length <= 0 || size_t(length) >= sizeof text) return;
-    const auto [left, top] = terra_hud::extend_origin(position, w, h, length * 8);
+    const auto [left, top] = terra_hud::extend_origin(position, w, h, length * 8,
+        hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
     if (left < 0 || top < 0 || left + length * 8 > w || top + 8 > h) return;
     for (int i = 0; i < length; ++i) {
         const auto* tile = g_vdp2_vram + 0x74000 + unsigned(text[i]) * 32;

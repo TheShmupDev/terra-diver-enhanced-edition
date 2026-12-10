@@ -90,6 +90,8 @@ void Wizard::load_choices() {
     next_extend_edited = false;
     refresh_next_extend_choice();
     fps_position = terra_fps::configured(preferences.get("display", terra_fps::key, ""));
+    credits_position = terra_extend::configured(preferences.get("display", terra_hud::credits_key, ""), terra_hud::default_credits);
+    player2_prompt_position = terra_hud::p2_position(preferences.get("display", terra_hud::p2_key, ""));
     auto percent = [&](const char* key, int fallback) {
         const auto value = preferences.get("audio", key, "");
         int level;
@@ -260,6 +262,10 @@ bool Wizard::save_options() {
         }
         if (terra_fps::configured(preferences.get("display", terra_fps::key, "")) != fps_position)
             set(terra_fps::key, terra_fps::values[int(fps_position)]);
+        if (terra_extend::configured(preferences.get("display", terra_hud::credits_key, ""), terra_hud::default_credits) != credits_position)
+            set(terra_hud::credits_key, terra_extend::position_values[int(credits_position)]);
+        if (terra_hud::p2_position(preferences.get("display", terra_hud::p2_key, "")) != player2_prompt_position)
+            set(terra_hud::p2_key, terra_extend::position_values[int(player2_prompt_position)]);
         if (!edited) return true;
         try {
             updated.save();

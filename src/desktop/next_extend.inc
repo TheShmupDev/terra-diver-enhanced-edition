@@ -14,7 +14,7 @@ static void restore_next_extend(Frame& picture) {
 }
 
 static void paint_next_extend(Frame& picture) {
-    const auto position = terra_extend::effective_position(next_extend_position, rank_display, rank_location);
+    const auto position = hud_layout().visible(terra_hud::Item::Extend);
     if (position == terra_extend::Position::Off) return;
 #ifdef TERRA_STV
     constexpr bool arcade_mode = true;
@@ -33,7 +33,8 @@ static void paint_next_extend(Frame& picture) {
     const auto length = std::snprintf(label, sizeof label, "EXT %u", unsigned(threshold));
     const int sx = picture.w >= 640 ? 2 : 1, sy = picture.h >= 384 ? 2 : 1;
     if (length <= 0 || size_t(length) >= sizeof label) return;
-    const auto [left, top] = terra_hud::extend_origin(position, picture.w / sx, picture.h / sy, length * 8);
+    const auto [left, top] = terra_hud::extend_origin(position, picture.w / sx, picture.h / sy, length * 8,
+        hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
     if (left < 0 || top < 0 || (left + length * 8) * sx > picture.w || (top + 8) * sy > picture.h) return;
     extend_pitch = length * 8 * sx;
     extend_rows = 8 * sy;

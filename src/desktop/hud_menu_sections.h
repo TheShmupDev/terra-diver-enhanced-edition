@@ -3,7 +3,7 @@
 #include <algorithm>
 
 namespace terra_hud_menu {
-enum class Section { None, Rank, NextExtend, FPS, Hitboxes, PointDisplay };
+enum class Section { None, Rank, NextExtend, FPS, Hitboxes, PointDisplay, Credits, Player2 };
 inline constexpr const char* label(Section section) {
     switch (section) {
     case Section::Rank: return "Rank";
@@ -11,6 +11,8 @@ inline constexpr const char* label(Section section) {
     case Section::FPS: return "FPS counter";
     case Section::Hitboxes: return "Hitboxes";
     case Section::PointDisplay: return "Point Display";
+    case Section::Credits: return "Credits";
+    case Section::Player2: return "Player 2";
     default: return "";
     }
 }

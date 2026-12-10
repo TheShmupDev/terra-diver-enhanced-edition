@@ -130,86 +130,92 @@ void Wizard::graphics_page() {
 }
 
 void Wizard::hud_page() {
-    using terra_extend::Position;
-    using terra_extend::slot_blocked;
-    const auto* move_extend = tr("This spot is used by Next Extend. Move it or choose another Rank position.",
-                                 "次のエクステンドが使用中です。別の位置を選んでください。");
+    using terra_hud::Item;
+    using terra_hud::Position;
+    const auto* conflict = tr("Another HUD item uses this position.", "別のHUD表示がこの位置を使用中です。");
+    const auto layout = [&] {
+        return terra_hud::Layout{credits_position,
+            terra_hud::rank_position(terra_rank::Display(rank),terra_rank::Location(rank_location)),
+            next_extend_position,fps_position,player2_prompt_position,false};
+    };
+    const char* all_positions[] = {tr("Off","オフ"),tr("Top centre","上中央"),
+        tr("Bottom left","左下"),tr("Bottom right","右下"),tr("Bottom centre","下中央"),tr("Top right","右上")};
+    auto position_row = [&](Item item, Position& position, const char* help) {
+        bool usable[terra_extend::position_count]{};
+        for (int i=0; i<terra_extend::position_count; ++i)
+            usable[i] = !layout().blocked(item,Position(i));
+        const bool hidden = !usable[int(position)];
+        int value = hidden ? -1 : int(position);
+        if (terra_menu::option_row(tr("Position","位置"), value, all_positions, help, usable, conflict)) {
+            position = Position(value);
+            return true;
+        }
+        if (hidden) body_text(item==Item::Fps ?
+            tr("FPS counter is hidden. Its saved position is in use.","位置が重なっているため、FPSは非表示です。") :
+            tr("Hidden because its saved position is in use.", "保存した位置が使用中のため非表示です。"),muted);
+        return false;
+    };
 
     ImGui::SeparatorText(tr("Rank", "ランク"));
     ImGui::PushID("rank-section");
-    auto rank_display = terra_rank::Display(rank);
-    auto rank_position = terra_rank::Location(rank_location);
-    auto effective_fps = [&] { return terra_fps::visible(fps_position, rank_display, rank_position, next_extend_position); };
-    const auto* move_fps = tr("This spot is used by the FPS counter.", "FPS表示が使用中です。");
-    const bool rank_fps_blocked = slot_blocked(effective_fps(), terra_rank::Display::Number, rank_position);
-    const auto display_blocked = slot_blocked(next_extend_position, terra_rank::Display::Number, rank_position) || rank_fps_blocked;
-    // An imported conflict can leave Rank active (the game hides Extend).
-    // Leave the current Rank selection bright as a no-op; block new conflicts.
-    const bool can_display[] = {true, !display_blocked || rank_display == terra_rank::Display::Number,
-        !display_blocked || rank_display == terra_rank::Display::Graph, !display_blocked || rank_display == terra_rank::Display::Both};
-    const char* displays[] = {tr("Off", "オフ"), tr("Number", "数値"), tr("Graph", "グラフ"), tr("Both", "両方")};
-    if (terra_menu::option_row(tr("Display", "表示"), rank, displays,
-                              tr("Shows Rank as a number, a graph, or both.", "ランクを数値、グラフ、または両方で表示します。"), can_display, rank_fps_blocked ? move_fps : move_extend)) {
-        rank_display = terra_rank::Display(rank);
-        refresh_next_extend_choice();
-    }
-    const char* units[] = {tr("Absolute", "実数"), tr("Percentage", "割合")};
-    terra_menu::option_row(tr("Units", "単位"), rank_units, units,
-                           tr("Absolute shows 0–255. Percentage scales it to 0–100. The game's difficulty is unchanged.",
-                              "実数は0〜255、割合は0〜100で表示します。難易度は変わりません。"));
-    const char* positions[] = {tr("Bottom left", "左下"), tr("Bottom right", "右下"), tr("Top centre", "上中央")};
-    bool can_place_rank[3]{};
-    for (int i = 0; i < 3; ++i)
-        can_place_rank[i] = (!slot_blocked(next_extend_position, terra_rank::Display::Number, terra_rank::Location(i)) ||
-                             (i == rank_location && rank_display != terra_rank::Display::Off)) &&
-                            !slot_blocked(effective_fps(), rank_display, terra_rank::Location(i));
-    if (terra_menu::option_row(tr("Position", "位置"), rank_location, positions,
-                              tr("Place Rank inside the game picture.", "ゲーム画面の中でランクの位置を選びます。"), can_place_rank, tr("Next Extend or FPS uses that position.", "次のエクステンドまたはFPS表示が使用中です。"))) {
-        rank_position = terra_rank::Location(rank_location);
-        refresh_next_extend_choice();
-    }
+    const auto rank_display = terra_rank::Display(rank);
+    const auto rank_position = terra_rank::Location(rank_location);
+    const bool display_blocked = layout().blocked(Item::Rank,terra_hud::rank_position(terra_rank::Display::Number,rank_position));
+    const bool can_display[] = {true,
+        !display_blocked || rank_display == terra_rank::Display::Number,
+        !display_blocked || rank_display == terra_rank::Display::Graph,
+        !display_blocked || rank_display == terra_rank::Display::Both};
+    const char* displays[] = {tr("Off","オフ"),tr("Number","数値"),tr("Graph","グラフ"),tr("Both","両方")};
+    if (terra_menu::option_row(tr("Display","表示"),rank,displays,
+        tr("Shows Rank as a number, a graph, or both.","ランクを数値、グラフ、または両方で表示します。"),
+        can_display,conflict)) refresh_next_extend_choice();
+    const char* units[] = {tr("Absolute","実数"),tr("Percentage","割合")};
+    terra_menu::option_row(tr("Units","単位"),rank_units,units,
+        tr("Absolute shows 0–255. Percentage scales it to 0–100. The game's difficulty is unchanged.",
+           "実数は0〜255、割合は0〜100で表示します。難易度は変わりません。"));
+    const char* positions[] = {tr("Bottom left","左下"),tr("Bottom right","右下"),
+        tr("Top centre","上中央"),tr("Bottom centre","下中央"),tr("Top right","右上")};
+    bool rank_usable[std::size(positions)]{};
+    for (int i=0; i<int(std::size(positions)); ++i)
+        rank_usable[i] = !layout().blocked(Item::Rank,terra_hud::rank_position(
+            terra_rank::Display(rank),terra_rank::Location(i)));
+    if (terra_menu::option_row(tr("Position","位置"),rank_location,positions,
+        tr("Place Rank inside the game picture.","ゲーム画面の中でランクの位置を選びます。"),
+        rank_usable,conflict)) refresh_next_extend_choice();
     ImGui::PopID();
 
     ImGui::Spacing();
-    ImGui::SeparatorText(tr("Next Extend", "次のエクステンド"));
+    ImGui::SeparatorText(tr("Next Extend","次のエクステンド"));
     ImGui::PushID("extend-section");
-    const char* extend_positions[] = {tr("Off", "オフ"), tr("Top centre", "上中央"), tr("Bottom left", "左下"), tr("Bottom right", "右下")};
-    bool can_place_extend[4]{};
-    for (int i = 0; i < 4; ++i)
-        can_place_extend[i] = !slot_blocked(Position(i), rank_display, rank_position) &&
-            (Position(i) == Position::Off || Position(i) != effective_fps());
-    const bool existing_conflict = !can_place_extend[int(next_extend_position)];
-    // Legacy/imported profiles can contain a conflict: match the game's rendered
-    // fallback without capturing a new preference until the player chooses one.
-    int extend = existing_conflict ? -1 : int(next_extend_position);
-    if (terra_menu::option_row(tr("Position", "位置"), extend, extend_positions,
-                               tr("Shows the score needed for the next extra life. Off hides it.",
-                                  "次のエクステンドに必要な得点を表示します。オフで非表示にします。"),
-                               can_place_extend, tr("Rank or FPS uses that position.", "ランクまたはFPS表示が使用中です。"))) {
-        next_extend_position = Position(extend);
-        next_extend_edited = true;
-    } else if (existing_conflict) {
-        body_text(tr("Next Extend is hidden. Its saved position is used by Rank.",
-                     "ランク表示と位置が重なっているため、次のエクステンドは非表示です。"), muted);
-    }
+    if (position_row(Item::Extend,next_extend_position,
+        tr("Shows the score needed for the next extra life. Off hides it.",
+           "次のエクステンドに必要な得点を表示します。オフで非表示にします。"))) next_extend_edited = true;
     ImGui::PopID();
 
     ImGui::Spacing();
-    ImGui::SeparatorText(tr("FPS counter", "FPS表示"));
+    ImGui::SeparatorText(tr("FPS counter","FPS表示"));
     ImGui::PushID("fps-section");
-    bool can_place_fps[4]{};
-    for (int i = 0; i < 4; ++i)
-        can_place_fps[i] = !terra_fps::occupied(Position(i), rank_display, rank_position, next_extend_position);
-    const bool fps_hidden = !can_place_fps[int(fps_position)];
-    int fps = fps_hidden ? -1 : int(fps_position);
-    if (terra_menu::option_row(tr("Position", "位置"), fps, extend_positions,
-                              tr("Game updates per second, not the display refresh rate.",
-                                 "ゲーム内の毎秒の更新回数を表示します。"),
-                              can_place_fps, tr("Rank or Next Extend uses that position.",
-                                                "ランクまたは次のエクステンドが使用中です。")))
-        fps_position = Position(fps);
-    else if (fps_hidden)
-        body_text(tr("FPS counter is hidden. Its saved position is in use.", "位置が重なっているため、FPSは非表示です。"), muted);
+    position_row(Item::Fps,fps_position,tr("Game updates per second, not the display refresh rate.",
+                                          "ゲーム内の毎秒の更新回数を表示します。"));
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Credits","クレジット"));
+    ImGui::PushID("credits-section");
+    position_row(Item::Credits,credits_position,
+        tr("Move or hide the original credit count during play.","プレイ中のクレジット表示を移動・非表示にします。"));
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(tr("Player 2 prompt","2Pの案内"));
+    ImGui::PushID("p2-prompt-section");
+    const char* prompt_positions[] = {tr("Top right","右上"),tr("Off","オフ")};
+    const bool prompt_usable[] = {!layout().prompt_blocked(),true};
+    int prompt = player2_prompt_position == Position::Off;
+    if (terra_menu::option_row(tr("Position","位置"),prompt,prompt_positions,
+        tr("Set the flashing Player 2 prompt. This does not change joining or scores.",
+           "2Pの案内表示です。参加やスコアには影響しません。"), prompt_usable,conflict))
+        player2_prompt_position = prompt ? Position::Off : Position::TopRight;
     ImGui::PopID();
 
     ImGui::Spacing();
