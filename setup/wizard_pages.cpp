@@ -287,7 +287,7 @@ void Wizard::sound_page() {
         body_text(feedback, muted);
 }
 
-// Keep this one segmented style and activation model for both Play settings.
+// Shared by the Play toggles and Game difficulty selector.
 static bool play_segment(const char* label, ImVec2 size, bool selected, bool reference = false) {
     if (selected) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
     const bool clicked = ImGui::Button(label, size);
@@ -306,12 +306,13 @@ void Wizard::ready_page() {
     sync_play_edition();
     if (!play_edition) return;
 
+    const bool compact = ImGui::GetMainViewport()->WorkSize.y < 520.f;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float half = (ImGui::GetContentRegionAvail().x - gap) * .5f;
     auto edition_button = [&](Game edition, const char* label) {
         const bool active = *play_edition == edition;
         if (active) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
-        if (ImGui::Button(label, {half, 44})) {
+        if (ImGui::Button(label, {half, compact ? 38.f : 44.f})) {
             play_edition = edition;
             play_edition_chosen = true;
         }
@@ -328,122 +329,78 @@ void Wizard::ready_page() {
     const bool arcade = *play_edition == Game::Arcade;
     const bool installed = arcade ? has_arcade : has_saturn;
     constexpr float segment_gap = 4.f;
-    ImGui::Spacing();
-    const auto key = terra_difficulty::key(arcade);
-    const unsigned level = terra_difficulty::configured(preferences.get("game", key, ""), arcade);
-    const unsigned reference = terra_difficulty::application_default(arcade);
-    ImGui::TextUnformatted(arcade ? tr("Difficulty · Arcade (ST-V)", "難易度：アーケード版")
-                                 : tr("Difficulty · Sega Saturn", "難易度：セガサターン版"));
-    ImGui::SameLine(0, 16.f);
-    ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
-                                           : tr("5 · Default (Arcade equivalent)", "5：標準（アーケードの標準に相当）"));
-    const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
-                  segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);
-    for (unsigned i = 1; i <= terra_difficulty::count; ++i) {
-        if (i > 1) ImGui::SameLine(0, segment_gap);
-        if (play_segment(terra_difficulty::compact_names[i-1], {cell, 38.f}, level == i, i == reference) && i != level)
-            save_preference("game", key, terra_difficulty::compact_names[i-1]);
-    }
-
-    const auto* original = tr("Original", "オリジナル");
-    const auto* fixed = tr("Fixed", "修正版");
-    const float score_width = std::max(ImGui::CalcTextSize(original).x, ImGui::CalcTextSize(fixed).x) + 24.f;
-    ImGui::Spacing();
-    ImGui::AlignTextToFramePadding();
+    if (!compact) ImGui::Spacing();
+    // Match each pair to the edition column above it.
+    const ImVec2 choice{(half - segment_gap) * .5f, compact ? 34.f : 38.f};
+    const float scoring_x = ImGui::GetCursorPosX() + half + gap;
     ImGui::TextUnformatted(tr(terra_speed_setting::label, terra_speed_setting::label_ja));
-    ImGui::SameLine(0, 16.f);
-    const auto* slowdown_original = tr(terra_speed_setting::names[0], terra_speed_setting::names_ja[0]);
-    const auto* slowdown_none = tr(terra_speed_setting::names[1], terra_speed_setting::names_ja[1]);
-    const ImVec2 slowdown_button{std::max(score_width, ImGui::CalcTextSize(slowdown_none).x + 24.f), 38.f};
+    ImGui::SameLine(scoring_x);
+    ImGui::TextUnformatted(tr(terra_scoring::label, terra_scoring::label_ja));
     const bool no_slowdown = terra_speed_setting::from_settings(
         preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
         preferences.get("game", "enhanced_no_slowdown", ""));
-    ImGui::PushID("play-slowdown");
-    const auto original_control = std::string(slowdown_original) + "##slowdown";
-    if (play_segment(original_control.c_str(), slowdown_button, !no_slowdown) && no_slowdown)
+    const auto original_speed = std::string(tr(terra_speed_setting::names[0], terra_speed_setting::names_ja[0])) + "##slowdown";
+    if (play_segment(original_speed.c_str(), choice, !no_slowdown) && no_slowdown)
         save_preference("game", terra_speed_setting::key, "false");
     ImGui::SameLine(0, segment_gap);
-    if (play_segment(slowdown_none, slowdown_button, no_slowdown) && !no_slowdown)
+    if (play_segment(tr(terra_speed_setting::names[1], terra_speed_setting::names_ja[1]), choice, no_slowdown) && !no_slowdown)
         save_preference("game", terra_speed_setting::key, "true");
-    ImGui::PopID();
-    ImGui::Spacing();
-    ImGui::AlignTextToFramePadding();
-    const auto* scoring_label = tr(terra_scoring::label, terra_scoring::label_ja);
-    ImGui::TextUnformatted(scoring_label);
-    ImGui::SameLine(0, 16.f);
+    ImGui::SameLine(scoring_x);
     const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
         preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
         preferences.get("game", "enhanced_bomb_stock", ""));
-    const bool fixes = scoring.fixed;
-    if (play_segment(original, {score_width, 38.f}, !fixes) && fixes)
+    if (play_segment(tr("Original", "オリジナル"), choice, !scoring.fixed) && scoring.fixed)
         save_preference("game", terra_scoring::key, "false");
+    item_tooltip(tr("Uses the released Arcade and Saturn scoring rules.", "発売時のアーケード版・サターン版の得点ルールを使用します。"));
     ImGui::SameLine(0, segment_gap);
-    if (play_segment(fixed, {score_width, 38.f}, fixes) && !fixes)
+    if (play_segment(tr("Fixed", "修正版"), choice, scoring.fixed) && !scoring.fixed)
         save_preference("game", terra_scoring::key, "true");
-    constexpr float play_detail_size = 14.f;
-    ImGui::PushFont(nullptr, play_detail_size);
-    body_text(tr("Original keeps released Arcade/Saturn rules. Fixed restores intended bomb scoring.",
-                 "オリジナルは発売時のアーケード/サターンのルールです。修正版は本来のボムの得点に直します。"), muted);
-    body_text(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
-                 "抜けていたボムボーナスが入り、1回の上限は32,000点です。ボムを8個以上持てます。"), muted);
+    item_tooltip(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
+                    "抜けていたボムボーナスが入り、1回の上限は32,000点です。ボムを8個以上持てます。"));
     if (scoring.legacy_partial)
         body_text(tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
                      "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。"), muted);
-    ImGui::PopFont();
 
-    ImGui::Dummy({0.f, 12.f});
+    if (!compact) ImGui::Dummy({0.f, 12.f});
     if (installed) {
         const bool go = terra_launcher::play_button(
             arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
-                   : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, 52});
-        const auto pilot = preferences.leaderboard_name();
-        const auto prefix = pilot.empty() ? std::string(tr("(No pilot set up, ", "（パイロット未設定、"))
-            : std::string(tr("(Pilot: ", "（パイロット：")) + pilot + tr(", ", "、");
-        const auto* link = tr("Change pilot", "変更する");
-        const auto* suffix = tr(")", "）");
-        ImGui::PushFont(nullptr, 16.f);
-        const float available = ImGui::GetContentRegionAvail().x;
-        const float link_width = ImGui::CalcTextSize(link).x + ImGui::CalcTextSize(suffix).x;
-        const float line_width = ImGui::CalcTextSize(prefix.c_str()).x + link_width;
-        const auto centre = [&](float width) {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (available - width) * .5f));
-        };
-        if (line_width <= available) {
-            centre(line_width);
-            ImGui::TextColored(muted, "%s", prefix.c_str());
-            ImGui::SameLine(0.f, 0.f);
-        } else {
-            body_text(prefix, muted);
-            centre(link_width);
-        }
-        ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
-        const bool open_pilot = ImGui::TextLink(link);
-        ImGui::PopStyleColor();
-        ImGui::SameLine(0.f, 0.f);
-        ImGui::TextColored(muted, "%s", suffix);
-        ImGui::PopFont();
-        ImGui::PushFont(nullptr, play_detail_size);
-        const auto* share = sharing_scores()
-            ? tr("Share scores and replays: On", "スコアとリプレイの公開：オン")
-            : tr("Share scores and replays: Off", "スコアとリプレイの公開：オフ");
-        centre(ImGui::CalcTextSize(share).x);
-        body_text(share, muted);
-        ImGui::PopFont();
+                   : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, compact ? 40.f : 52.f});
         if (go) launch(*play_edition, false);
-        else if (open_pilot) show_page(Page::Pilot);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")
                          : tr("Saturn files haven't been added yet.", "サターン版のデータは未登録です。"), muted);
         if (button(arcade ? tr("Set up Arcade", "アーケード版を準備") : tr("Set up Sega Saturn", "セガサターン版を準備"),
-                   false, {-1, 46})) {
+                   false, {-1, compact ? 40.f : 46.f})) {
             show_page(Page::Files);
             focus_file_edition = play_edition;
         }
     }
-
 }
 
 void Wizard::game_settings_page() {
+    if (play_edition) {
+        const bool arcade = *play_edition == Game::Arcade;
+        constexpr float segment_gap = 4.f;
+        const auto key = terra_difficulty::key(arcade);
+        const unsigned level = terra_difficulty::configured(preferences.get("game", key, ""), arcade);
+        const unsigned reference = terra_difficulty::application_default(arcade);
+        ImGui::TextUnformatted(arcade ? tr("Difficulty · Arcade (ST-V)", "難易度：アーケード版")
+                                     : tr("Difficulty · Sega Saturn", "難易度：セガサターン版"));
+        ImGui::SameLine(0, 16.f);
+        ImGui::TextColored(muted, "%s", arcade ? tr("4 · Arcade default", "4：アーケードの標準")
+                                               : tr("5 · Default (Arcade equivalent)", "5：標準（アーケードの標準に相当）"));
+        const float cell = std::min(62.f, (ImGui::GetContentRegionAvail().x -
+                      segment_gap * (terra_difficulty::count - 1)) / terra_difficulty::count);
+        for (unsigned i = 1; i <= terra_difficulty::count; ++i) {
+            if (i > 1) ImGui::SameLine(0, segment_gap);
+            if (play_segment(terra_difficulty::compact_names[i-1], {cell, 38.f}, level == i, i == reference) && i != level)
+                save_preference("game", key, terra_difficulty::compact_names[i-1]);
+        }
+        ImGui::Spacing();
+        ImGui::Separator();
+    }
+
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
     if (terra_menu::option_row(tr("In-game language", "ゲーム内の言語"), language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);

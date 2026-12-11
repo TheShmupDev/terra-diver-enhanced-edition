@@ -689,11 +689,11 @@ int main(int argc,char** argv) {
             profile.has_arcade = profile.has_saturn = true;
             profile.show_page(Page::Ready);
             setup_fixture(profile, jp);
+            req(!byname.count("1"), "Play leaves difficulty to Game");
             click(jp ? "ゲーム" : "Game");
-            req(profile.page == Page::GameSettings && !byname.count("1"), "Game has no duplicate difficulty controls");
+            req(profile.page == Page::GameSettings && byname.count("1"), "Game has the difficulty controls");
             req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
                 "Game no longer shows the launcher slowdown setting");
-            click(jp ? "プレイ" : "Play");
             auto level_saved = [&](const char* key) { return Preferences(ini).get("game", key, ""); };
             req(level_saved("arcade_difficulty").empty() && level_saved("saturn_difficulty").empty(),
                 "Opening Game preserves both native difficulty defaults");
@@ -714,9 +714,10 @@ int main(int argc,char** argv) {
             req(level_saved("saturn_difficulty") == "6" && level_saved("arcade_difficulty") == "7",
                 "Gamepad can change Saturn difficulty without affecting Arcade");
             click("##quick-edition"); click(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)");
-            req(profile.page == Page::Ready && byname.count("1"), "Play contains the edition-aware Difficulty row");
-            req(target(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)",0).y < target("1",0).y,
-                "Difficulty follows the edition control");
+            req(profile.page == Page::GameSettings && byname.count("1"), "Game follows the selected edition");
+            screenshot(jp ? "difficulty-game-ja" : "difficulty-game-en");
+            click(jp ? "プレイ" : "Play");
+            req(!byname.count("1"), "Play has no duplicate difficulty controls");
             if (difficulty_only) { shown = &wizard; wait(); continue; }
             const auto rows = logged_text();
             const auto* original = jp ? "オリジナル" : "Original";
@@ -724,9 +725,11 @@ int main(int argc,char** argv) {
             const auto* launch = jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)";
             const std::string slowdown_control = std::string(original)+"##slowdown";
             const auto scoring_original = target(original,0), slowdown_original = target(slowdown_control,0);
-            req(target("1",0).y < slowdown_original.y && slowdown_original.y < scoring_original.y &&
+            screenshot(jp ? "play-options-ja" : "play-options-en");
+            req(target(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)",0).y < slowdown_original.y &&
+                slowdown_original.y == scoring_original.y && target(none,0).x < scoring_original.x &&
                 scoring_original.y < target(launch,0).y && slowdown_original.y == target(none,0).y,
-                "Play shows Edition, Difficulty, Slowdown, Bomb scoring, then Launch");
+                "Slowdown and bomb scoring share a row between edition and launch");
             req(boxes.at(byname.at(original)[0]).GetHeight() == boxes.at(byname.at(slowdown_control)[0]).GetHeight(),
                 "Slowdown and scoring controls use identical button heights");
             req(rows.find(jp ? "処理落ち" : "Slowdown") != std::string::npos &&
@@ -742,6 +745,24 @@ int main(int argc,char** argv) {
             req(Preferences(ini).get("game", "scoring_fixes", "").empty(),
                 "The second Original button cannot change bomb scoring");
             if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
+
+            if (jp) req(profile.save_score_choice(false, "WWWWWWWWWWWWWWWWWWWW"), "Set a maximum-width pilot name");
+            wait();
+            auto* content = content_window();
+            const auto* link = jp ? "変更する" : "Change pilot";
+            const auto footer_link = boxes.at(byname.at(link).front());
+            const auto launch_box = boxes.at(byname.at(launch).front());
+            req(content->InnerRect.Contains(launch_box), "Full launch button is visible without scrolling");
+            req(footer_link.Min.y > content->InnerRect.Max.y && footer_link.Max.y < io.DisplaySize.y &&
+                footer_link.Max.x > content->InnerRect.Max.x - 30.f && footer_link.Max.x <= io.DisplaySize.x,
+                "Pilot link is visible below the Play divider at the right edge");
+            screenshot(jp ? "play-footer-ja" : "play-footer-en");
+            focus_in(link, ImGui::FindWindowByName("###setup"));
+            press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
+            req(profile.page == Page::Pilot && profile.return_page == Page::Ready, "Footer link opens the pilot editor from Play");
+            if (io.WantTextInput) press(ImGuiKey_Escape);
+            press(jp ? ImGuiKey_GamepadFaceRight : ImGuiKey_Escape);
+            req(profile.page == Page::Ready, "Pilot editor returns to Play");
         }
         std::cout << "PASS bilingual edition-specific Difficulty choices, defaults, and keyboard/controller.\n";
         if (!difficulty_only)
@@ -1496,7 +1517,7 @@ int main(int argc,char** argv) {
         req(play_on.find("Chosen Pilot")!=std::string::npos &&
             play_on.find("スコアとリプレイの公開：オン")!=std::string::npos,
             "Play shows the real pilot and verified sharing On in Japanese");
-        scroll_to("変更する");click("変更する");
+        click("変更する");
         req(native.page==Page::Pilot,"Play's change link goes straight to Pilot");
         click(share_ja);
         req(native.pilot_linked() && !read_flags(native),"Turning sharing off does not unlink a verified pilot");
@@ -1638,7 +1659,7 @@ int main(int argc,char** argv) {
             play_off.find("Share scores and replays: Off")!=std::string::npos,
             "English Play shows no pilot and sharing Off; the draft is never shown as a name");
         const auto before_change=transport_calls.load();
-        scroll_to("Change pilot");click("Change pilot");
+        click("Change pilot");
         req(wizard.page==Page::Pilot && transport_calls==before_change,
             "English Play links directly to Pilot without opening a browser or account");
         wizard.has_arcade=false;wait();
@@ -2195,7 +2216,8 @@ int main(int argc,char** argv) {
             wizard.launcher_japanese=jp;wait();
             check_quick_position(jp);
             no_banner();
-            eight_levels();
+            click(jp ? "ゲーム" : "Game");eight_levels();
+            click(jp ? "プレイ" : "Play");
             screenshot(jp ? "compact-play-ja" : "compact-play-en");
             ImGuiWindow* content=nullptr;
             for (auto* w : GImGui->Windows)
@@ -2210,14 +2232,15 @@ int main(int argc,char** argv) {
                 "Compact Play scrolling reaches the Launch action");
             const char* pilot_action=jp ? "変更する" : "Change pilot";
             const auto link=target(pilot_action,0);
-            req(link.y>launch.y && link.y<content->InnerRect.Max.y && std::abs(link.x-launch.x)<120,
-                "Compact contextual pilot link is reachable below the centred Launch button");
+            req(link.y > content->InnerRect.Max.y && link.y < GImGui->IO.DisplaySize.y && link.x > launch.x,
+                "Compact pilot link is visible at bottom right outside the scrolling content");
             screenshot(jp ? "compact-play-bottom-ja" : "compact-play-bottom-en");
             const auto before=transport_calls.load();
-            focus_in(pilot_action,content);
+            focus_in(pilot_action,ImGui::FindWindowByName("###setup"));
             press(jp ? ImGuiKey_GamepadFaceDown : ImGuiKey_Enter);
             req(wizard.page==setup::Page::Pilot && transport_calls==before,
                 "Compact keyboard/controller pilot link navigates without touching the account");
+            if (io.WantTextInput) press(ImGuiKey_Escape); // Leave the newly focused pilot-name editor first.
             press(jp ? ImGuiKey_GamepadFaceRight : ImGuiKey_Escape);
             req(wizard.page==setup::Page::Ready,"Compact Pilot respects keyboard/controller Back");
             click(jp ? "ファイル" : "Files");
@@ -2303,14 +2326,14 @@ int main(int argc,char** argv) {
     req(GImGui->NavId==byname.at("Choose Saturn disc folder").front(),"Must focus selected missing edition");
     click("Play");req(wizard.play_edition==setup::Game::Saturn,"Selection survives Files to Play");
     wizard.has_saturn=true;wait();
-    click("Game");req(!byname.count("1"), "Game has no duplicate difficulty");
-    click("Play");eight_levels();
+    req(!byname.count("1"), "Play has no duplicate difficulty");
+    click("Game");eight_levels();
     req(logged_text().find("5 · Default (Arcade equivalent)") != std::string::npos, "Saturn equivalence is visible");
     click("5");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","").empty(),"Unconfigured five needs no preference write");
     click("4");click("5");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Explicit Saturn value persisted");
-    click("Arcade (ST-V)");eight_levels();click("6");
+    click("##quick-edition");click("Arcade (ST-V)");eight_levels();click("6");
     press(ImGuiKey_RightArrow);press(ImGuiKey_Enter);
     req(setup::Preferences(path/"settings.ini").get("game","arcade_difficulty","")=="7","Arcade difficulty persisted");
     req(setup::Preferences(path/"settings.ini").get("game","saturn_difficulty","")=="5","Arcade must not alter Saturn");
@@ -2331,16 +2354,11 @@ int main(int argc,char** argv) {
         const auto& button=boxes.at(byname.at(launch).front());
         const auto title=drawn_text.find(wizard.launcher_japanese
             ? "ボムの得点バグ" : "Bomb scoring bugs");
-        const auto context=drawn_text.find(wizard.launcher_japanese
-            ? "発売時のアーケード/サターンのルール" : "released Arcade/Saturn rules");
-        const auto detail=drawn_text.find(wizard.launcher_japanese
-            ? "抜けていたボムボーナスが入り、1回の上限は32,000点です。"
-            : "Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.");
-        req(title != std::string::npos && context != std::string::npos && detail != std::string::npos &&
-            title < context && context < detail,
-            "Bomb scoring bugs precedes the scoring rules and separate factual fix details");
-        req(byname.at(score).size()==1 && button.Min.y-check.Max.y >= 53 && button.Min.y-check.Max.y < 126,
-            "Both scoring descriptions retain breathing room before the selected launch action");
+        const auto& speed = boxes.at(byname.at(wizard.launcher_japanese ? "オリジナル##slowdown" : "Original##slowdown").front());
+        req(title != std::string::npos && speed.Min.y == check.Min.y && speed.Max.x < check.Min.x,
+            "Both labelled toggles share a row");
+        req(byname.at(score).size()==1 && button.Min.y > check.Max.y,
+            "Launch follows the two toggles");
     };
     auto pilot_caption=[&](const char* expected,const char* link) {
         log_controls=true;frame();log_controls=false;
@@ -2350,8 +2368,9 @@ int main(int argc,char** argv) {
             "Contextual Play shows the saved pilot status and exactly one in-app link");
         const auto& action=boxes.at(byname.at(link).front());
         const auto* content=content_window();
-        req(action.Min.x >= content->InnerRect.Min.x && action.Max.x <= content->InnerRect.Max.x,
-            "Pilot line stays within the contextual Play content");
+        req(action.Min.y > content->InnerRect.Max.y && action.Max.y < GImGui->IO.DisplaySize.y &&
+            action.Max.x > content->InnerRect.Max.x - 30 && action.Max.x <= GImGui->IO.DisplaySize.x,
+            "Pilot link sits below the divider at the right edge of the Play footer");
     };
     pilot_caption("(No pilot set up, ","Change pilot");
     std::copy_n("Uncommitted draft",18,wizard.pilot_name_draft);
@@ -2467,7 +2486,7 @@ int main(int argc,char** argv) {
     screenshot("play-arcade-ja");
     fixture_existing_pilot(wizard,"Linked Pilot");
     pilot_caption("（パイロット：Linked Pilot、","変更する");
-    focus_in("変更する",content_window());
+    focus_in("変更する",ImGui::FindWindowByName("###setup"));
     press(ImGuiKey_GamepadFaceDown);
     req(wizard.page==setup::Page::Pilot && transport_calls==before_link,
         "Controller activates Change pilot without network or changes to identity");

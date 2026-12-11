@@ -136,6 +136,22 @@ void Wizard::update_controls(bool other_work) {
     }
 }
 
+std::string Wizard::navigation_hint(bool busy) const {
+    if (capturing_control()) return "Back / Select or Esc to cancel assignment";
+    const bool can_go_back = choosing_path || page != (has_arcade || has_saturn ? Page::Ready : Page::Files);
+    if (!pad_mode)
+        return can_go_back ? tr("Arrows to move    Enter to select    Esc to go back", "矢印キー：移動　Enter：決定　Esc：戻る")
+                           : tr("Arrows to move    Enter to select", "矢印キー：移動　Enter：決定");
+    std::string hint = "D-pad move";
+    if (!controllers.empty()) {
+        auto* pad = controllers.at(active_controller);
+        hint += "    " + friendly_pad(pad, SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_SOUTH)) + " select";
+        if (can_go_back) hint += "    " + friendly_pad(pad, SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_EAST)) + " back";
+    }
+    if (!choosing_path && !busy) hint += "    Shoulders for tabs";
+    return hint;
+}
+
 void Wizard::draw(SDL_Texture* logo) {
     const auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -322,8 +338,33 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::PopStyleVar(2);
     if (destination != page && save_options()) show_page(destination);
     if (!entry) ImGui::Separator();
+    const auto hint = navigation_hint(busy);
+    const bool show_pilot = !entry && page == Page::Ready && play_edition && can_play(*play_edition);
+    std::string pilot_prefix;
+    const char* pilot_link_label = tr("Change pilot", "変更する");
+    const char* pilot_suffix = tr(")", "）");
+    const char* share_label = nullptr;
+    const float footer_width = ImGui::GetContentRegionAvail().x;
+    float pilot_width = 0.f, share_width = 0.f, hint_width = footer_width;
+    float footer_height = ImGui::GetFrameHeightWithSpacing();
+    if (show_pilot) {
+        const auto pilot = preferences.leaderboard_name();
+        pilot_prefix = pilot.empty() ? tr("(No pilot set up, ", "（パイロット未設定、")
+            : std::string(tr("(Pilot: ", "（パイロット：")) + pilot + tr(", ", "、");
+        share_label = sharing_scores() ? tr("Share scores and replays: On", "スコアとリプレイの公開：オン")
+                                       : tr("Share scores and replays: Off", "スコアとリプレイの公開：オフ");
+        ImGui::PushFont(nullptr, 16.f);
+        pilot_width = ImGui::CalcTextSize(pilot_prefix.c_str()).x + ImGui::CalcTextSize(pilot_link_label).x +
+                      ImGui::CalcTextSize(pilot_suffix).x;
+        share_width = ImGui::CalcTextSize(share_label).x;
+        hint_width = std::max(1.f, footer_width - std::max(pilot_width, share_width) - gap);
+        const float hint_height = ImGui::CalcTextSize(hint.c_str(), nullptr, false, hint_width).y;
+        footer_height = std::max(hint_height, ImGui::GetTextLineHeightWithSpacing() + ImGui::GetTextLineHeight()) +
+                        2 * ImGui::GetStyle().ItemSpacing.y + 1.f;
+        ImGui::PopFont();
+    }
     ImGui::PushID(choosing_path ? 101 : static_cast<int>(page));
-    ImGui::BeginChild("content", {0, -ImGui::GetFrameHeightWithSpacing()}, ImGuiChildFlags_NavFlattened);
+    ImGui::BeginChild("content", {0, -footer_height}, ImGuiChildFlags_NavFlattened);
     if (focus_content) {
         ImGui::SetKeyboardFocusHere();
         ImGui::SetNavCursorVisible(true);
@@ -353,20 +394,30 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::Separator();
-    if (capturing_control())
-        body_text("Back / Select or Esc to cancel assignment", muted);
-    else if (pad_mode) {
-        std::string hint = "D-pad move";
-        if (!controllers.empty()) {
-            auto* pad = controllers.at(active_controller);
-            hint += "    " + friendly_pad(pad, SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_SOUTH)) + " select";
-            if (entry || (!first_setup && page != (playable ? Page::Ready : Page::Files)))
-                hint += "    " + friendly_pad(pad, SDL_GetGamepadStringForButton(SDL_GAMEPAD_BUTTON_EAST)) + " back";
-        }
-        if (!entry && !busy) hint += "    Shoulders for tabs";
+    if (show_pilot) {
+        ImGui::PushFont(nullptr, 16.f);
+        const float left = ImGui::GetCursorPosX();
+        const float top = ImGui::GetCursorPosY();
+        ImGui::PushTextWrapPos(left + hint_width);
+        ImGui::TextColored(muted, "%s", hint.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::SetCursorPos({left + footer_width - pilot_width, top});
+        ImGui::TextColored(muted, "%s", pilot_prefix.c_str());
+        ImGui::SameLine(0, 0);
+        ImGui::BeginDisabled(update.busy());
+        ImGui::PushStyleColor(ImGuiCol_TextLink, accent);
+        const bool open_pilot = ImGui::TextLink(pilot_link_label);
+        ImGui::PopStyleColor();
+        ImGui::EndDisabled();
+        ImGui::SameLine(0, 0);
+        ImGui::TextColored(muted, "%s", pilot_suffix);
+        ImGui::SetCursorPosX(left + footer_width - share_width);
+        ImGui::TextColored(muted, "%s", share_label);
+        ImGui::PopFont();
+        if (open_pilot) show_page(Page::Pilot);
+    } else {
         body_text(hint, muted);
-    } else body_text(entry || (!first_setup && page != (playable ? Page::Ready : Page::Files)) ?
-                     tr("Arrows to move    Enter to select    Esc to go back", "矢印キー：移動　Enter：決定　Esc：戻る") : tr("Arrows to move    Enter to select", "矢印キー：移動　Enter：決定"), muted);
+    }
     back_owned = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) || ImGui::GetIO().WantTextInput ||
                  ImGui::IsAnyItemActive() || capturing_control();
     ImGui::End();
