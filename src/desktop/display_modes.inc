@@ -290,6 +290,8 @@ static void setup_display_modes() {
     }
     if (!set_vsync(requested) && !set_vsync(0)) sat_note("Using renderer default VSync");
 #if defined(__APPLE__)
+    extern void terra_install_mac_escape(SDL_Window*);
+    terra_install_mac_escape(g_win);
     if (!std::strcmp(SDL_GetRendererName(g_ren), "metal")) {
         extern void terra_limit_metal_drawables(SDL_Renderer*);
         terra_limit_metal_drawables(g_ren);
