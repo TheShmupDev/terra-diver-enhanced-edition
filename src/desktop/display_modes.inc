@@ -1,5 +1,6 @@
 // Included in the SDL host so the pause menu and startup share the active state.
 #include "app_identity.h"
+#include "game_focus.h"
 #include "../replay.h"
 #include "../gameplay_speed.h"
 #include "../stv/enhanced.h"
@@ -302,4 +303,5 @@ static void setup_display_modes() {
         if (!reflex::set_mode(mode) && mode != reflex::Off && !reflex::set_mode(reflex::On))
             reflex::set_mode(reflex::Off);
     }
+    terra_focus::bring_forward(g_win);
 }

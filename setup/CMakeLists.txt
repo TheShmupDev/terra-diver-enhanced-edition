@@ -121,6 +121,13 @@ target_compile_definitions(terra_check_launcher_ui PRIVATE IMGUI_ENABLE_TEST_ENG
 target_include_directories(terra_check_launcher_ui PRIVATE
     "$<TARGET_PROPERTY:TerraDiverSetup,INCLUDE_DIRECTORIES>")
 target_link_libraries(terra_check_launcher_ui PRIVATE SDL3::SDL3 terra_disc miniz Threads::Threads)
+if(APPLE)
+    enable_language(OBJCXX)
+    foreach(target TerraDiverSetup terra_check_launcher_ui)
+        target_sources(${target} PRIVATE game_activation.mm)
+        target_link_libraries(${target} PRIVATE "-framework AppKit")
+    endforeach()
+endif()
 if(MSVC)
     target_compile_options(terra_check_launcher_ui PRIVATE /utf-8)
 endif()

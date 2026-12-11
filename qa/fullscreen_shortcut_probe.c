@@ -41,12 +41,18 @@ static const SDL_DisplayMode* get_mode(SDL_Window* window) {
     if (!allow_exclusive()) return SDL_GetWindowFullscreenMode(window);
     return exclusive ? &exclusive_mode : NULL;
 }
+static int display_mode(SDL_Window* window) {
+    return !(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN) ? 0 : get_mode(window) ? 2 : 1;
+}
+static bool bring_forward(SDL_Window* window) {
+    fprintf(stderr,"QA foreground %d\n",display_mode(window));
+    return SDL_RaiseWindow(window);
+}
 static bool present(SDL_Renderer* renderer) {
     SDL_Window* window=SDL_GetRenderWindow(renderer);
     int w,h;
     SDL_GetWindowSize(window,&w,&h);
-    const int mode=!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN) ? 0 :
-        get_mode(window) ? 2 : 1;
+    const int mode=display_mode(window);
     static int old_mode=-1,old_w,old_h;
     if (mode!=old_mode || w!=old_w || h!=old_h) {
         fprintf(stderr,"QA display %d %dx%d field=%llu\n",mode,w,h,(unsigned long long)fields());
@@ -56,7 +62,7 @@ static bool present(SDL_Renderer* renderer) {
 }
 __attribute__((used,section("__DATA,__interpose")))
 static const struct {const void* f;const void* orig;} hooks[]={
-    {poll,SDL_PollEvent},{present,SDL_RenderPresent},
+    {poll,SDL_PollEvent},{present,SDL_RenderPresent},{bring_forward,SDL_RaiseWindow},
     {closest,SDL_GetClosestFullscreenDisplayMode},{set_mode,SDL_SetWindowFullscreenMode},
     {get_mode,SDL_GetWindowFullscreenMode}
 };

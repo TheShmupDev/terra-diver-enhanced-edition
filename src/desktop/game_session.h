@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../session_action.h"
+#include "game_focus.h"
 #include "../replay.h"
 #include "../oubu_assets.h"
 #include "../stv/media_probe.h"
@@ -407,6 +408,7 @@ inline std::optional<int> supervise(int argc, char** argv, bool arcade, const fs
             std::fprintf(stderr, "Could not start Terra Diver: %s\n", SDL_GetError());
             return 2;
         }
+        terra_focus::allow_child(game);
         int status = 2;
         const bool finished = SDL_WaitProcess(game, true, &status);
         SDL_DestroyProcess(game);
