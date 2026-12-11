@@ -13,6 +13,7 @@
 #include "imgui_impl_sdlrenderer3.h"
 #include "inter_regular.h"
 #include "../desktop/app_identity.h"
+#include "../desktop/game_focus.h"
 #include "../desktop/edition_font.h"
 #include "../desktop/collection.h"
 
@@ -169,6 +170,9 @@ inline int arcade(const std::filesystem::path& folder, const std::vector<char*>&
     options.push_back(nullptr);
     SDL_Process* game = SDL_CreateProcess(options.data(), false);
     if (!game) { std::fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
+#ifdef _WIN32
+    terra_focus::allow_child(game);
+#endif
     int status = 2;
     SDL_WaitProcess(game, true, &status);
     SDL_DestroyProcess(game);

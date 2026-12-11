@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 
-ENTER, ESC, KP_ENTER = 40, 41, 88
+ENTER, ESC, UP, KP_ENTER = 40, 41, 82, 88
 
 
 def check(binary, media, arcade, work, initial, no_exclusive):
@@ -31,8 +31,11 @@ def check(binary, media, arcade, work, initial, no_exclusive):
            'DYLD_INSERT_LIBRARIES':str(probe)}
     if not no_exclusive: env['TERRA_QA_EXCLUSIVE']='1'
     with fifo.open('r+b',buffering=0) as pad, log.open('wb') as file:
+        # Pin the return command so the Switch Edition row is present regardless
+        # of which games are installed alongside the binary under test.
         game = subprocess.Popen([binary,*args,'--settings',settings,'--save','-',
-            '--clock','1997-01-28T12:00:00','--resume','3600','--out',work],
+            '--clock','1997-01-28T12:00:00','--resume','3600','--out',work,
+            '--return-game',binary,*args,'--settings',settings,'--save','-'],
             cwd=work,env=env,stderr=file,stdout=file)
 
         def command(code,k,mod=0): pad.write(bytes([ord(code),k,mod]))
@@ -40,6 +43,8 @@ def check(binary, media, arcade, work, initial, no_exclusive):
         def combo(k): command('d',k,1); command('u',k)
         def displays():
             return re.findall(r'QA display ([012]) (\d+x\d+) field=(\d+)',log.read_text(errors='replace'))
+        def foreground():
+            return re.findall(r'QA foreground ([012])',log.read_text(errors='replace'))
         def wait(predicate, description, seconds=12):
             until=time.monotonic()+seconds
             while not predicate():
@@ -50,6 +55,7 @@ def check(binary, media, arcade, work, initial, no_exclusive):
             wait(lambda: 'resumed at VBlank' in log.read_text(errors='replace')
                  and displays() and displays()[-1][0]==str(initial),'expected cold mode',75)
             original_geometry=displays()[-1][1]
+            assert foreground()==[str(initial)], 'expected one foreground request in the final startup mode'
             if not initial: assert original_geometry=='865x575'
             press(ESC); time.sleep(.2)
             if no_exclusive:
@@ -78,11 +84,17 @@ def check(binary, media, arcade, work, initial, no_exclusive):
             press(ESC)
             time.sleep(.3)
             assert settings.read_bytes()==original
+            assert foreground()==[str(initial)], 'normal mode changes or resume reclaimed focus'
+            for key in (ESC, UP, UP, UP, ENTER):  # Wrap past Quit and Switch Edition to Restart.
+                press(key)
+                time.sleep(.09)
+            wait(lambda: len(foreground())>=2, 'restart did not bring the new game window forward')
+            assert foreground()==[str(initial)]*2, 'restart must restore the saved mode before raising'
         finally:
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=10)
-    print(binary.name, f'initial mode {initial}: exclusive shortcut, prior mode/size and unchanged settings verified')
+    print(binary.name, f'initial mode {initial}: launch and restart focus, exclusive shortcut and saved settings verified')
 
 
 if __name__=='__main__':

@@ -4,6 +4,7 @@
 #include "oubu.h"
 #ifdef _WIN32
 #include "renderer_preference.h"
+#include "../src/desktop/game_focus.h"
 #endif
 #include <fstream>
 #include <vector>
@@ -14,6 +15,10 @@
 #include <stdexcept>
 
 namespace setup {
+#ifdef __APPLE__
+void yield_to_game(SDL_Process* game);
+#endif
+
 Paths setup_paths() {
     const char *base = SDL_GetBasePath();
     if (!base)
@@ -450,6 +455,11 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
             error_message = tr("Cannot start the game. Reinstall Terra Diver Enhanced Edition.", "ゲームを起動できません。Terra Diver Enhanced Edition を再インストールしてください。");
         return;
     }
+#ifdef _WIN32
+    terra_focus::allow_child(game_process);
+#elif defined(__APPLE__)
+    yield_to_game(game_process);
+#endif
     // Both Play buttons share this successful process handoff. The launcher
     // has no engine-ready signal; don't wait for a clean exit from a long session.
     int immediate_exit = 0;
