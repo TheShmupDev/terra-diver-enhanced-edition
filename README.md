@@ -81,7 +81,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
   <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
-- **Practise.** Choose **Practise** in the launcher or press **Esc → Practise** or **F2** in game. Pick a stage or boss, ship, rank, shot power, lives and bombs. The launcher remembers your last setup. Practise runs are unranked.
+- **Practise.** Choose **Practise** in the launcher or press **Esc → Practise** or **F2** in game. Choosing a stage or boss sets the starting rank to an estimate from a 4,290,670-point clear. You can adjust it from 0 to 255, then choose your ship, shot power, lives and bombs. The launcher remembers your last setup. Practise runs are unranked.
 - **Retry or continue.** **Repeat** restarts the section after a clear or game over. Switch **Esc → After clear** to **Continue** to play on with your remaining lives and bombs. Use **F3** or **Esc → Retry** to try again at any time.
 - **Record replay.** On **Play**, select the red circle below the Play button to turn **Record replay** on or off. A filled circle means recording is on. Recording is required for replay uploads. Recording defaults on with a pilot or leaderboard profile. Your choice is remembered. With sharing off, recordings stay local. Turning off recording also prevents score submission for that run.
 - **Save states.** Open **Esc** to save, choose a slot or load. **F5** saves even during a live recording. Turn off recording before launching or start Practise to load with **F8**. In Practise, use **F3** to retry from the loaded point.

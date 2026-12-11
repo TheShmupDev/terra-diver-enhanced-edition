@@ -45,7 +45,9 @@ static void step_number(MenuId id, int delta) {
         int& value = practise_options.*row->value;
         const int max = id == M_BOMBS ? practise::max_bombs() : row->max;
         const int size = max - row->min + 1;
-        value = row->min + (value - row->min + delta % size + size) % size;
+        const int next = row->min + (value - row->min + delta % size + size) % size;
+        if (id == M_STAGE) practise_options.select_start(next, practise_options.boss);
+        else value = next;
     }
 }
 static bool large_range(MenuId id) { return volume_control(id) || id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }

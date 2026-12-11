@@ -448,8 +448,9 @@ void Wizard::practise_page() {
     const char* stages[] = {"1", "2", "3", "4", "5", "6"};
     const char* sections[] = {tr("Stage start", "ステージ開始"), tr("Boss", "ボス")};
     const char* after[] = {tr("Repeat", "くり返す"), tr("Continue", "続ける")};
-    o.stage = 1 + choices(tr("Stage", "ステージ"), stages, 6, o.stage - 1);
-    o.boss = choices(tr("Start at", "開始位置"), sections, 2, o.boss);
+    const int stage = 1 + choices(tr("Stage", "ステージ"), stages, 6, o.stage - 1);
+    const bool boss = choices(tr("Start at", "開始位置"), sections, 2, o.boss);
+    o.select_start(stage, boss);
     o.ship = 1 + choices(tr("Ship", "機体"), practise::ships, practise_ship_count(), o.ship - 1);
     const float middle_gap = compact ? 12.f : 24.f;
     const float half = std::floor((room.x - middle_gap) / 2);
