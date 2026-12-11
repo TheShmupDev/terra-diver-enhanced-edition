@@ -5,7 +5,7 @@
 
  #include "ntsc_raster.h"
 +#include "saturn_title_attract.h"
- static ntsc_raster::Clock raster;
+ static auto& raster = ntsc_raster::video_clock;
  static const int kLines = 263;
  static uint64_t g_line_abs;                      // raster lines since power-on
 @@ -50,7 +51,10 @@
