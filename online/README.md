@@ -32,7 +32,7 @@ Deploy the web service and database migration before upgrading the verifier. Set
 
 The verifier samples the configured difficulty with the winning score. Saturn uses the zero-based Options byte at `060901A3`. ST-V and Enhanced use the cabinet difficulty word at `0608DBB8`. Public levels are 1–8. Previously verified scores with unknown difficulty remain visible under All levels. Ranked arcade replays boot with fresh cabinet settings and exclude operator sessions.
 
-For releases with updated engine timing, install the Linux package's `Game` directory at `/opt/engines/releases/<version>/`, including its SDL library. Authenticated verification jobs carry the recording's game version. Recordings without an installed version use the original edition-specific verifier.
+For releases with updated engine timing, install the Linux package's `Game` directory at `/opt/engines/releases/<version>/`, including its SDL library. Authenticated verification jobs carry the recording's game version. A versioned recording waits for a worker advertising its exact release. Keep older release engines when replacing the verifier. Unversioned v1 and v2 recordings use the original edition-specific verifier.
 
 ## Pilot accounts
 
