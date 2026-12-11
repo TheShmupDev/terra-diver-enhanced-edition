@@ -20,7 +20,7 @@
  }
  
  bool host_audio_open() {
-@@ -225,19 +230,38 @@
+@@ -225,19 +230,36 @@
      SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, 44100};
      g_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
      if (!g_audio) { sat_note("SDL audio: %s (no sound)", SDL_GetError()); return false; }
@@ -51,8 +51,6 @@
 +    if (g_audio_primed && queued == 0) {
 +        ++g_underruns;
 +        g_audio_recovering = true;
-+    } else if (queued >= kLead / 2) {
-+        g_audio_recovering = false;
 +    }
 +    // SDL opens the device paused. Start with real game sound after boot,
 +    // fast-forward or a state load, not a pad of silence. During ordinary
@@ -66,7 +64,7 @@
  }
  
  void host_audio_report() {
-@@ -1467,7 +1491,7 @@
+@@ -1467,7 +1489,7 @@
      music.stop();
      g_base += Clock::now() - t;
      --g_host_paused;
@@ -75,7 +73,7 @@
      read_pads();
  }
  
-@@ -1515,7 +1539,7 @@
+@@ -1515,7 +1537,7 @@
      stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
  #endif
      g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
@@ -84,16 +82,28 @@
      rank_history = {};
      rank_saved_pitch = 0;
      std::fill_n(pending_presses, kHostSlots, 0);
-@@ -1547,6 +1571,13 @@
+@@ -1547,6 +1569,25 @@
      if (present_this_field && visible) reflex::wait();
      else reflex::discard();
      auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
-+    // When the device ran dry, spend up to half a millisecond of voluntary
-+    // sleep producing real samples until half the original playback lead returns.
-+    if (g_audio_recovering && wait > Clock::duration{}) {
-+        const auto advance = std::min(wait, Clock::duration(std::chrono::microseconds(500)));
-+        g_base -= advance;
-+        wait -= advance;
++    // Presentation can consume most of the queue before we get here. Measure
++    // at the actual sleep boundary and reserve a small part of idle time if
++    // the planned wait would leave less than one typical audio callback.
++    if (g_audio_primed && wait > Clock::duration{}) {
++        const int bytes = SDL_GetAudioStreamQueued(g_audio);
++        if (bytes >= 0) {
++            constexpr int bytes_per_second = 44100 * 2 * sizeof(int16_t);
++            const auto queued = std::chrono::nanoseconds(int64_t(bytes) * 1000000000 / bytes_per_second);
++            const auto remaining = queued - wait;
++            if (remaining < std::chrono::milliseconds(6)) g_audio_recovering = true;
++            if (remaining >= std::chrono::milliseconds(25)) g_audio_recovering = false;
++            if (g_audio_recovering) {
++                const auto advance = std::min({wait, Clock::duration(std::chrono::milliseconds(1)),
++                    Clock::duration(std::chrono::milliseconds(25) - remaining)});
++                g_base -= advance;
++                wait -= advance;
++            }
++        }
 +    }
      if (wait > Clock::duration{}) {
          HostCall in("SDL_DelayPrecise");

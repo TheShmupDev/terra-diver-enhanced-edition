@@ -15,9 +15,20 @@ enum class Op : uint8_t {
     issue, jump, conditional, conditional_delay, long_multiply, word_multiply, control_memory
 };
 
+// Translate the generated read mask once. SH-2 instructions in this table
+// have at most two register dependencies, including read/modify/write forms.
+struct RegisterInputs {
+    uint8_t first, second;
+    constexpr RegisterInputs(unsigned mask)
+        : first(mask ? std::countr_zero(mask) : 16),
+          second((mask & (mask - 1)) ? std::bit_width(mask) - 1 : 16) {
+        if (std::popcount(mask) > 2) throw "unexpected SH-2 register dependency count";
+    }
+};
+
 struct Instruction {
     Op op;
-    uint16_t inputs;
+    RegisterInputs inputs;
     uint8_t base, index, destination;
     int16_t displacement;
     uint8_t width;
@@ -225,9 +236,10 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
         master.memory = std::max({master.memory, master.multiply, master.clock + 1});
         master.multiply = master.memory + 2;
     }
-    for (unsigned mask = ins.inputs; mask; mask &= mask - 1) {
-        const unsigned regno = std::countr_zero(mask);
-        master.clock = std::max(master.clock, master.writeback[regno]);
+    if (ins.inputs.first < 16) {
+        master.clock = std::max(master.clock, master.writeback[ins.inputs.first]);
+        if (ins.inputs.second < 16)
+            master.clock = std::max(master.clock, master.writeback[ins.inputs.second]);
     }
     if (ins.width && ins.op != Op::control_memory) operand();
 }
