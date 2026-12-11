@@ -3,6 +3,11 @@
 #include "../src/division.h"
 #include <cstdio>
 
+static_assert(terra_divide_ready(100, 103, true, false) == 139);
+static_assert(terra_divide_ready(100, 103, true, true) == 106);
+static_assert(terra_divide_ready(100, 103, false, false) == 143);
+static_assert(terra_divide_ready(100, 103, false, true) == 111);
+
 struct Vector {
     uint32_t high, low, divisor;
     bool wide, interrupt;

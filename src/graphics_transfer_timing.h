@@ -4,6 +4,7 @@
 #include "combat_timing.h"
 #include "cd_command_timing.h"
 #include "saturn_sprite_clock.h"
+#include "saturn_timing.h"
 
 void saturn_check_load_dma(SH2Context& cpu);
 
@@ -64,6 +65,10 @@ inline bool loading_combat_stage() {
     return p_soq::saturn_load_timing && ld16(0x0608FFB8u) == 0x0601u;
 }
 
+inline bool loading_initials() {
+    return !legacy_saturn_replay && p_soq::saturn_load_timing && ld16(0x0608ffb8u) == 0x0c00;
+}
+
 class StageFileTiming {
     CombatLoop issue;
     bool previous = terra_cd::timed_access;
@@ -71,7 +76,11 @@ class StageFileTiming {
   public:
     explicit StageFileTiming(const SH2Context& cpu) {
         const uint16_t scene = ld16(0x0608ffb8u);
-        if (!cpu.cpu && p_soq::saturn_load_timing && (previous || scene == 0x0601 || scene == 0x0606)) {
+        // After a clear STG_E is already resident. The extra combat-bank
+        // file service applies only when the player ran out of lives.
+        const bool after_game_over = loading_initials() && !menu_overlay_loaded();
+        if (!cpu.cpu && p_soq::saturn_load_timing &&
+            (previous || scene == 0x0601 || scene == 0x0606 || after_game_over)) {
             issue.select(cpu, true);
             terra_cd::timed_access = true;
         }
@@ -95,7 +104,9 @@ inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
     const bool timed = continue_tiles || stage_load || game_over_sprites ||
                        (loading_sprite_list && menu_overlay_loaded());
     const unsigned poll_threshold = stage_load || game_over_sprites ? stage_load_poll_threshold : 220u;
-    return {timed, continue_tiles ? 8u : 16u, 20, poll_threshold, stage_load};
+    // The final sprite list uses the same low-RAM decoder as a stage load.
+    return {timed, continue_tiles ? 8u : 16u, 20, poll_threshold,
+            stage_load || (game_over_sprites && !legacy_saturn_replay)};
 }
 
 inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {

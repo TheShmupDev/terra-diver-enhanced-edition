@@ -1,15 +1,13 @@
 --- a/video.cpp
 +++ b/video.cpp
-@@ -24,6 +24,7 @@
- #include <vector>
+@@ -25,4 +25,6 @@
 
  #include "ntsc_raster.h"
 +#include "saturn_title_attract.h"
++#include "saturn_timing.h"
  static auto& raster = ntsc_raster::video_clock;
  static const int kLines = 263;
- static uint64_t g_line_abs;                      // raster lines since power-on
-@@ -50,7 +51,10 @@
-     }
+@@ -51,5 +53,8 @@
  }
 
 -void video_reboot() { std::memset(g_vdp2_regs, 0, sizeof g_vdp2_regs); }
@@ -19,17 +17,13 @@
 +}
 
  static int display_lines() {
-     int vreso = reg16(g_vdp2_regs, 0x00) >> 4 & 3;
-@@ -93,6 +97,7 @@
-
+@@ -94,4 +99,5 @@
  static void vblank_in(uint64_t now) {
      ++g_vblanks;
 +    terra_saturn_title_attract::prefetch();
      achievements_frame();
      std::string n = std::to_string(g_vblanks);
-     if (listed(g_cfg.dump, n)) dump("", g_vblanks);
-@@ -105,10 +110,10 @@
-         uint8_t saved[0x30];
+@@ -106,8 +112,8 @@
          std::copy(g_vdp2_regs + 0x70, g_vdp2_regs + 0xA0, saved);
          vdp1_interp_scroll(g_vdp2_regs + 0x70);
 -        vdp2_compose(g_frame);
@@ -40,4 +34,35 @@
 +        terra_saturn_title_attract::compose(g_frame, vdp2_compose);
      }
      if (shot) write_png(g_cfg.out + "/shot-" + n + ".png", g_frame);
-     if (show) {
+@@ -144,5 +150,20 @@
+ }
+
++static bool timed_ending() {
++    const auto scene = ld16(0x0608ffb8u);
++    return g_cfg.accurate_drive && (terra_timing::ending_page(scene) || terra_timing::rankings_page(scene));
++}
++
+ uint64_t video_next_blanking_line(uint64_t now) {
++    // With 224 visible lines the original field ends after line 254.
++    // A full CPU slice can otherwise span the next gameplay counter write.
++    if (g_cfg.accurate_drive && !terra_timing::legacy_saturn_replay && display_lines() == 224) {
++        if (timed_ending()) {
++            static ntsc_raster::BlankingDeadline<kLines, 255, kLines - 1> page;
++            return page.at(raster, now);
++        }
++        static ntsc_raster::BlankingDeadline<kLines, 255> field;
++        return field.at(raster, now);
++    }
+     static ntsc_raster::BlankingDeadline<kLines> deadline;
+     return deadline.at(raster, now);
+@@ -154,6 +175,8 @@
+         ++g_line_abs;
+         int line = (int)(g_line_abs % kLines);
+-        if (line == 0) {
+-            scanned_lines = 0;
++        if (line == 0) scanned_lines = 0;
++        // VBlank falls on the final count, one line before visible row 0.
++        // The ending waits on this edge before drawing into live VDP2 RAM.
++        if ((line == 0 || line == kLines - 1) && line == (timed_ending() ? kLines - 1 : 0)) {
+             scu_raise(IRQ_VBLANK_OUT);
+             scu_frame_event(1);

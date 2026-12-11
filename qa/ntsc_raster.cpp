@@ -13,6 +13,8 @@ int main() {
             next - begin < 63555 || next - begin > 63556) return 1;
     }
     ntsc_raster::BlankingDeadline<263> deadline;
+    ntsc_raster::BlankingDeadline<263, 255> field_deadline;
+    ntsc_raster::BlankingDeadline<263, 255, 262> page_deadline;
     for (uint64_t origin : {0u, 250000u, 0u}) {
         clock.origin_ns = origin;
         for (int field : {0, 1, 3, 2, 0}) {
@@ -21,6 +23,12 @@ int main() {
                 const auto expected = clock.line_time(absolute + (line ? 263 - line : 1));
                 if (deadline.at(clock, clock.line_time(absolute)) != expected ||
                     deadline.at(clock, clock.line_time(absolute + 1) - 1) != expected) return 1;
+                const auto field_end = line && line < 255 ? clock.line_time(field * 263u + 255) : expected;
+                if (field_deadline.at(clock, clock.line_time(absolute)) != field_end ||
+                    field_deadline.at(clock, clock.line_time(absolute + 1) - 1) != field_end) return 1;
+                const auto page_end = line >= 255 && line < 262 ? clock.line_time(field * 263u + 262) : field_end;
+                if (page_deadline.at(clock, clock.line_time(absolute)) != page_end ||
+                    page_deadline.at(clock, clock.line_time(absolute + 1) - 1) != page_end) return 1;
             }
         }
         if (deadline.at(clock, 0) != clock.line_time(1)) return 1;

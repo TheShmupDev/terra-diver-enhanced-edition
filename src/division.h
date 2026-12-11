@@ -8,6 +8,12 @@ struct TerraDivision {
     bool overflow;
 };
 
+// On the SH-2 the wide divider starts at issue, the narrow one at the
+// register write. Overflow finishes early, even if DVCR.OVF was already set.
+constexpr uint64_t terra_divide_ready(uint64_t issue, uint64_t memory, bool wide, bool overflow) {
+    return wide ? issue + (overflow ? 6 : 39) : memory + (overflow ? 8 : 40);
+}
+
 // On overflow the SH-2 stops after the first three non-restoring division
 // steps. DVDNTH exposes that partial remainder even when DVDNT saturates.
 inline TerraDivision terra_divide(uint32_t high, uint32_t low, int32_t divisor,

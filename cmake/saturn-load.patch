@@ -1,6 +1,26 @@
 --- a/scu.cpp
 +++ b/scu.cpp
-@@ -68,4 +68,12 @@
+@@ -15,3 +15,4 @@
+ // registers or from the CD block's data port does what the CPU would.
+ #include "saturn.h"
++#include "saturn_timing.h"
+ #include "state.h"
+@@ -44,5 +45,9 @@
+ uint32_t scu_mask() { return g_ims; }
+
++// Set at vector dispatch, before the handler can allow another interrupt.
++static bool chained_dma;
++bool saturn_chained_dma() { return chained_dma; }
++
+ bool scu_deliver(SH2Context& c) {
+     bool any = false;
+     for (;;) {
+@@ -64,8 +69,17 @@
+             if (level <= c.imask) return any;
+             g_ist &= ~(1u << best);
++            if (best == IRQ_DMA0) chained_dma = any;
+             sat_interrupt(c, 0x40 + best, level);
+         }
          any = true;
      }
 +}
@@ -13,7 +33,7 @@
 +    if (g_ist & ~g_ims & 0x3fff) scu_deliver(cpu);
  }
 
-@@ -104,4 +108,7 @@
+@@ -104,4 +118,7 @@
 
  #include "cd_dma.inc"
 +static unsigned stage_sdram_phase, stage_dma_remainder;
@@ -21,28 +41,57 @@
 +
 
  static void dma_start(int lvl, uint64_t start_time) {
-@@ -132,4 +139,14 @@
+@@ -132,4 +149,42 @@
              return;
          }
 +        // C-bus reads overlap pairs of B-bus writes. SDRAM refresh
 +        // adds four clocks after each group of 31 longwords.
 +        const auto scene = ld16(0x0608ffb8);
-+        if (g_cfg.accurate_drive && !g_cpu->cpu && (scene == 0x0601 || scene == 0x0602) &&
++        const bool post_game = !terra_timing::legacy_saturn_replay && (scene == 0x0606 || scene == 0x0c00);
++        const bool ending = terra_timing::ending_page(scene);
++        bool copied = false;
++        if (g_cfg.accurate_drive && !g_cpu->cpu && (scene == 0x0601 || scene == 0x0602 || post_game || ending) &&
 +            src >= 0x06000000 && src < 0x07000000 && dst >= 0x05c00000 && dst < 0x05fc0000) {
 +            const unsigned words = (cnt + 3) / 4;
 +            const unsigned phase = stage_sdram_phase + words;
 +            stage_sdram_phase = phase % 31;
-+            saturn_hold_dma_bus(onchip_phi_ns(2 * words + 4 * (phase / 31)), stage_dma_remainder);
++            // The blocking game-over list waits on each decoded VDP1 texture
++            // from the buffer set up at 0600DB04. Other DMA can overlap.
++            const bool texture = scene == 0x0606 && src == 0x060951a4 && dst < 0x05c80000;
++            // Initials setup overlaps background DMA with the next tile
++            // decode. The Rev A display wait leaves one blocking clock
++            // per longword for these transfers from the decode buffer.
++            const bool initials_tiles = scene == 0x0c00 && src == 0x060951a4 &&
++                                        dst >= 0x05e00000 && dst < 0x05f00000;
++            const unsigned clocks = texture ? 4 : initials_tiles ? 1 : 2;
++            if (ending && dst >= 0x05e00000) {
++                // An ending backdrop can take dozens of scanlines to reach VDP2.
++                // Expose each SDRAM burst as it arrives. Cumulative timestamps
++                // retain the same clock total as an uninterrupted transfer.
++                uint64_t elapsed = 0;
++                for (unsigned i = 0; i < words; i += 31) {
++                    const unsigned end = words - i < 31 ? words : i + 31;
++                    const unsigned refreshes = (phase - words + end) / 31;
++                    const uint64_t ns = onchip_phi_ns(clocks * end + 4 * refreshes);
++                    saturn_hold_dma_bus(ns - elapsed, stage_dma_remainder);
++                    elapsed = ns;
++                    copy(src, dst, (end == words ? cnt : 4 * end) - 4 * i, radd, wadd);
++                }
++                copied = true;
++            } else {
++                saturn_hold_dma_bus(onchip_phi_ns(clocks * words + 4 * (phase / 31)), stage_dma_remainder);
++            }
 +        }
-         copy(src, dst, cnt, radd, wadd);
+-        copy(src, dst, cnt, radd, wadd);
++        if (!copied) copy(src, dst, cnt, radd, wadd);
          sat_trace("SCU DMA %d: %X bytes %08X -> %08X", lvl, cnt, d.r, d.w);
-@@ -225,4 +241,5 @@
+@@ -225,4 +280,5 @@
              cd_dma_active = 0;
              for (bool& pending : pending_dma_start) pending = false;
 +            stage_sdram_phase = stage_dma_remainder = 0;
          }
          return;
-@@ -254,3 +271,5 @@
+@@ -254,3 +310,5 @@
      else
          for (bool& pending : pending_dma_start) pending = false;
 -}
@@ -57,7 +106,7 @@
 +#include "sh2_issue.h"
  #include "achievements.h"
  #include "modem.h"
-@@ -553,4 +553,24 @@
+@@ -553,4 +554,24 @@
  }
 
 +// A high work RAM to video DMA holds the master CPU while devices keep time.
@@ -122,7 +171,24 @@
  uint64_t video_next_blanking_line(uint64_t now) {
 --- a/smpc.cpp
 +++ b/smpc.cpp
-@@ -364,4 +364,11 @@
+@@ -26,4 +26,5 @@
+ // 00 then 11), and the order MAME's Saturn driver reads them in.
+ #include "saturn.h"
++#include "saturn_timing.h"
+ #include "state.h"
+ #include "video.h"
+@@ -174,8 +175,8 @@
+ }
+
+-static uint64_t port_scan_end, reset_command_end;
++static uint64_t port_scan_end, reset_command_end, intback_irq;
+
+ void smpc_set_area(char symbol) {
+-    port_scan_end = reset_command_end = 0;
++    port_scan_end = reset_command_end = intback_irq = 0;
+     static const char kSymbols[] = "JTUBKAEL";
+     static const uint8_t kCodes[] = {0x1, 0x2, 0x4, 0x5, 0x6, 0xA, 0xC, 0xD};
+@@ -376,4 +377,16 @@
  }
 
 +uint64_t saturn_scan_end(uint64_t now, bool optimized);
@@ -132,9 +198,14 @@
 +static uint64_t master_bus_time() { return sat_now(); }
 +#endif
 +
++static bool timed_intback() {
++    const auto scene = ld16(0x0608ffb8u);
++    return g_cfg.accurate_drive && (terra_timing::ending_page(scene) || terra_timing::rankings_page(scene));
++}
++
  static void command(uint8_t cmd) {
      switch (cmd) {
-@@ -381,5 +388,9 @@
+@@ -393,5 +406,9 @@
      case 0x10: {                             // INTBACK
          bool status = g_ireg[0] & 1, peri = g_ireg[1] & 8;
 -        if (peri) {
@@ -145,21 +216,35 @@
 +        } else if (peri) {
              // An optimized INTBACK finishes its peripheral scan about 5,000
              // SMPC clocks before VBlank-IN. Pad data and the SMPC's ability
-@@ -415,5 +426,5 @@
+@@ -420,4 +437,7 @@
+             send_peripheral(true);
+         }
++        // INTBACK returns the status first. The continuation raises a
++        // second interrupt only once the peripheral scan has completed.
++        intback_irq = timed_intback() ? (status ? master_bus_time() + 261000 : port_scan_end) : 0;
+         g_irq = true;
+         break;
+@@ -427,5 +447,5 @@
      case 0x18: sat_trace("SMPC NMIREQ"); break;
      case 0x19: case 0x1A:                      // RESENAB, RESDISA
 -        reset_command_end = std::max(sat_now(), port_scan_end) + 92 * 250;
 +        reset_command_end = std::max(g_cfg.accurate_drive ? master_bus_time() : sat_now(), port_scan_end) + 92 * 250;
          g_oreg[31] = cmd;
          g_sf = 1;
-@@ -430,5 +441,5 @@
+@@ -442,5 +462,5 @@
      switch (off) {
      case 0x61: return g_sr;
 -    case 0x63: return g_sf;
 +    case 0x63: return g_sf || (g_cfg.accurate_drive && master_bus_time() < port_scan_end);
      case 0x75: return (g_port[0xD] & 1) ? pdr1_direct() : 0xFF;   // PDR1: direct mode when IOSEL1 is set
      case 0x77: return 0xFF;                  // PDR2: nothing pulled low
-@@ -454,6 +465,10 @@
+@@ -458,4 +478,5 @@
+             if (first) collect_peripheral();
+             send_peripheral(first);
++            intback_irq = timed_intback() ? port_scan_end : 0;
+             g_irq = true;
+         } else if (off == 0x01 && g_peri_pending && (v & 0x40)) {   // break
+@@ -466,6 +487,10 @@
      }
      switch (off) {
 -    case 0x1F: command((uint8_t)v); return;
@@ -172,6 +257,23 @@
 +    case 0x63: g_sf = g_cfg.accurate_drive ? 1 : uint8_t(v); return;
      }
      if (off >= 0x70) g_port[off & 0xF] = (uint8_t)v;
+@@ -477,5 +502,6 @@
+         reset_command_end = 0;
+     }
+-    if (g_irq) {
++    if (g_irq && sat_now() >= intback_irq) {
++        intback_irq = 0;
+         g_irq = false;
+         scu_raise(IRQ_SMPC);
+@@ -498,5 +524,7 @@
+     }
+     if (s.loading) clock_fraction_ns = 0;
+-    if (s.loading ? s.pos < s.data.size() : clock_fraction_ns != 0) s(clock_fraction_ns);
++    if (s.loading ? s.pos < s.data.size() : clock_fraction_ns != 0 || intback_irq != 0) s(clock_fraction_ns);
++    if (s.loading) intback_irq = 0;
++    if (s.loading ? s.pos < s.data.size() : intback_irq != 0) s(intback_irq);
+     if (!s.loading) return;
+     g_host_vblank = ~0ull;
 --- a/mmio.cpp
 +++ b/mmio.cpp
 @@ -17,6 +17,7 @@
@@ -192,15 +294,16 @@
          if (clocks) {
 --- a/onchip.cpp
 +++ b/onchip.cpp
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
  #include "state.h"
  #include "division.h"
  #include "combat_timing.h"
 +#include "sh2_issue.h"
++#include "saturn_timing.h"
 
  struct OnChip {
      uint8_t regs[0x200];
-@@ -58,6 +59,7 @@
+@@ -58,6 +60,7 @@
      OnChip& o = g_oc[cpu];
      if (cpu == 0) {
          g_phi_div = 65;
@@ -208,7 +311,19 @@
          terra_timing::combat_active = false;
          terra_timing::pending_issue_units = 0;
      }
-@@ -307,4 +309,12 @@
+@@ -179,5 +182,11 @@
+     const auto result = terra_divide(rd(o, 0x110, 4), rd(o, 0x114, 4),
+                                      int32_t(rd(o, 0x100, 4)), wide, (rd(o, 0x108, 4) & 2) != 0);
++    // Issue reserved a full division before the register write supplied the result.
++    if (result.overflow && &o == &g_oc[0] && terra_timing::combat_active &&
++        !terra_timing::legacy_saturn_replay) {
++        auto& t = sh2_issue::timing_state();
++        if (t.divide > t.clock) t.divide = terra_divide_ready(t.clock, t.memory, wide, true);
++    }
+     if (result.overflow) wr(o, 0x108, rd(o, 0x108, 4) | 1, 4);
+     wr(o, 0x104, result.quotient, 4);
+     wr(o, 0x114, result.quotient, 4);
+@@ -307,4 +316,12 @@
          terra_timing::pending_issue_units = 0;
          terra_timing::combat_active = false;
      }
@@ -222,3 +337,57 @@
 +            s(sh2_issue::pending_peripheral_write());
 +    }
 +}
+--- a/sound.cpp
++++ b/sound.cpp
+@@ -25,6 +25,7 @@
+ #include "state.h"
+ #include "sound.h"
+ #include "host.h"
++#include "saturn_timing.h"
+ #include "video.h"
+ #include <algorithm>
+ #include <cstdio>
+@@ -49,7 +50,20 @@
+ static uint64_t g_peak_frames;                   // samples not silent: the stop report
+
+ // ---- the 68000's bus -----------------------------------------------------------------------------
++// A sound RAM or SCSP access takes six 68000 clocks per 16-bit bus
++// transaction. Musashi includes four in the instruction timing. Only
++// accesses made during CPU execution count against the current sample.
++static int bus_wait_clocks = -1;
++
++static void sound_bus_wait(uint32_t address, int size) {
++    if (bus_wait_clocks < 0 || (address & 0xffffffu) >= 0x200000u) return;
++    const int clocks = size == 4 ? 4 : 2;
++    m68k_modify_timeslice(-clocks);
++    bus_wait_clocks += clocks;
++}
++
+ static uint32_t bus_read(uint32_t a, int size) {
++    sound_bus_wait(a, size);
+     a &= 0xFFFFFF;
+     if (a < 0x100000) {
+         a &= 0x7FFFF;
+@@ -62,6 +76,7 @@
+ }
+
+ static void bus_write(uint32_t a, uint32_t v, int size) {
++    sound_bus_wait(a, size);
+     a &= 0xFFFFFF;
+     if (a < 0x100000) {
+         a &= 0x7FFFF;
+@@ -139,7 +154,13 @@
+     while (g_samples < due) {
+         if (g_on) {
+             g_debt += 256;
+-            if (g_debt > 0) g_debt -= m68k_execute(g_debt);
++            if (g_debt > 0) {
++                const bool timed = g_cfg.accurate_drive && !terra_timing::legacy_saturn_replay;
++                if (timed) bus_wait_clocks = 0;
++                const int executed = m68k_execute(g_debt);
++                g_debt -= executed + (timed ? bus_wait_clocks : 0);
++                bus_wait_clocks = -1;
++            }
+         }
+         int16_t cd[2], s[2];
+         cd_audio_sample(cd);

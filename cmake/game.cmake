@@ -219,6 +219,7 @@ if(NOT terra_arcade)
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-mmio-time/mmio.cpp"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-divu/onchip.cpp"
         "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-cdblock/scu.cpp"
+        "saturn_machine|sound/sound.cpp"
         "saturn_machine|${load_video}" "saturn_machine|${load_machine}")
     if(SDL3_FOUND)
         terra_patch_runtime(saturn-title-attract

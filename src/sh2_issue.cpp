@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <bit>
 
+#include "division.h"
+
 #ifdef TERRA_SATURN_COMBAT
 #include "saturn_combat.h"
 void saturn_check_combat_interrupt(SH2Context& cpu);
+bool saturn_chained_dma();
 #else
 void stv_check_interrupt(SH2Context& cpu);
 #endif
@@ -90,6 +93,13 @@ struct Pipeline : TimingState {
         } else if (physical >= 0x02000000 && physical < 0x05000000) {
             // A cartridge read fetches both halves, even for a byte read.
             bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
+#ifdef TERRA_SATURN_COMBAT
+        } else if ((physical & 0x07f00000u) == 0x05800000u && !legacy_timing()) {
+            // GFS also streams sectors while the stage is running. The SCU
+            // fetches both 16-bit halves of a CD read, including FIFO reads.
+            // The following work RAM store waits on this same bus.
+            bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
+#endif
         } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
             unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
             if (legacy_timing()) {
@@ -156,8 +166,8 @@ struct Pipeline : TimingState {
                     // Reads wait for the current division. A register write can start a
                     // new operation while the preceding result is still pending.
                     if (!write) memory = std::max(memory + 1, divide);
-                    if (write && offset == 4) divide = memory + 40;
-                    if (write && offset == 0x14) divide = clock + 39;
+                    if (write && (offset == 4 || offset == 0x14))
+                        divide = terra_divide_ready(clock, memory, offset == 0x14, false);
                 }
             } else {
                 ++memory;
@@ -173,6 +183,27 @@ static uint32_t exception_pc;
 
 bool retiring() { return in_group; }
 uint32_t exception_address() { return exception_pc; }
+
+#ifdef TERRA_SATURN_COMBAT
+// Effective Japanese BIOS dispatch costs, in master SH-2 clocks. These
+// account for work omitted by HLE, separate from exception entry and the
+// translated callback. During the ending, the VBlank, INTBACK and DMA
+// handlers can all run before the same row of the picture is latched.
+static unsigned saturn_dispatch_clocks(uint32_t vector) {
+    const auto scene = ld16(0x0608ffb8u);
+    if (terra_timing::ending_page(scene) || terra_timing::rankings_page(scene)) {
+        switch (vector) {
+            case 0x40: return 72;   // VBlank-IN
+            case 0x41: return terra_timing::ending_page(scene) ? 224 : 175;  // VBlank-OUT
+            case 0x47: return 72;   // SMPC
+            // An already pending DMA completion shares the first interrupt's
+            // dispatch and mask setup. Only the follow-on vector remains.
+            case 0x4b: return saturn_chained_dma() ? 16 : 105;
+        }
+    }
+    return 175;
+}
+#endif
 
 Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
     : saved_return_pc(master.return_pc) {
@@ -193,11 +224,7 @@ Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
     master.fetch(handler, true);
     master.fetch(handler + 2);
 #ifdef TERRA_SATURN_COMBAT
-    // Rev A runs the Japanese BIOS dispatcher around each SCU handler.
-    // The HLE firmware does the stack and mask operations without executing
-    // those instructions. Account for the measured mean entry and return
-    // costs separately from the translated handler and CPU exception above.
-    if (vector >= 0x40 && vector < 0x60) master.clock += 78 + 30;
+    if (vector >= 0x40 && vector < 0x60) master.clock += saturn_dispatch_clocks(vector);
 #endif
 }
 

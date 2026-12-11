@@ -1,5 +1,9 @@
 // Advance the command list on the VDP1 clock. The CPU streams sprite textures
 // during active display, so each command must see VRAM at its own fetch time.
+#ifndef TERRA_STATE_ARCADE
+#include "saturn_timing.h"
+#endif
+
 static constexpr uint32_t list_done = 0x80000;
 static uint32_t command_address = list_done, return_address, commands_fetched;
 static uint64_t draw_start;
@@ -31,6 +35,12 @@ static void draw(uint64_t now = sat_now()) {
     return_address = list_done;
     g_draw_steps = g_draw_cycles = 0;
 #ifndef TERRA_STATE_ARCADE
+    // The frame swap and the first sprite fetch are separate events.
+    // Effective phase measured against Rev A's live texture uploads in
+    // 352-dot combat. Leave the swap and the CPU's VBlank edge in place.
+    if (g_cfg.accurate_drive && !terra_early_sprites && !terra_timing::legacy_saturn_replay &&
+        ld16(0x0608ffb8u) == 0x0602)
+        now += onchip_phi_ns(2600);
     g_dta = 0;
 #endif
     draw_start = now;

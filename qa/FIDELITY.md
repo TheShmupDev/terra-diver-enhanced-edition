@@ -5,36 +5,78 @@ These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V ca
 ## At a glance
 
 - **Arcade (ST-V):** Three one-credit runs on original rules, one per ship, matched the Japanese cartridge on award amounts and their timing, stage exits, the ending and the return from the credits. The Windows, macOS and Linux 0.4.24 packages reproduced the award and timing checks. Full image comparisons still found differences, including a Stage 6 laser picture appearing a refresh early on one recording. [Reference recordings and replay commands](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/7df8b6eaf4fdb912f17c44f8c71e3471bee8b42b/qa/FIDELITY.md#three-ships-from-power-on-through-the-credits-5-december-2026) · [Raw scores, timings and frame counts](https://raw.githubusercontent.com/TheShmupDev/terra-diver-enhanced-edition/9fb6a1678dfbb12f2da1a6694e22800cac75b291/qa/stock-score-replays/three-ship-clear-results.json)
-- **Sega Saturn** now matches the Rev A disc's scores and update timing through Stage 3 on all six moving routes. Three routes stay in sync through Stage 5. The steady-fire run matches all six stages and reaches the ending on time. [Saturn results and remaining differences](#saturn-combat-timing-11-december-2026)
+- **Sega Saturn** matched the Rev A disc's scores, controls and update timing through all six stages and the ending on seven routes. The S.O.Q.-004 primary route also matched all 8,025 pictures from the ending through the return to the title sequence. Three credits with normal lives matched through game over. [Saturn timing results](saturn-rev-a-timing.json)
 - **Scope:** These are comparisons against the original media running in Beetle Saturn. They do not establish frame-perfect rendering, physical-console input latency, or parity for every route. Optional bomb scoring fixes intentionally change the released rules and are not part of the original-scoring claim.
 
-## Saturn combat timing, 11 December 2026
+## Saturn campaigns through the ending, 11 December 2026
 
-The Linux development build matched every score and gameplay update refresh in **24 of 36 moving-route stages**, up from **13 of 36** in 0.4.54. All six routes improved. On the steady-fire run, all **115,149** updates matched for score and timing. The ending arrived with **865,800 points on refresh 121,936**, correcting a two-refresh lead. [Before and after results, first differences and recording hashes](saturn-rev-a-timing.json)
+The score, sampled controls and refresh number matched on every gameplay update through the final boss and stage results for all six moving routes. That covers **36 of 36 stages** on both Linux x64 and Apple Silicon macOS, up from 24 of 36 in the previous development build and 13 of 36 in Linux 0.4.54. The steady-fire route also matched. Across those seven campaigns, each build reproduced all **798,624** update scores, controller samples and refresh numbers, all 42 opening random states and every ending score and refresh. [Recordings, build hashes and results](saturn-rev-a-timing.json)
 
-The six moving routes still finish with different scores. Each first timing difference is one refresh. Both S.O.Q.-025 routes enter Stage 4 one refresh late, and S.O.Q.-004 alternate enters Stage 6 one refresh early. The other three first diverge during gameplay. After that first slip the original controller schedule can produce a different route. S.O.Q.-004 primary and S.O.Q.-025 alternate finished farther from the original score than in 0.4.54. All six moving runs finished farther from the original ending refresh.
+| Ship | Route | Exact stages in 0.4.54 | Exact stages now | Updates | Ending score | Ending refresh |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| S.O.Q.-004 | Primary | 2/6 | 6/6 | 114,617 | 3,277,630 | 121,403 |
+| S.O.Q.-010 | Primary | 4/6 | 6/6 | 115,144 | 2,985,150 | 121,995 |
+| S.O.Q.-025 | Primary | 1/6 | 6/6 | 118,272 | 1,487,250 | 125,099 |
+| S.O.Q.-004 | Alternate | 1/6 | 6/6 | 109,759 | 3,587,170 | 116,494 |
+| S.O.Q.-010 | Alternate | 4/6 | 6/6 | 115,413 | 1,728,490 | 122,129 |
+| S.O.Q.-025 | Alternate | 1/6 | 6/6 | 110,270 | 2,572,990 | 117,071 |
+| S.O.Q.-004 | Steady fire | 1/6 | 6/6 | 115,149 | 865,800 | 121,936 |
 
-| Ship | Route | Exact stages in 0.4.54 | Exact stages now | First timing difference | First score difference | Disc score | New score | Ending drift in refreshes |
-| --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| S.O.Q.-004 | Primary | 2/6 | 3/6 | Stage 4, update 6,504 | Stage 4, update 6,708 | 3,277,630 | 2,262,400 | +1,992 |
-| S.O.Q.-010 | Primary | 4/6 | 5/6 | Stage 6, update 22,146 | Stage 6, update 22,917 | 2,985,150 | 3,040,680 | -2,816 |
-| S.O.Q.-025 | Primary | 1/6 | 3/6 | Stage 4, update 1 | Stage 4, update 360 | 1,487,250 | 1,348,800 | -2,994 |
-| S.O.Q.-004 | Alternate | 1/6 | 5/6 | Stage 6, update 1 | Stage 6, update 456 | 3,587,170 | 3,004,590 | +4,444 |
-| S.O.Q.-010 | Alternate | 4/6 | 5/6 | Stage 6, update 20,657 | Stage 6, update 33,558 | 1,728,490 | 2,230,580 | -2,558 |
-| S.O.Q.-025 | Alternate | 1/6 | 3/6 | Stage 4, update 1 | Stage 4, update 364 | 2,572,990 | 2,771,530 | +3,217 |
-| S.O.Q.-004 | Steady fire | 6/6 | 6/6 | None | None | 865,800 | 865,800 | 0 |
+The reference is the Japanese Rev A disc in Beetle Saturn with data-only caching. The comparison uses Normal difficulty (4), stock scoring, original sprite timing and the accurate drive. Each run starts at power-on, aligns once at the first playable update to account for BIOS boot time and replays the original controller schedule. The game generates its own stage seeds. The campaigns hold three spare lives so that every route reaches the ending.
 
-The comparison uses the Japanese Rev A disc in Beetle Saturn with data-only caching, Normal difficulty (4), stock scoring, original sprite timing and the accurate drive. Both builds used the same recordings. Each campaign holds three spare lives, aligns once at the first playable update and lets the game generate its own stage seeds. Positive drift means a later ending. The [three unassisted credits](saturn-credit-scores.json) also retained their scores, inputs, stock, update timing and game-over timing across 14,151 refreshes. Each still has one transient random-state difference.
+On the S.O.Q.-004 primary route the two builds also reproduced **8,025 consecutive pictures** after Stage 6, starting on the first refresh with the ending overlay resident. The comparison releases all controls, stops holding spare lives and checks each unscaled 352 × 224 RGB picture. The final sample is the first field of the title scene, before its interlaced animation.
 
-The master SH-2 now times the gameplay dispatcher, sprite writes and display wait together. Peripheral writes can complete after the CPU resumes. The scheduler accounts for exact slice lengths and division latency. The high-level BIOS uses measured average dispatch costs of 78 clocks on entry and 30 on return, so individual interrupts remain approximate. Saturn replay v6 records the new timing. Saturn v1, v4 and v5 playback retains the previous clock.
+| Sequence | Refreshes from ending load | Exact pictures |
+| --- | ---: | ---: |
+| Ending and credits | 0–5,594 | 5,595 |
+| Initials entry | 5,595–6,679 | 1,085 |
+| High-score table | 6,680–7,432 | 753 |
+| Return to the title sequence | 7,433–8,024 | 592 |
 
-The S.O.Q.-025 primary route passed on Apple Silicon with 464,930 points at the end of Stage 2. The alternate route passed on Linux with 912,100. Each check compares all 26,662 updates through Stage 2, including sampled controls and the initial random state at each stage. The full-run check also compares the ending refresh and score when `--through-stage` is omitted.
+The three separate normal-lives credits matched through game over across **14,151 refreshes** on each platform. Every sampled score, controller value, life count, bomb count, gameplay counter and random state matched. The previous single-refresh random-state differences after the last life are gone.
+
+Training opened on refresh 250, matching the disc. The separate ranking tests matched all 601 pictures after entering three initials with the controller and all 534 pictures of the unattended demo table. Both comparisons cover the entire display, including the flashing prompt over the moving scores.
+
+### Timing changes and compatibility
+
+The master SH-2 now accounts for CD reads, tile decompression, raw background copies and early divider completion on overflow. The sound CPU waits for RAM and SCSP accesses. The continue prompt charges its graphics transfer once.
+
+Stage 6 now times the sprite list walk and installation of each transfer completion callback before the fade begins. With original sprite timing, the VDP1 drawing clock starts 2,600 SH-2 clocks after the frame swap during combat. This delay is calibrated against live texture uploads. The firmware model uses a calibrated 175-clock interrupt cost during gameplay and separate costs for ending and ranking interrupts.
+
+Ending backdrops arrive in bursts during scanout. After a clear the game reuses the resident menu and overlaps the initials background transfer with tile decoding. Controller replies and the final initials display wait run on the same clock as the high-score table. The flashing prompt compensates for the measured clock differences after a clear, after game over and in the unattended demo. Only its two display reads change.
+
+On Linux, Saturn v1, v4 and v5 replays retained their earlier picture and sampled game state at refresh 5,400. On both platforms, all six practice stages, their starting loadouts and retries passed. Save, live load, cold load, repeated retries and damaged-slot checks passed too. The fast-drive comparison matched all 20 gameplay pictures and the reference stereo audio on both systems.
+
+### Remaining Saturn differences
+
+Ship selection opened on refresh 159, one refresh late. All 120 animation pictures matched at that offset. Options opened on refresh 133, one refresh early. The menu test reports the ship-select delay as a failure after it checks both ranking screens.
+
+The macOS S.O.Q.-004 primary replay matched the additional gameplay data on 114,616 of 114,617 updates. At Stage 4 update 6,505, three bytes in two enemy records had already advanced to their next values. All bytes matched again on the very next refresh, still within the same gameplay update. Positions, damage, player state, random state, rank, draw counts, spawns and destroyed counts agreed throughout.
+
+All six fixed gameplay pictures in the S.O.Q.-004 primary run matched. The Stage 6 turret bank also matched all 12,544 reference bytes in the separate transfer check. In three continuous samples from saved gameplay states, 89 of 1,230 pictures still differed while the game streamed sprite textures. These windows use the original disc's refresh numbers. The final macOS build reproduced the same 1,230 native pictures used to count those differences.
+
+| Stage | Reference refreshes | Exact before sprite timing change | Exact now | Differing pixels before | Differing pixels now |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4 | 55,720–56,219 | 432 / 500 | 439 / 500 | 36,882 | 10,381 |
+| 5 | 75,441–75,751 | 289 / 311 | 306 / 311 | 589 | 22 |
+| 6 | 120,951–121,369 | 369 / 419 | 396 / 419 | 2,280 | 93 |
+| **Total** | | **1,090 / 1,230** | **1,141 / 1,230** | **39,751** | **10,496** |
+
+Run the full comparison with the corresponding original recordings. Use `--through-stage` for a shorter check at a stage boundary.
 
 ```sh
 export PYTHONPATH=vendor/saturn-recomp/src
-python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/with-rank-3.csv.gz" primary.json --ship 3 --through-stage 2 --require-match
-python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/alt-disc-3.csv.gz" alternate.json --ship 3 --alternate-weapons --through-stage 2 --require-match
+for ship in 1 2 3; do
+    python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/with-rank-$ship.csv.gz" "primary-$ship.json" --ship "$ship" --require-match
+    python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/alt-disc-$ship.csv.gz" "alternate-$ship.json" --ship "$ship" --alternate-weapons --require-match
+    python3 qa/saturn_credit_score.py "$SATURN_GAME" "$CUE" "$RECORDINGS/credit-$ship.csv.gz" "credit-$ship.json" --ship "$ship" --require-match
+done
+python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$STEADY_RECORDING" steady.json --ship 1 --steady-fire --require-match
+# This separate check still exits unsuccessfully on the one-field ship-select delay.
+python3 qa/menu_timing.py "$SATURN_GAME" "$CUE"
 ```
+
+Add `--check-credits` to the S.O.Q.-004 primary run for all 8,025 ending pictures and `--check-stage-frames` for the six gameplay samples. Add `--check-state` to compare player and enemy records, rank and random state. With `--require-match` this last option also fails on the transient Stage 4 difference above.
 
 ## Three ships from power-on through the credits, 5 December 2026
 
@@ -1023,7 +1065,7 @@ On ST-V, a separate comparison covered the first 1,800 gameplay updates on each 
 
 The short Saturn fast-drive regression matched its recorded stereo PCM. All 20 selected pictures matched the Rev A disc pixel for pixel. At native refresh 3,806, the previous expected picture differed from the disc by 1,028 pixels. The updated checkpoint requires all 78,848 pixels on that refresh to match.
 
-In a separate Saturn replay aligned by gameplay update, all 801 ranking pictures after the credits and all 12,544 bytes of the Stage 6 turret texture matched the disc. Both macOS and Linux reproduced the same two of six fixed gameplay pictures. The differing pictures were Stage 5 updates 12,141 and 12,411 and Stage 6 updates 30 and 44,324.
+In a separate Saturn replay aligned by gameplay update, 801 consecutive pictures matched the disc across the final credits and initials entry. All 12,544 bytes of the Stage 6 turret texture also matched. Both macOS and Linux reproduced the same two of six fixed gameplay pictures. The differing pictures were Stage 5 updates 12,141 and 12,411 and Stage 6 updates 30 and 44,324.
 
 Independent macOS and Linux runs produced identical per-stage and ending reports on all eleven recordings. Both builds included the brief-input correction. The macOS ST-V build also included the subsequent video clock reset correction described above.
 
@@ -1094,7 +1136,7 @@ Both builds now keep the video bus clock at the end of the current CPU slice whe
 
 The earliest Stage 2 split occurs on ST-V S.O.Q.-025 and Saturn alternate S.O.Q.-025. Both involve finishing the next VDP1 sprite command list near a vertical blank. On the preceding update the original transferred 7,616 bytes to sprite memory in 4,052 SH-2 clocks on ST-V and 7,008 bytes in 3,728 clocks on Saturn. The native SCU copies those lists and raises its completion interrupt in the same operation. Reproducing the transfer duration in isolation still left the first split in place. The time spent linking sprite commands and the ordering of the CPU and video interrupts also differ in the traces.
 
-The separate unassisted Saturn replays matched all 10,160 recorded updates through game over across the three stock ships. The Saturn credits check matched all 801 ranking pictures and all 12,544 bytes of the Stage 6 turret texture. The ST-V build used in that earlier comparison entered the ranking display on refresh 6,965 and matched the following 802 refreshes.
+The separate unassisted Saturn replays matched all 10,160 recorded updates through game over across the three stock ships. The Saturn credits check matched all 801 pictures spanning the end of the credits and initials entry and all 12,544 bytes of the Stage 6 turret texture. The ST-V build used in that earlier comparison entered the ranking display on refresh 6,965 and matched the following 802 refreshes.
 
 Ōbu uses the prepared Sega media and isolated PS1 ship measurements. Both ports matched the 32-update beam test, including target release at Y = 384, and reached the ending with Ōbu. The nine original Sega routes use the three ships present in those originals.
 
@@ -1257,7 +1299,7 @@ The same three Sega ships played all six stages on six Saturn routes and three a
 
 Every cumulative score matched on all 683,475 Saturn and 339,373 arcade gameplay updates. The macOS and Linux builds also agreed with each other on every sampled refresh and picture. The local changes added 1,374 exact Saturn pictures and 304 exact arcade pictures. Saturn had 300 differing update intervals, previously 296. The arcade had 253 on both builds. Most occurred in Stage 6.
 
-During combat, the translated master SH-2 now accounts for the SCSP read wait of 24 clocks per 16-bit bus transaction. The Saturn CD drive times the first data sector from the instant a seek finishes. The stage-loading graphics decoder now uses the measured 352-dot SH-2 clock of about 28.64 MHz. This preserves the ordinary-life replay on all three Saturn ships, including all 10,160 recorded updates and the three game-over pauses. All 801 post-credits ranking pictures and all 12,544 bytes of the Stage 6 turret texture also match. The VDP1 fixes cover direct-colour transparency and end codes, palette blending, Gouraud shading and zero-size sprite commands.
+During combat, the translated master SH-2 now accounts for the SCSP read wait of 24 clocks per 16-bit bus transaction. The Saturn CD drive times the first data sector from the instant a seek finishes. The stage-loading graphics decoder now uses the measured 352-dot SH-2 clock of about 28.64 MHz. This preserves the ordinary-life replay on all three Saturn ships, including all 10,160 recorded updates and the three game-over pauses. All 801 pictures spanning the final credits and initials entry and all 12,544 bytes of the Stage 6 turret texture also match. The VDP1 fixes cover direct-colour transparency and end codes, palette blending, Gouraud shading and zero-size sprite commands.
 
 ### Six stages with buttons on the original refresh
 
@@ -1300,7 +1342,7 @@ On Normal difficulty, all three ships reached every boss on two controller route
 
 ¹ Each record check compares all occupied enemy slots at the same SH-2 instruction. The 91 mismatches are consecutive updates 12,749 through 12,839 on the alternate S.O.Q.-004 route. The Stage 5 boss reads below its angle table into a return address left on the interrupt stack. Enemy positions, damage, destruction counts and scores match throughout the encounter.
 
-The Stage 6 turret upload now waits for the busy CD DMA channel. All 12,544 bytes of its texture bank match. At update 19,800 the whole picture now matches, including 1,085 pixels that previously differed. The two-gun picture at update 22,080 also matches. At update 44,324, 23 pixels still differ in a 29 × 2 area. All 801 ranking-screen refreshes after the credits match. Across the campaign, 28,460 more complete pictures match than at commit `f2d390b`. The current trace contains all original updates. A separate check of 5,968 original pictures spread across every stage and route found 82,483 differing pixels in 470,564,864 (99.9825% identical).
+The Stage 6 turret upload now waits for the busy CD DMA channel. All 12,544 bytes of its texture bank match. At update 19,800 the whole picture now matches, including 1,085 pixels that previously differed. The two-gun picture at update 22,080 also matches. At update 44,324, 23 pixels still differ in a 29 × 2 area. All 801 refreshes spanning the final credits and initials entry match. Across the campaign, 28,460 more complete pictures match than at commit `f2d390b`. The current trace contains all original updates. A separate check of 5,968 original pictures spread across every stage and route found 82,483 differing pixels in 470,564,864 (99.9825% identical).
 
 Busy scenes still run faster overall. The original repeated 663 refreshes and the native game repeated 535 on the six routes. From the first playable update through the last, including all transitions, the native game finished 2 to 31 refreshes early. Before stage-loading work was timed, those runs finished 104 to 134 refreshes early. Each refresh is about 16.7 ms. The nominal NTSC gameplay clock is 59.825687 Hz in the port and 59.826105 Hz in the reference, a difference of about 0.42 ms per minute.
 
