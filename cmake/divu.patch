@@ -1,15 +1,43 @@
 --- a/onchip.cpp
 +++ b/onchip.cpp
-@@ -15,6 +15,8 @@
+@@ -15,6 +15,9 @@
  // and VCRWDT's vector.
  #include "saturn.h"
  #include "state.h"
 +#include "division.h"
++#include "clock_ratio.h"
 +#include "combat_timing.h"
 
  struct OnChip {
      uint8_t regs[0x200];
-@@ -54,7 +56,11 @@
+@@ -39,14 +42,23 @@
+     return q * b + (x / c << 16) + ((x % c << 16) + r * (b & 0xFFFF)) / c;
+ }
+
+-static uint32_t master_hz() { return bios_pal() ? 1734687500u : 1746818182u; }
++static constexpr uint32_t ntsc_master_hz = 1746818182u, pal_master_hz = 1734687500u;
++
++template<uint32_t Hz>
++static uint64_t phi_clocks(uint64_t ns) {
++    if (g_phi_div == 65) return terra_clock::scale<Hz, 65000000000ull>(ns);
++    if (g_phi_div == 61) return terra_clock::scale<Hz, 61000000000ull>(ns);
++    return sat_mul_div(ns, Hz, uint64_t(g_phi_div) * 1000000000ull);
++}
+
+ uint64_t onchip_phi_clocks(uint64_t ns) {
+-    return sat_mul_div(ns, master_hz(), (uint64_t)g_phi_div * 1000000000ull);
++    return bios_pal() ? phi_clocks<pal_master_hz>(ns) : phi_clocks<ntsc_master_hz>(ns);
+ }
+
+ uint64_t onchip_phi_ns(uint64_t clocks) {
+-    return sat_mul_div(clocks * g_phi_div, 1000000000u, master_hz());
++    const uint64_t ticks = clocks * g_phi_div;
++    return bios_pal() ? terra_clock::scale<1000000000u, pal_master_hz>(ticks)
++                      : terra_clock::scale<1000000000u, ntsc_master_hz>(ticks);
+ }
+
+ static uint32_t rd(OnChip& o, uint32_t off, int size) { return mem_rd(o.regs, off, size); }
+@@ -54,7 +66,11 @@
 
  void onchip_reset(int cpu) {
      OnChip& o = g_oc[cpu];
@@ -22,7 +50,7 @@
      for (auto& b : o.regs) b = 0;
      o.frc_t0 = sat_now();
      o.frc0 = 0;
-@@ -160,21 +166,14 @@
+@@ -160,21 +176,14 @@
  }
 
  static void divide(OnChip& o, bool wide) {
@@ -52,7 +80,7 @@
      // the unit's registers are mirrored at +0x20
      for (uint32_t k = 0x100; k < 0x120; k += 4) wr(o, k + 0x20, rd(o, k, 4), 4);
  }
-@@ -300,4 +299,12 @@
+@@ -300,4 +309,12 @@
  }
 
  void onchip_state(State& s) { s(g_oc); }
