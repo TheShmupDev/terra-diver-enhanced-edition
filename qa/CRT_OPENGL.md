@@ -67,3 +67,15 @@ Separate 1080p OpenGL Lottes Lite runs captured the output of each 0.4.44 game p
 
 - **Saturn Stage 1.** All 5,400 fields produced the same engine PCM as the 0.4.43 reference. The process recording aligned with the engine audio over seconds 55–65, 68–78 and 79–89. A level comparison in 10 ms bins found no attenuations of at least 24 dB lasting 20 ms or longer in either channel in these three windows. The game recorded zero empty queues and zero dropped chunks over the run.
 - **Arcade Stage 3.** The image at field 5500 and the last five seconds of generated PCM matched the established Stage 3 reference. The process recording aligned at a constant offset over one eight-second window. In each of two later eight-second windows, matching cues shifted by up to 100 ms relative to one another. A separate level check covered 15.90 seconds of active audio between matched cues across the three windows. It found no stereo losses of 24 dB or more lasting at least 20 ms across the tested alignment range. The game recorded 523 empty-queue observations and zero dropped chunks over the full run. The changing timing remains an open Arcade audio issue.
+
+## Arcade Stage 3 audio comparison for 0.4.45
+
+On the same GTX 1060 and i5-2500K, the game replayed the Stage 3 save at 1080p with OpenGL, Lottes Lite and WASAPI. Windows recorded only the game process. Each run sampled three eight-second windows in the final 30 seconds. The stock and candidate native builds used the same Windows toolchain and the same Arcade rasterizer. A separate run used the public 0.4.44 executable. The candidate skips zero-valued mixer contributions and reuses the upcoming raster deadline. All builds used the existing device queue settings.
+
+| Executable | Empty-queue observations in each complete run | Eight-second windows with constant measured offset |
+| --- | --- | --- |
+| Public 0.4.44 | 463 | 0 of 3 |
+| Native control with the 0.4.44 Arcade renderer | 202, 243 | 4 of 6 |
+| Native 0.4.45 candidate | 0, 16, 35 | 9 of 9 |
+
+Each candidate window had constant cue alignment at the 10 ms measurement resolution, with no stereo level losses flagged by the screening tool. Every run reproduced the reference Stage 3 image at field 5500 and the last five seconds of stereo PCM. All six runs reported zero dropped chunks. The queue-empty counter records producer observations. The recordings cover the game output before the physical speakers.
