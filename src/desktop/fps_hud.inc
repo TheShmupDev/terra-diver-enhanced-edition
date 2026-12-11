@@ -7,12 +7,13 @@ static void sample_fps(bool playing, uint64_t emulated_ns) {
         fps_rate.reset();
         return;
     }
+    const auto paced_at = Clock::now();
     const auto wall_ns = SDL_GetTicksNS();
     fps_rate.observe(true, ld32(collision_layout.tick), wall_ns);
     const auto flags = SDL_GetWindowFlags(g_win);
-    fps_rate.budget.observe(g_paced && (flags & SDL_WINDOW_INPUT_FOCUS) &&
+    fps_rate.warning.observe(g_paced && (flags & SDL_WINDOW_INPUT_FOCUS) &&
         !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)) &&
-        terra_replay::mode != terra_replay::Mode::Play, emulated_ns, wall_ns);
+        terra_replay::mode != terra_replay::Mode::Play, g_base + std::chrono::nanoseconds(emulated_ns), paced_at);
 }
 
 static void draw_fps(terra_native_overlay::Raster& raster, int width, int height, bool playing) {
@@ -29,6 +30,7 @@ static void draw_fps(terra_native_overlay::Raster& raster, int width, int height
     const auto [left, top] = terra_hud::extend_origin(position, w, h, length * 8,
         hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
     if (left < 0 || top < 0 || left + length * 8 > w || top + 8 > h) return;
+    const bool red = fps_rate.warning.take();
     for (int i = 0; i < length; ++i) {
         const auto* tile = g_vdp2_vram + 0x74000 + unsigned(text[i]) * 32;
         for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) {
@@ -37,7 +39,7 @@ static void draw_fps(terra_native_overlay::Raster& raster, int width, int height
             if (!ink) continue;
             const int xx = left + i * 8 + x, yy = top + y;
             auto rgb = palette[ink];
-            if (fps_rate.budget.behind) {
+            if (red) {
                 const unsigned level = std::max({(rgb >> 16) & 255u, (rgb >> 8) & 255u, rgb & 255u});
                 rgb = (level << 16) | ((level / 4) << 8) | (level / 4);
             }
