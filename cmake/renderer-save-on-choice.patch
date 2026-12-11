@@ -1,60 +1,26 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -830,19 +830,18 @@
- static void choose_bomb_fixes(bool enabled);
-
- struct RestartChoice {
--    MenuId setting = M_RENDERER;
-+    MenuId setting = M_LANGUAGE;
-     int value = -1, previous_row = 0;
-     bool active() const { return value >= 0; }
-     bool restart_available() const {
--        return terra_session::can_restart() && (setting != M_RENDERER || !renderer_external_override);
-+        return terra_session::can_restart();
-     }
- };
- static RestartChoice restart_choice;
-
- static void ask_restart_choice(MenuId setting, int value) {
-     if (value == choice_at(setting) || restart_choice.active()) return;
--    if ((setting == M_RENDERER && !renderer_can_select()) ||
--        (setting == M_LANGUAGE && g_settings_path.empty())) return;
-+    if (setting != M_LANGUAGE || g_settings_path.empty()) return;
-     restart_choice = {setting, value, g_menu_at};
-     g_menu_at = 0; // Save for next launch is the non-destructive default.
- }
-@@ -853,8 +852,6 @@
- }
-
- static bool save_restart_choice() {
--    if (restart_choice.setting == M_RENDERER)
--        return save_game_renderer(restart_choice.value);
-     if (restart_choice.setting != M_LANGUAGE || g_settings_path.empty()) return false;
-     const auto previous = g_settings.get("game", "language");
-     g_settings.set("game", "language", terra_language::keys[restart_choice.value]);
-@@ -867,7 +864,8 @@
+@@ -844,7 +844,7 @@
  static void choose(MenuId id, int i) {
      i = (i + choice_count(id)) % choice_count(id);
      if (id == M_SCORING_FIXES) { choose_bomb_fixes(i != 0); return; }
--    if (id == M_RENDERER || id == M_LANGUAGE) { ask_restart_choice(id, i); return; }
+-    if (id == M_RENDERER) { select_game_renderer(i); return; }
 +    if (id == M_RENDERER) { save_game_renderer(i); return; }
-+    if (id == M_LANGUAGE) { ask_restart_choice(id, i); return; }
      if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
      if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
      if (id == M_HITBOX_STYLE) {
-@@ -997,8 +995,9 @@
+@@ -980,7 +980,9 @@
 
  static bool pending_scoring_fixes;
  static bool show_restart_to_apply() {
--    if (restart_choice.active()) return false;
 -    return !controls::active && !pause_board_open && !practise_screen && settings_page != M_VIDEO && settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION && settings_page != M_WINDOW_SIZE &&
-+    if (restart_choice.active() || controls::active || pause_board_open || practise_screen) return false;
++    if (controls::active || pause_board_open || practise_screen) return false;
 +    if (settings_page == M_VIDEO) return renderer_restart_pending();
 +    return settings_page != M_HUD && settings_page != M_OUTPUT_RESOLUTION && settings_page != M_WINDOW_SIZE &&
             (pending_enhancements.any() || pending_scoring_fixes || terra_difficulty::pending_level ||
              terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
  }
-@@ -1309,6 +1308,7 @@
+@@ -1274,6 +1276,7 @@
          menu_quit(false);
          break;
      case M_RESTART:

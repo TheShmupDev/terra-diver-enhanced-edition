@@ -69,6 +69,6 @@ static bool handle_menu_controller(const SDL_Event& e) {
     }
     const auto page = settings_page;
     move_menu_focus(step, false);
-    if (step.y || (page == settings_page && !restart_choice.active())) menu_repeat.start(id, source, step, SDL_GetTicks());
+    if (step.y || page == settings_page) menu_repeat.start(id, source, step, SDL_GetTicks());
     return true;
 }

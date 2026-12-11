@@ -87,8 +87,8 @@
      constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
 -    const float width = (settings_page || practise_screen) ? 680.f : 560.f;
 -    float height = header + items.size() * pitch + footer;
-+    const bool root = !settings_page && !practise_screen && !restart_choice.active();
-+    const bool hud = settings_page == M_HUD && !restart_choice.active();
++    const bool root = !settings_page && !practise_screen;
++    const bool hud = settings_page == M_HUD;
 +    const float width = root ? 612.f : 680.f;
 +    auto section_at = [&](int i) {
 +        using Section = terra_hud_menu::Section;
@@ -183,9 +183,9 @@
 
  static void menu_close() {
 +    menu_repeat = {};
-     restart_choice = {};
      controls::active = false;
      practise_screen = false;
+     settings_page.reset();
 @@ -1410,6 +1442,8 @@
              const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
              static constexpr int steps[] = {-10, -1, 0, 1, 10};

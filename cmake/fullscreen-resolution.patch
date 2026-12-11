@@ -9,9 +9,9 @@
      output_graphics_row = g_menu_at;
      settings_page = M_OUTPUT_RESOLUTION;
 @@ -984,8 +985,7 @@
-     case M_RESTART_SAVE_LATER: return "Save for next launch";
-     case M_RESTART_SAVE_NOW: return "Save & restart";
-     case M_RESTART_CANCEL: return "Cancel";
+     case M_LANGUAGE: return "Game language";
+     case M_PICTURE_SCALE: return "Picture size";
+     case M_RENDERER: return "Renderer";
 -    case M_OUTPUT_RESOLUTION: return "Output resolution";
 -    case M_OUTPUT_MODE_ROW: return "Output resolution";
 +    case M_OUTPUT_RESOLUTION: case M_OUTPUT_MODE_ROW: return "Fullscreen resolution";

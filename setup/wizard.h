@@ -108,7 +108,7 @@ struct Wizard {
     std::string board_error;
     void request_board(unsigned number, bool refresh = false);
     void score_rows(const std::vector<OnlineRun>& runs, std::size_t first);
-    void online_run_controls(const OnlineRun& run, const char* label);
+    void online_run_controls(const OnlineRun& run);
     std::string shared_link;
     bool submit_score = false;
     std::string score_settings_error, score_upload_status;

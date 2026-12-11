@@ -15,7 +15,6 @@ struct OnlineRun {
     BoardEdition edition = BoardEdition::Unknown;
     std::string title() const { return score.empty() ? pilot : pilot + " - " + score; }
 };
-inline const OnlineRun sample_run{"e3b7d71bafeb6f34aedfb9797fb44730", "Stage 1 sample", "", "ST-V Arcade · 90 seconds", {}, 0, false, 1, BoardEdition::Arcade};
 
 struct ReplayBoard {
     std::vector<OnlineRun> runs;
