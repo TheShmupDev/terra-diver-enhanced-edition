@@ -94,3 +94,32 @@ The 0.4.46 and 0.4.47 Arcade executables replayed the same 5,400 fields headless
 A second test on the GTX 1060 played the Arcade Stage 3 save at 1080p with OpenGL, Lottes Lite, WASAPI and 20% volume. The 0.4.46 controls recorded 155 and 168 empty-queue observations. Three runs of the final 0.4.47 game code recorded 157, 140 and 134. A fourth run using the executable extracted from the release ZIP recorded 166. All six reproduced the reference picture and generated PCM and reported zero dropped chunks. The game-process recordings still showed variable cue timing in Stage 3. The queue counts alone do not measure audible dropouts.
 
 A private diagnostic build of each version cleared the SDL stream once at fields 4200, 4500, 4800 and 5100. Both builds used identical instrumentation and the same gameplay setup. After the last two events, 0.4.47 reached 25 ms of queued audio in 14 and 12 fields. The 0.4.46 control did not reach 25 ms within 120 fields at any of the four points. Both versions stayed below 25 ms for 120 fields after the first two events. Both used the normal 50 ms startup lead and 250 ms capacity.
+
+## CPU and audio comparison for 0.4.48
+
+The 0.4.47 and 0.4.48 Arcade executables replayed the same 5,400 fields four times each, in interleaved order. The table shows median headless process CPU time. Windows wrote the WAV, three pictures, their dumps and a state trace during each timed run. macOS and Linux ran without captures. Compare versions within each row.
+
+| Hardware | 0.4.47 | 0.4.48 | Change |
+| --- | ---: | ---: | ---: |
+| Windows, Core i5-2500K and GTX 1060 | 35.85 s | 35.58 s | 0.8% less |
+| Apple Silicon | 13.95 s | 13.79 s | 1.2% less |
+| Linux on WinBox | 15.46 s | 15.50 s | 0.2% more |
+
+Each platform separately matched the previous release's PCM, seven native pictures, video-memory dumps and state trace in Arcade. Saturn matched two title loops in Japanese, Raizing English and Full English, including audio and machine state. The same mode produced the same PCM across all three platforms.
+
+### GTX 1060 Stage 3 playback
+
+These 1080p runs used the same Stage 3 save, Lottes Lite, WASAPI and 20% volume. Windows recorded only the game process. The first candidate used the projected playback lead after the frame wait on both graphics backends. The release uses that prediction on OpenGL and the previous observed-underrun policy on Direct3D 11. Both policies use the original 50 ms startup lead and 250 ms limit.
+
+| Renderer | 0.4.47 empty-queue counts | First candidate | 0.4.48 release executable |
+| --- | --- | --- | --- |
+| OpenGL | 206, 236, 107, 91 | 68, 56 | 92 |
+| Direct3D 11 | 178, 411, 521, 690, 936 | 772, 542, 601, 842 | 709, 704 |
+
+The last two Direct3D controls bracketed the release runs at 690 and 936. An additional diagnostic with the new CPU and mixer code and the unmodified 0.4.47 playback host recorded 867. Direct3D results varied considerably over time. All runs matched the field-5500 picture and final five seconds of generated stereo PCM and reported zero dropped chunks. Cue timing still varied within the eight-second recordings. Each count records the producer finding its audio queue empty.
+
+### Renderer coverage
+
+The packaged executables matched the 0.4.47 reference game image and generated PCM for the same route in both Arcade and Saturn across 70 runs. The GTX 1060 ran Direct3D 11, OpenGL and software rendering. Apple Silicon ran Metal, OpenGL and software rendering in hidden windows. The Linux builder used Xvfb, software OpenGL and SDL software rendering with dummy audio. Each renderer ran with CRT off, Lottes Lite, Lottes and Royale. Each operating system also ran Auto with Royale. The log confirmed the GPU filter path on Direct3D 11 and OpenGL. Comparisons use native game pictures before CRT processing.
+
+A final OpenGL diagnostic cleared the same SDL stream at fields 4200, 4500, 4800 and 5100 in otherwise identical private builds. At the frame boundary, 0.4.48 regained 25 ms of queued audio after 17, 18, 14 and 18 fields. In this comparison 0.4.47 stayed below the threshold for the first 120 fields after the first interruption and reached it after 10, 14 and 58 fields in the other three cases.
