@@ -226,6 +226,6 @@
  // The values a word may take, by key.
  static const struct { const char* key; const char* values[4]; } kChoices[] = {
 +    {"hitboxes_style", {"wireframe", "thick-outline", "filled"}},
-     {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite"}},
+     {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite", "pvm"}},
      {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
      {"language", {"japanese", "raizing", "english"}},

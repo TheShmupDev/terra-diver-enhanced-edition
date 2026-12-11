@@ -29,3 +29,9 @@ under the Unlicense (https://unlicense.org/), via RetroArch adaptation by hunter
 https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-lottes-fast.glsl
 Terra Diver specializes it to a flat display, with a subtractive aperture
 grille and a two-line cosine beam. It is separate from the regular Lottes mode.
+
+PVM
+Adapted from CRT Aperture by EasyMode (GPL).
+https://github.com/libretro/slang-shaders/blob/master/crt/shaders/crt-aperture.slang
+Terra Diver uses a three-colour grille at 10% strength, 0.055 halation
+and 0.025 diffusion. See Mednafen-GPL2.txt for the GPL license text.

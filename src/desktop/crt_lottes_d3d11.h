@@ -2,13 +2,14 @@
 #ifdef _WIN32
 #include <cstdint>
 #include <memory>
+#include "crt_filters.h"
 struct ID3D11Device;
 struct ID3D11Texture2D;
 
 namespace crt {
 class LottesD3D11 {
   public:
-    explicit LottesD3D11(ID3D11Device* device, bool lightweight = false);
+    explicit LottesD3D11(ID3D11Device* device, Mode mode = Mode::Lottes);
     ~LottesD3D11();
     LottesD3D11(const LottesD3D11&) = delete;
     LottesD3D11& operator=(const LottesD3D11&) = delete;

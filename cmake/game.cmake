@@ -126,7 +126,7 @@ if(SDL3_FOUND)
         endif()
     endif()
     include("${CMAKE_CURRENT_LIST_DIR}/crt-preset.cmake")
-    set(crt_sources "${terra_desktop}/crt_filters.cpp" "${terra_desktop}/crt_lottes.cpp" "${terra_desktop}/crt_lottes_lite.cpp" "${terra_desktop}/crt_royale.cpp")
+    set(crt_sources "${terra_desktop}/crt_filters.cpp" "${terra_desktop}/crt_lottes.cpp" "${terra_desktop}/crt_lottes_lite.cpp" "${terra_desktop}/crt_pvm.cpp" "${terra_desktop}/crt_royale.cpp")
     set(board_src "${CMAKE_CURRENT_LIST_DIR}/../setup")
     target_sources(saturn_host PRIVATE ${crt_sources}
         "${board_src}/replay_board.cpp" "${board_src}/replay_transport.cpp"

@@ -189,7 +189,7 @@ static uint32_t native_lottes_lite(const std::vector<uint32_t>& source, int sw, 
 static bool check_lottes_lite(crt::Filter& filter, const std::vector<uint32_t>& source, int sw, int sh) {
     using namespace terra_crt;
     static_assert(from_setting("lottes-fast") == Lottes && from_setting("royale") == Royale &&
-                  from_setting("lottes-lite") == LottesLite && from_setting("") == Off);
+                  from_setting("lottes-lite") == LottesLite && from_setting("pvm") == Pvm && from_setting("") == Off);
     for (auto [w, h] : {std::pair{1920, 1440}, {705, 529}, {83, 67}, {1, 1}}) {
         constexpr uint32_t guard = 0xdec0de;
         const int pitch = w + 4;
@@ -210,6 +210,38 @@ static bool check_lottes_lite(crt::Filter& filter, const std::vector<uint32_t>& 
                     if (output[y * pitch + x] != guard) return false;
         }
     }
+    return true;
+}
+
+// Samples from the original EasyMode CRT Aperture shader on the synthetic
+// frame below. Reference settings: RGB mask at .10, halation .055, diffusion
+// .025, remaining parameters at their defaults, 1440p 4:3 Integer.
+static bool check_pvm(crt::Filter& filter, const std::vector<uint32_t>& source) {
+    constexpr int w = 1792, h = 1344, pitch = w + 3;
+    constexpr uint32_t guard = 0xdeadbeef;
+    constexpr struct { int x, y; uint32_t rgb; } samples[] = {
+        {0, 2, 0x000000}, {60, 41, 0x400017}, {61, 41, 0x3c0014}, {62, 41, 0x3d0013},
+        {120, 95, 0xb4094e}, {121, 95, 0xa10b4d}, {122, 95, 0xa40e54}, {452, 425, 0x17117b},
+        {977, 937, 0x04afa4}, {913, 886, 0x9bd19d}, {1016, 543, 0x907039}, {1575, 1232, 0xe739cc},
+        {1791, 1343, 0x139957}, {1781, 973, 0x4b2dda}, {255, 338, 0x35cd32}, {255, 339, 0x36db41},
+        {255, 340, 0x33cd32}, {255, 341, 0x2baa0f}, {255, 342, 0x1f790d}, {733, 479, 0xaba761},
+        {734, 479, 0xad9f51}, {735, 479, 0xc2a33c}, {1690, 257, 0x66d5bf}, {1270, 1177, 0x07b50e}
+    };
+    std::vector<uint32_t> output(pitch * h, guard);
+    filter.render(crt::Mode::Pvm, source.data(), 352, 224, output.data(), w, h, pitch, true, 384, 48);
+    for (auto [x, y, expected] : samples) {
+        auto actual = output[y * pitch + x];
+        for (int shift : {0, 8, 16}) {
+            if (std::abs(int((actual >> shift) & 255) - int((expected >> shift) & 255)) > 2) {
+                std::fprintf(stderr, "PVM mismatch at %d,%d: %06x vs %06x\n", x, y, actual, expected);
+                return false;
+            }
+        }
+    }
+    for (int y = 0; y < h; ++y)
+        for (int x = w; x < pitch; ++x)
+            if (output[y * pitch + x] != guard) return false;
+    std::puts("PVM aperture reference and pitch passed");
     return true;
 }
 
@@ -246,7 +278,7 @@ int main() {
         }
     crt::Filter filter;
     std::vector<uint32_t> output(pitch * h);
-    if (!check_lottes_lite(filter, source, sw, sh) || !check_native_grid(filter)) return 1;
+    if (!check_pvm(filter, source) || !check_lottes_lite(filter, source, sw, sh) || !check_native_grid(filter)) return 1;
     for (auto mode : {crt::Mode::Lottes, crt::Mode::Royale}) {
         std::fill(output.begin(), output.end(), guard);
         filter.render(mode, source.data(), sw, sh, output.data(), w, h, pitch, false, 320, 0);

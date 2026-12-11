@@ -21,16 +21,17 @@ int main() {
     crt::Filter cpu;
     int failures=0;
     const crt::Mode modes[]{crt::Mode::LottesLite,crt::Mode::Lottes,crt::Mode::Royale,crt::Mode::LottesLite,
-                            crt::Mode::Royale,crt::Mode::Lottes,crt::Mode::Royale};
-    for (int group=0;group<7;++group) {
+                            crt::Mode::Royale,crt::Mode::Lottes,crt::Mode::Royale,crt::Mode::Pvm,crt::Mode::LottesLite,
+                            crt::Mode::Pvm,crt::Mode::Lottes,crt::Mode::Pvm,crt::Mode::Royale};
+    for (int group=0;group<int(std::size(modes));++group) {
         const auto mode=modes[group];
         const bool lite=mode==crt::Mode::LottesLite, royale=mode==crt::Mode::Royale;
-        const char* name=royale?"Royale":lite?"Lite":"Full";
+        const char* name=mode==crt::Mode::Pvm?"PVM":royale?"Royale":lite?"Lite":"Full";
         size_t prior_sum=0;
         for (int i=0;i<9;++i) {
             const int box=i/3, generation=i%3, pattern=generation?5:2;
-            const int w=box==0?90:box==1?79:group==6?629:48;
-            const int h=box==0?72:box==1?58:group==6?473:18;
+            const int w=box==0?90:box==1?79:(group==6||mode==crt::Mode::Pvm)?629:48;
+            const int h=box==0?72:box==1?58:(group==6||mode==crt::Mode::Pvm)?473:18;
             const int x=box==0?4:7, y=box==1?9:6;
             const int sw=(w>90)?352:12, sh=(w>90)?224:9;
             std::vector<Uint32> src(size_t(sw)*sh);
@@ -41,7 +42,7 @@ int main() {
                 src[v*sw+u]=(r<<16)|(g<<8)|b;
             }
             SDL_SetRenderDrawColor(ren,13,37,67,255); SDL_RenderClear(ren);
-            if (!gl.draw(ren,src.data(),sw,sh,w,h,x,{float(x),float(y),float(w),float(h)},generation!=2,lite,royale,y)) {
+            if (!gl.draw(ren,src.data(),sw,sh,w,h,x,{float(x),float(y),float(w),float(h)},generation!=2,mode,y)) {
                 std::printf("gl draw failed: %s (%s %dx%d)\n",SDL_GetError(),name,w,h); return 1;
             }
             SDL_SetRenderDrawColor(ren,57,93,171,255);

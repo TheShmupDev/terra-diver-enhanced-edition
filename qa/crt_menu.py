@@ -47,6 +47,7 @@ def check(binary, cue):
                     for _ in range(6):  # Graphics follows Controls and Game settings.
                         key('Down')
                     key('Return')
+                    key('Down')  # Window size or fullscreen resolution
                     key('Down')  # Picture scale
                     key('Down')  # CRT filter
 
@@ -66,7 +67,7 @@ def check(binary, cue):
                             time.sleep(0.02)
 
                     before = picture()
-                    modes = ('lottes-fast', 'royale', 'off', 'lottes-fast') if launch == 0 else ('royale',)
+                    modes = ('lottes-lite', 'lottes-fast', 'pvm', 'royale', 'off', 'lottes-lite') if launch == 0 else ('lottes-fast', 'pvm')
                     off = before
                     for mode in modes:
                         key('Right')

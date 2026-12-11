@@ -58,12 +58,13 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest, cons
         sat_note("CRT: returning to full-quality %s on CPU", crt_names[active_crt]);
     }
 #endif
+    const auto mode = active_crt == terra_crt::LottesLite ? crt::Mode::LottesLite :
+                      active_crt == terra_crt::Pvm ? crt::Mode::Pvm :
+                      active_crt == terra_crt::Lottes ? crt::Mode::Lottes : crt::Mode::Royale;
 #if defined(TERRA_CRT_DESKTOP_GL)
     const char* gpu_override = SDL_getenv("TERRA_CRT_GPU");
-    const bool lite = active_crt == terra_crt::LottesLite;
-    const bool royale = active_crt == terra_crt::Royale;
-    if ((lite || royale || active_crt == terra_crt::Lottes) && (!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
-        crt_lottes_gl.draw(g_ren, source, g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, lite, royale, work.y)) {
+    if ((!gpu_override || std::strcmp(gpu_override, "0") != 0) &&
+        crt_lottes_gl.draw(g_ren, source, g_last->w, g_last->h, work.w, work.h, work.x, dest, crt_dirty, mode, work.y)) {
         if (!crt_gl_active) sat_note("CRT: full-quality %s on OpenGL GPU", crt_names[active_crt]);
         crt_gl_active = true;
         crt_dirty = false;
@@ -99,8 +100,6 @@ static bool draw_crt(const terra_output::Rect& work, const SDL_FRect& dest, cons
             try {
                 if (!crt_filter)
                     crt_filter = std::make_unique<crt::Filter>();
-                const auto mode = active_crt == terra_crt::LottesLite ? crt::Mode::LottesLite :
-                                  active_crt == terra_crt::Lottes ? crt::Mode::Lottes : crt::Mode::Royale;
                 crt_filter->render(mode, source,
                                    g_last->w, g_last->h, static_cast<uint32_t*>(pixels), w, h, pitch / 4,
                                    picture_scale != terra_picture::Fit, work.x, work.y);

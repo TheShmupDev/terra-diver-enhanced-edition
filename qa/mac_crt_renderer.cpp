@@ -6,8 +6,7 @@ int main() {
     auto driver = [&](int i) { return mac[i]; };
     for (auto mode : {terra_crt::Off, terra_crt::LottesLite, terra_crt::Lottes})
         assert(terra_mac_crt::preference(mode, nullptr, nullptr, 4, driver).empty());
-    {
-        auto mode = terra_crt::Royale;
+    for (auto mode : {terra_crt::Royale, terra_crt::Pvm}) {
         assert(terra_mac_crt::preference(mode, nullptr, nullptr, 4, driver) == "opengl,metal,gpu,software");
         assert(terra_mac_crt::preference(mode, "", "1", 4, driver) == "opengl,metal,gpu,software");
         assert(terra_mac_crt::preference(mode, "metal", nullptr, 4, driver).empty());

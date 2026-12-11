@@ -16,7 +16,7 @@ struct CrtGpuPreview {
     int effect = 0, width = 0, height = 0, x = 0, y = 0, sw = 0, sh = 0;
     bool unavailable = false;
 #if defined(TERRA_HAVE_LOTTES_D3D11)
-    std::unique_ptr<crt::LottesD3D11> lottes, lottes_lite;
+    std::unique_ptr<crt::LottesD3D11> lottes, lottes_lite, pvm;
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
     std::unique_ptr<crt::D3D11Royale> royale;
@@ -27,6 +27,7 @@ struct CrtGpuPreview {
 #if defined(TERRA_HAVE_LOTTES_D3D11)
         lottes.reset();
         lottes_lite.reset();
+        pvm.reset();
 #endif
 #if defined(TERRA_HAVE_ROYALE_D3D11)
         royale.reset();
@@ -57,8 +58,11 @@ struct CrtGpuPreview {
             if (!presentation.begin_compute(renderer)) { unavailable = true; return false; }
             try {
 #if defined(TERRA_HAVE_LOTTES_D3D11)
-                if (effect == terra_crt::LottesLite) {
-                    if (!lottes_lite) lottes_lite = std::make_unique<crt::LottesD3D11>(device, true);
+                if (effect == terra_crt::Pvm) {
+                    if (!pvm) pvm = std::make_unique<crt::LottesD3D11>(device, crt::Mode::Pvm);
+                    output = pvm->render(source, sw, sh, w, h, x, y);
+                } else if (effect == terra_crt::LottesLite) {
+                    if (!lottes_lite) lottes_lite = std::make_unique<crt::LottesD3D11>(device, crt::Mode::LottesLite);
                     output = lottes_lite->render(source, sw, sh, w, h, x, y);
                 } else if (effect == terra_crt::Lottes) {
                     if (!lottes) lottes = std::make_unique<crt::LottesD3D11>(device);

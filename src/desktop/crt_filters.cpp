@@ -40,6 +40,8 @@ void Filter::render(Mode mode, const uint32_t* source, int source_width, int sou
         }
         if (mode == Mode::LottesLite) {
             s.setup_lottes_lite();
+        } else if (mode == Mode::Pvm) {
+            s.setup_pvm();
         } else {
             s.setup_beam_rows();
             if (mode == Mode::Lottes)
@@ -52,6 +54,8 @@ void Filter::render(Mode mode, const uint32_t* source, int source_width, int sou
         s.lottes(source, output, pitch);
     } else if (mode == Mode::LottesLite) {
         s.lottes_lite(source, output, pitch);
+    } else if (mode == Mode::Pvm) {
+        s.pvm(source, output, pitch);
     } else {
         s.royale(source, output, pitch);
     }

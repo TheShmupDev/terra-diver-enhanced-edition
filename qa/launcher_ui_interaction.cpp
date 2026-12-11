@@ -2484,6 +2484,8 @@ int main(int argc,char** argv) {
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-lite","Lite stable id");
     click("Graphics");scroll_to("Lottes");click("Lottes");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-fast","Lottes stable id");
+    click("Graphics");scroll_to("PVM");click("PVM");click("Play");
+    req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="pvm","PVM stable id");
     click("Graphics");scroll_to("Royale");click("Royale");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
     click("Sega Saturn");

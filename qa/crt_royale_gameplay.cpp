@@ -1,4 +1,4 @@
-// Compare the production Royale shader with the production CPU filter at actual
+// Compare the production Royale and PVM shaders with the production CPU filter at actual
 // working sizes. Supply a local 352 x 224 (or 448) native frame, B G R X bytes.
 // The source game picture is not a test dependency and must not be committed.
 #include "crt_filters.h"
@@ -31,11 +31,11 @@ int main(int argc, char** argv) {
     bool pass = true;
     crt::OpenGlCrt gpu;
     crt::Filter cpu;
-    for (int output_width : {1920, 3840}) {
+    for (auto mode : {crt::Mode::Royale, crt::Mode::Pvm}) for (int output_width : {1920, 3840}) {
         const int height = output_width * 9 / 16, width = height * 4 / 3, left = (output_width - width) / 2;
         auto* target = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
         if (!target || !SDL_SetRenderTarget(renderer, target) ||
-            !gpu.draw(renderer, src.data(), sw, sh, width, height, left, {0,0,float(width),float(height)}, true, false, true, 0)) {
+            !gpu.draw(renderer, src.data(), sw, sh, width, height, left, {0,0,float(width),float(height)}, true, mode, 0)) {
             std::fprintf(stderr, "GPU render failed: %s\n", SDL_GetError()); return 1;
         }
         SDL_Surface* raw = SDL_RenderReadPixels(renderer, nullptr);
@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
         SDL_DestroySurface(raw);
         if (!pixels || pixels->w != width || pixels->h != height) return 1;
         std::vector<Uint32> reference(size_t(width) * height);
-        cpu.render(crt::Mode::Royale, src.data(), sw, sh, reference.data(), width, height, width, false, left, 0);
+        cpu.render(mode, src.data(), sw, sh, reference.data(), width, height, width, false, left, 0);
         size_t changed = 0, beyond = 0;
         int worst = 0;
         for (int y = 0; y < height; ++y) {
@@ -58,8 +58,8 @@ int main(int argc, char** argv) {
                 worst = std::max(worst, maximum);
             }
         }
-        std::printf("%dx%d: %zu/%zu pixels differ, max channel delta %d, %zu beyond 4\n",
-                    width, height, changed, reference.size(), worst, beyond);
+        std::printf("%s %dx%d: %zu/%zu pixels differ, max channel delta %d, %zu beyond 4\n",
+                    mode == crt::Mode::Pvm ? "PVM" : "Royale", width, height, changed, reference.size(), worst, beyond);
         pass &= beyond == 0;
         SDL_DestroySurface(pixels);
         SDL_SetRenderTarget(renderer, nullptr);
