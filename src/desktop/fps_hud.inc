@@ -30,7 +30,7 @@ static void draw_fps(terra_native_overlay::Raster& raster, int width, int height
     const auto [left, top] = terra_hud::extend_origin(position, w, h, length * 8,
         hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
     if (left < 0 || top < 0 || left + length * 8 > w || top + 8 > h) return;
-    const bool red = fps_rate.warning.take();
+    const bool red = fps_rate.warning.on_draw(Clock::now());
     for (int i = 0; i < length; ++i) {
         const auto* tile = g_vdp2_vram + 0x74000 + unsigned(text[i]) * 32;
         for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) {

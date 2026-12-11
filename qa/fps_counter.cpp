@@ -31,15 +31,18 @@ int main() {
     };
     advance(1, 1);
     assert(data.ready && data.rate == 60);
+    advance(7, 1);
     advance(2, 2);
+    assert(data.rate == 53); // One long interval among eight, not a jump to 30.
+    advance(14, 2);
     assert(data.rate == 30);
     advance(1, 0);
-    assert(data.rate == 30); // A repeated field holds the last completed interval.
-    advance(2, 0);
-    assert(data.rate == 20); // The overdue update is already visible.
+    assert(data.rate == 30);
+    advance(3, 0);
+    assert(data.rate == 27); // Eight updates in at least 18 fields during a stall.
     advance(1, 1);
-    assert(data.rate == 15); // Four fields elapsed between game updates.
-    advance(1, 1);
+    assert(data.rate == 25); // The delayed update completed after five fields.
+    advance(8, 1);
     assert(data.rate == 60);
     update += 2; // Two updates observed together across two fields.
     field += 2;
@@ -61,6 +64,15 @@ int main() {
     data.observe(true, update, tick(field));
     assert(!data.ready);
 
+    // Alternating early and late frames cancel out once the window fills.
+    Sample jitter;
+    for (uint32_t i = 0; i <= 60; ++i) {
+        jitter.observe(true, i + 1, tick(i) + (i % 2) * 2'000'000);
+        if (i >= 8) assert(jitter.rate == 60);
+    }
+    jitter.observe(true, 62, tick(59));
+    assert(!jitter.ready); // Host clock went backwards.
+
     // Original combat can advance every third field on a healthy host.
     using namespace std::chrono;
     const auto base = steady_clock::time_point{} + seconds(7);
@@ -69,30 +81,27 @@ int main() {
     for (uint64_t i = 0; i <= 120; ++i) {
         slow.observe(true, 50 + uint32_t(i / 3), tick(i));
         slow.warning.observe(true, due(i), due(i));
-        if (i >= 3) assert(slow.ready && slow.rate == 20 && !slow.warning.take());
+        if (i >= 3) assert(slow.ready && slow.rate == 20 && !slow.warning.on_draw(due(i)));
     }
 
     // Reaching the field deadline early or exactly on time is healthy.
     DeadlineWarning warning;
     warning.observe(true, due(1), due(1) - milliseconds(2));
     warning.observe(true, due(2), due(2));
-    assert(!warning.take());
-    // Even the first late field is red on the next HUD draw.
+    assert(!warning.on_draw(due(2)));
     warning.observe(true, due(3), due(3) + nanoseconds(1));
-    assert(warning.take());
+    assert(warning.on_draw(due(3)));
     warning.observe(true, due(4), due(4));
-    assert(!warning.take());
+    assert(warning.on_draw(due(3) + milliseconds(349)));
+    assert(!warning.on_draw(due(3) + milliseconds(350)));
 
-    // Keep a missed field visible if presentation skips it and the host catches up.
-    warning.observe(true, due(5), due(5) + milliseconds(5));
-    warning.observe(true, due(6), due(6));
-    assert(warning.take());
-    assert(!warning.take());
-    for (uint64_t i = 7; i < 12; ++i) {
-        warning.observe(true, due(i), due(i) + milliseconds(1));
-        assert(warning.take());
-    }
-    warning.observe(true, due(12), due(12) + milliseconds(10));
-    warning.observe(false, due(13), due(13) + milliseconds(10));
-    assert(!warning.take());
+    // A skipped presentation cannot consume a warning. Further misses extend it.
+    warning.observe(true, due(30), due(30) + milliseconds(5));
+    warning.observe(true, due(55), due(55));
+    assert(warning.on_draw(due(55)));
+    warning.observe(true, due(65), due(65) + milliseconds(1));
+    assert(warning.on_draw(due(65)));
+    assert(warning.on_draw(due(80)));
+    warning.observe(false, due(81), due(81));
+    assert(!warning.on_draw(due(81)));
 }
