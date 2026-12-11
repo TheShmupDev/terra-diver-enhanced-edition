@@ -432,12 +432,13 @@
      a &= 0xFFFFFF;
      if (a < 0x100000) {
          a &= 0x7FFFF;
-@@ -134,13 +149,30 @@
+@@ -134,13 +149,31 @@
      g_wav_frames += n / 2;
  }
 
 -void sound_tick() {
 -    uint64_t due = sat_now() * 441 / 10000000;   // samples at 44 100 Hz
++#include "clock_ratio.h"
 +static unsigned partial_sample_clocks;
 +
 +static void run_sound_clocks(unsigned cycles) {
@@ -455,7 +456,7 @@
 +    // A service event in the original SCSP scheduler is due every 128 SH-2 clocks.
 +    const uint64_t clocks = onchip_phi_clocks(ns);
 +    const uint64_t serviced = onchip_phi_ns(clocks - clocks % 128);
-+    const uint64_t cycle = sat_mul_div(serviced, 11289600, 1000000000);
++    const uint64_t cycle = terra_clock::scale<11289600u, 1000000000u>(serviced);
 +    // The first SCSP sample is due at sound clock zero.
 +    const uint64_t due = cycle / 256 + 1;
 +    if (due < g_samples) return;

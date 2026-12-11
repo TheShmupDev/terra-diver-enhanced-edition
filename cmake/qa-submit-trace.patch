@@ -37,7 +37,7 @@
  
  #include "pause_music.h"
 @@ -2005,6 +2012,9 @@
-     auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
+     }
      if (wait > Clock::duration{}) {
          HostCall in("SDL_DelayPrecise");
 -        SDL_DelayPrecise((Uint64)std::chrono::duration_cast<std::chrono::nanoseconds>(wait).count());

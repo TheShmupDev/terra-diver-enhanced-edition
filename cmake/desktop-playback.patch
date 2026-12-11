@@ -1,10 +1,11 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -213,11 +213,14 @@
+@@ -213,11 +213,16 @@
  // ---- sound ------------------------------------------------------------------------------------
  static SDL_AudioStream* g_audio;
  static const int kLead = 2205, kMax = 11025;    // frames: 50 ms ahead, 250 ms at most
 +static bool g_audio_primed = false, g_audio_muted = false;
++static bool g_audio_recovering = false;
  static int g_underruns, g_dropped;
  
 -static void audio_silence(int frames) {
@@ -15,15 +16,16 @@
 +    SDL_PauseAudioStreamDevice(g_audio);
 +    SDL_ClearAudioStream(g_audio);
 +    g_audio_primed = false;
++    g_audio_recovering = false;
  }
  
  bool host_audio_open() {
-@@ -225,19 +228,33 @@
+@@ -225,19 +230,38 @@
      SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, 44100};
      g_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
      if (!g_audio) { sat_note("SDL audio: %s (no sound)", SDL_GetError()); return false; }
 -    audio_silence(kLead);
-+    g_audio_primed = g_audio_muted = false;
++    g_audio_primed = g_audio_muted = g_audio_recovering = false;
      SDL_SetAudioStreamGain(g_audio, g_settings.number("audio", "volume") / 100.0f);
 -    SDL_ResumeAudioStreamDevice(g_audio);
      return true;
@@ -46,7 +48,12 @@
 +    if (queued < 0) { ++g_dropped; return; }
 +    queued /= bytes_per_frame;
 +    if (frames > kMax - queued) { ++g_dropped; return; }
-+    if (g_audio_primed && queued == 0) ++g_underruns;
++    if (g_audio_primed && queued == 0) {
++        ++g_underruns;
++        g_audio_recovering = true;
++    } else if (queued >= kLead / 2) {
++        g_audio_recovering = false;
++    }
 +    // SDL opens the device paused. Start with real game sound after boot,
 +    // fast-forward or a state load, not a pad of silence. During ordinary
 +    // play, replenish a starved stream immediately; avoid adding a second,
@@ -59,7 +66,7 @@
  }
  
  void host_audio_report() {
-@@ -1464,7 +1481,7 @@
+@@ -1467,7 +1491,7 @@
      music.stop();
      g_base += Clock::now() - t;
      --g_host_paused;
@@ -68,7 +75,7 @@
      read_pads();
  }
  
-@@ -1512,7 +1529,7 @@
+@@ -1515,7 +1539,7 @@
      stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
  #endif
      g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
@@ -77,3 +84,17 @@
      rank_history = {};
      rank_saved_pitch = 0;
      std::fill_n(pending_presses, kHostSlots, 0);
+@@ -1547,6 +1571,13 @@
+     if (present_this_field && visible) reflex::wait();
+     else reflex::discard();
+     auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
++    // When the device ran dry, spend up to half a millisecond of voluntary
++    // sleep producing real samples until half the original playback lead returns.
++    if (g_audio_recovering && wait > Clock::duration{}) {
++        const auto advance = std::min(wait, Clock::duration(std::chrono::microseconds(500)));
++        g_base -= advance;
++        wait -= advance;
++    }
+     if (wait > Clock::duration{}) {
+         HostCall in("SDL_DelayPrecise");
+         SDL_DelayPrecise((Uint64)std::chrono::duration_cast<std::chrono::nanoseconds>(wait).count());

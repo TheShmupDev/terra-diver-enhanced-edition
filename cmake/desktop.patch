@@ -1292,15 +1292,16 @@
      if (a < 0x05D00000u) { vdp1_fb_write(a & 0x3FFFF, v, size); return; }
 --- a/machine.cpp
 +++ b/machine.cpp
-@@ -41,6 +41,7 @@
+@@ -41,6 +41,8 @@
  #include <chrono>
  #include <condition_variable>
  #include <cstdarg>
 +#include "replay.h"
++#include "ntsc_raster.h"
  #include <cstdio>
  #include <cstdlib>
  #include <cstring>
-@@ -80,6 +81,15 @@
+@@ -80,6 +82,25 @@
          return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - g_t0).count();
      return g_vtime;
@@ -1311,7 +1312,17 @@
 +uint64_t master_bus_time() {
 +    if (g_cfg.realtime) return sat_now();
 +    if (g_master.budget < 0 || g_cpu != &g_master) return g_vtime;
-+    const int issued = slice(g_vtime) - g_master.budget;
++    // Device accesses within one scheduler slice share its starting budget.
++    // Loading a state or resetting the beam can change the origin at the same time.
++    static uint64_t slice_time, slice_origin;
++    static int start_budget = -1;
++    const uint64_t origin = ntsc_raster::video_clock.origin_ns;
++    if (start_budget < 0 || slice_time != g_vtime || slice_origin != origin) {
++        start_budget = slice(g_vtime);
++        slice_time = g_vtime;
++        slice_origin = origin;
++    }
++    const int issued = start_budget - g_master.budget;
 +    return g_vtime + (issued > 0 ? issued * kNsPerSafePoint : 0);
  }
 

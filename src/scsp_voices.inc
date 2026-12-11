@@ -38,8 +38,6 @@ int envelope_shift(int rate, uint32_t sample) {
         if ((sample & (period - 1)) || !(sample & (3 * period))) return -1;
     } else if (divider) {
         if ((sample & ((2u << divider) - 1)) != (1u << divider)) return -1;
-    } else if (sample & 1) {
-        return -1;
     }
     const int speed = std::clamp(rate, 24, 30);
     return (32 - speed) / 2 + (speed & 1 & (sample >> (divider + 1)));
@@ -48,13 +46,18 @@ int envelope_shift(int rate, uint32_t sample) {
 void clock_envelope(Slot& s) {
     const int previous = 1023 - (s.eg_vol >> kEgShift);
     const bool attack = s.eg_state == EG_ATTACK;
-    const int rates[] = {s.ar, s.d1r, s.d2r, s.rr};
-    const int rate = rates[s.eg_state];
-    const int shift = envelope_shift(rate, g_samples - 1);
-    if (shift >= 0 && !(attack && rate >= 32)) {
-        const int increment = attack ? -(previous >> shift) - 1 : 16 >> shift;
-        const int level = std::clamp(previous + increment, 0, 1023);
-        s.eg_vol = (1023 - level) << kEgShift;
+    const uint32_t sample = g_samples - 1;
+    // All envelope rates advance on even sample clocks. Transitions below
+    // still observe every sample, including a loop link or an inactive voice.
+    if (!(sample & 1)) {
+        const int rates[] = {s.ar, s.d1r, s.d2r, s.rr};
+        const int rate = rates[s.eg_state];
+        const int shift = envelope_shift(rate, sample);
+        if (shift >= 0 && !(attack && rate >= 32)) {
+            const int increment = attack ? -(previous >> shift) - 1 : 16 >> shift;
+            const int level = std::clamp(previous + increment, 0, 1023);
+            s.eg_vol = (1023 - level) << kEgShift;
+        }
     }
     if (attack && (s.lpslnk() ? s.in_loop : previous == 0)) s.eg_state = EG_DECAY1;
     else if (s.eg_state == EG_DECAY1 && (previous >> 5) == s.dl) s.eg_state = EG_DECAY2;
@@ -160,8 +163,11 @@ int32_t slot_pcm(Slot& s) {
             idx += (sum * 512) >> (26 - s.mdl());
         }
         const int frac = (s.pos >> (kShift - 6)) & 63;
-        const int a = read_sample(s, uint16_t(idx)), b = read_sample(s, uint16_t(idx + 1));
-        pcm = (a * (64 - frac) + b * frac) >> 6;
+        pcm = read_sample(s, uint16_t(idx));
+        if (frac) {
+            const int next = read_sample(s, uint16_t(idx + 1));
+            pcm += ((next - pcm) * frac) >> 6;
+        }
     }
     const int step = pitch_step(s);
     s.pos = (s.pos + (s.backwards ? -step : step)) & ((int64_t(65536) << kShift) - 1);
