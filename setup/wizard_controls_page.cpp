@@ -42,7 +42,7 @@ void Wizard::controls_page() {
                 ImGui::TableNextColumn();
                 ImGui::PushID(pad ? "pad" : "key");
                 const bool chosen = binding_index == binding && binding_gamepad == pad;
-                if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, terra_menu::color(pause_theme::focus));
+                if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
                 const std::string label = chosen ? (pad ? "Press a button..." : "Press a key...") : value;
                 if (ImGui::Button((label + "###binding").c_str(), {-1, 0})) {
                     select_control(binding, pad);

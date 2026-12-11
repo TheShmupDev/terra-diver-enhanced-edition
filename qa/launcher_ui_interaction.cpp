@@ -445,6 +445,8 @@ int main(int argc,char** argv) {
         auto saved=[&] { return Preferences(ini).get("interface","last_play_edition",""); };
         auto default_is=[&](std::optional<Game> wanted) {
             Wizard opened(window,paths);
+            req(bool(opened.score_font) == wanted.has_value() && bool(opened.menu_ship) == wanted.has_value(),
+                "Each installed edition supplies the original menu tiles independently");
             req(opened.play_edition==wanted, "Cold launcher chooses the correct configured edition");
         };
         default_is(std::nullopt);
@@ -466,10 +468,12 @@ int main(int argc,char** argv) {
         };
         auto close_game=[&](Wizard& view) {
             req(view.game_process!=nullptr,"Actual native process exists");
+            req(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN, "Launcher hides while playing");
             SDL_KillProcess(view.game_process,true);
             SDL_WaitProcess(view.game_process,true,nullptr);
             view.poll_running_game();
             req(!view.game_process,"Only the fixture child was closed");
+            req(!(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN), "Launcher reappears after game exit");
             wait();
         };
         auto booted=[&](Wizard& view,const char* expected,const char* boot) {
@@ -485,8 +489,12 @@ int main(int argc,char** argv) {
         };
         {
             Wizard view(window,paths);
+            view.show_launcher();
+            req(!(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN), "Launcher is shown on startup");
             setup_fixture(view,false);
+            screenshot("installed-arcade");
             click("##quick-edition"); click("Sega Saturn"); // Browsing is not remembering.
+            screenshot("installed-saturn");
             req(view.play_edition==Game::Saturn && saved()=="invalid","Select does not persist");
             click("Play###quick-play");
             booted(view,"saturn","boot: SOQ");
@@ -513,7 +521,7 @@ int main(int argc,char** argv) {
             wait();
             click("Arcade (ST-V)");
             req(saved()=="saturn","Main Play edition selector does not persist");
-            click("Launch Terra Diver (Arcade)");
+            click("Play (Arcade)");
             booted(view,"arcade","boot: FIRMWARE");
             close_game(view);
             check_game_settings();
@@ -538,7 +546,10 @@ int main(int argc,char** argv) {
     if (SDL_getenv("TERRA_LAUNCHER_TABS_ONLY")) {
         using namespace setup;
         for (bool jp : {false,true}) {
-            Wizard view(window,make_profile(jp?"tabs-ja":"tabs-en"));
+            auto paths=make_profile(jp?"tabs-ja":"tabs-en");
+            if (const auto* stv=SDL_getenv("TERRA_LAST_EDITION_STV"))
+                fs::create_directory_symlink(fs::path(stv),paths.home/"stv");
+            Wizard view(window,paths);
             view.has_arcade=view.has_saturn=true;
             setup_fixture(view,jp);
             permit_fake_boards=true;
@@ -792,7 +803,7 @@ int main(int argc,char** argv) {
             const auto* original = jp ? "オリジナル" : "Original";
             const auto* none = jp ? "なし" : "None";
             const auto* fixed = jp ? "修正版" : "Fixed";
-            const auto* launch = jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)";
+            const auto* launch = jp ? "プレイ（アーケード版）" : "Play (Arcade)";
             auto saved = [&] { return Preferences(ini).get("game", "prevent_arcade_slowdown", ""); };
             req(saved().empty(), "Opening Game preserves the existing speed preference");
             click(none);
@@ -1019,6 +1030,13 @@ int main(int argc,char** argv) {
         return 0;
     }
     auto verify_update_prompt=[&] {
+        if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) {
+            if (const auto* stv=SDL_getenv("TERRA_LAST_EDITION_STV")) {
+                setup::fs::create_directory_symlink(setup::fs::path(stv),wizard.files.home/"stv");
+                wizard.refresh_games();
+                req(wizard.menu_ship.has_value(),"Update offer uses installed menu tiles");
+            }
+        }
         using State=setup::LauncherUpdate::State;
         auto capture_bounds=[&](const char* action) -> const ImRect& {
             target(action,0);
@@ -1045,15 +1063,15 @@ int main(int argc,char** argv) {
             const auto& safe=capture_bounds(later);
             auto* modal=ImGui::FindWindowByName("###startup-update");
             req(modal && large.GetWidth()>=ImGui::CalcTextSize(install).x+44 && large.GetHeight()>=48 &&
-                large.GetWidth()>safe.GetWidth() && large.Min.x>=modal->InnerRect.Min.x &&
+                large.GetWidth()==safe.GetWidth() && large.Min.x>=modal->InnerRect.Min.x &&
                 large.Max.x<=modal->InnerRect.Max.x && safe.Max.y<=modal->InnerRect.Max.y,
-                "Large green startup action and safe Later fit, including Japanese and compact layouts");
-            bool green=false;
+                "Large arcade startup action and safe Later fit, including Japanese and compact layouts");
+            bool gold=false;
             for(auto* list : ImGui::GetDrawData()->CmdLists)
                 for(const auto& vertex : list->VtxBuffer)
                     if (large.Contains(vertex.pos) &&
-                        (vertex.col==IM_COL32(106,221,167,255) || vertex.col==IM_COL32(145,240,192,255))) green=true;
-            req(green,"Actual rendered update primary uses the high-contrast Launch green");
+                        vertex.col==IM_COL32(248,192,0,255)) gold=true;
+            req(gold,"Startup action uses the same gold marker as Play");
             screenshot(jp?"startup-update-ja":"startup-update-en");
             const auto requests=transport_calls.load();
             press(ImGuiKey_Enter);
@@ -1108,7 +1126,7 @@ int main(int argc,char** argv) {
             setup::release_notes_url("0.4.31/../../other",true).empty(),
             "Exact first-party notes and official per-version fallback never take arbitrary feed paths");
         wizard.launcher_japanese=false;wait();
-        std::cout<<"PASS localized startup/late update controls, safe Enter/Esc/controller Back, official notes link and large green action.\n";
+        std::cout<<"PASS localized startup/late update controls, safe Enter/Esc/controller Back, official notes link and large arcade action.\n";
     };
     auto verify_pilot_cta=[&] {
         using namespace setup;
@@ -1837,10 +1855,10 @@ int main(int argc,char** argv) {
         req(wizard.play_edition==Game::Saturn && wizard.page==setup::Page::Files && !wizard.game_process,
             "Controller changes the header edition without launching or leaving Files");
         press(ImGuiKey_GamepadR1);
-        req(wizard.page==setup::Page::Ready && byname.count("Launch Terra Diver (Saturn)"),
+        req(wizard.page==setup::Page::Ready && byname.count("Play (Saturn)"),
             "Play tab reflects the header selection");
         click("Arcade (ST-V)");
-        req(wizard.play_edition==Game::Arcade && byname.count("Launch Terra Diver (Arcade)"),
+        req(wizard.play_edition==Game::Arcade && byname.count("Play (Arcade)"),
             "Play tab can change the shared selection");
         click("Files");
         req(has_tick("Choose BIOS ZIP")&&has_tick("Choose Arcade Game ZIP"),"Re-entering Files retains verified tick state");
@@ -2148,7 +2166,7 @@ int main(int argc,char** argv) {
                     "Play already displays the selected scoring treatment without saving it");
                 if (launch_native) {
                     const bool arcade=std::string_view(edition)=="Arcade (ST-V)";
-                    click(arcade?"Launch Terra Diver (Arcade)":"Launch Terra Diver (Saturn)");
+                    click(arcade?"Play (Arcade)":"Play (Saturn)");
                     req(profile.game_process!=nullptr,"Actual Play action starts the matching native engine");
                     const auto log_file=paths.home/"last-game.log";
                     const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(12);
@@ -2229,7 +2247,7 @@ int main(int argc,char** argv) {
             auto pt=content->InnerRect.GetCenter();
             for (int x=0;x<5;++x) frame([&] { io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1); });
             wait();
-            const auto launch=target(jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)",0);
+            const auto launch=target(jp ? "プレイ（アーケード版）" : "Play (Arcade)",0);
             req(launch.y < content->InnerRect.Max.y && launch.y > content->InnerRect.Min.y,
                 "Compact Play scrolling reaches the Launch action");
             const char* pilot_action=jp ? "変更する" : "Change pilot";
@@ -2344,9 +2362,8 @@ int main(int argc,char** argv) {
         const auto rect=boxes.at(byname.at(label).front());
         for (auto* list : ImGui::GetDrawData()->CmdLists)
             for(const auto& v : list->VtxBuffer)
-                if (v.col==ImGui::GetColorU32(terra_menu::color(pause_theme::gold)) &&
-                    (std::abs(v.pos.x-rect.Min.x) < .1f || std::abs(v.pos.x-rect.Max.x) < .1f) &&
-                    std::abs(v.pos.y-(rect.Max.y-3.f)) < .1f)
+                if (v.col==IM_COL32(248,192,0,255) && std::abs(v.pos.x-rect.Min.x) < .1f &&
+                    std::abs(v.pos.y-rect.Min.y) < .1f)
                     return true;
         return false;
     };
@@ -2382,7 +2399,7 @@ int main(int argc,char** argv) {
         setup::fs::last_write_time(path/"settings.ini")==before_settings,
         "Change pilot opens the in-app Pilot area without browsing, network or settings writes");
     scroll_to("Back");click("Back");
-    scoring_above_launch("Original","Launch Terra Diver (Arcade)");
+    scoring_above_launch("Original","Play (Arcade)");
     req(scoring_selected("Original") && !scoring_selected("Fixed") &&
         setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
         "Unset profile shows Original without writing it");
@@ -2470,18 +2487,18 @@ int main(int argc,char** argv) {
     click("Graphics");scroll_to("Royale");click("Royale");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
     click("Sega Saturn");
-    req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
-    scoring_above_launch("Fixed","Launch Terra Diver (Saturn)");
+    req(byname.count("Play (Saturn)")&&!byname.count("Play (Arcade)"),"One active launch button");
+    scoring_above_launch("Fixed","Play (Saturn)");
     screenshot("play-saturn-en");
     req(wizard.save_score_choice(false,"TwentyCharacterPilot"),"An effective configured name may exist with sharing off");
     pilot_caption("(Pilot: TwentyCharacterPilot, ","Change pilot");
     req(wizard.preferences.score_queue().empty(),"Caption does not opt in");
     wizard.launcher_japanese=true;wait();
     pilot_caption("（パイロット：TwentyCharacterPilot、","変更する");
-    scoring_above_launch("修正版","Terra Diver を起動（サターン版）");
+    scoring_above_launch("修正版","プレイ（サターン版）");
     screenshot("play-saturn-ja");
     click("アーケード版（ST-V）");
-    scoring_above_launch("修正版","Terra Diver を起動（アーケード版）");
+    scoring_above_launch("修正版","プレイ（アーケード版）");
     screenshot("play-arcade-ja");
     fixture_existing_pilot(wizard,"Linked Pilot");
     pilot_caption("（パイロット：Linked Pilot、","変更する");

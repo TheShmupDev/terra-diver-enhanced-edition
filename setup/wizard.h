@@ -15,8 +15,9 @@
 #include "../src/desktop/next_extend_location.h"
 #include "../src/desktop/fps_counter.h"
 #include "../src/desktop/hud_slots.h"
-#include "../src/desktop/leaderboard_card.h"
+#include "../src/desktop/menu_tiles.h"
 #include "../src/desktop/input_delay.h"
+#include "imgui.h"
 #include <SDL3/SDL.h>
 #include <deque>
 #include <future>
@@ -24,8 +25,6 @@
 #include <mutex>
 #include <optional>
 #include <vector>
-
-struct ImFont;
 
 namespace setup {
 namespace fs = std::filesystem;
@@ -122,6 +121,7 @@ struct Wizard {
     Uint64 toast_until = 0;
     fs::path game_notice_file;
     std::optional<score_notice::HudFont> score_font;
+    std::optional<menu_tiles::Ship> menu_ship;
     void poll_score_notices();
     void share_scores_control(bool compact = false);
     bool sharing_scores() const;
@@ -215,6 +215,8 @@ struct Wizard {
     void load_choices();
     explicit Wizard(SDL_Window *setup_window, Paths paths);
     ~Wizard();
+    void show_launcher();
+    bool button(const char* text, bool primary = false, ImVec2 size = {0, 40}) const;
     void open_controller(SDL_JoystickID id);
     void show_page(Page next_page);
     bool dialog_open();

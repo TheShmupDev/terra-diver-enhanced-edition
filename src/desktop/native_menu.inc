@@ -1,5 +1,6 @@
 #pragma once
 #include "hud_text.inc"
+#include "menu_tiles.h"
 #include "native_overlay_raster.h"
 
 // Menus share the active picture's coordinate system, including its borders,
@@ -29,7 +30,7 @@ static bool pointer(float& x, float& y) {
 
 // Keep the stock life marker and lettering across scene changes. Sample only
 // during startup until both banks have appeared in the game's graphics memory.
-static std::array<uint8_t,32> life;
+static menu_tiles::Ship life;
 static bool have_life;
 static void cache_tiles(bool paused) {
     static bool ready;
@@ -37,41 +38,16 @@ static void cache_tiles(bool paused) {
     if (ready || (!paused && SDL_GetTicks() < next)) return;
     next = SDL_GetTicks() + 250;
     const auto* icon = g_vdp2_vram + 0x74000 + 0xc5*32;
-    if (!have_life && sh2_crc32(icon,life.size()) == 0x22ed5bf2) {
+    if (!have_life && sh2_crc32(icon,life.size()) == menu_tiles::ship_crc) {
         std::copy_n(icon,life.size(),life.begin());
         have_life = true;
     }
     ready = hud_text::original_font() && have_life;
 }
 
-// Esc is also available while the BIOS is starting, before any game tiles
-// exist. Rasterize SDL's built-in 8x8 alphabet once for that interval only.
 static const score_notice::HudFont& menu_font() {
     if (const auto* original = hud_text::original_font()) return *original;
-    static const auto startup = [] {
-        score_notice::HudFont font{};
-        auto* surface = SDL_CreateSurface(95*8, 8, SDL_PIXELFORMAT_ARGB8888);
-        if (!surface) return font;
-        if (auto* renderer = SDL_CreateSoftwareRenderer(surface)) {
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-            SDL_RenderClear(renderer);
-            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-            for (int i = 0; i < 95; ++i) {
-                const char glyph[] = {char(i + 32), 0};
-                SDL_RenderDebugText(renderer, float(i*8), 0, glyph);
-            }
-            SDL_FlushRenderer(renderer);
-            for (int y = 0; y < 8; ++y) {
-                const auto* line = reinterpret_cast<const Uint32*>(static_cast<Uint8*>(surface->pixels) + y*surface->pitch);
-                for (int x = 0; x < 95*8; ++x)
-                    if (line[x] & 255) font[(x/8)*32 + y*4 + (x%8)/2] |= (13 - y*5/7) << ((x&1) ? 0 : 4);
-            }
-            SDL_DestroyRenderer(renderer);
-        }
-        SDL_DestroySurface(surface);
-        return font;
-    }();
-    return startup;
+    return menu_tiles::startup_font();
 }
 
 static std::string ascii(std::string_view s) {
@@ -145,11 +121,9 @@ struct Canvas {
     void cursor(SDL_FRect r) const {
         if (!have_life) { text({r.x+3,r.y,10,r.h},">",Gold); return; }
         // Rotate the game's 1P ship to point at the selected row.
-        for (int y=0; y<8; ++y) for (int x=0; x<8; ++x) {
-            const int i = (life[y*4+x/2] >> (x&1 ? 0 : 4)) & 15;
-            if (i) fill(int(r.x)+11-y,int(r.y)+(int(r.h)-8)/2+x,1,1,
-                        i>=8 && i<=13 ? fire[i-8] : blue[i]);
-        }
+        menu_tiles::draw_tile(life.data(), 8, true, [&](int x, int y, uint32_t rgb) {
+            fill(int(r.x)+11-y,int(r.y)+(int(r.h)-8)/2+x,1,1,rgb);
+        });
     }
     void focus(SDL_FRect r) const {
         fill(r,blue[5]);

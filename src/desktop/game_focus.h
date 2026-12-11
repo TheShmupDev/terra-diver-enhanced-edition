@@ -18,13 +18,13 @@ inline void allow_child(SDL_Process* child) {
 }
 #endif
 
-// Called once per new game window, after its final display mode is selected.
+// Request focus only when opening the game or showing the launcher.
 // A later Alt+Tab, minimize or focus loss belongs to the player.
 inline void bring_forward(SDL_Window* window) {
     if (!SDL_GetHintBoolean(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, true)) return;
     SDL_RaiseWindow(window);
 #ifdef _WIN32
-    // On a cold restart the previous foreground process has already exited.
+    // On restart or return to the launcher the foreground process has exited.
     // Use SDL's Windows fallback only if the normal handoff didn't take.
     const auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window),
                                         SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));

@@ -138,8 +138,9 @@ void Wizard::leaderboards_page() {
     const char* pilot = linked ? tr("Pilot###leaderboards-pilot", "パイロット###leaderboards-pilot") :
                                  tr("Set up pilot###leaderboards-pilot", "パイロットを設定###leaderboards-pilot");
     align_right(button_width(pilot));
-    if (linked ? button(pilot, false, {0, 0}) : terra_launcher::play_button(pilot, {button_width(pilot), 0}))
-        show_page(Page::Pilot);
+    const bool open_pilot = !linked && !has_arcade && !has_saturn
+        ? terra_launcher::play_button(pilot, {button_width(pilot), 0}) : button(pilot, !linked, {0, 0});
+    if (open_pilot) show_page(Page::Pilot);
 
     ImGui::BeginDisabled(board_request.valid());
     bool changed = false;
