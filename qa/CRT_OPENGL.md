@@ -81,3 +81,16 @@ On the same GTX 1060 and i5-2500K, the game replayed the Stage 3 save at 1080p w
 Each candidate window had constant cue alignment at the 10 ms measurement resolution, with no stereo level losses flagged by the screening tool. Every run reproduced the reference Stage 3 image at field 5500 and the last five seconds of stereo PCM. All six runs reported zero dropped chunks. The queue-empty counter records producer observations. The recordings cover the game output before the physical speakers.
 
 On Apple Silicon, the packaged Arcade executable replayed 5,400 fields headlessly in the same input sequence. Over four runs per version in alternating order, median process CPU time fell from 14.93 to 14.52 seconds (2.8%). The runs generated identical PCM, machine-state traces and seven sampled pictures in a separate parity check. Both packaged Saturn English modes and Japanese matched 0.4.44 through two title loops, including stereo PCM and all sampled pictures.
+
+## Packaged CPU and audio comparison for 0.4.47
+
+The 0.4.46 and 0.4.47 Arcade executables replayed the same 5,400 fields headlessly, four times each in interleaved order. The table shows median process CPU time. The GTX 1060 PC wrote stereo PCM, three native pictures, their video-memory dumps and a state trace in each timed run. All eight runs matched byte for byte on those outputs. The Mac timed the replay without writing captures. Separate package checks matched the full PCM, seven pictures and dumps, and the state trace on Windows, macOS and Linux.
+
+| Hardware | 0.4.46 | 0.4.47 | CPU time saved |
+| --- | ---: | ---: | ---: |
+| Windows, Core i5-2500K and GTX 1060 | 36.29 s | 35.47 s | 2.3% |
+| Apple Silicon | 14.10 s | 13.82 s | 2.0% |
+
+A second test on the GTX 1060 played the Arcade Stage 3 save at 1080p with OpenGL, Lottes Lite, WASAPI and 20% volume. The 0.4.46 controls recorded 155 and 168 empty-queue observations. Three runs of the final 0.4.47 game code recorded 157, 140 and 134. A fourth run using the executable extracted from the release ZIP recorded 166. All six reproduced the reference picture and generated PCM and reported zero dropped chunks. The game-process recordings still showed variable cue timing in Stage 3. The queue counts alone do not measure audible dropouts.
+
+A private diagnostic build of each version cleared the SDL stream once at fields 4200, 4500, 4800 and 5100. Both builds used identical instrumentation and the same gameplay setup. After the last two events, 0.4.47 reached 25 ms of queued audio in 14 and 12 fields. The 0.4.46 control did not reach 25 ms within 120 fields at any of the four points. Both versions stayed below 25 ms for 120 fields after the first two events. Both used the normal 50 ms startup lead and 250 ms capacity.
