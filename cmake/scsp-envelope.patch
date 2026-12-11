@@ -329,7 +329,7 @@
      g_dsp = Dsp{};
      g_carry = DspCarry{};
      g_rbl = 8192;
-@@ -659,51 +449,61 @@
+@@ -659,51 +449,63 @@
      irq_update();
      ++g_samples;
  
@@ -386,23 +386,25 @@
 +        const uint32_t feedback = (g_noise ^ (g_noise >> 5)) & 1;
 +        g_noise = (g_noise >> 1) | (feedback << 16);
 +        const int voice = pcm ? slot_level(s, pcm) : 0;
-+        int audible = voice;
-+        if (voice && (terra_audio::music != 100 || terra_audio::effects != 100)) {
-+            // Raizing reserves sequence player 7 for BGM. Both sound drivers store
-+            // player * 0x200 at +6 in each 64-byte voice record (68K big endian).
-+            const auto slot = &s - g_slot;
-+            const bool music = g_sound_ram[0x8006 + slot * 64] == 14;
-+            audible = terra_audio::scale(voice, music ? terra_audio::music : terra_audio::effects);
++        if (voice) {
++            int audible = voice;
++            if (terra_audio::music != 100 || terra_audio::effects != 100) {
++                // Raizing reserves sequence player 7 for BGM. Both sound drivers store
++                // player * 0x200 at +6 in each 64-byte voice record (68K big endian).
++                const auto slot = &s - g_slot;
++                const bool music = g_sound_ram[0x8006 + slot * 64] == 14;
++                audible = terra_audio::scale(voice, music ? terra_audio::music : terra_audio::effects);
++            }
++            send(audible, s.disdl(), s.dipan());
++            if (s.imxl()) g_dsp.mixs[s.isel()] += (audible * 16) >> (7 - s.imxl());
 +        }
-+        send(audible, s.disdl(), s.dipan());
-+        if (s.imxl()) g_dsp.mixs[s.isel()] += (audible * 16) >> (7 - s.imxl());
 +        if (!s.stwinh()) g_stack[g_stack_pos] = 2 * voice;
 +        g_stack_pos = (g_stack_pos + 1) & 63;
 +    }
 +    g_key_execute = false;
 +    for (int i = 0; i < 18; ++i) {
 +        const int value = i < 16 ? g_dsp.efreg[i] : g_dsp.exts[i - 16];
-+        send(value, g_slot[i].efsdl(), g_slot[i].efpan());
++        if (value) send(value, g_slot[i].efsdl(), g_slot[i].efpan());
 +    }
 +    const int volume = g_com[0] & 15;
 +    const int base = 2 << (volume / 2);

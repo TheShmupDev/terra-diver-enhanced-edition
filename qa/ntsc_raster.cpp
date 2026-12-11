@@ -12,6 +12,19 @@ int main() {
         if (clock.line_number(begin) != line || clock.line_number(next - 1) != line ||
             next - begin < 63555 || next - begin > 63556) return 1;
     }
+    ntsc_raster::BlankingDeadline<263> deadline;
+    for (uint64_t origin : {0u, 250000u, 0u}) {
+        clock.origin_ns = origin;
+        for (int field : {0, 1, 3, 2, 0}) {
+            for (unsigned line = 0; line < 263; ++line) {
+                const uint64_t absolute = field * 263u + line;
+                const auto expected = clock.line_time(absolute + (line ? 263 - line : 1));
+                if (deadline.at(clock, clock.line_time(absolute)) != expected ||
+                    deadline.at(clock, clock.line_time(absolute + 1) - 1) != expected) return 1;
+            }
+        }
+        if (deadline.at(clock, 0) != clock.line_time(1)) return 1;
+    }
     for (const uint16_t mode : {0, 1, 2, 3}) {
         const unsigned dots = ntsc_raster::line_dots(mode);
         const unsigned width = (mode & 1) ? 352 : 320;
