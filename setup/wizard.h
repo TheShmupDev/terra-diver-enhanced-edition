@@ -243,6 +243,7 @@ struct Wizard {
     void graphics_page();
     void sound_page();
     void hud_page();
+    std::string navigation_hint(bool busy) const;
     void ready_page();
     void game_settings_page();
     std::optional<Game> focus_file_edition;
