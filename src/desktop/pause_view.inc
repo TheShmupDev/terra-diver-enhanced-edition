@@ -22,7 +22,7 @@ static std::string pause_label(MenuId id, int index) {
     case M_LANGUAGE: return "Language";
     case M_AFTER_SECTION: return "After clear";
     case M_CANCEL_WAIT: return "Cancel practise";
-    case M_START_RANK: return "Start rank";
+    case M_START_RANK: return "Rank (0-255)";
     case M_BEGIN_STAGE: return "Start stage " + std::to_string(practise_options.stage) + (practise_options.boss ? " boss" : "");
     case M_HITBOXES: return "Hitboxes";
     case M_RANK_LOCATION: return "Rank position";

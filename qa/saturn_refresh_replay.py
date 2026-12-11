@@ -1,5 +1,7 @@
 """Replay a Saturn campaign on the original refresh schedule, with one alignment at Stage 1."""
 import argparse
+import csv
+import gzip
 import json
 import tempfile
 from pathlib import Path
@@ -13,7 +15,23 @@ from saturnrecomp import agent
 POWER_ON_CLOCK = '1997-01-28T11:59:48.329069778'
 
 
-def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False, combat_delay_fields=0):
+def ending_comparison(recording, replay):
+    # record() stops before writing the first field of the ending overlay.
+    # The final recorded field can be several refreshes after the last gameplay update.
+    with gzip.open(recording, 'rt', newline='') as source:
+        reader = csv.reader(source)
+        columns = next(reader)
+        last = None
+        for last in reader:
+            pass
+    if not last or last[columns.index('stage')] != STAGES[-1]:
+        raise ValueError('Missing final Saturn stage in the original recording.')
+    return dict(original_refresh=int(last[columns.index('field')]) + 1, native_refresh=replay['ending_refresh'],
+                original_score=int(last[columns.index('score')]), native_score=replay['score_before_ending'])
+
+
+def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False, combat_delay_fields=0,
+            through_stage=None):
     combat_start = combat_start_field(combat_delay_fields)
     changes = {int(field) - 2980 + combat_start: keys for field, keys in
                (s.split(':', 1) for s in campaign_input(alternate_weapons, steady_fire=steady_fire).split(','))
@@ -41,6 +59,9 @@ def compare(binary, cue, trace, ship, alternate_weapons, *, steady_fire=False, c
                                   reference_last_update=max(expected),
                                   reference_last_refresh=expected[max(expected)][0],
                                   reference_stage_end_score=expected[max(expected)][8])
+                if through_stage and len(stages) == through_stage and overlay == STAGES[through_stage]:
+                    return dict(ship=ship, alternate_weapons=alternate_weapons, power_on_clock=POWER_ON_CLOCK,
+                                stage_one_refresh_offset=origin, through_stage=through_stage, stages=stages)
                 if overlay == 'STG_E':
                     if list(stages) != list(STAGES):
                         raise ValueError('Ending reached before completing all six stages.')
@@ -109,11 +130,16 @@ if __name__ == '__main__':
     controls.add_argument('--steady-fire', action='store_true', help='hold A throughout combat')
     parser.add_argument('--combat-delay-fields', type=int, default=0,
                         help='combat input delay used when recording the reference')
+    parser.add_argument('--through-stage', type=int, choices=range(1, len(STAGES)),
+                        help='stop at the next stage loader for a shorter regression check')
     parser.add_argument('--require-match', action='store_true',
                         help='fail if any score, controller input, update count or refresh differs')
     args = parser.parse_args()
     result = compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship, args.alternate_weapons,
-                     steady_fire=args.steady_fire, combat_delay_fields=args.combat_delay_fields)
+                     steady_fire=args.steady_fire, combat_delay_fields=args.combat_delay_fields,
+                     through_stage=args.through_stage)
+    if args.through_stage is None:
+        result['ending'] = ending_comparison(args.reference, result)
     args.output.write_text(json.dumps(result, indent=2) + '\n')
     for stage, item in result['stages'].items():
         print(f"{stage} ended at {item['stage_end_score']:,} (original {item['reference_stage_end_score']:,}).")
@@ -124,3 +150,7 @@ if __name__ == '__main__':
             any(item['first_' + field + '_difference'] for field in ('score', 'controller', 'refresh'))
             for item in result['stages'].values()):
         raise SystemExit('The fixed-refresh replay differs from the reference.')
+    if args.require_match and 'ending' in result:
+        ending = result['ending']
+        if ending['original_refresh'] != ending['native_refresh'] or ending['original_score'] != ending['native_score']:
+            raise SystemExit('The ending score or refresh differs from the reference.')

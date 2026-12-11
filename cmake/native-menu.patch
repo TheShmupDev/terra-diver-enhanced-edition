@@ -96,7 +96,8 @@
 @@ -920,7 +905,7 @@ static void choose(MenuId id, int i) {
      if (id == M_SATURN_MUSIC) { save_enhancement(id, i != 0); return; }
      if (id == M_SHIP) { practise_options.ship = i + 1; return; }
-     if (id == M_SECTION) { practise_options.boss = i != 0; return; }
+-    if (id == M_SECTION) { practise_options.boss = i != 0; return; }
++    if (id == M_SECTION) { practise_options.select_start(practise_options.stage, i != 0); return; }
 -    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
 +    if (id == M_AFTER_SECTION) { repeat_after_clear() = i == 0; return; }
      if (id == M_WINDOW_MODE) {

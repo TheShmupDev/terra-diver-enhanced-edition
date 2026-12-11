@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False, unified_arcade=None, difficulty=0, final_field=5400):
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False, unified_arcade=None, difficulty=0, final_field=5400, legacy_saturn=None):
     tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
+    if legacy_saturn:
+        assert not arcade
+        tape = work / 'saturn-v5.tdr'
     if saturn_fixes:
         tape = work / 'saturn-fixes.tdr'
     if stv_media:
@@ -36,6 +39,8 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             if arcade else '1450:START,1460:,1670:START,1680:,1850:A,1860:,2050:A,2060:,2290:A,2300:,3000:RIGHT+A,3060:A')
     expected_level = difficulty or (4 if arcade else 5)
     encoded_difficulty = expected_level if not arcade or expected_level != 4 else 0
+    # Exercise the revised clock on stock Saturn, and the opt-out on the fixed-rules tape.
+    no_slowdown = arcade or saturn_fixes
     results = []
     actions = ['record', 'play']
     if arcade and not enhanced and not oubu and unified_arcade is None:
@@ -46,7 +51,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
         folder = work / (tape.stem + '-' + action)
         folder.mkdir()
         settings = folder / 'settings.ini'
-        settings.write_text('[game]\nlanguage = english\nno_slowdown = true\nenhanced_no_slowdown = true\n'
+        settings.write_text(f'[game]\nlanguage = english\nno_slowdown = {str(no_slowdown).lower()}\nenhanced_no_slowdown = true\n'
                             'enhanced_bonus_step = false\nenhanced_bonus_cap = true\nenhanced_bomb_stock = true\n'
                             'enhanced_saturn_music = true\nenhanced_saturn_bullets = false\n[display]\nearly_sprites = false\n')
         if action != 'record':
@@ -77,6 +82,8 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
         args = [*command, '--settings', settings, '--out', folder, '--shot', str(final_field),
                 '--peek', f'{score}:4,{difficulty_word}',
                 '--record-replay' if action == 'record' else '--play-replay', tape]
+        if legacy_saturn and action == 'record':
+            args[0] = legacy_saturn
         if action == 'enhanced-play':
             args.append('--enhanced')
         if action == 'unified-play':
@@ -109,11 +116,12 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
     assert int(results[0][0].split()[0], 16) > 0, 'Run did not earn a gameplay score'
     data = tape.read_bytes()
     assert int.from_bytes(data[6:10], 'little') == final_field and data[5] & 4
-    assert data[5] & 32, "Recording lost its combat timing setting"
+    assert bool(data[5] & 32) == no_slowdown, "Recording lost its combat timing setting"
     assert bool(data[5] & 2) == oubu
     assert data[5] & 128, "Scripted recordings must stay local"
     stored_enhanced = enhanced or bool(unified_arcade)
-    assert data[4] == (5 if encoded_difficulty else 2 if stored_enhanced else 3 if stv_media else 4 if saturn_fixes else 1)
+    arcade_version = 5 if encoded_difficulty else 2 if stored_enhanced else 3 if stv_media else 1
+    assert data[4] == (arcade_version if arcade else 5 if legacy_saturn else 6)
     if encoded_difficulty:
         assert data[11] == encoded_difficulty
     assert bool(data[5] & 64) == stored_enhanced
@@ -130,7 +138,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
             checksum = 2166136261
             for byte in malformed:
                 checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
-            invalid = work / 'invalid-v4.tdr'
+            invalid = work / 'invalid-saturn.tdr'
             invalid.write_bytes(malformed + checksum.to_bytes(4, 'little'))
             rejected = subprocess.run([*command, '--play-replay', invalid], cwd=work, capture_output=True)
             assert rejected.returncode == 2 and b'Invalid replay options' in rejected.stderr
@@ -153,6 +161,8 @@ if __name__ == '__main__':
         parser.add_argument(name, type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument('--saturn-data-track', type=lambda s: Path(s).resolve(strict=True),
                         help='Also test the three optional ST-V media combinations')
+    parser.add_argument('--legacy-saturn', type=lambda s: Path(s).resolve(strict=True),
+                        help='Record with a v5 Saturn engine and play on the current engine with slowdown on')
     parser.add_argument('--saturn-only', action='store_true',
                         help='Test stock and bomb-fixed Saturn without running ST-V scenarios')
     parser.add_argument('--unified-arcade', action='store_true',
@@ -162,6 +172,8 @@ if __name__ == '__main__':
         root = Path(temp)
         verify(args.saturn, args.cue, False, root)
         verify(args.saturn, args.cue, False, root, saturn_fixes=True)
+        if args.legacy_saturn:
+            verify(args.saturn, args.cue, False, root, legacy_saturn=args.legacy_saturn)
         if args.saturn_only:
             raise SystemExit(0)
         stv_score = verify(args.stv, args.cartridge, True, root)

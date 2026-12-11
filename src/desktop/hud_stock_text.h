@@ -9,6 +9,15 @@ struct Tiles { int first, count; };
 inline constexpr bool blank(char ch) { return ch == ' ' || ch == '\0'; }
 inline constexpr bool numeric(char ch) { return ch >= '0' && ch <= '9'; }
 
+// Arcade and Saturn move the NBG3 tilemap between stages while keeping
+// the same HUD glyphs at 0x74000 and the same on-screen slots.
+inline constexpr bool hud_tilemap(uint32_t base) {
+    return base == 0x72000 || // Stages 1, 5 and 6
+           base == 0x42000 || // Stage 2
+           base == 0x5e000 || // Stage 3
+           base == 0x6e000;   // Stage 4
+}
+
 // Both editions right-align eight or more digits in ten cells below HI-SCORE.
 inline constexpr Tiles score_slot{16, 10};
 using ScoreDigits = std::array<char, score_slot.count>;
