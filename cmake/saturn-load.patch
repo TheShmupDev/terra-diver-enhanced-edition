@@ -90,6 +90,12 @@
 +    if (!sh2_issue::retiring()) scu_deliver(c);
      onchip_deliver(c);
  }
+@@ -569,4 +591,5 @@
+     SH2Context saved = c;
+     uint32_t target = ld32(c.vbr + vec * 4);
++    sh2_issue::Interrupt irq(c, vec, target);
+     c.r[15] -= 4; st32(c.r[15], sh2_get_sr(c));
+     c.r[15] -= 4; st32(c.r[15], kIntPC);
 --- a/video.cpp
 +++ b/video.cpp
 @@ -124,3 +124,21 @@
@@ -202,7 +208,7 @@
          terra_timing::combat_active = false;
          terra_timing::pending_issue_units = 0;
      }
-@@ -307,4 +309,10 @@
+@@ -307,4 +309,12 @@
          terra_timing::pending_issue_units = 0;
          terra_timing::combat_active = false;
      }
@@ -212,5 +218,7 @@
 +        auto& p = sh2_issue::timing_state();
 +        p.serialize_pipeline(s);
 +        s(p.inhibit_interrupt);
++        if (!s.loading || s.pos < s.data.size())
++            s(sh2_issue::pending_peripheral_write());
 +    }
 +}

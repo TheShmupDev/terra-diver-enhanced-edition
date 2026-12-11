@@ -83,14 +83,18 @@ def check_stv_media_format():
         assert b"Saturn music, Saturn bullets" in call("/r/" + job["id"])[1]
 
 
-def check_difficulty_format():
+def check_difficulty_format(version=5):
     from replay_format import changes, validate_replay
     with tempfile.TemporaryDirectory() as work, patch.object(service, "DB", str(Path(work) / "runs.sqlite3")), \
          patch.dict(os.environ, {"REPLAY_WORKER_TOKEN": "difficulty-test"}):
         service.initialize()
         for flags, rules, level, mask in ((1, 0, 8, 0), (1, 24, 1, 0),
                                            (65, 19, 7, 3), (0, 0, 2, 0), (0, 7, 6, 7)):
-            data = tape(version=5, flags=flags, rules=bytes([rules, level]))
+            if version == 6 and flags:
+                # The new clock is Saturn-only, even with otherwise valid Arcade options.
+                assert call("/api/replays", tape(version=6, flags=flags, rules=bytes([rules, level])))[0] == 400
+                continue
+            data = tape(version=version, flags=flags, rules=bytes([rules, level]))
             assert validate_replay(data) == (flags, 6000)
             assert len(list(changes(data))) == 2
             code, replay = call("/api/replays", data, pilot="Level Pilot", HTTP_X_TERRA_GAME_VERSION="0.4.27")
@@ -100,8 +104,13 @@ def check_difficulty_format():
             assert call("/worker/next", b"", auth=auth, **versions)[0] == 204
             assert call("/worker/next", b"", auth=auth, **versions,
                         HTTP_X_TERRA_DIFFICULTY_VERSIONS="0.4.26")[0] == 204
-            code, body = call("/worker/next", b"", auth=auth, **versions,
-                              HTTP_X_TERRA_DIFFICULTY_VERSIONS="0.4.27")
+            versions["HTTP_X_TERRA_DIFFICULTY_VERSIONS"] = "0.4.27"
+            if version == 6:
+                assert call("/worker/next", b"", auth=auth, **versions)[0] == 204
+                assert call("/worker/next", b"", auth=auth, **versions,
+                            HTTP_X_TERRA_SATURN_TIMING_VERSIONS="0.4.26")[0] == 204
+                versions["HTTP_X_TERRA_SATURN_TIMING_VERSIONS"] = "0.4.27"
+            code, body = call("/worker/next", b"", auth=auth, **versions)
             assert code == 200
             job = json.loads(body)
             assert job["flags"] == flags and job["id"].encode() == replay
@@ -112,7 +121,7 @@ def check_difficulty_format():
                                    (job["id"],)).fetchone()
                 assert (score["difficulty"], score["mask"]) == (level, mask)
         for flags, rules, level in ((0, 0, 0), (0, 0, 9), (0, 1, 4), (1, 1, 4), (65, 32, 4), (64, 7, 4), (67, 7, 8)):
-            assert call("/api/replays", tape(version=5, flags=flags, rules=bytes([rules, level])))[0] == 400
+            assert call("/api/replays", tape(version=version, flags=flags, rules=bytes([rules, level])))[0] == 400
 
 
 def check_gameplay():
@@ -229,7 +238,7 @@ def check():
         assert ranked_path.encode() + b'.tdr' in board and b'Captain Waffle' in board
         assert b'aria-current="page">Arcade (1)</a>' in board
         assert b'>Stage</th><th class="points">Score</th>' in board
-        assert b'<td class="stage">4</td><td class="points">1,200</td>' in board
+        assert b'<td class="stage">4</td><td class="points">1,200<small class="stage-mobile">Stage 4</small></td>' in board
         assert b'terradiver://watch/' + ranked in board
         details = call(ranked_path)[1]
         assert b'terradiver://watch/' + ranked in details and ranked_path.encode() + b'.tdr' in details
@@ -247,7 +256,7 @@ def check():
         db.execute("UPDATE runs SET difficulty=4 WHERE id=?", (ranked.decode(),))
     for route in ('/leaderboard', '/games/terra-diver-enhanced-edition'):
         filtered = call(route, QUERY_STRING='edition=stv&ship=shiden&difficulty=4')[1]
-        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)<span'.encode() in filtered
+        assert ranked in filtered and b'/assets/shiden-icon.png' in filtered and 'Shiden · Difficulty 4 (Arcade default)</small>'.encode() in filtered
         assert ranked not in call(route, QUERY_STRING='edition=stv&difficulty=5')[1]
     assert call('/api/leaderboard', QUERY_STRING='format=single-credit&levels=1&difficulty=4')[1] == (
         b'TDC2\n1200\t2\t1\t1\t4\tCaptain Waffle\n')
@@ -325,7 +334,7 @@ def check():
                          ('/r/' + sat, '')):
         body = call(route, QUERY_STRING=query)[1]
         if query == "edition=saturn":
-            assert b'role="tooltip">Slowdown off' in body and "Reduced input lag".encode() in body
+            assert b'role="tooltip">Saturn QA' in body and "Slowdown off · Reduced input lag".encode() in body
         else:
             assert label in body
     assert service.frontend.edition(1 | 8 | 32) == "ST-V Arcade · Slowdown off · Reduced sprite lag"
@@ -359,12 +368,13 @@ def check():
         game = call('/games/terra-diver-enhanced-edition', QUERY_STRING=filters)[1]
         assert b'<title>Terra Diver Enhanced Edition</title>' in game
         assert b'<a href="/games/terra-diver-enhanced-edition">Terra Diver Enhanced Edition</a>' in news
-        assert 'alt="Terra Diver Enhanced Edition"></h1><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>'.encode() in game
+        assert b'alt="Terra Diver Enhanced Edition"></h1>' in game
+        assert b'</header><section id="rankings"><h2 class="bar">Top 10 leaderboard</h2>' in game
         assert b'aria-current="page">Saturn (13)</a>' in game
         assert b'value="5">5 (Arcade equivalent) (13)</option>' in game
         assert game.count(b'class="replay-watch"') == game.count(b'aria-label="Replay download for ') == 10
         assert game.index(b'>Pilot 11<') < game.index(b'>Pilot 2<') and b'>Pilot 1<' not in game
-        assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters)[1]
+        assert b'>Pilot 1<' in call('/leaderboard', QUERY_STRING=filters + '&page=2')[1]
     assert b'href="/leaderboard?edition=saturn&amp;scoring_fixes=off&amp;ship=hoga#rankings"' in game
     assert call('/games/mars-matrix')[0] == 404
     assert all(b'/games/mars-matrix' not in body for body in (game, news, call('/poll')[1]))
@@ -614,6 +624,7 @@ def check_stage_backfill():
 if __name__ == '__main__':
     check_stv_media_format()
     check_difficulty_format()
+    check_difficulty_format(version=6)
     with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
         installed = Path(folder) / "releases" / "0.4.14"
         installed.mkdir(parents=True)

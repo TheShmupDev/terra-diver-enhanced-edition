@@ -99,7 +99,7 @@ EDITION_FLAGS = {"arcade": 1, "saturn": 0, "stv": 1, "enhanced": 65}
 SCORING_MODES = {"all": "All", "off": "Off", "on": "On"}
 # Legacy v4 always has fixes; the difficulty format can record either rule set.
 SATURN_FIX_SQL = ("(CASE WHEN (flags & 65)=0 AND (substr(tape,5,1)=X'04' OR "
-                  "(substr(tape,5,1)=X'05' AND substr(tape,11,1)=X'07')) THEN 1 ELSE 0 END)")
+                  "(substr(tape,5,1) IN (X'05',X'06') AND substr(tape,11,1)=X'07')) THEN 1 ELSE 0 END)")
 
 
 # A v2 Enhanced tape’s lower three rules bits are the only Arcade scoring settings.
@@ -240,7 +240,7 @@ def score_query(version, ship, settings, difficulty, include_pending=False, *, s
         values.append(SHIPS[ship][0])
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     query = score_positions(include_pending=include_pending, board=canonical, scoring_fixes=scoring_fixes) + """
-        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'05') THEN substr(tape,11,1) END AS rules
+        SELECT id,place,pilot,pilot_id,points AS score,flags,runs.ship,difficulty,stage_reached,status,saturn_fixed,scoring_mask, CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'05',X'06') THEN substr(tape,11,1) END AS rules
         FROM positions JOIN runs USING(id)"""
     return query + where, values
 

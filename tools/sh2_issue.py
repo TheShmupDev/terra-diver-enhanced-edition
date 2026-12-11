@@ -103,12 +103,24 @@ def time_body(body, lines, *, saturn=False):
     setup = []
     if saturn:
         if body.img.base == 0x06004000:
-            # Update objects, transform geometry, submit sprites, wait for display.
-            work = {0x06007F28: True, 0x060107F4: True, 0x0605C0FC: True, 0x0606116E: False}
-            if body.f.entry in work:
-                active = "true" if work[body.f.entry] else "false"
-                setup.append(f"    terra_timing::SaturnCombatWork work(c, {active});")
-        setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
+            # Older tapes only timed the object update, geometry and sprite submission.
+            if body.f.entry in (0x06007F28, 0x060107F4, 0x0605C0FC):
+                setup.append("    terra_timing::SaturnCombatWork work(c, true);")
+            elif body.f.entry == 0x0606116E:
+                # The display wait polls two RAM flags. Its loads and interrupt
+                # handlers run on the same SH-2 clock as the work that preceded it.
+                setup.append("    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay);")
+        if body.img.base == 0x06004000 and body.f.entry == 0x06013FC8:
+            # The dispatcher runs across scene changes. Latch its clock after it
+            # selects gameplay each pass, including after a practice restore.
+            setup += ["    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay);",
+                      "    bool count_cycles = false;"]
+            i = next(i for pc, i, kind in body.locations if pc == 0x06014070 and kind == "insn")
+            select = "combat.select_gameplay(c, c.r[0] == 2);"
+            assert select in lines[i]
+            lines[i] = lines[i].replace(select, select + " count_cycles = terra_timing::saturn_combat_issue(c);")
+        else:
+            setup.append("    const bool count_cycles = terra_timing::saturn_combat_issue(c);")
     else:
         if body.img.base == 0x06004000 and body.f.entry in (0x0605929C, 0x0605EFD0):
             setup.append("    const bool count_cycles = terra_timing::combat_active;")

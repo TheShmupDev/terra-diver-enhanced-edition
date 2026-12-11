@@ -17,7 +17,7 @@ def controls_mask(arcade):
 
 
 def changes(data):
-    header_size = 10 if data[4] == 1 else 12 if data[4] == 5 else 11
+    header_size = 10 if data[4] == 1 else 12 if data[4] >= 5 else 11
     return struct.iter_unpack("<IHHB", memoryview(data)[header_size:-4])
 
 
@@ -26,10 +26,10 @@ MAX_BYTES = 16 + 9 * (MAX_FIELDS + 1)
 
 
 def validate_replay(data):
-    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4, 5):
+    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4, 5, 6):
         raise ValueError("Choose a supported Terra Diver replay.")
     version = data[4]
-    header_size = 10 if version == 1 else 12 if version == 5 else 11
+    header_size = 10 if version == 1 else 12 if version >= 5 else 11
     if len(data) < header_size + 4 or (len(data) - header_size - 4) % 9:
         raise ValueError("Invalid replay length.")
     flags, fields = struct.unpack_from("<BI", data, 5)
@@ -42,6 +42,8 @@ def validate_replay(data):
         valid_options = (flags & (ARCADE | ENHANCED)) == ARCADE and data[10] in (8, 16, 24)
     elif version == 4:
         valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] == 7
+    elif version == 6:
+        valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] in (0, 7) and 1 <= data[11] <= 8
     elif version == 5:
         arcade = bool(flags & ARCADE)
         enhanced = bool(flags & ENHANCED)

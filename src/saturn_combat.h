@@ -1,14 +1,14 @@
 #pragma once
 
 #include "sh2_issue.h"
+#include "saturn_timing.h"
 
 namespace p_soq { extern bool saturn_load_timing; }
 
 namespace terra_timing {
 
-// Rev A calls the object update, geometry and sprite submission routines
-// from the combat dispatcher. Its display wait and stage loader have their
-// own clocks. Nested translated routines inherit the caller's timing.
+// The Rev A combat dispatcher and display wait share one CPU clock.
+// Nested translated routines inherit it. Stage loading keeps its own timing.
 inline bool issuing_combat_work = false;
 
 class SaturnCombatWork {

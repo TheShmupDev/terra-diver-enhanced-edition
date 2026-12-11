@@ -19,6 +19,7 @@ BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 # Set this to the first installed release supporting ST-V media tapes.
 STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
 SATURN_FIXES_VERSION = os.environ.get("REPLAY_SATURN_FIXES_VERSION", "")
+SATURN_TIMING_VERSION = os.environ.get("REPLAY_SATURN_TIMING_VERSION", "")
 DIFFICULTY_VERSION = os.environ.get("REPLAY_DIFFICULTY_VERSION", "")
 VERSION = r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}"
 
@@ -37,6 +38,7 @@ def post(path, data=b"", limit=1024):
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
         "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
         "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
+        "X-Terra-Saturn-Timing-Versions": capable_versions(SATURN_TIMING_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Difficulty-Versions": difficulty_versions() if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
@@ -124,6 +126,10 @@ def verify(job, data, work):
         binary = capable_engine(job.get("game_version") or SATURN_FIXES_VERSION, SATURN_FIXES_VERSION, "TerraDiver")
         if binary is None:
             raise FileNotFoundError("Matching Saturn fixes verifier engine is not installed")
+    elif data[4] == 6:
+        binary = capable_engine(job.get("game_version") or SATURN_TIMING_VERSION, SATURN_TIMING_VERSION, "TerraDiver")
+        if binary is None:
+            raise FileNotFoundError("Matching Saturn timing verifier engine is not installed")
     elif data[4] == 5:
         binary = capable_engine(job.get("game_version") or DIFFICULTY_VERSION, DIFFICULTY_VERSION,
                                 "TerraDiverSTV" if arcade else "TerraDiver")
