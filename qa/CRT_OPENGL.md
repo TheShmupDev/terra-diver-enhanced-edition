@@ -79,3 +79,5 @@ On the same GTX 1060 and i5-2500K, the game replayed the Stage 3 save at 1080p w
 | Native 0.4.45 candidate | 0, 16, 35 | 9 of 9 |
 
 Each candidate window had constant cue alignment at the 10 ms measurement resolution, with no stereo level losses flagged by the screening tool. Every run reproduced the reference Stage 3 image at field 5500 and the last five seconds of stereo PCM. All six runs reported zero dropped chunks. The queue-empty counter records producer observations. The recordings cover the game output before the physical speakers.
+
+On Apple Silicon, the packaged Arcade executable replayed 5,400 fields headlessly in the same input sequence. Over four runs per version in alternating order, median process CPU time fell from 14.93 to 14.52 seconds (2.8%). The runs generated identical PCM, machine-state traces and seven sampled pictures in a separate parity check. Both packaged Saturn English modes and Japanese matched 0.4.44 through two title loops, including stereo PCM and all sampled pictures.
