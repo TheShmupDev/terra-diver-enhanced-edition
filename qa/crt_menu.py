@@ -44,8 +44,10 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(6):  # Graphics follows Controls and Game settings.
+                    for _ in range(4):  # Options follows Controls.
                         key('Down')
+                    key('Return')
+                    key('Down')  # Graphics
                     key('Return')
                     key('Down')  # Window size or fullscreen resolution
                     key('Down')  # Picture scale

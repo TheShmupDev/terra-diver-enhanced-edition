@@ -14,7 +14,7 @@ static std::string short_binding(int value, bool pad) {
 
 static const char* compact_action(int i) {
     if (i >= guest_count) {
-        constexpr const char* labels[] = {"Save state","Load state","Previous slot","Next slot","Practice","Retry section"};
+        constexpr const char* labels[] = {"Save state","Load state","Previous slot","Next slot","Practise","Retry section"};
         static_assert(std::size(labels) == terra_shortcuts::Count);
         return labels[i-guest_count];
     }

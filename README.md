@@ -36,6 +36,8 @@ Select your edition and press the **Play** button. Set **Difficulty** and **Slow
 
 ## Troubleshooting stutter or crackling audio
 
+If sound crackles or cuts out, change **Sound buffering** from **Normal** (the default) to **High**. You’ll find it under **Sound** in the launcher or **Esc → Options → Sound** in the game. Higher buffering may slightly delay sound effects. In-game changes take effect when you resume.
+
 If the FPS counter turns red, your system isn’t keeping up with the game’s normal pace. Original slowdown can lower the number without turning it red.
 
 1. Set **Graphics → TV filter → Off** and retry the same section.
@@ -79,8 +81,10 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
   <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
-- **Practise and save states.** **F2** selects a stage or boss and **F3** retries. Save with **F5** and load with **F8**.
-- **Timing and controls.** Original slowdown is on by default. Choose **Slowdown → None** on **Game**, or in **Esc → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
+- **Practise.** Choose **Practise** in the launcher or press **Esc → Practise** or **F2** in game. Pick a stage or boss, ship, rank, shot power, lives and bombs. The launcher remembers your last setup. Practise runs are unranked.
+- **Retry or continue.** **Repeat** restarts the section after a clear or game over. Switch **Esc → After clear** to **Continue** to play on with your remaining lives and bombs. Use **F3** or **Esc → Retry** to try again at any time.
+- **Save states.** The Esc menu shows save and load options during practise. **F5** saves to the selected slot even during a ranked run. Ranked runs block loads. Start practise, load the saved point with **F8**, then use **F3** to retry from there.
+- **Options.** Open **Esc → Options** for Gameplay, Graphics, Sound and HUD. Original slowdown is on by default. Choose **Slowdown → None** on the launcher's **Game** tab or in **Options → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
 - **Arcade and Saturn options.** Arcade defaults to the Saturn music balance without needing the disc. Saturn bullet art does require a Saturn import. Saturn also has optional fast loading.
 - **Display.** Choose **Custom** or a **1x–10x** window size where it fits. In Borderless or Fullscreen, use **Fullscreen resolution** instead.
 

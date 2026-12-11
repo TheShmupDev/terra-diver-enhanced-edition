@@ -44,7 +44,8 @@ public:
         dpi = reported;
         SDL_Rect work{};
         const bool have_work = SDL_GetDisplayUsableBounds(monitor, &work);
-        const auto next = launcher_layout::fit(dpi, have_work ? work.w : 840, have_work ? work.h : 660);
+        const auto next = launcher_layout::fit(dpi, have_work ? work.w : launcher_layout::preferred_width,
+                                               have_work ? work.h : launcher_layout::preferred_height);
         scale = next.scale;
         SDL_SetRenderScale(renderer, scale, scale);
         // Remove the previous monitor's minimum before shrinking on a move.

@@ -20,12 +20,13 @@
 +    if (enhanced::extend_stock) s(enhanced::reserve);
 +#endif
 +}
-+namespace player_state { static void poll(); static void training_state(State&); }
++namespace player_state { static void poll(); static void training_state(State&); static void practise_state(State&); }
  #include <atomic>
  #include <chrono>
-@@ -31,4 +46,5 @@
+@@ -31,4 +46,6 @@
  static const struct { const char* name; void (*fn)(State&); bool optional; } kParts[] = {
 +    {"training", player_state::training_state, true},
++    {"practise", player_state::practise_state, true},
      {"machine", machine_state}, {"video", video_state},     {"core", core_state},       {"mmio", mmio_state},
      {"bios", bios_state},       {"scu", scu_state},         {"scudsp", scudsp_state},   {"onchip", onchip_state},
      {"smpc", smpc_state},       {"cdblock", cdblock_state}, {"vdp1", vdp1_state},       {"vdp2", vdp2_state},
@@ -124,8 +125,8 @@
 +            args >> std::ws;
 +            if (!args.eof()) valid &= bool(args >> o.ship);
 +            if (args >> extra) valid = false;
++            o.repeat = after != "continue";
 +            if (valid && practise::start(o)) {
-+                practise::repeat_section = after != "continue";
 +                say("ok");
 +            } else say("error unavailable");
 +        } else if (cmd == "player-state") {

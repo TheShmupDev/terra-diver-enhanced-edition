@@ -4,7 +4,7 @@
 #include <cmath>
 
 namespace setup::launcher_layout {
-constexpr int preferred_width = 840, preferred_height = 660;
+constexpr int preferred_width = 960, preferred_height = 660;
 constexpr int min_width = 560, min_height = 470;
 
 struct Layout {

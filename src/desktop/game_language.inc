@@ -197,6 +197,11 @@ static void load_game_language(const Settings& settings) {
     roster::set(mode == Mode::Play ? tape.four_ships :
         terra_oubu::from_settings(settings.get("game", terra_oubu::key), settings.get("game", "saturn_oubu"),
                                   settings.get("game", "arcade_oubu"), settings.get("game", "enhanced_oubu")));
+    if (practise::launch_requested) {
+        practise::launch_requested = false;
+        if (!practise::start(practise::options))
+            throw std::runtime_error("Practise setup unavailable. Check the ship and bomb scoring settings.");
+    }
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
     boot_language = terra_language::from_setting(settings.get("game", "language"));
     terra_language::active = boot_language;

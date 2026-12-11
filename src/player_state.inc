@@ -3,12 +3,13 @@
 // same operations. Only the translated combat dispatch boundary can capture.
 #include "player_state.h"
 #include "stv/enhanced.h"
-#include "practise.h"
+#include "practise_setup.h"
 #include "host.h"
 #include "combat_timing.h"
 #include "replay.h"
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <random>
 #ifdef _WIN32
 #include <share.h>
@@ -203,6 +204,29 @@ static void capture_here() {
 #include "practise.inc"
 namespace player_state {
 
+// Optional for older and ordinary slots. Only a disk load can replace the
+// active setup, so retrying never undoes a live change to After clear.
+static std::optional<practise::Options> loaded_setup;
+static void practise_state(State& s) {
+    if (s.loading) {
+        s.pos = s.data.size();
+        if (!restoring || pending != Action::Load || s.data.empty() || s.data.size() > 64) return;
+        practise::Options setup;
+        if (practise::decode(std::string(s.data.begin(), s.data.end()), setup) && setup.valid() &&
+            (setup.ship != 4 || roster::enabled)) loaded_setup = setup;
+    } else if (serializing && (practise::phase == practise::Phase::Playing ||
+                               terra_replay::mode == terra_replay::Mode::Record)) {
+        auto setup = practising ? practise::options : practise::current_setup();
+        if (practising && !practise::at_checkpoint_stage()) {
+            setup.stage = int(ld32(practise::stage_index)) + 1;
+            setup.boss = false;
+        }
+        if (!setup.ship) setup.ship = practise::current_ship();
+        const auto text = practise::encode(setup);
+        s.data.assign(text.begin(), text.end());
+    }
+}
+
 static void training_state(State& s) {
     if (s.loading && s.data.empty()) return;
     if (!s.loading && !serializing) return;
@@ -217,11 +241,14 @@ static void training_state(State& s) {
 }
 
 static bool request_state(Action action, int slot, bool previous) {
-    if (!available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
+    if (!slots_available() || pending != Action::None || slot < 0 || slot >= slot_count) return false;
+    // Capturing a point leaves the input recording intact. Reject rewinds
+    // before reading either slot or changing the current ranked credit.
+    if (action != Action::Save && terra_replay::mode != terra_replay::Mode::Off) {
+        notice("Load disabled in ranked play");
+        return false;
+    }
     if (action == Action::Retry && practise::phase != practise::Phase::Playing) return false;
-    if ((action == Action::Save || action == Action::Load) && !slots_available()) return false;
-    if (practise::phase == practise::Phase::Waiting && !practising) return false;
-    if (practise::preparing()) return false;
     selected_slot = slot;
     if (action == Action::Load && !read_slot(previous)) {
         notice("Could not load slot " + std::to_string(slot), "The slot is empty, damaged or incompatible.");
@@ -235,7 +262,7 @@ static bool request_state(Action action, int slot, bool previous) {
         capture = capture_here;
     }
     if (action == Action::Retry) capture = nullptr;
-    if (action == Action::Load) end_ranked_play();
+    if (action == Action::Load) loaded_setup.reset();
     requested_at = sat_vblanks();
     pending = action;
     loading_previous = previous;
@@ -246,9 +273,13 @@ bool request(Action action, int slot) { return request_state(action, slot, false
 bool load_previous(int slot) { return request_state(Action::Load, slot, true); }
 
 static void poll() {
-    if (practise::phase == practise::Phase::Playing && practise::repeat_section && pending == Action::None &&
-        (!can_capture() || ld32(practise::stage_index) != practise::checkpoint_stage))
+    if (practise::phase == practise::Phase::Playing && practise::options.repeat && pending == Action::None &&
+        !practise::at_checkpoint_stage())
         request(Action::Retry);
+    if (practise::phase == practise::Phase::Waiting && sat_vblanks() - practise::load_field > 5400) {
+        practise::cancel_wait();
+        notice("Practise could not start", "Open Practise at the title or during a stage to try again.");
+    }
     const bool seeking = practise::phase == practise::Phase::SeekingBoss;
     if (practise::preparing() && pending == Action::None &&
         ((seeking && !can_capture()) || sat_vblanks() - practise::load_field > (seeking ? 3600u : 1800u))) {
@@ -281,9 +312,19 @@ uint32_t resume_game() {
     if (practise::changing_stage) {
         practise::changing_stage = false;
         practise::phase = practise::Phase::Waiting;
+        practise::load_field = sat_vblanks();
         capture = practise::begin_stage;
     } else if (pending == Action::Retry) {
-        notice("Practise section restarted");
+        // Rapid retries should never stack a queue of notices over the playfield.
+        sat_note("Practise section restarted");
+    } else if (loaded_setup && can_capture()) {
+        checkpoint = std::move(disk_state);
+        practising = true;
+        practise::checkpoint_stage = ld32(practise::stage_index);
+        practise::options = *loaded_setup;
+        practise::saved_point = true;
+        practise::phase = practise::Phase::Playing;
+        notice(loaded + std::to_string(selected_slot), "Retry returns to this point.");
     } else {
         practising = false;
         practise::phase = practise::Phase::Off;

@@ -2,6 +2,9 @@
 static bool practise_screen, practise_from_pause;
 static int practise_parent_row;
 static practise::Options practise_options;
+static bool& repeat_after_clear() {
+    return practise_screen ? practise_options.repeat : practise::options.repeat;
+}
 struct PractiseRow {
     MenuId id;
     const char* label;
@@ -47,7 +50,5 @@ static void step_number(MenuId id, int delta) {
 }
 static bool large_range(MenuId id) { return volume_control(id) || id == M_SLOT || id == M_START_RANK || (id == M_BOMBS && enhanced::extend_stock); }
 static bool practise_available() {
-    return player_state::available() && !sat_resuming() && !practise::preparing() &&
-           (practise::phase != practise::Phase::Off || player_state::practising ||
-            practise::front_end() || player_state::can_capture());
+    return player_state::available() && !sat_resuming() && !practise::preparing();
 }

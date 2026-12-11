@@ -54,7 +54,7 @@ def check(binary, media, arcade, work):
             try:
                 wait_for(lambda:'resumed at VBlank' in logs(),'startup',75)
                 assert 'QA create 640x480' in logs() and not read('window_size')
-                press(ESC,*([DOWN]*6),ENTER,DOWN,ENTER)
+                press(ESC,*([DOWN]*4),ENTER,DOWN,ENTER,DOWN,ENTER)
                 press(RIGHT,ENTER) # 9x is larger than the active display and must be disabled.
                 time.sleep(.25)
                 assert 'QA request' not in logs() and not read('window_size')

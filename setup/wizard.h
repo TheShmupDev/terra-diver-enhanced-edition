@@ -3,6 +3,7 @@
 #include "../src/desktop/control_assignment.h"
 
 #include "../src/audio_mix.h"
+#include "../src/practise.h"
 #include "arcade.h"
 #include "ps_disc.h"
 #include "launcher_update.h"
@@ -42,7 +43,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, Pilot, GameSettings, Hud };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, Pilot, GameSettings, Hud, Practise };
 enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -243,6 +244,10 @@ struct Wizard {
     void hud_page();
     std::string navigation_hint(bool busy) const;
     void ready_page();
+    practise::Options practise_setup;
+    int practise_ship_count() const;
+    int practise_bomb_limit() const;
+    void practise_page();
     void game_settings_page();
     std::optional<Game> focus_file_edition;
     std::optional<Game> play_edition; // launcher-only choice; never changes game settings

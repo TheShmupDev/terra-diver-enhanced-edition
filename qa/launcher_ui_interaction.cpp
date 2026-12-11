@@ -1,5 +1,6 @@
-// Build terra_check_launcher_ui and run: <exe> 1 840 660 <empty scratch directory>.
+// Build terra_check_launcher_ui and run: <exe> 1 960 660 <empty scratch directory>.
 #include "../setup/wizard.h"
+#include "../setup/launcher_layout.h"
 #include "../setup/system_curl.h"
 #include "../src/replay.h"
 #include <atomic>
@@ -476,9 +477,9 @@ int main(int argc,char** argv) {
             req(!(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN), "Launcher reappears after game exit");
             wait();
         };
-        auto booted=[&](Wizard& view,const char* expected,const char* boot) {
+        auto booted=[&](Wizard& view,const char* expected,const char* boot,int timeout=10) {
             req(view.game_process && saved()==expected,"Remembered before game exits");
-            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(timeout);
             while (std::chrono::steady_clock::now()<deadline) {
                 std::ifstream in(paths.home/"last-game.log");
                 const std::string captured{std::istreambuf_iterator<char>{in}, {}};
@@ -525,6 +526,36 @@ int main(int argc,char** argv) {
             booted(view,"arcade","boot: FIRMWARE");
             close_game(view);
             check_game_settings();
+            press(ImGuiKey_GamepadR1);
+            req(view.page==Page::Practise, "Practise is next to Play");
+            click("3"); click("Boss"); click("Hoga"); click("Continue");
+            for (int i=0; i<4; ++i) {
+                const auto rect=boxes.at(byname.at("##value").at(i));
+                auto move=[&]{io.AddMousePosEvent(rect.Max.x-2,rect.GetCenter().y);};
+                frame(move); frame([&]{move();io.AddMouseButtonEvent(0,true);});
+                frame([&]{move();io.AddMouseButtonEvent(0,false);}); wait();
+            }
+            const auto selected=view.practise_setup;
+            req(selected.rank==255 && selected.power==5 && selected.lives==10 && selected.bombs==view.practise_bomb_limit(),
+                "All four practise sliders adjust their own values");
+            req(view.practise_setup.stage==3 && view.practise_setup.boss && view.practise_setup.ship==3 &&
+                !view.practise_setup.repeat && !byname.count("Obu"), "Stage, boss, ship and clear behaviour");
+            click("##quick-edition"); click("Sega Saturn");
+            click("Start practise");
+            booted(view,"saturn","Practising stage 3 boss",60);
+            close_game(view);
+            req(view.page==Page::Practise, "Return to practise after a run");
+            Wizard reopened(window,paths);
+            req(reopened.practise_setup.stage==3 && reopened.practise_setup.boss &&
+                reopened.practise_setup.ship==3 && !reopened.practise_setup.repeat &&
+                reopened.practise_setup.rank==selected.rank && reopened.practise_setup.power==selected.power &&
+                reopened.practise_setup.lives==selected.lives && reopened.practise_setup.bombs==selected.bombs,
+                "Remember the last setup");
+            click("##quick-edition"); click("Arcade (ST-V)");
+            click("Stage start"); click("Repeat"); click("Start###quick-play");
+            booted(view,"arcade","Practising stage 3",60);
+            close_game(view);
+            check_game_settings();
             shown=&wizard;
         }
         default_is(Game::Arcade);
@@ -554,7 +585,7 @@ int main(int argc,char** argv) {
             setup_fixture(view,jp);
             permit_fake_boards=true;
             const std::pair<Page,const char*> pages[] = {
-                {Page::Ready,"play"},{Page::GameSettings,"game"},{Page::Controls,"controls"},
+                {Page::Ready,"play"},{Page::Practise,"practise"},{Page::GameSettings,"game"},{Page::Controls,"controls"},
                 {Page::Graphics,"graphics"},{Page::Sound,"sound"},{Page::Hud,"hud"},{Page::Replays,"replays"},
                 {Page::Leaderboards,"leaderboards"},{Page::Files,"files"}};
             for (const auto& [page,name] : pages) {
@@ -566,11 +597,27 @@ int main(int argc,char** argv) {
                 auto* panel=content_window();
                 req(view.page==page && panel && panel->Size.y>0 && panel->ScrollMax.x==0,
                     "Each tab fits the available width");
+                if (ww/scale >= launcher_layout::preferred_width)
+                    req(target(jp?"プレイ":"Play",0).y==target(jp?"ファイル":"Files",0).y,
+                        "All ten tabs share one row at the preferred width");
+                if (page==Page::Sound) {
+                    auto select_buffer = [&](const char* label, const char* value) {
+                        scroll_to(label);
+                        click(label);
+                        req(Preferences(paths.home/"settings.ini").get("audio","buffering","")==value,
+                            "Sound buffering is saved in the shared game profile");
+                    };
+                    req(!byname.count(jp?"低":"Low"), "Only Normal and High are available");
+                    select_buffer(jp?"高":"High", "high");
+                    select_buffer(jp?"標準":"Normal", "normal");
+                }
+                if (page==Page::Practise)
+                    req(panel->ScrollMax.y==0, "Practise setup and Start fit together");
             }
             permit_fake_boards=false;
             shown=&wizard;wait();
         }
-        std::cout<<"PASS all nine launcher tabs at this viewport in English and Japanese.\n";
+        std::cout<<"PASS all ten launcher tabs at this viewport in English and Japanese.\n";
         return 0;
     }
     auto verify_settings_reset=[&] {
@@ -588,7 +635,7 @@ int main(int argc,char** argv) {
             "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=percentage\r\n"
             "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\nshow_boss_health=true\r\nshow_enemy_health=true\r\n"
             "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
-            "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
+            "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\nbuffering=high\r\n"
             "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
             "[gamepad 123456789abcdef0123456789abcdef0]\r\na=start\r\nfuture = keep\r\n"
             "[touch]\r\nstyle=japanese\r\n[online]\r\nautomatic_scores = 12345\r\nscore_uploads = true\r\n"
@@ -634,6 +681,7 @@ int main(int argc,char** argv) {
             const auto requests=transport_calls.load();
             req(profile.window_mode==terra_window::Fullscreen && profile.volume==27 && untouched(),
                 "Edited settings remain active before explicit confirmation");
+            scroll_to(open);
             click(open);
             req(untouched() && popup(),"Opening reset only shows a confirmation");
             for(const auto* label : {cancel,reset}) {
@@ -691,6 +739,7 @@ int main(int argc,char** argv) {
                 read(launcher)==launcher_after,
                 "Only known settings change; consent, launcher language, save slot and unrelated lines survive");
             req(profile.window_mode==terra_window::Windowed && profile.volume==terra_audio::master.initial &&
+                profile.preferences.get("audio","buffering","normal")=="normal" &&
                 profile.reduce_input_delay && profile.rank_units==int(terra_rank::default_units) &&
                 profile.next_extend_position==terra_extend::Position::Off && profile.output_size==output_resolution::native_mode &&
                 profile.preferences.get("keyboard","a",Wizard::keyboard_default(1))=="Z" &&

@@ -3,6 +3,9 @@
 #include "launcher_tiles.h"
 #include "../src/desktop/crt_modes.h"
 #include "../src/desktop/game_focus.h"
+#include "../src/practise_setup.h"
+#include "../src/oubu_setting.h"
+#include "../src/scoring_fixes.h"
 #include "oubu.h"
 #ifdef _WIN32
 #include "renderer_preference.h"
@@ -77,6 +80,18 @@ void Wizard::sync_play_edition() {
     else play_edition.reset();
 }
 
+int Wizard::practise_ship_count() const {
+    return has_oubu && terra_oubu::from_settings(preferences.get("game", terra_oubu::key, ""),
+        preferences.get("game", "saturn_oubu", ""), preferences.get("game", "arcade_oubu", ""),
+        preferences.get("game", "enhanced_oubu", "")) ? 4 : 3;
+}
+
+int Wizard::practise_bomb_limit() const {
+    return practise::max_bombs(terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
+        preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
+        preferences.get("game", "enhanced_bomb_stock", "")).fixed);
+}
+
 void Wizard::load_choices() {
     window_mode = terra_window::from_settings(preferences.get("display", "fullscreen", "false") == "true",
                                               preferences.get("display", "exclusive_fullscreen", "false") == "true");
@@ -124,6 +139,8 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     const Preferences launcher(files.home / "launcher.ini");
     launcher_japanese = launcher.get("interface", "language", "en") == "ja";
     last_play_edition = remembered_play_edition(launcher);
+    practise_setup.ship = 1;
+    practise::decode(launcher.get("practise", "setup", ""), practise_setup);
     refresh_games();
     sync_play_edition();
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
@@ -196,6 +213,10 @@ void Wizard::show_page(Page next_page) {
     page = next_page;
     feedback.clear();
     error_message.clear();
+    if (page == Page::Practise) {
+        if (practise_setup.ship > practise_ship_count()) practise_setup.ship = 1;
+        practise_setup.bombs = std::min(practise_setup.bombs, practise_bomb_limit());
+    }
     if (page == Page::Graphics || page == Page::Sound || page == Page::Hud) {
         preferences = Preferences(files.home / "settings.ini");
         load_choices();
@@ -349,6 +370,7 @@ bool Wizard::poll_running_game() {
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
     Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
+    if (active_replay.empty() && page == Page::Practise) destination = page;
     if (!active_replay.empty() && page == Page::Leaderboards) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {
@@ -373,13 +395,14 @@ bool Wizard::poll_running_game() {
 #endif
         std::ifstream log(log_path);
         for (std::string line; std::getline(log, line);)
-            if (line.rfind("Replay", 0) == 0) error_message = line;
+            if (line.rfind("Replay", 0) == 0 || line.rfind("Terra Diver: Practise", 0) == 0) error_message = line;
     }
     show_launcher();
     return false;
 }
 
 void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record, bool enhanced) {
+    if (game_process) return;
     cancel_saturn_badge_check();
     refresh_games();
     const bool arcade = edition == Game::Arcade;
@@ -416,7 +439,17 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     const auto replay_path = replay.u8string();
     if (!replay.empty())
         argv.insert(argv.end(), {record ? "--record-replay" : "--play-replay", replay_path.c_str()});
-    const auto queue = preferences.score_queue().u8string();
+    std::string training;
+    if (page == Page::Practise && replay.empty()) {
+        if (!practise_setup.valid(practise_bomb_limit()) || practise_setup.ship < 1 ||
+            practise_setup.ship > practise_ship_count()) {
+            error_message = tr("Check your practise ship and bomb stock.", "機体とボムの数を確認してください。");
+            return;
+        }
+        training = practise::encode(practise_setup);
+        argv.insert(argv.end(), {"--practise", training.c_str()});
+    }
+    const auto queue = training.empty() ? preferences.score_queue().u8string() : std::string{};
     if (replay.empty() && !queue.empty()) {
         std::error_code error;
         fs::create_directories(fs::u8path(queue), error);
@@ -489,7 +522,8 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         (!SDL_WaitProcess(game_process, false, &immediate_exit) || immediate_exit == 0)) {
         try {
             Preferences launcher(files.home / "launcher.ini");
-            if (remembered_play_edition(launcher) != edition) {
+            if (!training.empty()) launcher.set("practise", "setup", training);
+            if (!training.empty() || remembered_play_edition(launcher) != edition) {
                 launcher.set("interface", last_play_key, arcade ? "arcade" : "saturn");
                 launcher.save();
             }
