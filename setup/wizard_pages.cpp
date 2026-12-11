@@ -360,16 +360,30 @@ void Wizard::ready_page() {
 
     pad();
     if (installed) {
-        bool recording = record_run();
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.f);
-        ImGui::PushStyleColor(ImGuiCol_Border, muted);
-        const bool changed = ImGui::Checkbox(tr("Record replay", "リプレイを記録"), &recording);
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
-        if (changed) {
-            save_preference("replays", "record_run", recording ? "true" : "false");
-            recording = record_run();
-        }
+        const bool go = art.button(
+            arcade ? tr("Play (Arcade)", "プレイ（アーケード版）")
+                   : tr("Play (Saturn)", "プレイ（サターン版）"), {-1, play_height}, true, compact ? 3 : 4, true);
+        if (go) launch(*play_edition, false);
+
+        const char* label = tr("Record replay", "リプレイを記録");
+        const char* on = tr("On", "オン");
+        const char* off = tr("Off", "オフ");
+        const float state_width = std::max(ImGui::CalcTextSize(on).x, ImGui::CalcTextSize(off).x);
+        const float button_width = 30.f + ImGui::CalcTextSize(label).x + 16.f + state_width + 12.f;
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {30.f, 6.f});
+        ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.f, .5f});
+        if (ImGui::Button(label, {button_width, 0}))
+            save_preference("replays", "record_run", record_run() ? "false" : "true");
+        ImGui::PopStyleVar(2);
+        const bool recording = record_run();
+        const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        auto* draw = ImGui::GetWindowDrawList();
+        const ImVec2 centre{a.x + 15.f, (a.y + b.y) * .5f};
+        const auto red = ImGui::GetColorU32(ImVec4(1.f, .24f, .26f, 1.f));
+        if (recording) draw->AddCircleFilled(centre, 6.f, red, 20);
+        else draw->AddCircle(centre, 6.f, red, 20, 2.f);
+        draw->AddText({b.x - state_width - 12.f, centre.y - ImGui::GetTextLineHeight() * .5f},
+                      ImGui::GetColorU32(recording ? accent : muted), recording ? on : off);
         ImGui::SameLine();
         ImGui::PushFont(nullptr, 16.f);
         const auto* required = tr("Required for replay uploads.", "リプレイの送信には記録が必要です。");
@@ -385,10 +399,6 @@ void Wizard::ready_page() {
             item_tooltip(status);
         }
         ImGui::PopFont();
-        const bool go = art.button(
-            arcade ? tr("Play (Arcade)", "プレイ（アーケード版）")
-                   : tr("Play (Saturn)", "プレイ（サターン版）"), {-1, play_height}, true, compact ? 3 : 4, true);
-        if (go) launch(*play_edition, false);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")
                          : tr("Saturn files haven't been added yet.", "サターン版のデータは未登録です。"), muted);

@@ -622,8 +622,8 @@ int main(int argc,char** argv) {
                 if (page==Page::Ready) {
                     const char* toggle=jp ? "リプレイを記録" : "Record replay";
                     const char* play=jp ? "プレイ（アーケード版）" : "Play (Arcade)";
-                    req(!view.record_run() && target(toggle,0).y < target(play,0).y &&
-                        target(play,0).y < panel->InnerRect.Max.y, "Recording defaults off above Play without a pilot");
+                    req(!view.record_run() && target(toggle,0).y > target(play,0).y &&
+                        target(toggle,0).y < panel->InnerRect.Max.y, "Recording defaults off below Play without a pilot");
                     req(logged_text().find(jp ? "リプレイの送信には記録が必要です。" : "Required for replay uploads.")!=std::string::npos,
                         "The upload requirement is visible before launch");
                     fixture_existing_pilot(view,"Recording Pilot");
