@@ -30,6 +30,21 @@ inline constexpr std::optional<Tiles> credits(std::string_view chars) {
     return found;
 }
 
+// Both flashing messages are pictures, with consecutive 8x8 patterns in
+// the second seat's score row. Match the complete artwork at its native slot.
+using PatternRow = std::array<int, 44>;
+inline constexpr std::optional<Tiles> player2_prompt_art(const PatternRow& patterns) {
+    const auto matches = [&](Tiles run, int first_pattern) {
+        for (int i = 0; i < run.count; ++i)
+            if (patterns[run.first+i] != first_pattern+i) return false;
+        return true;
+    };
+    constexpr Tiles start{30,12}, insert_coins{31,10};
+    if (matches(start, 0x109)) return start;
+    if (matches(insert_coins, 0xb7)) return insert_coins;
+    return std::nullopt;
+}
+
 inline constexpr std::optional<Tiles> player2_prompt(std::string_view chars) {
     // Only standalone matching words in the second seat's side of row 1.
     const int n = int(chars.size());
@@ -76,7 +91,7 @@ inline bool request_credits{}, request_prompt{};
 inline Cut credits_cut{}, prompt_cut{};
 inline uint64_t capture_field = UINT64_MAX;
 inline void begin_field(uint64_t field) {
-    if (field == capture_field) return; // ST-V can revisit row zero after the footer.
+    if ((!request_credits && !request_prompt) || field == capture_field) return; // ST-V can revisit row zero after the footer.
     capture_field = field;
     credits_cut.reset();
     prompt_cut.reset();

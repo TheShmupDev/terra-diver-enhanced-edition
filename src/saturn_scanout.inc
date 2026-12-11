@@ -1,5 +1,6 @@
 // Included by video.cpp. Keep the rows already displayed when the SH-2 changes
 // a tile, palette or scroll register before the end of the visible field.
+#include "desktop/hud_stock_text.h"
 extern bool terra_early_sprites;
 void vdp2_compose_lines(Frame& frame, int first_line, int end_line, bool display_enabled);
 
@@ -102,6 +103,8 @@ void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value
     }
 #endif
     scanned_mode = geometry;
+    // The beam latches these rows before vblank_in increments the field number.
+    terra_hud_stock::begin_field(g_vblanks + 1);
     compose_rows(scanned_picture, scanned_lines, finished);
     scanned_lines = finished;
 }
@@ -137,6 +140,7 @@ int stv_scroll_reset_row(unsigned screen, int line) {
 #endif
 
 void vdp2_compose(Frame& picture) {
+    terra_hud_stock::begin_field(g_vblanks);
 #ifdef TERRA_ARCADE_VIDEO
     if (terra_early_sprites && !g_cfg.interp && !background_writes.empty()) {
         compose_preview(picture);

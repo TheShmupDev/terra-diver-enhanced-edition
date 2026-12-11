@@ -130,14 +130,6 @@
                  if (const auto* cover = show_points ? terra_native_hud::mask(g_tex_w, g_tex_h) : nullptr) {
                      raster.protect(cover);
                      draw_collision_overlay(raster, g_tex_w, g_tex_h);
-@@ -1922,6 +1932,7 @@
-     g_last = &f;
-     // This requests exact layer coverage on the next native field; if a
-     // setting was just enabled, wait one field rather than draw over HUD.
-+    request_stock_hud();
-     terra_native_hud::world_overlays_requested = terra_collision::enabled ||
-         terra_point_display::base_enabled || terra_point_display::awarded_enabled || terra_point_display::pickup_enabled;
-     crt_dirty = true;
 --- a/settings.cpp
 +++ b/settings.cpp
 @@ -49,6 +49,8 @@

@@ -21,6 +21,8 @@ inline constexpr Point extend_origin(terra_extend::Position position, int width,
     const int margin = side_margin(width);
     if (position == Position::TopRight) {
         const int left = width - margin - text_width;
+        // Align with the first native score row when clear of the HI-SCORE heading.
+        if (left >= width / 2 + 32) return {left, 0};
         return {left, top_safe_row + (left < (width + top_width) / 2 ? glyph_height : 0)};
     }
     if (position == Position::BottomCenter) return {(width - text_width) / 2, height - footer_reserve};

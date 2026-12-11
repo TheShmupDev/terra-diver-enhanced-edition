@@ -5,6 +5,9 @@
 #include "hud_stock_text.h"
 
 namespace terra_native_hud {
+// Native plane coverage is 0/1. Rank and Next Extend paint onto the
+// presentation frame before stock text removal and own their ink pixels.
+inline constexpr uint8_t readout_ink = 2;
 inline bool world_overlays_requested;
 inline int mask_width, mask_height;
 inline std::array<uint8_t, 704*512> cover;

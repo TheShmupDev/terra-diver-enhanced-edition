@@ -105,4 +105,16 @@ int main() {
     auto graph_only = frame.px;
     set_rank_units(1);
     assert(frame.px == graph_only);
+
+    // Credits can already be on screen before a pilot joins. Both a saved
+    // preference and an in-menu change must arm capture for the next scanout.
+    assert(!hud_playing() && !terra_hud_stock::request_credits);
+    g_settings.set("display", terra_hud::credits_key, "off");
+    load_rank_display();
+    assert(terra_hud_stock::request_credits);
+    set_credits_position(int(terra_hud::default_credits));
+    assert(!terra_hud_stock::request_credits);
+    set_credits_position(int(terra_hud::Position::Off));
+    set_p2_prompt_position(1);
+    assert(terra_hud_stock::request_credits && terra_hud_stock::request_prompt);
 }
