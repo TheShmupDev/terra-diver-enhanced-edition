@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 #include <vector>
 #include <string>
 #include <string_view>
@@ -10,7 +11,7 @@ namespace score_notice {
 enum class Icon : char { None = 0, Pending = 'Q', Upload = 'U', Place = 'P', Gain = 'G', Retry = 'R', Unranked = 'I', Error = 'E' };
 
 inline constexpr int display_seconds(Icon icon) {
-    return icon == Icon::Upload ? 6 : 12;
+    return icon == Icon::Upload || icon == Icon::Place || icon == Icon::Gain ? 6 : 12;
 }
 
 struct Notice {
@@ -28,13 +29,14 @@ inline std::string points_line(uint32_t points) {
 inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0) {
     auto text = points_line(points);
     if (!place) return {Icon::Place, text + "Rank unavailable"};
-    const unsigned gain = previous > place ? previous - place : 0;
-    const std::string movement = gain ? " · Up " + std::to_string(gain) + (gain == 1 ? " place" : " places") : "";
-    return {gain ? Icon::Gain : Icon::Place, text + "#" + std::to_string(place) + " · Projected if verified" + movement};
+    text += "#" + std::to_string(place);
+    if (previous > place) text += " · +" + std::to_string(previous - place);
+    // A new personal best can leave the pilot in the same position.
+    return {previous ? Icon::Gain : Icon::Place, std::move(text)};
 }
 
-inline Notice not_personal_best(uint32_t points) {
-    return {Icon::Place, points_line(points) + "No new rank · Personal best stays ranked"};
+inline Notice not_personal_best(uint32_t points, unsigned previous) {
+    return {Icon::Place, points_line(points) + "STILL #" + std::to_string(previous)};
 }
 
 inline constexpr std::string_view scoring_label(int mask, bool arcade) {
@@ -96,9 +98,18 @@ inline Presentation present(Icon icon, std::string_view text) {
         const auto newline = body.find('\n');
         const auto placement = body.substr(0, newline);
         const auto subtitle = newline == body.npos ? std::string_view{} : body.substr(newline + 1);
+        if (placement.substr(0, 7) == "STILL #")
+            return {"LEADERBOARD", score, {}, placement, subtitle};
+        if (placement.empty() || placement.front() != '#')
+            return {"YOUR SCORE", score, {}, "RANK N/A", subtitle};
+
+        // Older launchers append status prose. Only show a numeric gain.
         const auto divider = placement.find(separator);
-        if (divider == placement.npos) return {"ONLINE LEADERBOARD", score, {}, "Unavailable", subtitle};
-        return {"ONLINE LEADERBOARD", score, placement.substr(divider + separator.size()), placement.substr(0, divider), subtitle};
+        const auto rank = placement.substr(0, divider);
+        const auto gain = divider == placement.npos ? std::string_view{} : placement.substr(divider + separator.size());
+        const bool numeric = gain.size() > 1 && gain.front() == '+' && gain.find_first_not_of("0123456789", 1) == gain.npos;
+        return {icon == Icon::Gain ? "NEW BEST!" : "LEADERBOARD", score,
+                numeric ? gain : std::string_view{}, rank, subtitle};
     }
     return {"HI-SCORE", {}, text};
 }

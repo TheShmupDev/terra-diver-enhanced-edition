@@ -8,7 +8,7 @@
 #include "../session_action.h"
 #include <sstream>
 
-#include "score_notice.h"
+#include "hud_text.inc"
 #include "ship_icons.h"
 static void notify_highscore(const score_notice::Notice& message, bool immediate = false);
 
@@ -318,6 +318,18 @@ static void poll_score_toast() {
         name.substr(0, prefix.size()) != prefix || name.substr(name.size() - suffix.size()) != suffix) return;
     const auto serial = name.substr(prefix.size(), name.size() - prefix.size() - suffix.size());
     if (serial.find_first_not_of("0123456789") != serial.npos) return;
+    // A credit saved on exit is displayed by the launcher after this process
+    // stops. Share the resident tiles once through its private session path.
+    static bool shared_font = false;
+    if (!shared_font && !terra_replay::score_queue.empty()) {
+        if (const auto* font = hud_text::original_font()) {
+            shared_font = true;
+            if (auto* out = std::fopen((std::string(file) + ".hud").c_str(), "wbx")) {
+                std::fwrite(font->data(), 1, font->size(), out);
+                std::fclose(out);
+            }
+        }
+    }
     std::ifstream input(file, std::ios::binary);
     char message[257]{};
     if (!input) return;
@@ -339,6 +351,7 @@ static void poll_rank_estimate() {
     if (request.valid() && request.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         notify_highscore(request.get(), true);
     if (request.valid() || !new_local_score) return;
+    hud_text::original_font(); // Cache before the game switches scenes during the lookup.
     request = std::async(std::launch::async, setup::live_rank_notice, new_local_score, new_local_ship,
                          g_settings.get("online", "board_name"), new_local_enhanced, new_local_arcade,
                          new_local_difficulty, new_local_rules);

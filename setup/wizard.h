@@ -15,6 +15,7 @@
 #include "../src/desktop/next_extend_location.h"
 #include "../src/desktop/fps_counter.h"
 #include "../src/desktop/hud_slots.h"
+#include "../src/desktop/leaderboard_card.h"
 #include "../src/desktop/input_delay.h"
 #include <SDL3/SDL.h>
 #include <deque>
@@ -120,6 +121,7 @@ struct Wizard {
     score_notice::Notice score_toast;
     Uint64 toast_until = 0;
     fs::path game_notice_file;
+    std::optional<score_notice::HudFont> score_font;
     void poll_score_notices();
     void share_scores_control(bool compact = false);
     bool sharing_scores() const;

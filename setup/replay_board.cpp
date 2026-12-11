@@ -240,7 +240,7 @@ score_notice::Notice RankEstimate::project(uint32_t points, unsigned ship) const
     const auto best = std::find_if(entries.begin(), entries.end(), [](const Entry& e) { return e.personal; });
     const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
     // A lower or tied score does not place: the pilot's best remains ranked.
-    if (previous && points <= best->points) return score_notice::not_personal_best(points);
+    if (previous && points <= best->points) return score_notice::not_personal_best(points, previous);
     // Earlier verified submissions win ties. Remove the old personal entry from
     // the calculation, but don't mutate the verified snapshot with this result.
     unsigned place = 1;
