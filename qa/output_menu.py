@@ -84,7 +84,12 @@ def check(binary, media, arcade, size):
                 expect_preset("native")
                 press(ESC, DOWN, DOWN, RIGHT)
                 wait_for(lambda: "crt_filter = lottes-lite" in settings.read_text(), "existing neighboring CRT")
-                width_native = "QA CRT texture 2880x2160" if size == "3840x2160" else "QA CRT texture 1440x1080"
+                width, height = map(int, size.split("x"))
+                if width * 3 // 4 > height:
+                    width = height * 4 // 3
+                else:
+                    height = width * 3 // 4
+                width_native = f"QA CRT texture {width}x{height}"
                 wait_for(lambda: width_native in contents(), "CRT at native")
                 press(UP, UP, ENTER)
                 pad.write(bytes([ord("+"), 0, 0])); time.sleep(.3)

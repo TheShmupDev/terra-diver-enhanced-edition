@@ -2,7 +2,7 @@
 
 Open the launcher’s **Files** tab and choose **Import optional PS1 disc for Obu**. Select your Japanese SLPS-01172 disc image in ISO, CUE or data BIN format.
 
-Launch Saturn or ST-V Arcade, open **Esc → Game settings** and enable **Fourth ship (Obu)**. Cycle past the third pilot to select S.O.Q-026 Ōbu. Each edition saves its own choice, initially off. Turn the option off to return to three ships.
+Launch Saturn or ST-V Arcade, open **Esc → Gameplay** and enable **Fourth ship (Obu)**. Cycle past the third pilot to select S.O.Q-026 Ōbu. Each edition saves its own choice, initially off. Turn the option off to return to three ships.
 
 ## Ship accuracy
 

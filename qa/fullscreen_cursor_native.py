@@ -104,9 +104,32 @@ def check(binary, media, arcade, work):
             wait(lambda: count('restored')==9,'closing windowed pause restores OS cursor behavior')
             key(F11)
             wait(lambda: count('hidden')==10,'hide on reenter')
+            controller(4)
+            marker('x')
+            wait(lambda: count('restored') == 10, 'reveal with pause open')
+            controller(12)  # D-pad down, without leaving the pause.
+            wait(lambda: count('hidden') == 11, 'controller navigation re-hides the pointer')
+            for source in ('s', 'w', 'o', 't'):
+                marker(source)
+                assert count('restored') == 10
+            marker('x')
+            wait(lambda: count('restored') == 11, 'physical motion wins again')
+            pad.write(bytes([ord('v'), 0, 12]))  # Neutral stick jitter.
+            time.sleep(.18)
+            assert count('hidden') == 11
+            pad.write(bytes([ord('v'), 0, 120]))
+            wait(lambda: count('hidden') == 12, 'deliberate stick tilt hides cursor')
+            marker('x')
+            wait(lambda: count('restored') == 12, 'mouse takes over during a hold')
+            pad.write(bytes([ord('v'), 0, 119]))  # Same tilt, no fresh controller intent.
+            time.sleep(.42)
+            pad.write(bytes([ord('v'), 0, 0]))
+            assert count('hidden') == 12
+            key(ESC)
+            wait(lambda: count('hidden') == 13, 'return to fullscreen play')
             context.write_text('q')
             game.wait(timeout=12)
-            assert game.returncode==0 and count('restored')==10, logs()[-3400:]
+            assert game.returncode==0 and count('restored')==13, logs()[-3400:]
         finally:
             if game.poll() is None:
                 game.terminate()

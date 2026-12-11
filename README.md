@@ -57,6 +57,8 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
 ## Play features
 
+- **Pause menus.** Press **Back / Select** on the controller or **Esc** on the keyboard. Tap the D-pad or tilt the left stick to move one item. Hold to keep scrolling. Controller input hides the mouse pointer until you move the mouse.
+
 - **Rank.** The current rank and graph appear at bottom left by default. In **HUD**, **Absolute** is the default for new or unset profiles and shows the raw rank from **0–255**. **Percentage** rounds the same rank to a whole number from **0–100**, with no percent sign. For example, raw ranks 127 and 128 both display as 50, so Absolute shows finer changes. This is a percentage of the rank scale, not of game difficulty. Only the number changes, not gameplay or the graph. Existing choices stay set.
 
   <img src="online/assets/terra-diver-rank-hud.png" width="360" alt="RANK 21 beside the in-game graph showing a brief rise in difficulty.">

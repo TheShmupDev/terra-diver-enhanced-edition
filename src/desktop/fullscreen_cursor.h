@@ -24,8 +24,14 @@ public:
     void discard_through(std::uint64_t now) {
         if (now > after) after = now;
     }
-    void moved(std::uint64_t timestamp, bool physical_motion, bool inside_focused_window) {
-        if (menu && timestamp > after && physical_motion && inside_focused_window) revealed = true;
+    void controller_used(std::uint64_t timestamp) {
+        revealed = false;
+        discard_through(timestamp);
+    }
+    bool moved(std::uint64_t timestamp, bool physical_motion, bool inside_focused_window) {
+        if (!menu || timestamp <= after || !physical_motion || !inside_focused_window) return false;
+        revealed = true;
+        return true;
     }
     bool visible() const { return revealed; }
 };

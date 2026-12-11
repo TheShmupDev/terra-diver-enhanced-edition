@@ -1,0 +1,333 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -407,6 +407,7 @@
+
+ static uint16_t g_held_over[kHostSlots];        // held as the menu closed: ignored until let go
+ static uint16_t touch_read();
++#include "native_menu_input.inc"
+
+ static void read_pads() {
+     uint16_t b[kHostSlots] = {};
+@@ -417,7 +418,12 @@
+         if (k[key] && key != SDL_SCANCODE_F10 && !fullscreen_shortcut.suppressed(key, modifiers)) b[0] |= bit;
+     for (auto& p : g_pads) {
+         int s = g_slots.slot_of(p.id);
+-        if (s >= 0) b[s] |= gamepad_buttons(p.pad, p.map);
++        if (s < 0) continue;
++        auto buttons = gamepad_buttons(p.pad, p.map);
++#ifndef TERRA_STV
++        buttons = title_menu_input(s, buttons);
++#endif
++        b[s] |= buttons;
+     }
+     for (int s = 0; s < kHostSlots; ++s) {
+         b[s] = apply_combat_presses(s, b[s]);
+@@ -723,12 +729,15 @@
+     float u;
+     std::vector<MenuRow> rows;
+     std::vector<MenuHeading> headings;
+-    int hud_first = 0, hud_end = 0;
++    int first = 0, end = 0;
+ };
+ #include "pause_theme.h"
+
+ static bool g_menu_open, g_quitting;
+ #include "fullscreen_cursor.inc"
++#include "menu_controller.h"
++static terra_menu_input::Repeat menu_repeat;
++static std::array<terra_menu_input::Axes, kHostSlots> menu_axes;
+ static std::optional<MenuId> settings_page;
+ static std::bitset<std::size(enhanced::options)> pending_enhancements;
+ #include "state_shortcuts.inc"
+@@ -736,7 +745,7 @@
+ static bool pause_music_available, pause_board_open;
+ static int settings_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+-static int hud_first_visible;
++static int hud_first_visible, pause_first_visible, practise_first_visible;
+ static constexpr int window_size_rows = 7;
+ static int window_size_first, window_size_parent;
+ static void focus_window_size(int entry) {
+@@ -975,10 +984,12 @@
+     return false;
+ }
+
+-static void choose_adjacent(MenuId id, int step) {
++static void choose_adjacent(MenuId id, int step, bool wrap = true) {
+     const int current = choice_at(id), count = choice_count(id);
+     for (int distance = 1; distance < count; ++distance) {
+-        const int target = (current + step * distance + count) % count;
++        const int next = current + step * distance;
++        if (!wrap && (next < 0 || next >= count)) return;
++        const int target = (next + count) % count;
+         if (!hud_conflicting_choice(id, target)) { choose(id, target); return; }
+     }
+     if (id == M_RANK) {
+@@ -993,7 +1004,7 @@
+     case M_BONUS_STEP: case M_BONUS_CAP: case M_BOMB_STOCK: case M_SATURN_MUSIC: case M_SATURN_BULLETS:
+         return enhanced::options[id - M_BONUS_STEP].label;
+
+-    case M_GAME_OPTIONS: return "Game settings";
++    case M_GAME_OPTIONS: return "Gameplay";
+     case M_DIFFICULTY: return "Difficulty";
+     case M_LOAD_PREVIOUS: return "Load previous save";
+     case M_SCORE_BOARD: return "Online leaderboard";
+@@ -1028,7 +1039,7 @@
+     case M_P2_PROMPT: return "Player 2 prompt";
+     case M_WINDOW_MODE: return "Window";
+     case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return "Window size";
+-    case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
++    case M_HITBOXES: return "Hitboxes and hurtboxes";
+     case M_EARLY_SPRITES: return early_lag_label;
+     case M_CRT: return "TV filter";
+     case M_RANK: return "Rank HUD";
+@@ -1142,26 +1153,41 @@
+         items.push_back({M_QUIT, Control::Action});
+     }
+     constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
+-    const float width = (settings_page || practise_screen) ? 680.f : 560.f;
+-    float height = header + items.size() * pitch + footer;
++    const bool root = !settings_page && !practise_screen && !restart_choice.active();
++    const bool hud = settings_page == M_HUD && !restart_choice.active();
++    const float width = root ? 612.f : 680.f;
++    auto section_at = [&](int i) {
++        using Section = terra_hud_menu::Section;
++        const auto id = items[i].first;
++        if (hud) return hud_menu_section(id);
++        if (root) {
++            switch (id) {
++            case M_SAVE_POINT: case M_SLOT: case M_LOAD_POINT: case M_LOAD_PREVIOUS: return Section::Saves;
++            case M_CONTROLS: case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD: return Section::Settings;
++            case M_PRACTISE_SETUP: case M_SCORE_BOARD: return Section::Extras;
++            case M_RESTART: case M_SWITCH_EDITION: case M_SAVES: case M_QUIT: return Section::Session;
++            default: return Section::None;
++            }
++        }
++        if (practise_screen && id >= M_START_RANK && id <= M_LIVES) return Section::Loadout;
++        return Section::None;
++    };
++    const float scale = std::max(display_scale(), std::min(g_out_w / 1120.f, g_out_h / 760.f));
++    const float min_height = header + (hud || root || practise_screen ? 3 * pitch + terra_hud_menu::heading_height :
++                                        std::max(1, int(items.size())) * pitch) + footer;
++    const float u = std::min({1.1f * scale, .94f * g_out_w / width, .94f * g_out_h / min_height});
+     MenuLayout l{};
+-    const bool hud = settings_page == M_HUD && !practise_screen;
+-    // The HUD keeps readable rows when short rather than shrinking every control.
+-    // Cap the scale only if even a single labeled row would not fit.
+-    const float vertical_target = hud ? header + terra_hud_menu::heading_height + pitch + footer :
+-                                           std::max(height, header + 11 * pitch + footer);
+-    const float u = std::min({1.1f * display_scale(), .94f * g_out_w / width, .94f * g_out_h / vertical_target});
+     if (u <= 0) return l;
+-    if (hud) {
+-        const auto slice = terra_hud_menu::visible_range(hud_first_visible, int(items.size()), g_menu_at,
+-            .94f * g_out_h / u - header - footer, pitch,
+-            [&](int row) { return hud_menu_section(items[row].first); });
+-        l.hud_first = hud_first_visible = slice.first;
+-        l.hud_end = slice.end;
+-        // Keep the controls' origin steady even when a short range crosses a section boundary.
+-        height = slice.first || slice.end < int(items.size()) ? .94f * g_out_h / u
+-                                                            : header + slice.body_height + footer;
+-    }
++    int first = hud ? hud_first_visible : root ? pause_first_visible : practise_screen ? practise_first_visible : 0;
++    const auto slice = terra_hud_menu::visible_range(first, int(items.size()), g_menu_at,
++        .94f * g_out_h / u - header - footer, pitch, section_at);
++    l.first = slice.first;
++    l.end = slice.end;
++    if (hud) hud_first_visible = l.first;
++    if (root) pause_first_visible = l.first;
++    if (practise_screen) practise_first_visible = l.first;
++    const float height = l.first || l.end < int(items.size()) ? .94f * g_out_h / u :
++                         header + slice.body_height + footer;
+     l.u = u;
+     l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
+     if (settings_page || practise_screen)
+@@ -1174,25 +1200,30 @@
+     auto previous = terra_hud_menu::Section::None;
+     for (int index = 0; index < int(items.size()); ++index) {
+         const auto [id, control] = items[index];
+-        if (hud && (index < l.hud_first || index >= l.hud_end)) {
++        if (index < l.first || index >= l.end) {
+             l.rows.push_back({id, control, {}}); // Invisible, but still has its stable index for navigation.
+             continue;
+         }
+-        const auto section = hud ? hud_menu_section(id) : terra_hud_menu::Section::None;
+-        if (section != previous) {
++        const auto section = section_at(index);
++        if (section != previous && section != terra_hud_menu::Section::None) {
+             l.headings.push_back({section, {l.panel.x + pad * u, y, (width - 2 * pad) * u,
+                                             terra_hud_menu::heading_height * u}});
+             y += terra_hud_menu::heading_height * u;
+-            previous = section;
+-        }
++        }
++        previous = section;
+         l.rows.push_back({id, control, {l.panel.x + pad * u, y, (width - 2 * pad) * u, (pitch - gap) * u}});
+         y += pitch * u;
+     }
+     return l;
+ }
+
++// A single current value keeps long option lists legible at couch distance.
++static bool value_stepper(MenuId id) {
++    return choice_count(id) > 3;
++}
++
+ static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
+-    const float w = r.control == Control::Choice ? r.r.w * .65f :
++    const float w = r.control == Control::Choice && !value_stepper(r.id) ? r.r.w * .59f :
+                     std::min((r.control == Control::Switch ? 64 : 222) * l.u, r.r.w * .52f);
+     return {r.r.x + r.r.w - w - 8 * l.u, r.r.y + 4 * l.u, w, r.r.h - 8 * l.u};
+ }
+@@ -1206,6 +1237,7 @@
+ static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+
+ static void menu_close() {
++    menu_repeat = {};
+     restart_choice = {};
+     controls::active = false;
+     practise_screen = false;
+@@ -1410,6 +1442,8 @@
+             const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
+             static constexpr int steps[] = {-10, -1, 0, 1, 10};
+             step_number(r.id, steps[part + (wide ? 0 : 1)]);
++        } else if (r.control == Control::Choice && value_stepper(r.id)) {
++            if (inside(a, x, y)) choose_adjacent(r.id, x < a.x + a.w / 2 ? -1 : 1);
+         } else if (r.control == Control::Choice) {
+             for (int k = 0; k < choice_count(r.id); ++k)
+                 if (inside(segment(l, r, k), x, y) && k != choice_at(r.id)) choose(r.id, k);
+@@ -1423,7 +1457,9 @@
+     if (g_menu_open || g_quitting) return;
+     refresh_slot();
+     g_menu_open = true;
+-    for (auto& axes : controls::stick_direction) axes[0] = axes[1] = 0;
++    menu_axes = {};
++    menu_repeat = {};
++    pause_first_visible = practise_first_visible = 0;
+     g_menu_at = 0;
+     g_fingers.clear();
+     g_lifted.clear();
+@@ -1438,7 +1474,7 @@
+     if (settings_page == M_HUD) {
+         const auto layout = menu_layout();
+         if (layout.rows.empty()) return;
+-        const int step = std::max(1, layout.hud_end - layout.hud_first);
++        const int step = std::max(1, layout.end - layout.first);
+         g_menu_at = std::clamp(g_menu_at + (delta > 0 ? step : -step), 0, int(layout.rows.size()) - 1);
+         return;
+     }
+@@ -1461,7 +1497,7 @@
+
+ // ---- the events -------------------------------------------------------------------------------
+ // Up and down select a row. Left and right change its value.
+-static void on_menu_key(int dy, bool activate, bool back, int dx) {
++static void on_menu_key(int dy, bool activate, bool back, int dx, bool repeating = false) {
+     MenuLayout l = menu_layout();
+     int n = (int)l.rows.size();
+     if (back) { menu_back(); return; }
+@@ -1476,6 +1512,12 @@
+     }
+     g_menu_at = std::clamp(g_menu_at, 0, n - 1);
+     const MenuRow& r = l.rows[g_menu_at];
++    // Held horizontal input adjusts ranges. Display switches and dialogs need a fresh press.
++    if (repeating && dx && r.control != Control::Number) {
++        if (r.control == Control::Choice && value_stepper(r.id) && r.id != M_RENDERER)
++            choose_adjacent(r.id, dx, false);
++        return;
++    }
+     if (activate || (dx > 0 && (r.id == M_OUTPUT_RESOLUTION || r.id == M_WINDOW_SIZE))) menu_activate(r.id);
+     else if (dx && r.control == Control::Number) step_number(r.id, dx);
+     else if (dx && r.control == Control::Choice) choose_adjacent(r.id, dx);
+@@ -1484,13 +1526,19 @@
+     else if (dx && r.id == M_MENU_MUSIC) set_menu_music(dx > 0);
+     else if (dx && r.id == M_OUBU) set_oubu(dx > 0);
+     else if (dx && r.control == Control::Switch) set_early_sprites(dx > 0);
+-    else if (dy) g_menu_at = (g_menu_at + dy + n) % n;
++    else if (dy) g_menu_at = repeating ? std::clamp(g_menu_at + dy, 0, n - 1) : (g_menu_at + dy + n) % n;
+ }
+
+ #include "online_rankings.inc"
++#include "menu_controller.inc"
+
+ static void on_event(const SDL_Event& e) {
+-    observe_pause_cursor_event(e);
++    const bool pointer_motion = observe_pause_cursor_event(e);
++    if (pointer_motion || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
++        e.type == SDL_EVENT_MOUSE_WHEEL || e.type == SDL_EVENT_FINGER_DOWN) {
++        menu_repeat = {};
++        controls::last_pad = 0;
++    }
+     if (e.type == SDL_EVENT_QUIT ||
+         (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(g_win))) {
+         cursor_ending = true;
+@@ -1500,20 +1548,29 @@
+                e.window.windowID == SDL_GetWindowID(g_win)) {
+         restore_game_cursor();
+     }
+-    if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST && e.window.windowID == SDL_GetWindowID(g_win))
++    if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST && e.window.windowID == SDL_GetWindowID(g_win)) {
++        menu_repeat = {};
++        menu_axes = {};
+         fullscreen_shortcut.reset();
++    }
++    if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
++        if (menu_repeat.owner == e.gdevice.which) menu_repeat = {};
++        if (controls::last_pad == e.gdevice.which) controls::last_pad = 0;
++        const int slot = g_slots.slot_of(e.gdevice.which);
++        if (slot >= 0) {
++            menu_axes[slot] = {};
++#ifndef TERRA_STV
++            title_direction[slot] = {};
++#endif
++        }
++    }
+     if (fullscreen_shortcut.consume(e, terra_window::toggle_fullscreen_shortcut)) return;
++    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
++        state_trigger(e.gaxis, !g_menu_open);
++        remember_combat_axis(e.gaxis, !g_menu_open);
++    }
++    if ((g_menu_open || native_pointer_menu()) && handle_menu_controller(e)) return;
+     if (terra_scores::handle(e)) return;
+-    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) state_trigger(e.gaxis, !g_menu_open);
+-    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) remember_combat_axis(e.gaxis, !g_menu_open);
+-    if (g_menu_open && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+-        int dx, dy;
+-        if (controls::stick_step(e.gaxis, dx, dy)) {
+-            if (controls::active) controls::navigate(dy, dx, false);
+-            else on_menu_key(dy, false, false, dx);
+-            return;
+-        }
+-    }
+     if (g_menu_open && controls::active && controls::event(e)) return;
+     switch (e.type) {
+     case SDL_EVENT_WINDOW_RESIZED:
+@@ -1569,7 +1626,6 @@
+         break;
+     case SDL_EVENT_KEY_DOWN: {
+         SDL_Scancode k = e.key.scancode;
+-        controls::last_pad = 0;
+         if (k == SDL_SCANCODE_F10) {
+             if (!e.key.repeat) set_hitboxes(!terra_collision::enabled);
+             break;
+@@ -1625,10 +1681,10 @@
+             step_focused_range(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -10 : 10);
+             break;
+         }
+-        on_menu_key(b == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0,
++        on_menu_key(0,
+                     b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START,
+                     b == SDL_GAMEPAD_BUTTON_EAST || b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE,
+-                    b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? -1 : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? 1 : 0);
++                    0);
+         break;
+     }
+     case SDL_EVENT_MOUSE_WHEEL:
+@@ -1902,6 +1958,9 @@
+             HostCall in("SDL_PollEvent");
+             while (SDL_PollEvent(&e)) on_event(e);
+         }
++        if (g_menu_open) {
++            if (const auto step = menu_repeat.tick(SDL_GetTicks())) move_menu_focus(step, true);
++        }
+         update_game_cursor();
+         if (pause_music_available)
+             music.pump(g_settings.flag("audio", "menu_music"), terra_audio::menu_gain(

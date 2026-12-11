@@ -76,6 +76,13 @@ esac
             press(60)
             until(lambda:any('edition=saturn' in line and 'difficulty=5' in line for line in calls.read_text().splitlines()))
             press(60)
+            pad.write(bytes([ord('+'),0,0]))
+            until(lambda: 'player 1' in log.read_text())
+            # From the first pilot, reach the Ship filter using only directions and Select.
+            for button in (11, 11, 11, 14, 0):
+                controller(button)
+            until(lambda: has('&ship=toryu&'))
+            for _ in range(4): controller(0)  # Return to all ships.
             pad.write(bytes([ord('m'),127,107])) # Mouse opens an available first row.
             time.sleep(.25)
             press(41) # Back dismisses the row, not the board. No request.
@@ -87,8 +94,12 @@ esac
             assert calls.read_text().count('/r/')==1
             press(81,40,40) # Valid but other-edition ID must not download or exit.
             assert calls.read_text().count('/r/')==1 and game.poll() is None
-            pad.write(bytes([ord('+'),0,0])); time.sleep(.35)
-            controller(12); controller(0); controller(0) # D-pad Down, A to select, A to confirm
+            # Start back at the first pilot, then hold the stick to reach the last replay.
+            press(82,82,82)
+            pad.write(bytes([ord('v'),0,120]))
+            time.sleep(1.05)
+            pad.write(bytes([ord('v'),0,0]))
+            controller(0); controller(0)
             until(lambda:has('/r/'+'b'*32))
             controller(1) # B cancels while the download is still in flight.
             until(complete.exists)
