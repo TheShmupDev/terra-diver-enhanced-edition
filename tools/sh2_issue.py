@@ -151,6 +151,13 @@ def time_body(body, lines, *, saturn=False):
             setup += ["    const bool sprite_list = !c.cpu && terra_timing::disc_timing() &&",
                       "        terra_timing::loading_combat_stage() && ld32(0x06090114u) == 5;",
                       "    const bool count_cycles = sprite_list || terra_timing::saturn_combat_issue(c);"]
+            if body.f.entry == 0x06062408:
+                # SYS_SETUINT is a host call. Its ROM instructions are absent
+                # from the wrapper's issue stream. Allow four 400 ns slots
+                # per install or restore of the DMA end vector, calibrated
+                # against the last sprite bank and the first visible fade.
+                setup += ["    if (sprite_list && c.r[4] == 0x4b)",
+                          "        for (int slot = 0; slot < 4; ++slot) SH2_POLL(c);"]
         elif body.img.base == 0x06004000 and body.f.entry in (0x06004D54, 0x06056D2C):
             # The loader decodes compressed tiles into work RAM and streams
             # raw backgrounds directly to VDP2 with the resident byte copy.
