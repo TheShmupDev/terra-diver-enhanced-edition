@@ -345,21 +345,37 @@ void Wizard::ready_page() {
     const bool arcade = *play_edition == Game::Arcade;
     const bool installed = arcade ? has_arcade : has_saturn;
     pad();
-    ImGui::BeginGroup();
-    art.heading(tr(terra_scoring::label, terra_scoring::label_ja), 2, false);
-    const ImVec2 choice{half, row};
+    // Put both rule choices on one line so Play and recording still fit at minimum height.
+    const ImVec2 choice{std::floor((half - gap) * .5f), row};
+    auto rule = [&](const char* key, const char* heading, const char* original, const char* alternate, bool enabled) {
+        ImGui::PushID(key);
+        ImGui::BeginGroup();
+        art.heading(heading, 2, false);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 0.f});
+        if (art.button(original, choice, !enabled) && enabled) save_preference("game", key, "false");
+        ImGui::SameLine();
+        if (art.button(alternate, choice, enabled) && !enabled) save_preference("game", key, "true");
+        ImGui::PopStyleVar();
+        ImGui::EndGroup();
+        ImGui::PopID();
+    };
     const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
         preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
         preferences.get("game", "enhanced_bomb_stock", ""));
-    if (art.button(tr("Original", "オリジナル"), choice, !scoring.fixed) && scoring.fixed)
-        save_preference("game", terra_scoring::key, "false");
-    ImGui::SameLine();
-    if (art.button(tr("Fixed", "修正版"), choice, scoring.fixed) && !scoring.fixed)
-        save_preference("game", terra_scoring::key, "true");
-    ImGui::EndGroup();
+    rule(terra_scoring::key, tr(terra_scoring::label, terra_scoring::label_ja),
+         tr("Original", "オリジナル"), tr("Fixed", "修正版"), scoring.fixed);
     bomb_scoring_tooltip(launcher_japanese, scoring.legacy_partial ?
         tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
            "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。") : nullptr);
+
+    ImGui::SameLine();
+    const bool no_slowdown = terra_speed_setting::from_settings(
+        preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
+        preferences.get("game", "enhanced_no_slowdown", ""));
+    const auto& speeds = launcher_japanese ? terra_speed_setting::names_ja : terra_speed_setting::names;
+    rule(terra_speed_setting::key, tr(terra_speed_setting::label, terra_speed_setting::label_ja),
+         speeds[0], speeds[1], no_slowdown);
+    item_tooltip(tr(terra_speed_setting::help, terra_speed_setting::help_ja));
 
     pad();
     if (installed) {
@@ -516,14 +532,6 @@ void Wizard::game_settings_page() {
         ImGui::Spacing();
         ImGui::Separator();
     }
-
-    int speed = terra_speed_setting::from_settings(
-        preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
-        preferences.get("game", "enhanced_no_slowdown", ""));
-    if (terra_menu::option_row(tr(terra_speed_setting::label, terra_speed_setting::label_ja), speed,
-            launcher_japanese ? terra_speed_setting::names_ja : terra_speed_setting::names,
-            tr(terra_speed_setting::help, terra_speed_setting::help_ja)))
-        save_preference("game", terra_speed_setting::key, speed ? "true" : "false");
 
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
     if (terra_menu::option_row(tr("In-game language", "ゲーム内の言語"), language, terra_language::names))

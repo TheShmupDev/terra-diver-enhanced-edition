@@ -75,7 +75,8 @@ int main(int argc, char** argv) {
     static_assert(!combined_on(false, false));
     static_assert(std::string_view(terra_oubu::heading).find("\xC5\x8C") != std::string_view::npos);
     static_assert(std::string_view(terra_oubu::launcher_label).find("\xC5\x8C") != std::string_view::npos);
-    check("", Display::Both, terra_rank::BottomLeft, true, false);
+    check("", Display::Both, terra_rank::BottomLeft, true, true);
+    check("[game]\nno_slowdown = false\n", Display::Both, terra_rank::BottomLeft, true, false);
     check("[display]\nrank_hud = off\nrank_hud_location = top-center\nearly_sprites = false\n"
           "[game]\nenhanced_no_slowdown = true\n",
           Display::Off, terra_rank::TopCenter, false, true);
@@ -88,9 +89,9 @@ int main(int argc, char** argv) {
     check("[display]\nreduce_input_delay = false\n[game]\nenhanced_no_slowdown = true\nprevent_arcade_slowdown = false\n",
           Display::Both, terra_rank::BottomLeft, false, false);
 
-    check("[game]\nenhanced_oubu = true\n", Display::Both, terra_rank::BottomLeft, true, false, true);
-    check("[game]\nenhanced_oubu = true\narcade_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false);
-    check("[game]\nenable_oubu = true\nsaturn_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, false, true);
+    check("[game]\nenhanced_oubu = true\n", Display::Both, terra_rank::BottomLeft, true, true, true);
+    check("[game]\nenhanced_oubu = true\narcade_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, true);
+    check("[game]\nenable_oubu = true\nsaturn_oubu = false\n", Display::Both, terra_rank::BottomLeft, true, true, true);
 
     static_assert(!terra_scoring::from_settings("", "", "", "").fixed);
     static_assert(!terra_scoring::from_settings("auto", "true", "true", "true").fixed);
