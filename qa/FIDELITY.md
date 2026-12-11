@@ -5,8 +5,36 @@ These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V ca
 ## At a glance
 
 - **Arcade (ST-V):** Three one-credit runs on original rules, one per ship, matched the Japanese cartridge on award amounts and their timing, stage exits, the ending and the return from the credits. The Windows, macOS and Linux 0.4.24 packages reproduced the award and timing checks. Full image comparisons still found differences, including a Stage 6 laser picture appearing a refresh early on one recording. [Reference recordings and replay commands](https://github.com/TheShmupDev/terra-diver-enhanced-edition/blob/7df8b6eaf4fdb912f17c44f8c71e3471bee8b42b/qa/FIDELITY.md#three-ships-from-power-on-through-the-credits-5-december-2026) · [Raw scores, timings and frame counts](https://raw.githubusercontent.com/TheShmupDev/terra-diver-enhanced-edition/9fb6a1678dfbb12f2da1a6694e22800cac75b291/qa/stock-score-replays/three-ship-clear-results.json)
-- **Sega Saturn:** Three Normal-difficulty credits matched the Japanese Rev A disc's scores, game updates and game-over timing in Stage 1. A separate steady-fire test matched scores through all six stages, but reached the ending two refreshes early. Broader moving routes diverged in scoring and timing. [Stage 1 results](saturn-credit-scores.json) · [Steady-fire results](steady-fire-scores.json) · [Moving-route comparison](#six-stage-runs-on-the-original-refresh-schedule)
+- **Sega Saturn** now matches the Rev A disc's scores and update timing through Stage 3 on all six moving routes. Three routes stay in sync through Stage 5. The steady-fire run matches all six stages and reaches the ending on time. [Saturn results and remaining differences](#saturn-combat-timing-11-december-2026)
 - **Scope:** These are comparisons against the original media running in Beetle Saturn. They do not establish frame-perfect rendering, physical-console input latency, or parity for every route. Optional bomb scoring fixes intentionally change the released rules and are not part of the original-scoring claim.
+
+## Saturn combat timing, 11 December 2026
+
+The Linux development build matched every score and gameplay update refresh in **24 of 36 moving-route stages**, up from **13 of 36** in 0.4.54. All six routes improved. On the steady-fire run, all **115,149** updates matched for score and timing. The ending arrived with **865,800 points on refresh 121,936**, correcting a two-refresh lead. [Before and after results, first differences and recording hashes](saturn-rev-a-timing.json)
+
+The six moving routes still finish with different scores. Each first timing difference is one refresh. Both S.O.Q.-025 routes enter Stage 4 one refresh late, and S.O.Q.-004 alternate enters Stage 6 one refresh early. The other three first diverge during gameplay. After that first slip the original controller schedule can produce a different route. S.O.Q.-004 primary and S.O.Q.-025 alternate finished farther from the original score than in 0.4.54. All six moving runs finished farther from the original ending refresh.
+
+| Ship | Route | Exact stages in 0.4.54 | Exact stages now | First timing difference | First score difference | Disc score | New score | Ending drift in refreshes |
+| --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
+| S.O.Q.-004 | Primary | 2/6 | 3/6 | Stage 4, update 6,504 | Stage 4, update 6,708 | 3,277,630 | 2,262,400 | +1,992 |
+| S.O.Q.-010 | Primary | 4/6 | 5/6 | Stage 6, update 22,146 | Stage 6, update 22,917 | 2,985,150 | 3,040,680 | -2,816 |
+| S.O.Q.-025 | Primary | 1/6 | 3/6 | Stage 4, update 1 | Stage 4, update 360 | 1,487,250 | 1,348,800 | -2,994 |
+| S.O.Q.-004 | Alternate | 1/6 | 5/6 | Stage 6, update 1 | Stage 6, update 456 | 3,587,170 | 3,004,590 | +4,444 |
+| S.O.Q.-010 | Alternate | 4/6 | 5/6 | Stage 6, update 20,657 | Stage 6, update 33,558 | 1,728,490 | 2,230,580 | -2,558 |
+| S.O.Q.-025 | Alternate | 1/6 | 3/6 | Stage 4, update 1 | Stage 4, update 364 | 2,572,990 | 2,771,530 | +3,217 |
+| S.O.Q.-004 | Steady fire | 6/6 | 6/6 | None | None | 865,800 | 865,800 | 0 |
+
+The comparison uses the Japanese Rev A disc in Beetle Saturn with data-only caching, Normal difficulty (4), stock scoring, original sprite timing and the accurate drive. Both builds used the same recordings. Each campaign holds three spare lives, aligns once at the first playable update and lets the game generate its own stage seeds. Positive drift means a later ending. The [three unassisted credits](saturn-credit-scores.json) also retained their scores, inputs, stock, update timing and game-over timing across 14,151 refreshes. Each still has one transient random-state difference.
+
+The master SH-2 now times the gameplay dispatcher, sprite writes and display wait together. Peripheral writes can complete after the CPU resumes. The scheduler accounts for exact slice lengths and division latency. The high-level BIOS uses measured average dispatch costs of 78 clocks on entry and 30 on return, so individual interrupts remain approximate. Saturn replay v6 records the new timing. Saturn v1, v4 and v5 playback retains the previous clock.
+
+The S.O.Q.-025 primary route passed on Apple Silicon with 464,930 points at the end of Stage 2. The alternate route passed on Linux with 912,100. Each check compares all 26,662 updates through Stage 2, including sampled controls and the initial random state at each stage. The full-run check also compares the ending refresh and score when `--through-stage` is omitted.
+
+```sh
+export PYTHONPATH=vendor/saturn-recomp/src
+python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/with-rank-3.csv.gz" primary.json --ship 3 --through-stage 2 --require-match
+python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$RECORDINGS/alt-disc-3.csv.gz" alternate.json --ship 3 --alternate-weapons --through-stage 2 --require-match
+```
 
 ## Three ships from power-on through the credits, 5 December 2026
 

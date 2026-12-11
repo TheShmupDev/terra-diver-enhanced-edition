@@ -10,6 +10,7 @@ namespace sh2_issue {
 void step(SH2Context& cpu, uint16_t opcode, uint32_t fetch_pc, uint32_t target);
 void commit(SH2Context& cpu);
 void reset();
+uint64_t& pending_peripheral_write();
 void begin_slave_sort();
 void finish_slave_sort();
 void save_shared_bus(State& state);

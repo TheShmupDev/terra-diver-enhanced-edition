@@ -1,8 +1,6 @@
 """Run every stock-ship campaign on the original button schedule and check its scores."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-import csv
-import gzip
 import hashlib
 import json
 from functools import partial
@@ -53,21 +51,6 @@ def stv_scores(replay):
                          row['reference_seed'], row['native_first_update_seed']) for row in replay['stages']]
 
 
-def saturn_ending(recording, replay):
-    # record() stops before writing the first field of the ending overlay.
-    # The final recorded field can be several refreshes after the last gameplay update.
-    with gzip.open(recording, 'rt', newline='') as source:
-        reader = csv.reader(source)
-        columns = next(reader)
-        last = None
-        for last in reader:
-            pass
-    if not last or last[columns.index('stage')] != STAGES[-1]:
-        raise ValueError('Missing final Saturn stage in the original recording.')
-    return dict(original_refresh=int(last[columns.index('field')]) + 1, native_refresh=replay['ending_refresh'],
-                original_score=int(last[columns.index('score')]), native_score=replay['score_before_ending'])
-
-
 def refreshes_matched(stages, ending):
     return (len(stages) == 6 and ending['original_refresh'] == ending['native_refresh'] and
             all(stage['first_refresh_difference'] is None and
@@ -79,7 +62,7 @@ def run_route(task, *, steady_fire=False):
     if edition == 'Saturn':
         replay = saturn_refresh_replay.compare(binary, media, recording, ship, alternate, steady_fire=steady_fire)
         stages = saturn_scores(replay)
-        ending = saturn_ending(recording, replay)
+        ending = saturn_refresh_replay.ending_comparison(recording, replay)
     else:
         with TemporaryDirectory() as temp:
             output = Path(temp) / 'replay.json'

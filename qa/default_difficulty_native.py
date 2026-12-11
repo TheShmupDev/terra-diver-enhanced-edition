@@ -65,7 +65,7 @@ def verify(opts, root):
         if expected_header == 'legacy':
             assert raw[4] == 1, raw[:14].hex()
         else:
-            assert raw[4] == 5 and raw[11] == recorded, raw[:14].hex()
+            assert raw[4] == 6 and raw[11] == recorded, raw[:14].hex()
         run(opts.saturn, folder, viewer_cfg, recorded, '--play-replay', tape)
         assert viewer_cfg.read_text() == viewer
         print('PASS playback', expected_header, recorded, flush=True)

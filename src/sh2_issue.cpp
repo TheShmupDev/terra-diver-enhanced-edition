@@ -4,6 +4,7 @@
 #include <bit>
 
 #ifdef TERRA_SATURN_COMBAT
+#include "saturn_combat.h"
 void saturn_check_combat_interrupt(SH2Context& cpu);
 #else
 void stv_check_interrupt(SH2Context& cpu);
@@ -42,6 +43,14 @@ static_assert(sizeof(instructions) / sizeof(*instructions) == 65536);
 
 // Times are master SH-2 clocks. Fetch, write completion, the multiplier and
 // register writeback overlap. Each access waits only on the resource it uses.
+static uint64_t peripheral_write_finish;
+#ifdef TERRA_SATURN_COMBAT
+static bool legacy_timing() { return terra_timing::legacy_saturn_replay; }
+uint64_t& pending_peripheral_write() { return peripheral_write_finish; }
+#else
+static constexpr bool legacy_timing() { return false; }
+#endif
+
 struct Pipeline : TimingState {
     bool cache_miss(uint32_t address, bool write) {
         auto& ways = tags[(address >> 4) & 63];
@@ -83,7 +92,22 @@ struct Pipeline : TimingState {
             bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
         } else if (physical >= 0x05a00000 && physical < 0x05fc0000) {
             unsigned read_clocks = physical < 0x05c00000 ? 24 : physical < 0x05e00000 ? 14 : 20;
-            bus += write ? (size == 4 ? 4 : 2) : (fill ? 8 : 2) * read_clocks;
+            if (legacy_timing()) {
+                bus += write ? (size == 4 ? 4 : 2) : (fill ? 8 : 2) * read_clocks;
+            } else {
+                bus = std::max(bus, peripheral_write_finish);
+                if (write) {
+                    // The bridge acknowledges a posted write after two CPU clocks.
+                    // The target holds the 16-bit bus until both halves have cleared.
+                    const bool sound = physical < 0x05c00000;
+                    const bool sprite = !sound && physical < 0x05d80000;
+                    const unsigned first = sound ? 17 : sprite ? 9 : 3;
+                    const unsigned second = sound ? 13 : sprite && (physical & 0x100000) ? 0 : 1;
+                    bus += 2;
+                    peripheral_write_finish = bus + first + (size == 4 ? second : 0);
+                } else
+                    bus += (fill ? 8 : 2) * read_clocks;
+            }
         } else if ((physical & 0xffff0000) == 0x05fe0000) {
             bus += write ? 4 : 8;
         } else {
@@ -124,9 +148,17 @@ struct Pipeline : TimingState {
             }
         } else if (region == 7) {
             if ((address & 0xffffffc0u) == 0xffffff00u) {
-                memory = std::max(memory, divide);
                 const unsigned offset = address & 0x1f;
-                if (write && (offset == 4 || offset == 0x14)) divide = memory + 40;
+                if (legacy_timing()) {
+                    memory = std::max(memory, divide);
+                    if (write && (offset == 4 || offset == 0x14)) divide = memory + 40;
+                } else {
+                    // Reads wait for the current division. A register write can start a
+                    // new operation while the preceding result is still pending.
+                    if (!write) memory = std::max(memory + 1, divide);
+                    if (write && offset == 4) divide = memory + 40;
+                    if (write && offset == 0x14) divide = clock + 39;
+                }
             } else {
                 ++memory;
             }
@@ -145,6 +177,9 @@ uint32_t exception_address() { return exception_pc; }
 Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
     : saved_return_pc(master.return_pc) {
     if (cpu.cpu || !terra_timing::combat_active) return;
+#ifdef TERRA_SATURN_COMBAT
+    if (legacy_timing() || !terra_timing::saturn_combat_issue(cpu)) return;
+#endif
     // Exception entry pushes SR and PC, reads the vector, then fills the
     // pipeline from the handler. Charge the elapsed clocks on its first step.
     master.return_pc = master.next_pc;
@@ -157,6 +192,13 @@ Interrupt::Interrupt(const SH2Context& cpu, uint32_t vector, uint32_t handler)
     ++master.clock;
     master.fetch(handler, true);
     master.fetch(handler + 2);
+#ifdef TERRA_SATURN_COMBAT
+    // Rev A runs the Japanese BIOS dispatcher around each SCU handler.
+    // The HLE firmware does the stack and mask operations without executing
+    // those instructions. Account for the measured mean entry and return
+    // costs separately from the translated handler and CPU exception above.
+    if (vector >= 0x40 && vector < 0x60) master.clock += 78 + 30;
+#endif
 }
 
 Interrupt::~Interrupt() { master.return_pc = saved_return_pc; }
@@ -244,19 +286,38 @@ void step(SH2Context& cpu, uint16_t opcode, uint32_t pc, uint32_t target) {
     if (ins.width && ins.op != Op::control_memory) operand();
 }
 
+// The scheduler advances a slice by its declared number of 400 ns slots.
+static void advance_clocked_master(SH2Context& cpu, unsigned units) {
+    const unsigned total = terra_timing::pending_issue_units + units;
+    terra_timing::pending_issue_units = total % terra_timing::units_per_slot;
+    unsigned slots = total / terra_timing::units_per_slot;
+    while (slots) {
+        const unsigned available = unsigned(std::max(cpu.budget, 0));
+        if (slots < available) {
+            cpu.budget -= int(slots);
+            return;
+        }
+        slots -= available;
+        cpu.budget = -1;
+        sh2_poll(cpu);
+    }
+}
+
 void commit(SH2Context& cpu) {
     // Both games use 352-dot NTSC video during combat. At 315/11 MHz one SH-2
     // clock is 55/42 of the scheduler’s 15 issue units per 400 ns.
     const uint64_t units = (master.clock - master.committed) * 55 + master.fraction;
     master.committed = master.clock;
     master.fraction = unsigned(units % 42);
-    terra_timing::advance(cpu, unsigned(units / 42));
+    if (legacy_timing()) terra_timing::advance(cpu, unsigned(units / 42));
+    else advance_clocked_master(cpu, unsigned(units / 42));
     in_group = false;
     master.inhibit_interrupt = inhibit_after_group;
     inhibit_after_group = false;
 }
 
 void reset() {
+    peripheral_write_finish = 0;
     master = {};
     in_group = inhibit_after_group = false;
     exception_pc = 0;

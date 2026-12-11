@@ -170,7 +170,7 @@ def native_replay_args(cue, ship, clock='1997-01-28T11:59:48'):
     intro.sort(key=lambda s: int(s.partition(':')[0]))
     return ['--headless', '--accurate-drive', '--cue', str(cue), '--save', '-',
             '--clock', clock, '--input', ','.join(intro),
-            '--settings', str(ROOT / 'qa/original-video.ini')]
+            '--settings', str(ROOT / 'qa/saturn-rev-a.ini')]
 
 
 def compare(binary, cue, reference, ship, output, unassisted=False, sample=None, on_ending=None):

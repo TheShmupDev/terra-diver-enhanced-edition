@@ -1,0 +1,529 @@
+{
+  "reference": "Japanese Rev A disc in Beetle Saturn, data-only cache",
+  "level": 4,
+  "scoring_fixes": false,
+  "early_sprites": false,
+  "accurate_drive": true,
+  "controller_schedule": "original_refresh",
+  "stage_seeds": "natural",
+  "stage_one_refresh_offset": 919,
+  "power_on_clock": "1997-01-28T11:59:48.329069778",
+  "baseline": "0.4.54 Linux",
+  "baseline_sha256": "4b6d3c8a9b0a3401f58ba6293b38049644df9517ecf8d4a53e65a24a19011dd0",
+  "development": "Linux, Saturn clock changes applied to 0.4.54",
+  "development_sha256": "f41646ccdd42e67929053ec15e27d6741248479a0f0f68ac78fa933b56b581cc",
+  "campaign_spare_lives_held": 3,
+  "campaigns": [
+    {
+      "ship": 1,
+      "route": "primary",
+      "recording_sha256": "dba0d02c8d5413e17d4bfc64fa49ef77bdf33a4ba982184fdc26cfe1bab7ea2f",
+      "original_updates": 114617,
+      "original_ending_score": 3277630,
+      "original_ending_refresh": 121403,
+      "baseline": {
+        "exact_score_stages": [
+          1,
+          2
+        ],
+        "exact_timing_stages": [
+          1,
+          2
+        ],
+        "score_updates_matched": 37956,
+        "first_refresh_difference": {
+          "stage": 3,
+          "update": 10211,
+          "native": 42181,
+          "original": 42182
+        },
+        "first_score_difference": {
+          "stage": 3,
+          "update": 10657,
+          "native": 1543830,
+          "original": 1543840
+        },
+        "ending_score": 3777820,
+        "ending_refresh": 121402
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3
+        ],
+        "score_updates_matched": 50323,
+        "first_refresh_difference": {
+          "stage": 4,
+          "update": 6504,
+          "native": 55838,
+          "original": 55839
+        },
+        "first_score_difference": {
+          "stage": 4,
+          "update": 6708,
+          "native": 1589060,
+          "original": 1589050
+        },
+        "ending_score": 2262400,
+        "ending_refresh": 123395
+      }
+    },
+    {
+      "ship": 2,
+      "route": "primary",
+      "recording_sha256": "cda7d64a6800aba1ca656194d241a0cf707a331dac85f868983c4cd961bdabd5",
+      "original_updates": 115144,
+      "original_ending_score": 2985150,
+      "original_ending_refresh": 121995,
+      "baseline": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "score_updates_matched": 63256,
+        "first_refresh_difference": {
+          "stage": 5,
+          "update": 5162,
+          "native": 69229,
+          "original": 69230
+        },
+        "first_score_difference": {
+          "stage": 5,
+          "update": 5377,
+          "native": 1528170,
+          "original": 1528180
+        },
+        "ending_score": 3579810,
+        "ending_refresh": 120642
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "score_updates_matched": 94604,
+        "first_refresh_difference": {
+          "stage": 6,
+          "update": 22146,
+          "native": 99849,
+          "original": 99850
+        },
+        "first_score_difference": {
+          "stage": 6,
+          "update": 22917,
+          "native": 2009800,
+          "original": 2009820
+        },
+        "ending_score": 3040680,
+        "ending_refresh": 119179
+      }
+    },
+    {
+      "ship": 3,
+      "route": "primary",
+      "recording_sha256": "7cc3a02f560bc55d3dfeab0de1b925e178dc609643f9f5de6ee40df658e1f1bf",
+      "original_updates": 118272,
+      "original_ending_score": 1487250,
+      "original_ending_refresh": 125099,
+      "baseline": {
+        "exact_score_stages": [
+          1
+        ],
+        "exact_timing_stages": [
+          1
+        ],
+        "score_updates_matched": 17213,
+        "first_refresh_difference": {
+          "stage": 2,
+          "update": 4749,
+          "native": 21951,
+          "original": 21952
+        },
+        "first_score_difference": {
+          "stage": 2,
+          "update": 4819,
+          "native": 161350,
+          "original": 161360
+        },
+        "ending_score": 1937610,
+        "ending_refresh": 123349
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3
+        ],
+        "score_updates_matched": 44516,
+        "first_refresh_difference": {
+          "stage": 4,
+          "update": 1,
+          "native": 49504,
+          "original": 49503
+        },
+        "first_score_difference": {
+          "stage": 4,
+          "update": 360,
+          "native": 749130,
+          "original": 749120
+        },
+        "ending_score": 1348800,
+        "ending_refresh": 122105
+      }
+    },
+    {
+      "ship": 1,
+      "route": "alternate",
+      "recording_sha256": "6552889c99ba95807e767d90826f522973240b59f2a1122437c0e3a2e2c24d65",
+      "original_updates": 109759,
+      "original_ending_score": 3587170,
+      "original_ending_refresh": 116494,
+      "baseline": {
+        "exact_score_stages": [
+          1
+        ],
+        "exact_timing_stages": [
+          1
+        ],
+        "score_updates_matched": 17229,
+        "first_refresh_difference": {
+          "stage": 2,
+          "update": 4708,
+          "native": 21917,
+          "original": 21918
+        },
+        "first_score_difference": {
+          "stage": 2,
+          "update": 4824,
+          "native": 461680,
+          "original": 458680
+        },
+        "ending_score": 1618730,
+        "ending_refresh": 120273
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "score_updates_matched": 69748,
+        "first_refresh_difference": {
+          "stage": 6,
+          "update": 1,
+          "native": 75947,
+          "original": 75948
+        },
+        "first_score_difference": {
+          "stage": 6,
+          "update": 456,
+          "native": 1638590,
+          "original": 1639590
+        },
+        "ending_score": 3004590,
+        "ending_refresh": 120938
+      }
+    },
+    {
+      "ship": 2,
+      "route": "alternate",
+      "recording_sha256": "e8f4c56c551b6007a82c650c3c805d0abe838985c23c330792c25d0a4d56aaac",
+      "original_updates": 115413,
+      "original_ending_score": 1728490,
+      "original_ending_refresh": 122129,
+      "baseline": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "score_updates_matched": 63055,
+        "first_refresh_difference": {
+          "stage": 5,
+          "update": 5171,
+          "native": 68915,
+          "original": 68916
+        },
+        "first_score_difference": {
+          "stage": 5,
+          "update": 5479,
+          "native": 1107970,
+          "original": 1107980
+        },
+        "ending_score": 2412370,
+        "ending_refresh": 121544
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "score_updates_matched": 103936,
+        "first_refresh_difference": {
+          "stage": 6,
+          "update": 20657,
+          "native": 97697,
+          "original": 97698
+        },
+        "first_score_difference": {
+          "stage": 6,
+          "update": 33558,
+          "native": 1724330,
+          "original": 1724320
+        },
+        "ending_score": 2230580,
+        "ending_refresh": 119571
+      }
+    },
+    {
+      "ship": 3,
+      "route": "alternate",
+      "recording_sha256": "547f87fd686a717940b20702387877510f843c140e2241c3a5833652363ff1d5",
+      "original_updates": 110270,
+      "original_ending_score": 2572990,
+      "original_ending_refresh": 117071,
+      "baseline": {
+        "exact_score_stages": [
+          1
+        ],
+        "exact_timing_stages": [
+          1
+        ],
+        "score_updates_matched": 17219,
+        "first_refresh_difference": {
+          "stage": 2,
+          "update": 4702,
+          "native": 21904,
+          "original": 21905
+        },
+        "first_score_difference": {
+          "stage": 2,
+          "update": 4822,
+          "native": 833410,
+          "original": 833420
+        },
+        "ending_score": 2756340,
+        "ending_refresh": 119809
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3
+        ],
+        "score_updates_matched": 43513,
+        "first_refresh_difference": {
+          "stage": 4,
+          "update": 1,
+          "native": 48715,
+          "original": 48714
+        },
+        "first_score_difference": {
+          "stage": 4,
+          "update": 364,
+          "native": 1027930,
+          "original": 1027910
+        },
+        "ending_score": 2771530,
+        "ending_refresh": 120288
+      }
+    },
+    {
+      "ship": 1,
+      "route": "steady fire",
+      "recording_sha256": "359c401f3eece6304ba2a6082d4ae925ac5772118ea85008c34923cc2311d762",
+      "original_updates": 115149,
+      "original_ending_score": 865800,
+      "original_ending_refresh": 121936,
+      "baseline": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "exact_timing_stages": [
+          1
+        ],
+        "score_updates_matched": 115149,
+        "first_refresh_difference": {
+          "stage": 2,
+          "update": 4712,
+          "native": 21919,
+          "original": 21920
+        },
+        "first_score_difference": null,
+        "ending_score": 865800,
+        "ending_refresh": 121934
+      },
+      "development": {
+        "exact_score_stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "exact_timing_stages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "score_updates_matched": 115149,
+        "first_refresh_difference": null,
+        "first_score_difference": null,
+        "ending_score": 865800,
+        "ending_refresh": 121936
+      }
+    }
+  ],
+  "unassisted_credits": [
+    {
+      "ship": 1,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 5385,
+      "original_last_refresh": 9796,
+      "original_score_changes": 42,
+      "original_score": 305140,
+      "native_score": 305140,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6680,
+          "original": 3929732667,
+          "native": 2046971633
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "046652c88c0914f45888ecfdbeb208221cf0e322259d25c21395bba8f0234560"
+    },
+    {
+      "ship": 2,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 5385,
+      "original_last_refresh": 9796,
+      "original_score_changes": 22,
+      "original_score": 112820,
+      "native_score": 112820,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6655,
+          "original": 1118672961,
+          "native": 3824314855
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "d91ff1834a29f65593a06a02322279ea608602ba1fe1c858756d43141a15420d"
+    },
+    {
+      "ship": 3,
+      "stage_one_refresh_offset": 919,
+      "compared_refreshes": 3381,
+      "original_last_refresh": 7792,
+      "original_score_changes": 18,
+      "original_score": 40760,
+      "native_score": 40760,
+      "native_credit_ended": true,
+      "first_differences": {
+        "rng": {
+          "refresh": 6380,
+          "original": 872343155,
+          "native": 1409279977
+        }
+      },
+      "differing_refreshes": {
+        "rng": 1
+      },
+      "recording_sha256": "071352e811ec0a7d910e685a11dcd942cc30813c96e26e2e9f6bf24c0ca00afc"
+    }
+  ],
+  "stage_two_regressions": [
+    {
+      "platform": "macOS arm64",
+      "ship": 3,
+      "route": "primary",
+      "exact_score_input_and_timing_updates": 26662,
+      "stage_two_score": 464930,
+      "binary_sha256": "7d574872075977ad3c60b44251e80f783de5f8f0cc275df706cee4806c47987d"
+    },
+    {
+      "platform": "Linux x64",
+      "ship": 3,
+      "route": "alternate",
+      "exact_score_input_and_timing_updates": 26662,
+      "stage_two_score": 912100,
+      "binary_sha256": "f41646ccdd42e67929053ec15e27d6741248479a0f0f68ac78fa933b56b581cc"
+    }
+  ]
+}

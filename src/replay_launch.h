@@ -1,5 +1,6 @@
 #pragma once
 #include "replay.h"
+#include "saturn_timing.h"
 #include "oubu_assets.h"
 #include "oubu_library.h"
 #ifdef TERRA_HAS_SDL
@@ -93,6 +94,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             }
             for (auto& arg : options) args.push_back(arg.data());
         }
+        terra_timing::legacy_saturn_replay = mode == Mode::Play && tape.legacy_saturn_timing;
         const int count = int(args.size());
         args.push_back(nullptr);
         return terra_saturn_main(count, args.data());
