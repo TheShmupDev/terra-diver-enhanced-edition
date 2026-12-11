@@ -13,7 +13,7 @@
  // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
  // by as long as it was, so the run is the same run with or without it.
 -enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION };
-+enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH };
  #include "stv/enhanced_options.h"
  #include <bitset>
  #include <optional>
@@ -47,31 +47,33 @@
      if (id == M_FPS_POSITION) return terra_fps::names[i];
 +    if (id == M_CREDITS_POSITION) return terra_extend::position_names[i];
 +    if (id == M_P2_PROMPT) return i ? "Off" : "Top right";
-+    if (id == M_BOSS_HEALTH) return i ? "On" : "Off";
++    if (id == M_BOSS_HEALTH || id == M_ENEMY_HEALTH) return i ? "On" : "Off";
      if (id == M_HITBOXES || id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) return i ? "On" : "Off";
      if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
      if (id == M_SHIP) {
-@@ -820,6 +827,9 @@
+@@ -820,6 +827,10 @@
      if (id == M_RENDERER) return renderer_choice;
      if (id == M_NEXT_EXTEND) return int(next_extend_position);
      if (id == M_FPS_POSITION) return int(fps_position);
 +    if (id == M_BOSS_HEALTH) return terra_point_display::health_enabled;
++    if (id == M_ENEMY_HEALTH) return terra_point_display::enemy_health_enabled;
 +    if (id == M_CREDITS_POSITION) return int(credits_position);
 +    if (id == M_P2_PROMPT) return int(player2_prompt_position == terra_hud::Position::Off);
      if (id == M_HITBOXES) return terra_collision::enabled;
      if (id == M_ENEMY_BASE_POINTS) return terra_point_display::base_enabled;
      if (id == M_ENEMY_AWARDED_POINTS) return terra_point_display::awarded_enabled;
-@@ -897,6 +907,9 @@
+@@ -897,6 +908,10 @@
      if (id == M_RENDERER) { save_game_renderer(i); return; }
      if (id == M_NEXT_EXTEND) { set_next_extend_location(i); return; }
      if (id == M_FPS_POSITION) { set_fps_position(i); return; }
 +    if (id == M_BOSS_HEALTH) { terra_point_display::choose(terra_point_display::health_key, i != 0); return; }
++    if (id == M_ENEMY_HEALTH) { terra_point_display::choose(terra_point_display::enemy_health_key, i != 0); return; }
 +    if (id == M_CREDITS_POSITION) { set_credits_position(i); return; }
 +    if (id == M_P2_PROMPT) { set_p2_prompt_position(i); return; }
      if (id == M_HITBOXES) { set_hitboxes(i != 0); return; }
      if (id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) {
          const char* key = id == M_ENEMY_BASE_POINTS ? terra_point_display::base_key :
-@@ -953,18 +966,15 @@
+@@ -953,18 +968,15 @@
  #include "controls.inc"
  
  static bool hud_conflicting_choice(MenuId id, int choice) {
@@ -98,36 +100,38 @@
      return false;
  }
  
-@@ -1017,6 +1027,9 @@
+@@ -1017,6 +1029,10 @@
      case M_PICKUP_POINTS: return terra_point_display::pickup_label;
      case M_NEXT_EXTEND: return extend_conflict() ? "Next extend (hidden)" : "Next extend";
      case M_FPS_POSITION: return fps_conflict() ? "FPS position (hidden)" : "FPS position";
 +    case M_BOSS_HEALTH: return terra_point_display::health_label;
++    case M_ENEMY_HEALTH: return terra_point_display::enemy_health_label;
 +    case M_CREDITS_POSITION: return "Credits position";
 +    case M_P2_PROMPT: return "Player 2 prompt";
      case M_WINDOW_MODE: return "Window";
      case M_WINDOW_SIZE: case M_WINDOW_SIZE_ROW: return "Window size";
      case M_HITBOXES: return "Hitboxes / Hurtboxes (F10)";
-@@ -1099,7 +1112,8 @@
+@@ -1099,7 +1115,9 @@
          items = {{M_RANK, Control::Choice}, {M_RANK_UNITS, Control::Choice}, {M_RANK_LOCATION, Control::Choice},
                   {M_NEXT_EXTEND, Control::Choice}, {M_FPS_POSITION, Control::Choice}, {M_HITBOXES, Control::Choice},
                   {M_HITBOX_STYLE, Control::Choice}, {M_ENEMY_BASE_POINTS, Control::Choice},
 -                 {M_ENEMY_AWARDED_POINTS, Control::Choice}, {M_PICKUP_POINTS, Control::Choice}};
 +                 {M_ENEMY_AWARDED_POINTS, Control::Choice}, {M_PICKUP_POINTS, Control::Choice},
-+                 {M_BOSS_HEALTH, Control::Choice}, {M_CREDITS_POSITION, Control::Choice}, {M_P2_PROMPT, Control::Choice}};
++                 {M_BOSS_HEALTH, Control::Choice}, {M_ENEMY_HEALTH, Control::Choice},
++                 {M_CREDITS_POSITION, Control::Choice}, {M_P2_PROMPT, Control::Choice}};
      } else if (settings_page == M_SOUND) {
          items = {{M_MASTER_VOLUME, Control::Number}, {M_MUSIC_VOLUME, Control::Number},
                   {M_EFFECTS_VOLUME, Control::Number}};
-@@ -1373,7 +1387,7 @@
+@@ -1373,7 +1391,7 @@
      case M_QUIT: menu_quit(false); break;
      case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose_adjacent(id, 1); break;
      case M_OUBU: set_oubu(!roster::enabled); break;
 -    case M_NEXT_EXTEND: case M_FPS_POSITION: case M_RENDERER: choose_adjacent(id, 1); break;
-+    case M_NEXT_EXTEND: case M_FPS_POSITION: case M_CREDITS_POSITION: case M_P2_PROMPT: case M_BOSS_HEALTH: case M_RENDERER: choose_adjacent(id, 1); break;
++    case M_NEXT_EXTEND: case M_FPS_POSITION: case M_CREDITS_POSITION: case M_P2_PROMPT: case M_BOSS_HEALTH: case M_ENEMY_HEALTH: case M_RENDERER: choose_adjacent(id, 1); break;
      case M_HITBOXES: case M_HITBOX_STYLE: case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS:
          choose(id, choice_at(id) + 1); break;
      case M_EARLY_SPRITES: set_early_sprites(!input_delay_on()); break;
-@@ -1830,6 +1844,7 @@
+@@ -1830,6 +1848,7 @@
              const bool previously_composited = raster.composited();
              raster.begin(g_last->px.data(), g_tex_w, g_tex_h);
              try {

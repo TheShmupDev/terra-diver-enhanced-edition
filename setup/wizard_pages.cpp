@@ -250,6 +250,9 @@ void Wizard::hud_page() {
     overlay(tr(health_label, "ボスの体力"), health_key,
             tr("Gold bars marked BOSS show the main health. Short blue bars show each part’s health.",
                "金色のBOSSゲージは本体の体力、短い青色のゲージは各部位の体力を示します。"));
+    overlay(tr(enemy_health_label, "敵の体力ゲージを表示"), enemy_health_key,
+            tr("Show health for everything you can damage, including bosses and their parts.",
+               "ボス本体や各部位を含め、ダメージを与えられるすべての対象に体力ゲージを表示します。"));
     ImGui::PopStyleVar();
 }
 
