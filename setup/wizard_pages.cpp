@@ -467,7 +467,7 @@ void Wizard::practise_page() {
         ImGui::Text("%d", value);
         ImGui::PopID();
     };
-    number(tr("Start rank", "開始ランク"), o.rank, 0, 255, false);
+    number(tr("Rank (0-255)", "ランク (0-255)"), o.rank, 0, 255, false);
     number(tr("Shot power", "ショット"), o.power, 0, 5, true);
     number(tr("Lives", "残機"), o.lives, 1, 10, false);
     number(tr("Bombs", "ボム"), o.bombs, 0, practise_bomb_limit(), true);
