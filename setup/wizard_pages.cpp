@@ -317,10 +317,13 @@ void Wizard::ready_page() {
     const menu::Art art{*this};
     const auto available = ImGui::GetContentRegionAvail();
     const bool compact = available.y < 300;
+    // With two tab rows at minimum size, leave the recording choice in view.
+    const bool tight = available.y < 210;
+    if (tight) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 4.f});
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float half = std::floor((available.x - gap) * .5f);
-    const float row = compact ? 36.f : std::clamp(available.y * .14f, 42.f, 62.f);
-    const float play_height = compact ? 46.f : std::clamp(available.y * .21f, 60.f, 90.f);
+    const float row = tight ? 30.f : compact ? 36.f : std::clamp(available.y * .14f, 42.f, 62.f);
+    const float play_height = tight ? 36.f : compact ? 46.f : std::clamp(available.y * .21f, 60.f, 90.f);
     const float room = available.y - 2*row - play_height - 2*ImGui::GetTextLineHeight() -
                        ImGui::GetFrameHeightWithSpacing() - 4*ImGui::GetStyle().ItemSpacing.y;
     const float space = std::clamp(std::floor(room / 4), 0.f, 45.f);
@@ -370,7 +373,7 @@ void Wizard::ready_page() {
         const char* off = tr("Off", "オフ");
         const float state_width = std::max(ImGui::CalcTextSize(on).x, ImGui::CalcTextSize(off).x);
         const float button_width = 30.f + ImGui::CalcTextSize(label).x + 16.f + state_width + 12.f;
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {30.f, 6.f});
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {30.f, tight ? 4.f : 6.f});
         ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.f, .5f});
         if (ImGui::Button(label, {button_width, 0}))
             save_preference("replays", "record_run", record_run() ? "false" : "true");
@@ -408,6 +411,7 @@ void Wizard::ready_page() {
             focus_file_edition = play_edition;
         }
     }
+    if (tight) ImGui::PopStyleVar();
 }
 
 void Wizard::practise_page() {
