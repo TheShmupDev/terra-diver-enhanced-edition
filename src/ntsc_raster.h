@@ -27,6 +27,9 @@ struct Clock {
     void restore_rounded_clock(uint64_t line) { origin_ns = line * 63556 - start(line); }
 };
 
+// Both the video hardware and the master CPU scheduler use this beam origin.
+inline Clock video_clock;
+
 // The SH-2 bus asks for the same upcoming line 0 or 1 many times between
 // device polls. A rewind or a changed raster origin starts a new interval.
 template<unsigned Lines>

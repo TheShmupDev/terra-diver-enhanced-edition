@@ -8,7 +8,7 @@
 -// time), as Mednafen counts it.
 -static const uint64_t kLineNs = 63556;
 +#include "ntsc_raster.h"
-+static ntsc_raster::Clock raster;
++static auto& raster = ntsc_raster::video_clock;
  static const int kLines = 263;
  static uint64_t g_line_abs;                      // raster lines since power-on
  static uint64_t g_vblanks;
