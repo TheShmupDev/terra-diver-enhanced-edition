@@ -91,15 +91,15 @@
  }
 
  static bool listed(const std::string& list, const std::string& item) {
-@@ -132,15 +173,21 @@
+@@ -132,15 +173,20 @@
  }
 
  uint64_t video_next_blanking_line(uint64_t now) {
 -    uint64_t m = now / kLineNs + 1;
-+    uint64_t m = raster.line_number(now) + 1;
-     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+-    if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
 -    return m * kLineNs;
-+    return raster.line_time(m);
++    static ntsc_raster::BlankingDeadline<kLines> deadline;
++    return deadline.at(raster, now);
  }
 
  // While sync is lost, wall time continues and the VDP emits no raster IRQs.

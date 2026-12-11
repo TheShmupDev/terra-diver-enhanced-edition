@@ -180,8 +180,8 @@
 +}
 +
  uint64_t video_next_blanking_line(uint64_t now) {
-     uint64_t m = raster.line_number(now) + 1;
-     if (m % kLines > 1) m += kLines - m % kLines;      // on to the next line 0
+     static ntsc_raster::BlankingDeadline<kLines> deadline;
+     return deadline.at(raster, now);
 --- a/smpc.cpp
 +++ b/smpc.cpp
 @@ -317,42 +317,34 @@
