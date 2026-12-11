@@ -6,7 +6,7 @@
 +static bool native_texture_dirty;
  using Clock = PaceClock;
  static Clock::time_point g_base;                // host time of virtual time 0
-@@ -1823,8 +1824,29 @@
+@@ -1823,8 +1824,34 @@
              }
          }
 -        if (!draw_crt(view.work, destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
@@ -26,6 +26,11 @@
 +                    raster.protect(nullptr);
 +                }
 +                draw_fps(raster, g_tex_w, g_tex_h, show_points);
++                if (!g_notices.empty() && g_notices.front().score_icon &&
++                    !g_quitting && !g_menu_open && !sat_resuming() && Clock::now() >= show_slot_until) {
++                    const auto& n = g_notices.front();
++                    terra_scores::draw_score(raster, g_tex_w, g_tex_h, *n.score_icon, n.text);
++                }
 +            } catch (const std::bad_alloc&) {
 +                raster.begin(g_last->px.data(), g_tex_w, g_tex_h);
 +            }
@@ -40,7 +45,7 @@
 +        }
      }
      terra_scores::draw();
-@@ -1898,4 +1920,8 @@
+@@ -1898,4 +1925,8 @@
  static void present(const Frame& f) {
      g_last = &f;
 +    // This requests exact layer coverage on the next native field; if a
@@ -49,7 +54,7 @@
 +        terra_point_display::base_enabled || terra_point_display::awarded_enabled || terra_point_display::pickup_enabled;
      crt_dirty = true;
      if (!present_this_field || (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
-@@ -1913,5 +1939,5 @@
+@@ -1913,5 +1944,5 @@
          g_tex_h = f.h;
      }
 -    if (!active_crt) SDL_UpdateTexture(g_tex, nullptr, f.px.data(), f.w * 4);

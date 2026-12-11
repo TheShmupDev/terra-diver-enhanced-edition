@@ -1,6 +1,7 @@
 #include "release_version.h"
 // Exercise the launcher's real upload boundary without opening a network connection.
 #include "../setup/preferences.h"
+#include "../src/desktop/leaderboard_card.h"
 #include "../setup/leaderboard_compact.h"
 #include "../setup/replay_online.h"
 #include "../setup/replay_transport.h"
@@ -416,33 +417,58 @@ int main(int argc, char** argv) {
                              std::string_view movement, Icon icon) {
             const auto received = score_notice::decode(score_notice::encode(notice));
             const auto card = score_notice::present(received.icon, received.text);
-            if (received.icon != icon || card.heading != "ONLINE LEADERBOARD" || card.number != score ||
+            const auto heading = icon == Icon::Gain ? "NEW BEST!" : rank == "RANK N/A" ? "YOUR SCORE" : "LEADERBOARD";
+            if (received.icon != icon || card.heading != heading || card.number != score ||
                 card.rank != rank || card.details != movement)
                 throw std::runtime_error("Incorrect leaderboard result: " + received.text);
         };
-        // A tied rival stays ahead, and lower/equal scores flown by any ship
-        // do not inherit this player's existing place.
-        check_card(estimate.project(4000, 1), "4,000", "#3", "Projected if verified", Icon::Place);
-        check_card(estimate.project(3000, 2), "3,000", "No new rank", "Personal best stays ranked", Icon::Place);
-        check_card(estimate.project(1000, 3), "1,000", "No new rank", "Personal best stays ranked", Icon::Place);
-        check_card(estimate.project(6000, 4), "6,000", "#1", "Projected if verified · Up 2 places", Icon::Gain);
-        check_card(estimate.project(4500, 3), "4,500", "#2", "Projected if verified · Up 1 place", Icon::Gain);
-        check_card(estimate.project(UINT32_MAX, 0), "4,294,967,295", "Unavailable", "", Icon::Place);
+        // A tied rival stays ahead. Even at the same rank a better score is a record.
+        // Lower and tied credits keep their own total and show the pilot's standing.
+        check_card(estimate.project(4000, 1), "4,000", "#3", "", Icon::Gain);
+        check_card(estimate.project(3000, 2), "3,000", "STILL #3", "", Icon::Place);
+        check_card(estimate.project(1000, 3), "1,000", "STILL #3", "", Icon::Place);
+        check_card(estimate.project(6000, 4), "6,000", "#1", "+2", Icon::Gain);
+        check_card(estimate.project(4500, 3), "4,500", "#2", "+1", Icon::Gain);
+        check_card({Icon::Place, "284,000 points\n#8 · Projected if verified"}, "284,000", "#8", "", Icon::Place);
+        const auto retained = score_notice::not_personal_best(284000, 8);
+        if (score_notice::placement_line(score_notice::present(retained.icon, retained.text)) != "STILL #8")
+            throw std::runtime_error("Lost current leaderboard place");
+        const auto gain = estimate.project(6000, 1);
+        if (score_notice::placement_line(score_notice::present(gain.icon, gain.text)) != "EST. #1 +2")
+            throw std::runtime_error("Lost projected leaderboard gain");
+        check_card(estimate.project(UINT32_MAX, 0), "4,294,967,295", "RANK N/A", "", Icon::Place);
+
+        // Exercise the shared native renderer without embedding game artwork.
+        score_notice::HudFont tiles;
+        tiles.fill(0xdd);
+        for (const auto& notice : {retained, score_notice::result(1284600, 3, 8), score_notice::result(UINT32_MAX)}) {
+            const auto card = score_notice::present(notice.icon, notice.text);
+            bool title = false, total = false, standing = false;
+            score_notice::draw_card(card, tiles, [&](int x, int y, int w, int h, uint32_t) {
+                if (x < 0 || x+w > score_notice::card_width(card) || y < 0 || y+h > score_notice::card_height)
+                    throw std::runtime_error("Score notice drew outside its bounds");
+                if (w != h || w > 2) return;
+                title |= y < 14;
+                total |= y >= 14 && y < 32 && (card.number.size() > 10 || w == 2);
+                standing |= y >= 32;
+            });
+            if (!title || !total || !standing) throw std::runtime_error("Missing native score row or undersized total");
+        }
 
         check_card(setup::live_rank_notice(3500, 2, "new pilot", false, true, 4, 0),
-                   "3,500", "#3", "Projected if verified", Icon::Place);
+                   "3,500", "#3", "", Icon::Place);
         mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tPILOT\t5,000\tToryu\n200";
         check_card(setup::live_rank_notice(3500, 4, "pilot", false, true, 4, 0),
-                   "3,500", "No new rank", "Personal best stays ranked", Icon::Place);
+                   "3,500", "STILL #1", "", Icon::Place);
         mock_response = "TDS5\t0\n200"; // Truly empty, not unreachable.
         check_card(setup::live_rank_notice(3500, 1, "pilot", false, false, 4, 0),
-                   "3,500", "#1", "Projected if verified", Icon::Place);
+                   "3,500", "#1", "", Icon::Place);
         // Old viewer cache exists above; failures cannot fabricate a rank.
         for (const char* response : {static_cast<const char*>(nullptr), "TDS7\t0\n200", "TDS5\t1\n200",
                                      "TDS5\t0\n2\t1\t11111111111111111111111111111111\tRival\t500\tToryu\n200"}) {
             mock_response = response;
             check_card(setup::live_rank_notice(3500, 1, "pilot", false, true, 4, 0),
-                       "3,500", "Unavailable", "", Icon::Place);
+                       "3,500", "RANK N/A", "", Icon::Place);
         }
         auto check_subtitle = [](const score_notice::Notice& notice, std::string_view expected) {
             const auto message = score_notice::decode(score_notice::encode(notice));
@@ -476,7 +502,7 @@ int main(int argc, char** argv) {
             curl_args.clear();
             const auto notice = setup::queued_rank_notice(3500, 1, "pilot", path, 6);
             check_subtitle(notice, expected);
-            check_card(notice, "3,500", "#1", "Projected if verified", Icon::Place);
+            check_card(notice, "3,500", "#1", "", Icon::Place);
             if (!std::any_of(curl_args.begin(),curl_args.end(),[&](const auto& arg) {
                 return arg.find(std::string("&scoring_fixes=") + fixes + "&") != std::string::npos;
             })) throw std::runtime_error("Queued score queried the wrong verified board");

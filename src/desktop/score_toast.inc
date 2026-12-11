@@ -1,36 +1,29 @@
 #include "hud_text.inc"
-#include "leaderboard_card.h"
 #include <optional>
 
 namespace terra_scores {
+// This pass runs on the presentation copy, before CRT filtering and scaling.
+static void draw_score(terra_native_overlay::Raster& raster, int width, int height,
+                       score_notice::Icon icon, std::string_view text) {
+    const auto* font = hud_text::original_font();
+    if (!font) return;
+    const auto card = score_notice::present(icon, text);
+    const int sx = width >= 640 ? 2 : 1, sy = height >= 384 ? 2 : 1;
+    const int left = width / sx - score_notice::card_width(card) - 8;
+    const int top = height / sy - score_notice::card_height - 20;
+    if (left < 0 || top < 0) return;
+    score_notice::draw_card(card, *font, [&](int x, int y, int w, int h, uint32_t rgb) {
+        raster.rect((left+x)*sx, (top+y)*sy, (left+x+w)*sx, (top+y+h)*sy,
+                    {Uint8(rgb >> 16), Uint8(rgb >> 8), Uint8(rgb), 255});
+    });
+}
+
 static void draw_toast(score_notice::Presentation notice, score_notice::Icon icon = score_notice::Icon::None) {
     if (g_out_w <= 0 || g_out_h <= 0) return;
     const float u = std::min(g_out_w / 540.f, g_out_h / 540.f);
     const auto picture = picture_rect(picture_layout(g_out_w, g_out_h, std::max(1, g_tex_w),
                                                        std::max(1, g_tex_h), bios_pal(), picture_scale).display);
     const float side = g_out_w - (picture.x + picture.w);
-    if (!notice.rank.empty()) {
-        const float scale = std::min(g_out_w / 640.f, g_out_h / 660.f);
-        const float margin = 6 * scale;
-        const float width = side >= 100 * scale ? std::min(178.f, (side - 2 * margin) / scale) : 160.f;
-        const float x = std::round(g_out_w - margin - width * scale);
-        const float y = std::round(g_out_h - margin - score_notice::card_height(notice) * scale);
-        score_notice::draw_card(notice, icon, width,
-            [&](float dx, float dy, float w, float h, SDL_FColor color) {
-                SDL_SetRenderDrawColorFloat(g_ren, color.r, color.g, color.b, color.a);
-                const float left = std::round(dx * scale), top = std::round(dy * scale);
-                const SDL_FRect rect{x + left, y + top, std::round((dx + w) * scale) - left,
-                                     std::round((dy + h) * scale) - top};
-                SDL_RenderFillRect(g_ren, &rect);
-            },
-            [&](float dx, float dy, float size, float space, std::string_view value, SDL_FColor color, bool bold, bool right) {
-                const std::string text(value);
-                const float px = size * scale;
-                const float fit = std::min(1.f, space * scale / std::max(1.f, ui_text_width(px, text, bold)));
-                ui_text(x + dx * scale, y + dy * scale, px * fit, text, color, bold, right ? UiAlign::Right : UiAlign::Left);
-            });
-        return;
-    }
     // A 3:2 screen still has room for the heading. Keep the insets small
     // there and on 16:10, reserving the overlay for near-4:3 windows.
     const bool beside = side >= 44 * u;

@@ -101,7 +101,7 @@
 
  static void draw_notice() {
      Clock::time_point now = Clock::now();
-@@ -1283,23 +1306,17 @@
+@@ -1283,23 +1306,16 @@
          g_notice_until = {};
      }
      if (g_notices.empty()) return;
@@ -122,20 +122,19 @@
 -    ui_text(card.x + pad, card.y + 26 * u, 17 * u, n.title, rgba(0.95f, 0.96f, 0.98f, 1), true, UiAlign::Left);
 -    for (size_t i = 0; i < lines.size(); ++i)
 -        ui_text(card.x + pad, card.y + (50 + 22 * (float)i) * u, 14 * u, lines[i], rgba(0.6f, 0.63f, 0.69f, 1), false, UiAlign::Left);
++    if (n.score_icon && (g_menu_open || sat_resuming() || !hud_text::original_font())) return;
 +    if (g_notice_until == Clock::time_point{}) {
 +        const int seconds = n.score_icon ? score_notice::display_seconds(*n.score_icon) : 4;
 +        g_notice_until = now + std::chrono::seconds(seconds);
 +    }
-+    if (n.score_icon) {
-+        terra_scores::draw_toast(score_notice::present(*n.score_icon, n.text), *n.score_icon);
-+    } else {
++    if (!n.score_icon) {
 +        const auto detail = n.text.empty() ? n.title : n.title + "\n" + n.text;
 +        terra_scores::draw_toast({"NOTICE", {}, detail});
 +    }
  }
 
  // The last picture and what goes over it.
-@@ -1313,20 +1330,24 @@
+@@ -1313,20 +1329,24 @@
          SDL_FRect destination = picture_rect(g_out_w, g_out_h, g_tex_w, g_tex_h, bios_pal(), picture_scale);
          if (!draw_crt(destination)) SDL_RenderTexture(g_ren, g_tex, nullptr, &destination);
      }

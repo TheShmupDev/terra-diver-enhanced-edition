@@ -1,7 +1,7 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
 #include "../src/desktop/launcher_menu.h"
-#include "../src/desktop/leaderboard_card.h"
+#include <cmath>
 #include <algorithm>
 #include "release_version.h"
 
@@ -424,27 +424,31 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::End();
     if (!score_toast.text.empty() && SDL_GetTicks() < toast_until) {
         const auto result = score_notice::present(score_toast.icon, score_toast.text);
-        const float scale = std::min({1.5f, viewport->WorkSize.x / 200, viewport->WorkSize.y / 160});
-        const float width = 170;
-        const float x = viewport->WorkPos.x + viewport->WorkSize.x - (width + 6) * scale;
-        const float y = viewport->WorkPos.y + viewport->WorkSize.y - (score_notice::card_height(result) + 6) * scale;
         auto* draw = ImGui::GetForegroundDrawList();
-        score_notice::draw_card(result, score_toast.icon, width,
-            [&](float dx, float dy, float w, float h, SDL_FColor color) {
-                draw->AddRectFilled({x + dx * scale, y + dy * scale}, {x + (dx + w) * scale, y + (dy + h) * scale},
-                                    ImGui::GetColorU32(terra_menu::color(color)));
-            },
-            [&](float dx, float dy, float size, float space, std::string_view value, SDL_FColor color, bool bold, bool right) {
-                auto* font = bold ? enhanced_font : ImGui::GetFont();
-                const char* first = value.data();
-                const char* end = first + value.size();
-                float px = size * scale;
-                const float natural = font->CalcTextSizeA(px, FLT_MAX, 0, first, end).x;
-                const float fit = std::min(1.f, space * scale / std::max(1.f, natural));
-                px *= fit;
-                const ImVec2 pos{x + dx * scale - (right ? natural * fit : 0), y + dy * scale - px * .5f};
-                draw->AddText(font, px, pos, ImGui::GetColorU32(terra_menu::color(color)), first, end);
-            });
+        const float scale = std::clamp(std::round(viewport->WorkSize.y / 360.f), 1.f, 4.f);
+        const int card_width = score_notice::card_width(result);
+        const float x = viewport->WorkPos.x + viewport->WorkSize.x - (card_width + 6) * scale;
+        const float y = viewport->WorkPos.y + viewport->WorkSize.y - (score_notice::card_height + 6) * scale;
+        auto fill = [&](int dx, int dy, int w, int h, uint32_t rgb) {
+            draw->AddRectFilled({x + dx * scale, y + dy * scale}, {x + (dx+w) * scale, y + (dy+h) * scale},
+                                IM_COL32((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255));
+        };
+        if (score_font) {
+            score_notice::draw_card(result, *score_font, fill);
+        } else {
+            // A queued result can arrive before the first game in this session.
+            fill(0, 0, card_width, score_notice::card_height, score_notice::hud_ink[2]);
+            auto row = [&](std::string_view text, int center, float px, ImU32 color) {
+                const auto* end = text.data() + text.size();
+                const float width = enhanced_font->CalcTextSizeA(px, FLT_MAX, 0, text.data(), end).x;
+                const float fit = scale * std::min(1.f, (card_width - 8) / std::max(1.f, width));
+                draw->AddText(enhanced_font, px * fit, {x + (card_width * scale - width * fit) / 2,
+                              y + center * scale - px * fit / 2}, color, text.data(), end);
+            };
+            row(result.heading, 9, 11, IM_COL32(248, 192, 0, 255));
+            row(result.number, 23, 18, IM_COL32(224, 232, 248, 255));
+            row(score_notice::placement_line(result), 37, 11, IM_COL32(248, 192, 0, 255));
+        }
     }
 }
 } // namespace setup

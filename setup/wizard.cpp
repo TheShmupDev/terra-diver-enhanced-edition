@@ -130,12 +130,18 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     pad_mode = !controllers.empty();
 }
 
+static fs::path score_font_path(fs::path notice) {
+    notice += ".hud";
+    return notice;
+}
+
 Wizard::~Wizard() {
     cancel_saturn_badge_check();
     if (saturn_badge_check.valid()) saturn_badge_check.wait();
     if (score_upload.valid()) score_upload.wait();
     std::error_code ignored_notice;
     fs::remove(game_notice_file, ignored_notice);
+    if (!game_notice_file.empty()) fs::remove(score_font_path(game_notice_file), ignored_notice);
     if (replay_transfer.valid()) {
         auto result = replay_transfer.get();
         std::error_code ignored;
@@ -306,6 +312,12 @@ bool Wizard::poll_running_game() {
     if (fs::remove(game_notice_file, ignored_notice))
         toast_until = SDL_GetTicks() + 1000 * score_notice::display_seconds(score_toast.icon);
     else if (!ignored_notice) toast_until = 0; // The game already consumed the notice.
+    const auto font_path = score_font_path(game_notice_file);
+    score_notice::HudFont tiles;
+    if (std::ifstream(font_path, std::ios::binary).read(reinterpret_cast<char*>(tiles.data()), tiles.size()) &&
+        SDL_crc32(0, tiles.data(), tiles.size()) == score_notice::font_crc)
+        score_font = tiles;
+    fs::remove(font_path, ignored_notice);
     game_notice_file.clear();
     preferences = Preferences(files.home / "settings.ini");
     load_choices();
