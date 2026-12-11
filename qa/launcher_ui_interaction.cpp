@@ -2348,6 +2348,9 @@ int main(int argc,char** argv) {
                 if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
                     content=w;
             req(content != nullptr, "Compact Play content found");
+            const auto toggle = boxes.at(byname.at(jp ? "リプレイを記録" : "Record replay").front());
+            req(toggle.Max.y <= content->InnerRect.Max.y && content->ScrollMax.y == 0,
+                "Compact Play shows Record replay without scrolling");
             auto pt=content->InnerRect.GetCenter();
             for (int x=0;x<5;++x) frame([&] { io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1); });
             wait();
