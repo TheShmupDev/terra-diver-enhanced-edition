@@ -332,7 +332,7 @@ static void poll_score_toast() {
     input.close();
     if (length > 0 && length < sizeof(message)) {
         const auto notice = score_notice::decode({message, static_cast<size_t>(length)});
-        if (!score_notice::present(notice.icon, notice.text).rank.empty()) notify_highscore(notice);
+        notify_highscore(notice);
     }
     std::remove(file);
 }

@@ -360,7 +360,7 @@
              choose_adjacent(r.id, dx, false);
          return;
      }
-@@ -1792,30 +1703,23 @@ static void draw_menu_button() {
+@@ -1792,56 +1703,25 @@
 
  #include "pause_view.inc"
 
@@ -382,30 +382,26 @@
 -
  #include "score_toast.inc"
 
- // host_notify's cards, shown one at a time
+-// host_notify's cards, shown one at a time
 -struct Notice { std::string title, text; std::optional<score_notice::Icon> score_icon; };
-+struct Notice {
-+    std::string title, text;
-+    std::optional<score_notice::Icon> score_icon;
-+    bool in_menu = false;
-+};
- static std::deque<Notice> g_notices;
+-static std::deque<Notice> g_notices;
++static std::deque<score_notice::Notice> g_notices;
  static Clock::time_point g_notice_until;
 
 -void host_notify(const char* title, const char* text) { g_notices.push_back({title, text, std::nullopt}); }
 +void host_notify(const char* title, const char* text) {
-+    if (g_menu_open) {
-+        g_notice_until = {};
-+        g_notices.push_front({title, text, std::nullopt, true});
-+    } else g_notices.push_back({title, text, std::nullopt});
++    sat_note("%s: %s", title, text);
 +}
 
  static void notify_highscore(const score_notice::Notice& message, bool immediate) {
++    const auto result = score_notice::present(message.icon, message.text);
++    if (result.rank.empty() || result.rank.front() != '#') return;
      if (immediate) {
-@@ -1824,24 +1728,7 @@ static void notify_highscore(const score_notice::Notice& message, bool immediate
-     } else g_notices.push_back({{}, message.text, message.icon});
- }
-
+         g_notice_until = {};
+-        g_notices.push_front({{}, message.text, message.icon});
+-    } else g_notices.push_back({{}, message.text, message.icon});
+-}
+-
 -static void draw_notice() {
 -    Clock::time_point now = Clock::now();
 -    if (!g_notices.empty() && g_notice_until != Clock::time_point{} && now >= g_notice_until) {
@@ -424,11 +420,15 @@
 -        terra_scores::draw_toast({"NOTICE", {}, detail});
 -    }
 -}
++        g_notices.push_front(message);
++    } else g_notices.push_back(message);
++}
++
 +#include "native_status.inc"
 
  // The last picture and what goes over it.
  static void draw(bool playing = false) {
-@@ -1864,6 +1751,7 @@ static void draw(bool playing = false) {
+@@ -1864,6 +1744,7 @@ static void draw(bool playing = false) {
                  prev_picture_w = view.work.w; prev_picture_h = view.work.h;
              }
          }
@@ -436,7 +436,7 @@
          const bool show_points = playing && !g_menu_open && !sat_resuming();
          if (g_last && g_last->w == g_tex_w && g_last->h == g_tex_h) {
              static terra_native_overlay::Raster raster;
-@@ -1878,15 +1766,25 @@ static void draw(bool playing = false) {
+@@ -1878,15 +1759,25 @@ static void draw(bool playing = false) {
                      raster.protect(nullptr);
                  }
                  draw_fps(raster, g_tex_w, g_tex_h, show_points);
@@ -468,7 +468,7 @@
              if (!draw_crt(view.work, destination, raster.data())) {
                  if (native_texture_dirty || previously_composited || raster.composited() || active_crt)
                      native_texture_dirty = !SDL_UpdateTexture(g_tex, nullptr, raster.data(), g_tex_w * 4);
-@@ -1897,24 +1795,10 @@ static void draw(bool playing = false) {
+@@ -1897,24 +1788,10 @@ static void draw(bool playing = false) {
          }
      }
      terra_scores::draw();
@@ -494,7 +494,7 @@
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
      if (playing) reflex::before_present(g_ren);
-@@ -1925,7 +1809,22 @@ static void draw(bool playing = false) {
+@@ -1925,7 +1802,22 @@ static void draw(bool playing = false) {
  #include "pause_music.h"
 
  // The menu, open until it is closed; the game waits.
@@ -517,7 +517,7 @@
      fps_rate.reset();
      if (g_audio) SDL_PauseAudioStreamDevice(g_audio);
      ++g_host_paused;
-@@ -1980,14 +1879,7 @@ static void present(const Frame& f) {
+@@ -1980,14 +1872,7 @@ static void present(const Frame& f) {
          return;
      }
      reflex::submit();
@@ -533,7 +533,7 @@
      native_texture_dirty = true;
      draw(true);
      events();
-@@ -2018,7 +1910,7 @@ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
+@@ -2018,7 +1903,7 @@ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
  void host_pace(uint64_t now) {
      if (!g_win) return;
      const bool accelerated = saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() ||
