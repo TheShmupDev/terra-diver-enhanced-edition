@@ -76,7 +76,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                     (arg == "--cheat" && !arcade && oubu) ||
                     (mode == Mode::Record && (arg == "--input" || arg == "--vblanks" || arg == "--virtual-input"))) {
                     if (++i < args.size()) {
-                        if (!score_queue.empty() && arg == "--save") local_save = fs::u8path(args[i]);
+                        if (mode == Mode::Record && arg == "--save") local_save = fs::u8path(args[i]);
                         if (arg == "--vblanks") {
                             const auto requested = std::stoull(args[i]);
                             if (requested && requested < limit) limit = requested;

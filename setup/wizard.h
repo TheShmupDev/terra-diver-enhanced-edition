@@ -96,6 +96,8 @@ struct Wizard {
     std::vector<fs::path> replay_library;
     fs::path selected_replay, active_replay;
     bool recording_replay = false;
+    bool record_run() const;
+    static fs::path new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced);
     std::future<ReplayTransfer> replay_transfer;
     std::future<ReplayBoard> board_request;
     std::optional<ReplayBoard> online_board;

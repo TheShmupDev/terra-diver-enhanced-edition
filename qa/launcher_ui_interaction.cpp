@@ -496,12 +496,18 @@ int main(int argc,char** argv) {
             screenshot("installed-arcade");
             click("##quick-edition"); click("Sega Saturn"); // Browsing is not remembering.
             screenshot("installed-saturn");
+            click("Record replay");
+            req(view.record_run() && !view.sharing_scores(), "Recording without a pilot is private");
             req(view.play_edition==Game::Saturn && saved()=="invalid","Select does not persist");
             click("Play###quick-play");
             booted(view,"saturn","boot: SOQ");
+            req(view.recording_replay && view.active_replay.extension()==".tdr" &&
+                view.active_replay.parent_path().parent_path()==paths.home/"replays", "Quick Play starts a local replay");
             default_is(Game::Saturn); // Startup proof while the first child is alive.
             close_game(view);
             req(saved()=="saturn","Later forced close keeps the launched edition");
+            click("Record replay");
+            req(!view.record_run(), "Play can opt out of recording again");
             check_game_settings();
             const auto replay=paths.home/"temporary.tdr";
             view.launch(Game::Arcade,false,replay,false);
@@ -522,10 +528,22 @@ int main(int argc,char** argv) {
             wait();
             click("Arcade (ST-V)");
             req(saved()=="saturn","Main Play edition selector does not persist");
+            fixture_existing_pilot(view, "Test Pilot");
+            req(view.save_score_choice(true,"Test Pilot") && !view.record_run(),
+                "Explicit opt-out survives enabled score sharing");
+            const auto queue = view.preferences.score_queue();
+            fs::remove(queue);
             click("Play (Arcade)");
             booted(view,"arcade","boot: FIRMWARE");
             close_game(view);
             check_game_settings();
+            req(!fs::exists(queue) && !view.recording_replay, "An opted-out run never creates the upload queue");
+            click("Record replay");
+            click("Play (Arcade)");
+            booted(view,"arcade","boot: FIRMWARE");
+            req(fs::is_directory(queue) && view.active_replay.empty(), "Recording with sharing uses the ranked queue");
+            close_game(view);
+            fs::remove(queue);
             press(ImGuiKey_GamepadR1);
             req(view.page==Page::Practise, "Practise is next to Play");
             click("3"); click("Boss"); click("Hoga"); click("Continue");
@@ -544,7 +562,8 @@ int main(int argc,char** argv) {
             click("Start practise");
             booted(view,"saturn","Practising stage 3 boss",60);
             close_game(view);
-            req(view.page==Page::Practise, "Return to practise after a run");
+            req(view.page==Page::Practise && !fs::exists(queue) && !view.recording_replay,
+                "Practise bypasses both recording choices and returns to setup");
             Wizard reopened(window,paths);
             req(reopened.practise_setup.stage==3 && reopened.practise_setup.boss &&
                 reopened.practise_setup.ship==3 && !reopened.practise_setup.repeat &&
@@ -600,6 +619,26 @@ int main(int argc,char** argv) {
                 if (ww/scale >= launcher_layout::preferred_width)
                     req(target(jp?"プレイ":"Play",0).y==target(jp?"ファイル":"Files",0).y,
                         "All ten tabs share one row at the preferred width");
+                if (page==Page::Ready) {
+                    const char* toggle=jp ? "リプレイを記録" : "Record replay";
+                    const char* play=jp ? "プレイ（アーケード版）" : "Play (Arcade)";
+                    req(!view.record_run() && target(toggle,0).y < target(play,0).y &&
+                        target(play,0).y < panel->InnerRect.Max.y, "Recording defaults off above Play without a pilot");
+                    req(logged_text().find(jp ? "リプレイの送信には記録が必要です。" : "Required for replay uploads.")!=std::string::npos,
+                        "The upload requirement is visible before launch");
+                    fixture_existing_pilot(view,"Recording Pilot");
+                    wait();
+                    req(view.record_run() && !view.sharing_scores(), "A pilot defaults to local recording without sharing");
+                    click(toggle);
+                    req(!view.record_run() && view.save_score_choice(true,"Recording Pilot") && view.sharing_scores(),
+                        "Turning recording off does not prevent explicit sharing setup");
+                    const auto queue=view.preferences.score_queue();
+                    Wizard reopened(window,paths);
+                    req(!reopened.record_run() && !queue.empty(), "Recording choice survives a restart and pilot setup");
+                    click(toggle);
+                    req(view.record_run() && view.preferences.score_queue()==queue, "Recording never changes upload permission");
+                    screenshot(jp ? "play-recording-ja" : "play-recording-en");
+                }
                 if (page==Page::Sound) {
                     auto select_buffer = [&](const char* label, const char* value) {
                         scroll_to(label);

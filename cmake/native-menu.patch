@@ -134,7 +134,7 @@
      } else if (settings_page == M_GAME_OPTIONS) {
          items = {{M_LANGUAGE, Control::Choice}};
          if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
-@@ -1120,107 +1110,24 @@ static MenuLayout menu_layout() {
+@@ -1120,107 +1110,25 @@ static MenuLayout menu_layout() {
          if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
      } else {
          items.push_back({M_RESUME, Control::Action});
@@ -144,12 +144,11 @@
 +        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
 +        if (practise::at_checkpoint_stage()) items.push_back({M_AFTER_SECTION, Control::Choice});
 +        if (terra_difficulty::can_persist) items.push_back({M_DIFFICULTY, Control::Choice});
-+        if (practise::phase == practise::Phase::Playing && player_state::slots_available()) {
-             items.push_back({M_SAVE_POINT, Control::Action});
-             items.push_back({M_SLOT, Control::Number});
-             if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
-             if (!previous_slot_description.empty()) items.push_back({M_LOAD_PREVIOUS, Control::Action});
-         }
+-            items.push_back({M_SAVE_POINT, Control::Action});
+-            items.push_back({M_SLOT, Control::Number});
+-            if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
+-            if (!previous_slot_description.empty()) items.push_back({M_LOAD_PREVIOUS, Control::Action});
+-        }
          items.push_back({M_CONTROLS, Control::Action});
 -        items.push_back({M_GAME_OPTIONS, Control::Action});
 -        items.push_back({M_VIDEO, Control::Action});
@@ -158,6 +157,13 @@
 -        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
 +        items.push_back({M_OPTIONS, Control::Action});
          items.push_back({M_SCORE_BOARD, Control::Action});
++        if (player_state::slots_available()) {
++            items.push_back({M_SAVE_POINT, Control::Action});
++            items.push_back({M_SLOT, Control::Number});
++            items.push_back({M_LOAD_POINT, Control::Action});
++            if (terra_replay::mode == terra_replay::Mode::Off && !previous_slot_description.empty())
++                items.push_back({M_LOAD_PREVIOUS, Control::Action});
++        }
 -        if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
 +        if (practise::phase == practise::Phase::Playing && !g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
          items.push_back({M_RESTART, Control::Action});
@@ -262,7 +268,15 @@
          g_menu_at = settings_parent_row;
      } else menu_close();
  }
-@@ -1355,10 +1265,10 @@ static void menu_activate(MenuId id) {
+@@ -1348,17 +1259,18 @@ static void menu_activate(MenuId id) {
+     case M_SAVE_POINT: case M_LOAD_POINT: case M_RETRY: {
++        if (id == M_LOAD_POINT && terra_replay::mode == terra_replay::Mode::Record) break;
+         if (id == M_LOAD_POINT && !slot_filled) {
+             host_notify("This save slot is empty", "Select an occupied slot to load.");
+             break;
+         }
+         using player_state::Action;
+         Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load : Action::Retry;
          if (player_state::request(action, current_slot())) menu_close();
          break;
      }
@@ -276,7 +290,7 @@
          g_menu_at = 0;
          break;
      case M_CONTROLS: controls::open(); break;
-@@ -1371,14 +1281,6 @@ static void menu_activate(MenuId id) {
+@@ -1371,14 +1283,6 @@ static void menu_activate(MenuId id) {
              set_output_choice(output_mode_at(g_menu_at + output_first));
          break;
      case M_SAVES: menu_quit(true); break;
@@ -291,7 +305,7 @@
      case M_RESTART:
          if (settings_page == M_VIDEO && !renderer_restart_saved()) break;
          terra_session::action = terra_session::Action::Restart;
-@@ -1398,11 +1300,18 @@ static void menu_activate(MenuId id) {
+@@ -1398,11 +1302,18 @@ static void menu_activate(MenuId id) {
  }
 
  static void menu_tap(float x, float y) {
@@ -310,7 +324,7 @@
      if (inside(l.back_button, x, y)) {
          menu_back();
          return;
-@@ -1418,11 +1327,8 @@ static void menu_tap(float x, float y) {
+@@ -1418,11 +1329,8 @@ static void menu_tap(float x, float y) {
              const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
              static constexpr int steps[] = {-10, -1, 0, 1, 10};
              step_number(r.id, steps[part + (wide ? 0 : 1)]);
@@ -323,7 +337,7 @@
          } else menu_activate(r.id);
          return;
      }
-@@ -1435,7 +1341,7 @@ static void menu_open() {
+@@ -1435,7 +1343,7 @@ static void menu_open() {
      g_menu_open = true;
      menu_axes = {};
      menu_repeat = {};
@@ -332,7 +346,7 @@
      g_menu_at = 0;
      g_fingers.clear();
      g_lifted.clear();
-@@ -1490,7 +1396,7 @@ static void on_menu_key(int dy, bool activate, bool back, int dx, bool repeating
+@@ -1490,7 +1398,7 @@ static void on_menu_key(int dy, bool activate, bool back, int dx, bool repeating
      const MenuRow& r = l.rows[g_menu_at];
      // Held horizontal input adjusts ranges. Display switches and dialogs need a fresh press.
      if (repeating && dx && r.control != Control::Number) {
@@ -341,7 +355,7 @@
              choose_adjacent(r.id, dx, false);
          return;
      }
-@@ -1792,30 +1698,23 @@ static void draw_menu_button() {
+@@ -1792,30 +1700,23 @@ static void draw_menu_button() {
 
  #include "pause_view.inc"
 
@@ -383,7 +397,7 @@
 
  static void notify_highscore(const score_notice::Notice& message, bool immediate) {
      if (immediate) {
-@@ -1824,24 +1723,7 @@ static void notify_highscore(const score_notice::Notice& message, bool immediate
+@@ -1824,24 +1725,7 @@ static void notify_highscore(const score_notice::Notice& message, bool immediate
      } else g_notices.push_back({{}, message.text, message.icon});
  }
 
@@ -409,7 +423,7 @@
 
  // The last picture and what goes over it.
  static void draw(bool playing = false) {
-@@ -1864,6 +1746,7 @@ static void draw(bool playing = false) {
+@@ -1864,6 +1748,7 @@ static void draw(bool playing = false) {
                  prev_picture_w = view.work.w; prev_picture_h = view.work.h;
              }
          }
@@ -417,7 +431,7 @@
          const bool show_points = playing && !g_menu_open && !sat_resuming();
          if (g_last && g_last->w == g_tex_w && g_last->h == g_tex_h) {
              static terra_native_overlay::Raster raster;
-@@ -1878,15 +1761,25 @@ static void draw(bool playing = false) {
+@@ -1878,15 +1763,25 @@ static void draw(bool playing = false) {
                      raster.protect(nullptr);
                  }
                  draw_fps(raster, g_tex_w, g_tex_h, show_points);
@@ -449,7 +463,7 @@
              if (!draw_crt(view.work, destination, raster.data())) {
                  if (native_texture_dirty || previously_composited || raster.composited() || active_crt)
                      native_texture_dirty = !SDL_UpdateTexture(g_tex, nullptr, raster.data(), g_tex_w * 4);
-@@ -1897,24 +1790,10 @@ static void draw(bool playing = false) {
+@@ -1897,24 +1792,10 @@ static void draw(bool playing = false) {
          }
      }
      terra_scores::draw();
@@ -475,7 +489,7 @@
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
      if (playing) reflex::before_present(g_ren);
-@@ -1925,7 +1804,22 @@ static void draw(bool playing = false) {
+@@ -1925,7 +1806,22 @@ static void draw(bool playing = false) {
  #include "pause_music.h"
 
  // The menu, open until it is closed; the game waits.
@@ -498,7 +512,7 @@
      fps_rate.reset();
      if (g_audio) SDL_PauseAudioStreamDevice(g_audio);
      ++g_host_paused;
-@@ -1980,14 +1874,7 @@ static void present(const Frame& f) {
+@@ -1980,14 +1876,7 @@ static void present(const Frame& f) {
          return;
      }
      reflex::submit();
@@ -514,7 +528,7 @@
      native_texture_dirty = true;
      draw(true);
      events();
-@@ -2018,7 +1905,7 @@ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
+@@ -2018,7 +1907,7 @@ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
  void host_pace(uint64_t now) {
      if (!g_win) return;
      const bool accelerated = saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() ||

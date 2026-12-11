@@ -8,9 +8,8 @@
 #include <sstream>
 
 namespace setup {
-namespace {
 // Reserve each run's own directory atomically, even across two open launchers.
-fs::path new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced) {
+fs::path Wizard::new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced) {
     auto library = home / "replays";
     fs::create_directories(library);
     const auto now = std::time(nullptr);
@@ -23,7 +22,6 @@ fs::path new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced)
         const auto folder = library / name;
         if (fs::create_directory(folder)) return folder / (name + ".tdr");
     }
-}
 }
 
 void Wizard::refresh_replays() {
