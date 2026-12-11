@@ -184,8 +184,9 @@ def worker(env, start, path):
             fixes_eligible, fixes_versions = capability("HTTP_X_TERRA_SATURN_FIXES_VERSIONS", 4)
             difficulty_eligible, difficulty_versions = capability("HTTP_X_TERRA_DIFFICULTY_VERSIONS", 5)
             timing_eligible, timing_versions = capability("HTTP_X_TERRA_SATURN_TIMING_VERSIONS", 6)
-            formats_eligible = f"({media_eligible}) AND ({fixes_eligible}) AND ({difficulty_eligible}) AND ({timing_eligible})"
-            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", *media_versions, *fixes_versions, *difficulty_versions, *timing_versions, now)
+            disc_eligible, disc_versions = capability("HTTP_X_TERRA_SATURN_DISC_VERSIONS", 7)
+            formats_eligible = f"({media_eligible}) AND ({fixes_eligible}) AND ({difficulty_eligible}) AND ({timing_eligible}) AND ({disc_eligible})"
+            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", *media_versions, *fixes_versions, *difficulty_versions, *timing_versions, *disc_versions, now)
             if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
             job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) "
@@ -393,7 +394,7 @@ def app(env, start):
             match = re.fullmatch(r"/r/(" + ID + r")(\.tdr)?", path)
             if match:
                 key, download = match.groups()
-                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04',X'05',X'06') THEN substr(tape,11,1) END AS rules, {frontend.SCORING_MASK_SQL} AS scoring_mask"
+                columns = "status,tape" if download else f"flags,fields,pilot,pilot_id,status,score,reported_score,ship,difficulty,CASE WHEN substr(tape,5,1) IN (X'02',X'03',X'04',X'05',X'06',X'07') THEN substr(tape,11,1) END AS rules, {frontend.SCORING_MASK_SQL} AS scoring_mask"
                 row = db.execute(f"SELECT {columns} FROM runs WHERE id=?", (key,)).fetchone()
                 if row and download:
                     if row["status"] in ("queued", "checking"):
