@@ -675,8 +675,11 @@ int main(int argc,char** argv) {
                     select_buffer(jp?"高":"High", "high");
                     select_buffer(jp?"標準":"Normal", "normal");
                 }
-                if (page==Page::Practise)
+                if (page==Page::Practise) {
                     req(panel->ScrollMax.y==0, "Practise setup and Start fit together");
+                    req(logged_text().find(jp ? "ランク (0-255)" : "Rank (0-255)")!=std::string::npos,
+                        "Practise shows the full rank range beside the slider");
+                }
             }
             permit_fake_boards=false;
             shown=&wizard;wait();
