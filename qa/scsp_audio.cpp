@@ -8,8 +8,9 @@
 #include <cstdlib>
 
 void sat_trace(const char*, ...) {}
-void sound_main_irq() {}
-void sound_irq_changed() {}
+static unsigned main_edges, level_changes;
+void sound_main_irq() { ++main_edges; }
+void sound_irq_changed() { ++level_changes; }
 [[noreturn]] void state_fail(const char* reason) {
     std::fprintf(stderr, "SCSP state: %s\n", reason);
     std::abort();
@@ -17,6 +18,32 @@ void sound_irq_changed() {}
 
 namespace {
 void reg(unsigned offset, uint16_t value) { scsp_write(offset, value, 2); }
+
+// Timer A and the every-sample interrupt are acknowledged independently by
+// the main and sound CPUs. Verify rising edges as well as the pending bits.
+void check_interrupts() {
+    scsp_reset();
+    main_edges = level_changes = 0;
+    constexpr unsigned timer = 0x40, sample = 0x400;
+    int16_t stereo[2];
+    reg(0x428, 0x80);  // Sample interrupt maps to level 4.
+    reg(0x41e, sample);
+    reg(0x42a, timer);
+    reg(0x418, 0xfe);
+    scsp_sample(0, 0, stereo);
+    scsp_sample(0, 0, stereo);
+    if (main_edges != 1 || level_changes != 1 || scsp_cpu_level() != 4) std::exit(1);
+    reg(0x422, sample);  // Only the 68000 acknowledges the sample.
+    if (scsp_cpu_level() != 0) std::exit(1);
+    scsp_sample(0, 0, stereo);
+    if (main_edges != 1 || level_changes != 3 || scsp_cpu_level() != 4) std::exit(1);
+    reg(0x42e, timer);   // Only the main CPU acknowledges Timer A.
+    reg(0x418, 0xff);
+    scsp_sample(0, 0, stereo);
+    scsp_sample(0, 0, stereo);
+    if (main_edges != 2 || level_changes != 3 || (scsp_read(0x42c, 2) & timer) == 0)
+        std::exit(1);
+}
 
 struct Voice {
     int control = 0x20, pitch = 0, attack = 31, release = 0x81F;
@@ -66,6 +93,7 @@ struct Capture {
 }
 
 int main() {
+    check_interrupts();
     Capture pcm;
     for (int mode = 0; mode < 4; ++mode) {
         for (int pitch : {0, 0x555, 0x7923, 0x6923, 0x1b2f}) {
