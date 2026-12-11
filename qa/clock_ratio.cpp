@@ -4,10 +4,21 @@
 #include <cstdint>
 #include <limits>
 
+// The previous runtime implementation, also available on compilers that
+// have no native 128-bit integers. Exercise the specialized paths against it.
+static uint64_t previous_scale(uint64_t a, uint32_t b, uint64_t c) {
+    const uint64_t quotient = a / c, remainder = a % c;
+    const uint64_t high = remainder * (b >> 16);
+    return quotient * b + ((high / c) << 16) + (((high % c) << 16) + remainder * (b & 0xffff)) / c;
+}
+
 template<uint32_t Num, uint64_t Den>
 void check_ratio() {
     auto check = [](uint64_t value) {
-        const auto reference = static_cast<uint64_t>(static_cast<__uint128_t>(value) * Num / Den);
+        const auto reference = previous_scale(value, Num, Den);
+#ifdef __SIZEOF_INT128__
+        assert(reference == static_cast<uint64_t>(static_cast<__uint128_t>(value) * Num / Den));
+#endif
         assert((terra_clock::scale<Num, Den>(value) == reference));
     };
     const uint64_t maximum = std::numeric_limits<uint64_t>::max();
