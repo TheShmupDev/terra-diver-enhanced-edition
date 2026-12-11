@@ -34,6 +34,8 @@ The verifier samples the configured difficulty with the winning score. Saturn us
 
 For releases with updated engine timing, install the Linux package's `Game` directory at `/opt/engines/releases/<version>/`, including its SDL library. Authenticated verification jobs carry the recording's game version. A versioned recording waits for a worker advertising its exact release. Keep older release engines when replacing the verifier. Unversioned v1 and v2 recordings use the original edition-specific verifier.
 
+Before replacing a worker, compare the installed release versions on the candidate and the running workers. Keep every previously available release covered by at least one worker, including the older releases used by the archive verifier. Test an older recording as well as one from the new release before switching. All workers share the same lease queue.
+
 ## Pilot accounts
 
 Choose **Create or link pilot** in the launcher. Create a passkey or use an existing one at `/pilot`, save the recovery code and approve the code shown in the launcher. Players can also open the page on a phone and enter the launcher code there. Pairing codes expire after ten minutes. The pilot page supports renaming and unlinking individual launchers. Recovering an account replaces its passkey and recovery code and signs out all other browsers and launchers.
