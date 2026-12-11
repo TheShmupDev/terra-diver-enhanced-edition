@@ -1,7 +1,10 @@
 #pragma once
 
 #include "next_extend_location.h"
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <utility>
 
 namespace terra_fps {
 using Position = terra_extend::Position;
@@ -23,56 +26,43 @@ inline constexpr Position visible(Position position, terra_rank::Display rank, t
     return occupied(position, rank, at, extend) ? Position::Off : position;
 }
 
-// Compare the advancing emulated clock with wall time, never the guest's
-// combat updates or the renderer's presentations. Consecutive windows
-// prevent a single missed frame (or single large hitch) from blinking red.
-struct HostBudget {
-    uint64_t start_guest{}, start_host{}, last_guest{}, last_host{};
-    unsigned consecutive{};
-    bool initialized{}, behind{};
-    void reset() { *this = {}; }
-    void observe(bool active, uint64_t guest, uint64_t host) {
-        if (!active) { reset(); return; }
-        if (!initialized || guest <= last_guest || host < last_host ||
-            host - last_host > 3'000'000'000ull) {
-            *this = {guest, host, guest, host, 0, true, false};
-            return;
-        }
-        last_guest = guest;
-        last_host = host;
-        const auto elapsed = host - start_host;
-        if (elapsed < 1'000'000'000ull) return;
-        const auto progress = guest - start_guest;
-        const bool changed = behind ? progress >= elapsed * 97 / 100
-                                    : progress < elapsed * 92 / 100;
-        consecutive = changed ? consecutive + 1 : 0;
-        if (consecutive == 2) { behind = !behind; consecutive = 0; }
-        start_guest = guest;
-        start_host = host;
+// Keep the first missed pacing deadline visible even if that field skips presentation.
+struct DeadlineWarning {
+    bool pending{};
+    using Time = std::chrono::steady_clock::time_point;
+    void observe(bool active, Time due, Time now) {
+        pending = active && (pending || now > due);
     }
+    bool take() { return std::exchange(pending, false); }
 };
 
 struct Sample {
-    uint64_t start{}, last{};
-    uint32_t first{}, previous{};
+    uint64_t last_sample_ns{}, last_update_ns{};
+    uint32_t last_update{};
     unsigned rate{};
-    HostBudget budget;
+    DeadlineWarning warning;
     bool ready{};
     void reset() { *this = {}; }
     void observe(bool active, uint32_t update, uint64_t ns) {
         if (!active || !update) { reset(); return; }
-        if (!previous || update < previous || ns < last || ns - last > 3'000'000'000u) {
-            *this = {ns, ns, update, update, 0, {}, false};
+        if (!last_update || update < last_update || ns < last_sample_ns ||
+            ns - last_sample_ns > 3'000'000'000ull) {
+            reset();
+            last_update = update;
+            last_update_ns = last_sample_ns = ns;
             return;
         }
-        last = ns;
-        previous = update;
-        const auto elapsed = ns - start;
-        if (elapsed >= 1'000'000'000u) {
-            rate = unsigned((uint64_t(update - first) * 1'000'000'000u + elapsed / 2) / elapsed);
+        last_sample_ns = ns;
+        const auto elapsed = ns - last_update_ns;
+        if (!elapsed) return;
+        if (update != last_update) {
+            rate = unsigned((uint64_t(update - last_update) * 1'000'000'000ull + elapsed / 2) / elapsed);
             ready = true;
-            start = ns;
-            first = update;
+            last_update_ns = ns;
+            last_update = update;
+        } else if (ready) {
+            // A late update already bounds the live rate while we wait for it.
+            rate = std::min(rate, unsigned((1'000'000'000ull + elapsed / 2) / elapsed));
         }
     }
 };
