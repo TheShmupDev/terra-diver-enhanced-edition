@@ -1,7 +1,8 @@
 // Portable replays store power-on options and digital pad changes by video field.
-// v6 keeps the v5 header and selects the revised Saturn CPU and bus timing.
+// v6 and v7 keep the v5 header and identify the Saturn clock used at recording.
 // Integers are little endian. Enhanced (v2), ST-V media (v3), and Saturn fixes (v4) add a rule byte.
 #pragma once
+#include "saturn_timing.h"
 #include <chrono>
 #include <cstdlib>
 #include <cstdint>
@@ -38,7 +39,7 @@ struct Tape {
     uint8_t rules = 0;
     bool assisted_input = false;
     uint8_t difficulty = 0; // Optional 1–8 level at boot; older tapes use the native default.
-    bool legacy_saturn_timing = false;
+    terra_timing::SaturnClock saturn_clock = terra_timing::SaturnClock::Disc;
 };
 enum class Mode { Off, Record, Play };
 inline Mode mode = Mode::Off;
@@ -66,7 +67,7 @@ inline Tape read(const fs::path& path) {
     if (bytes[0] != 'T' || bytes[1] != 'D' || bytes[2] != 'R' || bytes[3] != 'P')
         throw std::runtime_error("Choose a replay file (.tdr).");
     const auto version = bytes[4];
-    if (version < 1 || version > 6) throw std::runtime_error("Unsupported replay file version.");
+    if (version < 1 || version > 7) throw std::runtime_error("Unsupported replay file version.");
     const bool with_difficulty = version >= 5, stv_media = version == 3, saturn_fixes = version == 4;
     auto read_little_endian = [&](size_t offset, unsigned width) {
         uint32_t value = 0;
@@ -83,7 +84,9 @@ inline Tape read(const fs::path& path) {
     const auto flags = bytes[5];
     Tape result;
     result.arcade = flags & Arcade;
-    result.legacy_saturn_timing = !result.arcade && version < 6;
+    if (!result.arcade)
+        result.saturn_clock = version < 6 ? terra_timing::SaturnClock::Legacy
+                                          : static_cast<terra_timing::SaturnClock>(version);
     result.oubu = flags & LegacyOubu;
     result.english = flags & English;
     result.early = flags & EarlySprites;
@@ -94,7 +97,7 @@ inline Tape read(const fs::path& path) {
     result.rules = version == 1 ? 0 : bytes[10];
     result.difficulty = with_difficulty ? bytes[11] : 0;
     result.fields = read_little_endian(6, 4);
-    if ((version == 6 && result.arcade) || bool(flags & Enhanced) != result.enhanced ||
+    if ((version >= 6 && result.arcade) || bool(flags & Enhanced) != result.enhanced ||
         (result.enhanced && (!result.arcade || result.oubu || result.rules > 31)) ||
         (with_difficulty && (!result.difficulty || result.difficulty > 8 ||
                            (!result.enhanced && result.arcade && (result.rules & ~(SaturnMusic | SaturnBullets))) ||
@@ -122,7 +125,7 @@ inline void write(const fs::path& path, const Tape& run) {
                                (run.english ? English : 0) | (run.early ? EarlySprites : 0) |
                                (run.four_ships ? FourShips : 0) | (run.no_slowdown ? NoSlowdown : 0) |
                                (run.enhanced ? Enhanced : 0) | (run.assisted_input ? AssistedInput : 0));
-    const auto version = uint8_t(run.difficulty ? (!run.arcade && !run.legacy_saturn_timing ? 6 : 5) :
+    const auto version = uint8_t(run.difficulty ? (run.arcade ? 5 : uint8_t(run.saturn_clock)) :
                                  run.enhanced ? 2 : run.rules ? (run.arcade ? 3 : 4) : 1);
     std::vector<uint8_t> bytes{'T', 'D', 'R', 'P', version, flags};
     bytes.reserve(16 + 9 * run.changes.size());

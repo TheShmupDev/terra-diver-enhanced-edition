@@ -45,7 +45,7 @@
  uint64_t video_next_blanking_line(uint64_t now) {
 +    // With 224 visible lines the original field ends after line 254.
 +    // A full CPU slice can otherwise span the next gameplay counter write.
-+    if (g_cfg.accurate_drive && !terra_timing::legacy_saturn_replay && display_lines() == 224) {
++    if (g_cfg.accurate_drive && terra_timing::disc_timing() && display_lines() == 224) {
 +        if (timed_ending()) {
 +            static ntsc_raster::BlankingDeadline<kLines, 255, kLines - 1> page;
 +            return page.at(raster, now);

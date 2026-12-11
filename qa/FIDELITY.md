@@ -8,7 +8,7 @@ These comparisons use the Japanese Rev A Saturn disc and the JUET 960821 ST-V ca
 - **Sega Saturn** matched the Rev A disc's scores, controls and update timing through all six stages and the ending on seven routes. The S.O.Q.-004 primary route also matched all 8,025 pictures from the ending through the return to the title sequence. Three credits with normal lives matched through game over. [Saturn timing results](saturn-rev-a-timing.json)
 - **Scope:** These are comparisons against the original media running in Beetle Saturn. They do not establish frame-perfect rendering, physical-console input latency, or parity for every route. Optional bomb scoring fixes intentionally change the released rules and are not part of the original-scoring claim.
 
-## Saturn campaigns through the ending, 11 December 2026
+## Saturn 0.4.59 campaigns through the ending, 11 December 2026
 
 The score, sampled controls and refresh number matched on every gameplay update through the final boss and stage results for all six moving routes. That covers **36 of 36 stages** on both Linux x64 and Apple Silicon macOS, up from 24 of 36 in the previous development build and 13 of 36 in Linux 0.4.54. The steady-fire route also matched. Across those seven campaigns, each build reproduced all **798,624** update scores, controller samples and refresh numbers, all 42 opening random states and every ending score and refresh. [Recordings, build hashes and results](saturn-rev-a-timing.json)
 
@@ -33,23 +33,25 @@ On the S.O.Q.-004 primary route the two builds also reproduced **8,025 consecuti
 | High-score table | 6,680–7,432 | 753 |
 | Return to the title sequence | 7,433–8,024 | 592 |
 
+The Windows x64, macOS arm64 and Linux x64 packages each ran the primary S.O.Q.-004 route through native field 128,511. All three matched at **117,417 recorded counter changes**, 16 picture checkpoints and the final score of 3,277,630 in the title scene. The package test samples at VBlank-IN, earlier than the field-end disc comparison. It checks the packages against each other. The full seven-route disc results above use field-end samples on macOS and Linux.
+
 The three separate normal-lives credits matched through game over across **14,151 refreshes** on each platform. Every sampled score, controller value, life count, bomb count, gameplay counter and random state matched. The previous single-refresh random-state differences after the last life are gone.
 
-Training opened on refresh 250, matching the disc. The separate ranking tests matched all 601 pictures after entering three initials with the controller and all 534 pictures of the unattended demo table. Both comparisons cover the entire display, including the flashing prompt over the moving scores.
+Ship selection opened on refresh 158, Options on 134 and Training on 250. All three match the disc. The next 120 sampled ship-select pictures matched with no offset. The separate ranking tests matched all 601 pictures after entering three initials with the controller and all 534 pictures of the unattended demo table. Both comparisons cover the entire display, including the flashing prompt over the moving scores.
 
 ### Timing changes and compatibility
 
 The master SH-2 now accounts for CD reads, tile decompression, raw background copies and early divider completion on overflow. The sound CPU waits for RAM and SCSP accesses. The continue prompt charges its graphics transfer once.
 
-Stage 6 now times the sprite list walk and installation of each transfer completion callback before the fade begins. With original sprite timing, the VDP1 drawing clock starts 2,600 SH-2 clocks after the frame swap during combat. This delay is calibrated against live texture uploads. The firmware model uses a calibrated 175-clock interrupt cost during gameplay and separate costs for ending and ranking interrupts.
+The pilot portraits use the compressed sprite decoder and Options accounts for the uncached video RAM transfer. Stage 6 now times the sprite list walk and installation of each transfer completion callback before the fade begins. The BIOS call that sets or restores the DMA end vector adds four 400 ns scheduler slots per call. This is calibrated against the fade, including the original picture at update 30. With original sprite timing, the VDP1 drawing clock starts 2,600 SH-2 clocks after the frame swap during combat. This delay is calibrated against live texture uploads. The firmware model uses a calibrated 175-clock interrupt cost during gameplay and separate costs for ending and ranking interrupts.
 
 Ending backdrops arrive in bursts during scanout. After a clear the game reuses the resident menu and overlaps the initials background transfer with tile decoding. Controller replies and the final initials display wait run on the same clock as the high-score table. The flashing prompt compensates for the measured clock differences after a clear, after game over and in the unattended demo. Only its two display reads change.
 
-On Linux, Saturn v1, v4 and v5 replays retained their earlier picture and sampled game state at refresh 5,400. On both platforms, all six practice stages, their starting loadouts and retries passed. Save, live load, cold load, repeated retries and damaged-slot checks passed too. The fast-drive comparison matched all 20 gameplay pictures and the reference stereo audio on both systems.
+Saturn replay v7 selects the new clock. On both macOS and Linux, versions 1, 4 and 5 retained the 0.4.58 pictures at refreshes 3,493, 3,800 and 5,400. Version 6 also matched at 6,800, 7,600, 9,200 and 11,999. The final sampled game state agreed in every case. Both platforms passed all six practice stages, starting loadouts, retries, live and cold loads and damaged-slot checks.
+
+The 0.4.59 Mac Saturn package uses the same row-by-row VDP1 renderer as Windows and Linux for new accurate-drive runs. Configure that target with `SATURN_VDP1_GPL=ON` and `TERRA_MAC_LEGACY_RASTER=ON` to retain the earlier Mac rasterizer for old recordings and fast-drive playback. The Arcade target has separate settings.
 
 ### Remaining Saturn differences
-
-Ship selection opened on refresh 159, one refresh late. All 120 animation pictures matched at that offset. Options opened on refresh 133, one refresh early. The menu test reports the ship-select delay as a failure after it checks both ranking screens.
 
 The macOS S.O.Q.-004 primary replay matched the additional gameplay data on 114,616 of 114,617 updates. At Stage 4 update 6,505, three bytes in two enemy records had already advanced to their next values. All bytes matched again on the very next refresh, still within the same gameplay update. Positions, damage, player state, random state, rank, draw counts, spawns and destroyed counts agreed throughout.
 
@@ -72,8 +74,8 @@ for ship in 1 2 3; do
     python3 qa/saturn_credit_score.py "$SATURN_GAME" "$CUE" "$RECORDINGS/credit-$ship.csv.gz" "credit-$ship.json" --ship "$ship" --require-match
 done
 python3 qa/saturn_refresh_replay.py "$SATURN_GAME" "$CUE" "$STEADY_RECORDING" steady.json --ship 1 --steady-fire --require-match
-# This separate check still exits unsuccessfully on the one-field ship-select delay.
 python3 qa/menu_timing.py "$SATURN_GAME" "$CUE"
+python3 qa/saturn_package_timing.py "$SATURN_GAME" "$CUE" "$RECORDINGS/with-rank-1.csv.gz"
 ```
 
 Add `--check-credits` to the S.O.Q.-004 primary run for all 8,025 ending pictures and `--check-stage-frames` for the six gameplay samples. Add `--check-state` to compare player and enemy records, rank and random state. With `--require-match` this last option also fails on the transient Stage 4 difference above.

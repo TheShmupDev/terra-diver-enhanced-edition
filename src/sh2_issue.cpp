@@ -48,7 +48,7 @@ static_assert(sizeof(instructions) / sizeof(*instructions) == 65536);
 // register writeback overlap. Each access waits only on the resource it uses.
 static uint64_t peripheral_write_finish;
 #ifdef TERRA_SATURN_COMBAT
-static bool legacy_timing() { return terra_timing::legacy_saturn_replay; }
+static bool legacy_timing() { return terra_timing::legacy_saturn_replay(); }
 uint64_t& pending_peripheral_write() { return peripheral_write_finish; }
 #else
 static constexpr bool legacy_timing() { return false; }
@@ -94,7 +94,7 @@ struct Pipeline : TimingState {
             // A cartridge read fetches both halves, even for a byte read.
             bus += write ? 8 * halves : 16 * (fill ? 4 : 1);
 #ifdef TERRA_SATURN_COMBAT
-        } else if ((physical & 0x07f00000u) == 0x05800000u && !legacy_timing()) {
+        } else if ((physical & 0x07f00000u) == 0x05800000u && terra_timing::disc_timing()) {
             // GFS also streams sectors while the stage is running. The SCU
             // fetches both 16-bit halves of a CD read, including FIFO reads.
             // The following work RAM store waits on this same bus.
@@ -190,6 +190,7 @@ uint32_t exception_address() { return exception_pc; }
 // translated callback. During the ending, the VBlank, INTBACK and DMA
 // handlers can all run before the same row of the picture is latched.
 static unsigned saturn_dispatch_clocks(uint32_t vector) {
+    if (!terra_timing::disc_timing()) return 78 + 30;  // v6 BIOS entry and return
     const auto scene = ld16(0x0608ffb8u);
     if (terra_timing::ending_page(scene) || terra_timing::rankings_page(scene)) {
         switch (vector) {

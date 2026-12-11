@@ -90,9 +90,9 @@ def check_difficulty_format(version=5):
         service.initialize()
         for flags, rules, level, mask in ((1, 0, 8, 0), (1, 24, 1, 0),
                                            (65, 19, 7, 3), (0, 0, 2, 0), (0, 7, 6, 7)):
-            if version == 6 and flags:
+            if version >= 6 and flags:
                 # The new clock is Saturn-only, even with otherwise valid Arcade options.
-                assert call("/api/replays", tape(version=6, flags=flags, rules=bytes([rules, level])))[0] == 400
+                assert call("/api/replays", tape(version=version, flags=flags, rules=bytes([rules, level])))[0] == 400
                 continue
             data = tape(version=version, flags=flags, rules=bytes([rules, level]))
             assert validate_replay(data) == (flags, 6000)
@@ -105,11 +105,17 @@ def check_difficulty_format(version=5):
             assert call("/worker/next", b"", auth=auth, **versions,
                         HTTP_X_TERRA_DIFFICULTY_VERSIONS="0.4.26")[0] == 204
             versions["HTTP_X_TERRA_DIFFICULTY_VERSIONS"] = "0.4.27"
-            if version == 6:
+            if version >= 6:
                 assert call("/worker/next", b"", auth=auth, **versions)[0] == 204
                 assert call("/worker/next", b"", auth=auth, **versions,
                             HTTP_X_TERRA_SATURN_TIMING_VERSIONS="0.4.26")[0] == 204
                 versions["HTTP_X_TERRA_SATURN_TIMING_VERSIONS"] = "0.4.27"
+            if version == 7:
+                # A v6-only worker must leave the new recording queued.
+                assert call("/worker/next", b"", auth=auth, **versions)[0] == 204
+                assert call("/worker/next", b"", auth=auth, **versions,
+                            HTTP_X_TERRA_SATURN_DISC_VERSIONS="0.4.26")[0] == 204
+                versions["HTTP_X_TERRA_SATURN_DISC_VERSIONS"] = "0.4.27"
             code, body = call("/worker/next", b"", auth=auth, **versions)
             assert code == 200
             job = json.loads(body)
@@ -625,6 +631,7 @@ if __name__ == '__main__':
     check_stv_media_format()
     check_difficulty_format()
     check_difficulty_format(version=6)
+    check_difficulty_format(version=7)
     with tempfile.TemporaryDirectory() as folder, patch.object(worker, "BIN", Path(folder)):
         installed = Path(folder) / "releases" / "0.4.14"
         installed.mkdir(parents=True)

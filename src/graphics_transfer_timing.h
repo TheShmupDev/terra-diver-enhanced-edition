@@ -66,7 +66,7 @@ inline bool loading_combat_stage() {
 }
 
 inline bool loading_initials() {
-    return !legacy_saturn_replay && p_soq::saturn_load_timing && ld16(0x0608ffb8u) == 0x0c00;
+    return disc_timing() && p_soq::saturn_load_timing && ld16(0x0608ffb8u) == 0x0c00;
 }
 
 class StageFileTiming {
@@ -103,10 +103,14 @@ inline GraphicsTransfer sprite_transfer(const SH2Context& cpu) {
                                    ld32(stack + 40) == 0x0600DDC6u && ld32(stack + 64) == 0x06014872u;
     const bool timed = continue_tiles || stage_load || game_over_sprites ||
                        (loading_sprite_list && menu_overlay_loaded());
-    const unsigned poll_threshold = stage_load || game_over_sprites ? stage_load_poll_threshold : 220u;
-    // The final sprite list uses the same low-RAM decoder as a stage load.
+    // The pilot portraits and game-over list use the same compressed
+    // low-RAM sprite decoder as the stages. Leave the menu tiles on their
+    // separate transfer clock so subsequent loads retain their phase.
+    const bool pilot_sprites = loading_sprite_list && disc_timing() && ld16(0x0608ffb8u) == 0x0b00;
+    const unsigned poll_threshold = stage_load || game_over_sprites || pilot_sprites
+                                        ? stage_load_poll_threshold : 220u;
     return {timed, continue_tiles ? 8u : 16u, 20, poll_threshold,
-            stage_load || (game_over_sprites && !legacy_saturn_replay)};
+            stage_load || pilot_sprites || (game_over_sprites && disc_timing())};
 }
 
 inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
@@ -122,6 +126,13 @@ inline GraphicsTransfer tile_transfer(const SH2Context& cpu) {
     const bool stage_load = loading_combat_stage();
     if (!timed && stage_load)
         return {true, 16, 20, stage_load_poll_threshold, true};
+
+    // Options expands the background directly into uncached VDP2 RAM.
+    // Back-references cross the video bus along with the writes. The
+    // effective 35-clock cost is calibrated against the Rev A transition.
+    if (timed && disc_timing() && ld16(0x0608ffb8u) == 0x1000 &&
+        (cpu.r[4] & 0xfff00000u) == 0x45e00000u)
+        return {true, 35 * 4, 20, stage_load_poll_threshold};
 
     // The training map and credit slides use a two-pass tile upload. The first
     // slide comes through the shared image dispatcher. The demo has its own ranking caller.

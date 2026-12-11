@@ -19,7 +19,7 @@
 +static void catch_up_slave(uint64_t deadline);
  static uint64_t peripheral_write_finish;
  #ifdef TERRA_SATURN_COMBAT
- static bool legacy_timing() { return terra_timing::legacy_saturn_replay; }
+ static bool legacy_timing() { return terra_timing::legacy_saturn_replay(); }
 @@ -52,6 +60,8 @@
  #endif
 

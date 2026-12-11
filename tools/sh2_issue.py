@@ -130,11 +130,11 @@ def time_body(body, lines, *, saturn=False):
             elif body.f.entry == 0x0606116E:
                 # The display wait polls two RAM flags. Its loads and interrupt
                 # handlers run on the same SH-2 clock as the work that preceded it.
-                setup.append("    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay);")
+                setup.append("    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay());")
         if body.img.base == 0x06004000 and body.f.entry == 0x06013FC8:
             # The dispatcher runs across scene changes. Latch its clock after it
             # selects gameplay each pass, including after a practice restore.
-            setup += ["    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay);",
+            setup += ["    terra_timing::SaturnCombatWork work(c, !terra_timing::legacy_saturn_replay());",
                       "    bool count_cycles = false;"]
             i = next(i for pc, i, kind in body.locations if pc == 0x06014070 and kind == "insn")
             select = "combat.select_gameplay(c, c.r[0] == 2);"
@@ -148,9 +148,16 @@ def time_body(body, lines, *, saturn=False):
             # fade. Include the list walk, format dispatch and installation
             # of the SCU completion callback for each transfer. The decoder
             # and DMA itself each have their own clock.
-            setup += ["    const bool sprite_list = !c.cpu && !terra_timing::legacy_saturn_replay &&",
+            setup += ["    const bool sprite_list = !c.cpu && terra_timing::disc_timing() &&",
                       "        terra_timing::loading_combat_stage() && ld32(0x06090114u) == 5;",
                       "    const bool count_cycles = sprite_list || terra_timing::saturn_combat_issue(c);"]
+            if body.f.entry == 0x06062408:
+                # SYS_SETUINT is a host call. Its ROM instructions are absent
+                # from the wrapper's issue stream. Allow four 400 ns slots
+                # per install or restore of the DMA end vector, calibrated
+                # against the last sprite bank and the first visible fade.
+                setup += ["    if (sprite_list && c.r[4] == 0x4b)",
+                          "        for (int slot = 0; slot < 4; ++slot) SH2_POLL(c);"]
         elif body.img.base == 0x06004000 and body.f.entry in (0x06004D54, 0x06056D2C):
             # The loader decodes compressed tiles into work RAM and streams
             # raw backgrounds directly to VDP2 with the resident byte copy.
@@ -159,7 +166,7 @@ def time_body(body, lines, *, saturn=False):
             upload = ("terra_timing::loading_combat_stage() && (c.r[4] & 0x07e00000u) == 0x05e00000u"
                       if raw else "(terra_timing::loading_combat_stage() || terra_timing::loading_initials() || "
                       "(p_soq::saturn_load_timing && terra_timing::ending_page(ld16(0x0608ffb8u))))")
-            setup += ["    const bool stage_upload = !c.cpu && !terra_timing::legacy_saturn_replay &&",
+            setup += ["    const bool stage_upload = !c.cpu && terra_timing::disc_timing() &&",
                       f"        {upload};",
                       "    terra_timing::CombatLoop upload;",
                       "    if (stage_upload) upload.select(c, true);",

@@ -125,7 +125,7 @@ def check(binary, cue):
                     if downs == 0 and tick >= 260:
                         animation.append(blake2b(frame.rgb, digest_size=12).digest())
                 print(f'{name} opened on refresh {first}, Saturn {expected}.')
-                if first is None or abs(first - expected) > 1:
+                if first != expected:
                     raise AssertionError(f'{name} missed its Saturn transition')
                 if downs == 0:
                     # Report a one-field offset separately from a changed picture.

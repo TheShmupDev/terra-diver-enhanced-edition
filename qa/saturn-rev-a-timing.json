@@ -10,8 +10,8 @@
   "power_on_clock": "1997-01-28T11:59:48.329069778",
   "baseline": "0.4.54 Linux",
   "baseline_sha256": "4b6d3c8a9b0a3401f58ba6293b38049644df9517ecf8d4a53e65a24a19011dd0",
-  "development": "Linux x64 and macOS arm64, development with Saturn timing changes",
-  "development_sha256": "6d5a926c3d6e9374d788c5e278cbb940725eb5d80e6501ce9f47f32234bc7ad0",
+  "development": "0.4.59 Saturn, release source cf90a51, Linux x64 package and macOS arm64 comparison build",
+  "development_sha256": "7024d1f998ab0adb9ce1947105b38700c5dd646c0ed89f942ee07fa1fb7b081a",
   "campaign_spare_lives_held": 3,
   "campaigns": [
     {
@@ -813,7 +813,7 @@
       "recording_sha256": "071352e811ec0a7d910e685a11dcd942cc30813c96e26e2e9f6bf24c0ca00afc"
     }
   ],
-  "macos_arm64_sha256": "77764f73a024de6eac89c8218c9a56278c7539155ba4cda5a50185bd8d788fc9",
+  "macos_arm64_sha256": "4d87f9127af71ba2b927bb28d9e4f533e3cc7393382e604eef852740d4efb3b9",
   "ending_comparison": {
     "ship": 1,
     "route": "primary",
@@ -943,22 +943,43 @@
       "macos_arm64_sha256": "15b3fac54952cc1163a276e2fd6a75c72592c6958c336e251d7d0637e4581b2b"
     },
     "extended_state_platform": "macOS arm64",
-    "additional_video_windows_build": "77764f73a024de6eac89c8218c9a56278c7539155ba4cda5a50185bd8d788fc9"
+    "additional_video_windows_build": "8cccad338af31567917c73fce317a9390a654390168b479331b6e3ad10df3829"
   },
   "development_integration": {
-    "base": "4b0c783",
-    "fast_drive": {
-      "matched_pictures": 20,
-      "matched_stereo_pcm": true
-    },
-    "linux_legacy_replays": {
-      "versions": [
-        1,
-        4,
-        5
+    "base": "28aa129",
+    "release_source": "cf90a51",
+    "saturn_replay_format": 7,
+    "previous_release": "0.4.58",
+    "previous_replay_frames": {
+      "1": [
+        3493,
+        3800,
+        5400
       ],
-      "matched_picture_and_state_at_refresh": 5400
+      "4": [
+        3493,
+        3800,
+        5400
+      ],
+      "5": [
+        3493,
+        3800,
+        5400
+      ],
+      "6": [
+        3493,
+        3800,
+        5400,
+        6800,
+        7600,
+        9200,
+        11999
+      ]
     },
+    "legacy_playback_platforms": [
+      "macOS arm64",
+      "Linux x64"
+    ],
     "practise_stages_matched_per_platform": 6,
     "player_states_per_platform": [
       "save",
@@ -966,14 +987,32 @@
       "cold load",
       "repeated retries",
       "damaged slot"
-    ]
+    ],
+    "fast_drive_title_matches": {
+      "languages": [
+        "english",
+        "raizing",
+        "japanese"
+      ],
+      "compared": [
+        "screens",
+        "state",
+        "audio",
+        "scene transitions"
+      ],
+      "platforms": [
+        "Windows x64",
+        "macOS arm64",
+        "Linux x64"
+      ]
+    }
   },
   "menu_comparison": {
     "settings": "saturn-rev-a.ini",
     "ship_select": {
       "original_open_refresh": 158,
-      "native_open_refresh": 159,
-      "animation_offset_fields": 1,
+      "native_open_refresh": 158,
+      "animation_offset_fields": 0,
       "matched_pictures_at_offset": 120
     },
     "training": {
@@ -982,7 +1021,7 @@
     },
     "options": {
       "original_open_refresh": 134,
-      "native_open_refresh": 133
+      "native_open_refresh": 134
     },
     "manual_initials_ranking": {
       "first_reference_field": 8850,
@@ -993,6 +1032,38 @@
       "first_reference_field": 7773,
       "last_reference_field": 8306,
       "matched_pictures": 534
+    }
+  },
+  "package_comparison": {
+    "ship": 1,
+    "route": "primary",
+    "platforms": [
+      "Windows x64",
+      "macOS arm64",
+      "Linux x64"
+    ],
+    "version": "0.4.59",
+    "last_native_field": 128511,
+    "sampling": "VBlank-IN on gameplay counter changes, native cross-platform comparison",
+    "trace_entries": 117417,
+    "vblank_trace_sha256": "c86b9c99558678d10d920414b970c955bd046810b6b50d2b253b418f2f6c3341",
+    "picture_sha256": {
+      "3493": "8141ad2fbe81b2d6f86bc7a211f07dfc0734710b000c6100bbd2f6a97ed0efed",
+      "3951": "ebafaf24c5c04608322144fc2c81ff8816660820e93c03227c405c53115e0a2c",
+      "3952": "c1bd125501d98bf7ddd9c1f64bc227a3730c7157fe8454efa08acd82eac75e2e",
+      "5400": "40fca80c724bab931bfbfdbbebe0bd0fa4f83c43eea8cf60a13ac70fdd8913aa",
+      "7940": "302ff975861bf7497fbc58c5c41988e679381f52d3606107f80cda75f5fa63fc",
+      "120483": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "120484": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "120485": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "120550": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "121400": "148fabeb8a2570936c117a5e44f5569aa9957fd8d36087079379b90df7b6331b",
+      "126079": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "127164": "60f3742c0e4bb1b93d112ff0ce7d3f0a6466d78757833019a866966b04063ea0",
+      "127917": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "128507": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "128508": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf",
+      "128509": "b7d9ceb0db179b1fb3f26cc6e59cb7ab9424033c46dbd431556786820db773cf"
     }
   }
 }

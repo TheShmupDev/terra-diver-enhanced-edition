@@ -149,7 +149,7 @@ class TerraBody(ShipBody):
         if decoder == "sprite_transfer":
             # The continue prompt runs inside the timed combat dispatcher.
             # Its reads and writes have already been charged by SH-2 issue.
-            setup.extend(["    if (count_cycles && !terra_timing::legacy_saturn_replay) transfer.timed = false;",
+            setup.extend(["    if (count_cycles && terra_timing::disc_timing()) transfer.timed = false;",
                           "    terra_timing::SpriteDecodeClock clock;",
                           "    terra_timing::CombatLoop outer_issue;",
                           "    if (transfer.stage_load) outer_issue.select(c, false);"])

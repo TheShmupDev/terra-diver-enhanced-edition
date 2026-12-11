@@ -20,6 +20,7 @@ BIN = Path(os.environ.get("REPLAY_BIN", "/opt/engines"))
 STV_MEDIA_VERSION = os.environ.get("REPLAY_STV_MEDIA_VERSION", "")
 SATURN_FIXES_VERSION = os.environ.get("REPLAY_SATURN_FIXES_VERSION", "")
 SATURN_TIMING_VERSION = os.environ.get("REPLAY_SATURN_TIMING_VERSION", "")
+SATURN_DISC_VERSION = os.environ.get("REPLAY_SATURN_DISC_VERSION", "")
 DIFFICULTY_VERSION = os.environ.get("REPLAY_DIFFICULTY_VERSION", "")
 VERSION = r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}"
 
@@ -39,6 +40,7 @@ def post(path, data=b"", limit=1024):
         "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
         "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Saturn-Timing-Versions": capable_versions(SATURN_TIMING_VERSION, "TerraDiver") if path == "/worker/next" else "",
+        "X-Terra-Saturn-Disc-Versions": capable_versions(SATURN_DISC_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Difficulty-Versions": difficulty_versions() if path == "/worker/next" else "",
         "X-Terra-Gameplay-Verification": "1", "X-Terra-Single-Credit": "1",
         "X-Terra-Stage-Verification": "1", "Content-Type": "application/octet-stream"})
@@ -126,8 +128,9 @@ def verify(job, data, work):
         binary = capable_engine(job.get("game_version") or SATURN_FIXES_VERSION, SATURN_FIXES_VERSION, "TerraDiver")
         if binary is None:
             raise FileNotFoundError("Matching Saturn fixes verifier engine is not installed")
-    elif data[4] == 6:
-        binary = capable_engine(job.get("game_version") or SATURN_TIMING_VERSION, SATURN_TIMING_VERSION, "TerraDiver")
+    elif data[4] in (6, 7):
+        minimum = SATURN_DISC_VERSION if data[4] == 7 else SATURN_TIMING_VERSION
+        binary = capable_engine(job.get("game_version") or minimum, minimum, "TerraDiver")
         if binary is None:
             raise FileNotFoundError("Matching Saturn timing verifier engine is not installed")
     elif data[4] == 5:

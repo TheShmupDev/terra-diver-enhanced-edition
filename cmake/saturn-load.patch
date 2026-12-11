@@ -47,7 +47,7 @@
 +        // C-bus reads overlap pairs of B-bus writes. SDRAM refresh
 +        // adds four clocks after each group of 31 longwords.
 +        const auto scene = ld16(0x0608ffb8);
-+        const bool post_game = !terra_timing::legacy_saturn_replay && (scene == 0x0606 || scene == 0x0c00);
++        const bool post_game = terra_timing::disc_timing() && (scene == 0x0606 || scene == 0x0c00);
 +        const bool ending = terra_timing::ending_page(scene);
 +        bool copied = false;
 +        if (g_cfg.accurate_drive && !g_cpu->cpu && (scene == 0x0601 || scene == 0x0602 || post_game || ending) &&
@@ -316,7 +316,7 @@
                                       int32_t(rd(o, 0x100, 4)), wide, (rd(o, 0x108, 4) & 2) != 0);
 +    // Issue reserved a full division before the register write supplied the result.
 +    if (result.overflow && &o == &g_oc[0] && terra_timing::combat_active &&
-+        !terra_timing::legacy_saturn_replay) {
++        terra_timing::disc_timing()) {
 +        auto& t = sh2_issue::timing_state();
 +        if (t.divide > t.clock) t.divide = terra_divide_ready(t.clock, t.memory, wide, true);
 +    }
@@ -382,7 +382,7 @@
              g_debt += 256;
 -            if (g_debt > 0) g_debt -= m68k_execute(g_debt);
 +            if (g_debt > 0) {
-+                const bool timed = g_cfg.accurate_drive && !terra_timing::legacy_saturn_replay;
++                const bool timed = g_cfg.accurate_drive && terra_timing::disc_timing();
 +                if (timed) bus_wait_clocks = 0;
 +                const int executed = m68k_execute(g_debt);
 +                g_debt -= executed + (timed ? bus_wait_clocks : 0);

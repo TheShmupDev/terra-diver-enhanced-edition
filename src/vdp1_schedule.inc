@@ -38,7 +38,7 @@ static void draw(uint64_t now = sat_now()) {
     // The frame swap and the first sprite fetch are separate events.
     // Effective phase measured against Rev A's live texture uploads in
     // 352-dot combat. Leave the swap and the CPU's VBlank edge in place.
-    if (g_cfg.accurate_drive && !terra_early_sprites && !terra_timing::legacy_saturn_replay &&
+    if (g_cfg.accurate_drive && !terra_early_sprites && terra_timing::disc_timing() &&
         ld16(0x0608ffb8u) == 0x0602)
         now += onchip_phi_ns(2600);
     g_dta = 0;
