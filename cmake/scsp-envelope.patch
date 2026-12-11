@@ -329,8 +329,26 @@
      g_dsp = Dsp{};
      g_carry = DspCarry{};
      g_rbl = 8192;
-@@ -659,51 +449,63 @@
-     irq_update();
+@@ -650,60 +440,77 @@
+ void scsp_sample(int16_t exts_l, int16_t exts_r, int16_t out[2]) {
+-    // the timers, then this sample's interrupt
++    // The sample and any expired timers assert their pending bits together.
++    uint32_t pending = 0x400;
+     for (Timer& t : g_timer) {
+         if (g_samples & ((1u << t.ctl) - 1)) continue;
+         if (t.reload >= 0) { t.counter = t.reload; t.reload = -1; }
+         else t.counter = (t.counter + 1) & 0xFF;
+-        if (t.counter == 0xFF) pend(0x40u << (&t - g_timer));
++        if (t.counter == 0xFF) pending |= 0x40u << (&t - g_timer);
+     }
+-    pend(0x400);
+-    irq_update();
++    // Enables, levels and acknowledgement writes already update the IRQ lines.
++    // A bit still pending on both processors cannot change either line.
++    if ((g_scipd & g_mcipd & pending) != pending) {
++        pend(pending);
++        irq_update();
++    }
      ++g_samples;
  
 -    float l = 0, r = 0;
@@ -436,7 +454,7 @@
  }
  
  void scspdsp_state(State& s) {
-@@ -715,10 +515,28 @@
+@@ -715,10 +522,28 @@
      for (Slot& sl : g_slot) {
          s(sl.r), s(sl.active), s(sl.keyed), s(sl.backwards), s(sl.pos), s(sl.eg_state), s(sl.eg_vol);
          s(sl.ar), s(sl.d1r), s(sl.d2r), s(sl.rr), s(sl.dl);
