@@ -103,6 +103,15 @@ if(SDL3_FOUND)
     if(SATURN_VDP1_GPL)
         terra_patch_runtime(raster "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-desktop/vdp1.cpp"
             "saturn_machine|video/vdp1_raster_gpl.inc")
+        if(APPLE AND NOT terra_arcade)
+            # Shipped Mac builds through 0.4.58 used the original rasterizer.
+            option(TERRA_MAC_LEGACY_RASTER "Keep the earlier Mac renderer for old replays and fast drive" OFF)
+            if(TERRA_MAC_LEGACY_RASTER)
+                terra_patch_runtime(mac-saturn-replays
+                    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-raster/vdp1.cpp"
+                    "saturn_machine|${CMAKE_CURRENT_BINARY_DIR}/terra-raster/vdp1_raster_gpl.inc")
+            endif()
+        endif()
     endif()
     terra_patch_runtime(sample-phase "saturn_machine|machine/agent.cpp")
     if(NOT terra_arcade)
