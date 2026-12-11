@@ -21,14 +21,15 @@ struct LiveOffset {
 static std::array<LiveOffset, terra_boss::max_slots> live_offsets;
 static uint64_t observed_serial, observed_epoch;
 static uint32_t observed_tick;
-static bool base_enabled, awarded_enabled, pickup_enabled, health_enabled;
+static bool base_enabled, awarded_enabled, pickup_enabled, health_enabled, enemy_health_enabled;
 
 static bool enabled() {
-    return base_enabled || awarded_enabled || pickup_enabled || health_enabled;
+    return base_enabled || awarded_enabled || pickup_enabled || health_enabled || enemy_health_enabled;
 }
 
 static void load() {
     health_enabled = g_settings.flag("display", health_key);
+    enemy_health_enabled = g_settings.flag("display", enemy_health_key);
     base_enabled = g_settings.flag("display", base_key);
     awarded_enabled = g_settings.flag("display", awarded_key);
     pickup_enabled = g_settings.flag("display", pickup_key);
@@ -228,9 +229,9 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         });
     }
 
-    // Place a part's score and meter as one unit. Reserve existing defeat
+    // Place a target's score and meter as one unit. Reserve existing defeat
     // popups first so moving bars cannot drift over them as they fade.
-    if (base_enabled || health_enabled) {
+    if (base_enabled || health_enabled || enemy_health_enabled) {
         struct LiveLabel {
             AwardBox preferred;
             terra_boss::Health health;
@@ -269,7 +270,7 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
                                                      std::abs(previous.y - wanted.y) <= 40;
             candidates[count++] = {wanted, mark.health, mark.points, text_width, slot, continuing};
             have_bars |= mark.health.current > 0;
-        }, health_enabled);
+        }, health_enabled, enemy_health_enabled);
         if (have_bars) {
             // Keep whole meters clear of the score, lives and credit rows.
             occupied[placed++] = {0, 0, w, top_hud - 1};

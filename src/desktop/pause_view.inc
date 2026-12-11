@@ -26,6 +26,7 @@ static std::string pause_label(MenuId id, int index) {
     case M_ENEMY_BASE_POINTS: return "Enemy points";
     case M_ENEMY_AWARDED_POINTS: return "Defeat points";
     case M_PICKUP_POINTS: return "Bomb points";
+    case M_ENEMY_HEALTH: return "Enemy health";
     case M_SATURN_BULLETS: return "Saturn bullets";
     case M_FAST_SATURN_LOADING: return "Fast loading";
     case M_EARLY_SPRITES: return "Low input delay";
@@ -97,6 +98,7 @@ static std::string pause_hint(MenuId id) {
     case M_ENEMY_AWARDED_POINTS: return "Show points where enemies fall.";
     case M_PICKUP_POINTS: return "Show points from bomb pickups.";
     case M_BOSS_HEALTH: return "Gold for the boss, blue for parts.";
+    case M_ENEMY_HEALTH: return "All targets, including bosses.";
     case M_START_RANK: return "Starting difficulty from 0 to 255.";
     case M_POWER: return "Starting shot power from 0 to 5.";
     case M_BOMBS: return "Start with up to "+std::to_string(practise::max_bombs())+" bombs.";

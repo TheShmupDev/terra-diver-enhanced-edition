@@ -74,7 +74,7 @@ inline constexpr Target stage6[] = {
 using Targets = std::span<const Target>;
 // Stage 5 creates a pair of temporary targets in slots 256..319, immediately
 // after the 48 enemies. They take damage only while attached (phase 1).
-inline constexpr unsigned max_slots = terra_collision::enemy_slots + 64;
+inline constexpr unsigned max_slots = terra_collision::target_slots;
 inline unsigned slot_count(Targets roster) {
     return roster.data() == stage5 ? max_slots : terra_collision::enemy_slots;
 }
@@ -92,24 +92,28 @@ inline Targets targets(bool arcade, uint32_t module) {
 
 // Each Stage 2 rotor adds its four hit areas' initial HP to the owner's
 // +92. Each hit area then mirrors that total in +92 but keeps its own +94.
+inline bool rotor_proxy(const terra_collision::Layout& l, uint32_t actor) {
+    return ld8(actor) == 0x99 && ld32(actor + 4) == (l.arcade ? 0x060e35a0u : 0x060e3658u);
+}
 inline int shared_maximum(const terra_collision::Layout& l, uint32_t owner) {
-    const auto proxy = l.arcade ? 0x060e35a0u : 0x060e3658u;
     int total = 0;
     for (unsigned i = 0; i < terra_collision::enemy_slots; ++i) {
         const auto actor = l.enemy_pool + i * terra_collision::actor_size;
-        if (ld8(actor) == 0x99 && ld32(actor + 4) == proxy && ld32(actor + 8) == owner)
+        if (rotor_proxy(l, actor) && ld32(actor + 8) == owner)
             total += int16_t(ld16(actor + 0x94));
     }
     return total;
 }
 
-inline Health read(const terra_collision::Layout& l, Targets roster, uint32_t actor, int hp) {
+inline Health read(const terra_collision::Layout& l, Targets roster, uint32_t actor, int hp,
+                   int observed_maximum = 0) {
     const auto type = ld8(actor), phase = ld8(actor + 2);
     if (!phase || hp <= 0) return {};
     const auto routine = ld32(actor + 4);
     for (const auto& target : roster) {
-        if (type != target.type || phase > target.last_phase ||
+        if (type != target.type ||
             routine != 0x060e0000u + (l.arcade ? target.arcade : target.saturn)) continue;
+        if (phase > target.last_phase) return {};
         const bool shared = target.role == Role::Shared;
         if (!shared && !ld8(actor + 0x91)) return {};
         // The native rank-dependent initialisers write both words, including
@@ -118,6 +122,10 @@ inline Health read(const terra_collision::Layout& l, Targets roster, uint32_t ac
         if (maximum < hp) return {};
         return {hp, maximum, target.role == Role::Main};
     }
-    return {};
+    // A known boss always uses the native pool above. Never expose the
+    // individual collision proxies as extra enemies in the all-target HUD.
+    if (observed_maximum < hp || !ld8(actor + 0x91) ||
+        (roster.data() == stage2 && rotor_proxy(l, actor))) return {};
+    return {hp, observed_maximum, false};
 }
 } // namespace terra_boss
