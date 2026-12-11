@@ -478,7 +478,7 @@ static void verify_living_roster(const terra_collision::Layout& l) {
     auto spawn = [&](unsigned i, uint32_t routine, uint8_t type, uint8_t phase, uint8_t mask = 2) {
         const auto p = a + i * actor_size;
         st8(p, type); st8(p+2, phase); st32(p+4, routine);
-        st8(p+0x91, mask); st16(p+0x92, 100); st32(p+0x34, i * 65536);
+        st8(p+0x91, mask); st16(p+0x92, 100); st16(p+0x94, 200); st32(p+0x34, i * 65536);
     };
     auto check = [&](std::initializer_list<uint32_t> expected) {
         unsigned n = 0;
@@ -503,9 +503,31 @@ static void verify_living_roster(const terra_collision::Layout& l) {
     spawn(10,arcade ? 0x060E29D8 : 0x060E29FC,0x70,5); // controller, no independent score
     configure(false,false);
     check({});
+    unsigned meters = 0;
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(!mark.points && mark.health.current == 100 && mark.health.maximum == 200);
+        assert(mark.owner == a + meters * actor_size && mark.health.main == (meters == 8));
+        ++meters;
+    }, true);
+    assert(meters == 9); // Neither the ordinary enemy nor the carrier owns a bar.
     configure(true,false);
     check({20000,30000,40000,5000,5000,50000,20000,50000,100000,40000});
     for (unsigned i=0; i<=10; ++i) st8(a+i*actor_size,0);
+    // The paired Stage 5 targets occupy the next task pool. Phase 2
+    // detaches the target and stops testing for damage, even at full HP.
+    const auto pair = arcade ? 0x060E1E1A : 0x060E1E3E;
+    spawn(enemy_slots,pair,0x73,1);
+    spawn(enemy_slots+1,pair,0x73,2);
+    check({});
+    meters = 0;
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(mark.owner == a + enemy_slots * actor_size && !mark.health.main);
+        assert(mark.health.current == 100 && mark.health.maximum == 200);
+        ++meters;
+    }, true);
+    assert(meters == 1);
+    st8(a+enemy_slots*actor_size,0);
+    st8(a+(enemy_slots+1)*actor_size,0);
     auto forms = [&](uint32_t crc, uint32_t cb, uint8_t type, uint8_t first, uint8_t second,
                      uint32_t low, uint32_t high) {
         module.crc = crc;
@@ -526,8 +548,42 @@ static void verify_living_roster(const terra_collision::Layout& l) {
         st32(a+i*actor_size+8,a);
     }
     check({50000});
+    // Each hit area mirrors one owner's current HP, but retains its own
+    // initial contribution. The owner's own +94 is unrelated.
+    meters = 0;
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(mark.owner == a && mark.points == 50000 && !mark.health.main);
+        assert(mark.health.current == 100 && mark.health.maximum == 800);
+        ++meters;
+    }, true);
+    assert(meters == 1);
     st16(a+0x92,0); check({});
     for (unsigned i=0; i<=4; ++i) st8(a+i*actor_size,0);
+
+    configure(false,false);
+    auto core = [&](int current, int maximum) {
+        unsigned count = 0;
+        live_enemies(l, [&](const LiveMark& mark) {
+            assert(mark.owner == a && mark.health.main && !mark.points);
+            assert(mark.health.current == current && mark.health.maximum == maximum);
+            ++count;
+        }, true);
+        assert(count == (current ? 1u : 0u));
+    };
+    module.crc = arcade ? 0xD83EF92E : 0x4A932D6D;
+    spawn(0,arcade ? 0x060E2480 : 0x060E2508,0x7f,8);
+    core(100,200);
+    st8(a+2,18); st16(a+0x92,1); // Destruction animation keeps a dummy HP.
+    core(0,0);
+    module.crc = arcade ? 0x4078C009 : 0xDF21DBF1;
+    spawn(0,arcade ? 0x060E4F38 : 0x060E5110,0x76,6);
+    core(100,200);
+    st8(a+2,9); st16(a+0x92,67); st16(a+0x94,100);
+    core(67,100); // New core phase or a save loaded partway through it.
+    st16(a+0x92,0); core(0,0);
+    st16(a+0x92,67); st8(a+0x91,0); core(0,0);
+    st8(a+0x91,2); module.crc ^= 1; core(0,0);
+    st8(a,0);
 }
 
 int main() {

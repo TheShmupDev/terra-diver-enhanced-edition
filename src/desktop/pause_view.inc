@@ -96,6 +96,7 @@ static std::string pause_hint(MenuId id) {
     case M_ENEMY_BASE_POINTS: return "Show each enemy's base value.";
     case M_ENEMY_AWARDED_POINTS: return "Show points where enemies fall.";
     case M_PICKUP_POINTS: return "Show points from bomb pickups.";
+    case M_BOSS_HEALTH: return "Gold for the boss, blue for parts.";
     case M_START_RANK: return "Starting difficulty from 0 to 255.";
     case M_POWER: return "Starting shot power from 0 to 5.";
     case M_BOMBS: return "Start with up to "+std::to_string(practise::max_bombs())+" bombs.";

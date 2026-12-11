@@ -117,13 +117,13 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
             present('rank_hud', 'number')
             if stock:
                 # No other item owns top/right until the prompt is turned off.
-                keyboard(*([DOWN]*10), RIGHT)
+                keyboard(*([DOWN]*11), RIGHT)
                 present('credits_position', 'off')
                 keyboard(RIGHT)
                 present('credits_position', 'top-center')
                 keyboard(DOWN, RIGHT)
                 present('p2_prompt_position', 'off')
-                keyboard(UP, UP, UP, UP, UP, UP, UP, UP, UP)
+                keyboard(*([UP]*10))
                 # Independently move Rank into newly available bottom centre.
                 keyboard(RIGHT)
                 present('rank_hud_location', 'bottom-right')
@@ -166,8 +166,13 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
             present('show_enemy_awarded_points', 'true')
             controller(12); controller(14)
             present('show_pickup_points', 'true')
+            controller(12); controller(14)
+            present('show_boss_health', 'true')
             capture('point-display-last')
-            controller(11); controller(11); controller(11); controller(11); controller(14)
+            for _ in range(5):
+                controller(11)
+            controller(14)
+            present('show_boss_health', 'true')
             present('show_pickup_points', 'true')
             present('hitboxes', 'false')
             present('show_enemy_base_points', 'true')

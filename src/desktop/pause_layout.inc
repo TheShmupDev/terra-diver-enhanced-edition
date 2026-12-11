@@ -14,8 +14,9 @@ static MenuLayout native_layout(const std::vector<std::pair<MenuId,Control>>& it
     MenuLayout l{};
     const bool root = !settings_page && !practise_screen;
     const int count = int(items.size());
-    const int pitch = root || count >= 11 ? 12 : count >= 9 ? 14 : 16;
-    const int visible = std::min(count, root ? 13 : 12);
+    const bool hud = settings_page == M_HUD;
+    const int pitch = hud ? 11 : root || count >= 11 ? 12 : count >= 9 ? 14 : 16;
+    const int visible = std::min(count, root || hud ? 13 : 12);
     if (root) {
         pause_first_visible = std::clamp(pause_first_visible, 0, count-visible);
         const int focus = std::clamp(g_menu_at, 0, std::max(0,count-1));

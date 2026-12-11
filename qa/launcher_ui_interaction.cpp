@@ -586,7 +586,7 @@ int main(int argc,char** argv) {
             "reduce_input_delay=false\r\nearly_sprites=false\r\narcade_early_sprites=false\r\npreview_sprites=false\r\n"
             "exclusive_fullscreen=true\r\nwindow_size=custom:1234x789\r\nvsync=adaptive\r\ncrt_filter=royale\r\n"
             "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=percentage\r\n"
-            "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\n"
+            "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\nshow_boss_health=true\r\n"
             "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
             "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
             "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
@@ -699,7 +699,7 @@ int main(int argc,char** argv) {
                 "Launcher immediately reads normal modes, volume, HUD, and default keys after reset");
             req(profile.preferences.get("game","scoring_fixes","").empty(),
                 "Explicit Gameplay Reset restores the unset Original scoring default");
-            for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points"})
+            for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "show_boss_health"})
                 req(profile.preferences.get("display", key, "false") == "false",
                     "Reset disables each point HUD toggle without changing protected settings");
             for(bool arcade : {false,true})
@@ -952,6 +952,7 @@ int main(int argc,char** argv) {
             const char* base=jp ? "敵の基本点" : "Enemy base points";
             const char* award=jp ? "撃破時の獲得点" : "Points earned on defeat";
             const char* bomb=jp ? "ボムの得点を表示" : "Show bomb points";
+            const char* health=jp ? "ボスの体力" : "Boss health";
             auto read = [&](const char* key){
                 return Preferences(paths.home / "settings.ini").get("display", key, "false");
             };
@@ -962,8 +963,11 @@ int main(int argc,char** argv) {
                 rows.find(jp ? "アイテムの得点" : "Pickup points") == std::string::npos,
                 "The launcher labels the inherited toggle as bomb-only");
             req(read("hitboxes") == "false" && read("show_enemy_base_points") == "false" &&
-                read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false",
-                "All point controls and hitboxes default off");
+                read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false" &&
+                read("show_boss_health") == "false", "All gameplay overlays default off");
+            scroll_to(health);click(health);
+            req(read("show_boss_health") == "true" && read("show_enemy_base_points") == "false",
+                "Boss health works independently of base points");
             scroll_to(base);click(base);
             req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "false",
                 "Base shows independently");
@@ -978,9 +982,10 @@ int main(int argc,char** argv) {
             req(read("show_enemy_base_points") == "false" && read("show_enemy_awarded_points") == "true",
                 "Changing base cannot change the awards choice");
             req(read("show_pickup_points") == "true", "Changing base cannot change bomb display");
+            req(read("show_boss_health") == "true", "Changing points preserves boss health");
             screenshot(jp ? "point-display-ja" : "point-display-en");
         }
-        std::cout << "PASS Point Display three independent choices, durable profiles and bilingual HUD.\n";
+        std::cout << "PASS Independent point and boss health choices, durable profiles and bilingual HUD.\n";
         return 0;
     }
     if (SDL_getenv("TERRA_RESET_SETTINGS_ONLY")) {
@@ -1888,7 +1893,9 @@ int main(int argc,char** argv) {
             scroll_to("##rank-position");
             const auto rank_y=target("##rank-position",0).y;
             req(target("##extend-position",0).y>rank_y,"Position selectors have distinct rows");
-            req(!byname.count("Boss Health") && !byname.count("ボスの体力"),"HUD contains working controls");
+            const char* health=jp ? "ボスの体力" : "Boss health";
+            scroll_to(health);
+            req(content_window()->InnerRect.Contains(target(health,0)),"Boss health is reachable in the content area");
             scroll_to(visible);
             req(content_window()->InnerRect.Contains(target(visible,0)),"Hitboxes is reachable in the content area");
             screenshot(jp ? "grouped-hud-ja" : "grouped-hud-en");

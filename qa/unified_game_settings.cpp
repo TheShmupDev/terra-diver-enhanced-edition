@@ -130,6 +130,11 @@ int main(int argc, char** argv) {
     points.read("[display]\nshow_pickup_points = true\n", point_problems);
     assert(point_problems.empty() && points.flag("display","show_enemy_base_points") &&
            !points.flag("display","show_enemy_awarded_points") && points.flag("display","show_pickup_points"));
+    assert(!points.flag("display","show_boss_health"));
+    points.set("display", "show_boss_health", "true");
+    Settings restored;
+    restored.read(points.write_over(""), point_problems);
+    assert(point_problems.empty() && restored.flag("display","show_boss_health"));
     using terra_rank::Units;
     assert(settings.get("display", terra_rank::units_key) == "absolute");
     static_assert(terra_rank::units_from_setting("") == Units::Absolute);

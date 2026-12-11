@@ -9,6 +9,7 @@ namespace terra_collision {
 
 using Vec = std::array<int64_t, 3>;  // world coordinates in guest 16.16 units
 constexpr int64_t unit = 65536;
+inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
 enum class Kind { Box, Sphere, Point };
 enum class Role { Player, Enemy, PlayerShot, EnemyShot, Pickup };
 enum class Probe { Point, Width, Table, SweptPoint, Pickup };
@@ -75,7 +76,7 @@ inline Role classify(const Layout& l, uint32_t owner, unsigned mask, bool point)
     // from the hostile shots in each observed arcade/console pattern.
     if (mask == 0xa5) return Role::Player;
     const auto pool = l.enemy_pool;
-    if (owner >= pool && owner < pool + 48 * 0xc0 && (owner - pool) % 0xc0 == 0)
+    if (owner >= pool && owner < pool + enemy_slots * actor_size && (owner - pool) % actor_size == 0)
         return Role::Enemy;
     return !point && (mask & 2) ? Role::PlayerShot : Role::EnemyShot;
 }
