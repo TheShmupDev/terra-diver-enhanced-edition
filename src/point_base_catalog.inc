@@ -223,3 +223,85 @@ inline constexpr TypedPhasePart typed_phase_parts[] = {
     {0xBE6F0372u, 0x060E1364u, 0x060E1634u, 80000u, 118u, 4u}, // ARCADE_5
     {0x02ACB667u, 0x060E1388u, 0x060E1658u, 80000u, 118u, 4u}, // STG_S
 };
+inline constexpr LivingPart living_parts[] = {
+    {0xB9B4DDC3u, 0x060E16A8u, 50000u, 0x50, 14, 24}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E29B0u, 5000u, 0xDE, 1, 2}, // ARCADE_1
+    {0xB9B4DDC3u, 0x060E29B0u, 10000u, 0xDE, 6, 6}, // ARCADE_1
+    {0xCF49732Du, 0x060E05A6u, 8000u, 0x40, 1, 7}, // ARCADE_2
+    {0xCF49732Du, 0x060E0EC0u, 10000u, 0x99, 1, 14}, // ARCADE_2
+    {0xCF49732Du, 0x060E2F68u, 50000u, 0x99, 1, 1}, // ARCADE_2
+    {0x3DB79ABFu, 0x060E2C28u, 100000u, 0x7E, 1, 3}, // ARCADE_3
+    {0x3DB79ABFu, 0x060E4C98u, 2000u, 0xCC, 1, 1}, // ARCADE_3
+    {0xBE6F0372u, 0x060E0A7Cu, 20000u, 0x78, 1, 5}, // ARCADE_5
+    {0xBE6F0372u, 0x060E0D3Au, 30000u, 0x77, 1, 9}, // ARCADE_5
+    {0xBE6F0372u, 0x060E1364u, 80000u, 0x76, 1, 6}, // ARCADE_5
+    {0xBE6F0372u, 0x060E18C6u, 40000u, 0x75, 1, 5}, // ARCADE_5
+    {0xBE6F0372u, 0x060E1E1Au, 5000u, 0x73, 1, 4}, // ARCADE_5
+    {0xBE6F0372u, 0x060E2244u, 5000u, 0x71, 1, 1}, // ARCADE_5
+    {0xBE6F0372u, 0x060E394Cu, 50000u, 0x7D, 1, 8}, // ARCADE_5
+    {0xBE6F0372u, 0x060E3DF0u, 20000u, 0x7C, 1, 4}, // ARCADE_5
+    {0xBE6F0372u, 0x060E446Cu, 50000u, 0x7B, 1, 7}, // ARCADE_5
+    {0xBE6F0372u, 0x060E4D1Cu, 100000u, 0x7A, 1, 17}, // ARCADE_5
+    {0xBE6F0372u, 0x060E5AF0u, 2000u, 0xC9, 1, 1}, // ARCADE_5
+    {0xBE6F0372u, 0x060E5AF0u, 20000u, 0xC9, 3, 3}, // ARCADE_5
+    {0x4078C009u, 0x060E1D08u, 50000u, 0x79, 1, 7}, // ARCADE_6
+    {0x4078C009u, 0x060E20F0u, 100000u, 0x7A, 1, 4}, // ARCADE_6
+    {0x4078C009u, 0x060E25B8u, 10000u, 0x7B, 1, 4}, // ARCADE_6
+    {0x4078C009u, 0x060E2A04u, 10000u, 0x7D, 1, 9}, // ARCADE_6
+    {0x4078C009u, 0x060E3368u, 5000u, 0x7E, 1, 5}, // ARCADE_6
+    {0x4078C009u, 0x060E3CE0u, 200000u, 0x75, 1, 3}, // ARCADE_6
+    {0x4078C009u, 0x060E4F38u, 800000u, 0x76, 1, 12}, // ARCADE_6
+    {0x4078C009u, 0x060E596Cu, 16000u, 0x77, 1, 2}, // ARCADE_6
+    {0x4078C009u, 0x060E5BA6u, 25000u, 0x7F, 1, 1}, // ARCADE_6
+    {0x4078C009u, 0x060E838Cu, 200000u, 0x9D, 1, 10}, // ARCADE_6
+    {0x4078C009u, 0x060E9D6Cu, 30000u, 0xF1, 1, 1}, // ARCADE_6
+    {0x4078C009u, 0x060E9D6Cu, 50000u, 0xF1, 3, 3}, // ARCADE_6
+    {0x19A54D2Eu, 0x060E1718u, 50000u, 0x50, 14, 24}, // STG_B
+    {0x19A54D2Eu, 0x060E2A54u, 5000u, 0xDE, 1, 2}, // STG_B
+    {0x19A54D2Eu, 0x060E2A54u, 10000u, 0xDE, 6, 6}, // STG_B
+    {0x96EDBAEBu, 0x060E2CE6u, 100000u, 0x7E, 1, 3}, // STG_C
+    {0x96EDBAEBu, 0x060E4DD8u, 2000u, 0xCC, 1, 1}, // STG_C
+    {0xDF21DBF1u, 0x060E1E80u, 50000u, 0x79, 1, 7}, // STG_L
+    {0xDF21DBF1u, 0x060E2268u, 100000u, 0x7A, 1, 4}, // STG_L
+    {0xDF21DBF1u, 0x060E2730u, 10000u, 0x7B, 1, 4}, // STG_L
+    {0xDF21DBF1u, 0x060E2B7Cu, 10000u, 0x7D, 1, 9}, // STG_L
+    {0xDF21DBF1u, 0x060E34F0u, 5000u, 0x7E, 1, 5}, // STG_L
+    {0xDF21DBF1u, 0x060E3EBAu, 200000u, 0x75, 1, 3}, // STG_L
+    {0xDF21DBF1u, 0x060E5110u, 800000u, 0x76, 1, 12}, // STG_L
+    {0xDF21DBF1u, 0x060E5B44u, 16000u, 0x77, 1, 2}, // STG_L
+    {0xDF21DBF1u, 0x060E5D7Eu, 25000u, 0x7F, 1, 1}, // STG_L
+    {0xDF21DBF1u, 0x060E8564u, 200000u, 0x9D, 1, 10}, // STG_L
+    {0xDF21DBF1u, 0x060E9F54u, 30000u, 0xF1, 1, 1}, // STG_L
+    {0xDF21DBF1u, 0x060E9F54u, 50000u, 0xF1, 3, 3}, // STG_L
+    {0xEAC5BF0Fu, 0x060E05E2u, 8000u, 0x40, 1, 7}, // STG_O
+    {0xEAC5BF0Fu, 0x060E0F6Cu, 10000u, 0x99, 1, 14}, // STG_O
+    {0xEAC5BF0Fu, 0x060E3020u, 50000u, 0x99, 1, 1}, // STG_O
+    {0x02ACB667u, 0x060E0AA0u, 20000u, 0x78, 1, 5}, // STG_S
+    {0x02ACB667u, 0x060E0D5Eu, 30000u, 0x77, 1, 9}, // STG_S
+    {0x02ACB667u, 0x060E1388u, 80000u, 0x76, 1, 6}, // STG_S
+    {0x02ACB667u, 0x060E18EAu, 40000u, 0x75, 1, 5}, // STG_S
+    {0x02ACB667u, 0x060E1E3Eu, 5000u, 0x73, 1, 4}, // STG_S
+    {0x02ACB667u, 0x060E2268u, 5000u, 0x71, 1, 1}, // STG_S
+    {0x02ACB667u, 0x060E39CCu, 50000u, 0x7D, 1, 8}, // STG_S
+    {0x02ACB667u, 0x060E3E70u, 20000u, 0x7C, 1, 4}, // STG_S
+    {0x02ACB667u, 0x060E44ECu, 50000u, 0x7B, 1, 7}, // STG_S
+    {0x02ACB667u, 0x060E4D9Cu, 100000u, 0x7A, 1, 17}, // STG_S
+    {0x02ACB667u, 0x060E5BB0u, 2000u, 0xC9, 1, 1}, // STG_S
+    {0x02ACB667u, 0x060E5BB0u, 20000u, 0xC9, 3, 3}, // STG_S
+};
+inline constexpr LivingResident living_residents[] = {
+    {true, 0x0602ACBAu, 1000u, 0x90},
+    {true, 0x0602B1FCu, 1000u, 0x90},
+    {true, 0x06030538u, 40000u, 0x98},
+    {true, 0x060394C0u, 50000u, 0xD3},
+    {true, 0x0603A514u, 20000u, 0xCA},
+    {true, 0x0603B094u, 10000u, 0xCB},
+    {true, 0x0603C21Cu, 1600u, 0xCD},
+    {false, 0x0602E19Eu, 1000u, 0x90},
+    {false, 0x0602E6E0u, 1000u, 0x90},
+    {false, 0x06033CDCu, 40000u, 0x98},
+    {false, 0x0603CF8Cu, 50000u, 0xD3},
+    {false, 0x0603DFE0u, 20000u, 0xCA},
+    {false, 0x0603EB60u, 10000u, 0xCB},
+    {false, 0x0603FCE8u, 1600u, 0xCD},
+};

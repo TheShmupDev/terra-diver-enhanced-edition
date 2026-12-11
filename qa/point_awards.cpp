@@ -421,14 +421,14 @@ static void verify_stage5_red(const terra_collision::Layout& l, uint32_t crc, ui
     slot(owner,118,4,routine); slot(mirror,118,4,routine);
     slot(mirror+actor_size,117,4,routine);
     slot(mirror+2*actor_size,118,4,successor);
-    for (uint8_t phase : {3,4,5,6}) {
+    for (uint8_t phase : {0,1,2,3,4,5,6,7,8}) {
         st8(owner+2,phase);
         unsigned seen = 0;
         live_enemies(l,[&](const auto& mark) {
             assert((mark.owner == owner || mark.owner == mirror) && mark.points == 80000);
             ++seen;
         });
-        assert(seen == unsigned(1+(phase==4)));
+        assert(seen == unsigned(1+(phase>=1 && phase<=6)));
     }
     SH2Context c{};
     c.r[4] = l.arcade ? 0x060bda30 : 0x060c55b4;
@@ -468,19 +468,83 @@ static void verify_stage5_red(const terra_collision::Layout& l, uint32_t crc, ui
     for (unsigned i=0;i<4;++i) st8(owner+i*actor_size,0);
 }
 
+static void verify_living_roster(const terra_collision::Layout& l) {
+    using namespace terra_points;
+    const auto a = l.enemy_pool;
+    const bool arcade = l.arcade;
+    module = {"stage", 0x060e0000u, 0x10000u, arcade ? 0xBE6F0372u : 0x02ACB667u, nullptr, 0, nullptr, nullptr};
+    st16(l.scene, 0x0602);
+    st32(l.tick, 100);
+    auto spawn = [&](unsigned i, uint32_t routine, uint8_t type, uint8_t phase, uint8_t mask = 2) {
+        const auto p = a + i * actor_size;
+        st8(p, type); st8(p+2, phase); st32(p+4, routine);
+        st8(p+0x91, mask); st16(p+0x92, 100); st32(p+0x34, i * 65536);
+    };
+    auto check = [&](std::initializer_list<uint32_t> expected) {
+        unsigned n = 0;
+        live_enemies(l, [&](const Mark& m) {
+            assert(n < expected.size() && m.points == expected.begin()[n]);
+            assert(m.owner == a + n * actor_size && m.world[0] == n * 65536);
+            ++n;
+        });
+        assert(n == expected.size());
+    };
+    // The shared body, two small guns and the central hull are distinct slots.
+    spawn(0,arcade ? 0x060E0A7C : 0x060E0AA0,0x78,3);
+    spawn(1,arcade ? 0x060E0D3A : 0x060E0D5E,0x77,8);
+    spawn(2,arcade ? 0x060E18C6 : 0x060E18EA,0x75,4);
+    spawn(3,arcade ? 0x060E2244 : 0x060E2268,0x71,1);
+    spawn(4,arcade ? 0x060E2244 : 0x060E2268,0x71,1);
+    spawn(5,arcade ? 0x060E394C : 0x060E39CC,0x7D,6);
+    spawn(6,arcade ? 0x060E3DF0 : 0x060E3E70,0x7C,2);
+    spawn(7,arcade ? 0x060E446C : 0x060E44EC,0x7B,3);
+    spawn(8,arcade ? 0x060E4D1C : 0x060E4D9C,0x7A,15);
+    spawn(9,arcade ? 0x06030538 : 0x06033CDC,0x98,1);
+    spawn(10,arcade ? 0x060E29D8 : 0x060E29FC,0x70,5); // controller, no independent score
+    configure(false,false);
+    check({});
+    configure(true,false);
+    check({20000,30000,40000,5000,5000,50000,20000,50000,100000,40000});
+    for (unsigned i=0; i<=10; ++i) st8(a+i*actor_size,0);
+    auto forms = [&](uint32_t crc, uint32_t cb, uint8_t type, uint8_t first, uint8_t second,
+                     uint32_t low, uint32_t high) {
+        module.crc = crc;
+        spawn(0,cb,type,first); check({low});
+        st16(a+0x92,0); check({});
+        spawn(0,cb,type,second-1); check({});
+        spawn(0,cb,type,second); check({high});
+        module.crc ^= 1; check({});
+        st8(a,0);
+    };
+    forms(arcade?0xBE6F0372:0x02ACB667,arcade?0x060E5AF0:0x060E5BB0,0xC9,1,3,2000,20000);
+    forms(arcade?0x4078C009:0xDF21DBF1,arcade?0x060E9D6C:0x060E9F54,0xF1,1,3,30000,50000);
+    forms(arcade?0xB9B4DDC3:0x19A54D2E,arcade?0x060E29B0:0x060E2A54,0xDE,2,6,5000,10000);
+    module.crc = arcade ? 0xCF49732D : 0xEAC5BF0F;
+    spawn(0,arcade ? 0x060E2F68 : 0x060E3020,0x99,1,0);
+    for (unsigned i=1; i<=4; ++i) {
+        spawn(i,arcade ? 0x060E35A0 : 0x060E3658,0x99,1);
+        st32(a+i*actor_size+8,a);
+    }
+    check({50000});
+    st16(a+0x92,0); check({});
+    for (unsigned i=0; i<=4; ++i) st8(a+i*actor_size,0);
+}
+
 int main() {
+    verify_living_roster(terra_collision::arcade);
+    verify_living_roster(terra_collision::saturn);
     verify_stage5_red(terra_collision::arcade, 0xBE6F0372, 0x060E1364, 0x060E1634, 0x060E15AA, 0x060E16B6);
     verify_stage5_red(terra_collision::saturn, 0x02ACB667, 0x060E1388, 0x060E1658, 0x060E15CE, 0x060E16DA);
-    verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{4});
-    verify_exact_boss_phases(terra_collision::saturn,0xDF21DBF1,0x060E2268,0x7a,0x060E26BA,100000,{4});
-    verify_exact_boss_phases(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x7e,0x060E2F9A,100000,{3});
-    verify_exact_boss_phases(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x7e,0x060E3066,100000,{3});
+    verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{1,2,3,4});
+    verify_exact_boss_phases(terra_collision::saturn,0xDF21DBF1,0x060E2268,0x7a,0x060E26BA,100000,{1,2,3,4});
+    verify_exact_boss_phases(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x7e,0x060E2F9A,100000,{1,2,3});
+    verify_exact_boss_phases(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x7e,0x060E3066,100000,{1,2,3});
     verify_stage3_negative_and_read_only(terra_collision::arcade,0x3DB79ABF,0x060E2C28,0x060E2F9A);
     verify_stage3_negative_and_read_only(terra_collision::saturn,0x96EDBAEB,0x060E2CE6,0x060E3066);
-    verify_exact_boss_phases(terra_collision::arcade,0xB9B4DDC3,0x060E16A8,0x50,0x060E2776,50000,{18,21});
-    verify_exact_boss_phases(terra_collision::saturn,0x19A54D2E,0x060E1718,0x50,0x060E2806,50000,{16,18});
-    verify_exact_boss_phases(terra_collision::arcade,0xCF49732D,0x060E0EC0,0x99,0x060E15C4,10000,{8});
-    verify_exact_boss_phases(terra_collision::saturn,0xEAC5BF0F,0x060E0F6C,0x99,0x060E1670,10000,{7});
+    verify_exact_boss_phases(terra_collision::arcade,0xB9B4DDC3,0x060E16A8,0x50,0x060E2776,50000,{14,15,16,17,18,19,20,21,22,23,24});
+    verify_exact_boss_phases(terra_collision::saturn,0x19A54D2E,0x060E1718,0x50,0x060E2806,50000,{14,15,16,17,18,19,20,21,22,23,24});
+    verify_exact_boss_phases(terra_collision::arcade,0xCF49732D,0x060E0EC0,0x99,0x060E15C4,10000,{1,2,3,4,5,6,7,8,9,10,11,12,13,14});
+    verify_exact_boss_phases(terra_collision::saturn,0xEAC5BF0F,0x060E0F6C,0x99,0x060E1670,10000,{1,2,3,4,5,6,7,8,9,10,11,12,13,14});
     verify_stage5_green(terra_collision::arcade, 0xBE6F0372, 0x060E7454, 0x060E788E, 0x060E7CA8, 0x060BD9A0);
     verify_stage5_green(terra_collision::saturn, 0x02ACB667, 0x060E7534, 0x060E796E, 0x060E7D88, 0x060C5524);
     verify(terra_collision::arcade, 0xb9b4ddc3, 0x060e3e00, 0x060e401e);

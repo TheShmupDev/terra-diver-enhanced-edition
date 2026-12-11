@@ -107,6 +107,17 @@ int main() {
     assert(moved && moved->x == neighbor->x+8 && moved->y == neighbor->y+5);
     const auto displaced = place_living_award({200,100,24,8},352,224,&moved_head,1,dx,dy);
     assert(displaced && displaced->x == 200+dx && displaced->y == 100+dy);
+    // Stage 5 can expose multiple guns on the same scanline near a corner.
+    for (auto origin : {AwardBox{0,0,24,8}, AwardBox{328,216,24,8}, AwardBox{164,100,24,8}}) {
+        AwardBox guns[48];
+        for (unsigned n=0; n<48; ++n) {
+            const auto placed = place_living_award(origin,352,224,guns,n);
+            assert(placed && placed->x >= 0 && placed->y >= 0);
+            assert(placed->x+placed->w <= 352 && placed->y+placed->h <= 224);
+            for (unsigned j=0; j<n; ++j) assert(!award_overlap(*placed,guns[j],1));
+            guns[n] = *placed;
+        }
+    }
     const AwardBox occupied_tiny{0,0,24,8};
     assert(!place_living_award({0,0,24,8},24,8,&occupied_tiny,1));
     assert(!place_living_award({0,0,25,8},24,8,nullptr,0));

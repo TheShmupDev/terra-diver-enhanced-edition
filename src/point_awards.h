@@ -16,6 +16,8 @@ struct Mark {
 struct Base { uint32_t module, routine, value; };
 struct DeathSite { uint32_t module, return_pc; };
 struct ResidentBase { bool arcade; uint32_t routine, return_pc, value; };
+struct LivingPart { uint32_t module, routine, value; uint8_t type, first, last; };
+struct LivingResident { bool arcade; uint32_t routine, value; uint8_t type; };
 struct PhaseBase { uint32_t module, routine, value; uint8_t phase; };
 struct TypedPhasePart { uint32_t module, routine, return_pc, value; uint8_t type, phase; };
 struct OrdinaryPhaseDeath { uint32_t module, routine, return_pc, flags; uint8_t phase; };
@@ -83,6 +85,37 @@ inline const TypedPhasePart* typed_phase_part_for(uint32_t module, uint32_t rout
             return &part;
     return nullptr;
 }
+// Live values follow the actor across its attack cycle. The much narrower
+// score-store filters below still apply only to actual defeat events.
+inline uint32_t living_value(const terra_collision::Layout& l, uint32_t module, uint32_t actor) {
+    const auto routine = ld32(actor + 4);
+    const auto type = ld8(actor), phase = ld8(actor + 2);
+    if (!ld8(actor + 0x91)) {
+        // Four Stage 2 collision actors transfer damage to one hull. Only
+        // the hull owns the 50k award and it has no collision mask itself.
+        // Some arriving tanks also activate their hit mask after spawning.
+        if (phase != 1) return 0;
+        const bool shared = type == 0x99 && routine == (l.arcade ? 0x060E2F68u : 0x060E3020u);
+        const bool tank = (type == 0xE0 && routine == (l.arcade ? 0x060E4190u : 0x060E4238u)) ||
+                          (type == 0xD9 && routine == (l.arcade ? 0x060E6A34u : 0x060E6B10u)) ||
+                          (type == 0xDA && routine == (l.arcade ? 0x060E7454u : 0x060E7534u));
+        const bool arriving = (type == 0xD3 && routine == (l.arcade ? 0x060394C0u : 0x0603CF8Cu)) ||
+                              (type == 0xCB && routine == (l.arcade ? 0x0603B094u : 0x0603EB60u));
+        if (!shared && !tank && !arriving) return 0;
+    }
+    if (routine < 0x060E0000) {
+        if (const auto* row = resident_value_for(l.arcade, routine)) return row->value;
+        for (const auto& row : living_residents)
+            if (row.arcade == l.arcade && row.routine == routine && row.type == type) return row.value;
+        return 0;
+    }
+    if (const auto* row = value_for(module, routine)) return row->value;
+    if (const auto* row = phase_value_for(module, routine, phase)) return row->value;
+    for (const auto& row : living_parts)
+        if (row.module == module && row.routine == routine && row.type == type &&
+            phase >= row.first && phase <= row.last) return row.value;
+    return 0;
+}
 template<class Emit>
 void live_enemies(const terra_collision::Layout& l, Emit emit) {
     if (!show_live || !terra_collision::combat(l)) return;
@@ -91,16 +124,9 @@ void live_enemies(const terra_collision::Layout& l, Emit emit) {
     const auto tick = ld32(l.tick);
     for (unsigned i = 0; i < enemy_slots; ++i) {
         const auto actor = l.enemy_pool + i*actor_size;
-        if (!live_slot(l, actor) || !ld8(actor + 0x91) || int16_t(ld16(actor + 0x92)) <= 0) continue;
-        const auto routine = ld32(actor + 4);
-        if (const auto* value = value_for(module, routine))
-            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
-        else if (const auto* value = resident_value_for(l.arcade, routine))
-            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
-        else if (const auto* value = phase_value_for(module, routine, ld8(actor + 2)))
-            emit(Mark{terra_collision::read_vec(actor + 0x34), value->value, 0, tick, actor});
-        else if (const auto* part = typed_phase_part_for(module, routine, ld8(actor), ld8(actor + 2)))
-            emit(Mark{terra_collision::read_vec(actor + 0x34), part->value, 0, tick, actor});
+        if (!live_slot(l, actor) || int16_t(ld16(actor + 0x92)) <= 0) continue;
+        if (const auto points = living_value(l, module, actor))
+            emit(Mark{terra_collision::read_vec(actor + 0x34), points, 0, tick, actor});
     }
 }
 
