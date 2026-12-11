@@ -34,13 +34,20 @@ inline std::string placement_line(const Presentation& result) {
     return line;
 }
 
+inline constexpr int compact_height = 30;
+inline int compact_width(const Presentation& result) {
+    return 8 + std::max({text_width(result.heading), text_width(result.number),
+                         text_width(placement_line(result))});
+}
+
 template<class Fill>
-inline void draw_card(const Presentation& result, const HudFont& font, Fill fill) {
-    const int width = card_width(result);
-    fill(0, 0, width, card_height, hud_ink[1]);
-    fill(1, 1, width - 2, card_height - 2, hud_ink[5]);
-    fill(2, 2, width - 4, card_height - 4, hud_ink[2]);
-    for (int x : {1, width - 9}) for (int y : {1, card_height - 2})
+inline void draw_card(const Presentation& result, const HudFont& font, Fill fill, bool compact = false) {
+    const int width = compact ? compact_width(result) : card_width(result);
+    const int height = compact ? compact_height : card_height;
+    fill(0, 0, width, height, hud_ink[1]);
+    fill(1, 1, width - 2, height - 2, hud_ink[5]);
+    fill(2, 2, width - 4, height - 4, hud_ink[2]);
+    for (int x : {1, width - 9}) for (int y : {1, height - 2})
         fill(x, y, 8, 1, hud_ink[8]);
 
     auto row = [&](std::string_view value, int center, int scale, bool gold) {
@@ -60,8 +67,8 @@ inline void draw_card(const Presentation& result, const HudFont& font, Fill fill
             left += advance(c) * scale;
         }
     };
-    row(result.heading, 8, 1, true);
-    row(result.number, 23, 2, false);
-    row(placement_line(result), 37, 1, true);
+    row(result.heading, compact ? 6 : 8, 1, true);
+    row(result.number, compact ? 15 : 23, compact ? 1 : 2, false);
+    row(placement_line(result), compact ? 24 : 37, 1, true);
 }
 }

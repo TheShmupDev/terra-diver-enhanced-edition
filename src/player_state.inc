@@ -43,7 +43,6 @@ static bool finish_run_for_practise() {
             host_notify("Could not save replay", "Recording continues. Check available space.");
             return false;
         }
-        host_notify("Replay saved", "Practise is not recorded.");
     } else {
         queue_score(uint32_t(sat_vblanks()));
         host_notify("Online scoring paused", "Restart the game for another ranked session.");
