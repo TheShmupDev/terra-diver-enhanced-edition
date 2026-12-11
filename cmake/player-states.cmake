@@ -56,11 +56,8 @@ terra_patch_runtime(aggregate-bomb-fixes
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-window-client-size/settings.cpp")
 
-terra_patch_runtime(restart-confirmation
-    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-aggregate-bomb-fixes/host.cpp")
-
 terra_patch_runtime(fullscreen-resolution
-    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-restart-confirmation/host.cpp")
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-aggregate-bomb-fixes/host.cpp")
 
 terra_patch_runtime(renderer-save-on-choice
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-fullscreen-resolution/host.cpp")

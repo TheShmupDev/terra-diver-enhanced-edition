@@ -41,9 +41,9 @@ void Wizard::request_board(unsigned number, bool refresh) {
                                scoring_fixes_keys[board_scoring_fixes[board_edition]], -1);
 }
 
-void Wizard::online_run_controls(const OnlineRun& run, const char* label) {
+void Wizard::online_run_controls(const OnlineRun& run) {
     if (run.id.empty()) { ImGui::TextDisabled("%s", tr("Unavailable", "再生不可")); return; }
-    if (!button(label, false, {0, 0})) return;
+    if (!button(tr("Watch", "再生"), false, {0, 0})) return;
     const auto path = online_replay_path(run, files.home);
     const bool saved = std::find(replay_library.begin(), replay_library.end(), path) != replay_library.end();
     error_message.clear();
@@ -80,7 +80,7 @@ void Wizard::score_rows(const std::vector<OnlineRun>& runs, std::size_t first) {
             ImGui::TableSetColumnIndex(3);
             const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
             if (run.unverified) ImGui::TextColored(muted, "%s", tr("Unverified", "未検証"));
-            else online_run_controls(run, tr("Watch", "再生"));
+            else online_run_controls(run);
             const auto cell = ImGui::GetStyle().CellPadding;
             if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(
                     {start.x-cell.x, start.y-cell.y}, {right+cell.x, start.y+ImGui::GetFrameHeight()+cell.y}, false) &&
@@ -234,8 +234,6 @@ void Wizard::leaderboards_page() {
     ImGui::Separator();
     if (button(tr("Refresh", "更新"), false, {0, 0})) request_board(board_page, true);
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    online_run_controls(sample_run, tr("Watch Stage 1 sample", "ステージ1の見本を再生"));
     share_scores_control(true);
     if (!feedback.empty()) body_text(feedback, accent);
     ImGui::EndDisabled();
