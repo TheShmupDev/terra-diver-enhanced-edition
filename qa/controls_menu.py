@@ -144,23 +144,22 @@ def check(binary, cue, screenshot=None):
                         pad('+', slot=1)
                         wait_for(lambda: 'player 2' in log.read_text(), game, 5)
                         bounds = win.get_geometry()
-                        per_page = 19 if bounds.height >= 540 and bounds.width >= 520 else 10
-                        footer = 80 + per_page * 25
-                        height = footer + 82
-                        scale = min(.97 * bounds.width / 680, .97 * bounds.height / height)
-                        width = min(.97 * bounds.width, 980 * scale)
+                        # Native pause coordinates inside the default 4:3 game picture.
+                        per_page = 10
+                        width = min(bounds.width, bounds.height * 4 // 3)
+                        height = width * 3 // 4
 
                         def controls_click(x, y):
-                            click(round((bounds.width - width) / 2 + x * width / 680),
-                                  round((bounds.height - height * scale) / 2 + y * scale))
+                            click(round((bounds.width - width) / 2 + x * width / 352),
+                                  round((bounds.height - height) / 2 + y * height / 224))
 
                         def cell(row, pad_column=False):
                             nonlocal binding_page
                             while row // per_page != binding_page:
                                 forward = row // per_page > binding_page
-                                controls_click(172 if forward else 42, footer + 17)
+                                controls_click(122 if forward else 42, 178)
                                 binding_page += 1 if forward else -1
-                            controls_click(550 if pad_column else 330, 87 + 25 * (row % per_page))
+                            controls_click(280 if pad_column else 188, 53 + 12 * (row % per_page))
 
                         def pad_profile():
                             return [name for name in ini() if name.startswith('gamepad ')]
@@ -258,13 +257,13 @@ def check(binary, cue, screenshot=None):
                             key('comma')
                             assert ini()['keyboard']['down'] == 'Comma'
                             # Switch controllers from the heading, then select any row directly.
-                            controls_click(550, 68)
+                            controls_click(280, 38)
                             cell(0, True)
                             press(8, slot=1)
                             assert len(pad_profile()) == 2
                             pad('-', slot=1)
                             pad('+', slot=1)
-                            controls_click(588, 33)  # Controls -> Pause only.
+                            controls_click(295, 19)  # Controls -> Pause only.
                             key('Escape')  # Pause -> live game.
                             received('DOWN', lambda: key('comma', X.KeyPress))
                             key('comma', X.KeyRelease)
@@ -326,11 +325,11 @@ def check(binary, cue, screenshot=None):
                             key('p')  # Finishing the last row must not restart assignment.
                             assert settings.read_bytes() == finished
                             # Reset remains a separate bulk action.
-                            controls_click(334, footer + 17)
-                            controls_click(235, (height - 490) / 2 + 340)
+                            controls_click(188, 178)
+                            controls_click(123, 138)
                             assert settings.read_bytes() == finished
-                            controls_click(334, footer + 17)
-                            controls_click(442, (height - 490) / 2 + 340)
+                            controls_click(188, 178)
+                            controls_click(229, 138)
                             assert ini()['keyboard']['a'] == 'Z' and ini()['keyboard']['down'] == 'Down'
                             assert ini()['keyboard']['l'] == 'Q' and len(pad_profile()) == 2
                             resume()

@@ -1,0 +1,304 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -720,28 +720,14 @@
+ #include <optional>
+ static_assert(M_SATURN_BULLETS - M_BONUS_STEP + 1 == std::size(enhanced::options));
+ enum class Control { Action, Choice, Switch, Number };
+-#include "hud_menu_sections.h"
+-struct MenuHeading { terra_hud_menu::Section section; SDL_FRect rect; };
+-static terra_hud_menu::Section hud_menu_section(MenuId id) {
+-    using terra_hud_menu::Section;
+-    switch (id) {
+-    case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: return Section::Rank;
+-    case M_NEXT_EXTEND: return Section::NextExtend;
+-    case M_FPS_POSITION: return Section::FPS;
+-    case M_CREDITS_POSITION: return Section::Credits;
+-    case M_P2_PROMPT: return Section::Player2;
+-    case M_HITBOXES: case M_HITBOX_STYLE: return Section::Hitboxes;
+-    case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS: return Section::PointDisplay;
+-    default: return Section::None;
+-    }
+-}
++#include "native_menu.inc"
+ struct MenuRow { MenuId id; Control control; SDL_FRect r; };
+ struct MenuLayout {
+     SDL_FRect panel{}, back_button{}, restart_button{};
+-    float u;
+     std::vector<MenuRow> rows;
+-    std::vector<MenuHeading> headings;
+     int first = 0, end = 0;
++    SDL_FRect page_button{};
++    int offset = 0, total = 0, page_target = 0;
+ };
+ #include "pause_theme.h"
+
+@@ -757,7 +743,7 @@
+ static bool pause_music_available, pause_board_open;
+ static int settings_parent_row;
+ static int g_menu_at;                           // the focused row, by index into the layout's rows
+-static int hud_first_visible, pause_first_visible, practise_first_visible;
++static int pause_first_visible;
+ static constexpr int window_size_rows = 7;
+ static int window_size_first, window_size_parent;
+ static void focus_window_size(int entry) {
+@@ -1057,6 +1043,8 @@
+             terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
+ }
+
++#include "pause_layout.inc"
++
+ static MenuLayout menu_layout() {
+     std::vector<std::pair<MenuId, Control>> items;
+     if (practise_screen) {
+@@ -1132,86 +1120,7 @@
+             items.push_back({M_SWITCH_EDITION, Control::Action});
+         items.push_back({M_QUIT, Control::Action});
+     }
+-    constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
+-    const bool root = !settings_page && !practise_screen;
+-    const bool hud = settings_page == M_HUD;
+-    const float width = root ? 612.f : 680.f;
+-    auto section_at = [&](int i) {
+-        using Section = terra_hud_menu::Section;
+-        const auto id = items[i].first;
+-        if (hud) return hud_menu_section(id);
+-        if (root) {
+-            switch (id) {
+-            case M_SAVE_POINT: case M_SLOT: case M_LOAD_POINT: case M_LOAD_PREVIOUS: return Section::Saves;
+-            case M_CONTROLS: case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD: return Section::Settings;
+-            case M_PRACTISE_SETUP: case M_SCORE_BOARD: return Section::Extras;
+-            case M_RESTART: case M_SWITCH_EDITION: case M_SAVES: case M_QUIT: return Section::Session;
+-            default: return Section::None;
+-            }
+-        }
+-        if (practise_screen && id >= M_START_RANK && id <= M_LIVES) return Section::Loadout;
+-        return Section::None;
+-    };
+-    const float scale = std::max(display_scale(), std::min(g_out_w / 1120.f, g_out_h / 760.f));
+-    const float min_height = header + (hud || root || practise_screen ? 3 * pitch + terra_hud_menu::heading_height :
+-                                        std::max(1, int(items.size())) * pitch) + footer;
+-    const float u = std::min({1.1f * scale, .94f * g_out_w / width, .94f * g_out_h / min_height});
+-    MenuLayout l{};
+-    if (u <= 0) return l;
+-    int first = hud ? hud_first_visible : root ? pause_first_visible : practise_screen ? practise_first_visible : 0;
+-    const auto slice = terra_hud_menu::visible_range(first, int(items.size()), g_menu_at,
+-        .94f * g_out_h / u - header - footer, pitch, section_at);
+-    l.first = slice.first;
+-    l.end = slice.end;
+-    if (hud) hud_first_visible = l.first;
+-    if (root) pause_first_visible = l.first;
+-    if (practise_screen) practise_first_visible = l.first;
+-    const float height = l.first || l.end < int(items.size()) ? .94f * g_out_h / u :
+-                         header + slice.body_height + footer;
+-    l.u = u;
+-    l.panel = {(g_out_w - width * u) / 2, (g_out_h - height * u) / 2, width * u, height * u};
+-    if (settings_page || practise_screen)
+-        l.back_button = {l.panel.x + (width - pad - 80) * u, l.panel.y + 17 * u, 80 * u, 34 * u};
+-    if (show_restart_to_apply()) {
+-        const float right = l.back_button.w ? l.back_button.x - 8 * u : l.panel.x + (width - pad) * u;
+-        l.restart_button = {right - 188 * u, l.panel.y + 17 * u, 188 * u, 34 * u};
+-    }
+-    float y = l.panel.y + header * u;
+-    auto previous = terra_hud_menu::Section::None;
+-    for (int index = 0; index < int(items.size()); ++index) {
+-        const auto [id, control] = items[index];
+-        if (index < l.first || index >= l.end) {
+-            l.rows.push_back({id, control, {}}); // Invisible, but still has its stable index for navigation.
+-            continue;
+-        }
+-        const auto section = section_at(index);
+-        if (section != previous && section != terra_hud_menu::Section::None) {
+-            l.headings.push_back({section, {l.panel.x + pad * u, y, (width - 2 * pad) * u,
+-                                            terra_hud_menu::heading_height * u}});
+-            y += terra_hud_menu::heading_height * u;
+-        }
+-        previous = section;
+-        l.rows.push_back({id, control, {l.panel.x + pad * u, y, (width - 2 * pad) * u, (pitch - gap) * u}});
+-        y += pitch * u;
+-    }
+-    return l;
+-}
+-
+-// A single current value keeps long option lists legible at couch distance.
+-static bool value_stepper(MenuId id) {
+-    return choice_count(id) > 3;
+-}
+-
+-static SDL_FRect control_area(const MenuLayout& l, const MenuRow& r) {
+-    const float w = r.control == Control::Choice && !value_stepper(r.id) ? r.r.w * .59f :
+-                    std::min((r.control == Control::Switch ? 64 : 222) * l.u, r.r.w * .52f);
+-    return {r.r.x + r.r.w - w - 8 * l.u, r.r.y + 4 * l.u, w, r.r.h - 8 * l.u};
+-}
+-
+-static SDL_FRect segment(const MenuLayout& l, const MenuRow& r, int i) {
+-    SDL_FRect a = control_area(l, r);
+-    float w = a.w / choice_count(r.id);
+-    return {a.x + i * w, a.y, w, a.h};
++    return native_layout(items);
+ }
+
+ static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+@@ -1347,7 +1256,6 @@
+         break;
+     }
+     case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD:
+-        if (id == M_HUD) hud_first_visible = 0;
+         settings_page = id;
+         settings_parent_row = g_menu_at;
+         g_menu_at = 0;
+@@ -1389,9 +1297,16 @@
+ }
+
+ static void menu_tap(float x, float y) {
++    if (!native_menu::pointer(x,y)) return;
+     MenuLayout l = menu_layout();
+     if (l.restart_button.w && inside(l.restart_button, x, y)) {
+         menu_activate(M_RESTART);
++        return;
++    }
++    if (inside(l.page_button,x,y)) {
++        if (settings_page == M_WINDOW_SIZE) focus_window_size(l.page_target);
++        else if (settings_page == M_OUTPUT_RESOLUTION) output_focus(l.page_target);
++        else g_menu_at = l.page_target;
+         return;
+     }
+     if (inside(l.back_button, x, y)) {
+@@ -1409,11 +1324,8 @@
+             const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
+             static constexpr int steps[] = {-10, -1, 0, 1, 10};
+             step_number(r.id, steps[part + (wide ? 0 : 1)]);
+-        } else if (r.control == Control::Choice && value_stepper(r.id)) {
+-            if (inside(a, x, y)) choose_adjacent(r.id, x < a.x + a.w / 2 ? -1 : 1);
+         } else if (r.control == Control::Choice) {
+-            for (int k = 0; k < choice_count(r.id); ++k)
+-                if (inside(segment(l, r, k), x, y) && k != choice_at(r.id)) choose(r.id, k);
++            choose_adjacent(r.id, inside(a,x,y) && x < a.x + a.w/2 ? -1 : 1);
+         } else menu_activate(r.id);
+         return;
+     }
+@@ -1426,7 +1338,7 @@
+     g_menu_open = true;
+     menu_axes = {};
+     menu_repeat = {};
+-    pause_first_visible = practise_first_visible = 0;
++    pause_first_visible = 0;
+     g_menu_at = 0;
+     g_fingers.clear();
+     g_lifted.clear();
+@@ -1481,7 +1393,7 @@
+     const MenuRow& r = l.rows[g_menu_at];
+     // Held horizontal input adjusts ranges. Display switches and dialogs need a fresh press.
+     if (repeating && dx && r.control != Control::Number) {
+-        if (r.control == Control::Choice && value_stepper(r.id) && r.id != M_RENDERER)
++        if (r.control == Control::Choice && choice_count(r.id) > 3 && r.id != M_RENDERER)
+             choose_adjacent(r.id, dx, false);
+         return;
+     }
+@@ -1828,7 +1740,7 @@
+         const int seconds = n.score_icon ? score_notice::display_seconds(*n.score_icon) : 4;
+         g_notice_until = now + std::chrono::seconds(seconds);
+     }
+-    if (!n.score_icon) {
++    if (!n.score_icon && !g_menu_open) {
+         const auto detail = n.text.empty() ? n.title : n.title + "\n" + n.text;
+         terra_scores::draw_toast({"NOTICE", {}, detail});
+     }
+@@ -1855,6 +1767,7 @@
+                 prev_picture_w = view.work.w; prev_picture_h = view.work.h;
+             }
+         }
++        native_menu::cache_tiles(g_menu_open);
+         const bool show_points = playing && !g_menu_open && !sat_resuming();
+         if (g_last && g_last->w == g_tex_w && g_last->h == g_tex_h) {
+             static terra_native_overlay::Raster raster;
+@@ -1869,6 +1782,16 @@
+                     raster.protect(nullptr);
+                 }
+                 draw_fps(raster, g_tex_w, g_tex_h, show_points);
++                if (g_menu_open) {
++                    const native_menu::Canvas canvas(raster,g_tex_w,g_tex_h);
++                    draw_menu(canvas);
++                    if (!g_notices.empty() && !g_notices.front().score_icon) {
++                        const auto& notice = g_notices.front();
++                        canvas.panel({24,165,304,54});
++                        canvas.text({32,169,288,12},notice.title,native_menu::Gold);
++                        canvas.lines({32,183,288,32},notice.text);
++                    }
++                }
+                 if (!g_notices.empty() && g_notices.front().score_icon &&
+                     !g_quitting && !g_menu_open && !sat_resuming() && Clock::now() >= show_slot_until) {
+                     const auto& n = g_notices.front();
+@@ -1877,7 +1800,21 @@
+             } catch (const std::bad_alloc&) {
+                 raster.begin(g_last->px.data(), g_tex_w, g_tex_h);
+             }
+-            if (previously_composited || raster.composited()) crt_dirty = true;
++            if (previously_composited || raster.composited()) {
++                // Paused frames are usually identical. Reuse the filtered texture until a
++                // selection, live board, display mode or underlying picture changes.
++                static std::vector<uint32_t> last_menu;
++                if (g_menu_open && active_crt) {
++                    const auto size = size_t(g_tex_w)*g_tex_h;
++                    if (last_menu.size() != size || !std::equal(last_menu.begin(),last_menu.end(),raster.data())) {
++                        last_menu.assign(raster.data(),raster.data()+size);
++                        crt_dirty = true;
++                    }
++                } else {
++                    last_menu.clear();
++                    crt_dirty = true;
++                }
++            }
+             if (!draw_crt(view.work, destination, raster.data())) {
+                 if (native_texture_dirty || previously_composited || raster.composited() || active_crt)
+                     native_texture_dirty = !SDL_UpdateTexture(g_tex, nullptr, raster.data(), g_tex_w * 4);
+@@ -1888,9 +1825,8 @@
+         }
+     }
+     terra_scores::draw();
+-    if (sat_resuming()) draw_catching_up();
+-    if (g_menu_open) draw_menu();
+-    else {
++    if (!g_menu_open && sat_resuming()) draw_catching_up();
++    if (!g_menu_open) {
+         if (touch_shown()) draw_touch_pad();
+         if (menu_button_shown()) draw_menu_button();
+     }
+@@ -1916,7 +1852,22 @@
+ #include "pause_music.h"
+
+ // The menu, open until it is closed; the game waits.
++static void ensure_picture_texture(const Frame& f) {
++    if (f.w != g_tex_w || f.h != g_tex_h) {
++        if (g_tex) SDL_DestroyTexture(g_tex);
++        g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, f.w, f.h);
++        if (!g_tex) sat_fatal("SDL: no %dx%d texture: %s", f.w, f.h, SDL_GetError());
++        set_picture_filter(g_tex);
++        g_tex_w = f.w;
++        g_tex_h = f.h;
++    }
++}
++
+ static void menu_loop() {
++    // The first latched Esc can precede video. Present() enters again once
++    // the game has supplied a native frame, even on a skipped field.
++    if (!g_last) return;
++    ensure_picture_texture(*g_last);
+     fps_rate.reset();
+     if (g_audio) SDL_PauseAudioStreamDevice(g_audio);
+     ++g_host_paused;
+@@ -1971,14 +1922,7 @@
+         return;
+     }
+     reflex::submit();
+-    if (f.w != g_tex_w || f.h != g_tex_h) {
+-        if (g_tex) SDL_DestroyTexture(g_tex);
+-        g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, f.w, f.h);
+-        if (!g_tex) sat_fatal("SDL: no %dx%d texture: %s", f.w, f.h, SDL_GetError());
+-        set_picture_filter(g_tex);
+-        g_tex_w = f.w;
+-        g_tex_h = f.h;
+-    }
++    ensure_picture_texture(f);
+     native_texture_dirty = true;
+     draw(true);
+     events();
