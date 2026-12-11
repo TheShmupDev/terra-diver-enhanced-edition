@@ -22,7 +22,7 @@ struct RegisterInputs {
     constexpr RegisterInputs(unsigned mask)
         : first(mask ? std::countr_zero(mask) : 16),
           second((mask & (mask - 1)) ? std::bit_width(mask) - 1 : 16) {
-        if (std::popcount(mask) > 2) throw "unexpected SH-2 register dependency count";
+        if (second < 16 && (mask & (mask - 1)) != (1u << second)) throw "unexpected SH-2 register dependency count";
     }
 };
 
