@@ -42,7 +42,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, OnlineReplays, Pilot, GameSettings, Hud };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, Pilot, GameSettings, Hud };
 enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -98,23 +98,17 @@ struct Wizard {
     std::future<ReplayTransfer> replay_transfer;
     std::future<ReplayBoard> board_request;
     std::optional<ReplayBoard> online_board;
-    struct TopTen {
-        std::future<ReplayBoard> request;
-        std::optional<ReplayBoard> scores;
-        std::string error;
-    };
-    TopTen top_tens[6]; // All editions, Arcade and Saturn; one cache per scoring mode.
-    int top_edition = 0;
-    // Keep an explicit choice per edition and view for this launcher session.
-    int top_scoring_fixes[3] = {}, board_scoring_fixes[3] = {};
-    void refresh_top_ten();
+    int board_scoring_fixes[3] = {};
     void leaderboards_page();
     unsigned board_page = 1;
+    // First displayed page in each batch returned by the scores service.
+    std::vector<unsigned> board_batch_starts{1};
+    unsigned board_batch(unsigned page_number) const;
     int board_edition = 0, board_settings = 0, board_difficulty = standard_difficulty_choice;
     std::string board_error;
-    void request_board(unsigned number);
-    void online_replays_page();
-    void online_run_controls(const OnlineRun& run);
+    void request_board(unsigned number, bool refresh = false);
+    void score_rows(const std::vector<OnlineRun>& runs, std::size_t first);
+    void online_run_controls(const OnlineRun& run, const char* label);
     std::string shared_link;
     bool submit_score = false;
     std::string score_settings_error, score_upload_status;

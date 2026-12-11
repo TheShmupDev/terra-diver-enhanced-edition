@@ -17,6 +17,22 @@ inline void item_tooltip(const char* text, bool popup_item = false, ImGuiHovered
         ImGui::SetTooltip("%s", text);
 }
 
+// Call after the scoring group so its label and both choices share one hint.
+inline void bomb_scoring_tooltip(bool japanese, const char* note = nullptr) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_NoNavOverride) ||
+        !ImGui::BeginTooltip()) return;
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 25.f);
+    ImGui::TextUnformatted(japanese ?
+        "オリジナルは発売時の得点ルールを使用します。" :
+        "Original uses the released Arcade and Saturn scoring rules.");
+    ImGui::TextUnformatted(japanese ?
+        "修正版は抜けていたボムボーナスを復元します。1回の上限は32,000点で、ボムを8個以上持てます。" :
+        "Fixed restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.");
+    if (note) ImGui::TextUnformatted(note);
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
 // Only the closed combo has an anchor hint. When it closes, wait for the
 // pointer or keyboard/controller focus to actually leave before rearming it.
 inline bool combo_with_tooltip(const char* id, const char* value, const char* hint, ImGuiComboFlags flags = 0) {

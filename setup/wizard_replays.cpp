@@ -153,13 +153,21 @@ void Wizard::poll_replay_transfer() {
 
 void Wizard::replays_page() {
     ImGui::BeginDisabled(dialog_open() || replay_transfer.valid());
-    if (has_arcade || has_saturn)
-        body_text("Record from a fresh game with separate scores. Quit the game to finish recording.", muted);
-    if (has_arcade && button("Record Arcade", true)) record_game(Game::Arcade);
-    if (has_saturn && button("Record Saturn", true)) record_game(Game::Saturn);
-    if (has_arcade && has_saturn) ImGui::SameLine();
-    ImGui::Spacing();
-    body_text("Replay library");
+    if (has_arcade || has_saturn) {
+        ImGui::SeparatorText(tr("Record", "録画"));
+        const char* help = tr("Starts a fresh game with separate scores. Quit the game to finish recording.",
+                              "別のスコアでゲームを開始します。ゲームを終了すると録画が完了します。");
+        if (has_arcade) {
+            if (button("Record Arcade", true)) record_game(Game::Arcade);
+            item_tooltip(help);
+        }
+        if (has_saturn) {
+            if (has_arcade) ImGui::SameLine();
+            if (button("Record Saturn", true)) record_game(Game::Saturn);
+            item_tooltip(help);
+        }
+    }
+    ImGui::SeparatorText(tr("Replay library", "リプレイ一覧"));
     if (button("Import replay...")) browse(true, FileDialog::ImportReplay);
     ImGui::SameLine();
     if (button("Import copied link")) {

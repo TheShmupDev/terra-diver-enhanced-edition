@@ -23,22 +23,14 @@ void Wizard::controls_page() {
         if (ImGui::RadioButton("Saturn", !quick_arcade)) quick_arcade = false;
     }
     if (!controllers.empty()) body_text(SDL_GetGamepadName(controllers.at(active_controller)), accent);
-    body_text(feedback.empty() ? "Select a binding to change it." : feedback, muted);
+    if (!feedback.empty()) body_text(feedback, muted);
     const auto rows = control_rows();
-    if (ImGui::BeginTable("bindings", controllers.empty() ? 2 : 3, ImGuiTableFlags_SizingStretchSame)) {
+    if (ImGui::BeginTable("bindings", controllers.empty() ? 2 : 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_RowBg)) {
         ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 1.35f);
         ImGui::TableSetupColumn("Keyboard");
         if (!controllers.empty())
             ImGui::TableSetupColumn("Controller");
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        body_text("Action", muted);
-        ImGui::TableNextColumn();
-        body_text("Keyboard", muted);
-        if (!controllers.empty()) {
-            ImGui::TableNextColumn();
-            body_text("Controller", muted);
-        }
+        ImGui::TableHeadersRow();
         for (const auto &row : rows) {
             const int binding = row.binding;
             ImGui::PushID(binding);

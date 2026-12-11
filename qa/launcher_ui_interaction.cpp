@@ -75,14 +75,23 @@ SDL_Process *start_curl(const char *const *args, bool) {
         const char* labels[]={"All","Arcade","Saturn"};
         const char* levels[]={"4","4","5"};
         for (int edition=0; edition<3; ++edition) for (int fixed=0; fixed<2; ++fixed) {
+            const bool second = endpoint.find("&page=2") != std::string::npos;
             const std::string filter=std::string{"&edition="}+keys[edition]+
                 (edition ? "" : "&board=combined")+"&settings=all&scoring_fixes="+(fixed?"on":"off")+
-                "&difficulty="+levels[edition]+"&page=1";
+                "&difficulty="+levels[edition]+(second ? "&page=2" : "&page=1");
             if (endpoint.find(filter)==std::string::npos) continue;
             ++board_queries[edition][fixed];
-            const std::string name=std::string{labels[edition]}+(fixed?" Fixed":" Original")+" QA";
-            const std::string response=std::string(edition?"TDS7":"TDS8")+"\t0\n1\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
-                name+"\t1,234\t"+(edition?"":"arcade\t")+"Difficulty "+levels[edition]+" · Scoring fixes "+(fixed?"on":"off")+"\n200";
+            const std::string name=second ? "Next batch QA" : std::string{labels[edition]}+(fixed?" Fixed":" Original")+" QA";
+            std::string response=std::string(edition?"TDS7":"TDS8")+(second?"\t0\n21":"\t1\n1")+"\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
+                name+"\t1,234\t"+(edition?"":"arcade\t")+"Difficulty "+levels[edition]+" · Scoring fixes "+(fixed?"on":"off");
+            if (!second) {
+                for (int place=2;place<=20;++place) {
+                    response += "\n"+std::to_string(place)+"\t1\t0\t3\t0123456789abcdef0123456789abcd"+
+                        char('0'+place/10)+char('0'+place%10)+"\tPilot "+std::to_string(place)+"\t"+std::to_string(1100-place*21)+"\t"+
+                        (edition?"":"saturn\t")+"Difficulty 5";
+                }
+            }
+            response += "\n200";
             const char* params[]={fixture_program,"--mock-native-http",response.c_str(),nullptr};
             return SDL_CreateProcess(params,true);
         }
@@ -258,7 +267,7 @@ int main(int argc,char** argv) {
     }
     auto wait=[&]{for(int i=0;i<3;++i)frame();};
     const auto child_combo=[](std::string_view label) {
-        for (const auto* name : {"##output-resolution","##game-window-size","##recording","Edition","Settings","Difficulty"})
+        for (const auto* name : {"##rank-position","##extend-position","##fps-position","##credits-position","##p2-position","##output-resolution","##game-window-size","##recording","Edition","Settings","Difficulty"})
             if (label==name) return true;
         return false;
     };
@@ -268,8 +277,8 @@ int main(int argc,char** argv) {
             auto id=ImHashStr(s.c_str(),0,main->ID);
             if(boxes.count(id)) byname[s].push_back(id);
         }
-        if(!byname.count(s) && child_combo(s))
-            for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
+        if(!byname.count(s) && (child_combo(s) || s=="設定" || s=="難易度"))
+            for(auto* w:GImGui->Windows) if(w->Active && (std::string_view(w->Name).find("/content")!=std::string_view::npos || (w->Flags&ImGuiWindowFlags_Popup))) {
                 auto id=ImHashStr(s.c_str(),0,w->ID); if(boxes.count(id)) byname[s].push_back(id);
             }
         if(!byname.count(s) || byname.at(s).size()<=index) {std::cerr<<"Missing ["<<s<<"] ("<<index<<"); visible:"; for(const auto& item:byname) std::cerr<<" "<<item.first; std::cerr<<"\n"; throw std::runtime_error("Control not found");}
@@ -346,6 +355,42 @@ int main(int argc,char** argv) {
     auto content_window=[]() -> ImGuiWindow* {
         for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) return w;
         return nullptr;
+    };
+    const auto scroll_to=[&](const char* label) {
+        auto reachable=[&] {
+            return (byname.count(label) || (child_combo(label) && boxes.count(ImHashStr(label,0,content_window()->ID)))) && content_window()->InnerRect.Contains(target(label,0));
+        };
+        if (!reachable()) {
+            ImGui::SetScrollY(content_window(),0);
+            wait();
+        }
+        for (int i=0; !reachable() && i<30; ++i) {
+            const auto centre=content_window()->InnerRect.GetCenter();
+            frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,-1.f);});
+            wait();
+        }
+        if(!reachable()) {
+            std::cerr<<"Launcher control not reachable: "<<label<<"; controls:";
+            for (const auto& entry : byname) std::cerr<<" "<<entry.first;
+            std::cerr<<"\n";
+        }
+        req(reachable(), "Launcher controls remain reachable by scrolling");
+    };
+
+    auto pick_position=[&](const char* field, const char* value) {
+        scroll_to(field); click(field);
+        auto* popup=GImGui->OpenPopupStack.back().Window;
+        const auto point=boxes.at(popup->GetID(value)).GetCenter();
+        auto move=[&]{io.AddMousePosEvent(point.x,point.y);};
+        frame(move); frame([&]{move();io.AddMouseButtonEvent(0,true);});
+        frame([&]{move();io.AddMouseButtonEvent(0,false);});wait();
+    };
+    auto slot_blocked=[&](const char* field, const char* value) {
+        scroll_to(field); click(field);
+        auto* popup=GImGui->OpenPopupStack.back().Window;
+        const bool blocked=item_flags.at(popup->GetID(value)) & ImGuiItemFlags_Disabled;
+        press(ImGuiKey_Escape);
+        return blocked;
     };
     auto fixture_existing_pilot=[&](setup::Wizard& profile,const char* name) {
         const std::string code="ABCD2345";
@@ -490,6 +535,33 @@ int main(int argc,char** argv) {
     const auto logged_text=[&] {
         log_controls=true;frame();log_controls=false;return drawn_text;
     };
+    if (SDL_getenv("TERRA_LAUNCHER_TABS_ONLY")) {
+        using namespace setup;
+        for (bool jp : {false,true}) {
+            Wizard view(window,make_profile(jp?"tabs-ja":"tabs-en"));
+            view.has_arcade=view.has_saturn=true;
+            setup_fixture(view,jp);
+            permit_fake_boards=true;
+            const std::pair<Page,const char*> pages[] = {
+                {Page::Ready,"play"},{Page::GameSettings,"game"},{Page::Controls,"controls"},
+                {Page::Graphics,"graphics"},{Page::Sound,"sound"},{Page::Hud,"hud"},{Page::Replays,"replays"},
+                {Page::Leaderboards,"leaderboards"},{Page::Files,"files"}};
+            for (const auto& [page,name] : pages) {
+                view.show_page(page);
+                if (view.board_request.valid()) view.board_request.wait();
+                wait();
+                std::string filename = std::string{name}+(jp?"-ja":"-en");
+                screenshot(filename.c_str());
+                auto* panel=content_window();
+                req(view.page==page && panel && panel->Size.y>0 && panel->ScrollMax.x==0,
+                    "Each tab fits the available width");
+            }
+            permit_fake_boards=false;
+            shown=&wizard;wait();
+        }
+        std::cout<<"PASS all nine launcher tabs at this viewport in English and Japanese.\n";
+        return 0;
+    }
     auto verify_settings_reset=[&] {
         using namespace setup;
         const auto read=[](const fs::path& path) {
@@ -683,6 +755,7 @@ int main(int argc,char** argv) {
             if (jp) {
                 Preferences old(ini);
                 old.set("game", "no_slowdown", "true");
+                old.set("game", "enhanced_bonus_cap", "false");
                 old.save();
             }
             Wizard profile(window, paths);
@@ -692,8 +765,8 @@ int main(int argc,char** argv) {
             req(!byname.count("1"), "Play leaves difficulty to Game");
             click(jp ? "ゲーム" : "Game");
             req(profile.page == Page::GameSettings && byname.count("1"), "Game has the difficulty controls");
-            req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
-                "Game no longer shows the launcher slowdown setting");
+            req(logged_text().find(jp ? "処理落ち" : "Slowdown") != std::string::npos,
+                "Game shows the shared Slowdown selector");
             auto level_saved = [&](const char* key) { return Preferences(ini).get("game", key, ""); };
             req(level_saved("arcade_difficulty").empty() && level_saved("saturn_difficulty").empty(),
                 "Opening Game preserves both native difficulty defaults");
@@ -716,35 +789,39 @@ int main(int argc,char** argv) {
             click("##quick-edition"); click(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)");
             req(profile.page == Page::GameSettings && byname.count("1"), "Game follows the selected edition");
             screenshot(jp ? "difficulty-game-ja" : "difficulty-game-en");
-            click(jp ? "プレイ" : "Play");
-            req(!byname.count("1"), "Play has no duplicate difficulty controls");
-            if (difficulty_only) { shown = &wizard; wait(); continue; }
-            const auto rows = logged_text();
             const auto* original = jp ? "オリジナル" : "Original";
             const auto* none = jp ? "なし" : "None";
+            const auto* fixed = jp ? "修正版" : "Fixed";
             const auto* launch = jp ? "Terra Diver を起動（アーケード版）" : "Launch Terra Diver (Arcade)";
-            const std::string slowdown_control = std::string(original)+"##slowdown";
-            const auto scoring_original = target(original,0), slowdown_original = target(slowdown_control,0);
-            screenshot(jp ? "play-options-ja" : "play-options-en");
-            req(target(jp ? "アーケード版（ST-V）" : "Arcade (ST-V)",0).y < slowdown_original.y &&
-                slowdown_original.y == scoring_original.y && target(none,0).x < scoring_original.x &&
-                scoring_original.y < target(launch,0).y && slowdown_original.y == target(none,0).y,
-                "Slowdown and bomb scoring share a row between edition and launch");
-            req(boxes.at(byname.at(original)[0]).GetHeight() == boxes.at(byname.at(slowdown_control)[0]).GetHeight(),
-                "Slowdown and scoring controls use identical button heights");
-            req(rows.find(jp ? "処理落ち" : "Slowdown") != std::string::npos &&
-                rows.find(jp ? "オリジナル" : "Original") != std::string::npos &&
-                rows.find(jp ? "なし" : "None") != std::string::npos &&
-                rows.find("Prevent arcade slowdown") == std::string::npos, "Slowdown menu copy");
             auto saved = [&] { return Preferences(ini).get("game", "prevent_arcade_slowdown", ""); };
-            req(saved().empty(), "Opening Play does not write the setting");
-            click(jp ? "なし" : "None");
-            req(saved() == (jp ? "" : "true"), "None persists only if not already selected by legacy settings");
-            click(slowdown_control);
-            req(saved() == "false", "Original persists as the existing explicit false");
-            req(Preferences(ini).get("game", "scoring_fixes", "").empty(),
-                "The second Original button cannot change bomb scoring");
+            req(saved().empty(), "Opening Game preserves the existing speed preference");
+            click(none);
+            req(saved() == (jp ? "" : "true"), "None honors legacy preferences");
+            click(original);
+            req(saved() == "false", "Original persists the existing speed setting");
+            req(Preferences(ini).get("game", "scoring_fixes", "").empty(), "Speed does not change scoring");
             if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
+            click(jp ? "プレイ" : "Play");
+            req(!byname.count("1") && !byname.count(none), "Play has no duplicate difficulty or slowdown");
+            if (difficulty_only) { shown = &wizard; wait(); continue; }
+            const char* explanation = jp ? "ボムボーナス" : "skipped bomb bonuses";
+            const auto control = boxes.at(byname.at(original).front());
+            auto dwell = [&](ImVec2 point) {
+                log_controls=true;
+                for(int i=0;i<9;++i) frame([&]{io.AddMousePosEvent(point.x,point.y);});
+                log_controls=false;
+                return drawn_text;
+            };
+            req(dwell({3,3}).find(explanation)==std::string::npos, "Scoring help starts hidden");
+            for (auto pos : {control.GetCenter(), target(fixed,0), ImVec2(control.Min.x+8,control.Min.y-ImGui::GetTextLineHeight()/2-4)}) {
+                const auto text = dwell(pos);
+                req(text.find(explanation)!=std::string::npos, "Scoring label and both choices show hover help");
+                if (jp) req(text.find("以前の個別設定")!=std::string::npos,"Mixed legacy settings explained on hover");
+            }
+            req(dwell(target(launch,0)).find(explanation)==std::string::npos,"Moving away dismisses scoring help");
+            click(fixed);
+            req(Preferences(ini).get("game","scoring_fixes","")=="true","Scoring still saves its own choice");
+            screenshot(jp ? "play-options-ja" : "play-options-en");
 
             if (jp) req(profile.save_score_choice(false, "WWWWWWWWWWWWWWWWWWWW"), "Set a maximum-width pilot name");
             wait();
@@ -783,54 +860,19 @@ int main(int argc,char** argv) {
             wait();
             req(profile.credits_position==Position::BottomCenter &&
                 profile.player2_prompt_position==Position::TopRight,"Launcher exact native layout defaults");
-            const char* position=jp?"位置":"Position";
-            auto button=[&](const char* group,int i,const char* label,int fraction) {
-                for(auto* w:GImGui->Windows) if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos) {
-                    auto hash=ImHashStr(group,0,w->ID);
-                    hash=ImHashStr(position,0,hash);
-                    hash=ImHashData(&i,sizeof i,hash);
-                    hash=ImHashStr(label,0,hash);
-                    ImGui::SetScrollY(w,w->ScrollMax.y*fraction/10.f);
-                    wait();
-                    if (boxes.count(hash)) {
-                        const auto rect=boxes.at(hash);
-                        if(rect.Min.y>=w->ClipRect.Min.y && rect.Max.y<=w->ClipRect.Max.y) return hash;
-                    }
-                }
-                return ImGuiID{};
-            };
-            auto seek=[&](const char* group,int i,const char* label) {
-                for (int fraction=0; fraction<=10; ++fraction)
-                    if(auto id=button(group,i,label,fraction)) return id;
-                throw std::runtime_error("Scrolled stock-HUD button not found");
-            };
-            auto click_id=[&](ImGuiID id) {
-                ImGuiWindow* selected=nullptr;
-                const auto target=boxes.at(id);
-                for(auto* w:GImGui->Windows)
-                    if(w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos &&
-                       target.Min.y>=w->ClipRect.Min.y && target.Max.y<=w->ClipRect.Max.y) selected=w;
-                req(selected!=nullptr,"Visible stock-HUD focus scope");
-                ImGui::FocusWindow(selected);
-                auto relative=target;relative.Translate({-selected->Pos.x,-selected->Pos.y});
-                ImGui::SetNavID(id,ImGuiNavLayer_Main,selected->NavRootFocusScopeId,relative);
-                press(ImGuiKey_Enter);
-            };
+
             const char* off=jp?"オフ":"Off";
             const char* top_right=jp?"右上":"Top right";
             const char* center=jp?"下中央":"Bottom centre";
-            auto id=seek("credits-section",5,top_right);
-            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Stock prompt reserves Top right");
-            id=seek("fps-section",4,center);
-            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Stock Credits reserves Bottom centre");
-            click_id(seek("p2-prompt-section",1,off));
-            req(profile.player2_prompt_position==Position::Off,"Actual Player 2 control releases Top right");
-            click_id(seek("credits-section",5,top_right));
-            req(profile.credits_position==Position::TopRight,"Credits uses Top right after disabling prompt");
-            id=seek("p2-prompt-section",0,top_right);
-            req(item_flags.at(id)&ImGuiItemFlags_Disabled,"Prompt cannot overwrite moved Credits");
-            click_id(seek("fps-section",4,center));
-            req(profile.fps_position==Position::BottomCenter,"FPS can use vacated middle slot");
+            req(slot_blocked("##credits-position",top_right),"Stock prompt reserves Top right");
+            req(slot_blocked("##fps-position",center),"Credits reserves Bottom centre");
+            pick_position("##p2-position",off);
+            req(profile.player2_prompt_position==Position::Off,"Player 2 toggle releases Top right");
+            pick_position("##credits-position",top_right);
+            req(profile.credits_position==Position::TopRight,"Credits uses the vacated corner");
+            req(slot_blocked("##p2-position",top_right),"Prompt cannot overwrite moved Credits");
+            pick_position("##fps-position",center);
+            req(profile.fps_position==Position::BottomCenter,"FPS uses the vacated centre");
             click(jp?"プレイ":"Play");
             Preferences saved(ini);
             req(saved.get("display",terra_hud::credits_key,"")=="top-right" &&
@@ -859,9 +901,9 @@ int main(int argc,char** argv) {
         const auto saved = [&] { return Preferences(ini).get("display",terra_fps::key,""); };
         req(logged_text().find("FPS counter")!=std::string::npos && exact(Position::Off) && saved().empty(),
             "Real launcher HUD starts with an unpersisted Off counter");
-        req(disabled("Bottom left",2) && disabled("Bottom right",2),"FPS cannot take Rank or Extend positions");
-        click("Top centre",2);
-        req(exact(Position::TopCenter) && disabled("Top centre",0) && disabled("Top centre",1),
+        req(slot_blocked("##fps-position","Bottom left") && slot_blocked("##fps-position","Bottom right"),"FPS cannot take Rank or Extend positions");
+        pick_position("##fps-position","Top centre");
+        req(exact(Position::TopCenter) && slot_blocked("##rank-position","Top centre") && slot_blocked("##extend-position","Top centre"),
             "Rank and Next Extend cannot move into the now active FPS position");
         click("Play");
         req(saved()=="top-center","Leaving the HUD saves the selected FPS position alongside other slots");
@@ -876,9 +918,9 @@ int main(int argc,char** argv) {
         setup_fixture(conflicting,false);
         conflicting.show_page(Page::Hud);
         wait();
-        req(logged_text().find("FPS counter is hidden")!=std::string::npos && saved()=="bottom-left",
+        req(logged_text().find("Hidden · position in use")!=std::string::npos && saved()=="bottom-left",
             "Conflicting imported choice is visibly hidden without rewriting its setting");
-        click("Top centre",2);click("Play");
+        pick_position("##fps-position","Top centre");click("Play");
         req(saved()=="top-center","A previously hidden imported FPS choice can be repaired explicitly");
         shown=&wizard;
         std::cout<<"PASS actual launcher FPS placement, reciprocal conflicts, saved choices and imported collision.\n";
@@ -896,31 +938,32 @@ int main(int argc,char** argv) {
                 if (w->Active && std::string_view(w->Name).find("/content") != std::string_view::npos)
                     ImGui::SetScrollY(w, w->ScrollMax.y);
             wait();
-            const char* on = jp ? "オン" : "On";
-            const char* off = jp ? "オフ" : "Off";
+            const char* base=jp ? "敵の基本点" : "Enemy base points";
+            const char* award=jp ? "撃破時の獲得点" : "Points earned on defeat";
+            const char* bomb=jp ? "ボムの得点を表示" : "Show bomb points";
             auto read = [&](const char* key){
                 return Preferences(paths.home / "settings.ini").get("display", key, "false");
             };
             const auto rows = logged_text();
-            req(rows.find(jp ? "得点表示" : "Point Display") != std::string::npos,
-                "Point Display is a separate HUD section");
+            req(rows.find(jp ? "プレイ中の表示" : "Gameplay overlays") != std::string::npos,
+                "Point displays are grouped with gameplay overlays");
             req(rows.find(jp ? "ボムの得点を表示" : "Show bomb points") != std::string::npos &&
                 rows.find(jp ? "アイテムの得点" : "Pickup points") == std::string::npos,
                 "The launcher labels the inherited toggle as bomb-only");
             req(read("hitboxes") == "false" && read("show_enemy_base_points") == "false" &&
                 read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false",
                 "All point controls and hitboxes default off");
-            click(on, 1);
+            scroll_to(base);click(base);
             req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "false",
                 "Base shows independently");
-            click(on, 2);
+            scroll_to(award);click(award);
             req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "true" &&
                 read("hitboxes") == "false", "Awards show independently of hitboxes");
-            click(on, 3);
+            scroll_to(bomb);click(bomb);
             req(read("show_pickup_points") == "true" && read("show_enemy_base_points") == "true" &&
                 read("show_enemy_awarded_points") == "true" && read("hitboxes") == "false",
                 "Bomb valuation uses its own durable setting");
-            click(off, 3); // Rank Off, Next Extend Off, Hitboxes Off, then Base Off.
+            scroll_to(base);click(base);
             req(read("show_enemy_base_points") == "false" && read("show_enemy_awarded_points") == "true",
                 "Changing base cannot change the awards choice");
             req(read("show_pickup_points") == "true", "Changing base cannot change bomb display");
@@ -961,18 +1004,15 @@ int main(int argc,char** argv) {
                 "An existing recording can still play, export and share");
             ImGui::SetScrollY(content_window(),0.f);wait();
             const auto first=focus_in("Record Arcade",content_window());
-            press(ImGuiKey_GamepadDpadDown);
+            press(ImGuiKey_GamepadDpadRight);
             req(GImGui->NavId!=first && GImGui->NavId==byname.at("Record Saturn").front(),
                 "Controller travels directly between the two record actions");
             // Keyboard navigation starts on real controls without a ghost board action.
             focus_in("Record Arcade",content_window());press(ImGuiKey_Tab);
             req(GImGui->NavId==byname.at("Record Saturn").front(),"Tab goes to the visible next replay action");
             press(ImGuiKey_GamepadR1);
-            req(profile.page==Page::Leaderboards && byname.count("Full leaderboard"),
-                "Dedicated Leaderboards and its full online board still work");
-            click("Full leaderboard");
-            req(profile.page==Page::OnlineReplays && profile.return_page==Page::Leaderboards,
-                "Only the separate, existing Leaderboards route opens the online board");
+            req(profile.page==Page::Leaderboards && !byname.count("Full leaderboard"),
+                "Controller opens the single leaderboard directly");
             shown=&wizard;wait();
         }
         std::cout<<"PASS Replays record/library, no duplicate focus target, keyboard/controller and dedicated leaderboard.\n";
@@ -1085,7 +1125,7 @@ int main(int argc,char** argv) {
             Wizard profile(window,make_profile(jp?"pilot-cta-ja":"pilot-cta-en"));
             setup_fixture(profile,jp);
             auto settle_board=[&] {
-                if (profile.top_tens[1].request.valid()) profile.top_tens[1].request.wait();
+                if (profile.board_request.valid()) profile.board_request.wait();
                 wait();
             };
             auto badge=[&](const char* name) {
@@ -1095,9 +1135,8 @@ int main(int argc,char** argv) {
             profile.show_page(Page::Leaderboards);settle_board();
             auto id=byname.at(start).front();
             auto rect=badge(start);
-            auto full=badge("Full leaderboard");
             req(!profile.pilot_linked() && !byname.count(settings) && green(rect) &&
-                rect.Max.x<=content_window()->InnerRect.Max.x && rect.Min.x>full.Max.x,
+                rect.Max.x<=content_window()->InnerRect.Max.x && rect.Max.x>content_window()->InnerRect.Max.x-24,
                 "Unlinked Leaderboards shows the right-aligned localized primary setup action");
             req(profile.save_score_choice(false,"Existing Local"),"Fixture retains a previously saved local name");
             wait();
@@ -1126,27 +1165,10 @@ int main(int argc,char** argv) {
     };
     if (SDL_getenv("TERRA_PILOT_LINK_BUTTON_ONLY")) { verify_pilot_cta(); return 0; }
     const bool badge_test = SDL_getenv("TERRA_FILE_BADGES_ONLY") != nullptr;
-    const bool score_defaults_test = SDL_getenv("TERRA_SCORING_DEFAULTS_ONLY");
+    const bool board_only = SDL_getenv("TERRA_LEADERBOARD_ONLY");
+    const bool score_defaults_test = SDL_getenv("TERRA_SCORING_DEFAULTS_ONLY") || board_only;
     if (!badge_test && !score_defaults_test) verify_update_prompt();
     if (SDL_getenv("TERRA_UPDATE_MODAL_ONLY")) return 0;
-    const auto scroll_to=[&](const char* label) {
-        auto reachable=[&] {
-            return (byname.count(label) || (child_combo(label) && boxes.count(ImHashStr(label,0,content_window()->ID)))) && content_window()->InnerRect.Contains(target(label,0));
-        };
-        for (int i=0; !reachable() && i<12; ++i) {
-            const auto region=content_window()->InnerRect;
-            const auto centre=region.GetCenter();
-            const float step=byname.count(label) && target(label,0).y<region.Min.y ? 1.f : -1.f;
-            frame([&]{io.AddMousePosEvent(centre.x,centre.y);io.AddMouseWheelEvent(0,step);});
-            wait();
-        }
-        if(!reachable()) {
-            std::cerr<<"Pilot control not reachable: "<<label<<"; controls:";
-            for (const auto& entry : byname) std::cerr<<" "<<entry.first;
-            std::cerr<<"\n";
-        }
-        req(reachable(), "Compact Pilot controls remain reachably scrollable");
-    };
     const auto type_pilot=[&](const char* value) {
         auto* content=content_window();
         req(content!=nullptr,"Pilot form has a content window");
@@ -1246,14 +1268,16 @@ int main(int argc,char** argv) {
             req(profile.launcher_japanese!=jp && clear_help(away()),"Changing the interface language cannot leave the old help in place");
             click("##launcher-language");click(jp?"日本語":"English");
 
-            click(jp?"ランキング":"Leaderboards");click("Full leaderboard");
-            for(const char* label : {"Edition","Settings","Difficulty"}) {
-                scroll_to(label);
+            click(jp?"ランキング":"Leaderboards");
+            if (profile.board_request.valid()) profile.board_request.wait();
+            wait();
+            click(jp?"フィルター###score-filters":"Filters###score-filters");
+            for(const char* label : {jp?"設定":"Settings", jp?"難易度":"Difficulty"}) {
                 click(label);
                 req(open_popup() && clear_help(dwell()),"Leaderboard selectors have no background tooltip");
                 press(ImGuiKey_Escape);
-                req(!open_popup() && clear_help(dwell()),"Leaderboard selectors safely release popup focus");
             }
+            press(ImGuiKey_Escape);
             const auto sample=profile.files.home/"replays"/"tooltip"/"tooltip.tdr";
             fs::create_directories(sample.parent_path());
             terra_replay::Tape tape;tape.fields=60;terra_replay::write(sample,tape);
@@ -1842,34 +1866,18 @@ int main(int argc,char** argv) {
             wizard.launcher_japanese=jp;
             wizard.show_page(setup::Page::Hud);
             wait();
-            const char* left=jp ? "左下" : "Bottom left";
-            const char* right=jp ? "右下" : "Bottom right";
-            const char* top=jp ? "上中央" : "Top centre";
-            const char* visible=jp ? "オン" : "On";
-            if (!compact)
-                req(target(left,0).y < target(left,1).y && target(top,0).y < target(top,1).y,
-                    "Rank and Next Extend are separate groups");
-            req(!byname.count("Boss Health") && !byname.count("ボスの体力"),"No placeholder boss health control");
-            if (compact) {
-                ImGuiWindow* content=nullptr;
-                for (auto* w : GImGui->Windows)
-                    if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
-                        content=w;
-                req(content && content->ScrollMax.y>0,"Compact HUD only scrolls its content");
-                auto pt=content->InnerRect.GetCenter();
-                auto scroll=[&]{frame([&]{io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1);});};
-                scroll();scroll();wait();
-                req(byname.count(top)&&byname.count(left),"Compact scroll reaches positioning controls");
-                for(int i=0;i<5;++i) scroll();
-                wait();
-                req(target(visible,0).y < content->InnerRect.Max.y,"Compact scroll reaches Hitboxes");
-            } else {
-                req(target(visible,0).y > target(right,1).y, "Hitboxes is a separate third group");
-            }
+            const char* visible=jp ? "当たり判定を表示" : "Show hitboxes";
+            scroll_to("##rank-position");
+            const auto rank_y=target("##rank-position",0).y;
+            req(target("##extend-position",0).y>rank_y,"Position selectors have distinct rows");
+            req(!byname.count("Boss Health") && !byname.count("ボスの体力"),"HUD contains working controls");
+            scroll_to(visible);
+            req(content_window()->InnerRect.Contains(target(visible,0)),"Hitboxes is reachable in the content area");
             screenshot(jp ? "grouped-hud-ja" : "grouped-hud-en");
             if (!compact) {
                 const auto hits=jp ? "攻撃やダメージの当たり判定を表示します。" : "Show attack and damage areas.";
                 auto hover_tip=[&](const char* label,int index,const char* expected) {
+                    scroll_to(label);
                     const auto pos=target(label,index);
                     log_controls=true;
                     for(int i=0;i<8;++i) frame([&]{io.AddMousePosEvent(pos.x,pos.y);});
@@ -1881,9 +1889,10 @@ int main(int argc,char** argv) {
                 hover_tip(visible,0,hits);
                 hover_tip(jp ? "数値" : "Number",0,jp ? "ランクを数値、グラフ、または両方" : "Shows Rank as a number");
                 hover_tip(jp ? "実数" : "Absolute",0,jp ? "実数は0〜255、割合は0〜100" : "Absolute shows 0–255");
-                hover_tip(left,0,jp ? "ゲーム画面の中でランクの位置" : "Place Rank inside the game picture");
-                hover_tip(top,1,jp ? "次のエクステンドに必要な得点" : "Shows the score needed for the next extra life");
+                hover_tip("##rank-position",0,jp ? "ゲーム画面の中でランクの位置" : "Place Rank inside the game picture");
+                hover_tip("##extend-position",0,jp ? "次のエクステンドに必要な得点" : "Shows the score needed for the next extra life");
                 hover_tip(jp ? "塗りつぶし" : "Filled",0,jp ? "細い線、太い線、半透明" : "Choose thin lines, thick outlines");
+                scroll_to(jp ? "数値" : "Number");
                 const auto id=byname.at(jp ? "数値" : "Number").front();
                 ImGuiWindow* content=nullptr;
                 for (auto* w : GImGui->Windows)
@@ -2029,9 +2038,6 @@ int main(int argc,char** argv) {
         using namespace setup;
         for (bool jp : {false,true}) {
             const char* fixed=jp?"修正版":"Fixed";
-            const char* original=jp?"オリジナル":"Original";
-            const char* label=jp?"ボムの得点バグ":"Bomb scoring bugs";
-            const char* help=jp?"ルールの説明":"About the rules";
             Wizard profile(window,make_profile(jp?"board-ja":"board-en"));
             const auto profile_settings=profile.files.home/"settings.ini";
             const std::string original_setting="[game]\nscoring_fixes = false\n";
@@ -2061,48 +2067,43 @@ int main(int argc,char** argv) {
                 throw std::runtime_error(std::string{"Score control clipped: "}+control);
             };
             auto score_action=[&](const char* control) { reveal(control); click(control); };
-            auto assert_controls=[&] {
-                const auto report=logged_text();
-                req(report.find(label)!=std::string::npos,"Exact localized bomb-bug filter heading");
-                for (const char* name : {original,fixed,help}) {
-                    reveal(name);
-                    const auto& rect=boxes.at(byname.at(name).front());
-                    req(rect.Max.x<=content_window()->InnerRect.Max.x,"No horizontally clipped board filter control");
-                }
-            };
             const unsigned requests=board_queries[0][0].load();
             click(jp?"ランキング":"Leaderboards");
             wait_row("All Original QA");
-            req(board_queries[0][0]>requests && profile.top_scoring_fixes[0]==0,"Fresh All editions Top 10 fetches Original");
-            assert_controls();
+            req(!byname.count("Full leaderboard") && board_queries[0][0]>requests, "Tab opens page one directly");
+            const auto* watch = jp?"再生":"Watch";
+            wait();
+            const auto pos=target(watch,0);
+            frame([&]{io.AddMousePosEvent(2,2);});wait();
+            req(logged_text().find("Scoring fixes off")==std::string::npos,"Run settings stay out of ordinary rows");
             screenshot(jp?"leaderboards-top-ja":"leaderboards-top-en");
-            score_action(fixed);wait_row("All Fixed QA");
-            score_action("Arcade");wait_row("Arcade Original QA");
-            score_action(fixed);wait_row("Arcade Fixed QA");
-            score_action("Saturn");wait_row("Saturn Original QA");
-            score_action(fixed);wait_row("Saturn Fixed QA");
-            score_action("All editions");wait_row("All Fixed QA");
-            req(profile.top_scoring_fixes[0]==1 && profile.top_scoring_fixes[1]==1 && profile.top_scoring_fixes[2]==1,
-                "Top 10 remembers explicit Fixed per edition");
-            score_action("Full leaderboard");wait_row("All Original QA");
-            req(profile.board_scoring_fixes[0]==0,"Full leaderboard independently starts Original");
-            assert_controls();
-            screenshot(jp?"leaderboards-full-ja":"leaderboards-full-en");
-            score_action(fixed);wait_row("All Fixed QA");
-            auto pick_edition=[&](const char* name) {
-                ImGui::SetScrollY(content_window(),0.f);wait();
-                const auto id=ImHashStr("Edition",0,content_window()->ID);
-                if (!byname.count("Edition") && boxes.count(id)) byname["Edition"]={id};
-                target("Edition",0);
-                click("Edition");
-                click(name);
+            frame([&]{io.AddMousePosEvent(pos.x,pos.y);});wait();
+            const auto row_text=logged_text();
+            req(row_text.find("Scoring fixes off")!=std::string::npos,"Hover reveals this run's settings");
+            frame([&]{io.AddMousePosEvent(content_window()->InnerRect.Min.x+85,pos.y);});wait();
+            req(logged_text().find("Scoring fixes off")!=std::string::npos,"Pilot name opens the same run details");
+            frame([&]{io.AddMousePosEvent(2,2);});wait();
+            auto select_fixed=[&] {
+                ImGui::SetScrollY(content_window(),0);wait();
+                click(jp?"フィルター###score-filters":"Filters###score-filters");
+                click(fixed);
+                press(ImGuiKey_Escape);
             };
-            pick_edition("Saturn");wait_row("Saturn Original QA");
-            pick_edition("Arcade");wait_row("Arcade Original QA");
-            pick_edition("All editions");wait_row("All Fixed QA");
-            req(profile.board_scoring_fixes[0]==1 && profile.board_scoring_fixes[1]==0 &&
-                profile.board_scoring_fixes[2]==0 && profile.top_scoring_fixes[2]==1,
-                "Each full board starts Original without modifying explicit Top 10");
+            const auto fetched=board_queries[0][0].load();
+            score_action(jp?"次へ":"Next");wait_row("Pilot 11");
+            req(profile.board_page==2 && board_queries[0][0]==fetched, "Ten more local results need no refetch");
+            score_action(jp?"次へ":"Next");wait_row("Next batch QA");
+            req(profile.board_page==3 && !profile.online_board->more,"The final batch has no Next action");
+            score_action(jp?"前へ":"Previous");wait_row("Pilot 11");
+            score_action(jp?"前へ":"Previous");wait_row("All Original QA");
+            score_action(jp?"次へ":"Next");wait_row("Pilot 11");
+            select_fixed();wait_row("All Fixed QA");
+            req(profile.board_page==1,"Changing scoring on page two returns to page one");
+            score_action(jp?"アーケード":"Arcade");wait_row("Arcade Original QA");select_fixed();wait_row("Arcade Fixed QA");
+            score_action(jp?"サターン":"Saturn");wait_row("Saturn Original QA");select_fixed();wait_row("Saturn Fixed QA");
+            score_action(jp?"全バージョン":"All editions");wait_row("All Fixed QA");
+            req(profile.board_scoring_fixes[0] && profile.board_scoring_fixes[1] && profile.board_scoring_fixes[2],
+                "Each edition remembers its scoring filter");
             for (int ed=0; ed<3; ++ed) for (int fix=0; fix<2; ++fix)
                 req(board_queries[ed][fix]>0,"All categories retain the canonical leaderboard routes");
             std::ifstream saved(profile_settings);
@@ -2111,9 +2112,10 @@ int main(int argc,char** argv) {
             permit_fake_boards=false;
             shown=&wizard;wait();
         }
-        std::cout<<"PASS EN/JA All editions, Arcade and Saturn Original defaults, explicit Fixed, mocked routes/rows and untouched game settings.\n";
+        std::cout<<"PASS EN/JA row hover, ten scores per page, forward/back across server batches, filters and saved settings.\n";
     };
     verify_board_categories();
+    if (board_only) return 0;
     if (score_defaults_test) {
         using namespace setup;
         // The launch uses SDL's inherited environment as well as a hidden fixture parent.
@@ -2179,7 +2181,7 @@ int main(int argc,char** argv) {
     auto verify_tab_order=[&] {
         // Keep a private unresolved request so tab activation makes no network call.
         std::promise<setup::ReplayBoard> offline_board;
-        wizard.top_tens[1].request=offline_board.get_future();
+        wizard.board_request=offline_board.get_future();
         for (bool japanese : {false,true}) {
             wizard.launcher_japanese=japanese;wait();
             const char* board=japanese ? "ランキング" : "Leaderboards";
@@ -2354,11 +2356,8 @@ int main(int argc,char** argv) {
         const auto& button=boxes.at(byname.at(launch).front());
         const auto title=drawn_text.find(wizard.launcher_japanese
             ? "ボムの得点バグ" : "Bomb scoring bugs");
-        const auto& speed = boxes.at(byname.at(wizard.launcher_japanese ? "オリジナル##slowdown" : "Original##slowdown").front());
-        req(title != std::string::npos && speed.Min.y == check.Min.y && speed.Max.x < check.Min.x,
-            "Both labelled toggles share a row");
-        req(byname.at(score).size()==1 && button.Min.y > check.Max.y,
-            "Launch follows the two toggles");
+        req(title != std::string::npos && byname.at(score).size()==1 && button.Min.y > check.Max.y,
+            "Play shows scoring above Launch");
     };
     auto pilot_caption=[&](const char* expected,const char* link) {
         log_controls=true;frame();log_controls=false;
@@ -2382,7 +2381,7 @@ int main(int argc,char** argv) {
         !wizard.pilot_link.valid() && transport_calls==before_link &&
         setup::fs::last_write_time(path/"settings.ini")==before_settings,
         "Change pilot opens the in-app Pilot area without browsing, network or settings writes");
-    click("Back");
+    scroll_to("Back");click("Back");
     scoring_above_launch("Original","Launch Terra Diver (Arcade)");
     req(scoring_selected("Original") && !scoring_selected("Fixed") &&
         setup::Preferences(path/"settings.ini").get("game","scoring_fixes","").empty(),
@@ -2407,23 +2406,23 @@ int main(int argc,char** argv) {
     click("Absolute");click("Play");click("HUD");
     req(wizard.rank_units==int(terra_rank::Units::Absolute),"Explicit Absolute survives re-entry");
     req(!byname.count("Wireframe"),"Style hidden while hitboxes off");
-    click("On");
+    scroll_to("Show hitboxes");click("Show hitboxes");
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes","")=="true","Hitboxes persists same host setting");
     click("Thick outline");
     req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="thick-outline","Thick style");
-    click("Filled");click("Off",2);
+    click("Filled");click("Show hitboxes");
     req(!byname.count("Filled"),"Disabled overlay hides style without erasing it");
-    click("On");req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="filled","Filled style retained");
+    click("Show hitboxes");req(setup::Preferences(path/"settings.ini").get("display","hitboxes_style","")=="filled","Filled style retained");
     using Extend = terra_extend::Position;
-    click("Bottom left",1);
+    req(slot_blocked("##extend-position","Bottom left"),"Occupied Rank position is disabled");
     req(wizard.next_extend_position==Extend::Off, "Next Extend cannot occupy Rank's bottom-left position");
-    click("Top centre",1);
+    pick_position("##extend-position","Top centre");
     req(wizard.next_extend_position==Extend::TopCenter, "Next Extend can occupy an unused slot");
-    click("Top centre",0);
+    req(slot_blocked("##rank-position","Top centre"),"Occupied Extend position is disabled");
     req(wizard.rank_location==terra_rank::BottomLeft, "Rank cannot move into Next Extend's position");
-    click("Off",0);click("Top centre",0);
+    scroll_to("Off");click("Off",0);req(slot_blocked("##rank-position","Top centre"),"Rank Off still respects occupied slots");
     req(wizard.rank_location==terra_rank::BottomLeft, "Stored Rank slot cannot claim active Next Extend");
-    click("Bottom right",0);
+    pick_position("##rank-position","Bottom right");
     click("Graph");
     press(ImGuiKey_GamepadDpadRight);press(ImGuiKey_GamepadFaceDown);
     req(wizard.rank==int(terra_rank::Display::Both),"Controller can re-enable Rank in a free position");
@@ -2460,15 +2459,15 @@ int main(int argc,char** argv) {
     req(setup::fs::last_write_time(settings)==stamp &&
         setup::Preferences(settings).get("display",terra_extend::position_key,"")=="bottom-right",
         "Opening a conflicting legacy profile does not rewrite it");
-    click("HUD");click("Off",1);click("Play");
+    click("HUD");pick_position("##extend-position","Off");click("Play");
     req(setup::Preferences(settings).get("display","next_extend","")=="false" &&
         setup::Preferences(settings).get("display",terra_extend::position_key,"")=="off",
         "Explicit Off resolves and saves the conflicting profile");
-    click("Graphics");click("Lottes Lite");click("Play");
+    click("Graphics");scroll_to("Lottes Lite");click("Lottes Lite");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-lite","Lite stable id");
-    click("Graphics");click("Lottes");click("Play");
+    click("Graphics");scroll_to("Lottes");click("Lottes");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="lottes-fast","Lottes stable id");
-    click("Graphics");click("Royale");click("Play");
+    click("Graphics");scroll_to("Royale");click("Royale");click("Play");
     req(setup::Preferences(path/"settings.ini").get("display","crt_filter","")=="royale","Royale stable id");
     click("Sega Saturn");
     req(byname.count("Launch Terra Diver (Saturn)")&&!byname.count("Launch Terra Diver (Arcade)"),"One active launch button");
