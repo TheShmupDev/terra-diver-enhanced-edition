@@ -20,7 +20,7 @@ def check(binary, media, arcade):
         os.mkfifo(fifo)
         settings = work / 'settings.ini'
         # Start from a non-default existing profile rather than writing a new game's defaults.
-        settings.write_text('[display]\nvsync = off\nrank_hud = number\nrank_hud_location = bottom-right\n'
+        settings.write_text('[display]\nvsync = off\nrank_hud = number\nrank_units = percentage\nrank_hud_location = bottom-right\n'
                             '[audio]\nvolume = 85\n')
         log = work / 'game.log'
         env = {**os.environ, 'SDL_VIDEO_DRIVER': 'dummy', 'SDL_AUDIO_DRIVER': 'dummy',
@@ -52,10 +52,12 @@ def check(binary, media, arcade):
                     if game.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError(log.read_text(errors='replace')[-1500:])
                     time.sleep(.05)
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, DOWN, DOWN, RIGHT)
+                press(ESC, *([DOWN] * 6), ENTER, DOWN, DOWN, DOWN, RIGHT)
                 assert display() == ('number', 'bottom-right', 'lottes-lite'), display()
                 press(RIGHT)
                 assert display()[2] == 'lottes-fast', display()
+                press(RIGHT)
+                assert display()[2] == 'pvm', display()
                 press(RIGHT)
                 assert display()[2] == 'royale', display()
                 press(RIGHT)

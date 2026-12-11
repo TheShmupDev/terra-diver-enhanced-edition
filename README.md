@@ -40,7 +40,7 @@ If the FPS counter turns red, your system isn’t keeping up with the game’s n
 
 1. Set **Graphics → TV filter → Off** and retry the same section.
 2. On Windows, try **Graphics → Renderer → OpenGL** and relaunch. Switch back to **Auto** if it doesn't help.
-3. For CRT, try **Lottes Lite** before **Lottes** or **Royale**. Direct3D 11 and OpenGL can run filters on the GPU on Windows; unsupported filters fall back to the CPU. NVIDIA Reflex can reduce input delay, but isn't a stutter fix.
+3. CRT filters run from lightest to heaviest on our Windows test system. Choose **Lottes Lite**, **Lottes**, **PVM** or **Royale**. PVM pairs crisp scanlines with a subtle RGB grille. Direct3D 11 and OpenGL can run filters on the GPU on Windows; unsupported filters fall back to the CPU. NVIDIA Reflex can reduce input delay, but isn't a stutter fix.
 4. On a 4K screen in Borderless or Fullscreen, try **Graphics → Fullscreen resolution → 1920x1080** if listed. **Native** is the default and fallback. This changes the game's rendering, not the monitor signal.
 
 [Website troubleshooting guide](https://shmupdev.com/games/terra-diver-enhanced-edition#troubleshooting) · [Report a problem on GitHub](https://github.com/TheShmupDev/terra-diver-enhanced-edition/issues/new)

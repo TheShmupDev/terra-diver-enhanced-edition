@@ -6,6 +6,7 @@
 #include <new>
 #include <string>
 #include "crt_royale_gl_data.h"
+#include "crt_filters.h"
 
 namespace crt {
 // Compatibility OpenGL (SDL desktop renderer). SDL owns both the context and
@@ -13,13 +14,15 @@ namespace crt {
 class OpenGlCrt {
 public:
     bool draw(SDL_Renderer* ren, const Uint32* pixels, int sw, int sh, int w, int h,
-              int x, const SDL_FRect& dest, bool dirty, bool lite = true, bool royale = false, int y = 0) {
+              int x, const SDL_FRect& dest, bool dirty, Mode filter, int y = 0) {
         const char* driver = SDL_GetRendererName(ren);
-        const unsigned mode = royale ? 4 : lite ? 1 : 2;
+        const bool royale = filter == Mode::Royale, lite = filter == Mode::LottesLite;
+        const bool pvm = filter == Mode::Pvm, full = filter == Mode::Lottes;
+        const unsigned mode = 1u << unsigned(filter);
         if (!driver || std::strcmp(driver, "opengl") || (failed_ & mode) || w <= 0 || h <= 0 ||
             sw <= 0 || sh <= 0) return false;
         const int taps = h < 3 * sh ? 8 * int(std::ceil(double(sh) / h)) : 1;
-        if ((!lite || royale) && taps > 32) return false;
+        if ((full || royale) && taps > 32) return false;
         const auto fail = [&] { failed_ |= mode; return false; };
         if (renderer_ && renderer_ != ren) return false;
         const bool output_changed = !out_ || w != width_ || h != height_;
@@ -44,8 +47,15 @@ public:
             context_ = current;
             const bool starting = output_changed || !program_ || sw != source_w_ || sh != source_h_ || rendered_mode_ != mode ||
                                   (royale && royale_.key!=std::array<int,6>{sw,sh,w,h,x,y});
-            if (!program_ && !init()) { failed_ = 7; return false; }
-            if (!lite && !royale && !full_program_) {
+            if (!program_ && !init()) { failed_ = ~0u; return false; }
+            if (pvm && !pvm_program_) {
+                pvm_program_ = link(pvm_fragment);
+                if (!pvm_program_) return fail();
+                pvm_dims_ = GetUniformLocation(pvm_program_, "dims");
+                pvm_phase_ = GetUniformLocation(pvm_program_, "phase");
+                if (pvm_dims_ < 0 || pvm_phase_ < 0) return fail();
+            }
+            if (full && !full_program_) {
                 if (!SDL_GL_ExtensionSupported("GL_ARB_texture_float")) return fail();
                 horizontal_program_ = link(full_horizontal);
                 full_program_ = link(full_vertical);
@@ -73,16 +83,16 @@ public:
             BindTexture(GL_TEXTURE_2D, source_);
             PixelStorei(GL_UNPACK_ALIGNMENT, 4); PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
             PixelStorei(GL_UNPACK_SKIP_PIXELS, 0); PixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-            if (sw != source_w_ || sh != source_h_ || source_raw_ != royale) {
-                TexImage2D(GL_TEXTURE_2D, 0, royale ? GL_RGBA8 : GL_SRGB8_ALPHA8, sw, sh, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+            if (sw != source_w_ || sh != source_h_ || source_raw_ != (royale || pvm)) {
+                TexImage2D(GL_TEXTURE_2D, 0, (royale || pvm) ? GL_RGBA8 : GL_SRGB8_ALPHA8, sw, sh, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
 
                 TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                source_raw_ = royale;
+                source_raw_ = royale || pvm;
             }
             if (starting) {
-                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, lite && !royale ? GL_LINEAR : GL_NEAREST);
-                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, lite && !royale ? GL_LINEAR : GL_NEAREST);
+                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, lite ? GL_LINEAR : GL_NEAREST);
+                TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, lite ? GL_LINEAR : GL_NEAREST);
             }
             TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, sw, sh, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
             Disable(GL_SCISSOR_TEST); Disable(GL_BLEND); Disable(GL_DEPTH_TEST); Disable(GL_STENCIL_TEST);
@@ -99,7 +109,7 @@ public:
                 FramebufferTexture2D(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT1_EXT,GL_TEXTURE_2D,0,0);
                 DrawBuffers(1,&final_attachment);
             } else {
-                if (!lite) {
+                if (full) {
                     if (w != horizontal_w_ || sh != horizontal_h_) {
                         BindTexture(GL_TEXTURE_2D, horizontal_);
                         TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, w, 2 * sh, 0, GL_RGBA, GL_FLOAT, nullptr);
@@ -107,7 +117,6 @@ public:
                         TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                         TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                         TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                    source_raw_ = royale;
                         horizontal_w_ = w; horizontal_h_ = sh;
                     }
                     FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, horizontal_, 0);
@@ -125,10 +134,10 @@ public:
                 ready = ready && CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
                 if (ready) {
                     Viewport(0, 0, w, h);
-                    UseProgram(lite ? program_ : full_program_);
-                    Uniform4f(lite ? dims_ : full_dims_, float(sw), float(sh), float(w), float(h));
-                    Uniform1f(lite ? phase_ : full_phase_, float((x % 3 + 3) % 3));
-                    if (!lite) Uniform1f(full_taps_, float(taps));
+                    UseProgram(pvm ? pvm_program_ : lite ? program_ : full_program_);
+                    Uniform4f(pvm ? pvm_dims_ : lite ? dims_ : full_dims_, float(sw), float(sh), float(w), float(h));
+                    Uniform1f(pvm ? pvm_phase_ : lite ? phase_ : full_phase_, float((x % 3 + 3) % 3));
+                    if (full) Uniform1f(full_taps_, float(taps));
                     triangle();
                 }
             }
@@ -152,6 +161,7 @@ public:
             if (horizontal_ && DeleteTextures) DeleteTextures(1, &horizontal_);
             if (fbo_ && DeleteFramebuffers) DeleteFramebuffers(1, &fbo_);
             if (program_ && DeleteProgram) DeleteProgram(program_);
+            if (pvm_program_ && DeleteProgram) DeleteProgram(pvm_program_);
             if (full_program_ && DeleteProgram) DeleteProgram(full_program_);
             if (horizontal_program_ && DeleteProgram) DeleteProgram(horizontal_program_);
             if (DeleteTextures) DeleteTextures(int(royale_.tex.size()), royale_.tex.data());
@@ -163,7 +173,7 @@ public:
         out_ = nullptr;
         program_ = source_ = fbo_ = output_ = 0;
         width_ = height_ = source_w_ = source_h_ = 0;
-        full_program_ = horizontal_program_ = horizontal_ = 0;
+        pvm_program_ = full_program_ = horizontal_program_ = horizontal_ = 0;
         horizontal_w_ = horizontal_h_ = 0;
         failed_ = rendered_mode_ = 0;
         source_raw_ = false;
@@ -198,6 +208,7 @@ void main() {
     gl_FragColor = vec4(mix(12.92*c, 1.055*pow(c, vec3(1./2.4))-.055, step(vec3(.0031308),c)), 1.);
 }
 )GLSL";
+#include "crt_pvm_gl.inc"
 #include "crt_lottes_gl_shader.inc"
 #include "crt_royale_gl.inc"
     void triangle() {
@@ -281,6 +292,8 @@ void main() {
     GLenum target_ = 0;
     GLint dims_ = -1, phase_ = -1;
     int width_ = 0, height_ = 0, source_w_ = 0, source_h_ = 0, x_ = 0, y_ = 0;
+    GLuint pvm_program_ = 0;
+    GLint pvm_dims_ = -1, pvm_phase_ = -1;
     GLuint full_program_ = 0, horizontal_program_ = 0, horizontal_ = 0;
     GLint horizontal_dims_ = -1, full_dims_ = -1, full_phase_ = -1, full_taps_ = -1;
     int horizontal_w_ = 0, horizontal_h_ = 0;

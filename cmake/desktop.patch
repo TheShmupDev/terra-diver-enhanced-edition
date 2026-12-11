@@ -29,7 +29,7 @@
 +preview_sprites = true
 +; tv fits 4:3, integer-4x3 uses whole scanline heights at 4:3, integer uses square pixels.
 +picture_scale = tv
-+; Gameplay CRT filter: off, lottes-fast, royale.
++; Gameplay CRT filter: off, lottes-lite, lottes-fast, pvm, royale.
 +crt_filter = off
  fullscreen = false
 +; Fullscreen uses the desktop unless an exclusive display mode is requested.
@@ -43,7 +43,7 @@
  // The values a word may take, by key.
 -static const struct { const char* key; const char* values[3]; } kChoices[] = {
 +static const struct { const char* key; const char* values[4]; } kChoices[] = {
-+    {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite"}},
++    {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite", "pvm"}},
 +    {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},
 +    {"language", {"japanese", "raizing", "english"}},
 +    {"rank_hud_location", {"bottom-left", "bottom-right", "top-center"}},

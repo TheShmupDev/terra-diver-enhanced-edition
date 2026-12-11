@@ -1,6 +1,6 @@
 // Windows CMake target terra_check_lottes_gpu: offscreen hardware comparison
 // by default, or pass "warp" to use the software D3D11 device. Pass "lite"
-// for the independent single-dispatch mode.
+// or "pvm" to test the respective single-dispatch mode.
 #include "crt_filters.h"
 #include "crt_lottes_d3d11.h"
 #include <d3d11.h>
@@ -44,10 +44,11 @@ template<class T> static void fetch(ID3D11DeviceContext* ctx, ID3D11Query* q, T&
 }
 
 int main(int argc, char** argv) {
-    bool warp = false, lite = false;
+    bool warp = false, lite = false, pvm = false;
     for (int i = 1; i < argc; ++i) {
         warp |= std::string_view(argv[i]) == "warp";
         lite |= std::string_view(argv[i]) == "lite";
+        pvm |= std::string_view(argv[i]) == "pvm";
     }
     Com<ID3D11Device> device;
     Com<ID3D11DeviceContext> context;
@@ -56,8 +57,8 @@ int main(int argc, char** argv) {
           "D3D11CreateDevice");
     std::printf("D3D11 feature level 0x%x (%s)\n", device->GetFeatureLevel(), warp ? "WARP" : "hardware");
     crt::Filter cpu;
-    crt::LottesD3D11 gpu(device.ptr, lite);
-    const auto mode = lite ? crt::Mode::LottesLite : crt::Mode::Lottes;
+    const auto mode = pvm ? crt::Mode::Pvm : lite ? crt::Mode::LottesLite : crt::Mode::Lottes;
+    crt::LottesD3D11 gpu(device.ptr, mode);
     struct Shape { int sw, sh, w, h, offset; };
     for (auto [sw, sh, w, h, x] : {
              Shape{352, 240, 640, 480, 0}, Shape{352, 240, 959, 719, 3},
@@ -141,7 +142,8 @@ int main(int argc, char** argv) {
                     !ticks.Disjoint && ticks.Frequency ? (to - from) * 1000. / ticks.Frequency / iterations : -1.);
         // Lite uses implementation-dependent hardware sRGB decode and
         // subpixel quantization; regular retains its stricter software LUT.
-        if (lite ? max_diff > 5 || total_delta > 3ull * w * h / 2 :
+        if (pvm ? max_diff > 4 || total_delta > 3ull * w * h / 4 :
+            lite ? max_diff > 5 || total_delta > 3ull * w * h / 2 :
                    max_diff > 1 || channels_off > 3ull * w * h / 100) return 3;
     }
 }

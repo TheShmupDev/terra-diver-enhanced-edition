@@ -6,6 +6,16 @@
 #include "../scanlines.h"
 
 namespace crt {
+struct PvmAxis {
+    int lo, mid, hi;
+    RGB w;
+    float distance;
+};
+struct PvmColumn {
+    PvmAxis axis;
+    float soft, sharp;
+};
+struct PvmPixel { RGB color, inverse_beam, glow; };
 struct RoyaleColumn {
     int left, mid, right;
     float mask, border;
@@ -39,6 +49,10 @@ struct Filter::State {
     std::vector<RGB> lite_mask;
     Image lite_linear, lite_horizontal;
     std::array<std::array<float, 3 * 255 + 1>, beam_phases / 2 + 1> beam_lut{};
+    std::array<float, 256> pvm_linear{};
+    std::vector<PvmColumn> pvm_columns;
+    std::vector<PvmAxis> pvm_rows;
+    std::vector<PvmPixel> pvm_horizontal;
     std::vector<RoyaleColumn> columns;
     std::vector<RoyaleSpan> royale_spans;
     std::vector<float> royale_border_factors;
@@ -54,6 +68,8 @@ struct Filter::State {
     void setup_lottes();
     void setup_lottes_lite();
     void lottes_lite(const uint32_t* source, uint32_t* output, int pitch);
+    void setup_pvm();
+    void pvm(const uint32_t* source, uint32_t* output, int pitch);
     void setup_royale();
     void lottes(const uint32_t* source, uint32_t* output, int pitch);
     void prepare_royale(const uint32_t* source);
