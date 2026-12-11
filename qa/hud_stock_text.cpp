@@ -1,10 +1,26 @@
 #include "../src/desktop/hud_stock_text.h"
 #include "../src/desktop/hud_slots.h"
 #include <cassert>
+#include <string>
 using namespace terra_hud;
 int main() {
     using terra_hud_stock::credits;
     using terra_hud_stock::player2_prompt;
+    using terra_hud_stock::high_score_slot;
+    constexpr auto heading = "..  PLAYER-1  ..  HI-SCORE  ................";
+    assert(high_score_slot(heading, "..  00000000....  03000000.....GAME OVER...."));
+    assert(high_score_slot(heading, "..  00000000....  08950000PRESS START BUTTON"));
+    assert(!high_score_slot(heading, "..  00000000....  03X00000.....GAME OVER...."));
+    assert(!high_score_slot("..  PLAYER-1  ..  PLAYER-2  ................",
+                            "..  00000000....  03000000.....GAME OVER...."));
+    const auto digits = [](uint32_t score) {
+        const auto cells = terra_hud_stock::score_digits(score);
+        return std::string(cells.begin(), cells.end());
+    };
+    assert(!terra_hud_stock::score_digits(0)[0]);
+    assert(digits(123400) == "  00123400");
+    assert(digits(12345678) == "  12345678");
+    assert(digits(UINT32_MAX) == "4294967295");
     // Non-atlas cells are represented as zero, not looked at as characters.
     assert(credits("               ___CREDIT 0                  ") == std::nullopt); // not a standalone stock word
     assert(credits("                  CREDIT 0                  ")->count == 8);

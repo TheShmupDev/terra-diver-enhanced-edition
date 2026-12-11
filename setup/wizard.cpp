@@ -452,13 +452,16 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     auto environment = SDL_CreateEnvironment(true);
     const bool toast_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_SCORE_TOAST",
             game_notice_file.filename().string().c_str(), true);
+    // A linked pilot can still see their best after turning off future uploads.
+    const auto pilot = pilot_linked() ? preferences.leaderboard_name() : std::string{};
+    const bool pilot_set = environment && SDL_SetEnvironmentVariable(environment, "TERRA_PILOT_NAME", pilot.c_str(), true);
     if (environment) SDL_SetEnvironmentVariable(environment, "TERRA_GAME_VERSION", terra_version, true);
     // Only fullscreen uses the saved render cap. A windowed launch keeps the
     // saved fullscreen choice for later and uses the window's native drawable.
     const auto launch_output = window_mode == terra_window::Windowed ? output_resolution::native_mode : output_size;
     const bool output_selected = output_resolution::use_child_mode_environment(environment, launch_output);
     const bool output_set = output_resolution::configure_child_mode(environment, launch_output);
-    const bool attach_environment = toast_set || (output_selected && output_set);
+    const bool attach_environment = toast_set || pilot_set || (output_selected && output_set);
     const bool environment_attached = attach_environment &&
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
     const bool output_ready = !output_selected || (output_set && environment_attached);

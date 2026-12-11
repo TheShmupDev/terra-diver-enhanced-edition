@@ -9,6 +9,28 @@ struct Tiles { int first, count; };
 inline constexpr bool blank(char ch) { return ch == ' ' || ch == '\0'; }
 inline constexpr bool numeric(char ch) { return ch >= '0' && ch <= '9'; }
 
+// Both editions right-align eight or more digits in ten cells below HI-SCORE.
+inline constexpr Tiles score_slot{16, 10};
+using ScoreDigits = std::array<char, score_slot.count>;
+inline ScoreDigits online_best{};
+
+inline constexpr ScoreDigits score_digits(uint32_t points) {
+    ScoreDigits digits{};
+    if (!points) return digits;
+    for (int i = score_slot.count - 1; i >= 0; --i) {
+        digits[i] = points || i >= 2 ? char('0' + points % 10) : ' ';
+        points /= 10;
+    }
+    return digits;
+}
+
+inline constexpr bool high_score_slot(std::string_view heading, std::string_view values) {
+    if (heading.size() != 44 || values.size() != 44 || heading.substr(18, 8) != "HI-SCORE") return false;
+    const auto score = values.substr(score_slot.first, score_slot.count);
+    const auto first = score.find_first_not_of(' ');
+    return first <= 2 && score.find_first_not_of("0123456789", first) == score.npos;
+}
+
 inline constexpr std::optional<Tiles> credits(std::string_view chars) {
     // Known text on the original centered footer. Do not match other phrases
     // merely because they contain a number or start with similar letters.

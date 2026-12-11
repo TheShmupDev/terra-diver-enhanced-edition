@@ -235,12 +235,21 @@ RankEstimate load_rank_estimate(const std::string& edition, const std::string& p
     }
 }
 
+unsigned RankEstimate::personal_place() const {
+    const auto best = std::find_if(entries.begin(), entries.end(), [](const Entry& e) { return e.personal; });
+    return best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
+}
+
+uint32_t RankEstimate::personal_best() const {
+    const auto place = personal_place();
+    return place ? entries[place - 1].points : 0;
+}
+
 score_notice::Notice RankEstimate::project(uint32_t points, unsigned ship) const {
     if (!ship || ship > 4) return score_notice::result(points);
-    const auto best = std::find_if(entries.begin(), entries.end(), [](const Entry& e) { return e.personal; });
-    const unsigned previous = best == entries.end() ? 0 : unsigned(best - entries.begin()) + 1;
+    const unsigned previous = personal_place();
     // A lower or tied score does not place: the pilot's best remains ranked.
-    if (previous && points <= best->points) return score_notice::not_personal_best(points, previous);
+    if (previous && points <= entries[previous - 1].points) return score_notice::not_personal_best(points, previous);
     // Earlier verified submissions win ties. Remove the old personal entry from
     // the calculation, but don't mutate the verified snapshot with this result.
     unsigned place = 1;
