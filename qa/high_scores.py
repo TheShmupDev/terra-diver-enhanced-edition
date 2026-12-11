@@ -71,7 +71,9 @@ def verify(saturn, cue, arcade, cartridge):
              "3000:RIGHT+A,3060:A,3250:LEFT+A,3290:," + enter_initials(6250),
              f"3350:060BDA30={7_777_000:08X},3350:060BDA28=00", root / "arcade-play", env)
         # Restart from different working directories after both editions have saved.
-        check(saturn, "06090408", "060C55BC", 8_895_000, root / "Saturn", env)
+        # Saturn keeps ten 16-byte rows per difficulty. The default is level 5,
+        # one table past the disc's level 4 rankings at 06090408.
+        check(saturn, "060904A8", "060C55BC", 8_895_000, root / "Saturn", env)
         check(arcade, "0608DC30", "060BDA38", 7_778_000, root / "ST-V", env)
 
 

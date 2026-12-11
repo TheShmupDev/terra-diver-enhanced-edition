@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
                 mock_response = "TDS5\t0\n1\t2\t0123456789abcdef0123456789abcdef\tPilot\t800\tShiden\n200";
                 const auto estimate = setup::load_rank_estimate(edition, "pilot", mask);
                 const auto path = curl_args.back();
-                if (estimate.entries.size() != 1 || estimate.entries.front().points != 800 ||
+                if (estimate.entries.size() != 1 || estimate.personal_best() != 800 ||
                     path.find("&edition=" + edition + "&settings=all&scoring_fixes=" +
                               (mask ? "on" : "off") + "&difficulty=all&verification=verified&page=1") == std::string::npos ||
                     path.find("scoring_mask=") != std::string::npos || path.find("pending=1") != std::string::npos ||
@@ -254,6 +254,18 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Projection did not load the complete live verified scoring category");
             }
         }
+        std::string first_page = "TDS5\t1\n";
+        for (int place = 1; place <= 100; ++place)
+            first_page += std::to_string(place) + "\t1\t11111111111111111111111111111111\tRival " +
+                          std::to_string(place) + "\t4,000,000\tToryu\n";
+        scripted_replies = {first_page + "200",
+            "TDS5\t0\n101\t2\t22222222222222222222222222222222\tMy Pilot\t123,400\tShiden\n200"};
+        if (setup::load_rank_estimate("saturn", "my pilot").personal_best() != 123400 ||
+            curl_args.back().find("&page=2") == std::string::npos)
+            throw std::runtime_error("HUD missed the pilot's verified score beyond page one");
+        mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tOther\t8,000,000\tToryu\n200";
+        if (setup::load_rank_estimate("arcade", "my pilot").personal_best())
+            throw std::runtime_error("HUD used a rival's score for an unranked pilot");
         mock_response = nullptr;
         const auto profile_file = dir / "profile.ini";
         setup::Preferences fresh(profile_file);

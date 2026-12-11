@@ -337,8 +337,36 @@ static void poll_score_toast() {
     std::remove(file);
 }
 
-// Fetch the verified live board only when a credit finishes. Do not consult a
-// stale viewer cache, and never wait on the network from the rendering thread.
+// Load the pilot's own category at boot and refresh when play resumes after
+// a credit. The viewer's filters and ten visible rows are independent of it.
+static void poll_personal_best() {
+    static const char* pilot = SDL_getenv("TERRA_PILOT_NAME");
+    if (!pilot || !*pilot || terra_replay::mode == terra_replay::Mode::Play) return;
+
+    static std::future<setup::RankEstimate> request;
+    static Uint64 refresh_at = 0;
+    static bool was_playing = false;
+    const bool playing = hud_playing();
+    const bool started = playing && !was_playing;
+    was_playing = playing;
+    try {
+        if (request.valid()) {
+            if (request.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                terra_hud_stock::online_best = terra_hud_stock::score_digits(request.get().personal_best());
+            return;
+        }
+        if (refresh_at && (!started || SDL_GetTicks() < refresh_at)) return;
+        refresh_at = SDL_GetTicks() + 60000;
+        request = std::async(std::launch::async, setup::load_rank_estimate,
+                             local_edition == setup::BoardEdition::Arcade ? "arcade" : "saturn",
+                             std::string(pilot), enhanced::scoring_mask());
+    } catch (const std::exception&) {
+        // Keep the last verified value (or the native score) until the next attempt.
+        refresh_at = SDL_GetTicks() + 15000;
+    }
+}
+
+// Project each finished credit against a fresh verified board.
 static void poll_rank_estimate() {
     using namespace terra_replay;
     static std::future<score_notice::Notice> request;
@@ -354,6 +382,7 @@ static void poll_rank_estimate() {
 
 static void draw() {
     poll_replay();
+    poll_personal_best();
     poll_rank_estimate();
     poll_score_toast();
     poll_request();

@@ -1,12 +1,31 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -589,6 +589,54 @@
+@@ -119,5 +119,6 @@
+     int roster_layer = -1;
+     bool device_hud = false;
++    const char* high_score = nullptr;
+     bool on, opaque, bitmap, cell2x2, word1, cnsm;
+     // One worker owns each screen copy for this composition. Adjacent dots
+     // on the same eight-pixel row share the pattern name, palette and flips.
+@@ -281,6 +282,11 @@
+     uint32_t base = chr * 0x20;
+     if (s.cell2x2) base += (uint32_t)((py >> 3) * 2 + (px >> 3)) * kCellBytes[s.colors];
++    if (s.high_score && sy / 8 == 1) {
++        constexpr auto slot = terra_hud_stock::score_slot;
++        const unsigned index = sx / 8 - slot.first;
++        if (index < slot.count) base = 0x74000 + 32 * s.high_score[index];
++    }
+     tile.base = base;
+     tile.palette = pal;
+     tile.row = py & 7;
+     tile.flip_x = hf ? 7 : 0;
+@@ -589,6 +595,63 @@
      // top or second image of a colour calculation
      static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
      int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
 +    using namespace terra_hud_stock;
 +    const auto& text_screen = screens[3];
-+    const bool known_hud = hud_cover && f.w == terra_hud_stock::width && f.h == terra_hud_stock::height &&
++    const bool known_hud = f.w == terra_hud_stock::width && f.h == terra_hud_stock::height &&
 +        count != textless_count && text_screen.plane[0] == 0x72000 && !text_screen.cell2x2 &&
 +        !text_screen.bitmap && text_screen.colors == 0 && text_screen.sx == 0 && text_screen.sy == 0 &&
 +        text_screen.dx == 256 && text_screen.dy == 256;
@@ -31,7 +50,7 @@
 +        // Invalidate only rows actually being replaced by this span.
 +        for (int row=std::max(first,y); row<std::min(end,y+rows); ++row)
 +            cut.complete &= ~(1u << (row-y));
-+        if (!known_hud) return false;
++        if (!known_hud || !hud_cover) return false;
 +        PatternRow patterns{};
 +        auto letters = stock_run(y, patterns);
 +        const std::string_view text(letters.data(), letters.size());
@@ -52,10 +71,19 @@
 +    };
 +    const bool capture_credits = setup_cut(credits_cut, credit_y, request_credits, true);
 +    const bool capture_prompt = setup_cut(prompt_cut, prompt_y, request_prompt, false);
++    // Substitute only the glyphs during scanout. The game owns its score RAM,
++    // rankings and name entry, and the plane still applies its palette and fades.
++    if (online_best[0] && known_hud && first < 16 && end > 8) {
++        PatternRow patterns{};
++        const auto heading = stock_run(0, patterns);
++        const auto values = stock_run(8, patterns);
++        if (high_score_slot({heading.data(), heading.size()}, {values.data(), values.size()}))
++            screens[3].high_score = online_best.data();
++    }
      static ScanlineWorkers workers;
      auto draw_rows = [&](int from, int to) {
        auto nbg = screens;
-@@ -721,6 +769,18 @@
+@@ -721,6 +784,18 @@
          };
          uint32_t* row = f.px.data() + size_t(y) * f.w;
          draw_span(0, f.w, visible, count, row, hud_cover ? hud_cover + size_t(y) * f.w : nullptr);
@@ -74,7 +102,7 @@
          if (y < heading_end) {
              const int left = (f.w - heading_span) / 2;
              // Recompose the heading without its NBG3 text.
-@@ -733,6 +793,15 @@
+@@ -733,6 +808,15 @@
      };
      if (end - first < 32) draw_rows(first, end);
      else workers.render(end - first, [&](int from, int to) { draw_rows(first + from, first + to); });

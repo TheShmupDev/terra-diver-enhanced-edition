@@ -28,7 +28,10 @@ struct RankEstimate {
         bool personal;
     };
     std::vector<Entry> entries; // Category order across all ships.
+    uint32_t personal_best() const;
     score_notice::Notice project(uint32_t points, unsigned ship) const;
+private:
+    unsigned personal_place() const;
 };
 RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, int scoring_mask = 0);
 score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::string pilot, bool enhanced,
