@@ -81,7 +81,15 @@
      case M_EARLY_SPRITES: return early_lag_label;
      case M_CRT: return "TV filter";
      case M_RANK: return "Rank HUD";
-@@ -1142,26 +1153,41 @@
+@@ -1064,7 +1075,6 @@
+             items.push_back({M_SLOWDOWN, Control::Choice});
+         }
+         if (roster::available && !roster::legacy) items.push_back({M_OUBU, Control::Switch});
+-        if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else if (settings_page == M_VIDEO) {
+         items = {{M_WINDOW_MODE, Control::Choice}};
+         if (terra_window::current() != terra_window::Windowed)
+@@ -1142,26 +1152,41 @@
          items.push_back({M_QUIT, Control::Action});
      }
      constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
