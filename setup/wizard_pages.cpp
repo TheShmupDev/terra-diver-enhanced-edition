@@ -14,6 +14,7 @@
 #include "../src/oubu_setting.h"
 #include "../src/stv/enhanced_options.h"
 #include "wizard_widgets.h"
+#include "launcher_menu_style.h"
 #include "../src/desktop/launcher_menu.h"
 #include "../src/desktop/window_size_sdl.h"
 
@@ -277,9 +278,9 @@ void Wizard::sound_page() {
         body_text(feedback, muted);
 }
 
-// Shared by the Play scoring choices and Game difficulty selector.
+// Mark the reference difficulty separately from the current selection.
 static bool play_segment(const char* label, ImVec2 size, bool selected, bool reference = false) {
-    if (selected) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
+    if (selected) ImGui::PushStyleColor(ImGuiCol_Button, menu::color(menu::blue[5]));
     const bool clicked = ImGui::Button(label, size);
     if (selected) ImGui::PopStyleColor();
     const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
@@ -296,20 +297,24 @@ void Wizard::ready_page() {
     sync_play_edition();
     if (!play_edition) return;
 
-    const bool compact = ImGui::GetMainViewport()->WorkSize.y < 520.f;
+    const menu::Art art{*this};
+    const auto available = ImGui::GetContentRegionAvail();
+    const bool compact = available.y < 300;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float half = (ImGui::GetContentRegionAvail().x - gap) * .5f;
+    const float half = std::floor((available.x - gap) * .5f);
+    const float row = compact ? 36.f : std::clamp(available.y * .14f, 42.f, 62.f);
+    const float play_height = compact ? 46.f : std::clamp(available.y * .21f, 60.f, 90.f);
+    const float room = available.y - 2*row - play_height - 2*ImGui::GetTextLineHeight() - 4*ImGui::GetStyle().ItemSpacing.y;
+    const float space = std::clamp(std::floor(room / 4), 0.f, 45.f);
+    auto pad = [&] { ImGui::SetCursorPosY(ImGui::GetCursorPosY()+space); };
+    if (!compact) {
+        pad();
+        art.heading(tr("Select edition", "バージョンを選択"), 2, false);
+    }
     auto edition_button = [&](Game edition, const char* label) {
-        const bool active = *play_edition == edition;
-        if (active) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
-        if (ImGui::Button(label, {half, compact ? 38.f : 44.f})) {
+        if (art.button(label, {half, row}, *play_edition == edition)) {
             play_edition = edition;
             play_edition_chosen = true;
-        }
-        if (active) {
-            ImGui::PopStyleColor();
-            const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRectFilled({a.x, b.y - 3.f}, b, ImGui::GetColorU32(accent));
         }
     };
     edition_button(Game::Arcade, tr("Arcade (ST-V)", "アーケード版（ST-V）"));
@@ -318,28 +323,28 @@ void Wizard::ready_page() {
 
     const bool arcade = *play_edition == Game::Arcade;
     const bool installed = arcade ? has_arcade : has_saturn;
-    if (!compact) ImGui::Spacing();
+    pad();
     ImGui::BeginGroup();
-    ImGui::TextUnformatted(tr(terra_scoring::label, terra_scoring::label_ja));
-    const ImVec2 choice{half, compact ? 34.f : 38.f};
+    art.heading(tr(terra_scoring::label, terra_scoring::label_ja), 2, false);
+    const ImVec2 choice{half, row};
     const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
         preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
         preferences.get("game", "enhanced_bomb_stock", ""));
-    if (play_segment(tr("Original", "オリジナル"), choice, !scoring.fixed) && scoring.fixed)
+    if (art.button(tr("Original", "オリジナル"), choice, !scoring.fixed) && scoring.fixed)
         save_preference("game", terra_scoring::key, "false");
     ImGui::SameLine();
-    if (play_segment(tr("Fixed", "修正版"), choice, scoring.fixed) && !scoring.fixed)
+    if (art.button(tr("Fixed", "修正版"), choice, scoring.fixed) && !scoring.fixed)
         save_preference("game", terra_scoring::key, "true");
     ImGui::EndGroup();
     bomb_scoring_tooltip(launcher_japanese, scoring.legacy_partial ?
         tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
            "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。") : nullptr);
 
-    if (!compact) ImGui::Dummy({0.f, 12.f});
+    pad();
     if (installed) {
-        const bool go = terra_launcher::play_button(
-            arcade ? tr("Launch Terra Diver (Arcade)", "Terra Diver を起動（アーケード版）")
-                   : tr("Launch Terra Diver (Saturn)", "Terra Diver を起動（サターン版）"), {-1, compact ? 40.f : 52.f});
+        const bool go = art.button(
+            arcade ? tr("Play (Arcade)", "プレイ（アーケード版）")
+                   : tr("Play (Saturn)", "プレイ（サターン版）"), {-1, play_height}, true, compact ? 3 : 4, true);
         if (go) launch(*play_edition, false);
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")

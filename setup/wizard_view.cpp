@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
+#include "launcher_menu_style.h"
 #include "../src/desktop/launcher_menu.h"
 #include <cmath>
 #include <algorithm>
@@ -14,8 +15,11 @@ void body_text(const std::string &text, ImVec4 color) {
     ImGui::PopStyleColor();
 }
 
-bool button(const char *text, bool primary, ImVec2 size) {
-    if (primary) {
+bool Wizard::button(const char* text, bool primary, ImVec2 size) const {
+    if (primary && (has_arcade || has_saturn)) {
+        ImGui::PushStyleColor(ImGuiCol_Button, menu::color(menu::blue[5]));
+        ImGui::PushStyleColor(ImGuiCol_Text, menu::color(menu::gold[3]));
+    } else if (primary) {
         ImGui::PushStyleColor(ImGuiCol_Button, terra_menu::color(pause_theme::focus));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.41f, .22f, .12f, 1));
     }
@@ -24,10 +28,14 @@ bool button(const char *text, bool primary, ImVec2 size) {
     return clicked;
 }
 
-static bool upgrade_button(const char* label, bool full_width = false) {
+static bool upgrade_button(const Wizard& view, const char* label, bool full_width = false) {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {22, 12});
-    const float width = full_width ? -1.f : std::max(220.f, ImGui::CalcTextSize(label).x + 44.f);
-    const bool clicked = terra_launcher::play_button(label, {width, std::max(48.f, ImGui::GetFrameHeight())});
+    const bool styled = full_width || view.has_arcade || view.has_saturn;
+    const float width = full_width ? -1.f : std::max(styled ? 336.f : 220.f, ImGui::CalcTextSize(label).x + 44.f);
+    const ImVec2 size{width, std::max(48.f, ImGui::GetFrameHeight())};
+    const bool clicked = styled
+        ? menu::Art{view}.button(label, size, true)
+        : terra_launcher::play_button(label, size);
     ImGui::PopStyleVar();
     return clicked;
 }
@@ -42,13 +50,18 @@ Wizard::StartupUpdateAction Wizard::draw_startup_update() {
     using Action = StartupUpdateAction;
     if (!update.package) return Action::Later;
     const auto* viewport = ImGui::GetMainViewport();
-    const float width = std::min(476.f, viewport->WorkSize.x - 32.f);
+    const menu::Style style;
+    const menu::Art art{*this};
+    const float width = std::min(520.f, viewport->WorkSize.x - 32.f);
+    ImGui::GetBackgroundDrawList()->AddRectFilled(viewport->WorkPos,
+        {viewport->WorkPos.x+viewport->WorkSize.x, viewport->WorkPos.y+viewport->WorkSize.y}, menu::color(0x000410));
     ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, {.5f, .5f});
     ImGui::SetNextWindowSize({width, 0}, ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {24, 24});
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {12, 13});
     ImGui::Begin("###startup-update", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
+    menu::frame(3);
     const bool opening = ImGui::IsWindowAppearing();
     if (opening) ImGui::SetWindowFocus();
     Action action = Action::Wait;
@@ -56,16 +69,15 @@ Wizard::StartupUpdateAction Wizard::draw_startup_update() {
     const bool downloading = update.state == State::Downloading;
     const bool installing = update.state == State::Installing;
     const bool failed = update.state == State::Failed;
-    ImGui::PushFont(nullptr, 26.f);
-    body_text(downloading ? tr("Downloading update", "更新をダウンロード中") :
+    art.heading(downloading ? tr("Downloading update", "更新をダウンロード中") :
         installing ? tr("Installing update", "更新をインストール中") :
-        failed ? tr("Update failed", "更新に失敗しました") : tr("Update available", "更新できます"));
-    ImGui::PopFont();
-    body_text("Terra Diver Enhanced Edition " + update.package->version, muted);
+        failed ? tr("Update failed", "更新に失敗しました") : tr("Update available", "更新できます"), 3, true);
+    ImGui::Separator();
+    ImGui::TextWrapped("Terra Diver Enhanced Edition  %s", update.package->version.c_str());
     if (downloading) {
         // The updater already computes this fraction from the actual file size.
         ImGui::ProgressBar(update.fraction, {-1, 0});
-        if (button(tr("Cancel download", "ダウンロードをキャンセル"))) update.cancel_download();
+        if (art.button(tr("Cancel download", "ダウンロードをキャンセル"), {-1, 42}, false)) update.cancel_download();
     } else if (installing) {
         // Staging has no measurable progress, so show activity without a percentage.
         ImGui::ProgressBar(-1.f - float(ImGui::GetTime()), {-1, 0}, "");
@@ -76,10 +88,10 @@ Wizard::StartupUpdateAction Wizard::draw_startup_update() {
         if (ImGui::TextLink(tr("What's new", "更新内容"))) action = Action::ReadNotes;
         ImGui::PopStyleColor();
         ImGui::Spacing();
-        if (upgrade_button(failed ? tr("Retry update", "再試行") :
+        if (upgrade_button(*this, failed ? tr("Retry update", "再試行") :
                 tr("Download and install", "更新する"), true)) action = Action::Install;
         if (opening) ImGui::SetKeyboardFocusHere();
-        if (button(tr("Later", "あとで"), false, {0, 40}) ||
+        if (art.button(tr("Later", "あとで"), {-1, 40}, false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
             action = Action::Later;
         ImGui::SetItemDefaultFocus();
@@ -111,15 +123,20 @@ void Wizard::update_controls(bool other_work) {
         return;
     }
     if (update.state == State::Available || (update.state == State::Failed && update.package)) {
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.07f, .23f, .23f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(.28f, .63f, .58f, 1.f));
+        if (has_arcade || has_saturn) {
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, menu::color(menu::blue[3]));
+            ImGui::PushStyleColor(ImGuiCol_Border, menu::color(menu::blue[5]));
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.07f, .23f, .23f, 1.f));
+            ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(.28f, .63f, .58f, 1.f));
+        }
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {14, 10});
         ImGui::BeginChild("Update available", {0, 0},
             ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
         body_text(std::string(tr("Update available", "更新できます")) + "  ·  " + update.package->version, accent);
         if (update.state == State::Failed) body_text(update.message, error_color);
         ImGui::BeginDisabled(other_work || choosing_path || capturing_control());
-        if (upgrade_button(update.state == State::Available ? tr("Download and install", "更新する") : tr("Retry update", "再試行")) &&
+        if (upgrade_button(*this, update.state == State::Available ? tr("Download and install", "更新する") : tr("Retry update", "再試行")) &&
             save_options()) update.upgrade();
         ImGui::EndDisabled();
         ImGui::EndChild();
@@ -153,6 +170,9 @@ std::string Wizard::navigation_hint(bool busy) const {
 }
 
 void Wizard::draw(SDL_Texture* logo) {
+    const bool playable = has_arcade || has_saturn;
+    const menu::Style style(playable);
+    const menu::Art art{*this};
     const auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -162,8 +182,8 @@ void Wizard::draw(SDL_Texture* logo) {
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
 
+    if (playable) menu::frame(5);
     sync_play_edition();
-    const bool playable = has_arcade || has_saturn;
     const bool other_work = dialog_open() || import_job.valid() || !dropped_paths.empty() || replay_transfer.valid();
     const bool busy = other_work || update.busy();
     const bool first_setup = page == Page::Files && !playable;
@@ -179,14 +199,24 @@ void Wizard::draw(SDL_Texture* logo) {
         destination = page == Page::Pilot ? return_page :
                       playable ? Page::Ready : Page::Files;
     }
+    struct Tab { Page page; const char *label; };
+    const auto files_label = tr("Files", "ファイル");
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Game", "ゲーム")},
+                        {Page::Controls, tr("Controls", "操作")}, {Page::Graphics, tr("Graphics", "画面")},
+                        {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"}, {Page::Replays, tr("Replays", "リプレイ")},
+                        {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::Files, files_label}};
     const auto origin = ImGui::GetCursorScreenPos();
     const float banner_width = ImGui::GetContentRegionAvail().x;
-    constexpr float quick_play_width = 74.f, gap = 8.f, inset = 10.f;
+    constexpr float gap = 8.f;
+    const float quick_play_width = playable ? 94.f : 74.f;
+    const float inset = playable ? 2.f : 10.f;
     const float edition_width = std::min(180.f, banner_width * .31f);
     const float quick_width = edition_width + gap + quick_play_width;
     const float row_height = ImGui::GetFrameHeight();
     const auto* language_label = tr("Launcher language", "ランチャーの言語");
+    if (playable) ImGui::PushFont(nullptr, 16.f);
     const float language_label_width = ImGui::CalcTextSize(language_label).x;
+    if (playable) ImGui::PopFont();
     const bool offer = update.package && (update.state == LauncherUpdate::State::Available ||
                                           update.state == LauncherUpdate::State::Failed);
     const auto& notes = offer && !update.notes.empty() ? update.notes : update.installed_notes;
@@ -198,22 +228,41 @@ void Wizard::draw(SDL_Texture* logo) {
     const float locale_width = std::clamp(banner_width - 2.f * inset - language_label_width - gap - notes_width,
                                           84.f, 108.f);
     const float secondary_width = language_label_width + gap + locale_width + notes_width;
-    const bool compact_header = banner_width < 670.f || viewport->WorkSize.y < 520.f;
+    const bool compact_header = banner_width < (playable ? 716.f : 670.f) || viewport->WorkSize.y < 520.f;
     const float preferred_height = compact_header ? (first_setup ? 80.f : 70.f) : row_height * 2 + 20.f;
     const float banner_height = viewport->WorkSize.y < 520.f ? 66.f : preferred_height;
-    terra_launcher::banner(logo, launcher_japanese ? ImGui::GetFont() : enhanced_font,
-                           first_setup ? tr("Game setup", "ゲームの準備") :
-                           page == Page::Ready && !entry ? tr("Select edition", "バージョンを選択") :
-                           tr("Launcher", "ランチャー"), false,
-                           "https://shmupdev.com/games/terra-diver-enhanced-edition",
-                           nullptr, tr("Official website", "公式サイト"), preferred_height,
-                           (compact_header ? quick_width : std::max(quick_width, secondary_width)) + 2 * inset);
+    const auto* website = "https://shmupdev.com/games/terra-diver-enhanced-edition";
+    const auto* link = tr("Official website", "公式サイト");
+    const float reserved = (compact_header ? quick_width : std::max(quick_width, secondary_width)) + 2 * inset;
+    if (playable) {
+        auto* draw = ImGui::GetWindowDrawList();
+        const float h = banner_height - 12;
+        const float w = logo ? std::round(h * logo->w / logo->h) : 0;
+        const float x = origin.x + w + 14;
+        const float y = origin.y + (banner_height - 52)*.5f;
+        if (logo) draw->AddImage((ImTextureID)(intptr_t)logo, {origin.x,origin.y+6}, {origin.x+w,origin.y+h+6});
+        std::string title = tr("MAIN MENU", "ランチャー");
+        if (page == Page::Pilot) title = tr("PILOT", "パイロット");
+        else if (page != Page::Ready)
+            for (const auto& tab : tabs) if (tab.page == page) title = tab.label;
+        for (char& c : title) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
+        art.legend({x,y}, {origin.x+banner_width-reserved,y+26}, title, 3, true, false);
+        ImGui::Dummy({banner_width, banner_height});
+        const auto next = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos({x,y+32});
+        ImGui::TextLinkOpenURL(link, website);
+        ImGui::SetCursorScreenPos(next);
+    } else {
+        terra_launcher::banner(logo, launcher_japanese ? ImGui::GetFont() : enhanced_font,
+                               first_setup ? tr("Game setup", "ゲームの準備") : tr("Launcher", "ランチャー"),
+                               false, website, nullptr, link, preferred_height, reserved);
+    }
     if (compact_header) {
         // Still part of the header: put the secondary actions in a matching
         // full-width lower band when there isn't room next to the logo.
         const auto start = ImVec2(origin.x, origin.y + banner_height);
         const auto end = ImVec2(origin.x + banner_width, start.y + row_height + 12.f);
-        ImGui::GetWindowDrawList()->AddRectFilledMultiColor(start, end, IM_COL32(30, 41, 73, 255),
+        if (!playable) ImGui::GetWindowDrawList()->AddRectFilledMultiColor(start, end, IM_COL32(30, 41, 73, 255),
             IM_COL32(15, 30, 48, 255), IM_COL32(15, 30, 48, 255), IM_COL32(30, 41, 73, 255));
         ImGui::Dummy({banner_width, end.y - ImGui::GetCursorScreenPos().y});
     }
@@ -250,7 +299,10 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::EndDisabled();
     ImGui::SameLine(0.f, gap);
     ImGui::BeginDisabled(play_locked || !ready_to_play);
-    const bool quick_play = terra_launcher::play_button(tr("Play###quick-play", "プレイ###quick-play"), {quick_play_width, row_height});
+    const auto* quick_label = tr("Play###quick-play", "プレイ###quick-play");
+    const ImVec2 quick_size{quick_play_width, row_height};
+    const bool quick_play = playable ? art.button(quick_label, quick_size, true)
+                                     : terra_launcher::play_button(quick_label, quick_size);
     if (!ready_to_play) item_tooltip(tr("Add game files on Files to play.", "ファイル画面でゲームデータを取り込んでください。"));
     ImGui::EndDisabled();
     ImGui::SetCursorScreenPos({origin.x + std::max(inset, banner_width - secondary_width - inset),
@@ -258,8 +310,10 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::BeginDisabled(busy || entry);
     static const char* locales[] = {"English", "日本語"};
     int locale = launcher_japanese;
+    if (playable) ImGui::PushFont(nullptr, 16.f);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(language_label);
+    if (playable) ImGui::PopFont();
     ImGui::SameLine(0.f, gap);
     ImGui::SetNextItemWidth(locale_width);
     if (ImGui::Combo("##launcher-language", &locale, locales, 2)) {
@@ -287,12 +341,6 @@ void Wizard::draw(SDL_Texture* logo) {
         launch(*play_edition, false);
     update_controls(other_work || game_process || !pending_watch_id.empty());
     ImGui::BeginDisabled(update.busy());
-    struct Tab { Page page; const char *label; };
-    const auto files_label = tr("Files", "ファイル");
-    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Game", "ゲーム")},
-                        {Page::Controls, tr("Controls", "操作")}, {Page::Graphics, tr("Graphics", "画面")},
-                        {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"}, {Page::Replays, tr("Replays", "リプレイ")},
-                        {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::Files, files_label}};
     std::vector<Page> available;
     for (const auto& tab : tabs)
         if (playable || tab.page == Page::Files || tab.page == Page::Leaderboards || tab.page == page)
@@ -308,7 +356,14 @@ void Wizard::draw(SDL_Texture* logo) {
         }
     }
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {2, 6});
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 8});
+    if (playable) ImGui::PushFont(launcher_japanese ? nullptr : enhanced_font, 20.f);
+    float tab_padding = 8.f;
+    if (playable) {
+        float room = banner_width;
+        for (const auto& tab : tabs) room -= ImGui::CalcTextSize(tab.label).x + 2;
+        if (room >= 8*IM_ARRAYSIZE(tabs)) tab_padding = std::floor(room/(2*IM_ARRAYSIZE(tabs)));
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {tab_padding, 8});
     bool first = true;
     for (const auto &tab : tabs) {
         if (entry) break;
@@ -322,19 +377,27 @@ void Wizard::draw(SDL_Texture* logo) {
         const auto group = page == Page::Pilot ? Page::Leaderboards : page;
         const bool selected = group == tab.page;
         ImGui::BeginDisabled(busy && tab.page != page);
-        ImGui::PushStyleColor(ImGuiCol_Button, selected ? terra_menu::color(pause_theme::header) : ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, terra_menu::color(pause_theme::field));
-        ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
-        if (ImGui::Button(tab.label)) destination = tab.page;
-        ImGui::PopStyleColor(3);
+        if (playable) {
+            ImGui::PushStyleColor(ImGuiCol_Button, selected ? menu::color(menu::blue[5]) : IM_COL32(0,0,0,0));
+            ImGui::PushStyleColor(ImGuiCol_Text, menu::color(selected ? menu::gold[3] : menu::blue[10]));
+            if (ImGui::Button(tab.label)) destination = tab.page;
+            ImGui::PopStyleColor(2);
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_Button, selected ? terra_menu::color(pause_theme::header) : ImVec4(0, 0, 0, 0));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, terra_menu::color(pause_theme::field));
+            ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
+            if (ImGui::Button(tab.label)) destination = tab.page;
+            ImGui::PopStyleColor(3);
+        }
         ImGui::EndDisabled();
         if (selected) {
             const auto left = ImGui::GetItemRectMin(), right = ImGui::GetItemRectMax();
             ImGui::GetWindowDrawList()->AddLine({left.x + 8, right.y - 1}, {right.x - 8, right.y - 1},
-                                               ImGui::GetColorU32(accent), 2.f);
+                                               playable ? menu::color(menu::gold[2]) : ImGui::GetColorU32(accent), 2.f);
         }
     }
     ImGui::PopStyleVar(2);
+    if (playable) ImGui::PopFont();
     if (destination != page && save_options()) show_page(destination);
     if (!entry) ImGui::Separator();
     const auto hint = navigation_hint(busy);

@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
                 SDL_Delay(15);
             }
             bool startup_update = wizard.update.state == LauncherUpdate::State::Available && wizard.update.package;
-            SDL_ShowWindow(window);
+            wizard.show_launcher();
             SDL_JoystickID settling_pad = 0;
             SDL_GamepadButton settling_button = SDL_GAMEPAD_BUTTON_INVALID;
             while (!wizard.quit_requested) {

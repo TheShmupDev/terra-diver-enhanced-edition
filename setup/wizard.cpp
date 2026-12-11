@@ -1,10 +1,11 @@
 #include "release_version.h"
 #include "wizard.h"
+#include "launcher_tiles.h"
 #include "../src/desktop/crt_modes.h"
+#include "../src/desktop/game_focus.h"
 #include "oubu.h"
 #ifdef _WIN32
 #include "renderer_preference.h"
-#include "../src/desktop/game_focus.h"
 #endif
 #include <fstream>
 #include <vector>
@@ -41,6 +42,14 @@ Paths setup_paths() {
 void Wizard::refresh_games() {
     has_saturn = disc::installed(files.home / "disc");
     has_arcade = arcade::installed(files.home / "stv");
+    if (!menu_ship) {
+        launcher_tiles::Bank bank;
+        if ((has_arcade && launcher_tiles::cartridge(files.home / "stv" / "cartridge.bin", bank)) ||
+            (has_saturn && launcher_tiles::disc(files.home / "disc" / "track01.bin", bank))) {
+            score_font = bank.font;
+            menu_ship = bank.ship;
+        }
+    }
     if (!has_arcade) {
         arcade_verified = false;
         arcade_badge_stamp.reset();
@@ -303,6 +312,16 @@ bool Wizard::save_options() {
     }
 }
 
+void Wizard::show_launcher() {
+    // A hidden launcher can retain its minimized state across a game session.
+    if (!SDL_ShowWindow(window)) return;
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+        SDL_RestoreWindow(window);
+        SDL_SyncWindow(window);
+    }
+    terra_focus::bring_forward(window);
+}
+
 bool Wizard::poll_running_game() {
     if (!game_process)
         return false;
@@ -356,7 +375,7 @@ bool Wizard::poll_running_game() {
         for (std::string line; std::getline(log, line);)
             if (line.rfind("Replay", 0) == 0) error_message = line;
     }
-    SDL_ShowWindow(window);
+    show_launcher();
     return false;
 }
 

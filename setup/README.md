@@ -2,7 +2,7 @@
 
 On the launcher's **Files** tab, choose either edition. Use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-After import, select your edition and press green **Play** at top right. Set difficulty and slowdown on **Game**. On **Play**, choose bomb scoring, then choose **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**.
+After import, select your edition and press **Play** at top right. Set difficulty and slowdown on **Game**. On **Play**, choose bomb scoring, then choose **Play (Arcade)** or **Play (Saturn)**.
 
 For the optional fourth ship, use **Choose PlayStation disc** to select a Japanese SLPS-01172 ISO, CUE or data BIN. The launcher does not download game files.
 
