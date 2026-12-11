@@ -47,7 +47,7 @@ static terra_cursor::Context game_cursor_context() {
         bool(flags & SDL_WINDOW_FULLSCREEN), bool(flags & SDL_WINDOW_INPUT_FOCUS),
         SDL_GetMouseFocus() == g_win,
         !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)),
-        g_menu_open, cursor_ending || g_quitting, pause_pointer.visible()
+        g_menu_open || native_pointer_menu(), cursor_ending || g_quitting, pause_pointer.visible()
     };
 #ifdef _WIN32
     if (!state.pointer_here && (state.fullscreen || state.menu) && state.focused &&
@@ -57,31 +57,33 @@ static terra_cursor::Context game_cursor_context() {
     return state;
 }
 
-static void observe_pause_cursor_event(const SDL_Event& event) {
-    if (!g_win) return;
-    pause_pointer.sync(g_menu_open, SDL_GetTicksNS());
-    if (!g_menu_open) return;
+static bool observe_pause_cursor_event(const SDL_Event& event) {
+    if (!g_win) return false;
+    const bool menu = g_menu_open || native_pointer_menu();
+    pause_pointer.sync(menu, SDL_GetTicksNS());
+    if (!menu) return false;
     const auto window_id = SDL_GetWindowID(g_win);
     if (event.type == SDL_EVENT_WINDOW_MOUSE_ENTER || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ||
         event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE ||
         event.type == SDL_EVENT_WINDOW_MINIMIZED || event.type == SDL_EVENT_WINDOW_HIDDEN) {
         if (event.window.windowID == window_id) pause_pointer.discard_through(SDL_GetTicksNS());
-        return;
+        return false;
     }
-    if (event.type != SDL_EVENT_MOUSE_MOTION || event.motion.windowID != window_id) return;
+    if (event.type != SDL_EVENT_MOUSE_MOTION || event.motion.windowID != window_id) return false;
     const auto& move = event.motion;
     // Stationary events and synthesized touch/pen are not mouse movement.
-    if ((!move.xrel && !move.yrel) || move.which == SDL_TOUCH_MOUSEID || move.which == SDL_PEN_MOUSEID) return;
+    if ((!move.xrel && !move.yrel) || move.which == SDL_TOUCH_MOUSEID || move.which == SDL_PEN_MOUSEID) return false;
     const auto state = game_cursor_context();
     int w = 0, h = 0;
-    if (!SDL_GetWindowSize(g_win, &w, &h)) return;
-    pause_pointer.moved(move.timestamp, true, state.focused && state.available && state.pointer_here &&
-        !state.ending && move.x >= 0 && move.y >= 0 && move.x < w && move.y < h);
+    if (!SDL_GetWindowSize(g_win, &w, &h)) return false;
+    const bool inside = state.focused && state.available && state.pointer_here &&
+        !state.ending && move.x >= 0 && move.y >= 0 && move.x < w && move.y < h;
+    return pause_pointer.moved(move.timestamp, true, inside);
 }
 
 static void update_game_cursor() {
     if (!g_win) return;
     [[maybe_unused]] static const int exit_handler = std::atexit(restore_game_cursor);
-    pause_pointer.sync(g_menu_open, SDL_GetTicksNS());
+    pause_pointer.sync(g_menu_open || native_pointer_menu(), SDL_GetTicksNS());
     set_game_cursor(terra_cursor::should_hide(game_cursor_context()));
 }

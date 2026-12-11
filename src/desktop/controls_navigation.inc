@@ -22,11 +22,11 @@ static void reset_device() {
 }
 
 struct Layout {
-    const int per_page = (g_out_h >= 540 && g_out_w >= 520) ? count : (count + 1) / 2;
+    const int per_page = (g_out_h >= 760 && g_out_w >= 680) ? count : (count + 1) / 2;
     const int pages = (count + per_page - 1) / per_page;
     const int page = selected_row == back_row ? 0 : std::clamp(selected_row, 0, count - 1) / per_page;
     const float footer = 80.f + per_page * 25.f;
-    const float height = footer + 82;
+    const float height = quick.active() ? 236.f : footer + 82;
     const float u = std::min(.97f * g_out_w / 680.f, .97f * g_out_h / height);
     const float width = std::min(.97f * g_out_w, 980 * u);
     SDL_FRect panel{(g_out_w - width) / 2, (g_out_h - height * u) / 2, width, height * u};
@@ -83,6 +83,15 @@ static void confirm() {
     else if (mode == Mode::Reset) reset_device();
 }
 
+static void change_page(int delta) {
+    const Layout layout;
+    if (layout.pages <= 1) return;
+    const int page = (layout.page + delta + layout.pages) % layout.pages;
+    selected_row = page * layout.per_page;
+    if (keyboard_only(selected_row)) controller = false;
+    notice.clear();
+}
+
 static void click(float x, float y) {
     Layout layout;
     if (mode == Mode::Reset) {
@@ -95,8 +104,7 @@ static void click(float x, float y) {
     for (bool next : {false, true}) {
         if (layout.pages > 1 && hits(layout.page_button(next), x, y)) {
             mode = Mode::Browse;
-            selected_row = ((layout.page + (next ? 1 : -1) + layout.pages) % layout.pages) * layout.per_page;
-            notice.clear();
+            change_page(next ? 1 : -1);
             return;
         }
     }
@@ -125,8 +133,9 @@ static void click(float x, float y) {
     }
 }
 
-static void navigate(int dy, int dx, bool ok) {
+static void navigate(int dy, int dx, bool ok, bool repeating = false) {
     if (quick.active()) {
+        if (repeating) return;
         // Only left-stick events reach navigate during capture. Its directions are fixed in play.
         if (quick.matches_stick(dx, dy)) accept_input(quick.fixed_stick, true);
         return;
@@ -142,6 +151,7 @@ static void navigate(int dy, int dx, bool ok) {
     else if (dx && selected_row >= 0 && selected_row <= count)
         controller = dx > 0 && selected() && (selected_row == count || !keyboard_only(selected_row));
     if (dy) {
+        if (repeating && ((selected_row == back_row && dy > 0) || (selected_row == quick_row && dy < 0))) return;
         selected_row += dy;
         if (selected_row == -1 && g_pads.size() < 2) selected_row += dy;
         if (selected_row < quick_row) selected_row = back_row;
@@ -180,6 +190,8 @@ static bool event(const SDL_Event& e) {
         const auto key = e.key.scancode;
         if (key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_AC_BACK)
             back();
+        else if (mode == Mode::Browse && !capturing && (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN))
+            change_page(key == SDL_SCANCODE_PAGEUP ? -1 : 1);
         else if (!capturing)
             navigate((key == SDL_SCANCODE_DOWN) - (key == SDL_SCANCODE_UP),
                      (key == SDL_SCANCODE_RIGHT) - (key == SDL_SCANCODE_LEFT),
@@ -194,9 +206,10 @@ static bool event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
         const bool axis = e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
         const auto* pad = selected();
-        if (!pad || pad->id != (axis ? e.gaxis.which : e.gbutton.which)) return true;
+        if (!pad || (capturing && pad->id != (axis ? e.gaxis.which : e.gbutton.which))) return true;
         device = pad->id;
         if (axis) {
+            if (pad->id != e.gaxis.which) return true;
             if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
                 return true;
             int i = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
@@ -210,9 +223,9 @@ static bool event(const SDL_Event& e) {
             if (b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_GUIDE) back();
             else if (capturing) accept_input(b, true);
             else if (b == SDL_GAMEPAD_BUTTON_EAST) back();
-            else navigate((b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (b == SDL_GAMEPAD_BUTTON_DPAD_UP),
-                          (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT),
-                          b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START);
+            else if (mode == Mode::Browse && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
+                change_page(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -1 : 1);
+            else if (b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START) navigate(0, 0, true);
         }
         return true;
     }

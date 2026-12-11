@@ -92,6 +92,29 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
                 return
             keyboard(ESC, *([DOWN] * 8), ENTER)
             capture('hud-first')
+            pad.write(bytes([ord('+'), 0, 0]))
+            wait_for(lambda: 'player 1' in log.read_text(errors='replace'), 'virtual controller connected')
+            # Hold well past the last row. It must stop there until a fresh press.
+            pad.write(bytes([ord('b'), 0, 12]))
+            time.sleep(2.1)
+            pad.write(bytes([ord('u'), 0, 12]))
+            time.sleep(.25)
+            controller(14)
+            present('p2_prompt_position', 'off')
+            controller(14)
+            present('p2_prompt_position', 'top-right')
+            pad.write(bytes([ord('v'), 0, 256 - 120]))
+            time.sleep(2.1)
+            pad.write(bytes([ord('v'), 0, 0]))
+            time.sleep(.25)
+            # Sideways holds traverse longer choices and settle at the end.
+            for button, expected in ((14, 'both'), (13, 'off')):
+                pad.write(bytes([ord('b'), 0, button]))
+                time.sleep(1)
+                pad.write(bytes([ord('u'), 0, button]))
+                present('rank_hud', expected)
+            controller(14)
+            present('rank_hud', 'number')
             if stock:
                 # No other item owns top/right until the prompt is turned off.
                 keyboard(*([DOWN]*10), RIGHT)
@@ -122,8 +145,6 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
             keyboard(DOWN, RIGHT)
             present('next_extend_location', 'top-center')
             capture('hud-middle')
-            pad.write(bytes([ord('+'), 0, 0]))
-            time.sleep(.35)
             controller(12); controller(14)
             present('fps_position', 'bottom-left')  # Skip Top centre used by Next Extend.
             keyboard(UP, UP, RIGHT)

@@ -136,7 +136,7 @@ static void draw_menu() {
                             choice_name(restart_choice.setting, restart_choice.value) :
                         practise_screen ? "Practice Mode" :
                         settings_page ? menu_label(*settings_page) :
-                        player_state::practising ? "Practise paused" : "Pause menu";
+                        player_state::practising ? "Practice paused" : "Paused";
     menu_text(box(66, 23, title_width, 33), title, 29 * u, ink, true, UiAlign::Left);
     const auto* pad = controls::last_pad ? open_pad(controls::last_pad) : nullptr;
     if (l.restart_button.w) {
@@ -150,17 +150,18 @@ static void draw_menu() {
     }
     for (const auto& group : l.headings) {
         const auto& r = group.rect;
-        fill({r.x, r.y + 8 * u, 3 * u, 11 * u}, gold);
-        menu_text({r.x + 11 * u, r.y, r.w - 11 * u, r.h},
-                  terra_hud_menu::label(group.section), 16 * u, gold, true, UiAlign::Left);
+        const auto* label = terra_hud_menu::label(group.section);
+        const float text_width = ui_text_width(15 * u, label, true);
+        menu_text(r, label, 15 * u, muted, true, UiAlign::Left);
+        const float line_x = r.x + text_width + 12 * u;
+        fill({line_x, r.y + r.h / 2, r.x + r.w - line_x, u}, line);
     }
     const int n = int(l.rows.size());
-    const bool hud_scroll = settings_page == M_HUD && (l.hud_first || l.hud_end < n);
-    if (hud_scroll) {
-        const auto first = std::to_string(l.hud_first + 1);
-        const auto range = l.hud_end == l.hud_first + 1 ? first : first + "-" + std::to_string(l.hud_end);
-        menu_text(box(434, 50, 220, 15), range + " of " + std::to_string(n),
-                  12 * u, muted, false, UiAlign::Right);
+    if (l.first || l.end < n) {
+        const float track = (l.panel.h / u - 142) * u;
+        const float unit = track / n;
+        fill({p.x + p.w - 8 * u, p.y + 70 * u, 3 * u, track}, field);
+        fill({p.x + p.w - 8 * u, p.y + 70 * u + l.first * unit, 3 * u, (l.end - l.first) * unit}, gold);
     }
     g_menu_at = std::clamp(g_menu_at, 0, std::max(0, n - 1));
     for (int i = 0; i < n; ++i) {
@@ -212,13 +213,18 @@ static void draw_menu() {
                 menu_text({r.r.x + r.r.w - 145 * u, r.r.y, 125 * u, r.r.h},
                           "Current", 16 * u, gold, true, UiAlign::Right);
             const bool sub = r.id == M_WINDOW_SIZE || r.id == M_OUTPUT_RESOLUTION || r.id == M_VIDEO || r.id == M_SOUND || r.id == M_HUD || r.id == M_CONTROLS || r.id == M_GAME_OPTIONS ||
-                             r.id == M_PRACTISE_SETUP;
+                             r.id == M_PRACTISE_SETUP || r.id == M_SCORE_BOARD;
             if (sub || launch) menu_text({r.r.x + r.r.w - 42 * u, r.r.y, 32 * u, r.r.h}, "›", 22 * u, gold);
             continue;
         }
         fill(a, well);
         if (r.control == Control::Switch) {
             menu_text(a, menu_switch_on(r.id) ? "On" : "Off", 18 * u, ink);
+        } else if (r.control == Control::Choice && value_stepper(r.id)) {
+            const float cap = 28 * u;
+            menu_text({a.x, a.y, cap, a.h}, "‹", 22 * u, selected ? gold : muted);
+            menu_text({a.x + cap, a.y, a.w - 2 * cap, a.h}, choice_name(r.id, choice_at(r.id)), 18 * u, ink);
+            menu_text({a.x + a.w - cap, a.y, cap, a.h}, "›", 22 * u, selected ? gold : muted);
         } else if (r.control == Control::Choice) {
             const int current = choice_at(r.id);
             for (int k = 0; k < choice_count(r.id); ++k) {
@@ -227,10 +233,12 @@ static void draw_menu() {
                 cell.w -= 2 * u;
                 const bool blocked = hud_conflicting_choice(r.id, k);
                 const bool active = k == current && !blocked;
-                fill(cell, active ? gold : well);
+                fill(cell, active ? (selected ? gold : field) : well);
+                if (active && !selected)
+                    fill({cell.x, cell.y + cell.h - 2 * u, cell.w, 2 * u}, muted);
                 cell.x += 3 * u;
                 cell.w -= 6 * u;
-                menu_text(cell, choice_name(r.id, k), 16 * u, active ? panel : blocked ? muted : ink, active);
+                menu_text(cell, choice_name(r.id, k), 16 * u, active && selected ? panel : blocked || !active ? muted : ink, active);
             }
         } else {
             const auto* field = practise_row(r.id);
@@ -268,21 +276,24 @@ static void draw_menu() {
                       13 * u, muted, false, UiAlign::Right);
         }
     }
-    std::string keys = pad ? "D-pad / stick  ↑↓" : "↑↓ Move";
+    std::string keys = "↑↓ Move";
     if (row.control != Control::Action) keys += "     ←→ Change";
     else {
         keys += "     ";
         keys += pad ? controls::face_name(pad, SDL_GAMEPAD_BUTTON_SOUTH) : "Enter";
         keys += " Select";
     }
-    if (large_range(row.id)) keys += pad ? "     Shoulders +/-10" : "     PgUp/PgDn +/-10";
+    if (large_range(row.id)) keys += pad ? "     LB/RB ±10" : "     PgUp/PgDn ±10";
+    else if (settings_page == M_HUD || settings_page == M_WINDOW_SIZE || settings_page == M_OUTPUT_RESOLUTION)
+        keys += pad ? "     LB/RB Page" : "     PgUp/PgDn Page";
     if (pad && practise_screen && !practise::preparing()) keys += "     Start to launch";
     keys += "     ";
     keys += pad ? controls::face_name(pad, SDL_GAMEPAD_BUTTON_EAST) : "Esc";
-    keys += " Back";
+    keys += !settings_page && !practise_screen && !restart_choice.active() ? " Resume" : " Back";
     const float y = p.y + p.h - 64 * u;
     const float w = p.w - 36 * u;
+    fill({p.x + 16 * u, y - 4 * u, p.w - 32 * u, u}, line);
     if (!help.empty()) menu_text({p.x + 20 * u, y, w, 27 * u}, help, 17 * u, ink, false, UiAlign::Left);
-    menu_text({p.x + 20 * u, y + (help.empty() ? 0 : 25) * u, w, (help.empty() ? 56 : 31) * u},
+    menu_text({p.x + 20 * u, y + (help.empty() ? 0 : 25) * u, w, (help.empty() ? 52 : 31) * u},
               keys, 16 * u, muted, true, UiAlign::Left);
 }

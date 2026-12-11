@@ -19,16 +19,16 @@ static void draw() {
         ui_fill_rounded(r, 5 * layout.u, chosen ? focus : field);
         label(r, value, 17, ink, chosen);
     };
-    label(layout.box(19, 15, 200, 36), "Controls", 25, ink, true, true);
-    button(layout.back_button(), quick.active() || mode == Mode::Listen ? "Cancel" : "Back",
+    label(layout.box(19, 15, 200, 36), quick.active() ? "Quick Setup" : "Controls", 25, ink, true, true);
+    const bool capturing = quick.active() || mode == Mode::Listen;
+    button(layout.back_button(), capturing ? (open_pad(last_pad) ? "Back / Select  Cancel" : "Esc  Cancel") : "Back",
            selected_row == back_row);
     if (quick.active()) {
-        label(layout.dialog(24, 178, 632, 40), "Quick Setup", 25, ink, true);
-        label(layout.dialog(24, 230, 632, 64), quick.prompt(), 34, outline, true);
+        label(layout.box(24, 65, 632, 64), quick.prompt(), 34, outline, true);
         const char* hint = !quick.step ? "Press a key or use your controller." :
                            quick.gamepad ? "Use the same controller." : "Press a key.";
-        label(layout.dialog(24, 309, 632, 36), hint, 18, ink, false);
-        label(layout.dialog(24, 361, 632, 36), notice, 17, muted, false);
+        label(layout.box(24, 132, 632, 36), hint, 18, ink, false);
+        label(layout.box(24, 174, 632, 36), notice, 17, muted, false);
         return;
     }
     button(layout.quick_button(), "Quick Setup", selected_row == quick_row);
@@ -70,11 +70,19 @@ static void draw() {
               std::to_string(layout.pages), 17, ink, true);
     }
     button(layout.reset(false), "Reset keyboard", selected_row == count && !controller);
-    button(layout.reset(true), "Reset controller", selected_row == count && controller);
+    if (pad) button(layout.reset(true), "Reset controller", selected_row == count && controller);
     std::string hint = notice;
     if (hint.empty() && mode == Mode::Listen) hint = std::string("Assign ") + action_label(selected_row) +
         (controller ? ". Back / Select cancels." : ". Esc cancels.");
-    if (hint.empty()) hint = "Select a binding to change it.";
+    if (hint.empty()) {
+        const auto* input = open_pad(last_pad);
+        hint = "↑↓ Move     ←→ Device     ";
+        hint += input ? face_name(input, SDL_GAMEPAD_BUTTON_SOUTH) : "Enter";
+        hint += " Select     ";
+        hint += input ? face_name(input, SDL_GAMEPAD_BUTTON_EAST) : "Esc";
+        hint += " Back";
+        if (layout.pages > 1) hint += input ? "     LB/RB Page" : "     PgUp/PgDn Page";
+    }
     label(layout.box(19, layout.footer + 39, 637, 32), hint, 18, muted, false, true);
     if (mode != Mode::Reset) return;
     SDL_SetRenderDrawColorFloat(g_ren, 0, 0, 0, .68f);

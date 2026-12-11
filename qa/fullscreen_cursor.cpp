@@ -24,6 +24,9 @@ int main() {
     mouse.moved(111, true, true); assert(mouse.visible());
     mouse.sync(true, 112); assert(mouse.visible()); // Navigate a child menu.
     mouse.discard_through(115); assert(mouse.visible()); // Alt-tab does not clear intent.
+    mouse.controller_used(116); assert(!mouse.visible());
+    mouse.moved(115, true, true); assert(!mouse.visible());
+    mouse.moved(117, true, true); assert(mouse.visible());
     mouse.sync(false, 118); assert(!mouse.visible());
     mouse.sync(true, 120); assert(!mouse.visible());
     auto closing = base; closing.ending = true; assert(!should_hide(closing));

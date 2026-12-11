@@ -87,9 +87,11 @@ terra_patch_runtime(point-crt-source
 terra_patch_runtime(hud-stock-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-point-crt-source/host.cpp"
     "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-fps-counter/settings.cpp")
 
+terra_patch_runtime(controller-menus "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-hud-stock-menu/host.cpp")
+
 option(TERRA_QA_SUBMIT_TRACE "Record SDL submission timing and audio queue counters in a QA build" OFF)
 if(TERRA_QA_SUBMIT_TRACE)
-    terra_patch_runtime(qa-submit-trace "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-hud-stock-menu/host.cpp")
+    terra_patch_runtime(qa-submit-trace "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-controller-menus/host.cpp")
     target_include_directories(saturn_host PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../qa")
 endif()
 

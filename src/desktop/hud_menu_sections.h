@@ -3,9 +3,14 @@
 #include <algorithm>
 
 namespace terra_hud_menu {
-enum class Section { None, Rank, NextExtend, FPS, Hitboxes, PointDisplay, Credits, Player2 };
+enum class Section { None, Rank, NextExtend, FPS, Hitboxes, PointDisplay, Credits, Player2, Saves, Settings, Extras, Session, Loadout };
 inline constexpr const char* label(Section section) {
     switch (section) {
+    case Section::Saves: return "Save states";
+    case Section::Settings: return "Settings";
+    case Section::Extras: return "Practice and scores";
+    case Section::Session: return "Session";
+    case Section::Loadout: return "Starting loadout";
     case Section::Rank: return "Rank";
     case Section::NextExtend: return "Next Extend";
     case Section::FPS: return "FPS counter";
@@ -28,7 +33,7 @@ VisibleRange visible_range(int first, int count, int focus, float budget, float 
         Section previous = Section::None;
         for (int i = start; i < count; ++i) {
             const auto current = lookup(i);
-            const auto next = range.body_height + pitch + (current != previous ? heading_height : 0);
+            const auto next = range.body_height + pitch + (current != Section::None && current != previous ? heading_height : 0);
             if (i != start && next > budget + .01f) break;
             range.end = i + 1;
             range.body_height = next;

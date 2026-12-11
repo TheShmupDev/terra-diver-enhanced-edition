@@ -65,33 +65,10 @@ static int selected_row;
 static constexpr int back_row = count + 1;
 static SDL_JoystickID last_pad, device;
 static std::string notice;
-static int stick_direction[kHostSlots][2];
 
 static const OpenPad* selected() {
     if (auto* pad = open_pad(device)) return pad;
     return g_pads.empty() ? nullptr : &g_pads.front();
-}
-
-// A deliberate tilt is one menu step. Small movements near the threshold
-// cannot repeatedly change a setting while the player is holding the stick.
-static bool stick_step(const SDL_GamepadAxisEvent& event, int& dx, int& dy) {
-    if (event.axis != SDL_GAMEPAD_AXIS_LEFTX && event.axis != SDL_GAMEPAD_AXIS_LEFTY) return false;
-    const int slot = g_slots.slot_of(event.which);
-    if (slot < 0) return false;
-    if (active) {
-        const auto* pad = selected();
-        if (!pad || pad->id != event.which) return false;
-        device = pad->id;
-    }
-    int& held = stick_direction[slot][event.axis == SDL_GAMEPAD_AXIS_LEFTY];
-    if (std::abs(int(event.value)) < 8000) held = 0;
-    const int direction = (event.value > 20000) - (event.value < -20000);
-    if (!direction || held == direction) return false;
-    held = direction;
-    dx = event.axis == SDL_GAMEPAD_AXIS_LEFTX ? direction : 0;
-    dy = event.axis == SDL_GAMEPAD_AXIS_LEFTY ? direction : 0;
-    last_pad = event.which;
-    return true;
 }
 
 static void open() {

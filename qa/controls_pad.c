@@ -107,7 +107,7 @@ bool SDL_PollEvent(SDL_Event* event) {
         case 'h':
         case 'v':
             SDL_SetJoystickVirtualAxis(
-                joystick[slot], msg[0] == 'h' ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_LEFTY, control * 250);
+                joystick[slot], msg[0] == 'h' ? SDL_GAMEPAD_AXIS_LEFTX : SDL_GAMEPAD_AXIS_LEFTY, (Sint8)control * 250);
             break;
         }
         SDL_UpdateJoysticks();
