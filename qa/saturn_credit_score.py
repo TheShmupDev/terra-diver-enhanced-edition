@@ -82,11 +82,14 @@ if __name__ == '__main__':
     cli.add_argument('--ship', required=True, type=int, choices=(1, 2, 3))
     cli.add_argument('--require-score-match', action='store_true',
                      help='require the credit endpoint, scores, controls, stock and gameplay ticks to match')
+    cli.add_argument('--require-match', action='store_true',
+                     help='also require the random state to match on every refresh')
     args = cli.parse_args()
     report = compare(args.binary.resolve(), args.cue.resolve(), args.reference, args.ship)
     result = json.dumps(report, indent=2)
     print(result)
     args.output.write_text(result + '\n')
-    if args.require_score_match and (not report['native_credit_ended'] or
-                                     any(k != 'rng' for k in report['first_differences'])):
+    if (args.require_match or args.require_score_match) and (
+            not report['native_credit_ended'] or
+            any(args.require_match or key != 'rng' for key in report['first_differences'])):
         raise SystemExit('The Saturn credit differs on its original refresh schedule.')

@@ -1,0 +1,28 @@
+--- a/vdp1.cpp
++++ b/vdp1.cpp
+@@ -206,4 +206,8 @@
+ #if SATURN_VDP1_GPL
+ #include "vdp1_raster_gpl.inc"
++#include "saturn_timing.h"
++namespace mac_legacy {
++#include "vdp1_raster.inc"
++}
+ #else
+ #include "vdp1_raster.inc"
+@@ -248,7 +252,6 @@
+     c.vflip = c.ctrl & 0x20;
+     c.textured = comm < 4;
+-#if !SATURN_VDP1_GPL
+-    if (c.textured && (c.w == 0 || c.h == 0)) return;
+-#endif
++    const bool legacy = !g_cfg.accurate_drive || !terra_timing::disc_timing();
++    if (legacy && c.textured && (c.w == 0 || c.h == 0)) return;
+     if (c.textured && c.cmode == 1)
+         for (int i = 0; i < 16; ++i) c.lut[i] = tw((uint32_t)c.colr * 8 + i * 2);
+@@ -258,4 +261,5 @@
+     }
+     for (Pt& q : p) { q.x += g_local_x; q.y += g_local_y; }
+-    draw_shape(c, cmd, comm, p);
++    if (legacy) mac_legacy::draw_shape(c, cmd, comm, p);
++    else draw_shape(c, cmd, comm, p);
+ }

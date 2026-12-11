@@ -1,4 +1,4 @@
-"""Replay the six-stage Saturn ship-one route and verify the post-credits ranking."""
+"""Replay the six-stage Saturn ship-one route and check the ending and initials entry."""
 import argparse
 from hashlib import blake2b, sha256
 from pathlib import Path
@@ -18,18 +18,35 @@ STAGE_FRAMES = {
 }
 
 
-def check_ending(game):
-    # The origin is the first field with the ending overlay resident. On the
-    # original Rev A replay the measured window starts 5400 fields later.
+# The first field with STG_E resident after Stage 6 is field zero. Each
+# SHA-256 covers consecutive BLAKE2b-96 digests of unscaled 352x224 RGB
+# pictures, excluding the eight border rows on either side of the display.
+ENDING_WINDOWS = (
+    ('ending and credits', 0, 5594, '8edf882923b33a1dfc49bb40f2ddede41e9fcca431ad0ee5e6cd1ef657a2e3e7'),
+    ('initials entry', 5595, 6679, '073556a0a72930e64b2b21b8790475b139992a6bd0de62d0d41277f2e090fe82'),
+    ('high-score table', 6680, 7432, '6aa8f35a323312bb8180f3e75f59337a4d098054fa30d46dec10d3df3a47a891'),
+    ('return to the title sequence', 7433, 8024, '5e959dba1c49fbbc9a1ad8c42a23acadc0bb6045cfb3664c711ca9823e5627db'),
+)
+
+# Retain the shorter comparison for the separate update-driven replay.
+INITIALS_WINDOW = ('initials entry', 5400, 6200, '9f96fa16ccdfab4eda42ecce0bdc98141e8a689fca9cbcb8ccb0cb5c36751901')
+
+
+def check_ending(game, *, full=False):
     origin = game.vblank
     game.pad('')
-    sequence = sha256()
-    for elapsed in range(5400, 6201):
-        game.step(origin + elapsed - game.vblank)
-        sequence.update(blake2b(game.frame().rgb, digest_size=12).digest())
-    if sequence.hexdigest() != '9f96fa16ccdfab4eda42ecce0bdc98141e8a689fca9cbcb8ccb0cb5c36751901':
-        raise AssertionError('The post-credits ranking differs from the original 801-field sequence')
-    print('All 801 post-credits refreshes matched the Saturn reference.')
+    windows = ENDING_WINDOWS if full else (INITIALS_WINDOW,)
+    for label, start, end, expected in windows:
+        sequence = sha256()
+        for elapsed in range(start, end + 1):
+            if elapsed:
+                game.step(origin + elapsed - game.vblank)
+            sequence.update(blake2b(game.frame().rgb, digest_size=12).digest())
+        if sequence.hexdigest() != expected:
+            raise AssertionError(f'Saturn {label} differs from the disc at refreshes {start} through {end}')
+    count = windows[-1][2] - windows[0][1] + 1
+    print(f'All {count:,} ending refreshes matched the Saturn reference.')
+    return count
 
 
 if __name__ == '__main__':

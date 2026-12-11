@@ -26,7 +26,7 @@ MAX_BYTES = 16 + 9 * (MAX_FIELDS + 1)
 
 
 def validate_replay(data):
-    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4, 5, 6):
+    if len(data) < 14 or data[:4] != b"TDRP" or data[4] not in (1, 2, 3, 4, 5, 6, 7):
         raise ValueError("Choose a supported Terra Diver replay.")
     version = data[4]
     header_size = 10 if version == 1 else 12 if version >= 5 else 11
@@ -42,7 +42,7 @@ def validate_replay(data):
         valid_options = (flags & (ARCADE | ENHANCED)) == ARCADE and data[10] in (8, 16, 24)
     elif version == 4:
         valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] == 7
-    elif version == 6:
+    elif version in (6, 7):
         valid_options = not (flags & (ARCADE | ENHANCED)) and data[10] in (0, 7) and 1 <= data[11] <= 8
     elif version == 5:
         arcade = bool(flags & ARCADE)

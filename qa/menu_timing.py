@@ -2,7 +2,6 @@
 import argparse
 from hashlib import blake2b, sha256
 from pathlib import Path
-from struct import iter_unpack
 import sys
 import tempfile
 
@@ -31,13 +30,8 @@ SHIP_SEQUENCE = 'cab66b96a295c4266224a373e05edf118008e863524801635866761a2a768cf
 # The original disc's first unattended ranking, fields 7773 through 8306.
 ATTRACT_RANKING_SEQUENCE = 'e210bc82ddaf50edd4056be80dc4c480fcaa5e4651ff5c74c5c5ee67f864127d'
 
-# Original fields after the first Stage 1 update. Each fingerprint covers
-# either the red score digits or a strip of visible scenery beside the table.
-RANKING = (
-    (8970 - 4412, '78b2608d6bfc', '7de4e65a7576'),
-    (9060 - 4412, 'd7c21f56ab16', 'ac16352dfc35'),
-    (9330 - 4412, '30f9ad4c437f', '9ca2de21dd71'),
-)
+# Rev A fields 8850 through 9450, after entering all three initials by hand.
+MANUAL_RANKING_SEQUENCE = '44895c88fd2c5afc223455ac9c2a79871e41b49b93c3b61874b610281302b64a'
 
 
 def tap(game, button, rest):
@@ -47,15 +41,15 @@ def tap(game, button, rest):
     game.step(rest)
 
 
-def ranking_layers(frame):
-    im = Image.frombytes('RGB', (frame.width, frame.height), frame.rgb)
-    digits = im.crop((145, 54, 276, 222))
-    mask = bytearray((digits.width * digits.height + 7) // 8)
-    for i, pixel in enumerate(iter_unpack('BBB', digits.tobytes())):
-        if pixel == (248, 0, 8):
-            mask[i // 8] |= 128 >> (i % 8)
-    scenery = im.crop((332, 179, 351, 206)).tobytes()
-    return sha256(mask).hexdigest()[:12], blake2b(scenery, digest_size=16).hexdigest()[:12]
+def ranking_sequence(game, fields):
+    # Both recordings hash the complete unscaled RGB display, including
+    # the prompt that blinks over the score digits as the table scrolls.
+    sequence = sha256()
+    for index in range(fields):
+        if index:
+            game.step()
+        sequence.update(blake2b(game.frame().rgb, digest_size=16).digest())
+    return sequence.hexdigest()
 
 
 def check_attract_ranking(binary, args, directory):
@@ -66,11 +60,7 @@ def check_attract_ranking(binary, args, directory):
             if game.vblank >= 10000:
                 raise AssertionError('The first attract ranking never started')
             game.step()
-        sequence = sha256()
-        for _ in range(534):
-            sequence.update(blake2b(game.frame().rgb, digest_size=16).digest())
-            game.step()
-        if sequence.hexdigest() != ATTRACT_RANKING_SEQUENCE:
+        if ranking_sequence(game, 534) != ATTRACT_RANKING_SEQUENCE:
             raise AssertionError('The scrolling ranking or its prompt blink differs from the original')
         print('All 534 refreshes of the attract ranking matched.')
 
@@ -100,20 +90,18 @@ def check_score_entry(binary, args, directory):
             game.pad(buttons)
         if game.read32(0x060C55B4) != 305140:
             raise AssertionError('The score-entry replay did not earn the reference score')
-        for tick, digits, scenery in RANKING:
-            samples = []
-            for field in range(start + tick - 2, start + tick + 3):
-                game.step(field - game.vblank)
-                samples.append(ranking_layers(game.frame()))
-            if digits not in {x for x, _ in samples} or scenery not in {y for _, y in samples}:
-                raise AssertionError(f'Ranking rows or scrolling background differ at update {tick}')
-        print('Manual initials and scrolling ranking layers matched within two refreshes.')
+        # Align only at the first playable update, not again at the table.
+        game.step(start + (8850 - 4412) - game.vblank)
+        if ranking_sequence(game, 601) != MANUAL_RANKING_SEQUENCE:
+            raise AssertionError('Manual score entry or the scrolling ranking differs from the disc')
+        print('All 601 refreshes after entering initials matched.')
 
 
 def check(binary, cue):
     with tempfile.TemporaryDirectory() as temp:
         args = ['--headless', '--cue', str(cue.resolve()), '--save', '-',
-                '--clock', '1997-01-28T11:59:48', '--settings', str(ROOT / 'qa/original-video.ini')]
+                '--clock', '1997-01-28T11:59:48', '--settings', str(ROOT / 'qa/saturn-rev-a.ini')]
+        ship_error = None
         for downs, (name, height, roi, expected, header) in enumerate(SCREENS):
             with agent.start(str(binary.resolve()), args, str(Path(temp) / str(downs))) as game:
                 game.step(1450 - game.vblank)
@@ -126,23 +114,34 @@ def check(binary, cue):
                 game.step(4)
                 game.pad('')
                 first = None
-                sequence = sha256()
-                for tick in range(5, 381 if downs == 0 else expected + 4):
+                animation = []
+                for tick in range(5, 382 if downs == 0 else expected + 4):
                     game.step()
                     frame = game.frame()
                     if first is None and (frame.width, frame.height) == (352, height):
                         im = Image.frombytes('RGB', (frame.width, frame.height), frame.rgb)
                         if sha256(im.crop(roi).tobytes()).hexdigest() == header:
                             first = tick
-                    if downs == 0 and tick >= 261:
-                        sequence.update(blake2b(frame.rgb, digest_size=12).digest())
+                    if downs == 0 and tick >= 260:
+                        animation.append(blake2b(frame.rgb, digest_size=12).digest())
                 print(f'{name} opened on refresh {first}, Saturn {expected}.')
-                if first is None or abs(first - expected) > 1:
+                if first != expected:
                     raise AssertionError(f'{name} missed its Saturn transition')
-                if downs == 0 and sequence.hexdigest() != SHIP_SEQUENCE:
-                    raise AssertionError('Ship-select animation differs from the original 120-refresh sequence')
+                if downs == 0:
+                    # Report a one-field offset separately from a changed picture.
+                    # Only an unshifted match passes the comparison.
+                    offsets = [i - 1 for i in range(3)
+                               if sha256(b''.join(animation[i:i + 120])).hexdigest() == SHIP_SEQUENCE]
+                    if 0 in offsets:
+                        print('All 120 ship-select refreshes matched.')
+                    elif offsets:
+                        ship_error = f'Ship-select animation matches all 120 pictures at offset {offsets[0]:+d}.'
+                    else:
+                        ship_error = 'Ship-select animation differs from the original 120-refresh sequence.'
         check_score_entry(binary.resolve(), args, Path(temp) / 'ranking')
         check_attract_ranking(binary.resolve(), args, Path(temp) / 'attract-ranking')
+        if ship_error:
+            raise AssertionError(ship_error)
 
 
 if __name__ == '__main__':

@@ -147,9 +147,16 @@ class TerraBody(ShipBody):
         decoder = "sprite_transfer" if self.f.entry == 0x06004704 else "tile_transfer"
         setup = [f"    auto transfer = terra_timing::{decoder}(c);"]
         if decoder == "sprite_transfer":
-            setup.extend(["    terra_timing::SpriteDecodeClock clock;",
+            # The continue prompt runs inside the timed combat dispatcher.
+            # Its reads and writes have already been charged by SH-2 issue.
+            setup.extend(["    if (count_cycles && terra_timing::disc_timing()) transfer.timed = false;",
+                          "    terra_timing::SpriteDecodeClock clock;",
                           "    terra_timing::CombatLoop outer_issue;",
                           "    if (transfer.stage_load) outer_issue.select(c, false);"])
+        else:
+            # Instruction issue already includes the tile reads and writes.
+            # Retain the older transfer clock for menus and legacy replays.
+            setup.append("    if (stage_upload) transfer.timed = false;")
         # The ordinary back-edge poll bills a 127-byte unrolled copy like a
         # single branch. Count executed instructions, delay slots and RAM
         # transfers in quarter clocks. One runtime poll represents about eleven SH-2 clocks.

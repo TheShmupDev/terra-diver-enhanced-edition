@@ -106,7 +106,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             }
             for (auto& arg : options) args.push_back(arg.data());
         }
-        terra_timing::legacy_saturn_replay = mode == Mode::Play && tape.legacy_saturn_timing;
+        terra_timing::saturn_clock = mode == Mode::Play ? tape.saturn_clock : terra_timing::SaturnClock::Disc;
         const int count = int(args.size());
         args.push_back(nullptr);
         return terra_saturn_main(count, args.data());

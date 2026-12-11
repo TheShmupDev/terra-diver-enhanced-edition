@@ -6,11 +6,11 @@ import subprocess
 import tempfile
 
 
-def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False, unified_arcade=None, difficulty=0, final_field=5400, legacy_saturn=None):
+def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False, stv_media=0, track=None, saturn_fixes=False, unified_arcade=None, difficulty=0, final_field=5400, legacy_saturn=None, legacy_version=5):
     tape = work / ('enhanced.tdr' if enhanced else 'arcade.tdr' if arcade else 'saturn.tdr')
     if legacy_saturn:
         assert not arcade
-        tape = work / 'saturn-v5.tdr'
+        tape = work / f'saturn-v{legacy_version}.tdr'
     if saturn_fixes:
         tape = work / 'saturn-fixes.tdr'
     if stv_media:
@@ -121,7 +121,7 @@ def verify(engine, media, arcade, work, oubu=False, tables=None, enhanced=False,
     assert data[5] & 128, "Scripted recordings must stay local"
     stored_enhanced = enhanced or bool(unified_arcade)
     arcade_version = 5 if encoded_difficulty else 2 if stored_enhanced else 3 if stv_media else 1
-    assert data[4] == (arcade_version if arcade else 5 if legacy_saturn else 6)
+    assert data[4] == (arcade_version if arcade else legacy_version if legacy_saturn else 7)
     if encoded_difficulty:
         assert data[11] == encoded_difficulty
     assert bool(data[5] & 64) == stored_enhanced
@@ -163,6 +163,8 @@ if __name__ == '__main__':
                         help='Also test the three optional ST-V media combinations')
     parser.add_argument('--legacy-saturn', type=lambda s: Path(s).resolve(strict=True),
                         help='Record with a v5 Saturn engine and play on the current engine with slowdown on')
+    parser.add_argument('--saturn-v6', type=lambda s: Path(s).resolve(strict=True),
+                        help='Record with a v6 Saturn engine and verify playback on the current engine')
     parser.add_argument('--saturn-only', action='store_true',
                         help='Test stock and bomb-fixed Saturn without running ST-V scenarios')
     parser.add_argument('--unified-arcade', action='store_true',
@@ -174,6 +176,8 @@ if __name__ == '__main__':
         verify(args.saturn, args.cue, False, root, saturn_fixes=True)
         if args.legacy_saturn:
             verify(args.saturn, args.cue, False, root, legacy_saturn=args.legacy_saturn)
+        if args.saturn_v6:
+            verify(args.saturn, args.cue, False, root, legacy_saturn=args.saturn_v6, legacy_version=6)
         if args.saturn_only:
             raise SystemExit(0)
         stv_score = verify(args.stv, args.cartridge, True, root)

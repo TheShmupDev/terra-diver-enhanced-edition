@@ -30,17 +30,21 @@ struct Clock {
 // Both the video hardware and the master CPU scheduler use this beam origin.
 inline Clock video_clock;
 
-// The SH-2 bus asks for the same upcoming line 0 or 1 many times between
-// device polls. A rewind or a changed raster origin starts a new interval.
-template<unsigned Lines>
+// Cache the next device boundary. The host field boundary and the falling
+// edge of VBlank can both occur before the counter wraps to row zero.
+template<unsigned Lines, unsigned FieldEnd = 0, unsigned BlankOut = 0>
 struct BlankingDeadline {
+    static_assert(FieldEnd < Lines && BlankOut < Lines && (!BlankOut || BlankOut > FieldEnd));
     uint64_t origin = 0, first = 0, next = 0;
 
     uint64_t at(const Clock& clock, uint64_t now) {
         if (clock.origin_ns == origin && now >= first && now < next) return next;
         auto line = clock.line_number(now) + 1;
         const auto position = line % Lines;
-        if (position > 1) line += Lines - position;
+        if (position > 1) {
+            const unsigned boundary = position <= FieldEnd ? FieldEnd : position <= BlankOut ? BlankOut : Lines;
+            line += boundary - position;
+        }
         origin = clock.origin_ns;
         first = now;
         next = clock.line_time(line);
