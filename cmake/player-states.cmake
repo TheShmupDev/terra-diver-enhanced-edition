@@ -88,8 +88,12 @@ terra_patch_runtime(controller-menus "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/te
 
 terra_patch_runtime(native-menu "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-controller-menus/host.cpp")
 
+terra_patch_runtime(sound-buffer
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-native-menu/host.cpp"
+    "saturn_host|${CMAKE_CURRENT_BINARY_DIR}/terra-hud-stock-menu/settings.cpp")
+
 add_executable(terra_check_settings EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../qa/unified_game_settings.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/terra-fps-counter/settings.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/terra-sound-buffer/settings.cpp")
 target_include_directories(terra_check_settings PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/../src" "${SATURN_RUNTIME}/src/host")

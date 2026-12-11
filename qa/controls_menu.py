@@ -63,11 +63,11 @@ def check(binary, cue, screenshot=None):
 
             binding_page = 0
 
-            def menu(has_previous=False):
+            def menu():
                 nonlocal binding_page
                 binding_page = 0
                 key('Escape')
-                for _ in range(6 if has_previous else 5):  # An overwritten slot adds a recovery row.
+                for _ in range(3):  # Practise, Difficulty, Controls.
                     key('Down')
                 key('Return')
 
@@ -165,22 +165,34 @@ def check(binary, cue, screenshot=None):
                             return [name for name in ini() if name.startswith('gamepad ')]
 
                         if launch == 0:
+                            key('F5')
+                            wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
                             key('Escape')
                             key('Down')  # Practise setup.
-                            key('Down')  # Save state.
-                            key('Down')  # Slot selector on the main pause menu.
+                            key('Return')
+                            key('Up')  # Wrap from Stage to Start.
+                            key('Return')
+                            wait_for(lambda: 'Practising stage 1' in log.read_text(), game, 15)
+                            key('Escape')
+                            for _ in range(6):  # Save slot is only visible during practise.
+                                key('Down')
                             key('Page_Down')
                             assert ini()['game']['save_slot'] == '11'
                             key('Page_Up')
                             assert ini()['game']['save_slot'] == '1'
                             key('Up')  # Save state sits directly above the selector.
                             key('Return')
-                            wait_for(lambda: 'Saved to slot 1' in log.read_text(), game, 5)
+                            wait_for(lambda: log.read_text().count('Saved to slot 1') == 2, game, 5)
                             key('Escape')
-                            for _ in range(4):  # Load state appears below the occupied slot.
+                            for _ in range(7):  # Load state appears below the occupied slot.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)
+                            key('Escape')
+                            for _ in range(8):  # Return to the regular run saved above.
+                                key('Down')
+                            key('Return')
+                            wait_for(lambda: 'Loaded previous save in slot 1' in log.read_text(), game, 5)
                             menu()
                             if screenshot:
                                 from PIL import Image
@@ -237,7 +249,7 @@ def check(binary, cue, screenshot=None):
                             pad('t', 0)
                             # Change one binding using only the pad. Move down becomes unassigned.
                             press(4)
-                            for _ in range(5):
+                            for _ in range(3):
                                 pad('v', 120)
                                 pad('v', 0)
                             press(0)
@@ -299,12 +311,16 @@ def check(binary, cue, screenshot=None):
                             wait_for(lambda: 'Saved to slot 99' in log.read_text(), game, 5)
                             key('o')
                             wait_for(lambda: 'Loaded slot 99' in log.read_text(), game, 5)
+                            key('F2')
+                            key('Up')
+                            key('Return')
+                            wait_for(lambda: 'Practising stage 1' in log.read_text(), game, 15)
                             key('Escape')
-                            for _ in range(5):
+                            for _ in range(8):
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded previous save in slot 99' in log.read_text(), game, 5)
-                            menu(has_previous=True)
+                            menu()
                             previous = settings.read_bytes()
                             blocked_write = work / 'settings.ini.new'
                             blocked_write.mkdir()

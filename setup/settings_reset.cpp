@@ -1,4 +1,5 @@
 #include "settings_reset.h"
+#include "../src/audio_buffer.h"
 #include "preferences.h"
 #include "wizard.h"
 #include "../src/difficulty.h"
@@ -36,7 +37,7 @@ bool overridden_by_player(const std::string& section, const std::string& key, bo
             "arcade_early_sprites", "preview_sprites", "picture_scale", "crt_filter",
             "fullscreen", "exclusive_fullscreen", "scale", "window_size"});
     if (section == "audio")
-        return listed(key, {terra_audio::master.key, "menu_music", "music_volume", "effects_volume", "menu_volume"});
+        return listed(key, {terra_audio::master.key, terra_audio::buffer_key, "menu_music", "music_volume", "effects_volume", "menu_volume"});
     if (section == "game")
         return listed(key, {"prevent_arcade_slowdown", "no_slowdown", "enhanced_no_slowdown", "enable_oubu",
             "saturn_oubu", "arcade_oubu", "enhanced_oubu", "arcade_quick_boot", "saturn_fast_loading",

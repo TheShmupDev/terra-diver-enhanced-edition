@@ -10,6 +10,11 @@ std::string native_menu::key(const OpenPad* pad, SDL_GamepadButton b, const char
     return name;
 }
 
+static float menu_hint_height() {
+    if (!settings_page && !practise_screen) return 10.f;
+    return settings_page == M_SOUND ? 30.f : 20.f;
+}
+
 static MenuLayout native_layout(const std::vector<std::pair<MenuId,Control>>& items) {
     MenuLayout l{};
     const bool root = !settings_page && !practise_screen;
@@ -26,7 +31,7 @@ static MenuLayout native_layout(const std::vector<std::pair<MenuId,Control>>& it
     }
     l.end = l.first + visible;
     const float w = root ? 256 : 304;
-    const float h = 28 + visible*pitch + (root ? 26 : 36);
+    const float h = 28 + visible*pitch + menu_hint_height() + 16;
     const float x = (native_menu::width-w)/2, y = (native_menu::height-h)/2;
     l.panel = {x,y,w,h};
     if (!root) l.back_button = {x+w-56,y+6,48,14};
@@ -56,6 +61,7 @@ static MenuLayout native_layout(const std::vector<std::pair<MenuId,Control>>& it
 
 static SDL_FRect control_area(const MenuLayout&, const MenuRow& row) {
     const float w = row.control == Control::Number ? (large_range(row.id) ? 140 : 84) :
-                    row.control == Control::Switch ? 48 : row.id == M_DIFFICULTY ? 64 : 140;
+                    row.control == Control::Switch ? 48 : row.id == M_DIFFICULTY ? 64 :
+                    row.id == M_AFTER_SECTION && !practise_screen ? 108 : 140;
     return {row.r.x+row.r.w-w-3,row.r.y,w,row.r.h};
 }

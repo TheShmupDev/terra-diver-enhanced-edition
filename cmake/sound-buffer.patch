@@ -1,0 +1,190 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -30,6 +30,7 @@
+ #include "saturn.h"
+ #include "sound.h"
+ #include "audio_mix.h"
++#include "audio_buffer.h"
+ #include "video.h"
+ #include "host.h"
+ #include "host_sdl.h"
+@@ -228,7 +229,12 @@
+
+ // ---- sound ------------------------------------------------------------------------------------
+ static SDL_AudioStream* g_audio;
+-static const int kLead = 2205, kMax = 11025;    // frames: 50 ms ahead, 250 ms at most
++static constexpr int kMax = 11025; // 250 ms safety limit for every preset
++static terra_audio::Buffer g_buffer = terra_audio::buffers[0];
++
++static int configured_buffer() {
++    return terra_audio::buffer_index(g_settings.get("audio", terra_audio::buffer_key));
++}
+ static bool g_audio_primed = false, g_audio_muted = false;
+ static bool g_audio_recovering = false;
+ static bool g_audio_predict_wait = true;
+@@ -247,6 +253,7 @@
+     SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, 44100};
+     g_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+     if (!g_audio) { sat_note("SDL audio: %s (no sound)", SDL_GetError()); return false; }
++    g_buffer = terra_audio::buffers[configured_buffer()];
+     g_audio_primed = g_audio_muted = g_audio_recovering = false;
+     // The GTX 1060 Direct3D 11 path recovers from observed underruns.
+     // Its presentation stalls make the predicted post-sleep lead unreliable.
+@@ -272,8 +279,11 @@
+     if (g_audio_primed && queued == 0) {
+         ++g_underruns;
+         g_audio_recovering = true;
+-    } else if (!g_audio_predict_wait && queued >= kLead / 2) {
+-        g_audio_recovering = false;
++    } else if (!g_audio_predict_wait && g_audio_primed) {
++        // D3D11 uses observed queue depth. Only High refills before starvation.
++        if (queued < g_buffer.observed_refill_frames)
++            g_audio_recovering = true;
++        if (queued >= g_buffer.refill_frames()) g_audio_recovering = false;
+     }
+     // SDL opens the device paused. Start with real game sound after boot,
+     // fast-forward or a state load, not a pad of silence. During ordinary
+@@ -281,7 +291,7 @@
+     // artificial 50 ms dropout or transferring a stale frame to the device.
+     HostCall in("SDL_PutAudioStreamData");
+     if (!SDL_PutAudioStreamData(g_audio, lr, frames * bytes_per_frame)) { ++g_dropped; return; }
+-    if (!g_audio_primed && queued + frames >= kLead)
++    if (!g_audio_primed && queued + frames >= g_buffer.frames())
+         g_audio_primed = SDL_ResumeAudioStreamDevice(g_audio);
+ }
+
+@@ -714,7 +724,7 @@
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_OPTIONS, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_OPTIONS, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH, M_SOUND_BUFFER };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+ #include <optional>
+@@ -785,6 +795,7 @@
+ }
+
+ static int choice_count(MenuId id) {
++    if (id == M_SOUND_BUFFER) return int(std::size(terra_audio::buffers));
+     if (id == M_RENDERER) return int(std::size(setup::renderer_preference::names));
+     if (id == M_NEXT_EXTEND || id == M_FPS_POSITION || id == M_CREDITS_POSITION) return int(std::size(terra_extend::position_values));
+     if (id == M_HITBOX_STYLE) return int(std::size(terra_hitboxes::style_values));
+@@ -798,6 +809,7 @@
+     return id == M_CRT ? terra_crt::count : id == M_REFLEX ? 3 : 2;
+ }
+ static const char* choice_name(MenuId id, int i) {
++    if (id == M_SOUND_BUFFER) return terra_audio::buffer_names[i];
+     if (id == M_SLOWDOWN) return terra_speed_setting::names[i];
+     if (id == M_SCORING_FIXES) return terra_scoring::names[i];
+     if (id == M_RENDERER) return setup::renderer_preference::names[i];
+@@ -828,6 +840,7 @@
+ }
+
+ static int choice_at(MenuId id) {
++    if (id == M_SOUND_BUFFER) return configured_buffer();
+     if (id == M_SLOWDOWN) return configured_gameplay_speed(g_settings);
+     if (id == M_SCORING_FIXES) return terra_scoring::configured(g_settings).fixed;
+     if (id == M_RENDERER) return renderer_choice;
+@@ -866,6 +879,15 @@
+
+ static void choose(MenuId id, int i) {
+     i = (i + choice_count(id)) % choice_count(id);
++    if (id == M_SOUND_BUFFER) {
++        const auto previous = g_settings.get("audio", terra_audio::buffer_key);
++        g_settings.set("audio", terra_audio::buffer_key, terra_audio::buffers[i].value);
++        if (!host_settings_save()) {
++            g_settings.set("audio", terra_audio::buffer_key, previous);
++            host_notify("Could not save sound buffering", "Check write access to the settings file.");
++        }
++        return;
++    }
+     if (id == M_SLOWDOWN) {
+         if (terra_replay::mode == terra_replay::Mode::Play || (i != 0) == configured_gameplay_speed(g_settings)) return;
+         const auto previous = g_settings.get("game", terra_speed_setting::key);
+@@ -991,6 +1013,7 @@
+     case M_SLOWDOWN: return terra_speed_setting::label;
+     case M_SCORING_FIXES: return terra_scoring::label;
+     case M_OPTIONS: return "Options";
++    case M_SOUND_BUFFER: return terra_audio::buffer_label;
+     case M_MENU_MUSIC: return "Music while paused";
+     case M_SHIP: return "Ship";
+     case M_PRACTISE_SETUP: return "Practise";
+@@ -1101,7 +1124,7 @@
+                  {M_CREDITS_POSITION, Control::Choice}, {M_P2_PROMPT, Control::Choice}};
+     } else if (settings_page == M_SOUND) {
+         items = {{M_MASTER_VOLUME, Control::Number}, {M_MUSIC_VOLUME, Control::Number},
+-                 {M_EFFECTS_VOLUME, Control::Number}};
++                 {M_EFFECTS_VOLUME, Control::Number}, {M_SOUND_BUFFER, Control::Choice}};
+         if (pause_music_available) {
+             items.push_back({M_MENU_VOLUME, Control::Number});
+             items.push_back({M_MENU_MUSIC, Control::Switch});
+@@ -1246,7 +1269,7 @@
+         break;
+     case M_SCORE_BOARD: pause_board_open = true; break;
+     case M_FAST_SATURN_LOADING: set_fast_saturn_loading(!saturn_loading::enabled); break;
+-    case M_SCORING_FIXES: case M_SLOWDOWN: choose_adjacent(id, 1); break;
++    case M_SOUND_BUFFER: case M_SCORING_FIXES: case M_SLOWDOWN: choose_adjacent(id, 1); break;
+     case M_MENU_MUSIC: set_menu_music(!g_settings.flag("audio", "menu_music")); break;
+     case M_PRACTISE_SETUP: open_practise(); break;
+     case M_BEGIN_STAGE:
+@@ -1846,6 +1869,15 @@
+     music.stop();
+     g_base += Clock::now() - t;
+     --g_host_paused;
++    // Apply the final choice once on resume. Keep queued samples when
++    // increasing the lead. A shorter lead must discard excess old audio.
++    const auto next = terra_audio::buffers[configured_buffer()];
++    if (g_audio && next.startup_ms != g_buffer.startup_ms) {
++        g_buffer = next;
++        const int queued = SDL_GetAudioStreamQueued(g_audio);
++        if (queued < 0 || queued > int(2 * sizeof(int16_t)) * next.frames()) audio_reset();
++        g_audio_primed = g_audio_recovering = false;
++    }
+     if (g_audio_primed) SDL_ResumeAudioStreamDevice(g_audio);
+     read_pads();
+ }
+@@ -1930,7 +1962,7 @@
+     auto wait = g_paced ? pace_wait(g_base, now, Clock::now()) : Clock::duration{};
+     // Presentation can consume most of the queue before we get here. Measure
+     // at the actual sleep boundary and reserve a small part of idle time if
+-    // the planned wait would leave less than one typical audio callback.
++    // the planned wait would leave less than the selected reserve.
+     if (!g_audio_predict_wait && g_audio_recovering && wait > Clock::duration{}) {
+         const auto advance = std::min(wait, Clock::duration(std::chrono::microseconds(500)));
+         g_base -= advance;
+@@ -1941,11 +1973,12 @@
+             constexpr int bytes_per_second = 44100 * 2 * sizeof(int16_t);
+             const auto queued = std::chrono::nanoseconds(int64_t(bytes) * 1000000000 / bytes_per_second);
+             const auto remaining = queued - wait;
+-            if (remaining < std::chrono::milliseconds(6)) g_audio_recovering = true;
+-            if (remaining >= std::chrono::milliseconds(25)) g_audio_recovering = false;
++            const auto target = std::chrono::milliseconds(g_buffer.refill_to_ms);
++            if (remaining < std::chrono::milliseconds(g_buffer.refill_below_ms)) g_audio_recovering = true;
++            if (remaining >= target) g_audio_recovering = false;
+             if (g_audio_recovering) {
+                 const auto advance = std::min({wait, Clock::duration(std::chrono::milliseconds(1)),
+-                    Clock::duration(std::chrono::milliseconds(25) - remaining)});
++                    Clock::duration(target - remaining)});
+                 g_base -= advance;
+                 wait -= advance;
+             }
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -78,6 +78,8 @@
+ window_size = legacy
+
+ [audio]
++; Sound buffering: normal or high.
++buffering = normal
+ menu_music = true
+ music_volume = 100
+ effects_volume = 100
+@@ -158,6 +160,7 @@
+
+ // The values a word may take, by key.
+ static const struct { const char* key; const char* values[7]; } kChoices[] = {
++    {"buffering", {"normal", "high"}},
+     {"hitboxes_style", {"wireframe", "thick-outline", "filled"}},
+     {"crt_filter", {"off", "lottes-fast", "royale", "lottes-lite", "pvm"}},
+     {"picture_scale", {"tv", "integer-4x3", "integer"}}, {"vsync", {"off", "on", "adaptive"}}, {"reflex", {"off", "on", "boost"}},

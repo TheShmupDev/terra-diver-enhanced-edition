@@ -31,7 +31,7 @@ def check(binary, media, arcade, work, initial, no_exclusive):
            'DYLD_INSERT_LIBRARIES':str(probe)}
     if not no_exclusive: env['TERRA_QA_EXCLUSIVE']='1'
     with fifo.open('r+b',buffering=0) as pad, log.open('wb') as file:
-        # Pin the return command so the Switch Edition row is present regardless
+        # Pin a second edition to verify the same Restart position regardless
         # of which games are installed alongside the binary under test.
         game = subprocess.Popen([binary,*args,'--settings',settings,'--save','-',
             '--clock','1997-01-28T12:00:00','--resume','3600','--out',work,
@@ -85,7 +85,7 @@ def check(binary, media, arcade, work, initial, no_exclusive):
             time.sleep(.3)
             assert settings.read_bytes()==original
             assert foreground()==[str(initial)], 'normal mode changes or resume reclaimed focus'
-            for key in (ESC, UP, UP, UP, ENTER):  # Wrap past Quit and Switch Edition to Restart.
+            for key in (ESC, UP, UP, ENTER):  # Wrap past Quit to Restart.
                 press(key)
                 time.sleep(.09)
             wait(lambda: len(foreground())>=2, 'restart did not bring the new game window forward')

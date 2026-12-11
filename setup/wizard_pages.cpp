@@ -1,5 +1,6 @@
 #include "settings_reset.h"
 #include "wizard.h"
+#include "../src/audio_buffer.h"
 #include "../src/desktop/crt_modes.h"
 #include "../src/desktop/hitbox_style.h"
 #include "../src/desktop/point_display.h"
@@ -259,7 +260,12 @@ void Wizard::hud_page() {
 void Wizard::sound_page() {
     ImGui::SeparatorText(tr("Volume", "音量"));
     setting_label(terra_audio::master.label);
+    const auto* test = tr("Test sound", "音をテスト");
+    const float button_width = ImGui::CalcTextSize(test).x + 2 * ImGui::GetStyle().FramePadding.x;
+    ImGui::SetNextItemWidth(-button_width - ImGui::GetStyle().ItemSpacing.x);
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
+    ImGui::SameLine();
+    if (button(test, false, {button_width, 0})) test_audio();
     for (int i = 0; i < terra_audio::Count; ++i) {
         const auto& control = terra_audio::controls[i];
         setting_label(control.label);
@@ -267,7 +273,12 @@ void Wizard::sound_page() {
         ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
         ImGui::PopID();
     }
-    if (button(tr("Test sound", "音をテスト"), false, {0, 0})) test_audio();
+    int buffering = terra_audio::buffer_index(preferences.get("audio", terra_audio::buffer_key, "normal"));
+    if (terra_menu::option_row(tr(terra_audio::buffer_label, "音声バッファ"), buffering,
+                               launcher_japanese ? terra_audio::buffer_names_ja : terra_audio::buffer_names))
+        save_preference("audio", terra_audio::buffer_key, terra_audio::buffers[buffering].value);
+    body_text(tr(terra_audio::buffer_help,
+                 "音が割れたり途切れたりする場合は「高」を選びます。効果音が少し遅れることがあります。"), muted);
     ImGui::SeparatorText(tr("Music", "音楽"));
     bool music = preferences.get("audio", "menu_music", "true") == "true";
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
@@ -361,6 +372,85 @@ void Wizard::ready_page() {
             focus_file_edition = play_edition;
         }
     }
+}
+
+void Wizard::practise_page() {
+    if (!play_edition || !(*play_edition == Game::Arcade ? has_arcade : has_saturn)) {
+        body_text(tr("Choose an installed edition above or add game files.", "上でバージョンを選択するか、データを追加してください。"));
+        if (button(tr("Add game files", "ゲームデータを追加"))) {
+            focus_file_edition = play_edition;
+            show_page(Page::Files);
+        }
+        return;
+    }
+    auto& o = practise_setup;
+    const menu::Art art{*this};
+    const auto room = ImGui::GetContentRegionAvail();
+    const bool compact = room.y < 340.f;
+    const float gap = compact ? 3.f : 8.f;
+    const float label_width = room.x < 600 ? 116.f : 146.f;
+    const float row = compact ? std::clamp(std::floor((room.y - 52.f) / 6), 22.f, 32.f) :
+                                std::clamp((room.y - 128.f) / 6, 34.f, 46.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {5.f, (row - ImGui::GetTextLineHeight()) * .5f});
+    auto choices = [&](const char* label, const char* const* names, int count, int current) {
+        ImGui::PushID(label);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        const float width = std::floor((room.x - label_width - gap * (count - 1)) / count);
+        for (int i = 0; i < count; ++i) {
+            ImGui::SameLine(i ? 0.f : label_width);
+            if (art.button(names[i], {width, row}, i == current)) current = i;
+        }
+        ImGui::PopID();
+        return current;
+    };
+    const char* stages[] = {"1", "2", "3", "4", "5", "6"};
+    const char* sections[] = {tr("Stage start", "ステージ開始"), tr("Boss", "ボス")};
+    const char* after[] = {tr("Repeat", "くり返す"), tr("Continue", "続ける")};
+    o.stage = 1 + choices(tr("Stage", "ステージ"), stages, 6, o.stage - 1);
+    o.boss = choices(tr("Start at", "開始位置"), sections, 2, o.boss);
+    o.ship = 1 + choices(tr("Ship", "機体"), practise::ships, practise_ship_count(), o.ship - 1);
+    const float middle_gap = compact ? 12.f : 24.f;
+    const float half = std::floor((room.x - middle_gap) / 2);
+    auto number = [&](const char* label, int& value, int low, int high, bool right) {
+        const float start = right ? half + middle_gap : 0.f;
+        if (right) ImGui::SameLine(start);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(start + label_width);
+        ImGui::SetNextItemWidth(half - label_width - 40.f);
+        ImGui::PushID(label);
+        ImGui::SliderInt("##value", &value, low, high, "", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SameLine(start + half - 34.f);
+        ImGui::Text("%d", value);
+        ImGui::PopID();
+    };
+    number(tr("Start rank", "開始ランク"), o.rank, 0, 255, false);
+    number(tr("Shot power", "ショット"), o.power, 0, 5, true);
+    number(tr("Lives", "残機"), o.lives, 1, 10, false);
+    number(tr("Bombs", "ボム"), o.bombs, 0, practise_bomb_limit(), true);
+    o.repeat = choices(tr("After clear", "クリア後"), after, 2, !o.repeat) == 0;
+    ImGui::PopStyleVar();
+    ImGui::PushFont(nullptr, 16.f);
+    if (compact) {
+        ImGui::PushTextWrapPos(room.x - 190.f);
+        ImGui::TextColored(muted, "%s", o.repeat ? tr("Unranked. Restart on clear or game over.", "ランキング対象外。同じ設定で再開。")
+                                                 : tr("Unranked. Keep lives and bombs.", "ランキング対象外。残機とボムを引き継ぎます。"));
+        ImGui::PopTextWrapPos();
+        ImGui::SameLine(room.x - 180.f);
+    } else {
+        body_text(o.repeat ? tr("Unranked. Restart with this setup after a clear or game over.",
+                                "ランキング対象外。クリア時とゲームオーバー時に同じ設定で再開します。")
+                           : tr("Unranked. Keep your remaining lives and bombs as you play on.",
+                                "ランキング対象外。残機とボムを引き継いで続けます。"), muted);
+    }
+    ImGui::PopFont();
+    ImGui::BeginDisabled(game_process || !pending_watch_id.empty() || replay_transfer.valid());
+    if (art.button(tr("Start practise", "練習開始"), {-1, compact ? 32.f : 56.f}, true, compact ? 2 : 3, true))
+        launch(*play_edition, false);
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
 }
 
 void Wizard::game_settings_page() {

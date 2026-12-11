@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "wizard_widgets.h"
+#include "launcher_layout.h"
 #include "launcher_menu_style.h"
 #include "../src/desktop/launcher_menu.h"
 #include <cmath>
@@ -176,7 +177,8 @@ void Wizard::draw(SDL_Texture* logo) {
     const auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
-    const float margin = std::max(20.f, (viewport->WorkSize.x - 790.f) / 2);
+    constexpr float content_width = launcher_layout::preferred_width - 50.f;
+    const float margin = std::max(20.f, (viewport->WorkSize.x - content_width) / 2);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 12.f});
     ImGui::Begin("###setup", nullptr, ImGuiWindowFlags_NoDecoration |
                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
@@ -201,7 +203,8 @@ void Wizard::draw(SDL_Texture* logo) {
     }
     struct Tab { Page page; const char *label; };
     const auto files_label = tr("Files", "ファイル");
-    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::GameSettings, tr("Game", "ゲーム")},
+    const Tab tabs[] = {{Page::Ready, tr("Play", "プレイ")}, {Page::Practise, tr("Practise", "練習")},
+                        {Page::GameSettings, tr("Game", "ゲーム")},
                         {Page::Controls, tr("Controls", "操作")}, {Page::Graphics, tr("Graphics", "画面")},
                         {Page::Sound, tr("Sound", "音声")}, {Page::Hud, "HUD"}, {Page::Replays, tr("Replays", "リプレイ")},
                         {Page::Leaderboards, tr("Leaderboards", "ランキング")}, {Page::Files, files_label}};
@@ -299,7 +302,8 @@ void Wizard::draw(SDL_Texture* logo) {
     ImGui::EndDisabled();
     ImGui::SameLine(0.f, gap);
     ImGui::BeginDisabled(play_locked || !ready_to_play);
-    const auto* quick_label = tr("Play###quick-play", "プレイ###quick-play");
+    const auto* quick_label = page == Page::Practise ? tr("Start###quick-play", "練習開始###quick-play") :
+                                                      tr("Play###quick-play", "プレイ###quick-play");
     const ImVec2 quick_size{quick_play_width, row_height};
     const bool quick_play = playable ? art.button(quick_label, quick_size, true)
                                      : terra_launcher::play_button(quick_label, quick_size);
@@ -442,6 +446,7 @@ void Wizard::draw(SDL_Texture* logo) {
     case Page::Sound: sound_page(); break;
     case Page::Hud: hud_page(); break;
     case Page::Ready: ready_page(); break;
+    case Page::Practise: practise_page(); break;
     case Page::GameSettings: game_settings_page(); break;
     case Page::Pilot:
         ImGui::SeparatorText(tr("Pilot", "パイロット"));

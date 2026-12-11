@@ -72,7 +72,7 @@ def check(binary, media, work, arcade):
                 if game.poll() is not None or time.monotonic() > stop:
                     raise AssertionError(log.read_text(errors='replace')[-2000:])
                 time.sleep(.04)
-            key(ESC, *([DOWN] * 8), ENTER, DOWN, DOWN, DOWN) # HUD → Next Extend
+            key(ESC, *([DOWN] * 4), ENTER, UP, ENTER, DOWN, DOWN, DOWN) # HUD → Next Extend
             legacy = capture('legacy')
             assert read('next_extend') == 'true' and read('next_extend_location') is None
             key(RIGHT)

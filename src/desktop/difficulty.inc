@@ -70,7 +70,8 @@ static void choose(unsigned level) {
 void poll() {
     using namespace terra_replay;
     if ((mode == Mode::Play && !tape.difficulty) || g_cfg.sync >= 0 ||
-        !g_cfg.state_in.empty() || g_cfg.resume || player_state::protect_scores())
+        !g_cfg.state_in.empty() || g_cfg.resume ||
+        (player_state::protect_scores() && (initialized || practise::phase != practise::Phase::Waiting)))
         return;
 #ifdef TERRA_STV
     const auto scene = ld8(0x0608da80);

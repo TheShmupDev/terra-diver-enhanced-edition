@@ -13,7 +13,7 @@ from pad_fixture import build_pad
 ESC, ENTER, DOWN, UP, RIGHT = 41, 40, 81, 82, 79
 
 
-def check(binary, media, arcade, size, work, slowdown=False, stock=False):
+def check(binary, media, arcade, size, work, slowdown=False, stock=False, practise=False):
     keys = work / 'keys'
     os.mkfifo(keys)
     ini = work / 'settings.ini'
@@ -32,7 +32,7 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
            'CFFIXED_USER_HOME': str(work)}
     media_args = ['--unified-arcade', '--cartridge', media] if arcade else ['--cue', media, '--fast-drive']
     command = [binary, *media_args, '--settings', ini, '--save', work / 'backup', '--out', work,
-               '--scale', '3', '--resume', '1950', '--input', '1:']
+               '--scale', '3', '--resume', '100' if practise else '1950', '--input', '1:']
     with keys.open('r+b', buffering=0) as pad, log.open('wb') as output, subprocess.Popen(
             command, cwd=work, env=env, stderr=output, stdout=output) as game:
         def wait_for(predicate, message, timeout=12):
@@ -71,10 +71,40 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
 
         try:
             wait_for(lambda: 'resumed at VBlank' in log.read_text(errors='replace'), 'game startup', 75)
+            if practise:
+                def logged(message, count=1):
+                    wait_for(lambda: log.read_text(errors='replace').count(message) >= count, message, 60)
+
+                keyboard(ESC)
+                capture('normal-pause')
+                keyboard(DOWN, ENTER, RIGHT, DOWN, RIGHT, DOWN, RIGHT, *([DOWN] * 5), RIGHT)
+                capture('practise-setup')
+                pad.write(bytes([ord('+'), 0, 0]))
+                logged('player 1')
+                controller(6)  # Start the selected boss directly from After clear.
+                logged('Practising stage 2 boss')
+                keyboard(ESC, DOWN, DOWN, DOWN, RIGHT)  # Switch Continue to Repeat during play.
+                capture('practise-pause')
+                keyboard(UP, UP, ENTER)
+                logged('Practise section restarted')
+                keyboard(60)  # F3
+                logged('Practise section restarted', 2)
+                keyboard(ESC, *([DOWN] * 6), RIGHT, UP, ENTER)
+                logged('Saved to slot 2')
+                keyboard(ESC, *([DOWN] * 7), ENTER)
+                logged('Loaded slot 2')
+                keyboard(ESC, DOWN)
+                capture('practise-loaded')
+                keyboard(ENTER)
+                logged('Practise section restarted', 3)
+                keyboard(59, RIGHT, DOWN, RIGHT, UP, UP, ENTER)  # F2, stage 3, stage start.
+                logged('Practising stage 3')
+                print(f'{binary.name}: early Practise, controller start, boss retries, save/load and new stage passed')
+                return
             if slowdown:
                 # Gameplay is three rows above HUD. This native fixture has
                 # another choice between Language and Bomb scoring bugs.
-                keyboard(ESC, *([DOWN] * 5), ENTER)
+                keyboard(ESC, *([DOWN] * 4), ENTER, ENTER)
                 capture('gameplay-original')
                 keyboard(DOWN, DOWN, DOWN, RIGHT)
                 def saved():
@@ -90,7 +120,7 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
                 assert game.poll() is None, 'selecting must not restart the game'
                 print(f'{binary.name}: actual Gameplay Slowdown saves None and Original without restarting')
                 return
-            keyboard(ESC, *([DOWN] * 8), ENTER)
+            keyboard(ESC, *([DOWN] * 4), ENTER, UP, ENTER)
             capture('hud-first')
             pad.write(bytes([ord('+'), 0, 0]))
             wait_for(lambda: 'player 1' in log.read_text(errors='replace'), 'virtual controller connected')
@@ -211,8 +241,10 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path)
     parser.add_argument('--slowdown', action='store_true')
     parser.add_argument('--stock', action='store_true')
+    parser.add_argument('--practise', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='terra-hud-sections-') as temp:
         work = args.out.resolve() if args.out else Path(temp)
         work.mkdir(exist_ok=True, parents=True)
-        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work, args.slowdown, args.stock)
+        check(args.binary.resolve(), args.media.resolve(), args.arcade, args.size, work,
+              args.slowdown, args.stock, args.practise)

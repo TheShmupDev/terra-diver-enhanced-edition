@@ -56,7 +56,7 @@ static const Sprite& sprite(MenuId id) {
     case M_CANCEL_WAIT: return stop;
     case M_LANGUAGE: return globe;
     case M_MENU_MUSIC: case M_SATURN_MUSIC: case M_MUSIC_VOLUME: return note;
-    case M_SOUND: case M_MASTER_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return speaker;
+    case M_SOUND: case M_SOUND_BUFFER: case M_MASTER_VOLUME: case M_EFFECTS_VOLUME: case M_MENU_VOLUME: return speaker;
     case M_CRT: return filter;
     case M_RENDERER: case M_PICTURE_SCALE: case M_OUTPUT_RESOLUTION: case M_OUTPUT_MODE_ROW: return scale;
     case M_SCORING_FIXES: return bomb;
