@@ -1,4 +1,4 @@
-"""Verify Cocoa Escape pauses and resumes both before and after SDL keyboard focus."""
+"""Verify the visible Esc menu before and after SDL gets keyboard focus on macOS."""
 import argparse
 import os
 from pathlib import Path
@@ -27,12 +27,20 @@ def check(binary, media, arcade, work):
                              '--clock', '1997-01-28T12:00:00', '--out', work], cwd=work, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
     log = result.stdout
-    rows = re.findall(r'QA step (\d) focus=(\d) field=(\d+)', log)
-    assert result.returncode == 0 and [r[:2] for r in rows] == list(zip('01234', '00111')), log
-    assert log.count('QA Escape') == 4, log
-    a, b, c, d, e = (int(r[2]) for r in rows)
-    assert 0 <= b-a <= 1 and c-b > 2 and 0 <= d-c <= 1 and e-d > 2, log
-    print(f'{binary.name}: Escape pauses and resumes once per press before and after focus ({a}, {b}, {c}, {d}, {e})')
+    rows = re.findall(r'QA step (\d+) focus=(\d) field=(\d+)', log)
+    assert result.returncode == 0 and [int(row[0]) for row in rows] == list(range(17)), log
+    assert ''.join(row[1] for row in rows) == '0' * 8 + '1' * 9, log
+    presses = ['Escape', 'Down', 'Up', 'Up', 'Return', 'Escape', 'Escape']
+    assert re.findall(r'QA key (.+)', log) == presses * 2, log
+    frames = {int(i): crc for i, crc in re.findall(r'QA frame (\d+) (\w+)', log)}
+    for start in (0, 8):
+        fields = [int(row[2]) for row in rows[start:start + 9]]
+        # Gameplay stays paused through navigation and advances after Return and Esc.
+        assert 0 <= fields[5] - fields[0] <= 1 and fields[6] - fields[5] > 2, log
+        assert 0 <= fields[7] - fields[6] <= 1 and fields[8] - fields[7] > 2, log
+        menu = [frames.get(start + i) for i in range(1, 6)]
+        assert None not in menu and len(set(menu)) == 3 and menu == menu[::-1], log
+    print(f'{binary.name} passed arrow taps, held Down, Enter and Esc before and after focus.')
 
 
 if __name__ == '__main__':
