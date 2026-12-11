@@ -185,13 +185,14 @@ def worker(env, start, path):
             difficulty_eligible, difficulty_versions = capability("HTTP_X_TERRA_DIFFICULTY_VERSIONS", 5)
             timing_eligible, timing_versions = capability("HTTP_X_TERRA_SATURN_TIMING_VERSIONS", 6)
             disc_eligible, disc_versions = capability("HTTP_X_TERRA_SATURN_DISC_VERSIONS", 7)
-            # Older workers already advertise releases with both engines in the
-            # difficulty list. Use that evidence until they send a full inventory.
-            installed = env.get("HTTP_X_TERRA_ENGINE_VERSIONS", env.get("HTTP_X_TERRA_DIFFICULTY_VERSIONS", ""))
+            # Existing workers advertise exact ST-V and Saturn binaries separately.
+            inventory = env.get("HTTP_X_TERRA_ENGINE_VERSIONS")
+            arcade = env.get("HTTP_X_TERRA_STV_MEDIA_VERSIONS", "") if inventory is None else inventory
+            saturn = env.get("HTTP_X_TERRA_SATURN_FIXES_VERSIONS", "") if inventory is None else inventory
             original_eligible = ("substr(tape,5,1) NOT IN (X'01',X'02') OR game_version IS NULL "
-                                 "OR instr(?, ',' || game_version || ',') > 0")
+                                 "OR instr(CASE WHEN (flags & 1)=1 THEN ? ELSE ? END, ',' || game_version || ',') > 0")
             formats_eligible = f"({original_eligible}) AND ({media_eligible}) AND ({fixes_eligible}) AND ({difficulty_eligible}) AND ({timing_eligible}) AND ({disc_eligible})"
-            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", "," + installed + ",", *media_versions, *fixes_versions, *difficulty_versions, *timing_versions, *disc_versions, now)
+            lease_args = (env.get("HTTP_X_TERRA_REPLAY_VERSION") == "2", f",{arcade},", f",{saturn},", *media_versions, *fixes_versions, *difficulty_versions, *timing_versions, *disc_versions, now)
             if env.get("HTTP_X_TERRA_GAMEPLAY_VERIFICATION") != "1" or env.get("HTTP_X_TERRA_SINGLE_CREDIT") != "1":
                 return reply(start, "204 No Content")
             job = db.execute("SELECT id,flags,fields,pilot,game_version FROM runs WHERE ((flags & 64) = 0 OR ?) "

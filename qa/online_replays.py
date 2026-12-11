@@ -649,8 +649,9 @@ if __name__ == '__main__':
                                HTTP_X_TERRA_UPLOAD_VERSION="0.4.15")
             assert status == 200
             assert call("/worker/next", b"", auth="Bearer release-test", HTTP_X_TERRA_ENGINE_VERSIONS="0.4.140")[0] == 204
+            assert call("/worker/next", b"", auth="Bearer release-test", HTTP_X_TERRA_SATURN_FIXES_VERSIONS="0.4.14")[0] == 204
             status, payload = call("/worker/next", b"", auth="Bearer release-test",
-                                   HTTP_X_TERRA_ENGINE_VERSIONS="0.4.14")
+                                   HTTP_X_TERRA_STV_MEDIA_VERSIONS="0.4.14")
             assert status == 200
             job = json.loads(payload)
             assert job["id"] == key.decode() and job["game_version"] == "0.4.14"
