@@ -49,7 +49,7 @@ def check(binary, media, arcade, root):
             try:
                 wait_for(lambda:'resumed at VBlank' in status(),'native startup',75)
                 assert f'Bomb scoring rules: {old}' in status()
-                press(ESC,*([DOWN]*5),ENTER,*([DOWN]*(1 if arcade else 2)))
+                press(ESC,*([DOWN]*2),ENTER,ENTER,*([DOWN]*(2 if arcade else 3)))
                 assert settings.read_text()==ini # No write for opening the game page.
                 press(RIGHT)
                 wait_for(lambda:f'scoring_fixes = {flag}' in settings.read_text(),'serialized aggregate')

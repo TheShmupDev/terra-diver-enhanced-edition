@@ -136,7 +136,7 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
             game.step(4)
             assert backup.read_bytes() == original_bram, 'Practise wrote to the cabinet save'
 
-        # A bad load leaves the drill available. Loading a valid slot ends it.
+        # A bad load leaves the drill available. Loading a regular slot ends it.
         refused(game, 'practise', 1)
         refused(game, 'finish', 1)
         refused(game, 'load', 3)
@@ -177,6 +177,10 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
         game.step()
         game.step(drill[0] - game.vblank)
         assert snapshot(game) == drill, 'Cold practice slot diverged'
+        action(game, 'retry')
+        game.step()
+        game.step(drill[0] - game.vblank)
+        assert snapshot(game) == drill, 'Retry did not return to the loaded practise point'
 
         corrupt = bytearray((slots / 'slot-2.tds').read_bytes())
         corrupt[-100] ^= 1
@@ -209,9 +213,13 @@ def check(binary, media, arcade, work, oubu=False, enhanced=False, fast_drive=Fa
     # Original TDSTATE/1 files start directly with the machine part.
     header, data = (slots / 'slot-2.tds').read_bytes().split(b'\n', 1)
     payload = data[4:]
-    assert payload[12:21] == b'\x08training'
-    size = struct.unpack_from('=Q', payload, 21)[0]
-    old_payload = payload[:12] + payload[29 + size:]
+    at = 12
+    for tag in (b'\x08training', b'\x08practise'):
+        assert payload.startswith(tag, at)
+        at += len(tag)
+        at += 8 + struct.unpack_from('=Q', payload, at)[0]
+    assert payload.startswith(b'\x07machine', at)
+    old_payload = payload[:12] + payload[at:]
     (slots / 'slot-6.tds').write_bytes(header + b'\n' + struct.pack('=I', zlib.crc32(old_payload)) + old_payload)
     with open_game('legacy', original_config) as game:
         action(game, 'load', 6)

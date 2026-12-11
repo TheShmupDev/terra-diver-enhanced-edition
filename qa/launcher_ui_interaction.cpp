@@ -1,5 +1,6 @@
-// Build terra_check_launcher_ui and run: <exe> 1 840 660 <empty scratch directory>.
+// Build terra_check_launcher_ui and run: <exe> 1 960 660 <empty scratch directory>.
 #include "../setup/wizard.h"
+#include "../setup/launcher_layout.h"
 #include "../setup/system_curl.h"
 #include "../src/replay.h"
 #include <atomic>
@@ -476,9 +477,9 @@ int main(int argc,char** argv) {
             req(!(SDL_GetWindowFlags(window)&SDL_WINDOW_HIDDEN), "Launcher reappears after game exit");
             wait();
         };
-        auto booted=[&](Wizard& view,const char* expected,const char* boot) {
+        auto booted=[&](Wizard& view,const char* expected,const char* boot,int timeout=10) {
             req(view.game_process && saved()==expected,"Remembered before game exits");
-            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(timeout);
             while (std::chrono::steady_clock::now()<deadline) {
                 std::ifstream in(paths.home/"last-game.log");
                 const std::string captured{std::istreambuf_iterator<char>{in}, {}};
@@ -495,12 +496,18 @@ int main(int argc,char** argv) {
             screenshot("installed-arcade");
             click("##quick-edition"); click("Sega Saturn"); // Browsing is not remembering.
             screenshot("installed-saturn");
+            click("Record replay");
+            req(view.record_run() && !view.sharing_scores(), "Recording without a pilot is private");
             req(view.play_edition==Game::Saturn && saved()=="invalid","Select does not persist");
             click("Play###quick-play");
             booted(view,"saturn","boot: SOQ");
+            req(view.recording_replay && view.active_replay.extension()==".tdr" &&
+                view.active_replay.parent_path().parent_path()==paths.home/"replays", "Quick Play starts a local replay");
             default_is(Game::Saturn); // Startup proof while the first child is alive.
             close_game(view);
             req(saved()=="saturn","Later forced close keeps the launched edition");
+            click("Record replay");
+            req(!view.record_run(), "Play can opt out of recording again");
             check_game_settings();
             const auto replay=paths.home/"temporary.tdr";
             view.launch(Game::Arcade,false,replay,false);
@@ -521,8 +528,51 @@ int main(int argc,char** argv) {
             wait();
             click("Arcade (ST-V)");
             req(saved()=="saturn","Main Play edition selector does not persist");
+            fixture_existing_pilot(view, "Test Pilot");
+            req(view.save_score_choice(true,"Test Pilot") && !view.record_run(),
+                "Explicit opt-out survives enabled score sharing");
+            const auto queue = view.preferences.score_queue();
+            fs::remove(queue);
             click("Play (Arcade)");
             booted(view,"arcade","boot: FIRMWARE");
+            close_game(view);
+            check_game_settings();
+            req(!fs::exists(queue) && !view.recording_replay, "An opted-out run never creates the upload queue");
+            click("Record replay");
+            click("Play (Arcade)");
+            booted(view,"arcade","boot: FIRMWARE");
+            req(fs::is_directory(queue) && view.active_replay.empty(), "Recording with sharing uses the ranked queue");
+            close_game(view);
+            fs::remove(queue);
+            press(ImGuiKey_GamepadR1);
+            req(view.page==Page::Practise, "Practise is next to Play");
+            click("3"); click("Boss"); click("Hoga"); click("Continue");
+            for (int i=0; i<4; ++i) {
+                const auto rect=boxes.at(byname.at("##value").at(i));
+                auto move=[&]{io.AddMousePosEvent(rect.Max.x-2,rect.GetCenter().y);};
+                frame(move); frame([&]{move();io.AddMouseButtonEvent(0,true);});
+                frame([&]{move();io.AddMouseButtonEvent(0,false);}); wait();
+            }
+            const auto selected=view.practise_setup;
+            req(selected.rank==255 && selected.power==5 && selected.lives==10 && selected.bombs==view.practise_bomb_limit(),
+                "All four practise sliders adjust their own values");
+            req(view.practise_setup.stage==3 && view.practise_setup.boss && view.practise_setup.ship==3 &&
+                !view.practise_setup.repeat && !byname.count("Obu"), "Stage, boss, ship and clear behaviour");
+            click("##quick-edition"); click("Sega Saturn");
+            click("Start practise");
+            booted(view,"saturn","Practising stage 3 boss",60);
+            close_game(view);
+            req(view.page==Page::Practise && !fs::exists(queue) && !view.recording_replay,
+                "Practise bypasses both recording choices and returns to setup");
+            Wizard reopened(window,paths);
+            req(reopened.practise_setup.stage==3 && reopened.practise_setup.boss &&
+                reopened.practise_setup.ship==3 && !reopened.practise_setup.repeat &&
+                reopened.practise_setup.rank==selected.rank && reopened.practise_setup.power==selected.power &&
+                reopened.practise_setup.lives==selected.lives && reopened.practise_setup.bombs==selected.bombs,
+                "Remember the last setup");
+            click("##quick-edition"); click("Arcade (ST-V)");
+            click("Stage start"); click("Repeat"); click("Start###quick-play");
+            booted(view,"arcade","Practising stage 3",60);
             close_game(view);
             check_game_settings();
             shown=&wizard;
@@ -554,7 +604,7 @@ int main(int argc,char** argv) {
             setup_fixture(view,jp);
             permit_fake_boards=true;
             const std::pair<Page,const char*> pages[] = {
-                {Page::Ready,"play"},{Page::GameSettings,"game"},{Page::Controls,"controls"},
+                {Page::Ready,"play"},{Page::Practise,"practise"},{Page::GameSettings,"game"},{Page::Controls,"controls"},
                 {Page::Graphics,"graphics"},{Page::Sound,"sound"},{Page::Hud,"hud"},{Page::Replays,"replays"},
                 {Page::Leaderboards,"leaderboards"},{Page::Files,"files"}};
             for (const auto& [page,name] : pages) {
@@ -566,11 +616,47 @@ int main(int argc,char** argv) {
                 auto* panel=content_window();
                 req(view.page==page && panel && panel->Size.y>0 && panel->ScrollMax.x==0,
                     "Each tab fits the available width");
+                if (ww/scale >= launcher_layout::preferred_width)
+                    req(target(jp?"プレイ":"Play",0).y==target(jp?"ファイル":"Files",0).y,
+                        "All ten tabs share one row at the preferred width");
+                if (page==Page::Ready) {
+                    const char* toggle=jp ? "リプレイを記録" : "Record replay";
+                    const char* play=jp ? "プレイ（アーケード版）" : "Play (Arcade)";
+                    req(!view.record_run() && target(toggle,0).y > target(play,0).y &&
+                        target(toggle,0).y < panel->InnerRect.Max.y, "Recording defaults off below Play without a pilot");
+                    req(logged_text().find(jp ? "リプレイの送信には記録が必要です。" : "Required for replay uploads.")!=std::string::npos,
+                        "The upload requirement is visible before launch");
+                    fixture_existing_pilot(view,"Recording Pilot");
+                    wait();
+                    req(view.record_run() && !view.sharing_scores(), "A pilot defaults to local recording without sharing");
+                    click(toggle);
+                    req(!view.record_run() && view.save_score_choice(true,"Recording Pilot") && view.sharing_scores(),
+                        "Turning recording off does not prevent explicit sharing setup");
+                    const auto queue=view.preferences.score_queue();
+                    Wizard reopened(window,paths);
+                    req(!reopened.record_run() && !queue.empty(), "Recording choice survives a restart and pilot setup");
+                    click(toggle);
+                    req(view.record_run() && view.preferences.score_queue()==queue, "Recording never changes upload permission");
+                    screenshot(jp ? "play-recording-ja" : "play-recording-en");
+                }
+                if (page==Page::Sound) {
+                    auto select_buffer = [&](const char* label, const char* value) {
+                        scroll_to(label);
+                        click(label);
+                        req(Preferences(paths.home/"settings.ini").get("audio","buffering","")==value,
+                            "Sound buffering is saved in the shared game profile");
+                    };
+                    req(!byname.count(jp?"低":"Low"), "Only Normal and High are available");
+                    select_buffer(jp?"高":"High", "high");
+                    select_buffer(jp?"標準":"Normal", "normal");
+                }
+                if (page==Page::Practise)
+                    req(panel->ScrollMax.y==0, "Practise setup and Start fit together");
             }
             permit_fake_boards=false;
             shown=&wizard;wait();
         }
-        std::cout<<"PASS all nine launcher tabs at this viewport in English and Japanese.\n";
+        std::cout<<"PASS all ten launcher tabs at this viewport in English and Japanese.\n";
         return 0;
     }
     auto verify_settings_reset=[&] {
@@ -586,9 +672,9 @@ int main(int argc,char** argv) {
             "reduce_input_delay=false\r\nearly_sprites=false\r\narcade_early_sprites=false\r\npreview_sprites=false\r\n"
             "exclusive_fullscreen=true\r\nwindow_size=custom:1234x789\r\nvsync=adaptive\r\ncrt_filter=royale\r\n"
             "rank_hud=graph\r\nrank_hud_location=bottom-right\r\nrank_units=percentage\r\n"
-            "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\n"
+            "show_enemy_base_points=true\r\nshow_enemy_awarded_points=true\r\nshow_pickup_points=true\r\nshow_boss_health=true\r\nshow_enemy_health=true\r\n"
             "next_extend=true\r\nnext_extend_location=top-center\r\nhitboxes=true\r\nhitboxes_style=filled\r\n"
-            "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\n"
+            "[audio]\r\nvolume=27\r\nmenu_music=false\r\nmusic_volume=45\r\nmenu_volume=52\r\nbuffering=high\r\n"
             "[keyboard]\r\na=P\r\nsave_state=K\r\n[gamepad]\r\na=leftstick\r\nstick=81\r\n"
             "[gamepad 123456789abcdef0123456789abcdef0]\r\na=start\r\nfuture = keep\r\n"
             "[touch]\r\nstyle=japanese\r\n[online]\r\nautomatic_scores = 12345\r\nscore_uploads = true\r\n"
@@ -634,6 +720,7 @@ int main(int argc,char** argv) {
             const auto requests=transport_calls.load();
             req(profile.window_mode==terra_window::Fullscreen && profile.volume==27 && untouched(),
                 "Edited settings remain active before explicit confirmation");
+            scroll_to(open);
             click(open);
             req(untouched() && popup(),"Opening reset only shows a confirmation");
             for(const auto* label : {cancel,reset}) {
@@ -691,6 +778,7 @@ int main(int argc,char** argv) {
                 read(launcher)==launcher_after,
                 "Only known settings change; consent, launcher language, save slot and unrelated lines survive");
             req(profile.window_mode==terra_window::Windowed && profile.volume==terra_audio::master.initial &&
+                profile.preferences.get("audio","buffering","normal")=="normal" &&
                 profile.reduce_input_delay && profile.rank_units==int(terra_rank::default_units) &&
                 profile.next_extend_position==terra_extend::Position::Off && profile.output_size==output_resolution::native_mode &&
                 profile.preferences.get("keyboard","a",Wizard::keyboard_default(1))=="Z" &&
@@ -699,7 +787,7 @@ int main(int argc,char** argv) {
                 "Launcher immediately reads normal modes, volume, HUD, and default keys after reset");
             req(profile.preferences.get("game","scoring_fixes","").empty(),
                 "Explicit Gameplay Reset restores the unset Original scoring default");
-            for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points"})
+            for (const auto* key : {"show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "show_boss_health", "show_enemy_health"})
                 req(profile.preferences.get("display", key, "false") == "false",
                     "Reset disables each point HUD toggle without changing protected settings");
             for(bool arcade : {false,true})
@@ -952,6 +1040,8 @@ int main(int argc,char** argv) {
             const char* base=jp ? "敵の基本点" : "Enemy base points";
             const char* award=jp ? "撃破時の獲得点" : "Points earned on defeat";
             const char* bomb=jp ? "ボムの得点を表示" : "Show bomb points";
+            const char* health=jp ? "ボスの体力" : "Boss health";
+            const char* enemy_health=jp ? "敵の体力ゲージを表示" : "Show enemy health bars";
             auto read = [&](const char* key){
                 return Preferences(paths.home / "settings.ini").get("display", key, "false");
             };
@@ -962,8 +1052,14 @@ int main(int argc,char** argv) {
                 rows.find(jp ? "アイテムの得点" : "Pickup points") == std::string::npos,
                 "The launcher labels the inherited toggle as bomb-only");
             req(read("hitboxes") == "false" && read("show_enemy_base_points") == "false" &&
-                read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false",
-                "All point controls and hitboxes default off");
+                read("show_enemy_awarded_points") == "false" && read("show_pickup_points") == "false" &&
+                read("show_boss_health") == "false" && read("show_enemy_health") == "false", "All gameplay overlays default off");
+            scroll_to(enemy_health);click(enemy_health);
+            req(read("show_enemy_health") == "true" && read("show_boss_health") == "false",
+                "Enemy health works independently of boss health");
+            scroll_to(health);click(health);
+            req(read("show_boss_health") == "true" && read("show_enemy_base_points") == "false",
+                "Boss health works independently of base points");
             scroll_to(base);click(base);
             req(read("show_enemy_base_points") == "true" && read("show_enemy_awarded_points") == "false",
                 "Base shows independently");
@@ -978,9 +1074,12 @@ int main(int argc,char** argv) {
             req(read("show_enemy_base_points") == "false" && read("show_enemy_awarded_points") == "true",
                 "Changing base cannot change the awards choice");
             req(read("show_pickup_points") == "true", "Changing base cannot change bomb display");
+            req(read("show_boss_health") == "true" && read("show_enemy_health") == "true",
+                "Changing points preserves both health choices");
+            scroll_to(enemy_health);
             screenshot(jp ? "point-display-ja" : "point-display-en");
         }
-        std::cout << "PASS Point Display three independent choices, durable profiles and bilingual HUD.\n";
+        std::cout << "PASS Independent point and health choices, durable profiles and bilingual HUD.\n";
         return 0;
     }
     if (SDL_getenv("TERRA_RESET_SETTINGS_ONLY")) {
@@ -1888,7 +1987,12 @@ int main(int argc,char** argv) {
             scroll_to("##rank-position");
             const auto rank_y=target("##rank-position",0).y;
             req(target("##extend-position",0).y>rank_y,"Position selectors have distinct rows");
-            req(!byname.count("Boss Health") && !byname.count("ボスの体力"),"HUD contains working controls");
+            const char* health=jp ? "ボスの体力" : "Boss health";
+            scroll_to(health);
+            req(content_window()->InnerRect.Contains(target(health,0)),"Boss health is reachable in the content area");
+            const char* enemy_health=jp ? "敵の体力ゲージを表示" : "Show enemy health bars";
+            scroll_to(enemy_health);
+            req(content_window()->InnerRect.Contains(target(enemy_health,0)),"Enemy health is reachable in the content area");
             scroll_to(visible);
             req(content_window()->InnerRect.Contains(target(visible,0)),"Hitboxes is reachable in the content area");
             screenshot(jp ? "grouped-hud-ja" : "grouped-hud-en");
@@ -2244,6 +2348,9 @@ int main(int argc,char** argv) {
                 if (w->Active && std::string_view(w->Name).find("/content")!=std::string_view::npos)
                     content=w;
             req(content != nullptr, "Compact Play content found");
+            const auto toggle = boxes.at(byname.at(jp ? "リプレイを記録" : "Record replay").front());
+            req(toggle.Max.y <= content->InnerRect.Max.y && content->ScrollMax.y == 0,
+                "Compact Play shows Record replay without scrolling");
             auto pt=content->InnerRect.GetCenter();
             for (int x=0;x<5;++x) frame([&] { io.AddMousePosEvent(pt.x,pt.y);io.AddMouseWheelEvent(0,-1); });
             wait();

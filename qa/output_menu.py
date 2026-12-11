@@ -67,7 +67,7 @@ def check(binary, media, arcade, size):
                 assert "output_resolution" not in settings.read_text()
 
             def open_output():
-                press(ESC, *([DOWN] * 6), ENTER, DOWN, ENTER)
+                press(ESC, *([DOWN] * 2), ENTER, DOWN, ENTER, DOWN, ENTER)
 
             try:
                 game = subprocess.Popen(command, cwd=work, env=env, stderr=output, stdout=output)

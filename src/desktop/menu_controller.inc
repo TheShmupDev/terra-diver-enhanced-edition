@@ -1,3 +1,7 @@
+#ifdef __APPLE__
+bool terra_pause_menu_open() { return g_menu_open; }
+#endif
+
 // SDL's D-pad sends edges, but a paused game still draws regularly. Route the
 // first press and subsequent timed steps through the same active menu.
 static void move_menu_focus(terra_menu_input::Direction step, bool repeating) {

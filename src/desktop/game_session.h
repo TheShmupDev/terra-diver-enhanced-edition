@@ -142,7 +142,7 @@ inline Command other_game(const Command& current, bool arcade, const fs::path& a
 
 inline void fresh_boot(Command& command) {
     // Protect the completed recording and start at power-on on the next boot.
-    for (auto key : {"--record-replay", "--record-input", "--state-in", "--resume", "--resume-label"}) {
+    for (auto key : {"--practise", "--record-replay", "--record-input", "--state-in", "--resume", "--resume-label"}) {
         auto it = std::find(command.begin() + 1, command.end(), key);
         if (it != command.end() && it + 1 != command.end()) command.erase(it, it + 2);
     }

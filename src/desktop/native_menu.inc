@@ -9,7 +9,7 @@ namespace native_menu {
 constexpr int width = 352, height = 224;
 constexpr auto& blue = score_notice::hud_ink;
 constexpr auto& fire = score_notice::warm;
-enum Ink { Ice, Gold, Dim };
+enum Ink { Ice, Gold, Dim, Disabled };
 enum Align { Left, Centre, Right };
 
 struct Grid {
@@ -103,6 +103,7 @@ struct Canvas {
                 const int i = (tile[y*4+x/2] >> (x&1 ? 0 : 4)) & 15;
                 if (i == 0) continue;
                 const auto rgb = i < 8 || i > 13 ? blue[i] :
+                    ink == Disabled ? (i < 11 ? 0x878787u : 0xabababu) :
                     ink == Gold ? fire[i-8] : ink == Dim ? blue[8+(i-8)/3] : blue[i];
                 fill(left+x*scale, top+y*scale, scale, scale, rgb);
             }

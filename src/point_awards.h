@@ -1,5 +1,5 @@
 #pragma once
-#include "collision_overlay.h"
+#include "boss_health.h"
 
 int sh2_active_slots();
 const SH2Module* sh2_active_slot(int i);
@@ -23,20 +23,25 @@ struct TypedPhasePart { uint32_t module, routine, return_pc, value; uint8_t type
 struct OrdinaryPhaseDeath { uint32_t module, routine, return_pc, flags; uint8_t phase; };
 #include "point_base_catalog.inc"
 
-inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
+using terra_collision::enemy_slots;
+using terra_collision::actor_size;
 inline bool show_live{}, show_awards{};
 inline uint64_t epoch{}, serial{};
 inline uint32_t stage{}, newest_tick{};
 inline std::array<Mark, 64> ring{};
 inline unsigned received{};
 
-inline void clear() {
+inline void clear_awards() {
     received = 0;
     newest_tick = stage = 0;
     ++epoch;
 }
+inline void clear() {
+    clear_awards();
+    terra_collision::damage_targets.fill({});
+}
 inline void configure(bool live, bool award) {
-    if (show_awards != award) clear();
+    if (show_awards != award) clear_awards();
     show_live = live;
     show_awards = award;
 }
@@ -74,7 +79,7 @@ inline bool death_site(uint32_t module, uint32_t return_pc) {
     return false;
 }
 inline void on_combat_tick(uint32_t module, uint32_t tick) {
-    if (stage != module || (newest_tick && tick < newest_tick)) clear();
+    if (stage != module || (newest_tick && tick < newest_tick)) clear_awards();
     stage = module;
     newest_tick = tick;
 }
@@ -116,17 +121,30 @@ inline uint32_t living_value(const terra_collision::Layout& l, uint32_t module, 
             phase >= row.first && phase <= row.last) return row.value;
     return 0;
 }
+struct LiveMark : Mark {
+    terra_boss::Health health;
+};
 template<class Emit>
-void live_enemies(const terra_collision::Layout& l, Emit emit) {
-    if (!show_live || !terra_collision::combat(l)) return;
+void live_enemies(const terra_collision::Layout& l, Emit emit, bool boss_health = false, bool enemy_health = false) {
+    const bool show_health = boss_health || enemy_health;
+    if ((!show_live && !show_health) || !terra_collision::combat(l)) return;
     const auto module = active_stage();
     if (!module) return;
+    const auto targets = show_health ? terra_boss::targets(l.arcade, module) : terra_boss::Targets{};
     const auto tick = ld32(l.tick);
-    for (unsigned i = 0; i < enemy_slots; ++i) {
+    const auto slots = enemy_health ? terra_collision::target_slots : terra_boss::slot_count(targets);
+    for (unsigned i = 0; i < slots; ++i) {
         const auto actor = l.enemy_pool + i*actor_size;
-        if (!live_slot(l, actor) || int16_t(ld16(actor + 0x92)) <= 0) continue;
-        if (const auto points = living_value(l, module, actor))
-            emit(Mark{terra_collision::read_vec(actor + 0x34), points, 0, tick, actor});
+        const auto type = ld8(actor);
+        if (!type || (!enemy_health && i >= enemy_slots && type != 0x73)) continue;
+        const int hp = int16_t(ld16(actor + 0x92));
+        if (hp <= 0) continue;
+        const auto points = show_live && i < enemy_slots ? living_value(l, module, actor) : 0;
+        const auto& target = terra_collision::damage_targets[i];
+        const int maximum = enemy_health && target.matches(actor, tick) ? target.maximum : 0;
+        const auto health = show_health ? terra_boss::read(l, targets, actor, hp, maximum) : terra_boss::Health{};
+        if (points || health.current)
+            emit(LiveMark{{terra_collision::read_vec(actor + 0x34), points, 0, tick, actor}, health});
     }
 }
 
@@ -206,7 +224,7 @@ template<class Emit>
 void awards(const terra_collision::Layout& l, Emit emit) {
     if (!show_awards) return;
     if (!terra_collision::combat(l)) {
-        if (stage || received) clear();
+        if (stage || received) clear_awards();
         return;
     }
     const auto module = active_stage();

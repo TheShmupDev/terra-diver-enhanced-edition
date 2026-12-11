@@ -1,6 +1,6 @@
 # Display-reported output resolutions
 
-Game: Escape → Graphics → Fullscreen resolution, immediately below Window
+Game: Escape → Options → Graphics → Fullscreen resolution, immediately below Window
 in Borderless or Fullscreen. In Windowed, that row is Window size and the
 renderer always uses Native. The saved fullscreen choice returns when
 reentering either fullscreen mode. Native leaves the renderer uncapped. Other rows are distinct dimensions reported by SDL for the game

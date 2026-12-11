@@ -1,4 +1,5 @@
 #include "settings_reset.h"
+#include "../src/audio_buffer.h"
 #include "preferences.h"
 #include "wizard.h"
 #include "../src/difficulty.h"
@@ -31,12 +32,12 @@ bool overridden_by_player(const std::string& section, const std::string& key, bo
     if (launcher)
         return section == "display" && listed(key, {"renderer", "output_resolution"});
     if (section == "display")
-        return listed(key, {"rank_hud", "rank_units", "show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "rank_hud_location", "next_extend", "next_extend_location", "fps_position", "credits_position", "p2_prompt_position",
+        return listed(key, {"rank_hud", "rank_units", "show_enemy_base_points", "show_enemy_awarded_points", "show_pickup_points", "show_boss_health", "show_enemy_health", "rank_hud_location", "next_extend", "next_extend_location", "fps_position", "credits_position", "p2_prompt_position",
             "hitboxes", "hitboxes_style", "vsync", "reflex", "reduce_input_delay", "early_sprites",
             "arcade_early_sprites", "preview_sprites", "picture_scale", "crt_filter",
             "fullscreen", "exclusive_fullscreen", "scale", "window_size"});
     if (section == "audio")
-        return listed(key, {terra_audio::master.key, "menu_music", "music_volume", "effects_volume", "menu_volume"});
+        return listed(key, {terra_audio::master.key, terra_audio::buffer_key, "menu_music", "music_volume", "effects_volume", "menu_volume"});
     if (section == "game")
         return listed(key, {"prevent_arcade_slowdown", "no_slowdown", "enhanced_no_slowdown", "enable_oubu",
             "saturn_oubu", "arcade_oubu", "enhanced_oubu", "arcade_quick_boot", "saturn_fast_loading",

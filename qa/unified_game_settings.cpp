@@ -1,3 +1,4 @@
+#include "audio_buffer.h"
 #include "desktop/input_delay.h"
 #include "desktop/rank_location.h"
 #include "gameplay_speed.h"
@@ -48,6 +49,25 @@ int main(int argc, char** argv) {
         assert(launched.get("game", "saturn_difficulty") == "5");
     }
 
+    {
+        using namespace terra_audio;
+        static_assert(std::size(buffers) == 2 && buffer_index("low") == buffer_index("normal"));
+        static_assert(buffers[buffer_index("normal")].frames() == 2205);
+        static_assert(buffers[buffer_index("high")].frames() == 4410);
+        static_assert(buffer_index("") == 0 && buffer_index("invalid") == 0);
+        for (const auto& preset : buffers) {
+            Settings settings;
+            std::vector<std::string> warnings;
+            assert(settings.get("audio", buffer_key) == "normal");
+            settings.read(std::string("[audio]\nbuffering = ") + preset.value + "\n", warnings);
+            assert(warnings.empty() && settings.get("audio", buffer_key) == preset.value);
+            assert(preset.refill_below_ms < preset.refill_to_ms && preset.refill_to_ms < preset.startup_ms);
+        }
+        Settings invalid;
+        std::vector<std::string> warnings;
+        invalid.read("[audio]\nbuffering = huge\n", warnings);
+        assert(warnings.size() == 1 && invalid.get("audio", buffer_key) == "normal");
+    }
     using terra_input_delay::combined_on;
     static_assert(combined_on(true, true));
     static_assert(!combined_on(false, true));
@@ -130,6 +150,15 @@ int main(int argc, char** argv) {
     points.read("[display]\nshow_pickup_points = true\n", point_problems);
     assert(point_problems.empty() && points.flag("display","show_enemy_base_points") &&
            !points.flag("display","show_enemy_awarded_points") && points.flag("display","show_pickup_points"));
+    assert(!points.flag("display","show_boss_health"));
+    assert(!points.flag("display","show_enemy_health"));
+    points.set("display", "show_enemy_health", "true");
+    assert(!points.flag("display","show_boss_health"));
+    points.set("display", "show_boss_health", "true");
+    Settings restored;
+    restored.read(points.write_over(""), point_problems);
+    assert(point_problems.empty() && restored.flag("display","show_boss_health"));
+    assert(restored.flag("display","show_enemy_health"));
     using terra_rank::Units;
     assert(settings.get("display", terra_rank::units_key) == "absolute");
     static_assert(terra_rank::units_from_setting("") == Units::Absolute);

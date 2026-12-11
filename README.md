@@ -36,6 +36,8 @@ Select your edition and press the **Play** button. Set **Difficulty** and **Slow
 
 ## Troubleshooting stutter or crackling audio
 
+If sound crackles or cuts out, change **Sound buffering** from **Normal** (the default) to **High**. You’ll find it under **Sound** in the launcher or **Esc → Options → Sound** in the game. Higher buffering may slightly delay sound effects. In-game changes take effect when you resume.
+
 If the FPS counter turns red, your system isn’t keeping up with the game’s normal pace. Original slowdown can lower the number without turning it red.
 
 1. Set **Graphics → TV filter → Off** and retry the same section.
@@ -57,7 +59,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
 ## Play features
 
-- **Pause menus.** Press **Back / Select** on the controller or **Esc** on the keyboard. Tap the D-pad or tilt the left stick to move one item. Hold to keep scrolling. Controller input hides the mouse pointer until you move the mouse.
+- **Pause menus.** Press **Esc** to pause. Use **↑ / ↓** to move, **← / →** to change a setting, **Enter** to select and **Esc** to go back or resume. On a controller, press **Back / Select** to pause. Tap the D-pad or tilt the left stick to move one item. Hold to keep scrolling. Controller input hides the mouse pointer until you move the mouse.
 
 - **Rank.** The current rank and graph appear at bottom left by default. In **HUD**, **Absolute** is the default for new or unset profiles and shows the raw rank from **0–255**. **Percentage** rounds the same rank to a whole number from **0–100**, with no percent sign. For example, raw ranks 127 and 128 both display as 50, so Absolute shows finer changes. This is a percentage of the rank scale, not of game difficulty. Only the number changes, not gameplay or the graph. Existing choices stay set.
 
@@ -79,14 +81,17 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 
   <sub>Next Extend showing a target of 3,000,000 points. Capture: ShmupDev. Original game imagery: Raizing/Eighting and the respective rights holders.</sub>
 
-- **Practise and save states.** **F2** selects a stage or boss and **F3** retries. Save with **F5** and load with **F8**.
-- **Timing and controls.** Original slowdown is on by default. Choose **Slowdown → None** on **Game**, or in **Esc → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
+- **Practise.** Choose **Practise** in the launcher or press **Esc → Practise** or **F2** in game. Pick a stage or boss, ship, rank, shot power, lives and bombs. The launcher remembers your last setup. Practise runs are unranked.
+- **Retry or continue.** **Repeat** restarts the section after a clear or game over. Switch **Esc → After clear** to **Continue** to play on with your remaining lives and bombs. Use **F3** or **Esc → Retry** to try again at any time.
+- **Record replay.** On **Play**, select the red circle below the Play button to turn **Record replay** on or off. A filled circle means recording is on. Recording is required for replay uploads. Recording defaults on with a pilot or leaderboard profile. Your choice is remembered. With sharing off, recordings stay local. Turning off recording also prevents score submission for that run.
+- **Save states.** Open **Esc** to save, choose a slot or load. **F5** saves even during a live recording. Turn off recording before launching or start Practise to load with **F8**. In Practise, use **F3** to retry from the loaded point.
+- **Options.** Open **Esc → Options** for Gameplay, Graphics, Sound and HUD. Change **Difficulty** under **Gameplay**. Original slowdown is on by default. Choose **Slowdown → None** on the launcher's **Game** tab or in **Options → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
 - **Arcade and Saturn options.** Arcade defaults to the Saturn music balance without needing the disc. Saturn bullet art does require a Saturn import. Saturn also has optional fast loading.
 - **Display.** Choose **Custom** or a **1x–10x** window size where it fits. In Borderless or Fullscreen, use **Fullscreen resolution** instead.
 
 ## Leaderboards and replays
 
-Browse without an account. Each pilot has one best eligible score per rule set within the selected filters, across Arcade and Saturn. Browse **Original** by default or select **Fixed** to compare. Standard difficulty matches Arcade 4 with Saturn 5. In the launcher, choose **Watch** beside a verified run. In game, open **Esc → Online leaderboard** and choose **View Replay** when available. Confirm before ending your current run. Record your own runs from **Replays**.
+Browse without an account. Each pilot has one best eligible score per rule set within the selected filters, across Arcade and Saturn. Browse **Original** by default or select **Fixed** to compare. Standard difficulty matches Arcade 4 with Saturn 5. In the launcher, choose **Watch** beside a verified run. In game, open **Esc → Online Leaderboards** and choose **View Replay** when available. Confirm before ending your current run. Record your own runs from **Replays**.
 
 In **Leaderboards → Pilot**, enter a name and choose **Create**. Sharing scores and replays is optional and applies only to future eligible runs. No browser or passkey is needed. Your pilot is tied to this launcher profile. **Change pilot name** keeps the same pilot and scores. You can turn sharing off at any time.
 

@@ -13,6 +13,10 @@ namespace terra_point_display {
 inline constexpr char base_key[] = "show_enemy_base_points";
 inline constexpr char awarded_key[] = "show_enemy_awarded_points";
 inline constexpr char pickup_key[] = "show_pickup_points";
+inline constexpr char health_key[] = "show_boss_health";
+inline constexpr char health_label[] = "Boss health";
+inline constexpr char enemy_health_key[] = "show_enemy_health";
+inline constexpr char enemy_health_label[] = "Show enemy health bars";
 inline constexpr char pickup_label[] = "Show bomb points";
 inline constexpr char pickup_label_ja[] = "ボムの得点を表示";
 inline constexpr char pickup_help[] = "Show the points each bomb is worth right now.";
@@ -250,7 +254,8 @@ inline std::optional<AwardBox> place_living_award(AwardBox wanted, int viewport_
         if (const auto held = test(prior_x, prior_y)) return held;
     if (const auto anchored = test(0, 0)) return anchored;
     constexpr int xs[] = {0, -6, 6, -12, 12};
-    constexpr int ys[] = {0, -9, 9, -18, 18, -27, 27};
+    const int row = wanted.h + 1;
+    const int ys[] = {0, -row, row, -2*row, 2*row, -3*row, 3*row};
     std::optional<AwardBox> best;
     int distance = 40;
     for (const int dy : ys) for (const int dx : xs) {

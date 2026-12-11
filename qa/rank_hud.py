@@ -61,12 +61,12 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                         if game.poll() is not None or time.monotonic() > end:
                             raise RuntimeError(log.read_text(errors='replace')[-1600:])
                         time.sleep(0.04)
-                    key(ESC, *([DOWN] * 6), ENTER, UP, UP)  # HUD mode and position are the final two Graphics rows.
+                    key(ESC, *([DOWN] * 2), ENTER, DOWN, DOWN, DOWN, ENTER)  # Options > HUD.
                     if launch:
                         combined = capture('relaunch-top')
-                        key(DOWN, RIGHT)  # Top center wraps to bottom left.
+                        key(DOWN, DOWN, RIGHT)  # Top center wraps to bottom left.
                         left = capture('relaunch-left')
-                        key(UP, RIGHT)  # Both wraps to Off.
+                        key(UP, UP, RIGHT)  # Both wraps to Off.
                         original = capture('relaunch-off')
                         check_region(original, combined, (124, 0, 228, 8))
                         delta = ImageChops.difference(left, original)
@@ -82,7 +82,7 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                     assert graph, 'Fresh profile did not show a rank graph at the bottom left'
                     images = {}
                     for mode in ('number', 'graph', 'both'):
-                        key(RIGHT, DOWN)
+                        key(RIGHT, DOWN, DOWN)
                         assert 'rank_hud = ' + mode in settings.read_text()
                         for location, bounds in zip(LOCATIONS, ((24, 208, 128, 216), (224, 208, 328, 216),
                                                                (124, 0, 228, 8)), strict=True):
@@ -102,12 +102,12 @@ def check(binary, media, work, fixture, arcade=False, enhanced=False):
                                 for y in range(8):
                                     if mask.getpixel((24 + x, 208 + y)) != (0, 0, 0):
                                         assert left.getpixel((24 + x, 208 + y)) == moved.getpixel((x0 + x, y0 + y))
-                        key(UP)
+                        key(UP, UP)
                     # Remove and restore the original heading without advancing the game.
-                    key(DOWN, LEFT)
+                    key(DOWN, DOWN, LEFT)
                     assert 'rank_hud_location = top-center' in settings.read_text()
                     assert capture('back-at-top') == images['both', 'top-center']
-                    key(UP, RIGHT)
+                    key(UP, UP, RIGHT)
                     assert capture('restored') == baseline
                     assert 'rank_hud = off' in settings.read_text()
                     # A newly enabled graph has only its newest sample. With the heading gone,

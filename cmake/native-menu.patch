@@ -1,6 +1,36 @@
 --- a/host.cpp
 +++ b/host.cpp
-@@ -720,28 +720,14 @@
+@@ -75,11 +75,11 @@ static terra_window::ShortcutKey fullscreen_shortcut;
+ bool host_wants_frame() {
+     saturn_loading::accelerating = g_win && saturn_loading::in_transition();
+     if (saturn_loading::accelerating) return sat_vblanks() % 8 == 0;
+-    if (practise::phase == practise::Phase::SeekingBoss) return g_win && sat_vblanks() % 8 == 0;
++    if (practise::setting_up()) return g_win && sat_vblanks() % 8 == 0;
+     if (enhanced::quick_boot) return g_win && sat_vblanks() % 120 == 0;
+     return g_win && (!sat_resuming() || sat_vblanks() % 30 == 0);
+ }
+-uint16_t host_pad(int slot) { return practise::phase == practise::Phase::SeekingBoss ? 0 : g_buttons[slot]; }
++uint16_t host_pad(int slot) { return practise::setting_up() ? 0 : g_buttons[slot]; }
+ bool host_pad_connected(int slot) { return g_win && (slot == 0 || (slot == 1 && g_slots.taken(slot))); }
+
+ static void virtual_open();
+@@ -258,7 +258,7 @@ bool host_audio_open() {
+
+ void host_audio_push(const int16_t* lr, int frames) {
+     if (frames <= 0 || !g_audio) return;
+-    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::phase == practise::Phase::SeekingBoss) {
++    if (saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() || practise::setting_up()) {
+         if (!g_audio_muted) audio_reset();
+         g_audio_muted = true;
+         return;
+@@ -714,34 +714,20 @@ static uint16_t touch_read() {
+ // ---- the menu ---------------------------------------------------------------------------------
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_SWITCH_EDITION, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_OPTIONS, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
  #include <optional>
  static_assert(M_SATURN_BULLETS - M_BONUS_STEP + 1 == std::size(enhanced::options));
  enum class Control { Action, Choice, Switch, Number };
@@ -32,16 +62,60 @@
  };
  #include "pause_theme.h"
 
-@@ -757,7 +743,7 @@
+@@ -755,9 +741,9 @@ static std::bitset<std::size(enhanced::options)> pending_enhancements;
+ #include "state_shortcuts.inc"
+ #include "practise_menu.inc"
  static bool pause_music_available, pause_board_open;
- static int settings_parent_row;
+-static int settings_parent_row;
++static int options_parent_row, settings_parent_row;
  static int g_menu_at;                           // the focused row, by index into the layout's rows
 -static int hud_first_visible, pause_first_visible, practise_first_visible;
 +static int pause_first_visible;
  static constexpr int window_size_rows = 7;
  static int window_size_first, window_size_parent;
  static void focus_window_size(int entry) {
-@@ -1057,6 +1043,8 @@
+@@ -823,8 +809,7 @@ static const char* choice_name(MenuId id, int i) {
+     if (id == M_HITBOXES || id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+     if (id == M_SHIP) {
+-        static constexpr const char* names[] = {"Toryu", "Shiden", "Hoga", "Obu"};
+-        return roster::legacy && i == 1 ? "Obu" : names[i];
++        return roster::legacy && i == 1 ? "Obu" : practise::ships[i];
+     }
+     if (id == M_SATURN_MUSIC) return enhanced::music_mixes[i];
+     if (id == M_DIFFICULTY) return terra_difficulty::compact_names[i];
+@@ -861,7 +846,7 @@ static int choice_at(MenuId id) {
+     if (id == M_SHIP) return practise_options.ship - 1;
+     if (id == M_SATURN_MUSIC) return g_settings.flag("game", enhanced::setting_key(enhanced::soundtrack, enhanced::active && !enhanced::unified_arcade));
+     if (id == M_SECTION) return practise_options.boss;
+-    if (id == M_AFTER_SECTION) return !practise::repeat_section;
++    if (id == M_AFTER_SECTION) return !repeat_after_clear();
+     if (id == M_WINDOW_MODE) return terra_window::current();
+     if (id == M_LANGUAGE) return terra_language::from_setting(g_settings.get("game", "language"));
+     if (id == M_RANK_LOCATION) return int(rank_location);
+@@ -920,7 +905,7 @@ static void choose(MenuId id, int i) {
+     if (id == M_SATURN_MUSIC) { save_enhancement(id, i != 0); return; }
+     if (id == M_SHIP) { practise_options.ship = i + 1; return; }
+     if (id == M_SECTION) { practise_options.boss = i != 0; return; }
+-    if (id == M_AFTER_SECTION) { practise::repeat_section = i == 0; return; }
++    if (id == M_AFTER_SECTION) { repeat_after_clear() = i == 0; return; }
+     if (id == M_WINDOW_MODE) {
+         terra_window::select(static_cast<terra_window::Mode>(i));
+         return;
+@@ -1005,10 +990,10 @@ static const char* menu_label(MenuId id) {
+     case M_FAST_SATURN_LOADING: return "Fast Saturn loading";
+     case M_SLOWDOWN: return terra_speed_setting::label;
+     case M_SCORING_FIXES: return terra_scoring::label;
+-    case M_SWITCH_EDITION: return roster::arcade ? "Switch to Sega Saturn" : "Switch to Arcade";
++    case M_OPTIONS: return "Options";
+     case M_MENU_MUSIC: return "Music while paused";
+     case M_SHIP: return "Ship";
+-    case M_PRACTISE_SETUP: return "Practice Mode";
++    case M_PRACTISE_SETUP: return "Practise";
+     case M_SECTION: return "Start at";
+     case M_AFTER_SECTION: return "After clearing the section";
+     case M_BEGIN_STAGE: return practise_options.boss ? "Start selected boss" : "Start selected stage";
+@@ -1064,6 +1049,8 @@ static bool show_restart_to_apply() {
              terra_language::from_setting(g_settings.get("game", "language")) != boot_language);
  }
 
@@ -50,8 +124,55 @@
  static MenuLayout menu_layout() {
      std::vector<std::pair<MenuId, Control>> items;
      if (practise_screen) {
-@@ -1132,86 +1120,7 @@
-             items.push_back({M_SWITCH_EDITION, Control::Action});
+@@ -1073,6 +1060,13 @@ static MenuLayout menu_layout() {
+                      {M_LIVES, Control::Number}, {M_AFTER_SECTION, Control::Choice}, {M_BEGIN_STAGE, Control::Action}};
+             if (practise::phase == practise::Phase::Waiting) items.push_back({M_CANCEL_WAIT, Control::Action});
+         }
++    } else if (settings_page == M_OPTIONS) {
++        items = {{M_GAME_OPTIONS, Control::Action}, {M_VIDEO, Control::Action},
++                 {M_SOUND, Control::Action}, {M_HUD, Control::Action}};
++        if (!player_state::practising && player_state::slots_available() &&
++            terra_replay::mode == terra_replay::Mode::Off && !previous_slot_description.empty())
++            items.push_back({M_LOAD_PREVIOUS, Control::Action});
+     } else if (settings_page == M_GAME_OPTIONS) {
+-        items = {{M_LANGUAGE, Control::Choice}};
++        if (terra_difficulty::can_persist) items.push_back({M_DIFFICULTY, Control::Choice});
++        items.push_back({M_LANGUAGE, Control::Choice});
+         if (!roster::arcade) items.push_back({M_FAST_SATURN_LOADING, Control::Switch});
+@@ -1120,107 +1114,24 @@ static MenuLayout menu_layout() {
+         if (show_restart_to_apply()) items.push_back({M_RESTART, Control::Action});
+     } else {
+         items.push_back({M_RESUME, Control::Action});
+-        if (terra_difficulty::can_persist) items.push_back({M_DIFFICULTY, Control::Choice});
+         if (practise::phase == practise::Phase::Playing) items.push_back({M_RETRY, Control::Action});
+-        if (player_state::slots_available()) {
+-            items.push_back({M_SAVE_POINT, Control::Action});
+-            items.push_back({M_SLOT, Control::Number});
+-            if (slot_filled) items.push_back({M_LOAD_POINT, Control::Action});
+-            if (!previous_slot_description.empty()) items.push_back({M_LOAD_PREVIOUS, Control::Action});
+-        }
+         items.push_back({M_CONTROLS, Control::Action});
+-        items.push_back({M_GAME_OPTIONS, Control::Action});
+-        items.push_back({M_VIDEO, Control::Action});
+-        items.push_back({M_SOUND, Control::Action});
+-        items.push_back({M_HUD, Control::Action});
+-        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
++        items.push_back({M_OPTIONS, Control::Action});
++        if (practise_available()) items.push_back({M_PRACTISE_SETUP, Control::Action});
++        if (practise::at_checkpoint_stage()) items.push_back({M_AFTER_SECTION, Control::Choice});
+         items.push_back({M_SCORE_BOARD, Control::Action});
++        if (player_state::slots_available()) {
++            items.push_back({M_SAVE_POINT, Control::Action});
++            items.push_back({M_SLOT, Control::Number});
++            items.push_back({M_LOAD_POINT, Control::Action});
++            if (player_state::practising && !previous_slot_description.empty())
++                items.push_back({M_LOAD_PREVIOUS, Control::Action});
++        }
+-        if (!g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
++        if (practise::phase == practise::Phase::Playing && !g_cfg.after.empty()) items.push_back({M_SAVES, Control::Action});
+         items.push_back({M_RESTART, Control::Action});
+-        if (terra_session::other_installed && terra_replay::mode != terra_replay::Mode::Play)
+-            items.push_back({M_SWITCH_EDITION, Control::Action});
          items.push_back({M_QUIT, Control::Action});
      }
 -    constexpr float header = 70, pad = 16, pitch = 38, gap = 4, footer = 72;
@@ -138,15 +259,57 @@
  }
 
  static bool inside(const SDL_FRect& r, float x, float y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
-@@ -1347,7 +1256,6 @@
+@@ -1251,8 +1161,11 @@ static void menu_back() {
+         else menu_close();
+         return;
+     }
+-    if (settings_page) {
++    if (settings_page == M_OPTIONS) {
+         settings_page.reset();
++        g_menu_at = options_parent_row;
++    } else if (settings_page) {
++        settings_page = M_OPTIONS;
+         g_menu_at = settings_parent_row;
+     } else menu_close();
+ }
+@@ -1348,17 +1262,18 @@ static void menu_activate(MenuId id) {
+     case M_SAVE_POINT: case M_LOAD_POINT: case M_RETRY: {
++        if (id == M_LOAD_POINT && terra_replay::mode == terra_replay::Mode::Record) break;
+         if (id == M_LOAD_POINT && !slot_filled) {
+             host_notify("This save slot is empty", "Select an occupied slot to load.");
+             break;
+         }
+         using player_state::Action;
+         Action action = id == M_SAVE_POINT ? Action::Save : id == M_LOAD_POINT ? Action::Load : Action::Retry;
+         if (player_state::request(action, current_slot())) menu_close();
          break;
      }
-     case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD:
+-    case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD:
 -        if (id == M_HUD) hud_first_visible = 0;
++    case M_OPTIONS: case M_GAME_OPTIONS: case M_VIDEO: case M_SOUND: case M_HUD:
++        if (id == M_OPTIONS) options_parent_row = g_menu_at;
++        else settings_parent_row = g_menu_at;
          settings_page = id;
-         settings_parent_row = g_menu_at;
+-        settings_parent_row = g_menu_at;
          g_menu_at = 0;
-@@ -1389,9 +1297,16 @@
+         break;
+     case M_CONTROLS: controls::open(); break;
+@@ -1371,14 +1286,6 @@ static void menu_activate(MenuId id) {
+             set_output_choice(output_mode_at(g_menu_at + output_first));
+         break;
+     case M_SAVES: menu_quit(true); break;
+-    case M_SWITCH_EDITION:
+-        if (!terra_session::other_installed) {
+-            host_notify("Other edition unavailable", "Install its game files in the Terra Diver Enhanced Edition launcher.");
+-            break;
+-        }
+-        terra_session::action = terra_session::Action::SwitchEdition;
+-        menu_quit(false);
+-        break;
+     case M_RESTART:
+         if (settings_page == M_VIDEO && !renderer_restart_saved()) break;
+         terra_session::action = terra_session::Action::Restart;
+@@ -1398,11 +1305,18 @@ static void menu_activate(MenuId id) {
  }
 
  static void menu_tap(float x, float y) {
@@ -154,16 +317,18 @@
      MenuLayout l = menu_layout();
      if (l.restart_button.w && inside(l.restart_button, x, y)) {
          menu_activate(M_RESTART);
-+        return;
-+    }
+         return;
+     }
 +    if (inside(l.page_button,x,y)) {
 +        if (settings_page == M_WINDOW_SIZE) focus_window_size(l.page_target);
 +        else if (settings_page == M_OUTPUT_RESOLUTION) output_focus(l.page_target);
 +        else g_menu_at = l.page_target;
-         return;
-     }
++        return;
++    }
      if (inside(l.back_button, x, y)) {
-@@ -1409,11 +1324,8 @@
+         menu_back();
+         return;
+@@ -1418,11 +1332,8 @@ static void menu_tap(float x, float y) {
              const int part = std::clamp(int(count * (x - a.x) / a.w), 0, count - 1);
              static constexpr int steps[] = {-10, -1, 0, 1, 10};
              step_number(r.id, steps[part + (wide ? 0 : 1)]);
@@ -176,7 +341,7 @@
          } else menu_activate(r.id);
          return;
      }
-@@ -1426,7 +1338,7 @@
+@@ -1435,7 +1346,7 @@ static void menu_open() {
      g_menu_open = true;
      menu_axes = {};
      menu_repeat = {};
@@ -185,7 +350,7 @@
      g_menu_at = 0;
      g_fingers.clear();
      g_lifted.clear();
-@@ -1481,7 +1393,7 @@
+@@ -1490,7 +1401,7 @@ static void on_menu_key(int dy, bool activate, bool back, int dx, bool repeating
      const MenuRow& r = l.rows[g_menu_at];
      // Held horizontal input adjusts ranges. Display switches and dialogs need a fresh press.
      if (repeating && dx && r.control != Control::Number) {
@@ -194,7 +359,7 @@
              choose_adjacent(r.id, dx, false);
          return;
      }
-@@ -1783,22 +1695,6 @@
+@@ -1792,30 +1703,23 @@ static void draw_menu_button() {
 
  #include "pause_view.inc"
 
@@ -217,7 +382,26 @@
  #include "score_toast.inc"
 
  // host_notify's cards, shown one at a time
-@@ -1815,24 +1711,7 @@
+-struct Notice { std::string title, text; std::optional<score_notice::Icon> score_icon; };
++struct Notice {
++    std::string title, text;
++    std::optional<score_notice::Icon> score_icon;
++    bool in_menu = false;
++};
+ static std::deque<Notice> g_notices;
+ static Clock::time_point g_notice_until;
+
+-void host_notify(const char* title, const char* text) { g_notices.push_back({title, text, std::nullopt}); }
++void host_notify(const char* title, const char* text) {
++    if (g_menu_open) {
++        g_notice_until = {};
++        g_notices.push_front({title, text, std::nullopt, true});
++    } else g_notices.push_back({title, text, std::nullopt});
++}
+
+ static void notify_highscore(const score_notice::Notice& message, bool immediate) {
+     if (immediate) {
+@@ -1824,24 +1728,7 @@ static void notify_highscore(const score_notice::Notice& message, bool immediate
      } else g_notices.push_back({{}, message.text, message.icon});
  }
 
@@ -243,7 +427,7 @@
 
  // The last picture and what goes over it.
  static void draw(bool playing = false) {
-@@ -1855,6 +1734,7 @@
+@@ -1864,6 +1751,7 @@ static void draw(bool playing = false) {
                  prev_picture_w = view.work.w; prev_picture_h = view.work.h;
              }
          }
@@ -251,7 +435,7 @@
          const bool show_points = playing && !g_menu_open && !sat_resuming();
          if (g_last && g_last->w == g_tex_w && g_last->h == g_tex_h) {
              static terra_native_overlay::Raster raster;
-@@ -1869,15 +1749,25 @@
+@@ -1878,15 +1766,25 @@ static void draw(bool playing = false) {
                      raster.protect(nullptr);
                  }
                  draw_fps(raster, g_tex_w, g_tex_h, show_points);
@@ -283,7 +467,7 @@
              if (!draw_crt(view.work, destination, raster.data())) {
                  if (native_texture_dirty || previously_composited || raster.composited() || active_crt)
                      native_texture_dirty = !SDL_UpdateTexture(g_tex, nullptr, raster.data(), g_tex_w * 4);
-@@ -1888,23 +1778,9 @@
+@@ -1897,24 +1795,10 @@ static void draw(bool playing = false) {
          }
      }
      terra_scores::draw();
@@ -293,7 +477,7 @@
 +    if (!g_menu_open) {
          if (touch_shown()) draw_touch_pad();
          if (menu_button_shown()) draw_menu_button();
--    }
+     }
 -    draw_boss_preparation();
 -    if (g_quitting) {
 -        terra_scores::draw_toast({"SAVING", {}, "Saving game…"});
@@ -305,10 +489,11 @@
 -    } else if (!g_menu_open && !sat_resuming()) {
 -        const auto card = online_card();
 -        if (!card.text.empty()) terra_scores::draw_toast({"ONLINE", {}, card.text});
-     }
+-    }
      SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
      HostCall in("SDL_RenderPresent");
-@@ -1916,7 +1792,22 @@
+     if (playing) reflex::before_present(g_ren);
+@@ -1925,7 +1809,22 @@ static void draw(bool playing = false) {
  #include "pause_music.h"
 
  // The menu, open until it is closed; the game waits.
@@ -331,7 +516,7 @@
      fps_rate.reset();
      if (g_audio) SDL_PauseAudioStreamDevice(g_audio);
      ++g_host_paused;
-@@ -1971,14 +1862,7 @@
+@@ -1980,14 +1879,7 @@ static void present(const Frame& f) {
          return;
      }
      reflex::submit();
@@ -347,3 +532,12 @@
      native_texture_dirty = true;
      draw(true);
      events();
+@@ -2018,7 +1910,7 @@ void host_pace_hold(uint64_t ns) { g_base += std::chrono::nanoseconds(ns); }
+ void host_pace(uint64_t now) {
+     if (!g_win) return;
+     const bool accelerated = saturn_loading::accelerating || enhanced::quick_boot || sat_resuming() ||
+-                             practise::phase == practise::Phase::SeekingBoss;
++                             practise::setting_up();
+     sample_fps(!g_menu_open && !accelerated, now);
+     if (accelerated) {
+         g_base = Clock::now() - std::chrono::nanoseconds(now);

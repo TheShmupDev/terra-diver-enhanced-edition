@@ -1,5 +1,6 @@
 #pragma once
 #include "replay.h"
+#include "practise_setup.h"
 #include "oubu_assets.h"
 #include "oubu_library.h"
 #ifdef TERRA_HAS_SDL
@@ -35,6 +36,15 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
         if (!oubu && !roster::library.empty()) roster::load(roster::library);
         for (size_t i = 1; i < args.size(); ++i) {
             const std::string_view flag(args[i]);
+            if (flag == "--practise") {
+                if (practise::launch_requested || i + 1 == args.size() ||
+                    !practise::decode(args[i + 1], practise::options))
+                    throw std::runtime_error("Invalid practise setup.");
+                practise::launch_requested = true;
+                args.erase(args.begin() + i, args.begin() + i + 2);
+                --i;
+                continue;
+            }
             if (flag != "--record-replay" && flag != "--play-replay" && flag != "--ranked-replays") continue;
             if (mode != Mode::Off || i + 1 == args.size())
                 throw std::runtime_error("Choose one replay action and file.");
@@ -45,6 +55,8 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
             --i;
         }
         if (mode != Mode::Off) {
+            if (practise::launch_requested)
+                throw std::runtime_error("Practise requires an unranked session without a replay.");
 #ifndef TERRA_HAS_SDL
             throw std::runtime_error("Replays require a desktop build with SDL.");
 #endif
@@ -64,7 +76,7 @@ inline int terra_run_game(std::vector<char*>& args, bool arcade, bool oubu, bool
                     (arg == "--cheat" && !arcade && oubu) ||
                     (mode == Mode::Record && (arg == "--input" || arg == "--vblanks" || arg == "--virtual-input"))) {
                     if (++i < args.size()) {
-                        if (!score_queue.empty() && arg == "--save") local_save = fs::u8path(args[i]);
+                        if (mode == Mode::Record && arg == "--save") local_save = fs::u8path(args[i]);
                         if (arg == "--vblanks") {
                             const auto requested = std::stoull(args[i]);
                             if (requested && requested < limit) limit = requested;

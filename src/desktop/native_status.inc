@@ -53,8 +53,16 @@ static void draw_status(terra_native_overlay::Raster& raster, int w, int h) {
     } else if (g_quitting) {
         status(canvas(),"SAVING GAME...");
         return;
-    } else if (practise::setting_up_boss()) {
+    } else if (practise::phase == practise::Phase::SeekingBoss) {
         progress(canvas(),"BOSS SETUP",practise::boss_progress(),true);
+        return;
+    } else if (practise::setting_up()) {
+        const auto& o = practise::options;
+        const auto c = canvas();
+        c.dim(255);
+        c.panel({40,92,272,40});
+        c.text({44,96,264,18},"LOADING STAGE " + std::to_string(o.stage) + (o.boss ? " BOSS" : ""),Gold,Centre,2);
+        c.text({44,116,264,12},o.repeat ? "Practise  /  Repeat" : "Practise  /  Continue",Ice,Centre);
         return;
     } else if (sat_resuming()) {
         static const auto from = sat_vblanks();
@@ -77,9 +85,13 @@ static void draw_status(terra_native_overlay::Raster& raster, int w, int h) {
         }
         return;
     }
-    const auto& n = g_notices.front();
+    auto& n = g_notices.front();
+    // Keep gameplay messages clear of the pause controls. A failed menu
+    // action still needs to explain itself before the player resumes.
+    if (g_menu_open && !n.in_menu) return;
+    if (!g_menu_open) n.in_menu = false;
     if (n.score_icon) {
-        if (g_menu_open || !hud_text::original_font()) return;
+        if (!hud_text::original_font()) return;
         terra_scores::draw_score(raster,w,h,*n.score_icon,n.text);
     } else status(canvas(),n.title,n.text);
     if (g_notice_until == Clock::time_point{}) {

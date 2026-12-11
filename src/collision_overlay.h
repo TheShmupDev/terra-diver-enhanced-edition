@@ -9,6 +9,10 @@ namespace terra_collision {
 
 using Vec = std::array<int64_t, 3>;  // world coordinates in guest 16.16 units
 constexpr int64_t unit = 65536;
+inline constexpr unsigned enemy_slots = 48, actor_size = 0xc0;
+// The following 64 tasks can also own damageable objects (including the
+// small Stage 5 targets). The last pool contains hostile shots.
+inline constexpr unsigned target_slots = enemy_slots + 64;
 enum class Kind { Box, Sphere, Point };
 enum class Role { Player, Enemy, PlayerShot, EnemyShot, Pickup };
 enum class Probe { Point, Width, Table, SweptPoint, Pickup };
@@ -75,7 +79,7 @@ inline Role classify(const Layout& l, uint32_t owner, unsigned mask, bool point)
     // from the hostile shots in each observed arcade/console pattern.
     if (mask == 0xa5) return Role::Player;
     const auto pool = l.enemy_pool;
-    if (owner >= pool && owner < pool + 48 * 0xc0 && (owner - pool) % 0xc0 == 0)
+    if (owner >= pool && owner < pool + enemy_slots * actor_size && (owner - pool) % actor_size == 0)
         return Role::Enemy;
     return !point && (mask & 2) ? Role::PlayerShot : Role::EnemyShot;
 }
@@ -138,8 +142,48 @@ void visible_pickups(const Layout& l, Emit emit) {
     }
 }
 
+// Ordinary actors often initialise only +92. +94 may still belong to an
+// earlier occupant. Remember the first pre-damage value even with the HUD
+// off, so turning it on after a hit doesn't present a full bar.
+struct DamageTarget {
+    uint32_t tick{}, routine{}, type{};
+    int maximum{};
+
+    bool matches(uint32_t actor, uint32_t now) const {
+        return now - tick <= 1 && type == ld8(actor) && routine == ld32(actor + 4);
+    }
+};
+inline std::array<DamageTarget, target_slots> damage_targets;
+
+inline void observe_target(const Layout& l, uint32_t actor, bool recovering) {
+    const auto offset = actor - l.enemy_pool;
+    if (offset >= target_slots * actor_size || offset % actor_size || !combat(l)) return;
+    auto& target = damage_targets[offset / actor_size];
+    const int hp = int16_t(ld16(actor + 0x92));
+    if (hp <= 0 || !ld8(actor) || !ld8(actor + 0x91)) {
+        target = {};
+        return;
+    }
+    const auto tick = ld32(l.tick);
+    if (!target.matches(actor, tick)) {
+        // A contact-only query can keep an existing bar during hit flash,
+        // but can't establish a new damage pool (e.g. an explosion).
+        if (recovering) return;
+        target = {tick, ld32(actor + 4), ld8(actor), hp};
+    } else {
+        target.maximum = std::max(target.maximum, hp);
+        target.tick = tick;
+    }
+}
+
 inline void capture(const SH2Context& c, const Layout& l, Probe probe) {
-    if (!enabled || c.cpu || !combat(l)) return;
+    if (c.cpu) return;
+    if (probe == Probe::Table)
+        observe_target(l, c.r[4], c.r[6] != 0);
+    // Only this radius-test caller subtracts the result from the owner's HP.
+    else if (probe == Probe::Width && c.pr == (l.arcade ? 0x060247e6u : 0x060279eeu))
+        observe_target(l, c.r[4], false);
+    if (!enabled || !combat(l)) return;
     if (probe == Probe::Pickup) {
         capture_pickup(c.r[4], c.r[5], ld32(l.tick));
         return;

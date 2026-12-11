@@ -478,7 +478,7 @@ static void verify_living_roster(const terra_collision::Layout& l) {
     auto spawn = [&](unsigned i, uint32_t routine, uint8_t type, uint8_t phase, uint8_t mask = 2) {
         const auto p = a + i * actor_size;
         st8(p, type); st8(p+2, phase); st32(p+4, routine);
-        st8(p+0x91, mask); st16(p+0x92, 100); st32(p+0x34, i * 65536);
+        st8(p+0x91, mask); st16(p+0x92, 100); st16(p+0x94, 200); st32(p+0x34, i * 65536);
     };
     auto check = [&](std::initializer_list<uint32_t> expected) {
         unsigned n = 0;
@@ -503,9 +503,48 @@ static void verify_living_roster(const terra_collision::Layout& l) {
     spawn(10,arcade ? 0x060E29D8 : 0x060E29FC,0x70,5); // controller, no independent score
     configure(false,false);
     check({});
+    unsigned meters = 0;
+    SH2Context ctx{};
+    auto query = [&](unsigned slot) {
+        ctx.r[4] = a + slot * actor_size;
+        terra_collision::capture(ctx, l, terra_collision::Probe::Table);
+    };
+    query(8);
+    query(9);
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(!mark.points && mark.health.current == 100 && mark.health.maximum == 200);
+        assert(mark.owner == a + meters * actor_size && mark.health.main == (meters == 8));
+        ++meters;
+    }, true);
+    assert(meters == 9); // Neither the ordinary enemy nor the carrier owns a bar.
+    for (bool boss : {false, true}) {
+        meters = 0;
+        live_enemies(l, [&](const LiveMark& mark) {
+            assert(mark.owner == a + meters * actor_size && mark.health.main == (meters == 8));
+            assert(mark.health.maximum == (meters == 9 ? 100 : 200));
+            ++meters;
+        }, boss, true);
+        assert(meters == 10); // One bar per owner with either combination.
+    }
     configure(true,false);
     check({20000,30000,40000,5000,5000,50000,20000,50000,100000,40000});
     for (unsigned i=0; i<=10; ++i) st8(a+i*actor_size,0);
+    // The paired Stage 5 targets occupy the next task pool. Phase 2
+    // detaches the target and stops testing for damage, even at full HP.
+    const auto pair = arcade ? 0x060E1E1A : 0x060E1E3E;
+    spawn(enemy_slots,pair,0x73,1);
+    spawn(enemy_slots+1,pair,0x73,2);
+    query(enemy_slots+1);
+    check({});
+    meters = 0;
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(mark.owner == a + enemy_slots * actor_size && !mark.health.main);
+        assert(mark.health.current == 100 && mark.health.maximum == 200);
+        ++meters;
+    }, true, true);
+    assert(meters == 1);
+    st8(a+enemy_slots*actor_size,0);
+    st8(a+(enemy_slots+1)*actor_size,0);
     auto forms = [&](uint32_t crc, uint32_t cb, uint8_t type, uint8_t first, uint8_t second,
                      uint32_t low, uint32_t high) {
         module.crc = crc;
@@ -524,15 +563,110 @@ static void verify_living_roster(const terra_collision::Layout& l) {
     for (unsigned i=1; i<=4; ++i) {
         spawn(i,arcade ? 0x060E35A0 : 0x060E3658,0x99,1);
         st32(a+i*actor_size+8,a);
+        query(i);
     }
     check({50000});
+    // Each hit area mirrors one owner's current HP, but retains its own
+    // initial contribution. The owner's own +94 is unrelated.
+    meters = 0;
+    live_enemies(l, [&](const LiveMark& mark) {
+        assert(mark.owner == a && mark.points == 50000 && !mark.health.main);
+        assert(mark.health.current == 100 && mark.health.maximum == 800);
+        ++meters;
+    }, false, true);
+    assert(meters == 1);
     st16(a+0x92,0); check({});
     for (unsigned i=0; i<=4; ++i) st8(a+i*actor_size,0);
+
+    configure(false,false);
+    auto core = [&](int current, int maximum) {
+        unsigned count = 0;
+        live_enemies(l, [&](const LiveMark& mark) {
+            assert(mark.owner == a && mark.health.main && !mark.points);
+            assert(mark.health.current == current && mark.health.maximum == maximum);
+            ++count;
+        }, true);
+        assert(count == (current ? 1u : 0u));
+    };
+    module.crc = arcade ? 0xD83EF92E : 0x4A932D6D;
+    spawn(0,arcade ? 0x060E2480 : 0x060E2508,0x7f,8);
+    core(100,200);
+    st8(a+2,18); st16(a+0x92,1); // Destruction animation keeps a dummy HP.
+    core(0,0);
+    module.crc = arcade ? 0x4078C009 : 0xDF21DBF1;
+    spawn(0,arcade ? 0x060E4F38 : 0x060E5110,0x76,6);
+    core(100,200);
+    st8(a+2,9); st16(a+0x92,67); st16(a+0x94,100);
+    core(67,100); // New core phase or a save loaded partway through it.
+    st16(a+0x92,0); core(0,0);
+    st16(a+0x92,67); st8(a+0x91,0); core(0,0);
+    st8(a+0x91,2); module.crc ^= 1; core(0,0);
+    st8(a,0);
+}
+
+static void verify_enemy_health(const terra_collision::Layout& l) {
+    using namespace terra_points;
+    using terra_collision::Probe;
+    clear();
+    configure(false, false);
+    module.crc = l.arcade ? 0xB9B4DDC3u : 0x19A54D2Eu;
+    st16(l.scene, 0x0602);
+    st32(l.tick, 30);
+    SH2Context ctx{};
+    // A damageable task outside the scoring pool. Its +94 is stale.
+    const auto actor = ctx.r[4] = l.enemy_pool + (enemy_slots + 5) * actor_size;
+    st8(actor, 0xdb); st8(actor+2, 1); st32(actor+4, 0x06047acc);
+    st8(actor+0x91, 0x45); st16(actor+0x92, 8); st16(actor+0x94, 97);
+    auto expect = [&](int maximum) {
+        int n = 0;
+        live_enemies(l, [&](const LiveMark& mark) {
+            assert(mark.owner == actor && !mark.points && !mark.health.main);
+            assert(mark.health.maximum == maximum && mark.health.current == ld16(actor+0x92));
+            ++n;
+        }, false, true);
+        assert(n == (maximum ? 1 : 0));
+    };
+    ctx.r[6] = 1;
+    terra_collision::capture(ctx, l, Probe::Table);
+    expect(0); // Contact-only actor.
+    ctx.r[6] = 0;
+    terra_collision::capture(ctx, l, Probe::Table);
+    st16(actor+0x92, 3);
+    configure(false, true);
+    live_enemies(l, [](auto) { assert(false); }, true);
+    expect(8);
+    ctx.r[6] = 1;
+    for (unsigned t=31; t<=35; ++t) {
+        st32(l.tick, t);
+        terra_collision::capture(ctx, l, Probe::Table);
+        expect(8); // Hit flash keeps the original denominator.
+    }
+    st32(l.tick, 37); expect(0);
+    st16(actor+0x92, 2);
+    terra_collision::capture(ctx, l, Probe::Width);
+    expect(0);
+    ctx.pr = l.arcade ? 0x060247e6 : 0x060279ee;
+    terra_collision::capture(ctx, l, Probe::Width);
+    expect(2);
+    st32(actor+4, 0x0602fa5c); expect(0);
+    st16(actor+0x92, 1);
+    terra_collision::capture(ctx, l, Probe::Width);
+    expect(1);
+    st8(actor+0x91, 0); expect(0);
+    st8(actor+0x91, 2); st16(actor+0x92, 0); expect(0);
+    st16(actor+0x92, 1); st32(l.tick, 22); expect(0);
+    terra_collision::capture(ctx, l, Probe::Width);
+    expect(1);
+    clear(); expect(0);
+    st8(actor, 0);
+    configure(false, false);
 }
 
 int main() {
     verify_living_roster(terra_collision::arcade);
     verify_living_roster(terra_collision::saturn);
+    verify_enemy_health(terra_collision::arcade);
+    verify_enemy_health(terra_collision::saturn);
     verify_stage5_red(terra_collision::arcade, 0xBE6F0372, 0x060E1364, 0x060E1634, 0x060E15AA, 0x060E16B6);
     verify_stage5_red(terra_collision::saturn, 0x02ACB667, 0x060E1388, 0x060E1658, 0x060E15CE, 0x060E16DA);
     verify_exact_boss_phases(terra_collision::arcade,0x4078C009,0x060E20F0,0x7a,0x060E2542,100000,{1,2,3,4});

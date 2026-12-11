@@ -15,14 +15,33 @@ static constexpr uint32_t tick = 0x060c552c, spawn_bombs = 0x06090143;
 static constexpr uint32_t power = 0x060c5572, spare_lives = 0x060c55ac, bombs = 0x060c55ae;
 static constexpr uint32_t tasks = 0x0607def8, update_objects = 0x06013e60;
 #endif
-static Options options;
 static bool changing_stage;
 static uint64_t load_field;
 static uint8_t regular_spawn_bombs;
 static uint32_t checkpoint_stage;
 
-bool setting_up_boss() {
-    return options.boss && (phase == Phase::Waiting || preparing());
+bool at_checkpoint_stage() {
+    return phase == Phase::Playing && can_capture() && ld32(stage_index) == checkpoint_stage;
+}
+
+int current_ship() {
+    const int port = ld8(roster::cursors()) ? 0 : 1;
+    return roster::pilot(port) ? 4 : ld8(roster::cursors() + port);
+}
+
+// A ranked save can become a practise checkpoint once the recording ends.
+// These values seed the setup screen. Retry restores the exact machine state.
+static Options current_setup() {
+    Options setup;
+    const unsigned port = ld8(roster::cursors()) ? 0 : 1;
+    setup.stage = int(ld32(stage_index)) + 1;
+    setup.ship = current_ship();
+    setup.rank = std::min(ld32(rank), 255u);
+    setup.power = std::min(ld8(power + port), 5u);
+    setup.lives = std::min(ld8(spare_lives + port) + 1, 10u);
+    const unsigned reserve = enhanced::extend_stock ? enhanced::reserve[port] : 0;
+    setup.bombs = std::min(ld8(bombs + port) + reserve, unsigned(max_bombs()));
+    return setup;
 }
 
 float boss_progress() {
@@ -30,15 +49,6 @@ float boss_progress() {
     // The briefing time varies slightly with frame timing and midbosses.
     constexpr unsigned entrance_updates[] = {4500, 5800, 8750, 7300, 6480, 19000};
     return std::min(.99f, float(ld32(tick)) / entrance_updates[options.stage - 1]);
-}
-
-bool front_end() {
-    const auto id = ld8(scene);
-#ifdef TERRA_STATE_ARCADE
-    return id == 2 || id == 4 || id == 10 || id == 14;
-#else
-    return id == 2 || id == 4 || id == 11 || id == 14 || id == 15;
-#endif
 }
 
 // Use the guest's title, pilot confirmation and briefing transitions.
@@ -60,6 +70,7 @@ uint16_t start_buttons() {
     if (id == 14) return B_X;
     if (id == 2) return B_START;
 #else
+    if (id == 8 || id == 16) return B_B; // Leave the original Training or Options screen.
     if (id == 14 || id == 15) return B_START;
     if (id == 2) {
         if (ld8(scene + 1) == 3) {
@@ -95,9 +106,10 @@ static void capture_section() {
     dump(checkpoint);
     serializing = false;
     checkpoint_stage = ld32(stage_index);
+    saved_point = false;
     phase = Phase::Playing;
     capture = nullptr;
-    notice("Practising stage " + std::to_string(options.stage) + (options.boss ? " boss" : ""));
+    sat_note("Practising stage %d%s", options.stage, options.boss ? " boss" : "");
 }
 
 static void protect_ships(bool protect) {
@@ -198,17 +210,17 @@ static void begin_stage() {
 bool start(Options selected) {
     if (!available() || !selected.valid() || (selected.ship == 4 && !roster::enabled) || pending != Action::None || preparing())
         return false;
-    if (!practising && !can_capture() && !front_end()) return false;
-    options = selected;
-    if (phase == Phase::Waiting) return true;
-    if (practising) {
+    if (practising && phase != Phase::Waiting) {
         // Re-enter from a live ship even when the current attempt has ended.
         changing_stage = request(Action::Retry);
-        return changing_stage;
+        if (!changing_stage) return false;
+    } else {
+        if (!finish_run_for_practise()) return false;
+        phase = Phase::Waiting;
+        load_field = sat_vblanks();
+        capture = begin_stage;
     }
-    end_ranked_play();
-    phase = Phase::Waiting;
-    capture = begin_stage;
+    options = selected;
     return true;
 }
 

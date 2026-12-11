@@ -3,6 +3,7 @@
 #include "../src/desktop/control_assignment.h"
 
 #include "../src/audio_mix.h"
+#include "../src/practise.h"
 #include "arcade.h"
 #include "ps_disc.h"
 #include "launcher_update.h"
@@ -42,7 +43,7 @@ struct Paths {
 Paths setup_paths();
 
 enum class Game { Arcade, Saturn, PlayStation };
-enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, Pilot, GameSettings, Hud };
+enum class Page { Files, Controls, Graphics, Sound, Ready, Replays, Leaderboards, Pilot, GameSettings, Hud, Practise };
 enum class FileDialog { GameFiles, SaturnFolder, ArcadeBiosZip, ArcadeGameZip, PlayStationDisc, ImportReplay, ExportReplay };
 
 struct Wizard {
@@ -95,6 +96,8 @@ struct Wizard {
     std::vector<fs::path> replay_library;
     fs::path selected_replay, active_replay;
     bool recording_replay = false;
+    bool record_run() const;
+    static fs::path new_replay(const fs::path& home, bool arcade, bool ship, bool enhanced);
     std::future<ReplayTransfer> replay_transfer;
     std::future<ReplayBoard> board_request;
     std::optional<ReplayBoard> online_board;
@@ -243,6 +246,10 @@ struct Wizard {
     void hud_page();
     std::string navigation_hint(bool busy) const;
     void ready_page();
+    practise::Options practise_setup;
+    int practise_ship_count() const;
+    int practise_bomb_limit() const;
+    void practise_page();
     void game_settings_page();
     std::optional<Game> focus_file_edition;
     std::optional<Game> play_edition; // launcher-only choice; never changes game settings
