@@ -82,14 +82,79 @@ red_turrets = {
  "ARCADE_5": (0x060E1364, 0x060E13B2, 0x060E1508, 0x060E1634),
  "STG_S": (0x060E1388, 0x060E13D6, 0x060E152C, 0x060E1658),
 }
+# Additional live labels are independent of the stricter defeat-event
+# filters. Each entry names the two edition-specific callbacks and their
+# native actor type. A constant own award follows that living actor through
+# its attack cycle. Multi-form hulls select the call for the current form.
+# (Arcade, Saturn, type, first phase, last phase, literal)
+living_parts = {
+ 1: [(0x16A8,0x1718,0x50,14,24,50000),
+     (0x29B0,0x2A54,0xDE,1,2,5000), (0x29B0,0x2A54,0xDE,6,6,10000)],
+ 2: [(0x05A6,0x05E2,0x40,1,7,8000), (0x0EC0,0x0F6C,0x99,1,14,10000),
+     (0x2F68,0x3020,0x99,1,1,50000)],
+ 3: [(0x2C28,0x2CE6,0x7E,1,3,100000), (0x4C98,0x4DD8,0xCC,1,1,2000)],
+ 5: [(0x0A7C,0x0AA0,0x78,1,5,20000), (0x0D3A,0x0D5E,0x77,1,9,30000),
+     (0x1364,0x1388,0x76,1,6,80000), (0x18C6,0x18EA,0x75,1,5,40000),
+     (0x1E1A,0x1E3E,0x73,1,4,5000), (0x2244,0x2268,0x71,1,1,5000),
+     (0x394C,0x39CC,0x7D,1,8,50000), (0x3DF0,0x3E70,0x7C,1,4,20000),
+     (0x446C,0x44EC,0x7B,1,7,50000), (0x4D1C,0x4D9C,0x7A,1,17,100000),
+     (0x5AF0,0x5BB0,0xC9,1,1,2000), (0x5AF0,0x5BB0,0xC9,3,3,20000)],
+ 6: [(0x1D08,0x1E80,0x79,1,7,50000), (0x20F0,0x2268,0x7A,1,4,100000),
+     (0x25B8,0x2730,0x7B,1,4,10000), (0x2A04,0x2B7C,0x7D,1,9,10000),
+     (0x3368,0x34F0,0x7E,1,5,5000), (0x3CE0,0x3EBA,0x75,1,3,200000),
+     (0x4F38,0x5110,0x76,1,12,800000), (0x596C,0x5B44,0x77,1,2,16000),
+     (0x5BA6,0x5D7E,0x7F,1,1,25000), (0x838C,0x8564,0x9D,1,10,200000),
+     (0x9D6C,0x9F54,0xF1,1,1,30000), (0x9D6C,0x9F54,0xF1,3,3,50000)],
+}
+# These seven additional shared actors live in the persistent program.
+living_residents = [
+ (0x2ACBA,0x2E19E,0x90,1000), (0x2B1FC,0x2E6E0,0x90,1000),
+ (0x30538,0x33CDC,0x98,40000), (0x394C0,0x3CF8C,0xD3,50000),
+ (0x3A514,0x3DFE0,0xCA,20000), (0x3B094,0x3EB60,0xCB,10000),
+ (0x3C21C,0x3FCE8,0xCD,1600),
+]
+
+def own_literals(body, award):
+ # r14 is the incoming owner. Read the last literal written to r5 on
+ # the straight-line path to each own-actor jsr, including long tails
+ # that update a counter or change phase before making the call.
+ assert "mov r4,r14" in body
+ lines = body.splitlines()
+ result = []
+ for i,line in enumerate(lines):
+  m = re.search(r"c\.r\[(\d+)\] = 0x"+award+r"u;", line)
+  if not m: continue
+  j = next(j for j in range(i+1,i+9) if f"jsr @r{m[1]} ; mov r14,r4" in lines[j])
+  k = next(k for k in range(j-1,j-15,-1) if " c.r[5] =" in lines[k])
+  assert not any(re.search(r"// \w+ (?:jsr|bsr|bt|bf|bra|jmp|rts)\b",x) for x in lines[min(k,i)+1:j])
+  assert not any(f"c.r[{m[1]}] =" in x for x in lines[i+1:j])
+  literal = re.search(r"c\.r\[5\] = 0x([0-9A-F]+)u;.*// \w+ mov\.[wl] ", lines[k])
+  assert literal, lines[k]
+  result.append(int(literal[1],16))
+ return result
+
+extra_parts = []
 kills, phased, ordinary_deaths, red = [], [], [], []
 for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[2]),"p_stg_*","0602A246")):
  for table in sorted(d.glob(glob+"_table.cpp")):
   stem=table.name.removesuffix("_table.cpp")
   mod,crc=re.search(r"module = \{\"([^\"]+)\", 0x060E0000u, [0-9]+u, 0x([0-9A-F]+)u",table.read_text()).groups()
   result={}
+  saturn = mod.startswith("STG_")
+  number = ("BOCASL".find(mod[-1])+1 if saturn else int(mod.split("_")[-1]))
+  parts = living_parts.get(number, ())
+  reviewed_live = {0x060E0000 + row[saturn] for row in parts}
+  checked = set()
   for f in sorted(d.glob(stem+"_[0-9]*.cpp")):
    for _, entry, text in re.findall(r"^void ([\w]+)_([0-9A-F]{8})\(SH2Context& c\) \{(.*?)^\}",f.read_text(),re.M|re.S):
+    cb = int(entry,16)
+    if cb in reviewed_live:
+     rows = [row for row in parts if 0x060E0000 + row[saturn] == cb]
+     values = own_literals(text, award)
+     assert values == [row[-1] for row in rows], (mod,entry,values)
+     for _,_,kind,first,last,value in rows:
+      extra_parts.append((crc,cb,kind,first,last,value,mod))
+     checked.add(cb)
     lines=text.splitlines()
     candidates=[]; sites=[]
     for i,line in enumerate(lines):
@@ -109,6 +174,7 @@ for d,glob,award in ((Path(sys.argv[1]),"p_arcade_*","06026F26"),(Path(sys.argv[
        break
     if sites:
      result[int(entry,16)]=(sites,candidates)
+  assert checked == reviewed_live, (mod, reviewed_live-checked)
   entries=[]
   for a,(s,c) in result.items():
    if sorted(set(s))==sorted({p for _,p in c}) and len({n for n,_ in c})==1 and 0<=c[0][0]<=1000000:
@@ -345,4 +411,23 @@ print("};")
 print("inline constexpr TypedPhasePart typed_phase_parts[] = {")
 for crc, routine, pc, mod in red:
  print(f"    {{0x{crc}u, 0x{routine:08X}u, 0x{pc:08X}u, 80000u, 118u, 4u}}, // {mod}")
+print("};")
+
+print("inline constexpr LivingPart living_parts[] = {")
+for crc,cb,kind,first,last,value,mod in extra_parts:
+ print(f"    {{0x{crc}u, 0x{cb:08X}u, {value}u, 0x{kind:02X}, {first}, {last}}}, // {mod}")
+print("};")
+print("inline constexpr LivingResident living_residents[] = {")
+for saturn,pattern,award in ((False,"p_stv_[0-9]*.cpp","06026F26"),(True,"p_soq_[0-9]*.cpp","0602A246")):
+ pending = {0x06000000+row[saturn]: row[2:] for row in living_residents}
+ for f in sorted(Path(sys.argv[1+saturn]).glob(pattern)):
+  text = f.read_text()
+  if f"0x{award}u;" not in text: continue
+  for entry,body in re.findall(r"^void f_([0-9A-F]{8})\(SH2Context& c\) \{(.*?)^\}",text,re.M|re.S):
+   cb = int(entry,16)
+   if cb not in pending: continue
+   kind,value = pending.pop(cb)
+   assert own_literals(body,award) == [value], (entry,value)
+   print(f"    {{{str(not saturn).lower()}, 0x{cb:08X}u, {value}u, 0x{kind:02X}}},")
+ assert not pending, pending
 print("};")

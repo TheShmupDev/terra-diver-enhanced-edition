@@ -228,9 +228,8 @@ inline std::optional<AwardBox> place_defeat(ProjectedPoint p, int w, int h, int 
     return box;
 }
 
-// Live labels follow their own moving actors. Hold an already safe offset;
-// otherwise look only nearby and omit a label if its association would become
-// unclear. The caller retains older on-screen placements ahead of new ones.
+// Prefer the nearest stable offset. Dense multi-part bosses may fill every
+// nearby row, especially at the edge of the playfield.
 inline std::optional<AwardBox> place_living_award(AwardBox wanted, int viewport_w, int viewport_h,
                                                    const AwardBox* occupied, std::size_t count,
                                                    int prior_x = 0, int prior_y = 0) {
@@ -260,6 +259,36 @@ inline std::optional<AwardBox> place_living_award(AwardBox wanted, int viewport_
         if (const auto candidate = test(dx, dy)) {
             best = candidate;
             distance = cost;
+        }
+    }
+    if (best) return best;
+
+    // Search the next free column on each side of the anchor. Skip whole
+    // occupied spans, and stop when another row cannot improve the distance.
+    distance = viewport_w + viewport_h;
+    for (int step = 0; step <= max_y && step < distance; step += wanted.h + 1) {
+        for (int dy : {-step, step}) {
+            const int y = wanted.y + dy;
+            if (y < 0 || y > max_y) continue;
+            for (int dir : {-1, 1}) {
+                AwardBox box{wanted.x, y, wanted.w, wanted.h};
+                while (box.x >= 0 && box.x <= max_x && magnitude(box.x - wanted.x) + step < distance) {
+                    int next = box.x;
+                    for (std::size_t i = 0; i < count; ++i) {
+                        const auto& other = occupied[i];
+                        if (!award_overlap(box, other, 1)) continue;
+                        next = dir < 0 ? std::min(next, other.x - box.w - 1)
+                                       : std::max(next, other.x + other.w + 1);
+                    }
+                    if (next == box.x) {
+                        best = box;
+                        distance = magnitude(box.x - wanted.x) + step;
+                        break;
+                    }
+                    box.x = next;
+                }
+            }
+            if (!step) break;
         }
     }
     return best;
