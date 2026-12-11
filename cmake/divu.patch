@@ -1,11 +1,13 @@
 --- a/onchip.cpp
 +++ b/onchip.cpp
-@@ -15,6 +15,9 @@
+@@ -13,8 +13,11 @@
+ // auto-request mode. The watchdog in interval mode counts from time at the
+ // rate WTCSR selects and interrupts on each overflow, at IPRA's WDT priority
  // and VCRWDT's vector.
++#include "clock_ratio.h"
  #include "saturn.h"
  #include "state.h"
 +#include "division.h"
-+#include "clock_ratio.h"
 +#include "combat_timing.h"
 
  struct OnChip {
