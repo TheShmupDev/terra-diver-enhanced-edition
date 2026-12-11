@@ -158,7 +158,7 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
             present('hitboxes', 'true')
             controller(12); controller(14)
             present('hitboxes_style', 'thick-outline')
-            # Scroll past the existing Hitboxes rows. Points are separate choices,
+            # Move past the Hitboxes rows. Points are separate choices,
             # and can stay on with the actual hitbox overlay switched back off.
             controller(12); controller(14)
             present('show_enemy_base_points', 'true')
@@ -176,13 +176,22 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False):
             capture('hud-reentered')
             controller(14)
             present('rank_hud', 'both')
+            # The HUD is drawn in game pixels. Hit both arrows through the
+            # default 4:3 picture, including any black bars in the drawable.
+            w, h = map(int, size.split('x'))
+            pw, ph = min(w, h*4//3), min(h, w*3//4)
+            for x, expected in ((178, 'graph'), (311, 'both')):
+                px = round(255*((w-pw)/2 + x*pw/352)/w)
+                py = round(255*((h-ph)/2 + 40*ph/224)/h)
+                pad.write(bytes([ord('m'), px, py]))
+                present('rank_hud', expected)
             present('next_extend_location', 'top-center')
             present('hitboxes_style', 'thick-outline')
         finally:
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=10)
-    print(f'{binary.name} {size}: sections, ten stable controls, back/re-entry and frozen-state settings passed')
+    print(f'{binary.name} {size}: HUD navigation, pointer mapping, back/re-entry and frozen-state settings passed')
 
 
 if __name__ == '__main__':

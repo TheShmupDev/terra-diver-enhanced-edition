@@ -189,6 +189,8 @@ static void navigate(int dx, int dy, bool repeating) {
     replay_status = nullptr;
 }
 
+#include "pause_board.inc"
+
 static bool handle(const SDL_Event& event) {
     if (!pause_board_open && (g_menu_open || sat_resuming() || !showing_rankings())) return false;
     int action = 0;
@@ -231,26 +233,18 @@ static bool handle(const SDL_Event& event) {
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
             SDL_RenderCoordinatesFromWindow(g_ren, event.button.x, event.button.y, &x, &y);
         else { x = event.tfinger.x * g_out_w; y = event.tfinger.y * g_out_h; }
-        const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
-        if (u <= 0) return true;
-        x = (x - g_out_w/2.f)/u + 224;
-        y = (y - g_out_h/2.f)/u + 148;
+        if (!native_menu::pointer(x,y)) return true;
         if (selected) {
-            if (y >= 178 && y <= 207) {
-                if (x >= 79 && x <= 204) close_row();
-                else if (x >= 244 && x <= 369) confirm_replay();
-            }
+            if (inside(replay_back,x,y)) close_row();
+            else if (inside(replay_watch,x,y)) confirm_replay();
             return true;
         }
-        if (!fixes_help && x >= 10 && x <= 438 && y >= 112 && y < 272) {
-            open_row(size_t((y - 112) / 16));
-            return true;
-        }
-        if (x >= 0 && x <= 448) {
-            if (y >= 0 && y < 31 && x > 335) action = 1;
-            if (y >= 31 && y < 52) action = x < 224 ? 2 : 3;
-            if (y >= 52 && y < 73) action = x < 224 ? 5 : 6;
-            if (y >= 73 && y < 93) action = x < 224 ? 7 : 8;
+        if (inside(board_back,x,y)) action = 1;
+        else if (!fixes_help) {
+            for (int i=0; i<int(std::size(filter_actions)); ++i)
+                if (inside(board_filter(i),x,y)) action = filter_actions[i];
+            for (int i=0; i<10; ++i)
+                if (inside(board_row(i),x,y)) { open_row(i); return true; }
         }
     } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         if (pause_board_open && event.key.scancode == SDL_SCANCODE_ESCAPE) action = 1;
@@ -363,13 +357,13 @@ static void draw() {
     poll_rank_estimate();
     poll_score_toast();
     poll_request();
-    if (!pause_board_open && (g_menu_open || sat_resuming() || !showing_rankings())) return;
+    if (pause_board_open || g_menu_open || sat_resuming() || !showing_rankings()) return;
     const float u = std::min(g_out_w / 480.f, g_out_h / 320.f);
     if (u <= 0) return;
     using namespace pause_theme;
     const auto accent = gold;
     const float mid = g_out_w * .5f;
-    if (!pause_board_open && !scores_held()) {
+    if (!scores_held()) {
         const float bottom = g_out_h - 13*u;
         ui_fill_rounded({mid-128*u,bottom-9*u,256*u,18*u},4*u,panel);
         ui_text(mid,bottom,10*u,"Hold Tab / R3 for internet scores",ink,true);
@@ -386,26 +380,22 @@ static void draw() {
     const auto shortcut = [&](SDL_GamepadButton button, const char* key) -> std::string {
         return pad ? controls::face_name(pad, button) : key;
     };
-    const std::string back = shortcut(SDL_GAMEPAD_BUTTON_EAST, "Esc") + "  Back";
-    const std::string select = shortcut(SDL_GAMEPAD_BUTTON_SOUTH, "Enter");
     label(16,19,19,fixes_help ? "Scoring fixes" : "Online leaderboard",ink,true);
-    label(432,19,10,pause_board_open ? back : pad ? "Release R3 for local scores" : "Release Tab for local scores",
+    label(432,19,10,pad ? "Release R3 for local scores" : "Release Tab for local scores",
           muted,false,UiAlign::Right);
     if (fixes_help) {
         label(16,59,13,"Fixed scoring restores the skipped bomb bonuses.",ink);
         label(16,83,13,"Each bonus stops at 32,000 points. You can carry",ink);
         label(16,105,13,"more than seven bombs.",ink);
         if (edition != 2) label(16,146,11,"Some older Arcade runs used only a subset of the fixes.",muted);
-        if (!pause_board_open) label(16,280,10,pad ? "L3  Back to scores" : "F1  Back to scores",muted);
+        label(16,280,10,pad ? "L3  Back to scores" : "F1  Back to scores",muted);
         return;
     }
     const auto level = edition == 0 ? std::string(setup::combined_difficulties[difficulty]) :
                                       difficulty ? "Difficulty " + std::to_string(difficulty) : "Any difficulty";
     auto filter = [&](int index, const std::string& value, const std::string& key) {
         const int left = index % 2 ? 230 : 11, top = 34 + 20 * (index / 2);
-        const bool focused = pause_board_open && !fixes_help && filter_focus == index;
-        if (focused) ui_fill_rounded({x+(left-1)*u,y+(top-1)*u,208*u,20*u},2*u,gold);
-        ui_fill_rounded({x+left*u,y+top*u,206*u,18*u},2*u,focused ? focus : field);
+        ui_fill_rounded({x+left*u,y+top*u,206*u,18*u},2*u,field);
         const float space = 187*u - ui_text_width(9*u, key, true);
         const float size = std::min(11.f, 11.f * space / std::max(1.f, ui_text_width(11*u, value, true)));
         label(left+6,top+9,size,value,ink,true);
@@ -413,7 +403,7 @@ static void draw() {
     };
     filter(0,edition_labels[edition],pad ? "LB / L1" : "F3");
     filter(1,ship_labels[ship],pad ? "RB / R1" : "F4");
-    filter(2,std::string("Slowdown  ·  ") + timing_labels[timing],filter_focus >= 0 ? select : "← →");
+    filter(2,std::string("Slowdown  ·  ") + timing_labels[timing],"← →");
     filter(3,level,shortcut(SDL_GAMEPAD_BUTTON_NORTH, "F5"));
     filter(4,std::string("Scoring  ·  ") + fixes_labels[fixes],shortcut(SDL_GAMEPAD_BUTTON_WEST, "F6"));
     filter(5,"About scoring fixes", pad ? "L3" : "F1");
@@ -432,8 +422,6 @@ static void draw() {
     if (cursor >= board.rows.size()) cursor = board.rows.empty() ? 0 : board.rows.size() - 1;
     for (size_t i=0; i<board.rows.size(); ++i) {
         const auto& row=board.rows[i]; const float dy=120+16*i;
-        if (pause_board_open && filter_focus < 0 && i == cursor) ui_fill_rounded({x+8*u,y+(dy-7.5f)*u,432*u,15*u},2*u,focus);
-        if (pause_board_open && filter_focus < 0 && i == cursor) ui_fill_rounded({x+8*u,y+(dy-7.5f)*u,2*u,15*u},0,gold);
         label(16,dy,12,row.place,accent,true);
         const float pilot_size = std::min(12.f, 12.f*100*u/std::max(1.f,ui_text_width(12*u,row.pilot,true)));
         label(58,dy,pilot_size,row.pilot,ink,true);
@@ -461,27 +449,7 @@ static void draw() {
         label(346,dy,11,row.stage ? std::to_string(row.stage) : "-", muted, false, UiAlign::Centre);
         label(432,dy,12,row.value,ink,true,UiAlign::Right);
     }
-    label(16,280,10,pause_board_open && replay_status ? replay_status :
-        board.offline && board.verified ? "Offline - last loaded scores" :
-        pause_board_open && filter_focus >= 0 ? "↑↓ ←→  Choose filter     " + select + "  Select" :
-        pause_board_open ? (board.rows.empty() ? "↑↓  Choose filter" : "↑↓  Pilots and filters     " + select + "  Select") : edition == 0 ? "Edition rules and difficulty differ." : "TheShmupDev",muted);
-    if (pause_board_open && selected) {
-        ui_fill_rounded({x,y,w,h},0,{0,0,0,.71f});
-        ui_fill_rounded({x+61*u,y+91*u,326*u,123*u},4*u,panel);
-        label(224,109,15,selected->pilot+"  ·  "+setup::board_edition_name(selected->edition)+"  ·  "+selected->value,ink,true,UiAlign::Centre);
-        const auto reason = unavailable(*selected);
-        label(224,132,11,replay_loading ? "Checking replay…" : reason ? reason :
-              "Ends this run. Unsaved progress is lost.",muted,false,UiAlign::Centre);
-        if (!replay_error.empty()) {
-            const float size = std::min(10.f, 10.f*300*u/std::max(1.f,ui_text_width(10*u,replay_error,false)));
-            label(224,153,size,replay_error,accent,false,UiAlign::Centre);
-        } else if (!reason && !replay_loading) label(224,153,10,"Replay playback cannot submit a score.",muted,false,UiAlign::Centre);
-        ui_fill_rounded({x+79*u,y+178*u,125*u,29*u},4*u,{.32f,.32f,.34f,1.f});
-        label(141.5f,192,11,back,ink,true,UiAlign::Centre);
-        if (!reason && !replay_request.valid()) {
-            ui_fill_rounded({x+244*u,y+178*u,125*u,29*u},4*u,gold);
-            label(306.5f,192,11,select + "  View replay",panel,true,UiAlign::Centre);
-        }
-    }
+    label(16,280,10,board.offline && board.verified ? "Offline - last loaded scores" :
+        edition == 0 ? "Edition rules and difficulty differ." : "TheShmupDev",muted);
 }
 } // namespace terra_scores
