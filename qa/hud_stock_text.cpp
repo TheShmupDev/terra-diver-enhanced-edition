@@ -7,6 +7,11 @@ int main() {
     using terra_hud_stock::credits;
     using terra_hud_stock::player2_prompt;
     using terra_hud_stock::high_score_slot;
+    // NBG3 plane A at each stage entrance, in order, in both editions.
+    for (auto base : {0x72000, 0x42000, 0x5e000, 0x6e000, 0x72000, 0x72000})
+        assert(terra_hud_stock::hud_tilemap(base));
+    assert(!terra_hud_stock::hud_tilemap(0x62000)); // Boot screen
+    assert(!terra_hud_stock::hud_tilemap(0x74000)); // Glyph data
     constexpr auto heading = "..  PLAYER-1  ..  HI-SCORE  ................";
     assert(high_score_slot(heading, "..  00000000....  03000000.....GAME OVER...."));
     assert(high_score_slot(heading, "..  00000000....  08950000PRESS START BUTTON"));

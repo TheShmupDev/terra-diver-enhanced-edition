@@ -26,7 +26,7 @@
 +    using namespace terra_hud_stock;
 +    const auto& text_screen = screens[3];
 +    const bool known_hud = f.w == terra_hud_stock::width && f.h == terra_hud_stock::height &&
-+        count != textless_count && text_screen.plane[0] == 0x72000 && !text_screen.cell2x2 &&
++        count != textless_count && hud_tilemap(text_screen.plane[0]) && !text_screen.cell2x2 &&
 +        !text_screen.bitmap && text_screen.colors == 0 && text_screen.sx == 0 && text_screen.sy == 0 &&
 +        text_screen.dx == 256 && text_screen.dy == 256;
 +    auto stock_run = [&](int tile_y, PatternRow& patterns) {

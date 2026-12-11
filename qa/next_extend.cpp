@@ -8,6 +8,8 @@
 #include <cstring>
 #include <vector>
 #include "next_extend.h"
+#include "desktop/hud_slots.h"
+#include "desktop/native_hud_mask.h"
 
 #ifdef TERRA_STV
 static constexpr auto game = terra_extend::arcade;
@@ -16,17 +18,18 @@ static constexpr auto game = terra_extend::saturn;
 #endif
 
 struct Frame { int w, h; std::vector<uint32_t> px; };
-static bool enabled, palette_available = true;
-static struct Settings {
-    bool flag(const char* section, const char* key) const {
-        assert(std::strcmp(section, "display") == 0 && std::strcmp(key, "next_extend") == 0);
-        return enabled;
-    }
-} g_settings;
+static bool palette_available = true;
+static terra_hud::Layout layout;
 static uint16_t scene, pilots;
 static uint32_t tick, threshold;
 static unsigned threshold_reads;
 static uint8_t g_vdp2_vram[0x76000];
+
+static terra_hud::Layout hud_layout() {
+    auto current = layout;
+    current.playing_p2 = (pilots & 0xff) != 0;
+    return current;
+}
 
 static uint16_t ld16(uint32_t address) {
     if (address == game.scene) return scene;
@@ -60,8 +63,8 @@ int main() {
             std::fill(picture.px.begin(), picture.px.end(), 0);
             terra_next_extend_field(picture);
             const int len = int(std::strlen(expected));
-            const int top = (224 - 24) * scale;
-            const int left = ((320 - len * 8) / 2) * scale;
+            const int top = 0;
+            const int left = (320 - 8 - len * 8) * scale;
             unsigned dots = 0;
             for (int i = 0; i < len; ++i) {
                 if (expected[i] == ' ') continue;
@@ -76,28 +79,37 @@ int main() {
         };
 
         threshold = 3000000;
-        enabled = false;
+        layout = {};
         const unsigned reads = threshold_reads;
         check("");
+        layout.extend = terra_hud::Position::TopRight;
+        check(""); // The idle P2 prompt owns this slot by default.
         assert(threshold_reads == reads);
-        enabled = true;
-        check("EXTEND 3000000");
+        layout.prompt = terra_hud::Position::Off;
+        check("EXT 3000000");
         threshold = 6000000;
-        check("EXTEND 6000000");
+        check("EXT 6000000");
         threshold = 0;
         check("");
 
         // Arbitrary guest configuration is passed through, never guessed
         // from score, difficulty, edition presets or the scoring fixes flag.
         threshold = 12345678;
-        check("EXTEND 12345678");
+        check("EXT 12345678");
         palette_available = false;
         check("");
         palette_available = true;
 
-        const unsigned before_suppression = threshold_reads;
-        pilots = 0x0202; check(""); // Co-op
+        const unsigned before_join = threshold_reads;
+        pilots = 0x0202; check(""); // Live P2 reclaims Top right even with the prompt off.
         pilots = 0x0002; check(""); // P2 only
+        assert(threshold_reads == before_join);
+        pilots = 0x0200; check("EXT 12345678");
+
+        const unsigned before_suppression = threshold_reads;
+        layout.extend = terra_hud::Position::BottomRight; // Also test guest suppression in a free slot.
+        pilots = 0x0202; check("");
+        pilots = 0x0002; check("");
         pilots = 0x0000; check(""); // Continue/last death
         pilots = 0x0200;
         tick = 0; check(""); // Stage startup
@@ -106,11 +118,12 @@ int main() {
         scene = 0x0202; check(""); // Title screen
         assert(threshold_reads == before_suppression);
 
+        layout.extend = terra_hud::Position::TopRight;
         scene = 0x0702;
 #ifdef TERRA_STV
         check(""); // Attract demo
 #else
-        check("EXTEND 12345678"); // Saturn training dispatch
+        check("EXT 12345678"); // Saturn training dispatch
 #endif
         scene = 0x0602;
     }
