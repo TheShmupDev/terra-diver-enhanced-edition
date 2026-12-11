@@ -576,7 +576,21 @@
      if (msb) *msb = v >> 15;
      return (uint32_t)((v & 0x1F) << 3) << 16 | ((v >> 5 & 0x1F) << 3) << 8 | ((v >> 10 & 0x1F) << 3);
  }
-@@ -457,6 +462,9 @@
+@@ -490,6 +495,13 @@
+     Pix back_settings{};
+     back_settings.offset = reg(0x110) >> 5 & 1;
+     back_settings.offset_b = reg(0x112) >> 5 & 1;
++    // JUET clears the back-screen pointer while rebuilding the menu planes.
++    // VRAM word zero can still contain ranking artwork. Keep the backdrop
++    // black through the full fade, including holes between the pilot cards.
++    if (!bk && !bk_lines && reg(0x110) == 0x5f && !reg(0x112) &&
++        (reg(0x114) & 0x1ff) == 0x101 && (reg(0x116) & 0x1ff) == 0x101 &&
++        (reg(0x118) & 0x1ff) == 0x101)
++        back_settings.offset = true;
+     back_settings.ratio = (uint8_t)(reg(0x10E) >> 8 & 0x1F);
+     // the line colour screen: inserted as the second image under a top screen LNCLEN names
+     uint16_t lnclen = reg(0xE8);
+@@ -522,6 +534,9 @@
        std::array<uint32_t, 704> blur; // largest field width
        for (int y = from; y < to; ++y) {
          int line = dd ? y >> 1 : y;
