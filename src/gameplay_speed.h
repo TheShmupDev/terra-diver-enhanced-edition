@@ -14,8 +14,7 @@ inline constexpr char help_ja[] = "「なし」にすると、戦闘中の処理
 inline constexpr bool from_settings(std::string_view shared, std::string_view original, std::string_view enhanced) {
     if (shared == "true") return true;
     if (shared == "false") return false;
-    if (original == "false" || enhanced == "false") return false;
-    return original == "true" || enhanced == "true";
+    return original != "false" && enhanced != "false";
 }
 } // namespace terra_speed_setting
 

@@ -881,7 +881,7 @@ int main(int argc,char** argv) {
             const auto ini = paths.home / "settings.ini";
             if (jp) {
                 Preferences old(ini);
-                old.set("game", "no_slowdown", "true");
+                old.set("game", "no_slowdown", "false");
                 old.set("game", "enhanced_bonus_cap", "false");
                 old.save();
             }
@@ -892,8 +892,8 @@ int main(int argc,char** argv) {
             req(!byname.count("1"), "Play leaves difficulty to Game");
             click(jp ? "ゲーム" : "Game");
             req(profile.page == Page::GameSettings && byname.count("1"), "Game has the difficulty controls");
-            req(logged_text().find(jp ? "処理落ち" : "Slowdown") != std::string::npos,
-                "Game shows the shared Slowdown selector");
+            req(logged_text().find(jp ? "処理落ち" : "Slowdown") == std::string::npos,
+                "Game leaves slowdown to Play");
             auto level_saved = [&](const char* key) { return Preferences(ini).get("game", key, ""); };
             req(level_saved("arcade_difficulty").empty() && level_saved("saturn_difficulty").empty(),
                 "Opening Game preserves both native difficulty defaults");
@@ -921,15 +921,20 @@ int main(int argc,char** argv) {
             const auto* fixed = jp ? "修正版" : "Fixed";
             const auto* launch = jp ? "プレイ（アーケード版）" : "Play (Arcade)";
             auto saved = [&] { return Preferences(ini).get("game", "prevent_arcade_slowdown", ""); };
-            req(saved().empty(), "Opening Game preserves the existing speed preference");
-            click(none);
-            req(saved() == (jp ? "" : "true"), "None honors legacy preferences");
-            click(original);
-            req(saved() == "false", "Original persists the existing speed setting");
-            req(Preferences(ini).get("game", "scoring_fixes", "").empty(), "Speed does not change scoring");
-            if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "true", "Legacy key retained");
             click(jp ? "プレイ" : "Play");
-            req(!byname.count("1") && !byname.count(none), "Play has no duplicate difficulty or slowdown");
+            req(!byname.count("1") && byname.at(original).size() == 2 && byname.count(none),
+                "Play has separate scoring and slowdown choices");
+            req(target(fixed, 0).y == target(none, 0).y, "Both rule selectors align on the same row");
+            req(saved().empty(), "Opening Play preserves the existing speed preference");
+            click(jp ? original : none, jp ? 1 : 0);
+            req(saved().empty(), "Fresh profiles select None and legacy Original stays selected");
+            click(none);
+            click(original, 1);
+            req(saved() == "false", "Original persists the shared slowdown setting");
+            press(ImGuiKey_GamepadDpadRight); press(ImGuiKey_GamepadFaceDown);
+            req(saved() == "true", "Controller selects None");
+            req(Preferences(ini).get("game", "scoring_fixes", "").empty(), "Speed does not change scoring");
+            if (jp) req(Preferences(ini).get("game", "no_slowdown", "") == "false", "Legacy key retained");
             if (difficulty_only) { shown = &wizard; wait(); continue; }
             const char* explanation = jp ? "ボムボーナス" : "skipped bomb bonuses";
             const auto control = boxes.at(byname.at(original).front());
@@ -2508,7 +2513,7 @@ int main(int argc,char** argv) {
         const auto& button=boxes.at(byname.at(launch).front());
         const auto title=drawn_text.find(wizard.launcher_japanese
             ? "ボムの得点バグ" : "Bomb scoring bugs");
-        req(title != std::string::npos && byname.at(score).size()==1 && button.Min.y > check.Max.y,
+        req(title != std::string::npos && button.Min.y > check.Max.y,
             "Play shows scoring above Launch");
     };
     auto pilot_caption=[&](const char* expected,const char* link) {

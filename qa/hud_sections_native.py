@@ -105,17 +105,17 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
                 # Gameplay is three rows above HUD. This native fixture has
                 # another choice between Language and Bomb scoring bugs.
                 keyboard(ESC, *([DOWN] * 2), ENTER, ENTER)
-                capture('gameplay-original')
+                capture('gameplay-none')
                 keyboard(DOWN, DOWN, DOWN, DOWN, RIGHT)
                 def saved():
                     p = configparser.ConfigParser()
                     p.read(ini)
                     return p.get('game', 'prevent_arcade_slowdown', fallback=None)
-                wait_for(lambda: saved() == 'true', 'None must persist')
+                wait_for(lambda: saved() == 'false', 'Original must persist')
                 capture('gameplay-pending')
                 keyboard(RIGHT)
-                wait_for(lambda: saved() == 'false', 'Original must persist')
-                capture('gameplay-back-to-original')
+                wait_for(lambda: saved() == 'true', 'None must persist')
+                capture('gameplay-back-to-none')
                 controller(1); controller(0)
                 assert game.poll() is None, 'selecting must not restart the game'
                 print(f'{binary.name}: actual Gameplay Slowdown saves None and Original without restarting')
