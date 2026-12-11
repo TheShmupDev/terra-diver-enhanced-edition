@@ -60,7 +60,7 @@ static const score_notice::HudFont& menu_font() {
                 const char glyph[] = {char(i + 32), 0};
                 SDL_RenderDebugText(renderer, float(i*8), 0, glyph);
             }
-            SDL_RenderPresent(renderer);
+            SDL_FlushRenderer(renderer);
             for (int y = 0; y < 8; ++y) {
                 const auto* line = reinterpret_cast<const Uint32*>(static_cast<Uint8*>(surface->pixels) + y*surface->pitch);
                 for (int x = 0; x < 95*8; ++x)
@@ -93,8 +93,9 @@ struct Canvas {
     terra_native_overlay::Raster& raster;
     Grid grid;
     const score_notice::HudFont& font;
-    Canvas(terra_native_overlay::Raster& r, int w, int h) : raster(r), grid(w,h), font(menu_font()) {
-        raster.rect(0, 0, w, h, {0, 0, 0, 136});
+    Canvas(terra_native_overlay::Raster& r, int w, int h) : raster(r), grid(w,h), font(menu_font()) {}
+    void dim(Uint8 alpha = 136) const {
+        raster.rect(0,0,width*grid.sx+2*grid.ox,height*grid.sy+2*grid.oy,{0,0,0,alpha});
     }
     void fill(int x, int y, int w, int h, uint32_t rgb, Uint8 opacity = 255) const {
         const int left = grid.ox + x*grid.sx, top = grid.oy + y*grid.sy;

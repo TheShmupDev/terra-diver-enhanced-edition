@@ -40,7 +40,10 @@ static void state_shortcut(const StateBindings& map, int input) {
             show_slot_until = {};
             player_state::request(player_state::Action::Save, current_slot());
             break;
-        case terra_shortcuts::Load: player_state::request(player_state::Action::Load, current_slot()); break;
+        case terra_shortcuts::Load:
+            show_slot_until = {};
+            player_state::request(player_state::Action::Load, current_slot());
+            break;
         case terra_shortcuts::Previous: step_slot(-1); break;
         case terra_shortcuts::Next: step_slot(1); break;
         }
