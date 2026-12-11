@@ -215,7 +215,7 @@ bool start(Options selected) {
         changing_stage = request(Action::Retry);
         if (!changing_stage) return false;
     } else {
-        end_ranked_play();
+        if (!finish_run_for_practise()) return false;
         phase = Phase::Waiting;
         load_field = sat_vblanks();
         capture = begin_stage;

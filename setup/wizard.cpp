@@ -369,7 +369,8 @@ bool Wizard::poll_running_game() {
     submit_score = preferences.online_enabled("score_uploads");
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
-    Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
+    Page destination = active_replay.empty() || (recording_replay && page == Page::Ready)
+        ? Page::Ready : Page::Replays;
     if (active_replay.empty() && page == Page::Practise) destination = page;
     if (!active_replay.empty() && page == Page::Leaderboards) destination = page;
     show_page(destination);
@@ -401,7 +402,13 @@ bool Wizard::poll_running_game() {
     return false;
 }
 
-void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record, bool enhanced) {
+bool Wizard::record_run() const {
+    const auto choice = preferences.get("replays", "record_run", "");
+    if (choice == "true" || choice == "false") return choice == "true";
+    return pilot_linked() || !preferences.leaderboard_name().empty();
+}
+
+void Wizard::launch(Game edition, bool ship, const fs::path& requested_replay, bool record, bool enhanced) {
     if (game_process) return;
     cancel_saturn_badge_check();
     refresh_games();
@@ -436,6 +443,21 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         arcade ? "stv/cartridge.bin" : ship ? "saturn-oubu/game.cue" : "disc/game.cue",
         "--ship-library", "ps1-oubu", "--settings", "settings.ini", "--save", save};
     std::string tables;
+    // Play and the header shortcut share this choice. Practise and explicit
+    // replay actions never inherit the Play tab's recording preference.
+    const bool capture = requested_replay.empty() && page != Page::Practise && record_run();
+    const auto queue = capture && sharing_scores() ? preferences.score_queue().u8string() : std::string{};
+    const bool local_recording = capture && queue.empty();
+    auto replay = requested_replay;
+    if (local_recording) {
+        try {
+            replay = new_replay(files.home, arcade, ship, enhanced);
+            record = true;
+        } catch (const std::exception& e) {
+            error_message = e.what();
+            return;
+        }
+    }
     const auto replay_path = replay.u8string();
     if (!replay.empty())
         argv.insert(argv.end(), {record ? "--record-replay" : "--play-replay", replay_path.c_str()});
@@ -449,8 +471,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
         training = practise::encode(practise_setup);
         argv.insert(argv.end(), {"--practise", training.c_str()});
     }
-    const auto queue = training.empty() ? preferences.score_queue().u8string() : std::string{};
-    if (replay.empty() && !queue.empty()) {
+    if (!queue.empty()) {
         std::error_code error;
         fs::create_directories(fs::u8path(queue), error);
         if (error) {
@@ -504,6 +525,10 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     if (log)
         SDL_CloseIO(log);
     if (!game_process) {
+        if (local_recording) {
+            std::error_code ignored;
+            fs::remove(replay.parent_path(), ignored);
+        }
         if (!output_ready)
             error_message = "Could not apply the output resolution. Try again or select Native in Graphics.";
         else
@@ -518,7 +543,7 @@ void Wizard::launch(Game edition, bool ship, const fs::path& replay, bool record
     // Both Play buttons share this successful process handoff. The launcher
     // has no engine-ready signal; don't wait for a clean exit from a long session.
     int immediate_exit = 0;
-    if (replay.empty() && !record && !enhanced &&
+    if (requested_replay.empty() && !enhanced &&
         (!SDL_WaitProcess(game_process, false, &immediate_exit) || immediate_exit == 0)) {
         try {
             Preferences launcher(files.home / "launcher.ini");

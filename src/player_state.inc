@@ -29,14 +29,27 @@ static bool assisted, loading_previous;
 bool protect_scores() { return practising || assisted || practise::phase == practise::Phase::Waiting; }
 
 bool available() {
-    return g_cfg.sync < 0 && !g_cfg.realtime && (terra_replay::mode == terra_replay::Mode::Off || !terra_replay::score_queue.empty());
+    return g_cfg.sync < 0 && !g_cfg.realtime && terra_replay::mode != terra_replay::Mode::Play;
 }
 
-static void end_ranked_play() {
-    if (terra_replay::mode != terra_replay::Mode::Record || terra_replay::score_queue.empty()) return;
-    terra_replay::queue_score(uint32_t(sat_vblanks()));
-    terra_replay::mode = terra_replay::Mode::Off;
-    host_notify("Online scoring paused", "Restart the game for another ranked session.");
+static bool finish_run_for_practise() {
+    using namespace terra_replay;
+    if (mode != Mode::Record) return true;
+    if (score_queue.empty()) {
+        try {
+            tape.fields = uint32_t(std::max<uint64_t>(1, sat_vblanks()));
+            finish_recording();
+        } catch (const std::exception&) {
+            host_notify("Could not save replay", "Recording continues. Check available space.");
+            return false;
+        }
+        host_notify("Replay saved", "Practise is not recorded.");
+    } else {
+        queue_score(uint32_t(sat_vblanks()));
+        host_notify("Online scoring paused", "Restart the game for another ranked session.");
+    }
+    mode = Mode::Off;
+    return true;
 }
 
 bool can_capture() {
@@ -245,7 +258,7 @@ static bool request_state(Action action, int slot, bool previous) {
     // Capturing a point leaves the input recording intact. Reject rewinds
     // before reading either slot or changing the current ranked credit.
     if (action != Action::Save && terra_replay::mode != terra_replay::Mode::Off) {
-        notice("Load disabled in ranked play");
+        notice("Load disabled", "Live run is being recorded.");
         return false;
     }
     if (action == Action::Retry && practise::phase != practise::Phase::Playing) return false;

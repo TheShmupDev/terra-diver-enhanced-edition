@@ -65,7 +65,10 @@ static std::string pause_hint(MenuId id) {
     case M_RETRY: return practise::saved_point ? "Return to the loaded save." : "Restore your starting loadout.";
     case M_OPTIONS: return "Gameplay, graphics, sound and HUD.";
     case M_RESTART: return "Restart the current game.";
-    case M_SLOT: case M_SAVE_POINT: case M_LOAD_POINT: return slot_filled ? slot_hint(slot_description) : "Empty slot";
+    case M_LOAD_POINT:
+        if (terra_replay::mode == terra_replay::Mode::Record) return "Live run is being recorded.";
+        return slot_filled ? slot_hint(slot_description) : "Choose a slot with a save.";
+    case M_SLOT: case M_SAVE_POINT: return slot_filled ? slot_hint(slot_description) : "Empty slot";
     case M_LOAD_PREVIOUS: return slot_hint(previous_slot_description);
     case M_DIFFICULTY: return terra_difficulty::pending_level ? "Restart to apply difficulty" :
         roster::arcade ? "Default level 4" : "Level 5 matches Arcade level 4";
@@ -114,6 +117,9 @@ static std::string pause_hint(MenuId id) {
 
 static std::string pause_action_value(MenuId id, int i) {
     switch (id) {
+    case M_LOAD_POINT:
+        if (terra_replay::mode == terra_replay::Mode::Record) return "Recording live run";
+        return slot_filled ? "" : "Empty slot";
     case M_OUTPUT_RESOLUTION: return terra_output::label(active_output_resolution);
     case M_WINDOW_SIZE: return terra_window_size::size_label(terra_window_size::actual_size());
     case M_OUTPUT_MODE_ROW: return output_first+i == output_choice() ? "Current" : "";
@@ -164,7 +170,8 @@ static void draw_menu(const native_menu::Canvas& c) {
         const auto r = row.r;
         const bool focused = i == g_menu_at;
         const bool blocked = id == M_WINDOW_SIZE_ROW && !window_size_option_fits(window_size_first+i);
-        const auto tone = focused ? Gold : blocked ? Dim : Ice;
+        const bool load_disabled = id == M_LOAD_POINT && (!slot_filled || terra_replay::mode == terra_replay::Mode::Record);
+        const auto tone = load_disabled ? Dim : focused ? Gold : blocked ? Dim : Ice;
         if (focused) {
             c.focus(r);
             c.cursor(r);
@@ -174,7 +181,7 @@ static void draw_menu(const native_menu::Canvas& c) {
         const float end = row.control == Control::Action ? r.x+r.w-span(value)-9 : a.x-3;
         c.text({r.x+15,r.y,end-r.x-15,r.h},pause_label(id,i),id == M_BEGIN_STAGE ? Gold : tone);
         if (row.control == Control::Action) {
-            c.text({r.x,r.y,r.w-5,r.h},value,focused || value=="Current" ? Gold : Dim,Right);
+            c.text({r.x,r.y,r.w-5,r.h},value,!load_disabled && (focused || value=="Current") ? Gold : Dim,Right);
         } else if (row.control == Control::Number) {
             const auto* volume = volume_control(id);
             const auto* field = practise_row(id);
@@ -209,6 +216,7 @@ static void draw_menu(const native_menu::Canvas& c) {
     if (hint.empty() && practise_screen && pad) hint = "Start launches the selected stage.";
     if (!hint.empty()) c.lines({p.x+10,footer+2,p.w-20,menu_hint_height()},hint,Dim);
     std::string keys = row.control == Control::Action ? accept+" Select" : "< > Change";
+    if (row.id == M_LOAD_POINT && (!slot_filled || terra_replay::mode == terra_replay::Mode::Record)) keys.clear();
     if (large_range(row.id)) keys += pad ? "   LB/RB +/-10" : "   PgUp/Dn +/-10";
     else if (settings_page == M_WINDOW_SIZE || settings_page == M_OUTPUT_RESOLUTION)
         keys += pad ? "   LB/RB Page" : "   PgUp/Dn Page";

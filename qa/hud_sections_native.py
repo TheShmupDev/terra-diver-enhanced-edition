@@ -89,9 +89,9 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
                 logged('Practise section restarted')
                 keyboard(60)  # F3
                 logged('Practise section restarted', 2)
-                keyboard(ESC, *([DOWN] * 6), RIGHT, UP, ENTER)
+                keyboard(ESC, *([DOWN] * 9), RIGHT, UP, ENTER)
                 logged('Saved to slot 2')
-                keyboard(ESC, *([DOWN] * 7), ENTER)
+                keyboard(ESC, *([DOWN] * 10), ENTER)
                 logged('Loaded slot 2')
                 keyboard(ESC, DOWN)
                 capture('practise-loaded')

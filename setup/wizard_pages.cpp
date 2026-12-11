@@ -321,7 +321,8 @@ void Wizard::ready_page() {
     const float half = std::floor((available.x - gap) * .5f);
     const float row = compact ? 36.f : std::clamp(available.y * .14f, 42.f, 62.f);
     const float play_height = compact ? 46.f : std::clamp(available.y * .21f, 60.f, 90.f);
-    const float room = available.y - 2*row - play_height - 2*ImGui::GetTextLineHeight() - 4*ImGui::GetStyle().ItemSpacing.y;
+    const float room = available.y - 2*row - play_height - 2*ImGui::GetTextLineHeight() -
+                       ImGui::GetFrameHeightWithSpacing() - 4*ImGui::GetStyle().ItemSpacing.y;
     const float space = std::clamp(std::floor(room / 4), 0.f, 45.f);
     auto pad = [&] { ImGui::SetCursorPosY(ImGui::GetCursorPosY()+space); };
     if (!compact) {
@@ -363,6 +364,41 @@ void Wizard::ready_page() {
             arcade ? tr("Play (Arcade)", "プレイ（アーケード版）")
                    : tr("Play (Saturn)", "プレイ（サターン版）"), {-1, play_height}, true, compact ? 3 : 4, true);
         if (go) launch(*play_edition, false);
+
+        const char* label = tr("Record replay", "リプレイを記録");
+        const char* on = tr("On", "オン");
+        const char* off = tr("Off", "オフ");
+        const float state_width = std::max(ImGui::CalcTextSize(on).x, ImGui::CalcTextSize(off).x);
+        const float button_width = 30.f + ImGui::CalcTextSize(label).x + 16.f + state_width + 12.f;
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {30.f, 6.f});
+        ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.f, .5f});
+        if (ImGui::Button(label, {button_width, 0}))
+            save_preference("replays", "record_run", record_run() ? "false" : "true");
+        ImGui::PopStyleVar(2);
+        const bool recording = record_run();
+        const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        auto* draw = ImGui::GetWindowDrawList();
+        const ImVec2 centre{a.x + 15.f, (a.y + b.y) * .5f};
+        const auto red = ImGui::GetColorU32(ImVec4(1.f, .24f, .26f, 1.f));
+        if (recording) draw->AddCircleFilled(centre, 6.f, red, 20);
+        else draw->AddCircle(centre, 6.f, red, 20, 2.f);
+        draw->AddText({b.x - state_width - 12.f, centre.y - ImGui::GetTextLineHeight() * .5f},
+                      ImGui::GetColorU32(recording ? accent : muted), recording ? on : off);
+        ImGui::SameLine();
+        ImGui::PushFont(nullptr, 16.f);
+        const auto* required = tr("Required for replay uploads.", "リプレイの送信には記録が必要です。");
+        const auto* status = !recording ? tr("Load state available. No score submission.", "ロード可。スコア送信なし。") :
+            sharing_scores() ? tr("Sharing on. Load state disabled.", "公開オン。ロード不可。") :
+                               tr("Local only. Load state disabled.", "ローカル保存。ロード不可。");
+        const auto width = ImGui::GetContentRegionAvail().x;
+        ImGui::TextColored(muted, "%s", required);
+        if (ImGui::CalcTextSize(required).x + gap + ImGui::CalcTextSize(status).x <= width) {
+            ImGui::SameLine();
+            ImGui::TextColored(muted, "%s", status);
+        } else {
+            item_tooltip(status);
+        }
+        ImGui::PopFont();
     } else {
         body_text(arcade ? tr("Arcade files haven't been added yet.", "アーケード版のデータは未登録です。")
                          : tr("Saturn files haven't been added yet.", "サターン版のデータは未登録です。"), muted);
