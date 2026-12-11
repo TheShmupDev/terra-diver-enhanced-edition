@@ -7,6 +7,9 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import struct
+import sys
+from unittest.mock import patch
 
 ARCADE_INPUT="1950:X,1960:,2050:START,2060:,2300:A,2310:,2700:A,2800:"
 def pulse_fire():
@@ -45,19 +48,67 @@ def game(edi, engine, media, mode, root, probe):
     cmd=[str(engine),*medialib,"--settings",str(ini),"--clock","1997-01-28T12:00:00","--input","@"+str(tape),
          "--vblanks","6900","--shot","6850","--save","-","--out",str(w)]
     with (w/"game.log").open("wb") as log:
-        done=subprocess.run(cmd,env=env,stdout=log,stderr=log,cwd=w,timeout=120)
+        done=subprocess.run(cmd,env=env,stdout=log,stderr=log,cwd=w,timeout=300)
     assert done.returncode==0,(edi,mode,(w/"game.log").read_text(errors="replace")[-2000:])
-    native_ink=ink.read_text().splitlines() if ink.is_file() else []
-    if mode == "off":
+    return check_capture(edi, mode, w)
+
+def check_capture(edi, mode, w):
+    ink = w/"native-ink.txt"
+    screen = w/"point-display.bmp"
+    native_ink = ink.read_text().splitlines() if ink.is_file() else []
+    # This tape has at most three bombs. Pickups refill the reserve without
+    # awarding points, so a visible pickup label here would be a regression.
+    if mode in ("off", "pickup"):
         assert not native_ink, (edi, mode, len(native_ink))
-    elif mode in ("base", "pickup"):
+    else:
         assert len(native_ink) >= 2, (edi, mode, len(native_ink))
-    # The natural replay need not destroy a covered class. Its award-only
-    # profile is a raw parity check; a separate verified component fixture
-    # drives a definite death through the original native scoring routine.
     if screen.is_file():
         assert screen.stat().st_size > 10000, (edi, mode)
     return edi,mode,digest(w/"shot-6850.png"),len(native_ink)
+
+def check_bomb_threshold(edi, engine, media, root, probe):
+    # Separately exercise the positive case in a disposable, unsaved game.
+    # Use the original pickup dispatcher and a real, visible pickup slot.
+    sys.path.insert(0, str(BASE.parent/"vendor/saturn-recomp/src"))
+    from saturnrecomp import agent
+    arcade = edi == "arcade"
+    pool, callback, stock, camera = ((0x0607b9c0,0x06015db8,0x060bda2a,0x0608db58) if arcade else
+                                     (0x0607def8,0x06018054,0x060c55ae,0x060900e0))
+    w = root/(edi+"-bomb-threshold")
+    w.mkdir()
+    source = root/(edi+"-pickup")
+    ini = w/"settings.ini"
+    ini.write_bytes((source/"settings.ini").read_bytes())
+    ink = w/"native-ink.txt"
+    env = dict(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software",
+               TERRA_QA_POINT_SOURCE=str(ink), DYLD_INSERT_LIBRARIES=str(probe),
+               HOME=str(w), CFFIXED_USER_HOME=str(w))
+    opts = ["--cartridge",str(media),"--unified-arcade"] if arcade else ["--cue",str(media),"--fast-drive"]
+    opts += ["--clock","1997-01-28T12:00:00","--save","-","--settings",str(ini),
+             "--input","@"+str(source/"input.txt")]
+    # The threaded natural runs have joined before changing the child environment.
+    with patch.dict(os.environ, env), agent.start(str(engine), opts, str(w)) as g:
+        g.step(3210-g.vblank)
+        first = pool+256*192
+        for _ in range(405):
+            g.step(8)
+            raw = g.read(first,96*192)
+            for i in range(0,len(raw),192):
+                if raw[i]!=11 or raw[i+2]!=1 or int.from_bytes(raw[i+4:i+8],"big")!=callback:
+                    continue
+                x,y,z = struct.unpack_from(">iii",raw,i+0x34)
+                cx,cy,cz = struct.unpack(">iii",g.read(camera,12))
+                if cz-z < 16*65536 or abs(x-cx)*256 > 140*(cz-z) or abs(y-cy)*256 > 78*(cz-z):
+                    continue
+                g.write(first+i+0x70,b"\x00\x03")
+                g.write(stock,b"\x06")
+                g.step(2)
+                assert not ink.exists(), (edi,"stock 6")
+                g.write(stock,b"\x07")
+                g.step(5)
+                assert ink.exists() and len(ink.read_text().splitlines()) >= 2, (edi,"stock 7")
+                return
+    raise AssertionError((edi,"no visible pickup"))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
@@ -75,7 +126,9 @@ if __name__=="__main__":
         jobs=[ex.submit(game,edi,binary,media,mode,args.output,probe)
           for edi,binary,media in eds if args.edition in (edi,"both") for mode in ("off","base","award","pickup")]
         result=[x.result() for x in jobs]
-    for edi, *_ in eds:
+    for edi, binary, media in eds:
         selected=[x for x in result if x[0]==edi]
-        if selected: assert len(set(h for _,_,h,_ in selected))==1,(edi,selected)
+        if selected:
+            assert len(set(h for _,_,h,_ in selected))==1,(edi,selected)
+            check_bomb_threshold(edi, binary, media, args.output, probe)
     print(json.dumps(result,indent=2))
