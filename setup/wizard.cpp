@@ -170,7 +170,7 @@ void Wizard::use_controller(SDL_JoystickID id) {
 }
 
 void Wizard::show_page(Page next_page) {
-    if (next_page != page && (next_page == Page::Pilot || next_page == Page::OnlineReplays))
+    if (next_page != page && next_page == Page::Pilot)
         return_page = page;
     if (page == Page::Files && next_page != Page::Files) cancel_saturn_badge_check();
     page = next_page;
@@ -180,10 +180,9 @@ void Wizard::show_page(Page next_page) {
         preferences = Preferences(files.home / "settings.ini");
         load_choices();
     }
-    if (page == Page::Replays || page == Page::OnlineReplays) refresh_replays();
+    if (page == Page::Replays || page == Page::Leaderboards) refresh_replays();
     if (page == Page::Files) files_badges_checked = 0;
-    if (page == Page::Leaderboards) refresh_top_ten();
-    if (page == Page::OnlineReplays && !online_board && !board_request.valid()) request_board(board_page);
+    if (page == Page::Leaderboards && !board_request.valid()) request_board(board_page, true);
     focus_content = true;
     binding_index = -1;
     quick_controls.cancel();
@@ -314,7 +313,7 @@ bool Wizard::poll_running_game() {
     refresh_games();
     if (recording_replay && exit_code == 0) selected_replay = active_replay;
     Page destination = active_replay.empty() ? Page::Ready : Page::Replays;
-    if (!active_replay.empty() && (page == Page::OnlineReplays || page == Page::Leaderboards)) destination = page;
+    if (!active_replay.empty() && page == Page::Leaderboards) destination = page;
     show_page(destination);
     if (!active_replay.empty()) {
         if (recording_replay) {

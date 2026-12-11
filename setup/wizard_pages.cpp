@@ -22,11 +22,12 @@ namespace setup {
 static void setting_label(const char *name) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(name);
-    ImGui::SameLine(std::max(184.f, ImGui::CalcTextSize(name).x + ImGui::GetStyle().ItemSpacing.x));
+    ImGui::SameLine(std::max(164.f, ImGui::CalcTextSize(name).x + ImGui::GetStyle().ItemSpacing.x));
     ImGui::SetNextItemWidth(-1);
 }
 
 void Wizard::graphics_page() {
+    ImGui::SeparatorText(tr("Display", "画面"));
     terra_menu::option_row("Window", window_mode, terra_window::names);
     if (window_mode == terra_window::Windowed) {
         using namespace terra_window_size;
@@ -102,6 +103,7 @@ void Wizard::graphics_page() {
                          "保存した解像度はこの画面では利用できません。ネイティブで表示します。"), muted);
     }
     terra_menu::option_row("Picture size", picture_scale, terra_picture::names);
+    ImGui::SeparatorText(tr("Rendering", "描画"));
     int preset = terra_crt::menu_index(terra_crt::Choice(crt));
     if (terra_menu::option_row(tr("TV filter", "テレビフィルター"), preset, terra_crt::menu_names)) {
         crt = terra_crt::menu_order[preset];
@@ -132,6 +134,7 @@ void Wizard::graphics_page() {
 void Wizard::hud_page() {
     using terra_hud::Item;
     using terra_hud::Position;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 4.f});
     const auto* conflict = tr("Another HUD item uses this position.", "別のHUD表示がこの位置を使用中です。");
     const auto layout = [&] {
         return terra_hud::Layout{credits_position,
@@ -140,19 +143,37 @@ void Wizard::hud_page() {
     };
     const char* all_positions[] = {tr("Off","オフ"),tr("Top centre","上中央"),
         tr("Bottom left","左下"),tr("Bottom right","右下"),tr("Bottom centre","下中央"),tr("Top right","右上")};
-    auto position_row = [&](Item item, Position& position, const char* help) {
+    auto position_picker = [&](const char* id, const char* label, int& value, const auto& names,
+                               const bool* usable, const char* help) {
+        setting_label(label);
+        item_tooltip(help);
+        ImGui::SetNextItemWidth(std::min(280.f, ImGui::GetContentRegionAvail().x));
+        const char* preview = value < 0 ? tr("Hidden · position in use", "非表示（位置が使用中）") : names[value];
+        if (!combo_with_tooltip(id, preview, help)) return false;
+        bool changed = false;
+        for (int i = 0; i < int(std::size(names)); ++i) {
+            ImGui::BeginDisabled(!usable[i]);
+            if (ImGui::Selectable(names[i], i == value) && i != value) {
+                value = i;
+                changed = true;
+            }
+            if (i == value && usable[i]) ImGui::SetItemDefaultFocus();
+            if (!usable[i]) item_tooltip(conflict, true, ImGuiHoveredFlags_AllowWhenDisabled);
+            ImGui::EndDisabled();
+        }
+        ImGui::EndCombo();
+        return changed;
+    };
+    auto position_row = [&](const char* id, const char* label, Item item, Position& position, const char* help) {
         bool usable[terra_extend::position_count]{};
         for (int i=0; i<terra_extend::position_count; ++i)
             usable[i] = !layout().blocked(item,Position(i));
         const bool hidden = !usable[int(position)];
         int value = hidden ? -1 : int(position);
-        if (terra_menu::option_row(tr("Position","位置"), value, all_positions, help, usable, conflict)) {
+        if (position_picker(id, label, value, all_positions, usable, help)) {
             position = Position(value);
             return true;
         }
-        if (hidden) body_text(item==Item::Fps ?
-            tr("FPS counter is hidden. Its saved position is in use.","位置が重なっているため、FPSは非表示です。") :
-            tr("Hidden because its saved position is in use.", "保存した位置が使用中のため非表示です。"),muted);
         return false;
     };
 
@@ -173,60 +194,43 @@ void Wizard::hud_page() {
     terra_menu::option_row(tr("Units","単位"),rank_units,units,
         tr("Absolute shows 0–255. Percentage scales it to 0–100. The game's difficulty is unchanged.",
            "実数は0〜255、割合は0〜100で表示します。難易度は変わりません。"));
+    ImGui::PopID();
+
+    ImGui::SeparatorText(tr("HUD positions", "HUDの位置"));
     const char* positions[] = {tr("Bottom left","左下"),tr("Bottom right","右下"),
         tr("Top centre","上中央"),tr("Bottom centre","下中央"),tr("Top right","右上")};
     bool rank_usable[std::size(positions)]{};
-    for (int i=0; i<int(std::size(positions)); ++i)
+    for (int i = 0; i < int(std::size(positions)); ++i)
         rank_usable[i] = !layout().blocked(Item::Rank,terra_hud::rank_position(
-            terra_rank::Display(rank),terra_rank::Location(i)));
-    if (terra_menu::option_row(tr("Position","位置"),rank_location,positions,
-        tr("Place Rank inside the game picture.","ゲーム画面の中でランクの位置を選びます。"),
-        rank_usable,conflict)) refresh_next_extend_choice();
-    ImGui::PopID();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText(tr("Next Extend","次のエクステンド"));
-    ImGui::PushID("extend-section");
-    if (position_row(Item::Extend,next_extend_position,
+            terra_rank::Display::Number,terra_rank::Location(i)));
+    if (position_picker("##rank-position", tr("Rank","ランク"), rank_location, positions, rank_usable,
+        tr("Place Rank inside the game picture.","ゲーム画面の中でランクの位置を選びます。")))
+        refresh_next_extend_choice();
+    if (position_row("##extend-position", tr("Next Extend","次のエクステンド"), Item::Extend, next_extend_position,
         tr("Shows the score needed for the next extra life. Off hides it.",
            "次のエクステンドに必要な得点を表示します。オフで非表示にします。"))) next_extend_edited = true;
-    ImGui::PopID();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText(tr("FPS counter","FPS表示"));
-    ImGui::PushID("fps-section");
-    position_row(Item::Fps,fps_position,tr("Game updates per second, not the display refresh rate.",
-                                          "ゲーム内の毎秒の更新回数を表示します。"));
-    ImGui::PopID();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText(tr("Credits","クレジット"));
-    ImGui::PushID("credits-section");
-    position_row(Item::Credits,credits_position,
-        tr("Move or hide the original credit count during play.","プレイ中のクレジット表示を移動・非表示にします。"));
-    ImGui::PopID();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText(tr("Player 2 prompt","2Pの案内"));
-    ImGui::PushID("p2-prompt-section");
+    position_row("##fps-position", tr("FPS counter","FPS表示"), Item::Fps, fps_position,
+        tr("Game updates per second, not the display refresh rate.","ゲーム内の毎秒の更新回数を表示します。"));
+    position_row("##credits-position", tr("Credits","クレジット"), Item::Credits, credits_position,
+        tr("Move or hide the original credit count.","クレジット表示を移動・非表示にします。"));
     const char* prompt_positions[] = {tr("Top right","右上"),tr("Off","オフ")};
     const bool prompt_usable[] = {!layout().prompt_blocked(),true};
     int prompt = player2_prompt_position == Position::Off;
-    if (terra_menu::option_row(tr("Position","位置"),prompt,prompt_positions,
+    if (position_picker("##p2-position", tr("Player 2 prompt","2Pの案内"), prompt, prompt_positions, prompt_usable,
         tr("Set the flashing Player 2 prompt. This does not change joining or scores.",
-           "2Pの案内表示です。参加やスコアには影響しません。"), prompt_usable,conflict))
+           "2Pの案内表示です。参加やスコアには影響しません。")))
         player2_prompt_position = prompt ? Position::Off : Position::TopRight;
-    ImGui::PopID();
 
     ImGui::Spacing();
-    ImGui::SeparatorText(tr("Hitboxes", "当たり判定"));
-    ImGui::PushID("hitboxes-section");
-    const char* off_on[] = {tr("Off", "オフ"), tr("On", "オン")};
-    int boxes = preferences.get("display", "hitboxes", "false") == "true";
-    if (terra_menu::option_row(tr("Visibility", "表示"), boxes, off_on,
-                               tr("Show attack and damage areas. F10 switches this on or off during play.",
-                                  "攻撃やダメージの当たり判定を表示します。プレイ中はF10で切り替えます。")))
-        save_preference("display", "hitboxes", boxes ? "true" : "false");
+    ImGui::SeparatorText(tr("Gameplay overlays", "プレイ中の表示"));
+    auto overlay = [&](const char* label, const char* key, const char* help) {
+        bool enabled = preferences.get("display", key, "false") == "true";
+        if (ImGui::Checkbox(label, &enabled)) save_preference("display", key, enabled ? "true" : "false");
+        item_tooltip(help);
+    };
+    overlay(tr("Show hitboxes", "当たり判定を表示"), "hitboxes",
+            tr("Show attack and damage areas. F10 switches this on or off during play.",
+               "攻撃やダメージの当たり判定を表示します。プレイ中はF10で切り替えます。"));
     if (preferences.get("display", "hitboxes", "false") == "true") {
         const char* style_names[] = {tr(terra_hitboxes::style_names[0], "細い線"), tr(terra_hitboxes::style_names[1], "太い線"),
                                      tr(terra_hitboxes::style_names[2], "塗りつぶし")};
@@ -236,35 +240,19 @@ void Wizard::hud_page() {
                                       "細い線、太い線、半透明の塗りつぶしから選べます。")))
             save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
     }
-    ImGui::PopID();
-
-    ImGui::Spacing();
-    ImGui::SeparatorText(tr("Point Display", "得点表示"));
-    ImGui::PushID("point-display-section");
     using namespace terra_point_display;
-    int base_points = preferences.get("display", base_key, "false") == "true";
-    if (terra_menu::option_row(tr(base_label, "敵の基本点"), base_points, off_on,
-                               tr("Show the enemy’s base point value above it during play.",
-                                  "プレイ中に敵の上へ基本点を表示します。")))
-        save_preference("display", base_key, base_points ? "true" : "false");
-    int awarded_points = preferences.get("display", awarded_key, "false") == "true";
-    if (terra_menu::option_row(tr(awarded_label, "撃破時の獲得点"), awarded_points, off_on,
-                               tr("Show the points you earned where you defeated an enemy.",
-                                  "敵を倒した場所に獲得点を表示します。")))
-        save_preference("display", awarded_key, awarded_points ? "true" : "false");
-    int pickup_points = preferences.get("display", pickup_key, "false") == "true";
-    if (terra_menu::option_row(tr(pickup_label, pickup_label_ja), pickup_points, off_on,
-                               tr(pickup_help, pickup_help_ja)))
-        save_preference("display", pickup_key, pickup_points ? "true" : "false");
-    ImGui::PopID();
+    overlay(tr(base_label, "敵の基本点"), base_key,
+            tr("Show the enemy’s base point value above it during play.", "プレイ中に敵の上へ基本点を表示します。"));
+    overlay(tr(awarded_label, "撃破時の獲得点"), awarded_key,
+            tr("Show the points you earned where you defeated an enemy.", "敵を倒した場所に獲得点を表示します。"));
+    overlay(tr(pickup_label, pickup_label_ja), pickup_key, tr(pickup_help, pickup_help_ja));
+    ImGui::PopStyleVar();
 }
 
 void Wizard::sound_page() {
+    ImGui::SeparatorText(tr("Volume", "音量"));
     setting_label(terra_audio::master.label);
     ImGui::SliderInt("##volume", &volume, 0, 100, "%d%%");
-    ImGui::SetCursorPosX(184);
-    if (button("Test sound"))
-        test_audio();
     for (int i = 0; i < terra_audio::Count; ++i) {
         const auto& control = terra_audio::controls[i];
         setting_label(control.label);
@@ -272,6 +260,8 @@ void Wizard::sound_page() {
         ImGui::SliderInt("##level", &channel_volume[i], 0, 100, "%d%%");
         ImGui::PopID();
     }
+    if (button(tr("Test sound", "音をテスト"), false, {0, 0})) test_audio();
+    ImGui::SeparatorText(tr("Music", "音楽"));
     bool music = preferences.get("audio", "menu_music", "true") == "true";
     if (ImGui::Checkbox("Play Saturn disc music in pause menus", &music))
         save_preference("audio", "menu_music", music ? "true" : "false");
@@ -287,7 +277,7 @@ void Wizard::sound_page() {
         body_text(feedback, muted);
 }
 
-// Shared by the Play toggles and Game difficulty selector.
+// Shared by the Play scoring choices and Game difficulty selector.
 static bool play_segment(const char* label, ImVec2 size, bool selected, bool reference = false) {
     if (selected) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(49, 65, 96, 255));
     const bool clicked = ImGui::Button(label, size);
@@ -328,38 +318,22 @@ void Wizard::ready_page() {
 
     const bool arcade = *play_edition == Game::Arcade;
     const bool installed = arcade ? has_arcade : has_saturn;
-    constexpr float segment_gap = 4.f;
     if (!compact) ImGui::Spacing();
-    // Match each pair to the edition column above it.
-    const ImVec2 choice{(half - segment_gap) * .5f, compact ? 34.f : 38.f};
-    const float scoring_x = ImGui::GetCursorPosX() + half + gap;
-    ImGui::TextUnformatted(tr(terra_speed_setting::label, terra_speed_setting::label_ja));
-    ImGui::SameLine(scoring_x);
+    ImGui::BeginGroup();
     ImGui::TextUnformatted(tr(terra_scoring::label, terra_scoring::label_ja));
-    const bool no_slowdown = terra_speed_setting::from_settings(
-        preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
-        preferences.get("game", "enhanced_no_slowdown", ""));
-    const auto original_speed = std::string(tr(terra_speed_setting::names[0], terra_speed_setting::names_ja[0])) + "##slowdown";
-    if (play_segment(original_speed.c_str(), choice, !no_slowdown) && no_slowdown)
-        save_preference("game", terra_speed_setting::key, "false");
-    ImGui::SameLine(0, segment_gap);
-    if (play_segment(tr(terra_speed_setting::names[1], terra_speed_setting::names_ja[1]), choice, no_slowdown) && !no_slowdown)
-        save_preference("game", terra_speed_setting::key, "true");
-    ImGui::SameLine(scoring_x);
+    const ImVec2 choice{half, compact ? 34.f : 38.f};
     const auto scoring = terra_scoring::from_settings(preferences.get("game", terra_scoring::key, ""),
         preferences.get("game", "enhanced_bonus_step", ""), preferences.get("game", "enhanced_bonus_cap", ""),
         preferences.get("game", "enhanced_bomb_stock", ""));
     if (play_segment(tr("Original", "オリジナル"), choice, !scoring.fixed) && scoring.fixed)
         save_preference("game", terra_scoring::key, "false");
-    item_tooltip(tr("Uses the released Arcade and Saturn scoring rules.", "発売時のアーケード版・サターン版の得点ルールを使用します。"));
-    ImGui::SameLine(0, segment_gap);
+    ImGui::SameLine();
     if (play_segment(tr("Fixed", "修正版"), choice, scoring.fixed) && !scoring.fixed)
         save_preference("game", terra_scoring::key, "true");
-    item_tooltip(tr("Restores skipped bomb bonuses, caps each at 32,000, and lets you carry more than seven bombs.",
-                    "抜けていたボムボーナスが入り、1回の上限は32,000点です。ボムを8個以上持てます。"));
-    if (scoring.legacy_partial)
-        body_text(tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
-                     "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。"), muted);
+    ImGui::EndGroup();
+    bomb_scoring_tooltip(launcher_japanese, scoring.legacy_partial ?
+        tr("Older individual settings were mixed, so Original is active. Choose Fixed to enable all three.",
+           "以前の個別設定が混在しているため、オリジナルを使用します。すべて有効にするには修正版を選んでください。") : nullptr);
 
     if (!compact) ImGui::Dummy({0.f, 12.f});
     if (installed) {
@@ -401,10 +375,47 @@ void Wizard::game_settings_page() {
         ImGui::Separator();
     }
 
+    int speed = terra_speed_setting::from_settings(
+        preferences.get("game", terra_speed_setting::key, ""), preferences.get("game", "no_slowdown", ""),
+        preferences.get("game", "enhanced_no_slowdown", ""));
+    if (terra_menu::option_row(tr(terra_speed_setting::label, terra_speed_setting::label_ja), speed,
+            launcher_japanese ? terra_speed_setting::names_ja : terra_speed_setting::names,
+            tr(terra_speed_setting::help, terra_speed_setting::help_ja)))
+        save_preference("game", terra_speed_setting::key, speed ? "true" : "false");
+
     int language = terra_language::from_setting(preferences.get("game", "language", "japanese"));
     if (terra_menu::option_row(tr("In-game language", "ゲーム内の言語"), language, terra_language::names))
         save_preference("game", "language", terra_language::keys[language]);
 
+    auto option = [&](const char* label, const char* key, bool initial) {
+        bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
+        if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
+    };
+
+    if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
+    if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
+
+    ImGui::SeparatorText(terra_oubu::heading);
+    if (has_oubu) {
+        bool enabled = terra_oubu::from_settings(preferences.get("game", terra_oubu::key, ""),
+                                               preferences.get("game", "saturn_oubu", ""),
+                                               preferences.get("game", "arcade_oubu", ""),
+                                               preferences.get("game", "enhanced_oubu", ""));
+        if (ImGui::Checkbox(terra_oubu::launcher_label, &enabled))
+            save_preference("game", terra_oubu::key, enabled ? "true" : "false");
+    } else if (button(terra_oubu::install_label)) {
+        show_page(Page::Files);
+    }
+
+    if (has_arcade) {
+        ImGui::SeparatorText("Arcade");
+        if (has_saturn)
+            option(enhanced::arcade_bullets.label, enhanced::arcade_bullets.key, enhanced::arcade_bullets.initial);
+        else
+            body_text("Import the Saturn disc to select its bullet graphics.", muted);
+
+    }
+    ImGui::Separator();
     ImGui::Spacing();
     constexpr char popup[] = "###confirm-settings-reset";
     ImGui::BeginDisabled(game_process || capturing_control());
@@ -449,37 +460,7 @@ void Wizard::game_settings_page() {
         ImGui::EndPopup();
     }
     if (!feedback.empty()) body_text(feedback, accent);
-    ImGui::Spacing();
-    ImGui::Separator();
 
-    auto option = [&](const char* label, const char* key, bool initial) {
-        bool value = preferences.get("game", key, initial ? "true" : "false") == "true";
-        if (ImGui::Checkbox(label, &value)) save_preference("game", key, value ? "true" : "false");
-    };
-
-    if (has_saturn) option("Fast Saturn loading", "saturn_fast_loading", false);
-    if (has_arcade) option("Fast ST-V startup", "arcade_quick_boot", true);
-
-    ImGui::SeparatorText(terra_oubu::heading);
-    if (has_oubu) {
-        bool enabled = terra_oubu::from_settings(preferences.get("game", terra_oubu::key, ""),
-                                               preferences.get("game", "saturn_oubu", ""),
-                                               preferences.get("game", "arcade_oubu", ""),
-                                               preferences.get("game", "enhanced_oubu", ""));
-        if (ImGui::Checkbox(terra_oubu::launcher_label, &enabled))
-            save_preference("game", terra_oubu::key, enabled ? "true" : "false");
-    } else if (button(terra_oubu::install_label)) {
-        show_page(Page::Files);
-    }
-
-    if (has_arcade) {
-        ImGui::SeparatorText("Arcade");
-        if (has_saturn)
-            option(enhanced::arcade_bullets.label, enhanced::arcade_bullets.key, enhanced::arcade_bullets.initial);
-        else
-            body_text("Import the Saturn disc to select its bullet graphics.", muted);
-
-    }
 }
 
 void Wizard::save_preference(const char *section, const char *key, const char *value) {

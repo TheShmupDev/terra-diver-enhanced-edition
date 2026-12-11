@@ -52,8 +52,10 @@ void Wizard::share_scores_control(bool compact) {
     if (ImGui::Checkbox(tr("Share scores and replays", "スコアとリプレイを公開する"), &enabled))
         save_score_choice(enabled, preferences.leaderboard_name());
     ImGui::EndDisabled();
-    body_text(tr("Publishes future eligible scores and replays under your pilot name.",
-                 "今後の対象スコアとリプレイがパイロット名で公開されます。"), muted);
+    const char* help = tr("Publishes future eligible scores and replays under your pilot name.",
+                          "今後の対象スコアとリプレイがパイロット名で公開されます。");
+    if (compact) item_tooltip(help);
+    else body_text(help, muted);
     if (compact && !score_settings_error.empty()) body_text(score_settings_error, error_color);
 }
 
@@ -212,7 +214,6 @@ void Wizard::poll_pilot_rename() {
         show_pilot_rename = false;
         pilot_rename_feedback = tr("Pilot name changed.", "パイロット名を変更しました。");
         pilot_rename_error.clear();
-        for (auto& top : top_tens) top.scores.reset();
         online_board.reset();
     } catch (const PilotRenameError& e) {
         if (!launcher_japanese) pilot_rename_error = e.what();

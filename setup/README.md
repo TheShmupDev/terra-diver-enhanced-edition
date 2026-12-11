@@ -2,13 +2,13 @@
 
 On the launcher's **Files** tab, choose either edition. Use **Choose BIOS ZIP** for the Japanese BIOS (`stvbios.zip`) and **Choose Arcade Game ZIP** for the game (`sokyugrt.zip`). Keep them zipped. Choose either one first; a valid second ZIP in the same folder is found automatically. For Sega Saturn, use **Choose Saturn disc folder** and select the extracted Japanese Rev A disc folder with all tracks. No Arcade ROM or BIOS is needed.
 
-After import, select your edition and press green **Play** at top right. Set difficulty for the selected edition on **Game**. On **Play**, choose slowdown and bomb scoring, then choose **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**.
+After import, select your edition and press green **Play** at top right. Set difficulty and slowdown on **Game**. On **Play**, choose bomb scoring, then choose **Launch Terra Diver (Arcade)** or **Launch Terra Diver (Saturn)**.
 
 For the optional fourth ship, use **Choose PlayStation disc** to select a Japanese SLPS-01172 ISO, CUE or data BIN. The launcher does not download game files.
 
 Use the D-pad or left stick to move and the shoulder buttons to change tabs. The button guide at the bottom shows Select and Back for your controller. Select the public name to open the on-screen keyboard, or choose an import or export button to browse folders with the controller.
 
-Open **Leaderboards** for the top ten in Enhanced Edition, ST-V Arcade or Sega Saturn. Under **Leaderboards → Full leaderboard** or **Replays → Online leaderboard**, choose **Watch** beside a high score or the Stage 1 sample. The launcher downloads the replay, plays it and keeps a copy for later. You can watch with uploads turned off.
+Open **Leaderboards** to browse scores across both editions. Hover over a row for the run details. Choose **Next** for more results or **Watch** to play a replay. The launcher downloads the replay, plays it and keeps a copy for later. You can watch with uploads turned off.
 
 When the game saves an eligible credit, one bottom-right popup shows its total score, the pilot’s place on the edition leaderboard, and places gained over their previous best with that ship. A first entry is labelled separately. If the board is unavailable, the popup still shows the score. Upload and playback verification run in the background. Slowdown on and off share that board. The settings filter keeps each run’s edition rank visible.
 
@@ -16,7 +16,7 @@ Choose **Japanese**, **Raizing English**, or **Full English** under **Gameplay**
 
 Browsing **Leaderboards** doesn't require an account. To share future eligible scores and replays, choose **Set up pilot**, enter a name and select **Create pilot and share** in the launcher. No browser or passkey is needed. You can turn **Share scores and replays** off under **Pilot** at any time. New pilots are tied to this launcher profile. Keep a backup; the name alone cannot recover it.
 
-**Reduce input delay**, **Slowdown** and **Enable Ōbu** are shared across editions. On **Play**, **Slowdown** is above **Bomb scoring bugs**. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
+**Reduce input delay**, **Slowdown** and **Enable Ōbu** are shared across editions. On upgrade, conflicting old options resolve to Off until you change the shared switch. Recorded replays still use their recorded settings.
 
 ## Build
 

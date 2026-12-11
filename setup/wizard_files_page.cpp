@@ -83,7 +83,7 @@ void Wizard::files_page() {
     ImGui::BeginDisabled(dialog_open());
     const bool fresh = !has_saturn && !has_arcade;
     if (fresh) {
-        body_text(tr("Set up Sega Arcade (ST-V), Sega Saturn, or both. Either one is enough to play.",
+        body_text(tr("Choose files for either edition to start playing.",
                      "アーケード版（ST-V）とセガサターン版。どちらか一方でも、両方でも遊べます。"), accent);
         ImGui::Spacing();
     }
@@ -154,7 +154,7 @@ void Wizard::files_page() {
         saturn_action();
     }
 
-    ImGui::Dummy({0.f, 12.f});
+    ImGui::Spacing();
     ImGui::SeparatorText(tr("Ōbu (optional)", "Ōbu（任意）"));
     if (terra_launcher::action(tr("Choose PlayStation disc", "PlayStation版のディスクを選ぶ"),
                                false, 36, oubu_verified, std::min(360.f, ImGui::GetContentRegionAvail().x)))

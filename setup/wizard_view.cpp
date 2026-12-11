@@ -176,7 +176,7 @@ void Wizard::draw(SDL_Texture* logo) {
     if (back && entry) {
         close_picker();
     } else if (back && !first_setup) {
-        destination = (page == Page::OnlineReplays || page == Page::Pilot) ? return_page :
+        destination = page == Page::Pilot ? return_page :
                       playable ? Page::Ready : Page::Files;
     }
     const auto origin = ImGui::GetCursorScreenPos();
@@ -301,8 +301,7 @@ void Wizard::draw(SDL_Texture* logo) {
         const int step = int(ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) -
                          int(ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false));
         if (step) {
-            const auto group = page == Page::Pilot ? Page::Leaderboards :
-                               page == Page::OnlineReplays ? return_page : page;
+            const auto group = page == Page::Pilot ? Page::Leaderboards : page;
             const int at = int(std::find(available.begin(), available.end(), group) - available.begin());
             const int count = int(available.size());
             destination = available[(at + step + count) % count];
@@ -320,14 +319,14 @@ void Wizard::draw(SDL_Texture* logo) {
         if (!first && ImGui::GetItemRectMax().x + 2 + width <= viewport->WorkPos.x + viewport->WorkSize.x - margin)
             ImGui::SameLine();
         first = false;
-        const auto group = page == Page::Pilot ? Page::Leaderboards :
-                           page == Page::OnlineReplays ? return_page : page;
+        const auto group = page == Page::Pilot ? Page::Leaderboards : page;
         const bool selected = group == tab.page;
         ImGui::BeginDisabled(busy && tab.page != page);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Button, selected ? terra_menu::color(pause_theme::header) : ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, terra_menu::color(pause_theme::field));
         ImGui::PushStyleColor(ImGuiCol_Text, selected ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : muted);
         if (ImGui::Button(tab.label)) destination = tab.page;
-        ImGui::PopStyleColor(2);
+        ImGui::PopStyleColor(3);
         ImGui::EndDisabled();
         if (selected) {
             const auto left = ImGui::GetItemRectMin(), right = ImGui::GetItemRectMax();
@@ -364,6 +363,8 @@ void Wizard::draw(SDL_Texture* logo) {
         ImGui::PopFont();
     }
     ImGui::PushID(choosing_path ? 101 : static_cast<int>(page));
+    ImGui::PushStyleVar(ImGuiStyleVar_SeparatorTextPadding, {0, 5});
+    ImGui::PushStyleVar(ImGuiStyleVar_SeparatorTextBorderSize, 1.f);
     ImGui::BeginChild("content", {0, -footer_height}, ImGuiChildFlags_NavFlattened);
     if (focus_content) {
         ImGui::SetKeyboardFocusHere();
@@ -386,11 +387,11 @@ void Wizard::draw(SDL_Texture* logo) {
         if (!feedback.empty()) body_text(feedback, accent);
         break;
     case Page::Leaderboards: leaderboards_page(); break;
-    case Page::OnlineReplays: online_replays_page(); break;
     case Page::Replays: replays_page(); break;
     }
     if (!error_message.empty() && (page != Page::Files || choosing_path)) body_text(error_message, error_color);
     ImGui::EndChild();
+    ImGui::PopStyleVar(2);
     ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::Separator();
