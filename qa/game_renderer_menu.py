@@ -81,7 +81,7 @@ def check(binary, media, arcade):
                     # Enter Graphics with Y held before there is a pending change.
                     pad.write(bytes([ord('b'), 0, PAD_NORTH]))
                     time.sleep(.15)
-                    press(ESC, *([DOWN] * 4), ENTER, DOWN, ENTER, *([DOWN] * 5), RIGHT)
+                    press(ESC, *([DOWN] * 2), ENTER, DOWN, ENTER, *([DOWN] * 5), RIGHT)
                     assert values() == next_choice
                     assert logged().count('SDL: drawing with software') == 1
                     pad.write(bytes([ord('u'), 0, PAD_NORTH]))

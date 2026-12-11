@@ -62,7 +62,7 @@ def check(binary, media, arcade, work, stall):
             wait_for(lambda text: 'resumed at VBlank' in text)
             primed(0, 2205)
             for index, (value, frames) in enumerate([('high', 4410), ('normal', 2205)], 1):
-                press(ESC, *([DOWN] * 4), ENTER, DOWN, DOWN, ENTER, DOWN, DOWN, DOWN)
+                press(ESC, *([DOWN] * 2), ENTER, DOWN, DOWN, ENTER, DOWN, DOWN, DOWN)
                 if index == 1:
                     backup = settings.rename(work / 'original.ini')
                     settings.mkdir()

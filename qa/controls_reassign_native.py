@@ -59,7 +59,7 @@ def check(binary, media, arcade):
                 pad.write(b'+\0\0+\x01\0')
                 wait_for('player 2')
                 before = settings.read_bytes()
-                keys(ESC, DOWN, DOWN, DOWN, ENTER)  # Pause > Controls.
+                keys(ESC, DOWN, ENTER)  # Pause > Controls.
                 keys(DOWN, DOWN, ENTER, V)  # Shot, existing alternate: no reorder/write.
                 assert settings.read_bytes()==before
                 keys(ENTER, ESC)  # Cancels capture, stays in Controls.

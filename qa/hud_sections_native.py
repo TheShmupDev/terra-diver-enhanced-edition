@@ -77,21 +77,21 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
 
                 keyboard(ESC)
                 capture('normal-pause')
-                keyboard(DOWN, ENTER, RIGHT, DOWN, RIGHT, DOWN, RIGHT, *([DOWN] * 5), RIGHT)
+                keyboard(DOWN, DOWN, DOWN, ENTER, RIGHT, DOWN, RIGHT, DOWN, RIGHT, *([DOWN] * 5), RIGHT)
                 capture('practise-setup')
                 pad.write(bytes([ord('+'), 0, 0]))
                 logged('player 1')
                 controller(6)  # Start the selected boss directly from After clear.
                 logged('Practising stage 2 boss')
-                keyboard(ESC, DOWN, DOWN, DOWN, RIGHT)  # Switch Continue to Repeat during play.
+                keyboard(ESC, *([DOWN] * 5), RIGHT)  # Switch Continue to Repeat during play.
                 capture('practise-pause')
-                keyboard(UP, UP, ENTER)
+                keyboard(*([UP] * 4), ENTER)
                 logged('Practise section restarted')
                 keyboard(60)  # F3
                 logged('Practise section restarted', 2)
-                keyboard(ESC, *([DOWN] * 9), RIGHT, UP, ENTER)
+                keyboard(ESC, *([DOWN] * 8), RIGHT, UP, ENTER)
                 logged('Saved to slot 2')
-                keyboard(ESC, *([DOWN] * 10), ENTER)
+                keyboard(ESC, *([DOWN] * 9), ENTER)
                 logged('Loaded slot 2')
                 keyboard(ESC, DOWN)
                 capture('practise-loaded')
@@ -104,9 +104,9 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
             if slowdown:
                 # Gameplay is three rows above HUD. This native fixture has
                 # another choice between Language and Bomb scoring bugs.
-                keyboard(ESC, *([DOWN] * 4), ENTER, ENTER)
+                keyboard(ESC, *([DOWN] * 2), ENTER, ENTER)
                 capture('gameplay-original')
-                keyboard(DOWN, DOWN, DOWN, RIGHT)
+                keyboard(DOWN, DOWN, DOWN, DOWN, RIGHT)
                 def saved():
                     p = configparser.ConfigParser()
                     p.read(ini)
@@ -120,7 +120,7 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
                 assert game.poll() is None, 'selecting must not restart the game'
                 print(f'{binary.name}: actual Gameplay Slowdown saves None and Original without restarting')
                 return
-            keyboard(ESC, *([DOWN] * 4), ENTER, UP, ENTER)
+            keyboard(ESC, *([DOWN] * 2), ENTER, DOWN, DOWN, DOWN, ENTER)
             capture('hud-first')
             pad.write(bytes([ord('+'), 0, 0]))
             wait_for(lambda: 'player 1' in log.read_text(errors='replace'), 'virtual controller connected')

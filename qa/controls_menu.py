@@ -67,8 +67,7 @@ def check(binary, cue, screenshot=None):
                 nonlocal binding_page
                 binding_page = 0
                 key('Escape')
-                for _ in range(3):  # Practise, Difficulty, Controls.
-                    key('Down')
+                key('Down')  # Controls
                 key('Return')
 
             def resume():
@@ -174,7 +173,7 @@ def check(binary, cue, screenshot=None):
                             key('Return')
                             wait_for(lambda: 'Practising stage 1' in log.read_text(), game, 15)
                             key('Escape')
-                            for _ in range(6):  # Save slot is only visible during practise.
+                            for _ in range(8):  # Practise also shows Retry and After clear.
                                 key('Down')
                             key('Page_Down')
                             assert ini()['game']['save_slot'] == '11'
@@ -184,12 +183,12 @@ def check(binary, cue, screenshot=None):
                             key('Return')
                             wait_for(lambda: log.read_text().count('Saved to slot 1') == 2, game, 5)
                             key('Escape')
-                            for _ in range(7):  # Load state appears below the occupied slot.
+                            for _ in range(9):  # Load appears below the save slot.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded slot 1' in log.read_text(), game, 5)
                             key('Escape')
-                            for _ in range(8):  # Return to the regular run saved above.
+                            for _ in range(10):  # Return to the regular run saved above.
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded previous save in slot 1' in log.read_text(), game, 5)
@@ -249,9 +248,8 @@ def check(binary, cue, screenshot=None):
                             pad('t', 0)
                             # Change one binding using only the pad. Move down becomes unassigned.
                             press(4)
-                            for _ in range(3):
-                                pad('v', 120)
-                                pad('v', 0)
+                            pad('v', 120)
+                            pad('v', 0)
                             press(0)
                             for _ in range(3):  # Device selector, Shot, Bomb.
                                 press(12)
@@ -316,7 +314,7 @@ def check(binary, cue, screenshot=None):
                             key('Return')
                             wait_for(lambda: 'Practising stage 1' in log.read_text(), game, 15)
                             key('Escape')
-                            for _ in range(8):
+                            for _ in range(10):
                                 key('Down')
                             key('Return')
                             wait_for(lambda: 'Loaded previous save in slot 99' in log.read_text(), game, 5)

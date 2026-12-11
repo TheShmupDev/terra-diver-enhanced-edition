@@ -12,6 +12,13 @@ static bool menu_switch_on(MenuId id) {
 
 static std::string pause_label(MenuId id, int index) {
     switch (id) {
+    case M_SCORE_BOARD: return "Online Leaderboards";
+    case M_SAVE_POINT: case M_LOAD_POINT: {
+        const bool save = id == M_SAVE_POINT;
+        const auto& bindings = keyboard_shortcuts[save ? terra_shortcuts::Save : terra_shortcuts::Load];
+        const auto key = bindings.empty() ? "Unbound" : controls::short_binding(bindings.front(), false);
+        return std::string(save ? "Save (" : "Load (") + key + ")";
+    }
     case M_LANGUAGE: return "Language";
     case M_AFTER_SECTION: return "After clear";
     case M_CANCEL_WAIT: return "Cancel practise";
@@ -45,7 +52,7 @@ static std::string pause_label(MenuId id, int index) {
     case M_CRT: return "CRT filter";
     case M_RETRY: return practise::saved_point ? "Retry saved point" : "Retry stage " + std::to_string(practise::options.stage) +
         (practise::options.boss ? " boss" : "");
-    case M_RESTART: return settings_page ? "Restart to apply" : "Restart game";
+    case M_RESTART: return settings_page ? "Restart to apply" : "Restart";
     default: return menu_label(id);
     }
 }
@@ -118,7 +125,7 @@ static std::string pause_hint(MenuId id) {
 static std::string pause_action_value(MenuId id, int i) {
     switch (id) {
     case M_LOAD_POINT:
-        if (terra_replay::mode == terra_replay::Mode::Record) return "Recording live run";
+        if (terra_replay::mode == terra_replay::Mode::Record) return "Live recording";
         return slot_filled ? "" : "Empty slot";
     case M_OUTPUT_RESOLUTION: return terra_output::label(active_output_resolution);
     case M_WINDOW_SIZE: return terra_window_size::size_label(terra_window_size::actual_size());
@@ -171,7 +178,7 @@ static void draw_menu(const native_menu::Canvas& c) {
         const bool focused = i == g_menu_at;
         const bool blocked = id == M_WINDOW_SIZE_ROW && !window_size_option_fits(window_size_first+i);
         const bool load_disabled = id == M_LOAD_POINT && (!slot_filled || terra_replay::mode == terra_replay::Mode::Record);
-        const auto tone = load_disabled ? Dim : focused ? Gold : blocked ? Dim : Ice;
+        const auto tone = load_disabled ? Disabled : focused ? Gold : blocked ? Dim : Ice;
         if (focused) {
             c.focus(r);
             c.cursor(r);
@@ -181,7 +188,7 @@ static void draw_menu(const native_menu::Canvas& c) {
         const float end = row.control == Control::Action ? r.x+r.w-span(value)-9 : a.x-3;
         c.text({r.x+15,r.y,end-r.x-15,r.h},pause_label(id,i),id == M_BEGIN_STAGE ? Gold : tone);
         if (row.control == Control::Action) {
-            c.text({r.x,r.y,r.w-5,r.h},value,!load_disabled && (focused || value=="Current") ? Gold : Dim,Right);
+            c.text({r.x,r.y,r.w-5,r.h},value,load_disabled ? Disabled : focused || value=="Current" ? Gold : Dim,Right);
         } else if (row.control == Control::Number) {
             const auto* volume = volume_control(id);
             const auto* field = practise_row(id);
