@@ -1,15 +1,8 @@
 #include "hud_stock_text.h"
 
-static void request_stock_hud() {
-    const bool active = hud_playing();
-    const auto layout = hud_layout();
-    terra_hud_stock::request_credits = active && credits_position != terra_hud::default_credits;
-    terra_hud_stock::request_prompt = active && !layout.playing_p2 && player2_prompt_position == terra_hud::Position::Off;
-}
-
 static void draw_stock_hud(terra_native_overlay::Raster& raster, int width, int height, const uint32_t* raw) {
     using namespace terra_hud_stock;
-    if ((!request_credits && !request_prompt) || !hud_playing() || capture_field != sat_vblanks()) return; // Original title/continue/game-over pixels are never replaced.
+    if ((!request_credits && !request_prompt) || capture_field != sat_vblanks()) return;
     auto* mask = terra_native_hud::mask(width,height);
     if (!mask) return;
     const auto layout = hud_layout();
@@ -20,31 +13,34 @@ static void draw_stock_hud(terra_native_overlay::Raster& raster, int width, int 
         bool marked = false;
         for (int y=0; y<rows; ++y) if (cut.complete & (1u<<y)) for (int x=0; x<cut.w; ++x) {
             const int index=y*max_width+x;
+            const int pixel = (cut.y+y)*width+cut.x+x;
             if (!cut.ink[index]) continue;
             marked = true;
-            if (raw[(cut.y+y)*width+cut.x+x]!=cut.before[index]) return false;
+            if (mask[pixel] != terra_native_hud::readout_ink && raw[pixel] != cut.before[index]) return false;
         }
         if (!marked) return false;
         for (int y=0; y<rows; ++y) if (cut.complete & (1u<<y)) for (int x=0; x<cut.w; ++x) {
             const int index=y*max_width+x;
-            if (!cut.ink[index]) continue;
             const int sx=cut.x+x, sy=cut.y+y;
+            if (!cut.ink[index] || mask[sy*width+sx] == terra_native_hud::readout_ink) continue;
             const auto rgb=cut.behind[index];
             raster.rect(sx,sy,sx+1,sy+1,{Uint8(rgb>>16),Uint8(rgb>>8),Uint8(rgb),255});
             mask[sy*width+sx]=0;
         }
         return true;
     };
-    if (request_prompt && !layout.playing_p2 && player2_prompt_position == terra_hud::Position::Off)
+    if (request_prompt && hud_playing() && !layout.playing_p2)
         strip(prompt_cut,false);
 
-    if (!request_credits || credits_position == terra_hud::default_credits || !credits_cut.ready(width,height)) return;
+    if (!request_credits) return;
+    if (credits_position == terra_hud::Position::Off) { strip(credits_cut,false); return; }
+    if (!hud_playing() || !credits_cut.ready(width,height)) return;
     const auto destination = layout.visible(terra_hud::Item::Credits);
     if (destination == terra_hud::Position::Off) { strip(credits_cut); return; }
     uint32_t palette[16];
     if (!vdp2_rank_palette(false,palette)) return;
     const auto [left,top] = terra_hud::extend_origin(destination,width,height,credits_cut.w,
-        hud_layout().center_width(terra_hud::Position::BottomCenter), hud_layout().center_width(terra_hud::Position::TopCenter));
+        layout.center_width(terra_hud::Position::BottomCenter), layout.center_width(terra_hud::Position::TopCenter));
     if (left<0 || left+credits_cut.w>width || top<0 || top+rows>height) return;
     if (!strip(credits_cut)) return;
     for (int i=0; i<credits_cut.w/8; ++i) {

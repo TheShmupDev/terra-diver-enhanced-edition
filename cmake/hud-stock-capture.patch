@@ -1,24 +1,24 @@
 --- a/vdp2.cpp
 +++ b/vdp2.cpp
-@@ -589,6 +589,52 @@
+@@ -589,6 +589,54 @@
      // top or second image of a colour calculation
      static const int kGradLayer[8] = {L_SPRITE, -1, L_NBG0, -1, L_NBG1, L_NBG2, L_NBG3, -1};
      int grad = reg(0xEC) & 0x8000 && hreso < 2 && cram_mode() == 0 ? kGradLayer[reg(0xEC) >> 12 & 7] : -1;
 +    using namespace terra_hud_stock;
-+    if (request_credits || request_prompt) begin_field(sat_vblanks());
 +    const auto& text_screen = screens[3];
 +    const bool known_hud = hud_cover && f.w == terra_hud_stock::width && f.h == terra_hud_stock::height &&
 +        count != textless_count && text_screen.plane[0] == 0x72000 && !text_screen.cell2x2 &&
 +        !text_screen.bitmap && text_screen.colors == 0 && text_screen.sx == 0 && text_screen.sy == 0 &&
 +        text_screen.dx == 256 && text_screen.dy == 256;
-+    auto stock_run = [&](int tile_y) {
++    auto stock_run = [&](int tile_y, PatternRow& patterns) {
 +        std::array<char, width/8> letters{};
 +        for (unsigned n = 0; n < letters.size(); ++n) {
 +            Nbg::TileRow tile{};
 +            decode_tile_row(text_screen, n*8, tile_y, tile);
 +            const int ch = int(tile.base)/32 - 0x74000/32;
-+            if (!tile.flip_x && tile.row == 0 && ch >= 32 && ch <= 126)
-+                letters[n] = char(ch);
++            if (tile.flip_x || tile.row != 0) continue;
++            patterns[n] = ch;
++            if (ch >= 32 && ch <= 126) letters[n] = char(ch);
 +        }
 +        return letters;
 +    };
@@ -32,9 +32,11 @@
 +        for (int row=std::max(first,y); row<std::min(end,y+rows); ++row)
 +            cut.complete &= ~(1u << (row-y));
 +        if (!known_hud) return false;
-+        auto letters = stock_run(y);
++        PatternRow patterns{};
++        auto letters = stock_run(y, patterns);
 +        const std::string_view text(letters.data(), letters.size());
-+        const auto match = is_credits ? credits(text) : player2_prompt(text);
++        auto match = is_credits ? credits(text) : player2_prompt(text);
++        if (!is_credits && !match) match = player2_prompt_art(patterns);
 +        if (!match || match->count*8 > max_width) return false;
 +        const bool same = cut.x == match->first*8 && cut.w == match->count*8 &&
 +            std::equal(letters.begin()+match->first,letters.begin()+match->first+match->count,cut.label.begin());
@@ -53,7 +55,7 @@
      static ScanlineWorkers workers;
      auto draw_rows = [&](int from, int to) {
        auto nbg = screens;
-@@ -721,6 +767,18 @@
+@@ -721,6 +769,18 @@
          };
          uint32_t* row = f.px.data() + size_t(y) * f.w;
          draw_span(0, f.w, visible, count, row, hud_cover ? hud_cover + size_t(y) * f.w : nullptr);
@@ -72,7 +74,7 @@
          if (y < heading_end) {
              const int left = (f.w - heading_span) / 2;
              // Recompose the heading without its NBG3 text.
-@@ -733,6 +791,15 @@
+@@ -733,6 +793,15 @@
      };
      if (end - first < 32) draw_rows(first, end);
      else workers.render(end - first, [&](int from, int to) { draw_rows(first + from, first + to); });

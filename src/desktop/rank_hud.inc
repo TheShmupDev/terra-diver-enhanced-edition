@@ -30,6 +30,10 @@ static terra_hud::Layout hud_layout() {
     return {credits_position, terra_hud::rank_position(rank_display, rank_location), next_extend_position,
             fps_position, player2_prompt_position, hud_playing() && bool(ld16(hud_guest.pilots) & 0xff)};
 }
+static void request_stock_hud() {
+    terra_hud_stock::request_credits = credits_position != terra_hud::default_credits;
+    terra_hud_stock::request_prompt = player2_prompt_position == terra_hud::Position::Off;
+}
 static auto visible_fps() { return hud_layout().visible(terra_hud::Item::Fps); }
 static bool fps_conflict() { return fps_position != visible_fps(); }
 static bool fps_blocks_rank(RankDisplay chosen, terra_rank::Location at) {
@@ -159,7 +163,7 @@ static void paint_rank(Frame& input) {
         for (int row = 0; row < sy; ++row) {
             std::fill_n(input.px.data() + at + row * input.w, sx, palette[ink]);
             if (auto* cover = terra_native_hud::mask(input.w, input.h))
-                std::fill_n(cover + at + row * input.w, sx, uint8_t{1});
+                std::fill_n(cover + at + row * input.w, sx, terra_native_hud::readout_ink);
         }
     };
     const bool number = rank_display != RankDisplay::Graph;
@@ -220,6 +224,7 @@ void terra_rank_field(Frame& picture) {
 static void load_rank_display() {
     credits_position = terra_extend::configured(g_settings.get("display", terra_hud::credits_key), terra_hud::default_credits);
     player2_prompt_position = terra_hud::p2_position(g_settings.get("display", terra_hud::p2_key));
+    request_stock_hud();
     fps_position = terra_fps::configured(g_settings.get("display", terra_fps::key));
     rank_units = terra_rank::units_from_setting(g_settings.get("display", terra_rank::units_key));
     rank_location = terra_rank::from_setting(g_settings.get("display", "rank_hud_location"));
@@ -349,6 +354,7 @@ static void save_stock_position(const char* key, terra_hud::Position& value, ter
         return;
     }
     value = chosen;
+    request_stock_hud();
     crt_dirty = true;
 }
 static void set_credits_position(int choice) {

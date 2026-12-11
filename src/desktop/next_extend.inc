@@ -56,7 +56,7 @@ static void paint_next_extend(Frame& picture) {
                 for (int row = 0; row < sy; ++row) {
                     std::fill_n(picture.px.data() + at + row * picture.w, sx, palette[ink]);
                     if (auto* cover = terra_native_hud::mask(picture.w, picture.h))
-                        std::fill_n(cover + at + row * picture.w, sx, uint8_t{1});
+                        std::fill_n(cover + at + row * picture.w, sx, terra_native_hud::readout_ink);
                 }
             }
         }

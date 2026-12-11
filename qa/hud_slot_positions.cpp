@@ -18,6 +18,8 @@ int main() {
     check(effective_position(Position::BottomRight, Display::Off, BottomRight) == Position::BottomRight);
     check(effective_position(Position::TopCenter, Display::Number, TopCenter) == Position::Off);
     check(effective_position(Position::BottomLeft, Display::Graph, BottomLeft) == Position::Off);
+    check(terra_hud::extend_origin(Position::TopRight, 352, 224, 112).y == 0);
+    check(terra_hud::extend_origin(Position::TopRight, 256, 224, 112, 0, 104).y == 32);
     check(terra_hud::extend_origin(Position::TopCenter, 320, 224, 136).y == 24);
     check(terra_hud::extend_origin(Position::BottomRight, 352, 224, 112).x == 216);
     check(terra_hud::extend_origin(Position::BottomLeft, 352, 224, 112).y == 208);
