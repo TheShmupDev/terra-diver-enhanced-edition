@@ -50,12 +50,17 @@ void compose_rows(Frame& frame, int first, int end) {
 }
 
 #ifdef TERRA_ARCADE_VIDEO
+#include "stv/preview_scanout.inc"
+
 // Writing SCYN2 or SCYN3 reloads the running vertical counter, including
 // writes of the same value. Keep the origin of each physical scanline for
 // both live and deferred composition. Double-density rows advance twice.
 std::array<std::array<uint8_t, 256>, 2> scroll_reset_rows{};
 void reload_scroll_counter(uint32_t offset, int size) {
     if (offset >= 0x98 || offset + size <= 0x92) return;
+    // A map change may have closed the field before the HUD scroll write.
+    if (scanned_lines >= display_lines() ||
+        (!background_writes.empty() && background_writes.back().rows >= display_lines())) return;
     const int row = visible_rows_started(g_vdp2_regs[1]);
     if (row <= 0 || row >= display_lines()) return;
     for (unsigned screen = 0; screen < 2; ++screen) {
@@ -64,8 +69,6 @@ void reload_scroll_counter(uint32_t offset, int size) {
             std::fill(scroll_reset_rows[screen].begin() + row, scroll_reset_rows[screen].end(), uint8_t(row));
     }
 }
-
-#include "stv/preview_scanout.inc"
 #endif
 
 void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value, int size) {
@@ -76,7 +79,7 @@ void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value
     const uint16_t tv_mode = reg16(g_vdp2_regs, 0);
     const uint16_t geometry = tv_mode & 0xFF;
     if (scanned_mode != geometry) scanned_lines = 0;
-    const int finished = visible_rows_started(geometry);
+    int finished = visible_rows_started(geometry);
     if (!finished || (!terra_early_sprites && finished <= scanned_lines)) return;
     const bool changing_display = memory == g_vdp2_regs && offset < 2;
     if (!(tv_mode & 0x8000) && !changing_display) {
@@ -92,6 +95,15 @@ void before_display_write(const uint8_t* memory, uint32_t offset, uint32_t value
     const uint32_t previous = mem_rd(memory, offset, size);
     if (previous == value) return;
 #ifdef TERRA_ARCADE_VIDEO
+    // After the Stage 6 midboss JUET switches NBG0 from one-word to
+    // two-word tile entries before the new map has finished transferring.
+    // Finish the picture with the outgoing map and HUD. The guest can
+    // continue writing the new layout for the next field.
+    constexpr unsigned pncn0 = 0x30, one_word = 0x8000, map_and_hud = (1u << 0) | (1u << 3);
+    if (memory == g_vdp2_regs && offset == pncn0 && size == 2 &&
+        (previous & one_word) && !(value & one_word) &&
+        (reg16(g_vdp2_regs, 0x20) & map_and_hud) == map_and_hud)
+        finished = display_lines();
     if (terra_early_sprites) {
         // Colour RAM already has a per-line history for both sprite modes.
         if (memory != g_vdp2_cram) {
