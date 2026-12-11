@@ -37,6 +37,7 @@ def post(path, data=b"", limit=1024):
     token = Path(token_file).read_text().strip() if token_file else os.environ["REPLAY_WORKER_TOKEN"]
     request = Request(BASE + path, data=data, headers={
         "Authorization": "Bearer " + token, "X-Terra-Replay-Version": "2",
+        "X-Terra-Engine-Versions": installed_versions() if path == "/worker/next" else "",
         "X-Terra-STV-Media-Versions": stv_media_versions() if path == "/worker/next" else "",
         "X-Terra-Saturn-Fixes-Versions": capable_versions(SATURN_FIXES_VERSION, "TerraDiver") if path == "/worker/next" else "",
         "X-Terra-Saturn-Timing-Versions": capable_versions(SATURN_TIMING_VERSION, "TerraDiver") if path == "/worker/next" else "",
@@ -50,15 +51,26 @@ def post(path, data=b"", limit=1024):
 
 def replay_engine(arcade, enhanced, version):
     engine = "TerraDiverSTV" if arcade else "TerraDiver"
-    if version and re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version):
-        release = BIN / "releases" / version
-        if release.is_dir():
-            return release / engine
+    if version:
+        if re.fullmatch(VERSION, version):
+            binary = BIN / "releases" / version / engine
+            if binary.is_file():
+                return binary
+        raise FileNotFoundError("Matching verifier engine is not installed")
     return BIN / ("TerraDiverEnhanced" if enhanced else engine)
 
 
 def version_key(version):
     return tuple(map(int, version.split(".")))
+
+
+def installed_versions():
+    releases = BIN / "releases"
+    if not releases.is_dir():
+        return ""
+    versions = [p.name for p in releases.iterdir() if re.fullmatch(VERSION, p.name)
+                and (p / "TerraDiverSTV").is_file() and (p / "TerraDiver").is_file()]
+    return ",".join(sorted(versions, key=version_key))
 
 
 def capable_engine(version, minimum, name):
@@ -77,7 +89,7 @@ def capable_versions(minimum, name):
     # uploads are leased only to a worker with an exact engine available.
     versions = sorted((p.name for p in (BIN / "releases").iterdir()
                        if p.name != minimum and capable_engine(p.name, minimum, name)), key=version_key)
-    return ",".join((minimum, *versions[-31:]))
+    return ",".join((minimum, *versions))
 
 
 def stv_media_engine(version):
