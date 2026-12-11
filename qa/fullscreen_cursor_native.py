@@ -65,7 +65,7 @@ def check(binary, media, arcade, work):
                 assert count('restored') == 0, (source, logs()[-1800:])
             marker('x')
             wait(lambda: count('restored')==1,'reveal after genuine in-window motion')
-            key(*([DOWN]*4),ENTER,DOWN,ENTER)
+            key(*([DOWN]*2),ENTER,DOWN,ENTER)
             assert count('hidden')==1  # Nested menu and keyboard keep the latch.
             key(ESC,ESC,ESC)
             wait(lambda: count('hidden')==2,'hide when closing the pause')

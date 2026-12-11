@@ -50,7 +50,7 @@ def check(binary, cartridge):
 
             try:
                 wait_for('resumed at VBlank')
-                press(ESC, *([DOWN] * 4), ENTER, ENTER)  # Game settings opens on Language.
+                press(ESC, *([DOWN] * 2), ENTER, ENTER, DOWN)  # Difficulty, then Language.
                 for key, expected in [(RIGHT, 'english'), (ENTER, 'raizing'), (RIGHT, 'japanese'),
                                       (LEFT, 'raizing')]:
                     press(key)
@@ -61,7 +61,7 @@ def check(binary, cartridge):
                         press(R)  # Undoing the change also removes the restart shortcut.
                 press(R)
                 wait_for('Cabinet ready on refresh')
-                press(ESC, *([DOWN] * 4), ENTER, ENTER, *([DOWN] * 3))  # First bomb fix.
+                press(ESC, *([DOWN] * 2), ENTER, ENTER, *([DOWN] * 4))  # First bomb fix.
                 before = settings.stat().st_mtime_ns
                 press(RIGHT)
                 assert settings.stat().st_mtime_ns == before, 'Selecting the current value rewrote settings'
@@ -82,7 +82,7 @@ def check(binary, cartridge):
                 assert config.getint('audio', 'volume') == 84
                 press(UP, UP, LEFT)  # Soundtrack mix is just above Restart to apply.
                 assert values() == (True, True, False, False, False)
-                press(ESC, UP, UP, ENTER, *([DOWN] * 5), RIGHT)
+                press(ESC, UP, UP, ENTER, *([DOWN] * 6), RIGHT)
                 assert values() == (True, True, True, False, False)
                 # Use the controller's top face button without leaving the setting.
                 for event in [b'+', b'b']:
@@ -90,7 +90,7 @@ def check(binary, cartridge):
                     time.sleep(.12)
                 wait_for('Cabinet ready on refresh', count=2)
                 assert values() == (True, True, True, False, False)
-                press(ESC, *([DOWN] * 4), ENTER, ENTER, *([DOWN] * 5), LEFT)
+                press(ESC, *([DOWN] * 2), ENTER, ENTER, *([DOWN] * 6), LEFT)
                 assert values() == (True, True, False, False, False)
                 press(ESC, ENTER, UP, ENTER)  # Return to Game settings and apply the change.
                 wait_for('Cabinet ready on refresh', count=3)

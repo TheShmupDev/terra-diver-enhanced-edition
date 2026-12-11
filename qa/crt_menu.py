@@ -44,7 +44,7 @@ def check(binary, cue):
                     window.set_input_focus(X.RevertToParent, X.CurrentTime)
                     screen.sync()
                     key('Escape')
-                    for _ in range(4):  # Options follows Controls.
+                    for _ in range(2):  # Options follows Controls.
                         key('Down')
                     key('Return')
                     key('Down')  # Graphics

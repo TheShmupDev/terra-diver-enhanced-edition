@@ -72,9 +72,9 @@ def check(binary, media, arcade, work, mode):
                     send('k', 81)
                 send('k', 40)
 
-            menu_action(6)  # Save state outside Practise.
+            menu_action(5)  # Save state outside Practise.
             wait_for(lambda: log.read_text().count('Saved to slot 2') == 3, 'pause menu save')
-            menu_action(8)  # Load state, even with a previous save.
+            menu_action(7)  # Load state, even with a previous save.
             if mode == 'off':
                 wait_for(lambda: 'Loaded slot 2' in log.read_text(), 'ordinary menu load')
                 assert not list(queue.iterdir()) and not (work / 'local.tdr').exists()
