@@ -458,6 +458,13 @@ int main(int argc,char** argv) {
         install(false);
         default_is(Game::Arcade); // Fresh with both editions retains Arcade fallback.
         req(saved().empty(), "Opening any fresh profile never writes the edition");
+        write_settings_file(ini,"[practise]\nsetup = 5 0 4 2 6 boss continue 2\n");
+        {
+            Wizard legacy(window,paths);
+            const auto& o=legacy.practise_setup;
+            req(o.rank==160 && o.stage==5 && o.boss && o.power==4 && o.bombs==2 && o.lives==6 &&
+                o.ship==2 && !o.repeat, "Upgrade only the old zero rank");
+        }
         write_settings_file(ini,"[interface]\nlanguage = en\nfuture_option = keep\nlast_play_edition = invalid\n");
         default_is(Game::Arcade);
         req(saved()=="invalid", "Bad saved value is ignored but not overwritten by opening");
@@ -546,6 +553,16 @@ int main(int argc,char** argv) {
             fs::remove(queue);
             press(ImGuiKey_GamepadR1);
             req(view.page==Page::Practise, "Practise is next to Play");
+            req(view.practise_setup.rank==24, "Fresh practise starts at the opening rank");
+            const int starts[]={24,60,88,120,154,190}, bosses[]={36,65,97,131,160,209};
+            for (int i=0; i<6; ++i) {
+                click(std::to_string(i+1).c_str());
+                req(view.practise_setup.rank==starts[i], "Stage entry rank");
+                click("Boss");
+                req(view.practise_setup.rank==bosses[i], "Boss entry rank");
+                click("Stage start");
+                req(view.practise_setup.rank==starts[i], "Back to stage entry rank");
+            }
             click("3"); click("Boss"); click("Hoga"); click("Continue");
             for (int i=0; i<4; ++i) {
                 const auto rect=boxes.at(byname.at("##value").at(i));
@@ -571,9 +588,17 @@ int main(int argc,char** argv) {
                 reopened.practise_setup.lives==selected.lives && reopened.practise_setup.bombs==selected.bombs,
                 "Remember the last setup");
             click("##quick-edition"); click("Arcade (ST-V)");
-            click("Stage start"); click("Repeat"); click("Start###quick-play");
+            click("Stage start"); click("Repeat");
+            req(view.practise_setup.rank==88, "Changing the start replaces the previous custom rank");
+            const auto rank_slider=boxes.at(byname.at("##value").front());
+            auto minimum=[&]{io.AddMousePosEvent(rank_slider.Min.x+2,rank_slider.GetCenter().y);};
+            frame(minimum); frame([&]{minimum();io.AddMouseButtonEvent(0,true);});
+            frame([&]{minimum();io.AddMouseButtonEvent(0,false);}); wait();
+            req(view.practise_setup.rank==0, "Zero remains selectable");
+            click("Start###quick-play");
             booted(view,"arcade","Practising stage 3",60);
             close_game(view);
+            req(Wizard(window,paths).practise_setup.rank==0, "Remember an explicitly selected zero");
             check_game_settings();
             shown=&wizard;
         }

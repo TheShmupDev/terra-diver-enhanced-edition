@@ -140,7 +140,10 @@ Wizard::Wizard(SDL_Window *setup_window, Paths paths)
     launcher_japanese = launcher.get("interface", "language", "en") == "ja";
     last_play_edition = remembered_play_edition(launcher);
     practise_setup.ship = 1;
-    practise::decode(launcher.get("practise", "setup", ""), practise_setup);
+    // Older profiles saved zero even when the player never touched rank.
+    if (practise::decode(launcher.get("practise", "setup", ""), practise_setup) &&
+        practise_setup.rank == 0 && launcher.get("practise", "setup_version", "").empty())
+        practise_setup.rank = practise::default_rank(practise_setup.stage, practise_setup.boss);
     refresh_games();
     sync_play_edition();
     show_page(has_saturn || has_arcade ? Page::Ready : Page::Files);
@@ -547,7 +550,10 @@ void Wizard::launch(Game edition, bool ship, const fs::path& requested_replay, b
         (!SDL_WaitProcess(game_process, false, &immediate_exit) || immediate_exit == 0)) {
         try {
             Preferences launcher(files.home / "launcher.ini");
-            if (!training.empty()) launcher.set("practise", "setup", training);
+            if (!training.empty()) {
+                launcher.set("practise", "setup", training);
+                launcher.set("practise", "setup_version", "2");
+            }
             if (!training.empty() || remembered_play_edition(launcher) != edition) {
                 launcher.set("interface", last_play_key, arcade ? "arcade" : "saturn");
                 launcher.save();
