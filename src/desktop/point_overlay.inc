@@ -2,6 +2,8 @@
 #include "point_display.h"
 #include "point_awards.h"
 #include "pickup_points.h"
+#include "hud_text.inc"
+#include "menu_tiles.h"
 #include <cstdio>
 
 namespace terra_point_display {
@@ -16,12 +18,17 @@ struct LiveOffset {
     bool valid{};
     int x{}, y{}, offset_x{}, offset_y{};
 };
-static std::array<LiveOffset, terra_points::enemy_slots> live_offsets;
+static std::array<LiveOffset, terra_boss::max_slots> live_offsets;
 static uint64_t observed_serial, observed_epoch;
 static uint32_t observed_tick;
-static bool base_enabled, awarded_enabled, pickup_enabled;
+static bool base_enabled, awarded_enabled, pickup_enabled, health_enabled;
+
+static bool enabled() {
+    return base_enabled || awarded_enabled || pickup_enabled || health_enabled;
+}
 
 static void load() {
+    health_enabled = g_settings.flag("display", health_key);
     base_enabled = g_settings.flag("display", base_key);
     awarded_enabled = g_settings.flag("display", awarded_key);
     pickup_enabled = g_settings.flag("display", pickup_key);
@@ -36,14 +43,53 @@ static void choose(const char* key, bool value) {
     g_settings.set("display", key, value ? "true" : "false");
     if (!host_settings_save()) {
         g_settings.set("display", key, previous);
-        host_notify("Point Display could not be saved", "Check write access to the settings file.");
+        host_notify("HUD setting could not be saved", "Check write access to the settings file.");
         return;
     }
     load();
 }
 
+static int meter_width(terra_boss::Health health) {
+    return health.main ? 44 : health.current ? 18 : 0;
+}
+
+static int meter_height(terra_boss::Health health) {
+    return health.main ? 6 : health.current ? 4 : 0;
+}
+
+static void draw_meter(terra_native_overlay::Raster& raster, int sx, int sy, AwardBox box,
+                       int text_width, terra_boss::Health health) {
+    auto fill = [&](int x, int y, int w, int h, uint32_t rgb) {
+        raster.rect(x*sx, y*sy, (x+w)*sx, (y+h)*sy, {Uint8(rgb>>16), Uint8(rgb>>8), Uint8(rgb), 255});
+    };
+    const int center = box.x + box.w / 2;
+    const auto& blue = score_notice::hud_ink;
+    const auto& gold = score_notice::warm;
+    if (health.main) {
+        if (const auto* font = hud_text::original_font()) {
+            int left = center - text_width / 2;
+            // Keep the gold glyphs legible through explosions.
+            fill(left - 1, box.y, text_width + 2, 8, blue[2]);
+            for (char ch : std::string_view("BOSS")) {
+                menu_tiles::draw_tile(font->data() + (ch - ' ') * 32, 8, true, [&](int x, int y, uint32_t rgb) {
+                    fill(left + x, box.y + y, 1, 1, rgb);
+                });
+                left += 8;
+            }
+        }
+    }
+    const int w = meter_width(health), h = meter_height(health);
+    const int x = center - w / 2, y = box.y + box.h - h;
+    const int filled = std::max(1, (w - 2) * health.current / health.maximum);
+    fill(x, y, w, h, blue[1]);
+    fill(x+1, y+1, w-2, h-2, blue[4]);
+    fill(x+1, y+1, filled, h-2, health.main ? gold[2] : blue[8]);
+    fill(x+1, y+1, filled, 1, health.main ? gold[4] : blue[10]);
+    if (health.main) fill(x+1, y+h-2, filled, 1, gold[0]);
+}
+
 static void draw(terra_native_overlay::Raster& raster, int width, int height, bool playing) {
-    if (!base_enabled && !awarded_enabled && !pickup_enabled) return;
+    if (!enabled()) return;
     if (observed_epoch != terra_points::epoch) {
         observed_epoch = terra_points::epoch;
         observed_serial = 0;
@@ -98,6 +144,9 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
             has_auxiliary = true;
         }
     }
+    std::array<AwardBox, terra_boss::max_slots + popup_capacity + 2> occupied;
+    unsigned placed = 0;
+    bool have_bars = false;
     auto label = [&](const SDL_FPoint& p, uint32_t value, LabelKind kind, unsigned num = 0, unsigned den = 0, float pulse = -1.f, float opacity = 1.f) {
         if (!has_visible_points(value)) return;
         const bool plus = kind == LabelKind::defeat;
@@ -110,7 +159,13 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         if (bitmap_width > w || bitmap_height > h) return;
         int x = int(std::floor(p.x)) - bitmap_width / 2;
         int y = int(std::floor(p.y)) - (plus ? 4 : bitmap_height + 5);
-        if (kind == LabelKind::bomb) { x = std::clamp(x, 0, w-bitmap_width); y = std::clamp(y, 0, h-bitmap_height); }
+        if (kind == LabelKind::bomb) {
+            const auto box = place_living_award({x, y, bitmap_width, bitmap_height}, w, h,
+                                                occupied.data(), have_bars ? placed : 0);
+            if (!box) return;
+            x = box->x;
+            y = box->y;
+        }
         if (y + bitmap_height <= 0) return;
         int col = 0;
         for (std::size_t offset = 0; offset < content.size(); ++col) {
@@ -146,35 +201,88 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         }
     };
 
-    if (base_enabled) {
-        struct LiveLabel { AwardBox preferred; uint32_t points; unsigned slot; bool continuing; };
-        std::array<LiveLabel, terra_points::enemy_slots> candidates;
-        std::array<AwardBox, terra_points::enemy_slots> occupied;
-        unsigned count = 0, placed = 0;
+    if (awarded_enabled) {
+        const uint64_t already_observed = observed_serial;
+        terra_points::awards(collision_layout, [&](const auto& mark) {
+            if (mark.serial <= already_observed) return;
+            observed_serial = std::max(observed_serial, mark.serial);
+            if (!has_visible_points(mark.points)) return; // Don't reserve space for a hidden label.
+            if (tick - mark.tick >= popup_ticks) return;
+            const auto p = project(mark.world);
+            if (!p) return;
+            char text[28];
+            const int bytes = point_label(text, sizeof text, mark.points, LabelKind::defeat,
+                                          mark.multiplier_numerator, mark.multiplier_denominator);
+            if (bytes <= 0 || bytes >= int(sizeof text)) return;
+            const int length = point_columns(std::string_view(text, std::size_t(bytes)));
+            std::array<AwardBox, popups.size()> popup_boxes;
+            const size_t oldest = popup_count == popups.size() ? 1 : 0;
+            for (size_t i = oldest; i < popup_count; ++i) popup_boxes[i - oldest] = popups[i].box;
+            const auto chosen = place_defeat(*p, w, h, length * 8, popup_boxes.data(), popup_count - oldest);
+            if (!chosen) return;
+            if (oldest) {
+                std::move(popups.begin() + 1, popups.end(), popups.begin());
+                --popup_count;
+            }
+            popups[popup_count++] = {*chosen, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
+        });
+    }
+
+    // Place a part's score and meter as one unit. Reserve existing defeat
+    // popups first so moving bars cannot drift over them as they fade.
+    if (base_enabled || health_enabled) {
+        struct LiveLabel {
+            AwardBox preferred;
+            terra_boss::Health health;
+            uint32_t points;
+            int text_width;
+            unsigned slot;
+            bool continuing;
+        };
+        constexpr int top_hud = 32, bottom_hud = 16;
+        std::array<LiveLabel, terra_boss::max_slots> candidates;
+        unsigned count = 0;
         terra_points::live_enemies(collision_layout, [&](const auto& mark) {
-            if (!has_visible_points(mark.points) || count == candidates.size()) return;
             const auto p = project(mark.world);
             if (!p || !p->inside(w, h)) return;
             const unsigned slot = (mark.owner - collision_layout.enemy_pool) / terra_points::actor_size;
-            if (slot >= live_offsets.size()) return;
-            char text[28];
-            const int bytes = point_label(text, sizeof text, mark.points, LabelKind::enemy_base);
-            if (bytes <= 0 || bytes >= int(sizeof text)) return;
-            const int width = point_columns(std::string_view(text, std::size_t(bytes))) * 8;
-            if (width > w || h < 8) return;
-            const AwardBox wanted{std::clamp(int(p->x) - width / 2, 0, w - width),
-                                  std::clamp(int(p->y) - 13, 0, h - 8), width, 8};
+            int text_width = 0;
+            if (mark.points) {
+                char text[28];
+                const int bytes = point_label(text, sizeof text, mark.points, LabelKind::enemy_base);
+                if (bytes > 0 && bytes < int(sizeof text))
+                    text_width = point_columns(std::string_view(text, std::size_t(bytes))) * 8;
+            }
+            if (mark.health.main) text_width += text_width ? 36 : 32;
+            const int box_w = std::max(text_width + (mark.health.main ? 2 : 0), meter_width(mark.health));
+            const int box_h = (text_width ? 8 : 0) + meter_height(mark.health);
+            if (box_w > w || box_h > h) return;
+            // Clamp the anchor itself so entering the playfield doesn't leave
+            // a bar carrying its old offset from the top score row.
+            const int top = mark.health.current ? top_hud : 0;
+            const int bottom = h - box_h - (mark.health.current ? bottom_hud + 1 : 0);
+            if (bottom < top) return;
+            const AwardBox wanted{std::clamp(int(p->x) - box_w / 2, 0, w - box_w),
+                                  std::clamp(int(p->y) - box_h - 5, top, bottom), box_w, box_h};
             const auto& previous = live_offsets[slot];
             const bool continuing = previous.valid && std::abs(previous.x - wanted.x) <= 40 &&
                                                      std::abs(previous.y - wanted.y) <= 40;
-            candidates[count++] = {wanted, mark.points, slot, continuing};
-        });
+            candidates[count++] = {wanted, mark.health, mark.points, text_width, slot, continuing};
+            have_bars |= mark.health.current > 0;
+        }, health_enabled);
+        if (have_bars) {
+            // Keep whole meters clear of the score, lives and credit rows.
+            occupied[placed++] = {0, 0, w, top_hud - 1};
+            occupied[placed++] = {0, h - bottom_hud, w, bottom_hud};
+            for (size_t i = 0; i < popup_count; ++i) occupied[placed++] = popups[i].box;
+        }
         std::sort(candidates.begin(), candidates.begin() + count, [](const LiveLabel& a, const LiveLabel& b) {
+            if (a.health.main != b.health.main) return a.health.main;
             if (a.continuing != b.continuing) return a.continuing;
             if (a.points != b.points) return a.points > b.points;
             return a.slot < b.slot;
         });
-        std::array<LiveOffset, terra_points::enemy_slots> next{};
+        decltype(live_offsets) next{};
         for (unsigned i = 0; i < count; ++i) {
             const auto& current = candidates[i];
             const auto& previous = live_offsets[current.slot];
@@ -184,8 +292,13 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
             occupied[placed++] = *chosen;
             next[current.slot] = {true, current.preferred.x, current.preferred.y,
                                    chosen->x - current.preferred.x, chosen->y - current.preferred.y};
-            const SDL_FPoint anchor{float(chosen->x) + chosen->w * .5f, float(chosen->y) + 13.f};
-            label(anchor, current.points, LabelKind::enemy_base);
+            const int center = chosen->x + chosen->w / 2;
+            if (current.health.current)
+                draw_meter(raster, width / w, height / h, *chosen, current.text_width, current.health);
+            if (current.points) {
+                const float x = float(center + (current.health.main ? 18 : 0));
+                label({x, float(chosen->y + 13)}, current.points, LabelKind::enemy_base);
+            }
         }
         live_offsets = next;
     }
@@ -201,30 +314,6 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         });
     }
     if (awarded_enabled) {
-        const uint64_t already_observed = observed_serial;
-        terra_points::awards(collision_layout, [&](const auto& mark) {
-            if (mark.serial <= already_observed) return;
-            observed_serial = std::max(observed_serial, mark.serial);
-            if (!has_visible_points(mark.points)) return; // Don't reserve space for a hidden label.
-            if (tick - mark.tick >= popup_ticks) return;
-            const auto p = project(mark.world);
-            if (!p) return;
-            char text[28];
-            const int bytes = point_label(text, sizeof text, mark.points, LabelKind::defeat,
-                                          mark.multiplier_numerator, mark.multiplier_denominator);
-            if (bytes <= 0 || bytes >= int(sizeof text)) return;
-            const int length = point_columns(std::string_view(text, std::size_t(bytes)));
-            std::array<AwardBox, popups.size()> occupied;
-            const size_t oldest = popup_count == popups.size() ? 1 : 0;
-            for (size_t i = oldest; i < popup_count; ++i) occupied[i - oldest] = popups[i].box;
-            const auto chosen = place_defeat(*p, w, h, length * 8, occupied.data(), popup_count - oldest);
-            if (!chosen) return;
-            if (oldest) {
-                std::move(popups.begin() + 1, popups.end(), popups.begin());
-                --popup_count;
-            }
-            popups[popup_count++] = {*chosen, mark.points, mark.tick, mark.multiplier_numerator, mark.multiplier_denominator};
-        });
         for (size_t i = 0; i < popup_count; ++i) {
             const auto& popup = popups[i];
             const uint32_t age = tick - popup.start;

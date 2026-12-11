@@ -50,8 +50,8 @@
      g_last = &f;
 +    // This requests exact layer coverage on the next native field; if a
 +    // setting was just enabled, wait one field rather than draw over HUD.
-+    terra_native_hud::world_overlays_requested = terra_collision::enabled ||
-+        terra_point_display::base_enabled || terra_point_display::awarded_enabled || terra_point_display::pickup_enabled;
++    terra_native_hud::world_overlays_requested =
++        terra_collision::enabled || terra_point_display::enabled();
      crt_dirty = true;
      if (!present_this_field || (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) {
 @@ -1913,5 +1944,5 @@

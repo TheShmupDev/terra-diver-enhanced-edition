@@ -111,13 +111,14 @@
  }
 --- a/settings.cpp
 +++ b/settings.cpp
-@@ -50,6 +50,9 @@
+@@ -50,6 +50,10 @@
  next_extend_location = legacy
  hitboxes = false
  hitboxes_style = wireframe
 +show_enemy_base_points = false
 +show_enemy_awarded_points = false
 +show_pickup_points = false
++show_boss_health = false
  ; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
  vsync = off
  reflex = off

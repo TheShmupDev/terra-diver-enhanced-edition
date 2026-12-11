@@ -247,6 +247,9 @@ void Wizard::hud_page() {
     overlay(tr(awarded_label, "撃破時の獲得点"), awarded_key,
             tr("Show the points you earned where you defeated an enemy.", "敵を倒した場所に獲得点を表示します。"));
     overlay(tr(pickup_label, pickup_label_ja), pickup_key, tr(pickup_help, pickup_help_ja));
+    overlay(tr(health_label, "ボスの体力"), health_key,
+            tr("Gold bars marked BOSS show the main health. Short blue bars show each part’s health.",
+               "金色のBOSSゲージは本体の体力、短い青色のゲージは各部位の体力を示します。"));
     ImGui::PopStyleVar();
 }
 
