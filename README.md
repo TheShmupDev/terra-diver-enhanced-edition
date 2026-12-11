@@ -28,7 +28,7 @@ Install and open the launcher. On Windows, keep the default **Games** folder or 
 - **Sega Saturn:** Use **Choose Saturn disc folder** for your extracted Japanese Rev A disc with all tracks. You don't need Arcade files.
 - **Optional Ōbu ship:** Use **Choose PlayStation disc** for your Japanese SLPS-01172 ISO, CUE or data BIN. It isn't needed to play.
 
-Select your edition and press the **Play** button. Set **Difficulty** and **Slowdown** on **Game**. Choose **Bomb scoring bugs** on **Play**. Arcade defaults to level 4; Saturn defaults to level 5, which matches Arcade level 4. Saved difficulty choices stay in place. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
+Select your edition and press the **Play** button. Set **Difficulty** on **Game**. Choose **Bomb scoring bugs** and **Slowdown** on **Play**. Arcade defaults to level 4; Saturn defaults to level 5, which matches Arcade level 4. Saved difficulty choices stay in place. In Arcade, press **A** or **LB/L1** for a coin, then **Enter** or **Start**.
 
 **Language → 日本語** changes the launcher, not the game. Some advanced screens remain in English. In the game, choose **Japanese**, **Raizing English** or **Full English** separately.
 
@@ -85,7 +85,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 - **Retry or continue.** **Repeat** restarts the section after a clear or game over. Switch **Esc → After clear** to **Continue** to play on with your remaining lives and bombs. Use **F3** or **Esc → Retry** to try again at any time.
 - **Record replay.** On **Play**, select the red circle below the Play button to turn **Record replay** on or off. A filled circle means recording is on. Recording is required for replay uploads. Recording defaults on with a pilot or leaderboard profile. Your choice is remembered. With sharing off, recordings stay local. Turning off recording also prevents score submission for that run.
 - **Save states.** Open **Esc** to save, choose a slot or load. **F5** saves even during a live recording. Turn off recording before launching or start Practise to load with **F8**. In Practise, use **F3** to retry from the loaded point.
-- **Options.** Open **Esc → Options** for Gameplay, Graphics, Sound and HUD. Change **Difficulty** under **Gameplay**. Original slowdown is on by default. Choose **Slowdown → None** on the launcher's **Game** tab or in **Options → Gameplay** to remove combat slowdown on the next launch. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
+- **Options.** Open **Esc → Options** for Gameplay, Graphics, Sound and HUD. Change **Difficulty** under **Gameplay**. New profiles use **Slowdown → None**. To restore the original combat slowdown for the next launch, choose **Original** on the launcher’s **Play** tab or in **Options → Gameplay**. **Reduce input delay** helps movement and firing show up sooner. Your controller and display still affect response time.
 - **Arcade and Saturn options.** Arcade defaults to the Saturn music balance without needing the disc. Saturn bullet art does require a Saturn import. Saturn also has optional fast loading.
 - **Display.** Choose **Custom** or a **1x–10x** window size where it fits. In Borderless or Fullscreen, use **Fullscreen resolution** instead.
 
