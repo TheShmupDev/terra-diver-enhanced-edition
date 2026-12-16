@@ -50,6 +50,16 @@ struct GraphicsTransfer {
     }
 };
 
+// Stage 6 streams disc tiles and Zodian's sprite patterns on DMA level 0.
+// Let the current disc transfer finish before programming the sprite copy.
+// Otherwise the next display-list update can replace the pending request.
+inline void wait_for_sprite_dma(SH2Context& cpu) {
+    if (cpu.r[5] != 0x060951a4 || (cpu.r[4] & 0x1ff80000u) != 0x05c00000u ||
+        ld32(0x06090114) != 5)
+        return;
+    while (ld32(0x25fe007c) & 0x10) SH2_POLL(cpu);
+}
+
 inline bool menu_overlay_loaded() {
     // The menu, training and ending share STG_E. Combat stages reuse its address.
     return ld32(0x060E0000u) == 0x2FE62FD6u && ld32(0x060E0004u) == 0x2FC62FB6u;
