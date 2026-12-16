@@ -197,11 +197,13 @@ def check(binary, media, arcade, size, work, slowdown=False, stock=False, practi
             controller(12); controller(14)
             present('show_pickup_points', 'true')
             controller(12); controller(14)
+            present('show_lock_on_points', 'true')
+            controller(12); controller(14)
             present('show_boss_health', 'true')
             controller(12); controller(14)
             present('show_enemy_health', 'true')
             capture('point-display-last')
-            for _ in range(6):
+            for _ in range(7):
                 controller(11)
             controller(14)
             present('show_boss_health', 'true')

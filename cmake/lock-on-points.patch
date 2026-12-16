@@ -1,0 +1,56 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -725,5 +725,5 @@
+ // It pauses the game: virtual time stands still while it is open, and the host's clock is moved on
+ // by as long as it was, so the run is the same run with or without it.
+-enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_OPTIONS, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH, M_SOUND_BUFFER };
++enum MenuId { M_GAME_OPTIONS, M_PRACTISE_SETUP, M_SHIP, M_STAGE, M_SECTION, M_AFTER_SECTION, M_START_RANK, M_POWER, M_BOMBS, M_LIVES, M_BEGIN_STAGE, M_CANCEL_WAIT, M_SLOT, M_SAVE_POINT, M_LOAD_POINT, M_RETRY, M_CONTROLS, M_RESUME, M_VIDEO, M_SOUND, M_WINDOW_MODE, M_SAVES, M_QUIT, M_LANGUAGE, M_OUBU, M_RANK, M_RANK_UNITS, M_RANK_LOCATION, M_VSYNC, M_REFLEX, M_EARLY_SPRITES, M_PREVIEW_SPRITES, M_PICTURE_SCALE, M_CRT, M_RESTART, M_BONUS_STEP, M_BONUS_CAP, M_BOMB_STOCK, M_SATURN_MUSIC, M_SATURN_BULLETS, M_MENU_MUSIC, M_SCORE_BOARD, M_LOAD_PREVIOUS, M_MASTER_VOLUME, M_MUSIC_VOLUME, M_EFFECTS_VOLUME, M_MENU_VOLUME, M_FAST_SATURN_LOADING, M_SCORING_FIXES, M_OPTIONS, M_DIFFICULTY, M_HITBOXES, M_HUD, M_NEXT_EXTEND, M_HITBOX_STYLE, M_OUTPUT_RESOLUTION, M_OUTPUT_MODE_ROW, M_RENDERER, M_WINDOW_SIZE, M_WINDOW_SIZE_ROW, M_ENEMY_BASE_POINTS, M_ENEMY_AWARDED_POINTS, M_PICKUP_POINTS, M_SLOWDOWN, M_FPS_POSITION, M_CREDITS_POSITION, M_P2_PROMPT, M_BOSS_HEALTH, M_ENEMY_HEALTH, M_SOUND_BUFFER, M_LOCK_ON_POINTS };
+ #include "stv/enhanced_options.h"
+ #include <bitset>
+@@ -818,5 +818,5 @@
+     if (id == M_CREDITS_POSITION) return terra_extend::position_names[i];
+     if (id == M_P2_PROMPT) return i ? "Off" : "Top right";
+-    if (id == M_BOSS_HEALTH || id == M_ENEMY_HEALTH) return i ? "On" : "Off";
++    if (id == M_BOSS_HEALTH || id == M_ENEMY_HEALTH || id == M_LOCK_ON_POINTS) return i ? "On" : "Off";
+     if (id == M_HITBOXES || id == M_ENEMY_BASE_POINTS || id == M_ENEMY_AWARDED_POINTS || id == M_PICKUP_POINTS) return i ? "On" : "Off";
+     if (id == M_HITBOX_STYLE) return terra_hitboxes::style_names[i];
+@@ -848,4 +848,5 @@
+     if (id == M_FPS_POSITION) return int(fps_position);
+     if (id == M_BOSS_HEALTH) return terra_point_display::health_enabled;
++    if (id == M_LOCK_ON_POINTS) return terra_point_display::lock_points_enabled;
+     if (id == M_ENEMY_HEALTH) return terra_point_display::enemy_health_enabled;
+     if (id == M_CREDITS_POSITION) return int(credits_position);
+@@ -905,4 +906,5 @@
+     if (id == M_FPS_POSITION) { set_fps_position(i); return; }
+     if (id == M_BOSS_HEALTH) { terra_point_display::choose(terra_point_display::health_key, i != 0); return; }
++    if (id == M_LOCK_ON_POINTS) { terra_point_display::choose(terra_point_display::lock_points_key, i != 0); return; }
+     if (id == M_ENEMY_HEALTH) { terra_point_display::choose(terra_point_display::enemy_health_key, i != 0); return; }
+     if (id == M_CREDITS_POSITION) { set_credits_position(i); return; }
+@@ -1038,4 +1040,5 @@
+     case M_FPS_POSITION: return fps_conflict() ? "FPS position (hidden)" : "FPS position";
+     case M_BOSS_HEALTH: return terra_point_display::health_label;
++    case M_LOCK_ON_POINTS: return terra_point_display::lock_points_label;
+     case M_ENEMY_HEALTH: return terra_point_display::enemy_health_label;
+     case M_CREDITS_POSITION: return "Credits position";
+@@ -1125,5 +1128,5 @@
+                  {M_HITBOX_STYLE, Control::Choice}, {M_ENEMY_BASE_POINTS, Control::Choice},
+                  {M_ENEMY_AWARDED_POINTS, Control::Choice}, {M_PICKUP_POINTS, Control::Choice},
+-                 {M_BOSS_HEALTH, Control::Choice}, {M_ENEMY_HEALTH, Control::Choice},
++                 {M_LOCK_ON_POINTS, Control::Choice}, {M_BOSS_HEALTH, Control::Choice}, {M_ENEMY_HEALTH, Control::Choice},
+                  {M_CREDITS_POSITION, Control::Choice}, {M_P2_PROMPT, Control::Choice}};
+     } else if (settings_page == M_SOUND) {
+@@ -1321,5 +1324,5 @@
+     case M_WINDOW_MODE: case M_LANGUAGE: case M_RANK: case M_RANK_UNITS: case M_RANK_LOCATION: case M_CRT: case M_PICTURE_SCALE: case M_VSYNC: case M_REFLEX: choose_adjacent(id, 1); break;
+     case M_OUBU: set_oubu(!roster::enabled); break;
+-    case M_NEXT_EXTEND: case M_FPS_POSITION: case M_CREDITS_POSITION: case M_P2_PROMPT: case M_BOSS_HEALTH: case M_ENEMY_HEALTH: case M_RENDERER: choose_adjacent(id, 1); break;
++    case M_NEXT_EXTEND: case M_FPS_POSITION: case M_CREDITS_POSITION: case M_P2_PROMPT: case M_BOSS_HEALTH: case M_ENEMY_HEALTH: case M_LOCK_ON_POINTS: case M_RENDERER: choose_adjacent(id, 1); break;
+     case M_HITBOXES: case M_HITBOX_STYLE: case M_ENEMY_BASE_POINTS: case M_ENEMY_AWARDED_POINTS: case M_PICKUP_POINTS:
+         choose(id, choice_at(id) + 1); break;
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -59,4 +59,5 @@
+ show_boss_health = false
+ show_enemy_health = false
++show_lock_on_points = false
+ ; VSync: off, on, adaptive. NVIDIA Reflex on supported Windows GPUs: off, on, boost.
+ vsync = off

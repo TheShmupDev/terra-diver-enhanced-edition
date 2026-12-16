@@ -21,13 +21,14 @@ struct LiveOffset {
 static std::array<LiveOffset, terra_boss::max_slots> live_offsets;
 static uint64_t observed_serial, observed_epoch;
 static uint32_t observed_tick;
-static bool base_enabled, awarded_enabled, pickup_enabled, health_enabled, enemy_health_enabled;
+static bool lock_points_enabled, base_enabled, awarded_enabled, pickup_enabled, health_enabled, enemy_health_enabled;
 
 static bool enabled() {
-    return base_enabled || awarded_enabled || pickup_enabled || health_enabled || enemy_health_enabled;
+    return lock_points_enabled || base_enabled || awarded_enabled || pickup_enabled || health_enabled || enemy_health_enabled;
 }
 
 static void load() {
+    lock_points_enabled = g_settings.flag("display", lock_points_key);
     health_enabled = g_settings.flag("display", health_key);
     enemy_health_enabled = g_settings.flag("display", enemy_health_key);
     base_enabled = g_settings.flag("display", base_key);
@@ -48,6 +49,19 @@ static void choose(const char* key, bool value) {
         return;
     }
     load();
+}
+
+static void draw_lock_point(terra_native_overlay::Raster& raster, int x, int y, int sx, int sy) {
+    // A hollow mint diamond sits inside the stock red/orange circular crosshair.
+    constexpr SDL_Color rim{21, 56, 46, 255}, mint{139, 255, 191, 255};
+    for (int dy = -4; dy <= 4; ++dy) {
+        for (int dx = -4; dx <= 4; ++dx) {
+            const int radius = std::abs(dx) + std::abs(dy);
+            if (radius < 2 || radius > 4) continue;
+            raster.rect((x + dx) * sx, (y + dy) * sy, (x + dx + 1) * sx, (y + dy + 1) * sy,
+                        radius == 3 ? mint : rim);
+        }
+    }
 }
 
 static int meter_width(terra_boss::Health health) {
@@ -122,6 +136,20 @@ static void draw(terra_native_overlay::Raster& raster, int width, int height, bo
         return project_point(world, camera, w, h, 16 * terra_collision::unit);
     };
 
+    if (lock_points_enabled) {
+        // The acquisition scans at JUET 0601B9F0 and Rev A 0601E530 visit the
+        // same 48 actors, including separate components of multipart enemies.
+        // Preview their targetable state independent of the player's web sweep.
+        for (unsigned slot = 0; slot < terra_collision::enemy_slots; ++slot) {
+            const uint32_t actor = collision_layout.enemy_pool + slot * terra_collision::actor_size;
+            if (!ld8(actor) || !ld8(actor + 2) || !(ld8(actor + 0x90) & 0x20)) continue;
+            const auto center = project(terra_collision::read_vec(actor + 0x34));
+            if (!center || !center->inside(w, h)) continue;
+            const int x = int(std::floor(center->x)), y = int(std::floor(center->y));
+            draw_lock_point(raster, x, y, width / w, height / h);
+        }
+    }
+    if (!(base_enabled || awarded_enabled || pickup_enabled || health_enabled || enemy_health_enabled)) return;
     uint32_t palette[16];
     if (!vdp2_rank_palette(false, palette)) return; // Same native numeral tiles and palette as Rank.
     auto rect = [&](int x, int y, int right, int bottom, unsigned ink, float pulse, float opacity, LabelKind kind) {

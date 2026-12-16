@@ -30,6 +30,7 @@ static std::string pause_label(MenuId id, int index) {
     case M_FPS_POSITION: return "FPS";
     case M_CREDITS_POSITION: return "Credits";
     case M_P2_PROMPT: return "P2 prompt";
+    case M_LOCK_ON_POINTS: return "Show Lock-On Points";
     case M_ENEMY_BASE_POINTS: return "Enemy points";
     case M_ENEMY_AWARDED_POINTS: return "Defeat points";
     case M_PICKUP_POINTS: return "Bomb points";
@@ -106,6 +107,7 @@ static std::string pause_hint(MenuId id) {
     case M_NEXT_EXTEND: return extend_conflict() ? "Hidden. Move rank to free this spot." : "Score needed for an extra life.";
     case M_FPS_POSITION: return fps_conflict() ? "Hidden. Another readout uses this spot." : "Game updates per second.";
     case M_HITBOXES: return "F10 toggles hitboxes and hurtboxes.";
+    case M_LOCK_ON_POINTS: return "Mark targets your web can lock on to.";
     case M_ENEMY_BASE_POINTS: return "Show each enemy's base value.";
     case M_ENEMY_AWARDED_POINTS: return "Show points where enemies fall.";
     case M_PICKUP_POINTS: return "Show points from bomb pickups.";
