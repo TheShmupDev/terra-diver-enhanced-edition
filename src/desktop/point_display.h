@@ -10,6 +10,8 @@
 #include <string_view>
 
 namespace terra_point_display {
+inline constexpr char lock_points_key[] = "show_lock_on_points";
+inline constexpr char lock_points_label[] = "Show Lock-On Points";
 inline constexpr char base_key[] = "show_enemy_base_points";
 inline constexpr char awarded_key[] = "show_enemy_awarded_points";
 inline constexpr char pickup_key[] = "show_pickup_points";

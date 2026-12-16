@@ -243,6 +243,8 @@ void Wizard::hud_page() {
             save_preference("display", terra_hitboxes::style_key, terra_hitboxes::style_values[style]);
     }
     using namespace terra_point_display;
+    overlay(tr(lock_points_label, "ロックオンポイントを表示"), lock_points_key,
+            tr("Mark targets your web can lock on to.", "ウェブでロックオンできる対象に印を表示します。"));
     overlay(tr(base_label, "敵の基本点"), base_key,
             tr("Show the enemy’s base point value above it during play.", "プレイ中に敵の上へ基本点を表示します。"));
     overlay(tr(awarded_label, "撃破時の獲得点"), awarded_key,
