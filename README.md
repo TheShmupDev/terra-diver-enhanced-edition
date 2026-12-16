@@ -74,6 +74,7 @@ Raizing programmer Yuichi Toyama regretted the Arcade scoring bug. Fixed is this
 - **FPS counter.** In **HUD**, choose a position to see gameplay updates per second inside the picture, independent of display refresh. Off by default.
 - **HUD positions.** Rank, Next Extend and FPS can use Bottom center when it’s free. Credits starts there; move or hide it to free the spot. Turning P2 prompt Off frees Top right when it isn’t needed for Player 2.
 - **Point Display.** In **HUD → Point Display**, show supported enemies’ base points, points earned on defeat, or how many points a bomb is worth right now. Living enemy points are steel blue and stay apart where there’s room. Defeat points are teal and briefly brighten before fading; a verified multiplier can appear in text, for example `+5k (×1/2)`. Bomb points are lime green. Point labels use exact k notation starting at 500, for example `0.5k`. An enemy defeated just off-screen can show its award at the edge of the playfield. The three options are off by default; zero and unknown values are hidden.
+- **Show Lock-On Points.** Optional mint diamonds mark targets you can lock onto in Arcade and Saturn, including individual boss parts. The original radar shows acquired locks.
 
 - **Next Extend.** In **HUD → Next Extend**, choose a position that Rank isn't using. **EXT** shows the total score needed for your next extra life, not the points left. It is off by default.
 
