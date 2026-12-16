@@ -35,6 +35,9 @@ class TerraBody(ShipBody):
                     "c.r[0] = (uint32_t)(int16_t)read_pad_packet(c.r[0], c.r[14] >> 3); }")
         original = super()._stmt(ins)
         if self.img.base == 0x06004000:
+            if ins.pc == 0x0606220E:
+                # Before the game programs the SCU channel for a sprite upload.
+                return "terra_timing::wait_for_sprite_dma(c); " + original
             # Rev A's extra-bomb pickup has separate normal and Special modes.
             # Keep the original task, SFX, award and HUD paths in both modes.
             if ins.pc == 0x06017C92:
@@ -212,7 +215,7 @@ def generate_native(game, destination):
           patch.object(emit, "Body", TerraBody),
           patch.object(emit, "fname", function_name)):
         generate(build.specs(game), str(destination), per_file=INSTRUCTIONS_PER_FILE, title=game.name,
-                 hooks={"SOQ": (0x06007834, 0x060091AC, 0x06037664, 0x0603A15C)},
+                 hooks={"SOQ": (0x06007834, 0x060091AC, 0x06037664, 0x0603A15C, 0x0603B2CA)},
                  callable_entries={module.name for module in game.modules if module.callable_entry})
         (Path(destination) / "sh2-issue-table.inc").write_bytes(decode_table())
         for header in Path(destination).glob("p_*_funcs.h"):

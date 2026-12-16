@@ -92,11 +92,15 @@ static bool ensure_english_font() {
     return have_english_font;
 }
 
-static void english_briefing_font(SH2Context& cpu, uint32_t) {
+static void restore_english_font(SH2Context&, uint32_t) {
+    if (ensure_english_font())
+        std::copy(english_font.begin(), english_font.end(), g_vdp2_vram + english_font_base);
+}
+
+static void english_briefing_font(SH2Context& cpu, uint32_t pc) {
     // Selector 1 is the stage boss announcement. Its radar picture starts
     // immediately after the font and is still streamed by the original script.
-    if (ld16(cpu.r[14] + 0x70) == 1 && ensure_english_font())
-        std::copy(english_font.begin(), english_font.end(), g_vdp2_vram + english_font_base);
+    if (ld16(cpu.r[14] + 0x70) == 1) restore_english_font(cpu, pc);
 }
 
 static void english_title_choice(SH2Context&, uint32_t) {
@@ -241,6 +245,9 @@ static void load_game_language(const Settings& settings) {
     if (terra_language::active == terra_language::Full) sh2_hook_add(0x060091ac, english_title_choice);
     sh2_hook_add(0x06037664, english_briefing_font);
     sh2_hook_add(0x0603a15c, english_city_caption);
+    // Continue loads another alphabet. All three English Stage 6 results
+    // pass this script selector before the first glyph is drawn.
+    sh2_hook_add(0x0603b2ca, restore_english_font);
 #endif
 }
 
