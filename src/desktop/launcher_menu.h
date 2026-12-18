@@ -8,14 +8,35 @@
 namespace terra_launcher {
 using Texture = std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
 
-inline Texture load_logo(SDL_Renderer* renderer) {
-    auto* surface = SDL_LoadBMP_IO(SDL_IOFromConstMem(terra_logo_bmp, sizeof(terra_logo_bmp)), true);
+struct Logo {
+    Texture standard, high_density;
+
+    SDL_Texture* get() const {
+        // Read the current scale each frame so moving between monitors works.
+        if (!standard || (high_density && ImGui::GetIO().DisplayFramebufferScale.y >= 1.5f))
+            return high_density.get();
+        return standard.get();
+    }
+
+    void reset() {
+        standard.reset();
+        high_density.reset();
+    }
+};
+
+template<size_t N>
+inline Texture logo_texture(SDL_Renderer* renderer, const unsigned char (&bytes)[N]) {
+    auto* surface = SDL_LoadBMP_IO(SDL_IOFromConstMem(bytes, N), true);
     Texture logo(nullptr, SDL_DestroyTexture);
     if (surface) {
         logo.reset(SDL_CreateTextureFromSurface(renderer, surface));
         SDL_DestroySurface(surface);
     }
     return logo;
+}
+
+inline Logo load_logo(SDL_Renderer* renderer) {
+    return {logo_texture(renderer, terra_logo_1x), logo_texture(renderer, terra_logo_2x)};
 }
 
 inline void radar(ImDrawList* draw, ImVec2 center, float radius) {

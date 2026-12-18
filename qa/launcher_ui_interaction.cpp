@@ -213,6 +213,17 @@ int main(int argc,char** argv) {
     };
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
     {
+        const auto saved=io.DisplayFramebufferScale;
+        io.DisplayFramebufferScale={1,1};
+        auto* normal=logo.get();
+        io.DisplayFramebufferScale={2,2};
+        auto* retina=logo.get();
+        io.DisplayFramebufferScale={1,1};
+        req(normal && retina && retina->w==2*normal->w && retina->h==2*normal->h && logo.get()==normal,
+            "Launcher logo follows the display scale in both directions");
+        io.DisplayFramebufferScale=saved;
+    }
+    {
         namespace fs = setup::fs;
         auto root = path / "controls-reassign";
         fs::create_directories(root);
