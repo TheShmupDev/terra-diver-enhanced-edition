@@ -228,7 +228,11 @@ def verify(saturn, cue, arcade, cartridge, root):
             check_region(png, (14, 31, 344, 56), 'b1083afd3e4cc82f', (248, 248, 248))
             check_region(png, (190, 56, 335, 81), '504ce3f62b12789a', (248, 0, 0))
             check_region(png, (125, 91, 342, 112), '24a002d1cea56724', (248, 248, 248))
+    # The reference shows "Arcade normal" after one press to the right.
+    # Start on level 4 regardless of the default for a fresh profile.
+    settings.write_text('[game]\nlanguage = english\nsaturn_difficulty = 4\n', encoding='utf-8')
     check_options(saturn, cue, settings, root / 'saturn-options')
+    settings.write_text('[game]\nlanguage = english\n', encoding='utf-8')
     # Loading a gameplay slot on a fresh process skips the title font upload.
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
             '--settings', str(settings), '--save', str(root / 'slot-profile')]
