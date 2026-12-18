@@ -98,9 +98,12 @@ static void restore_english_font(SH2Context&, uint32_t) {
 }
 
 static void english_briefing_font(SH2Context& cpu, uint32_t pc) {
-    // Selector 1 is the stage boss announcement. Its radar picture starts
-    // immediately after the font and is still streamed by the original script.
-    if (ld16(cpu.r[14] + 0x70) == 1) restore_english_font(cpu, pc);
+    // Continue replaces the font even after the boss announcement (1).
+    // Stage 6 also sends Zodian's two outcomes (2/3) and the Gambiter 2
+    // warning (4) through this selector, before the mission result.
+    const auto message = ld16(cpu.r[14] + 0x70);
+    if (message == 1 || (message >= 2 && message <= 4 && ld32(0x06090118) == 6))
+        restore_english_font(cpu, pc);
 }
 
 static void english_title_choice(SH2Context&, uint32_t) {
