@@ -38,6 +38,15 @@ python3 tools/package_testers.py archive dist/Release
 
 ## Check
 
+Before promoting a private build, run the menu and text checks on macOS or Linux. Use Python with Pillow, the last known-good Saturn executable, both candidate executables and your own imported game files. Keep the disc and cartridge on the private test machine.
+
+```sh
+cmake --build build/setup --target terra_check_launcher_layout terra_check_launcher_ui
+python3 qa/menu_preflight.py build/setup "$PREVIOUS_SATURN" "$SATURN" "$CUE" "$ARCADE" "$CARTRIDGE"
+```
+
+This checks visible content on all ten launcher tabs in both languages at nine window sizes, compares three title cycles with the previous release, and tests Options, Continue, older saves, language changes and Practise retries. A failed comparison exits with an error. The public publishing workflow checks package integrity separately.
+
 Start with a fresh profile. Confirm setup is idle until you choose local files, then import the two Arcade ZIPs and the Saturn folder. Check that each pilot selector cycles through three ships. Import the optional PS1 disc, then choose **Enable Ōbu** in **Esc → Game settings** and select the fourth pilot. Reopen the game and check that the setting persists. The other editions should now also offer the fourth pilot.
 
 ## Launcher upgrades

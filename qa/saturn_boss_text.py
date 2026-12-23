@@ -19,8 +19,8 @@ CASES = [
 ]
 
 
-def check(engine, cue, stage, language, work):
-    start, result, stale, picture = CASES[stage - 1]
+def route(engine, cue, stage, language, work):
+    start, result, stale, _ = CASES[stage - 1]
     settings = work / 'settings.ini'
     settings.write_text('[display]\ncrt_filter=off\nearly_sprites=false\n'
                         f'[game]\nlanguage={language}\nsaturn_difficulty=5\n'
@@ -39,8 +39,15 @@ def check(engine, cue, stage, language, work):
             '--settings', settings, '--clock', '1997-01-28T11:59:48.329069778',
             '--practise', f'{stage} 14 5 7 10 boss continue 1', '--input', '@' + str(tape),
             '--cheat', 'SOQ:060C55AE=07', '--cheat', 'SOQ:060C5572=05',
-            '--write', ','.join(lives), '--out', work, '--vblanks', str(result+1),
-            '--dump', ','.join(map(str, expected)), '--shot', str(result)]
+            '--write', ','.join(lives)]
+    return args, expected
+
+
+def check(engine, cue, stage, language, work):
+    args, expected = route(engine, cue, stage, language, work)
+    _, result, _, picture = CASES[stage - 1]
+    args += ['--out', work, '--vblanks', str(result+1),
+             '--dump', ','.join(map(str, expected)), '--shot', str(result)]
     env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
     subprocess.run(args, cwd=work, env=env, check=True, timeout=360)
     for field, wanted in expected.items():

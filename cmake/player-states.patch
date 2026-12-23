@@ -566,9 +566,9 @@
  }
 
 +void player_state::host_restored() {
-+#ifdef TERRA_STV
-+    stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
-+#endif
++    // A slot carries its current script and glyphs. Apply the boot language
++    // at the next safe transition, including after repeated slot loads.
++    restore_slot_language();
 +    g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
 +    if (g_audio) SDL_ClearAudioStream(g_audio);
 +    rank_history = {};

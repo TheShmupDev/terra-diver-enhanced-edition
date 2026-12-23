@@ -107,7 +107,13 @@ def verify(args):
         spans = [(times[i][0], times[i + 2][0] + 1) for i in range(0, len(times), 3)]
         changed = [f for f in fields if shots["before"][f][1] != shots["after"][f][1]]
         assert all(any(a <= f <= b for a, b in spans) for f in changed), (lang, changed, spans)
-        if lang == "japanese":
+        if args.reference_release:
+            # A known-good build already contains the attract-mode fix.
+            assert not changed, (lang, changed)
+            for a, b in spans:
+                samples = [shots["after"][f][0] for f in fields if a <= f <= b]
+                assert samples and max(samples) < .05, (lang, a, b, samples)
+        elif lang == "japanese":
             assert not changed, (lang, changed)
         else:
             for a, b in spans:
@@ -123,5 +129,7 @@ if __name__ == "__main__":
     for name in ("before", "after", "cue", "out"):
         p.add_argument(name, type=lambda value: Path(value).resolve())
     p.add_argument("--loops", type=int, choices=(2, 3), default=3)
+    p.add_argument("--reference-release", action="store_true",
+                   help="Compare against a known-good release instead of the original broken build")
     p.add_argument("--timeout", type=int, default=150)
     verify(p.parse_args())

@@ -9,6 +9,7 @@ from PIL import Image
 
 from option_persistence import game as cabinet_route, saturn as options_route
 from stv_accuracy import agent, CLOCK
+from saturn_slot_text import verify as check_saturn_slots
 
 
 def check_region(png, rect, expected, colour=None):
@@ -228,7 +229,11 @@ def verify(saturn, cue, arcade, cartridge, root):
             check_region(png, (14, 31, 344, 56), 'b1083afd3e4cc82f', (248, 248, 248))
             check_region(png, (190, 56, 335, 81), '504ce3f62b12789a', (248, 0, 0))
             check_region(png, (125, 91, 342, 112), '24a002d1cea56724', (248, 248, 248))
+    # The reference shows "Arcade normal" after one press to the right.
+    # Start on level 4 regardless of the default for a fresh profile.
+    settings.write_text('[game]\nlanguage = english\nsaturn_difficulty = 4\n', encoding='utf-8')
     check_options(saturn, cue, settings, root / 'saturn-options')
+    settings.write_text('[game]\nlanguage = english\n', encoding='utf-8')
     # Loading a gameplay slot on a fresh process skips the title font upload.
     args = ['--cue', str(cue), '--fast-drive', '--headless', '--clock', CLOCK,
             '--settings', str(settings), '--save', str(root / 'slot-profile')]
@@ -244,6 +249,7 @@ def verify(saturn, cue, arcade, cartridge, root):
         game.frame().save_png(cold / 'boss.png')
         check_region(cold / 'boss.png', (10, 31, 145, 59), 'e52705e7a555aeda', (248, 248, 248))
     print('English Options, title return, boss lettering and cold save reload passed.')
+    check_saturn_slots(saturn, cue, root / 'slot-language')
     check_arcade(arcade, cartridge, arcade_inputs, root)
 
 
