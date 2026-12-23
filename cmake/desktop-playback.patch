@@ -81,8 +81,8 @@
  }
  
 @@ -1515,7 +1544,7 @@
-     stv_language_pending = ld32(stv_language) != unsigned(terra_language::uses_export_script());
- #endif
+     // at the next safe transition, including after repeated slot loads.
+     restore_slot_language();
      g_base = Clock::now() - std::chrono::nanoseconds(sat_now());
 -    if (g_audio) SDL_ClearAudioStream(g_audio);
 +    audio_reset();

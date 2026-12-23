@@ -9,6 +9,7 @@ from PIL import Image
 
 from option_persistence import game as cabinet_route, saturn as options_route
 from stv_accuracy import agent, CLOCK
+from saturn_slot_text import verify as check_saturn_slots
 
 
 def check_region(png, rect, expected, colour=None):
@@ -248,6 +249,7 @@ def verify(saturn, cue, arcade, cartridge, root):
         game.frame().save_png(cold / 'boss.png')
         check_region(cold / 'boss.png', (10, 31, 145, 59), 'e52705e7a555aeda', (248, 248, 248))
     print('English Options, title return, boss lettering and cold save reload passed.')
+    check_saturn_slots(saturn, cue, root / 'slot-language')
     check_arcade(arcade, cartridge, arcade_inputs, root)
 
 

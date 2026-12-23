@@ -7,7 +7,7 @@ import tempfile
 import zlib
 
 
-def check(engine, cue, language, work):
+def route(engine, cue, language, work):
     settings = work / 'settings.ini'
     settings.write_text('[display]\ncrt_filter=off\nearly_sprites=false\n'
                         f'[game]\nlanguage={language}\nsaturn_difficulty=5\n'
@@ -31,8 +31,14 @@ def check(engine, cue, language, work):
             '--settings', settings, '--clock', '1997-01-28T11:59:48.329069778',
             '--practise', '6 14 5 7 10 boss continue 1', '--input', '@' + str(tape),
             '--cheat', 'SOQ:060C55AE=07', '--cheat', 'SOQ:060C5572=05',
-            '--write', ','.join(lives), '--out', work, '--vblanks', '11957',
-            '--dump', ','.join(map(str, expected))]
+            '--write', ','.join(lives)]
+    return args, expected
+
+
+def check(engine, cue, language, work):
+    args, expected = route(engine, cue, language, work)
+    args += ['--out', work, '--vblanks', '11957',
+             '--dump', ','.join(map(str, expected))]
     env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
     subprocess.run(args, cwd=work, env=env, check=True, timeout=480)
     for field, wanted in expected.items():

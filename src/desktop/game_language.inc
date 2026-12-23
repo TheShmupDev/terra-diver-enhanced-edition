@@ -8,21 +8,22 @@
 #include <cstring>
 #include <iterator>
 #include <string_view>
+
+static bool language_pending;
 #ifdef TERRA_STV
 #include "stv/board.h"
 // A slot contains the cartridge's script cursor, font bank and language.
 // Finish any message already in progress before selecting another alphabet.
-static constexpr uint32_t stv_language = 0x0608dbc0;
-static bool stv_language_pending;
+static constexpr uint32_t script_language = 0x0608dbc0;
 
 static void stv_scene_language(SH2Context&, uint32_t) {
-    if (!stv_language_pending) return;
-    st32(stv_language, terra_language::uses_export_script());
-    stv_language_pending = false;
+    if (!language_pending) return;
+    st32(script_language, terra_language::uses_export_script());
+    language_pending = false;
 }
 
 static void stv_briefing_language(SH2Context& cpu, uint32_t pc) {
-    if (!stv_language_pending) return;
+    if (!language_pending) return;
     // Stage overlays share the export alphabet. Each overlay selects its own
     // Japanese graphics through the cartridge's usual font loader, 0601147C.
     constexpr unsigned japanese_fonts[] = {0x2b, 0x33, 0x37, 0x2f, 0x3b, 0x3f};
@@ -44,9 +45,46 @@ static void stv_briefing_language(SH2Context& cpu, uint32_t pc) {
     stv_scene_language(cpu, pc);
 }
 #else
+static constexpr uint32_t script_language = 0x06090138;
+
+template <size_t N>
+static bool read_lettering(const char* path, std::array<uint8_t, N>& data, uint32_t expected) {
+    uint32_t fad, size;
+    if (!cdrom_find(path, &fad, &size) || size != N) return false;
+    uint8_t sector[2352];
+    for (size_t at = 0; at < size; at += 2048) {
+        if (!cdrom_read(fad + at / 2048, sector)) return false;
+        std::copy_n(sector + 16, std::min<size_t>(2048, size - at), data.begin() + at);
+    }
+    return sh2_crc32(data.data(), size) == expected;
+}
+
+// Rev A keeps the packed alphabet in low work RAM. The stage loader reads
+// this bank again, even when the decoded letters in VRAM are still correct.
+static std::array<uint8_t, 0x4374> packed_english;
+static bool load_packed_english() {
+    static bool ready;
+    if (!ready) ready = read_lettering("SS_A_BET.BIN", packed_english, 0x0f54a478);
+    return ready;
+}
+
+static void saturn_scene_language(SH2Context&, uint32_t) {
+    if (!language_pending) return;
+    // The current stage owns the script, character map and the overlapping
+    // Japanese graphics. Only replace them when the game starts a new scene.
+    const bool english = terra_language::uses_export_script();
+    if (english && (!load_packed_english() ||
+                    !sh2_mem_write(0x002f8c00, packed_english.data(), packed_english.size()))) {
+        sat_note("Could not read the English alphabet. Keeping the saved language.");
+        return;
+    }
+    st32(script_language, english);
+    language_pending = false;
+}
+
 // Rev A loads the export alphabet during the title sequence. Options and
 // stage graphics reuse the same character bank before English text is drawn.
-static constexpr unsigned english_font_base = 0x78000;
+static constexpr unsigned font_base = 0x78000;
 static std::array<uint8_t, 0x5800> english_font;
 static bool have_english_font;
 
@@ -56,21 +94,15 @@ static bool have_english_font;
 static bool ensure_english_font() {
     if (have_english_font) return true;
     constexpr uint32_t expected = 0x478c5bd2;
-    const auto* resident = g_vdp2_vram + english_font_base;
+    const auto* resident = g_vdp2_vram + font_base;
     if (sh2_crc32(resident, english_font.size()) == expected) {
         std::copy_n(resident, english_font.size(), english_font.begin());
         have_english_font = true;
         return true;
     }
 
-    uint32_t fad, size;
-    std::array<uint8_t, 4 * 2048> packed;
-    if (!cdrom_find("SS_A_BET.BIN", &fad, &size) || size < packed.size()) return false;
-    uint8_t sector[2352];
-    for (size_t at = 0; at < packed.size(); at += 2048) {
-        if (!cdrom_read(fad + at / 2048, sector)) return false;
-        std::copy_n(sector + 16, 2048, packed.begin() + at);
-    }
+    if (!load_packed_english()) return false;
+    const auto& packed = packed_english;
     size_t at = 12, out = 0; // Skip the file's six-word header.
     while (out < english_font.size() && at < packed.size()) {
         const unsigned command = packed[at++];
@@ -92,18 +124,55 @@ static bool ensure_english_font() {
     return have_english_font;
 }
 
-static void restore_english_font(SH2Context&, uint32_t) {
-    if (ensure_english_font())
-        std::copy(english_font.begin(), english_font.end(), g_vdp2_vram + english_font_base);
+static void restore_english_font() {
+    if (ld32(script_language) && ensure_english_font())
+        std::copy(english_font.begin(), english_font.end(), g_vdp2_vram + font_base);
 }
 
-static void english_briefing_font(SH2Context& cpu, uint32_t pc) {
+// Older slots can be past the script hook, with the English tile map still
+// visible but Continue's graphics in the shared bank. Only repair an active
+// letter. Between messages the same memory belongs to the stage.
+static void restore_slot_lettering() {
+    if (!ld32(script_language)) return;
+    const auto map = ld32(0x0608ffe0);
+    constexpr unsigned stride = 64, width = 352 / 8, height = 224 / 8;
+    if (map < 0x25e00000 || map > 0x25e00000 + font_base - 2 * stride * height) return;
+    for (unsigned row = 0; row + 2 < height; ++row) {
+        for (unsigned col = 0; col < width; ++col) {
+            // Both ink colours share the same three tile rows, 64 tiles apart.
+            const auto at = map + 2 * (row * stride + col);
+            const auto tile = ld16(at);
+            const auto glyph = tile & 0xefff;
+            if (glyph > 0xec00 && glyph + 2 * stride < 0xeec0 &&
+                ld16(at + 2 * stride) == tile + stride && ld16(at + 4 * stride) == tile + 2 * stride) {
+                restore_english_font();
+                return;
+            }
+        }
+    }
+}
+
+static void saturn_briefing_font(SH2Context& cpu, uint32_t) {
     // Continue replaces the font even after the boss announcement (1).
     // Stage 6 also sends Zodian's two outcomes (2/3) and the Gambiter 2
     // warning (4) through this selector, before the mission result.
     const auto message = ld16(cpu.r[14] + 0x70);
-    if (message == 1 || (message >= 2 && message <= 4 && ld32(0x06090118) == 6))
-        restore_english_font(cpu, pc);
+    const auto mission = ld32(0x06090118);
+    if (message == 1 || (message >= 2 && message <= 4 && mission == 6))
+        restore_english_font();
+
+    // Only Stage 1 preloads the Japanese intro at pilot selection. Starting
+    // Practise from a slot skips that screen and can leave another alphabet.
+    if (message == 0 && mission == 1 && !ld32(script_language)) {
+        constexpr uint32_t expected = 0x930ba91b;
+        auto* resident = g_vdp2_vram + font_base;
+        static std::array<uint8_t, 0x5d40> intro;
+        if (sh2_crc32(resident, intro.size()) == expected) return;
+        if (read_lettering("STG_B/ST1MAE.CGB", intro, expected))
+            std::copy(intro.begin(), intro.end(), resident);
+        else
+            sat_note("Could not read the Stage 1 Japanese briefing from the Saturn disc.");
+    }
 }
 
 static void english_title_choice(SH2Context&, uint32_t) {
@@ -132,7 +201,7 @@ static void english_title_choice(SH2Context&, uint32_t) {
             for (int y = 0; y < 3; ++y) {
                 const uint32_t at = map + 2 * ((44 + y) * 64 + x);
                 const auto source = 0x4000 + (y * stride + first_tile[ch - 'A']) * tile_bytes;
-                std::copy_n(english_font.data() + source, width(ch) * tile_bytes, g_vdp2_vram + english_font_base + source);
+                std::copy_n(english_font.data() + source, width(ch) * tile_bytes, g_vdp2_vram + font_base + source);
                 for (int column = 0; column < width(ch); ++column)
                     st16(at + 2 * column, glyph + 64 * y + column);
             }
@@ -142,6 +211,7 @@ static void english_title_choice(SH2Context&, uint32_t) {
 }
 
 static void english_city_caption(SH2Context& cpu, uint32_t) {
+    if (!ld32(script_language)) return;
     // Rev A points the first city's caption into STG_E even after STG_B
     // replaces that overlay. Other stages contain their own location scripts.
     const SH2Module* stage = nullptr;
@@ -170,6 +240,13 @@ static void english_city_caption(SH2Context& cpu, uint32_t) {
     }
 }
 #endif
+
+static void restore_slot_language() {
+    language_pending = ld32(script_language) != unsigned(terra_language::uses_export_script());
+#ifndef TERRA_STV
+    restore_slot_lettering();
+#endif
+}
 
 // Keep the saved boot preference separate from the language forced by a replay.
 static terra_language::Mode boot_language;
@@ -210,6 +287,7 @@ static void load_game_language(const Settings& settings) {
             throw std::runtime_error("Practise setup unavailable. Check the ship and bomb scoring settings.");
     }
     if (mode == Mode::Record) tape.four_ships = roster::enabled;
+    language_pending = false;
     boot_language = terra_language::from_setting(settings.get("game", "language"));
     terra_language::active = boot_language;
     if (mode == Mode::Record) tape.english = terra_language::uses_export_script();
@@ -243,14 +321,17 @@ static void load_game_language(const Settings& settings) {
 #else
     if (mode == Mode::Record) tape.rules = mask;
     saturn_loading::enabled = settings.flag("game", "saturn_fast_loading");
-    if (!terra_language::uses_export_script()) return;
-    sh2_hook_set(0x06007834, 3, 1);
+    if (terra_language::uses_export_script()) sh2_hook_set(0x06007834, 3, 1);
+    sh2_hook_add(0x06007aa0, saturn_scene_language); // Front-end scene dispatch.
+    sh2_hook_add(0x060141ea, saturn_scene_language); // Stage load, including Practise.
+    // A Japanese boot can resume an English stage and vice versa. The text
+    // hooks follow the running script until the stage is finished.
     if (terra_language::active == terra_language::Full) sh2_hook_add(0x060091ac, english_title_choice);
-    sh2_hook_add(0x06037664, english_briefing_font);
+    sh2_hook_add(0x06037664, saturn_briefing_font);
     sh2_hook_add(0x0603a15c, english_city_caption);
     // Continue replaces the alphabet. Restore it when the English result
     // script reads the mission number, before it branches by stage and outcome.
-    sh2_hook_add(0x0603b1f0, restore_english_font);
+    sh2_hook_add(0x0603b1f0, [](SH2Context&, uint32_t) { restore_english_font(); });
 #endif
 }
 
