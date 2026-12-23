@@ -4,7 +4,7 @@
 #include <SDL3/SDL.h>
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
-#include "imgui_impl_sdlrenderer3.h"
+#include "menu_renderer.h"
 #include "inter_regular.h"
 #include <algorithm>
 #include <cmath>
@@ -268,7 +268,7 @@ int terra_media_library(const std::filesystem::path& folder) {
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer, 16, 23, 28, 255);
         SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+        terra_menu::render(renderer);
         SDL_RenderPresent(renderer);
         SDL_Delay(10);
     }

@@ -16,7 +16,7 @@
 #include "../setup/oubu_glyph.h"
 #include "release_version.h"
 #include "imgui_impl_sdl3.h"
-#include "imgui_impl_sdlrenderer3.h"
+#include "../src/desktop/menu_renderer.h"
 #include "imgui_internal.h"
 #include <iostream>
 #include <fstream>
@@ -167,6 +167,8 @@ int main(int argc,char** argv) {
     e.motion.x=110*scale; e.motion.y=60*scale;
     if (!SDL_ConvertEventToRenderCoordinates(renderer,&e) || e.motion.x!=110 || e.motion.y!=60)
         return 5;
+    // A high-density Mac window starts with an unscaled renderer.
+    SDL_SetRenderScale(renderer,1.f,1.f);
     ImGui::CreateContext();
     auto& io=ImGui::GetIO(); io.IniFilename=nullptr;
     ImFontConfig font; font.FontDataOwnedByAtlas=false;
@@ -209,7 +211,7 @@ int main(int argc,char** argv) {
         }
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer,20,27,32,255);SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),renderer);
+        terra_menu::render(renderer);
     };
     auto req=[&](bool ok,const char* why){if(!ok) throw std::runtime_error(why);};
     {
@@ -652,6 +654,26 @@ int main(int argc,char** argv) {
                 auto* panel=content_window();
                 req(view.page==page && panel && panel->Size.y>0 && panel->ScrollMax.x==0,
                     "Each tab fits the available width");
+                // Check the rendered panel, not just the ImGui layout. A missing
+                // scale can leave all the controls clickable on a blank page.
+                // On Play, sample the actual click target below the midpoint.
+                // At 2x, the broken renderer draws nothing there.
+                const auto& rect = page==Page::Ready
+                    ? boxes.at(byname.at(jp ? "プレイ（アーケード版）" : "Play (Arcade)").front())
+                    : panel->InnerRect;
+                SDL_Rect region{int(rect.Min.x*scale), int(rect.Min.y*scale),
+                                int(rect.GetWidth()*scale), int(rect.GetHeight()*scale)};
+                auto* content=SDL_RenderReadPixels(renderer,&region);
+                req(content!=nullptr,"Read visible tab content");
+                int bright=0;
+                for (int y=0; y<content->h && bright<50; ++y)
+                    for (int x=0; x<content->w; ++x) {
+                        Uint8 r,g,b,a;
+                        if (SDL_ReadSurfacePixel(content,x,y,&r,&g,&b,&a) && r>150 && g>150)
+                            ++bright;
+                    }
+                SDL_DestroySurface(content);
+                req(bright>=50,"Visible text inside the Play button and each tab panel");
                 if (ww/scale >= launcher_layout::preferred_width)
                     req(target(jp?"プレイ":"Play",0).y==target(jp?"ファイル":"Files",0).y,
                         "All ten tabs share one row at the preferred width");
