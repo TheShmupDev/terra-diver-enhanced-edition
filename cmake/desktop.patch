@@ -1344,15 +1344,23 @@
  }
 --- a/launcher.cpp
 +++ b/launcher.cpp
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  // go there and it closes, for a check without a display.
  #include "host.h"
  #include "host_sdl.h"
 +#include "window_mode.h"
++#include "menu_renderer.h"
  #include "video.h"
  #include "imgui.h"
  #include "imgui_impl_sdl3.h"
-@@ -315,16 +316,13 @@
+@@ -148,5 +150,5 @@
+             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+             SDL_RenderClear(ren);
+-            ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
++            terra_menu::render(ren);
+             if (want_picture_) save_picture(ren, cfg_.out + "/launcher.png");
+             want_picture_ = false;
+@@ -315,16 +317,13 @@
 
      void display_and_sound() {
          ImGui::SeparatorText("Display and sound");

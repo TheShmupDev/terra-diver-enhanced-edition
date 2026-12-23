@@ -8,7 +8,7 @@
 #include "../src/desktop/edition_font.h"
 #include "wizard_widgets.h"
 #include "imgui_impl_sdl3.h"
-#include "imgui_impl_sdlrenderer3.h"
+#include "../src/desktop/menu_renderer.h"
 #include <SDL3/SDL_main.h>
 #include <stdexcept>
 #ifndef _WIN32
@@ -163,7 +163,7 @@ int main(int argc, char **argv) {
                 ImGui::Render();
                 SDL_SetRenderDrawColor(renderer, 20, 27, 32, 255);
                 SDL_RenderClear(renderer);
-                ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+                terra_menu::render(renderer);
                 SDL_RenderPresent(renderer);
                 SDL_Delay(10);
             }

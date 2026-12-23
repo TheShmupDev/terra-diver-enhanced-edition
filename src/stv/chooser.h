@@ -10,7 +10,7 @@
 #include "imgui.h"
 #include "../desktop/launcher_menu.h"
 #include "imgui_impl_sdl3.h"
-#include "imgui_impl_sdlrenderer3.h"
+#include "../desktop/menu_renderer.h"
 #include "inter_regular.h"
 #include "../desktop/app_identity.h"
 #include "../desktop/game_focus.h"
@@ -119,7 +119,7 @@ inline int choose(const std::vector<Edition>& editions, std::string_view& select
         ImGui::Render();
         SDL_SetRenderDrawColor(renderer, 16, 23, 28, 255);
         SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+        terra_menu::render(renderer);
         SDL_RenderPresent(renderer);
         SDL_Delay(8);
     }

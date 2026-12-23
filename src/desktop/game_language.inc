@@ -248,9 +248,9 @@ static void load_game_language(const Settings& settings) {
     if (terra_language::active == terra_language::Full) sh2_hook_add(0x060091ac, english_title_choice);
     sh2_hook_add(0x06037664, english_briefing_font);
     sh2_hook_add(0x0603a15c, english_city_caption);
-    // Continue loads another alphabet. All three English Stage 6 results
-    // pass this script selector before the first glyph is drawn.
-    sh2_hook_add(0x0603b2ca, restore_english_font);
+    // Continue replaces the alphabet. Restore it when the English result
+    // script reads the mission number, before it branches by stage and outcome.
+    sh2_hook_add(0x0603b1f0, restore_english_font);
 #endif
 }
 
