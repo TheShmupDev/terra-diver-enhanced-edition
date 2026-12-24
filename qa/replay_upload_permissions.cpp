@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
         const auto has=[&](std::string value) { return std::find(curl_args.begin(),curl_args.end(),value)!=curl_args.end(); };
         if (created.id!=native_id || created.code!="ABCD2345" || created.name!="First Native" || fs::exists(native/"settings.ini") ||
             !has(std::string(setup::replay_server)+"/api/pilot/device/create") || has(std::string(setup::replay_server)+"/api/pilot/device/start") ||
-            !has("@"+(native/"pilot-devices/ABCD2345/authorization").u8string()) || !has("{\"name\":\"First Native\"}"))
+            !has("@"+(native/"pilot-devices"/"ABCD2345"/"authorization").u8string()) || !has("{\"name\":\"First Native\"}"))
             throw std::runtime_error("Retry did not preserve the original grant or the native request contract");
         for (const auto& arg : curl_args) if (arg.find(std::string(64,'c'))!=arg.npos || arg.find("Origin:")!=arg.npos)
             throw std::runtime_error("Native request leaked a secret or looked like browser traffic");
