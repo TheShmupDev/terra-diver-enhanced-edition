@@ -144,8 +144,13 @@ static void poll_request() {
 static void request(Board& board) {
     if (process || SDL_GetTicks() < board.retry_at) return;
 #ifdef _WIN32
-    const char* root = SDL_getenv("SystemRoot");
-    const std::string curl = root ? std::string(root) + "/System32/curl.exe" : "";
+    std::string curl;
+    try { curl = setup::system_curl(); }
+    catch (const std::runtime_error&) {
+        board.offline = true;
+        board.retry_at = SDL_GetTicks() + 15000;
+        return;
+    }
 #else
     const std::string curl = "/usr/bin/curl";
 #endif
