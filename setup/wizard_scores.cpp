@@ -368,11 +368,11 @@ void Wizard::poll_scores() {
         ++found;
         const auto points = terra_replay::reported_score(file);
         const auto name = it->path().filename().string();
-        const bool on_exit = name.size() >= 5 && name.compare(name.size() - 5, 5, "-exit") == 0;
-        if (points && on_exit) {
+        const auto suffix = name.size() >= 5 ? name.substr(name.size() - 5) : "";
+        if (points && (suffix == "-exit" || suffix == "-live")) {
             if (score_rank.valid()) continue;
-            // The engine presents credits completed during play. The launcher owns credits saved on exit.
-            // Claim the latter once, even across offline retries or a launcher restart.
+            // Claim once for either destination. Never submit the renamed file
+            // while its verified-board snapshot is in flight, even on a later scan.
             const auto claimed = queue / (name + "-shown");
             fs::rename(file.parent_path(), claimed, error);
             if (error) { error.clear(); continue; }
@@ -381,7 +381,7 @@ void Wizard::poll_scores() {
                                     preferences.leaderboard_name(), file, terra_replay::reported_difficulty(file));
             continue;
         }
-        if (can_upload && upload.empty()) upload = file;
+        if (can_upload && !score_rank.valid() && upload.empty()) upload = file;
     }
     if (!error) local_pilot_runs = found;
     if (!upload.empty())

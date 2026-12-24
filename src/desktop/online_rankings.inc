@@ -150,7 +150,7 @@ static void request(Board& board) {
     const std::string curl = "/usr/bin/curl";
 #endif
     auto url = std::string("https://shmupdev.com/api/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=") +
-                     edition_keys[edition] + (edition == 0 ? "&board=combined" : "") + "&ship=" + ship_keys[ship] + "&settings=" + timing_keys[timing] +
+                     edition_keys[edition] + "&board=combined&ship=" + ship_keys[ship] + "&settings=" + timing_keys[timing] +
                      "&difficulty=" + (difficulty ? std::to_string(setup::difficulty_for_request(difficulty, edition)) : "all");
     url += std::string("&scoring_modes=1&replay_ids=1&scoring_fixes=") + fixes_keys[fixes];
     const char* args[] = {curl.c_str(), "--disable", "--silent", "--fail", "--proto", "=https",
@@ -324,6 +324,8 @@ static void poll_score_toast() {
             }
         }
     }
+    // Leave the file for the launcher if the game exits before it can display it.
+    if (g_menu_open || g_quitting || !hud_text::original_font()) return;
     std::ifstream input(file, std::ios::binary);
     char message[257]{};
     if (!input) return;
@@ -341,32 +343,42 @@ static void poll_score_toast() {
 // a credit. The viewer's filters and ten visible rows are independent of it.
 static void poll_personal_best() {
     static const char* pilot = SDL_getenv("TERRA_PILOT_NAME");
+    // Pilot and edition are fixed for the lifetime of this game process.
     if (!pilot || !*pilot || terra_replay::mode == terra_replay::Mode::Play) return;
-
     static std::future<setup::RankEstimate> request;
+    static std::pair<unsigned, int> requested{};
     static Uint64 refresh_at = 0;
     static bool was_playing = false;
     const bool playing = hud_playing();
     const bool started = playing && !was_playing;
     was_playing = playing;
+    const unsigned level = terra_difficulty::score_level(playing);
+    const int mask = enhanced::scoring_mask();
+    const auto scope = std::make_pair(level, mask);
+    if (scope != requested) {
+        terra_hud_stock::online_best = {};
+        refresh_at = 0;
+    }
     try {
         if (request.valid()) {
-            if (request.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            if (request.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+            if (scope == requested)
                 terra_hud_stock::online_best = terra_hud_stock::score_digits(request.get().personal_best());
-            return;
+            else request = {}; // Discard a previous category without blocking a frame.
         }
-        if (refresh_at && (!started || SDL_GetTicks() < refresh_at)) return;
+        if (!level || (refresh_at && (!started || SDL_GetTicks() < refresh_at))) return;
+        requested = scope;
         refresh_at = SDL_GetTicks() + 60000;
         request = std::async(std::launch::async, setup::load_rank_estimate,
                              local_edition == setup::BoardEdition::Arcade ? "arcade" : "saturn",
-                             std::string(pilot), enhanced::scoring_mask());
+                             std::string(pilot), level, mask);
     } catch (const std::exception&) {
         // Keep the last verified value (or the native score) until the next attempt.
         refresh_at = SDL_GetTicks() + 15000;
     }
 }
 
-// Project each finished credit against a fresh verified board.
+// Standalone sessions without a launcher project against a fresh verified board.
 static void poll_rank_estimate() {
     using namespace terra_replay;
     static std::future<score_notice::Notice> request;

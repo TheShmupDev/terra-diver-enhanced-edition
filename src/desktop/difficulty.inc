@@ -38,6 +38,8 @@ static bool store(unsigned level) {
 
 static void load(const Settings& settings) {
     using namespace terra_replay;
+    boot_level = pending_level = 0;
+    initialized = false;
     can_persist = !g_cfg.headless && !g_settings_path.empty() && mode != Mode::Play;
     if (mode == Mode::Play) boot_level = tape.difficulty;
     else if (!g_cfg.resume && g_cfg.state_in.empty()) {
@@ -50,6 +52,14 @@ static void load(const Settings& settings) {
     // record their boot level, including an explicit original Normal (4).
     if (mode == Mode::Record && boot_level && (!roster::arcade || boot_level != native_normal))
         tape.difficulty = uint8_t(boot_level);
+}
+
+// Pending changes apply only on restart. During a credit use the same live
+// value as observe_score, including native operator changes and restored games.
+static unsigned score_level(bool playing) {
+    if (!playing) return active_level;
+    const auto raw = roster::arcade ? ld32(0x0608dbb8) : ld8(0x060901a3);
+    return raw < count ? unsigned(raw + 1) : active_level;
 }
 
 static unsigned selected() {

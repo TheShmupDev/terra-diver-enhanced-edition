@@ -239,32 +239,37 @@ int main(int argc, char** argv) {
                 setup::fetch_top_ten(dir, edition, "on").runs.front().score != "800")
                 throw std::runtime_error("Fixed and stock cached scores were mixed");
         }
-        // Every credit checks the complete canonical verified category, not
-        // the visible page, a ship/difficulty filter or an exact legacy mask.
+        const std::string scoped = "TDC7\n1234\t2\t0\t1\t5\t0\t3\t0\t0123456789abcdef0123456789abcdef\tsaturn\tPilot\n";
+        if (!setup::read_compact_board(scoped,rows,2) || setup::read_compact_board(scoped,rows,1))
+            throw std::runtime_error("A filtered compact board crossed editions");
+        // Verify every raw level, including Saturn 1 (bucket 0 on All) and Arcade 8.
         for (const std::string edition : {"arcade", "saturn"}) {
-            for (const int mask : {0, 3, 7}) {
-                mock_response = "TDS5\t0\n1\t2\t0123456789abcdef0123456789abcdef\tPilot\t800\tShiden\n200";
-                const auto estimate = setup::load_rank_estimate(edition, "pilot", mask);
+            for (unsigned level = 1; level <= 8; ++level) for (const int mask : {0, 3, 7}) {
+                const auto reply = "TDS8\t0\n1\t2\t0\t1\t0123456789abcdef0123456789abcdef\tPilot\t800\t" +
+                                   edition + "\tShiden · Difficulty " + std::to_string(level) + "\n200";
+                mock_response = reply.c_str();
+                const auto estimate = setup::load_rank_estimate(edition, "pilot", level, mask);
                 const auto path = curl_args.back();
                 if (estimate.entries.size() != 1 || estimate.personal_best() != 800 ||
-                    path.find("&edition=" + edition + "&settings=all&scoring_fixes=" +
-                              (mask ? "on" : "off") + "&difficulty=all&verification=verified&page=1") == std::string::npos ||
+                    path.find("&edition=" + edition + "&board=combined&settings=all&scoring_fixes=" +
+                              (mask ? "on" : "off") + "&difficulty=" + std::to_string(level) +
+                              "&verification=verified&page=1") == std::string::npos ||
                     path.find("scoring_mask=") != std::string::npos || path.find("pending=1") != std::string::npos ||
                     std::find(curl_args.begin(), curl_args.end(), "Cache-Control: no-cache") == curl_args.end())
-                    throw std::runtime_error("Projection did not load the complete live verified scoring category");
+                    throw std::runtime_error("Projection did not load the verified difficulty and scoring category");
             }
         }
-        std::string first_page = "TDS5\t1\n";
+        std::string first_page = "TDS8\t1\n";
         for (int place = 1; place <= 100; ++place)
-            first_page += std::to_string(place) + "\t1\t11111111111111111111111111111111\tRival " +
-                          std::to_string(place) + "\t4,000,000\tToryu\n";
+            first_page += std::to_string(place) + "\t1\t0\t1\t11111111111111111111111111111111\tRival " +
+                          std::to_string(place) + "\t4,000,000\tsaturn\tToryu\n";
         scripted_replies = {first_page + "200",
-            "TDS5\t0\n101\t2\t22222222222222222222222222222222\tMy Pilot\t123,400\tShiden\n200"};
-        if (setup::load_rank_estimate("saturn", "my pilot").personal_best() != 123400 ||
-            curl_args.back().find("&page=2") == std::string::npos)
+            "TDS8\t0\n101\t2\t0\t1\t22222222222222222222222222222222\tMy Pilot\t123,400\tsaturn\tShiden\n200"};
+        if (setup::load_rank_estimate("saturn", "my pilot", 5, 0).personal_best() != 123400 ||
+            curl_args.back().find("&difficulty=5&verification=verified&page=2") == std::string::npos)
             throw std::runtime_error("HUD missed the pilot's verified score beyond page one");
-        mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tOther\t8,000,000\tToryu\n200";
-        if (setup::load_rank_estimate("arcade", "my pilot").personal_best())
+        mock_response = "TDS8\t0\n1\t1\t0\t1\t11111111111111111111111111111111\tOther\t8,000,000\tarcade\tToryu\n200";
+        if (setup::load_rank_estimate("arcade", "my pilot", 1, 0).personal_best())
             throw std::runtime_error("HUD used a rival's score for an unranked pilot");
         mock_response = nullptr;
         const auto profile_file = dir / "profile.ini";
@@ -419,12 +424,12 @@ int main(int argc, char** argv) {
         if (fs::exists(dir / "score-receipts"))
             throw std::runtime_error("Upload queued a second leaderboard notification");
         using score_notice::Icon;
-        mock_response = "TDS5\t0\n"
-            "1\t2\t11111111111111111111111111111111\tRival\t5,000\tShiden\n"
-            "2\t1\t22222222222222222222222222222222\tOther\t4,000\tToryu\n"
-            "3\t1\t33333333333333333333333333333333\tPILOT\t3,000\tToryu\n"
-            "4\t2\t44444444444444444444444444444444\tFourth\t2,000\tShiden\n200";
-        const auto estimate = setup::load_rank_estimate("arcade", "pilot");
+        mock_response = "TDS8\t0\n"
+            "1\t2\t0\t1\t11111111111111111111111111111111\tRival\t5,000\tarcade\tShiden\n"
+            "2\t1\t0\t1\t22222222222222222222222222222222\tOther\t4,000\tarcade\tToryu\n"
+            "3\t1\t0\t1\t33333333333333333333333333333333\tPILOT\t3,000\tarcade\tToryu\n"
+            "4\t2\t0\t1\t44444444444444444444444444444444\tFourth\t2,000\tarcade\tShiden\n200";
+        const auto estimate = setup::load_rank_estimate("arcade", "pilot", 4, 0);
         auto check_card = [](score_notice::Notice notice, std::string_view score, std::string_view rank,
                              std::string_view movement, Icon icon) {
             const auto received = score_notice::decode(score_notice::encode(notice));
@@ -468,16 +473,18 @@ int main(int argc, char** argv) {
         }
 
         check_card(setup::live_rank_notice(3500, 2, "new pilot", false, true, 4, 0),
-                   "3,500", "#3", "", Icon::Place);
-        mock_response = "TDS5\t0\n1\t1\t11111111111111111111111111111111\tPILOT\t5,000\tToryu\n200";
+                   "3,500", "#3", "", Icon::Gain);
+        mock_response = "TDS8\t0\n1\t1\t0\t1\t11111111111111111111111111111111\tPILOT\t5,000\tarcade\tToryu\n200";
         check_card(setup::live_rank_notice(3500, 4, "pilot", false, true, 4, 0),
                    "3,500", "STILL #1", "", Icon::Place);
-        mock_response = "TDS5\t0\n200"; // Truly empty, not unreachable.
+        mock_response = "TDS8\t0\n200"; // Truly empty, not unreachable.
         check_card(setup::live_rank_notice(3500, 1, "pilot", false, false, 4, 0),
-                   "3,500", "#1", "", Icon::Place);
+                   "3,500", "#1", "", Icon::Gain);
         // Old viewer cache exists above; failures cannot fabricate a rank.
-        for (const char* response : {static_cast<const char*>(nullptr), "TDS7\t0\n200", "TDS5\t1\n200",
-                                     "TDS5\t0\n2\t1\t11111111111111111111111111111111\tRival\t500\tToryu\n200"}) {
+        for (const char* response : {static_cast<const char*>(nullptr), "TDS7\t0\n200", "TDS5\t0\n200",
+                                     "TDS8\t0\n1\t1\t1\t0\t-\tRival\t500\tarcade\tPending\n200",
+                                     "TDS8\t0\n1\t1\t0\t2\t-\tRival\t500\tsaturn\tWrong edition\n200", "TDS8\t1\n200",
+                                     "TDS8\t0\n2\t1\t0\t1\t11111111111111111111111111111111\tRival\t500\tarcade\tToryu\n200"}) {
             mock_response = response;
             check_card(setup::live_rank_notice(3500, 1, "pilot", false, true, 4, 0),
                        "3,500", "RANK N/A", "", Icon::Place);
@@ -506,7 +513,12 @@ int main(int argc, char** argv) {
         score_notice::localize_scoring_label(localized);
         check_subtitle(localized, "Enhanced Edition · Difficulty 4 · 一部修正");
 
-        mock_response = "TDS5\t0\n200";
+        mock_response = "TDS8\t0\n200";
+        curl_args.clear();
+        for (auto level : {0, 9})
+            check_card(setup::live_rank_notice(3500, 1, "pilot", false, true, level, 0),
+                       "3,500", "RANK N/A", "", Icon::Place);
+        if (!curl_args.empty()) throw std::runtime_error("Unknown difficulty queried a different board");
         auto queued = [&](Tape recording, const char* expected, const char* fixes) {
             recording.fields = 60;
             const auto path = dir / "queued-mode.tdr";
@@ -514,9 +526,10 @@ int main(int argc, char** argv) {
             curl_args.clear();
             const auto notice = setup::queued_rank_notice(3500, 1, "pilot", path, 6);
             check_subtitle(notice, expected);
-            check_card(notice, "3,500", "#1", "", Icon::Place);
+            check_card(notice, "3,500", "#1", "", Icon::Gain);
             if (!std::any_of(curl_args.begin(),curl_args.end(),[&](const auto& arg) {
-                return arg.find(std::string("&scoring_fixes=") + fixes + "&") != std::string::npos;
+                return arg.find(std::string("&scoring_fixes=") + fixes + "&difficulty=" +
+                                std::to_string(recording.difficulty ? recording.difficulty : 6) + "&") != std::string::npos;
             })) throw std::runtime_error("Queued score queried the wrong verified board");
         };
         Tape past;

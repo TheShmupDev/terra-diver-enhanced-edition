@@ -235,11 +235,17 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
     tape.fields = field;
     const char* version = std::getenv("TERRA_GAME_VERSION");
     const auto version_tag = version && valid_game_version(version) ? std::string("-v") + version : "";
-    const auto level_tag = best_difficulty ? "-level" + std::to_string(best_difficulty) : "";
+    const auto level = best_difficulty ? best_difficulty : tape.difficulty;
+    const auto level_tag = level ? "-level" + std::to_string(level) : "";
+    // With a launcher, let the queue consumer look up the previous best before
+    // it submits this tape. Standalone games still project their own notices.
+    const char* toast = std::getenv("TERRA_SCORE_TOAST");
+    const bool launcher = toast && *toast;
+    const auto suffix = on_exit ? "-exit" : launcher ? "-live" : "";
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     try {
         for (unsigned i = 0;; ++i) {
-            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-ship" + std::to_string(best_ship) + level_tag + version_tag + "-" + std::to_string(stamp) + "-" + std::to_string(i) + (on_exit ? "-exit" : ""));
+            auto folder = score_queue / ("score-" + std::to_string(best_score) + "-ship" + std::to_string(best_ship) + level_tag + version_tag + "-" + std::to_string(stamp) + "-" + std::to_string(i) + suffix);
             if (!fs::create_directory(folder)) continue;
             try {
                 write(folder / "run.tdr", tape);
@@ -248,12 +254,14 @@ inline void queue_score(uint32_t field, bool on_exit = false) {
                 fs::remove(folder, ignored);
                 throw;
             }
+            queued_score = best_score;
+            if (launcher || on_exit) break;
             new_local_ship = best_ship;
-            new_local_difficulty = best_difficulty;
+            new_local_difficulty = level;
             new_local_rules = tape.rules & saturn_fix_rules;
             new_local_arcade = tape.arcade;
             new_local_enhanced = tape.enhanced;
-            new_local_score = queued_score = best_score;
+            new_local_score = best_score;
             break;
         }
     } catch (const std::exception& e) {

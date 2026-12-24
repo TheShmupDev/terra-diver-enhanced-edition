@@ -39,6 +39,8 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nul
 static std::atomic<unsigned> transport_calls{}, upload_calls{}, authenticated_uploads{}, native_creates{}, native_starts{}, native_create_attempts{};
 enum class NativeReply { Success, Unavailable, Reserved, LostResponse };
 static std::atomic<bool> permit_fake_native{false}, permit_fake_boards{false};
+static std::promise<void> release_rank;
+static std::atomic<unsigned> rank_checks{};
 enum class RenameReply { Success, Reserved, Unavailable, WrongOwner, Lost };
 static std::atomic<RenameReply> rename_reply{RenameReply::Success};
 static std::atomic<bool> permit_fake_rename{false};
@@ -71,6 +73,13 @@ SDL_Process *start_curl(const char *const *args, bool) {
         if (account && header && owner) ++authenticated_uploads;
     }
     ++transport_calls;
+    if (SDL_getenv("TERRA_SCORE_DELIVERY_ONLY") && endpoint.find("&verification=verified")!=std::string::npos) {
+        if (endpoint.find("&edition=arcade&board=combined&settings=all&scoring_fixes=off&difficulty=1&")==std::string::npos)
+            return nullptr;
+        if (++rank_checks==1) release_rank.get_future().wait_for(std::chrono::seconds(5));
+        const char* args[]={fixture_program,"--mock-native-http","TDS8\t0\n200",nullptr};
+        return SDL_CreateProcess(args,true);
+    }
     if (permit_fake_boards && endpoint.find("/leaderboard?format=single-credit&levels=1&pending=1&stages=1&edition=")!=std::string::npos) {
         const char* keys[]={"all","arcade","saturn"};
         const char* labels[]={"All","Arcade","Saturn"};
@@ -78,18 +87,18 @@ SDL_Process *start_curl(const char *const *args, bool) {
         for (int edition=0; edition<3; ++edition) for (int fixed=0; fixed<2; ++fixed) {
             const bool second = endpoint.find("&page=2") != std::string::npos;
             const std::string filter=std::string{"&edition="}+keys[edition]+
-                (edition ? "" : "&board=combined")+"&settings=all&scoring_fixes="+(fixed?"on":"off")+
+                "&board=combined&settings=all&scoring_fixes="+(fixed?"on":"off")+
                 "&difficulty="+levels[edition]+(second ? "&page=2" : "&page=1");
             if (endpoint.find(filter)==std::string::npos) continue;
             ++board_queries[edition][fixed];
             const std::string name=second ? "Next batch QA" : std::string{labels[edition]}+(fixed?" Fixed":" Original")+" QA";
-            std::string response=std::string(edition?"TDS7":"TDS8")+(second?"\t0\n21":"\t1\n1")+"\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
-                name+"\t1,234\t"+(edition?"":"arcade\t")+"Difficulty "+levels[edition]+" · Scoring fixes "+(fixed?"on":"off");
+            std::string response=std::string("TDS8")+(second?"\t0\n21":"\t1\n1")+"\t2\t0\t4\t0123456789abcdef0123456789abcdef\t"+
+                name+"\t1,234\t"+(edition==2?"saturn\t":"arcade\t")+"Difficulty "+levels[edition]+" · Scoring fixes "+(fixed?"on":"off");
             if (!second) {
                 for (int place=2;place<=20;++place) {
                     response += "\n"+std::to_string(place)+"\t1\t0\t3\t0123456789abcdef0123456789abcd"+
                         char('0'+place/10)+char('0'+place%10)+"\tPilot "+std::to_string(place)+"\t"+std::to_string(1100-place*21)+"\t"+
-                        (edition?"":"saturn\t")+"Difficulty 5";
+                        (edition==1?"arcade\tDifficulty 4":"saturn\tDifficulty 5");
                 }
             }
             response += "\n200";
@@ -435,6 +444,69 @@ int main(int argc,char** argv) {
         setup::fs::create_directories(home);
         return setup::Paths{home,home/"engine",home/"no-font"};
     };
+    if (SDL_getenv("TERRA_SCORE_DELIVERY_ONLY")) {
+        using namespace setup;
+        using namespace terra_replay;
+        Wizard view(window,make_profile("score-delivery"));
+        fixture_existing_pilot(view,"Test Pilot");
+        req(view.save_score_choice(true,"Test Pilot"),"Enable isolated score queue");
+        score_queue=view.preferences.score_queue();
+        fs::create_directories(score_queue);
+        view.game_notice_file=view.files.home/"score-toast-123.txt";
+#ifdef _WIN32
+        _putenv_s("TERRA_SCORE_TOAST","score-toast-123.txt");
+#else
+        setenv("TERRA_SCORE_TOAST","score-toast-123.txt",1);
+#endif
+        const char* child[]={fixture_program,"--mock-native-http","",nullptr};
+        view.game_process=SDL_CreateProcess(child,true);
+        req(view.game_process!=nullptr,"Create fixture game");
+        tape.arcade=true;
+        tape.difficulty=4; // Native operator changed the actual level after boot.
+        auto credit=[&](bool exiting) {
+            observe_score(1,0x0200,0,0,0x0800);
+            observe_score(2,0x0a02,0,1,0);
+            observe_score(3,0x0602,1121760,1,0x0400,0,false,0);
+            tape.fields=4;
+            if (exiting) finish_recording();
+            else observe_score(4,0x0602,1121760,1,0,0,true,0);
+            req(!new_local_score,"Only one presenter per credit");
+            view.next_score_check=0;
+            view.poll_scores();
+            req(view.score_rank.valid(),"Claim credit before upload");
+            if (!exiting) {
+                view.next_score_check=0;
+                view.poll_scores();
+                req(!view.score_upload.valid() && !upload_calls,"A delayed snapshot must block verification");
+                release_rank.set_value();
+            }
+            view.score_rank.wait();
+            view.poll_scores();
+            const auto& message=view.score_toast;
+            const auto card=score_notice::present(message.icon,message.text);
+            req(card.heading=="NEW BEST!" && card.number=="1,121,760" && card.rank=="#1" &&
+                card.subtitle=="ST-V Arcade · Difficulty 1 · Original scoring","First credit has its own level and place");
+            std::ifstream input(view.game_notice_file,std::ios::binary);
+            req(exiting ? !input : std::string(std::istreambuf_iterator<char>(input),{})==score_notice::encode(message),"Correct launcher or game destination");
+        };
+        credit(false);
+        fs::remove(view.game_notice_file);
+        SDL_DestroyProcess(view.game_process);
+        view.game_process=nullptr;
+        view.toast_until=0;
+        view.next_score_check=0;
+        view.poll_scores();
+        req(view.score_upload.valid(),"Upload released after snapshot");
+        view.score_upload.wait();
+        view.poll_scores();
+        req(upload_calls==1 && rank_checks==1 && view.score_notices.empty(),"One lookup before one mock upload");
+        fs::remove_all(score_queue);
+        fs::create_directories(score_queue);
+        credit(true);
+        req(rank_checks==2 && view.toast_until>SDL_GetTicks(),"Exit notice delivered by launcher");
+        std::cout<<"PASS first difficulty-one credit, pre-upload snapshot, game handoff and exit.\n";
+        return 0;
+    }
     if (SDL_getenv("TERRA_LAST_EDITION_ONLY")) {
         using namespace setup;
         // Child SDL uses an inherited environment, separately from the hidden parent.

@@ -31,8 +31,8 @@ def run(binary, media, arcade, work):
         for rank,id,edition,level,pending in rows))
     for edition in ('arcade','saturn'):
         hits = [row for row in rows if row[2] == edition]
-        (records/edition).write_text('TDC6\n' + ''.join(
-            f'1000\t1\t1\t{rank}\t{level}\t{pending}\t1\t0\t{id}\tSame Pilot\n'
+        (records/edition).write_text('TDC7\n' + ''.join(
+            f'1000\t1\t1\t{rank}\t{level}\t{pending}\t1\t0\t{id}\t{edition}\tSame Pilot\n'
             for rank,(_,id,_,level,pending) in enumerate(hits,1)))
     route.write_text(f'''#!/bin/sh
 echo "$1" >> "{calls}"
@@ -65,16 +65,16 @@ esac
         try:
             time.sleep(2)
             assert game.poll() is None, log.read_text()
-            press(41,*([82]*3),40) # from Resume, wrap up through Quit and Restart to Online leaderboard
+            press(41,*([81]*4),40) # Resume, Controls, Options, Practise, Online leaderboard.
             until(lambda:has('/api/leaderboard'))
             time.sleep(.65) # mocked curl exited; poll and parse its bytes before selecting
             assert game.poll() is None
             assert any('edition=all&board=combined' in line and 'difficulty=4' in line and
                        'scoring_fixes=off' in line for line in calls.read_text().splitlines())
             press(60) # F3 cycles All → Arcade → Saturn → All, retaining Standard intent.
-            until(lambda:any('edition=arcade' in line and 'difficulty=4' in line for line in calls.read_text().splitlines()))
+            until(lambda:any('edition=arcade&board=combined' in line and 'difficulty=4' in line for line in calls.read_text().splitlines()))
             press(60)
-            until(lambda:any('edition=saturn' in line and 'difficulty=5' in line for line in calls.read_text().splitlines()))
+            until(lambda:any('edition=saturn&board=combined' in line and 'difficulty=5' in line for line in calls.read_text().splitlines()))
             press(60)
             pad.write(bytes([ord('+'),0,0]))
             until(lambda: 'player 1' in log.read_text())
