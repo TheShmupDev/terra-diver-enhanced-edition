@@ -22,7 +22,7 @@ inline bool read_compact_board(const std::string& body, std::vector<CompactScore
     if (!std::getline(lines, line) || (line != "TDC2" && line != "TDC3" && line != "TDC4" && line != "TDC5" && line != "TDC6" && line != "TDC7")) return false;
     const bool combined = line == "TDC7";
     if (requested_edition < 0 || size_t(requested_edition) >= std::size(board_edition_filters) ||
-        combined != (requested_edition == 0)) return false;
+        (!combined && requested_edition == 0)) return false;
     const bool with_id = combined || line == "TDC6";
     const bool with_mode = with_id || line == "TDC5";
     const bool with_stage = with_mode || line == "TDC4";
@@ -38,7 +38,8 @@ inline bool read_compact_board(const std::string& body, std::vector<CompactScore
             (with_mode && (!std::getline(fields, scoring_mask, '\t') || (scoring_mask.size() != 1 || scoring_mask[0] < '0' || scoring_mask[0] > '7'))) ||
             (with_id && (!std::getline(fields, id, '\t') || (pending == "1" ? id != "-" : id != "-" && !valid_compact_replay_id(id)))) ||
             (combined && (!std::getline(fields, row_edition, '\t') ||
-                          setup::combined_row_edition(row_edition) == setup::BoardEdition::Unknown)) ||
+                          setup::combined_row_edition(row_edition) == setup::BoardEdition::Unknown ||
+                          (requested_edition && row_edition != board_edition_filters[requested_edition]))) ||
             !std::getline(fields, pilot) ||
             (pending != "0" && pending != "1") || stage.size() != 1 || stage[0] < '0' || stage[0] > '6' ||
             level.size() != 1 || level[0] < '0' || level[0] > '8' ||

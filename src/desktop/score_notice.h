@@ -31,8 +31,8 @@ inline Notice result(uint32_t points, unsigned place = 0, unsigned previous = 0)
     if (!place) return {Icon::Place, text + "Rank unavailable"};
     text += "#" + std::to_string(place);
     if (previous > place) text += " · +" + std::to_string(previous - place);
-    // A new personal best can leave the pilot in the same position.
-    return {previous ? Icon::Gain : Icon::Place, std::move(text)};
+    // Both a first entry and an improvement at the same place are personal bests.
+    return {Icon::Gain, std::move(text)};
 }
 
 inline Notice not_personal_best(uint32_t points, unsigned previous) {

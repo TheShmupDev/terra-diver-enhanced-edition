@@ -33,7 +33,7 @@ struct RankEstimate {
 private:
     unsigned personal_place() const;
 };
-RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, int scoring_mask = 0);
+RankEstimate load_rank_estimate(const std::string& edition, const std::string& pilot, unsigned difficulty, int scoring_mask);
 score_notice::Notice live_rank_notice(uint32_t points, unsigned ship, std::string pilot, bool enhanced,
                                      bool arcade, unsigned difficulty, int scoring_mask);
 score_notice::Notice queued_rank_notice(uint32_t points, unsigned ship, std::string pilot,
