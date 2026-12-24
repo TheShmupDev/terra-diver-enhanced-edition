@@ -454,6 +454,9 @@ int main(int argc,char** argv) {
         fs::create_directories(score_queue);
         view.game_notice_file=view.files.home/"score-toast-123.txt";
 #ifdef _WIN32
+        // Windows parents may pass only uppercase environment keys.
+        SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(),"SystemRoot");
+        req(fs::is_regular_file(fs::u8path(system_curl())),"Find system curl independently of environment casing");
         _putenv_s("TERRA_SCORE_TOAST","score-toast-123.txt");
 #else
         setenv("TERRA_SCORE_TOAST","score-toast-123.txt",1);
